@@ -54,7 +54,7 @@ namespace NEWPUP {
             summary_row = 0;
             const auto colony_id = COLONY::colony_handle;
             invasion::Compute_Colony_Ground_Combat_Info(
-                colony_id, &owner.world.colonies.at(colony_id),
+                owner.world, colony_id, &owner.world.colonies.at(colony_id),
                 &invasion_info,
                 rebel_display != 0);
 
@@ -205,7 +205,7 @@ namespace NEWPUP {
             const auto player = factions::Player(invasion_side->faction.get());
             const uint16_t race = world.players.at(player.id).race;
             s_animation_header* troop_anim =
-                COLONY::Player_Troop_Anim(factions::From_Player(player), troop_type, race);
+                COLONY::Player_Troop_Anim(world, factions::From_Player(player), troop_type, race);
             const int16_t displayed_column = (int16_t)(displayed_column_base + 1);
             const int16_t row_index = 2;
 

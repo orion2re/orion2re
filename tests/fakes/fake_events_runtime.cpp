@@ -9,14 +9,6 @@ namespace GEO {
 #include "../fixtures/planet_roster.h"
 
 namespace {
-    test_stars::Slots<MAX_STARS> stars;
-
-    test_colonies::Slots<MAX_COLONIES> colonies;
-    auto& players = game::current_state.players;
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        return rows;
-    }();
     char event_message[300];
     uint32_t random_result;
     uint32_t last_weights[MAX_PLAYERS];
@@ -36,32 +28,29 @@ namespace TEST_EVENTS {
     int population_calls;
     int16_t max_population;
 
-    void Reset_() {
-        stars.Reset();
-        test_planets::Reset(0);
-        colonies.Reset();
-        players = ::player_roster::Make_Roster();
-        game::current_state = game::s_game_state{};
+    void Reset_(game::s_game_state& world) {
+        world = game::s_game_state{};
         EVENTS::current_event = 0;
         EVENTS::event_message[0] = '\0';
         event_message[0] = '\0';
 
-        for (s_star_data& star : stars) {
+        for (uint32_t i = 0; i < MAX_STARS; ++i) {
+            auto& star = test_stars::Record(i, world);
             for (int index = 0; index < 5; ++index) {
                 star.orbit_planet_ids[index] = game::NO_PLANET;
             }
         }
-        for (auto& [id, planet] : game::current_state.planets) {
+        for (auto& [id, planet] : world.planets) {
             planet.colony_id = game::NO_COLONY;
         }
 
-        game::current_state.player_count = 0;
-        ship_slots::Resize(game::current_state, 0);
-        test_stars::Resize(0);
-        game::current_state.stardate = 35000;
-        EVENTS::Init_Events(game::current_state, 35000);
+        world.player_count = 0;
+        ship_slots::Resize(world, 0);
+        test_stars::Resize(0, world);
+        world.stardate = 35000;
+        EVENTS::Init_Events(world, 35000);
         MOX::auto_turn_exit = 0;
-        game::current_state.council = {};
+        world.council = {};
         EVENTS::force_event_type = 0;
         background_music_calls = animation_reset_calls = release_calls = 0;
         derelict_calls = wormhole_calls = population_calls = 0;
@@ -129,6 +118,7 @@ namespace fields {
     int16_t Get_Input() {
         return 0;
     }
+    int16_t Get_Input(game::s_game&) { return Get_Input(); }
 } // namespace fields
 
 namespace graphics {
@@ -181,6 +171,7 @@ namespace RUSS {
     }
 
     void Mox_Sync_Update() {}
+    void __cdecl Mox_Sync_Update(game::s_game&) { Mox_Sync_Update(); }
     void Release_All_Blocks(void* block) {
         ++TEST_EVENTS::release_calls;
         TEST_EVENTS::released_block = block;
@@ -245,7 +236,7 @@ namespace farload {
 } // namespace farload
 
 namespace MAINSCR {
-    void Mini_Main_Screen_Text_Box(char*, char*) {}
+    void Mini_Main_Screen_Text_Box(game::s_game&, char*, char*) {}
     void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {}
 } // namespace MAINSCR
 
@@ -350,21 +341,11 @@ namespace OFFICER {
     void Kill_Officer(game::s_game_state&, game::id_leader) {
     }
 
-    void __cdecl Move_Officer_To_Pool(game::id_leader key) {
-        Move_Officer_To_Pool(game::current_state, key);
-    }
-
     void Move_Officer_To_Pool(game::s_game_state& state, game::id_leader key) {
         auto& leader = state.leaders.at(key.id);
         leader.Clear_Location();
         leader.status = 0;
         leader.eta = 0;
-    }
-}
-
-namespace HACCESS {
-    game::owner_slot __cdecl Ship_Owner(int16_t row) {
-        return test_ships::Rows(game::current_state)[row].owner;
     }
 }
 
@@ -384,12 +365,12 @@ namespace SHIPS {
 }
 
 namespace SHIPMOVE {
-    void Do_Wormhole_Event(game::s_game_state&, game::id_player, s_wormhole_data* result) {
+    void Do_Wormhole_Event(game::s_game_state& world, game::id_player, s_wormhole_data* result) {
         ++TEST_EVENTS::wormhole_calls;
         *result = {};
         result->success = TEST_EVENTS::wormhole_success;
         result->ships_moved = 1;
-        result->destination = game::Destination_At_Row(game::current_state,
+        result->destination = game::Destination_At_Row(world,
             TEST_EVENTS::wormhole_to_antares ? game::ANTARES_POSITION : 3);
     }
     void Do_Hyperspace_Beast(game::s_game_state&, game::id_player) {

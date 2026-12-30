@@ -17,7 +17,7 @@ namespace SMACK {
      * Applies the palette fade used around Smacker cinematic playback.
      * @param fade_mode Observed fade selector used by the cinematic wrapper.
      */
-    void __cdecl Smack_Fade(int16_t fade_mode);
+    void Smack_Fade(game::s_game& owner, int16_t fade_mode);
 
     /**
      * Plays a Smacker cinematic and restores video/audio state afterward.
@@ -25,5 +25,5 @@ namespace SMACK {
      * @param play_flags Playback flags forwarded to the animation backend.
      * @param use_fade Nonzero to wrap playback in the cinematic fade effect.
      */
-    void __cdecl Play_Cinematic(const char* smacker_name, uint32_t play_flags, char use_fade);
+    void Play_Cinematic(game::s_game& owner, const char* smacker_name, uint32_t play_flags, char use_fade);
 } // namespace SMACK

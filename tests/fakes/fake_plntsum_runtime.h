@@ -16,7 +16,7 @@ namespace TEST_PLNTSUM {
     extern int16_t mouse_button;
     extern int16_t hyperspace_flux;
     extern bool confirm_recall;
-    extern void (*on_confirmation)();
+    extern void (*on_confirmation)(game::s_game_state&);
     extern bool can_select_ship;
     extern int confirmation_count;
     extern int warning_count;
@@ -25,5 +25,5 @@ namespace TEST_PLNTSUM {
     extern int16_t draw_x;
     extern int16_t draw_y;
 
-    void Reset_();
+    void Reset_(game::s_game_state& world);
 } // namespace TEST_PLNTSUM

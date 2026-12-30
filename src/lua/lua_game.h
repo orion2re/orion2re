@@ -94,10 +94,10 @@ namespace orion2re::lua::game {
     void Player_Setup(::game::s_game& owner, const s_player_setup_event* event);
     void Home_System_Generated(const ::game::s_game& owner, ::game::s_game_state& world, const s_home_system_generated_event* event);
     void Planet_Generated(const ::game::s_game& owner, ::game::s_game_state& world, const s_planet_generated_event* event);
-    void Ship_Destroyed(::game::s_game_state& world, const s_ship_destroyed_event* event);
-    std::int16_t Modify_Population_Growth(
+    void Ship_Destroyed(::game::s_game& owner, const s_ship_destroyed_event* event);
+    std::int16_t Modify_Population_Growth(::game::s_game& owner,
         const s_population_growth_context* context, std::int64_t growth);
-    std::int16_t Modify_Combat_Beam_Damage(
+    std::int16_t Modify_Combat_Beam_Damage(::game::s_game& owner,
         const s_combat_beam_damage_context* context, std::int64_t damage);
 } // namespace orion2re::lua::game
 

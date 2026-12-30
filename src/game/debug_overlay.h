@@ -2,6 +2,8 @@
 
 #include "object_ids.h"
 
+namespace game { struct s_game; }
+
 namespace debug_overlay {
     constexpr int16_t k_all_screens = INT16_MIN;
     extern uint8_t g_enabled;
@@ -9,6 +11,7 @@ namespace debug_overlay {
     extern uint16_t g_ui_scale_percent;
 
     struct s_panel_context {
+        game::s_game& owner;
         int16_t screen_id;
         int16_t previous_screen_id;
         game::id_player player_id;
@@ -52,7 +55,7 @@ namespace debug_overlay {
     bool Handle_Mouse_Wheel(float x, float y);
     void Handle_Focus(bool focused);
 
-    void Build_Game_Frame();
+    void Build_Game_Frame(game::s_game& owner);
     void Publish_Game_Frame(uint32_t generation);
     void Render_Published_Frame(SDL_Renderer* renderer, uint32_t generation);
 

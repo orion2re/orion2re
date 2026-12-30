@@ -87,8 +87,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "bankruptcy liquidates and retires
     TECHDATA::buildings[factory].maintenance = 1;
     TECHDATA::buildings[mine].cost = 80; // Only the final, zero-upkeep pass may sell it.
 
-    auto world = std::make_unique<game::s_game_state>();
-    auto& state = *world;
+    auto game_owner = std::make_unique<game::s_game>();
+    auto& state = game_owner->world;
     state.player_count = 2;
     state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
     state.stardate = 35100;
@@ -147,7 +147,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "bankruptcy liquidates and retires
     state.next_ship_id = scrap.id + 1;
     state.creation_budget.enabled = true;
 
-    auto solvent = std::make_unique<game::s_game_state>(state);
+    auto solvent_owner = std::make_unique<game::s_game>();
+    auto* solvent = &solvent_owner->world;
+    *solvent = state;
     solvent->players[owner.id].do_not_research = 0;
     solvent->players[owner.id].bc = 200;
     solvent->stars.at(state.star_order[0]).has_colony.reset();
@@ -157,7 +159,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "bankruptcy liquidates and retires
     DOCTEST_CHECK(maintain::Ship_Scrap_Value(state, state.ships.at(scrap)) == 10);
     DOCTEST_CHECK(maintain::Ship_Scrap_Value(*solvent, solvent->ships.at(scrap)) == 0);
 
-    maintain::Player_Maintenance(state, owner);
+    maintain::Player_Maintenance(*game_owner, owner);
 
     DOCTEST_CHECK(first.buildings[lab] == 0);
     DOCTEST_CHECK(first.producing[0] == COLONY_PRODUCTION_TRADE_GOODS);
@@ -198,7 +200,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "bankruptcy liquidates and retires
     DOCTEST_CHECK(*entity_allocation::Ship_Allowance(state.creation_budget, ship.owner) == allowance + 1);
     DOCTEST_CHECK(state.ship_slots[0] == scrap); // The report can still resolve the retired record.
     DOCTEST_CHECK(*solvent == *solvent_before);
-    maintain::Player_Maintenance(*solvent, owner);
+    maintain::Player_Maintenance(*solvent_owner, owner);
     DOCTEST_CHECK(*solvent == *solvent_before);
     DOCTEST_CHECK(game::current_state == *live_before);
 }
@@ -518,8 +520,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economic settlement posts empire 
     COLCALC::multibuild = 0;
     TECHDATA::buildings[BUILDING_RESEARCH_LAB].cost = 12;
 
-    auto world = std::make_unique<game::s_game_state>();
-    auto& state = *world;
+    auto game_owner = std::make_unique<game::s_game>();
+    auto& state = game_owner->world;
     state.player_count = 1;
     state.stardate = 35100;
     state.next_star_id = 70000;
@@ -568,7 +570,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economic settlement posts empire 
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     auto ai = std::make_unique<AIDATA::s_state>();
     const game::s_tech_grant_context tech_grant{};
-    COLCALC::Apply_All_Player_Changes(state, tech_grant);
+    COLCALC::Apply_All_Player_Changes(*game_owner, &tech_grant);
     DOCTEST_CHECK(player.bc == 27);
     DOCTEST_CHECK(player.research_accumulated == 12);
     DOCTEST_CHECK(state.report_progress.something_interesting_happened[owner.id] == 1);
@@ -776,7 +778,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "ground invasion forecasts and res
     DOCTEST_CHECK(*forecast == state);
 
     s_battle_results_info victory{};
-    DOCTEST_REQUIRE(invasion::Invade(state, attacker, fleet, *colony, victory, context));
+    DOCTEST_REQUIRE(invasion::Invade(state, attacker, fleet, *colony, victory, &context));
     DOCTEST_CHECK(int(victory.attacker_invasion.unit_counts[UNIT_MARINES]) == 8);
     DOCTEST_CHECK(int(victory.ground_defense_strength) == 0);
     DOCTEST_CHECK(target.owner == attacker);
@@ -798,7 +800,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "ground invasion forecasts and res
     DOCTEST_CHECK(*repelled == *repelled_before);
 
     s_battle_results_info defeat{};
-    DOCTEST_REQUIRE(invasion::Invade(*repelled, attacker, fleet, *colony, defeat, context));
+    DOCTEST_REQUIRE(invasion::Invade(*repelled, attacker, fleet, *colony, defeat, &context));
     DOCTEST_CHECK(repelled->colonies.at(*colony) == repelled_before->colonies.at(*colony));
     DOCTEST_CHECK(repelled->ships.at(lead).status == 5);
     DOCTEST_CHECK(repelled->ships.at(landing).status == 5);
@@ -1666,7 +1668,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony production refresh keeps t
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economy refresh and population advancement stay in the supplied world") {
-    auto first = std::make_unique<game::s_game_state>(game::current_state);
+    auto first_owner = std::make_unique<game::s_game>();
+    auto* first = &first_owner->world;
+    *first = game::current_state;
     first->player_count = 2;
     first->random_seed = 0;
     first->next_star_id = 70000;
@@ -1712,14 +1716,16 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economy refresh and population ad
     ship.d.size = SHIP_SIZE_MEDIUM;
     ship_slots::Put(*first, 1, ship);
 
-    auto second = std::make_unique<game::s_game_state>(*first);
+    auto second_owner = std::make_unique<game::s_game>();
+    auto* second = &second_owner->world;
+    *second = *first;
     second->random_seed = 42;
     second->events.records[EVENT_TIME_SPACE_ANOMALY] = {.status = 2, .star_target = *star};
     second->players[0].tech_fields[1] = 0;
     const auto second_before = std::make_unique<game::s_game_state>(*second);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
-    COLCALC::Refresh_Colony_Economy(*first);
+    COLCALC::Refresh_Colony_Economy(*first_owner);
 
     DOCTEST_CHECK(int(colony.food2_per_farmer) == 4);
     DOCTEST_CHECK(int(first->players[0].total_pop) == 2);
@@ -1756,7 +1762,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economy refresh and population ad
     DOCTEST_CHECK(*second == *second_before);
 
     const auto first_after = std::make_unique<game::s_game_state>(*first);
-    COLCALC::Refresh_Colony_Economy(*second);
+    COLCALC::Refresh_Colony_Economy(*second_owner);
     DOCTEST_CHECK(int(second->players[0].total_research) == 0);
     const auto suspended = std::make_unique<game::s_game_state>(*second);
     DOCTEST_CHECK(COLCALC::Advance_Colony_Population(*second, *key) == COLCALC::e_colony_population_step::suspended);

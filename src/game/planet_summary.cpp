@@ -60,15 +60,15 @@ namespace PLNTSUM {
             0);
     }
 
-    bool __cdecl Summary_Found_Colony_Ship(int16_t ship_summary_idx) {
-        if (game::current_state.ships.contains(ship_summary[ship_summary_idx].colony_ship.get()) && ship_summary[ship_summary_idx].colony_available) {
+    bool Summary_Found_Colony_Ship(const game::s_game_state& world, int16_t ship_summary_idx) {
+        if (world.ships.contains(ship_summary[ship_summary_idx].colony_ship.get()) && ship_summary[ship_summary_idx].colony_available) {
             return true;
         }
         return false;
     }
 
-    bool __cdecl Summary_Found_Outpost_Ship(int16_t ship_summary_idx) {
-        if (game::current_state.ships.contains(ship_summary[ship_summary_idx].outpost_ship.get()) && ship_summary[ship_summary_idx].output_available) {
+    bool Summary_Found_Outpost_Ship(const game::s_game_state& world, int16_t ship_summary_idx) {
+        if (world.ships.contains(ship_summary[ship_summary_idx].outpost_ship.get()) && ship_summary[ship_summary_idx].output_available) {
             return true;
         }
         return false;
@@ -162,8 +162,8 @@ namespace PLNTSUM {
         return ship->colonization_target;
     }
 
-    bool __cdecl Ship_Is_Not_Colonizing(s_ship_data* ship) {
-        bool is_at_planet = game::Ship_Orbit_Row(game::current_state, ship->position) >= 0;
+    bool Ship_Is_Not_Colonizing(const game::s_game_state& world, s_ship_data* ship) {
+        bool is_at_planet = game::Ship_Orbit_Row(world, ship->position) >= 0;
         bool is_in_warp_range = ship->position.kind == game::e_ship_location::in_wormhole;
 
         const auto auto_col_status = Colony_Ship_Auto_Colonization(ship);
@@ -179,25 +179,25 @@ namespace PLNTSUM {
         return false;
     }
 
-    void __cdecl Update_Ship_Etas() {
+    void Update_Ship_Etas(game::s_game_state& world) {
         for (int16_t i = 0; i < MOX::scroll_bar->total_rows; ++i) {
             planet_summary[i].colony_eta = -1;
             planet_summary[i].outpost_eta = -1;
         }
 
-        for (int16_t ship_idx = 0; ship_idx < std::ssize(game::current_state.ship_slots); ++ship_idx) {
-            if (game::current_state.ship_slots[ship_idx] == game::NO_SHIP) continue;
-            auto& ship = ship_slots::At(game::current_state, ship_idx);
-            const auto star_row = game::Ship_Target_Row(game::current_state, ship.position);
+        for (int16_t ship_idx = 0; ship_idx < std::ssize(world.ship_slots); ++ship_idx) {
+            if (world.ship_slots[ship_idx] == game::NO_SHIP) continue;
+            auto& ship = ship_slots::At(world, ship_idx);
+            const auto star_row = game::Ship_Target_Row(world, ship.position);
 
             if (ship.id != game::NO_SHIP && factions::Legacy_Code(ship.owner) == MOX::Legacy_Local_Player_Slot() && star_row >= 0 && ship.status < 3) {
                 const auto ship_type = ship.d.ship_type;
                 if (ship_type == SHIP_TYPE_COLONY || ship_type == SHIP_TYPE_OUTPOST) {
-                    int16_t turns = HAROLD::N_Turns_To_Star(ship.id, game::Destination_At_Row(game::current_state, star_row));
+                    int16_t turns = HAROLD::N_Turns_To_Star(world, ship.id, game::Destination_At_Row(world, star_row));
                     const auto planet_idx = Colony_Ship_Auto_Colonization(&ship);
 
-                    const auto planet = game::current_state.planets.find(planet_idx);
-                    if (planet == game::current_state.planets.end() || planet->second.colony_id != game::NO_COLONY) {
+                    const auto planet = world.planets.find(planet_idx);
+                    if (planet == world.planets.end() || planet->second.colony_id != game::NO_COLONY) {
                         continue;
                     }
 
@@ -215,7 +215,7 @@ namespace PLNTSUM {
         }
     }
 
-    int16_t __cdecl First_Planet_In_Summary_List(int16_t star_index) {
+    int16_t First_Planet_In_Summary_List(const game::s_game_state& world, int16_t star_index) {
         int16_t result = -1;
         int16_t i = 0;
 
@@ -227,7 +227,7 @@ namespace PLNTSUM {
 
                 const auto planet_index = planet_summary[i].planet_id.get();
 
-                if (game::Star_Row(game::current_state, game::current_state.planets.at(planet_index).star_id) == star_index) {
+                if (game::Star_Row(world, world.planets.at(planet_index).star_id) == star_index) {
                     result = i;
                 }
 
@@ -238,7 +238,7 @@ namespace PLNTSUM {
         return result;
     }
 
-    int16_t __cdecl Summary_Planet_Index(int16_t star_index) {
+    int16_t Summary_Planet_Index(const game::s_game_state& world, int16_t star_index) {
         int16_t result = -1;
 
         for (int16_t i = 0; i < MOX::scroll_bar->total_rows; i++) {
@@ -248,7 +248,7 @@ namespace PLNTSUM {
 
             const auto planet_idx = PLNTSUM::planet_summary[i].planet_id.get();
 
-            if (game::Star_Row(game::current_state, game::current_state.planets.at(planet_idx).star_id) == star_index) {
+            if (game::Star_Row(world, world.planets.at(planet_idx).star_id) == star_index) {
                 result = i;
             }
         }
@@ -293,7 +293,7 @@ namespace PLNTSUM {
         explored_planets.clear();
     }
 
-    void __cdecl Reset_Ship_To_Star_Distances() {
+    void Reset_Ship_To_Star_Distances(game::s_game_state& world) {
         int choice_mode;
 
         if (PLNTSUM::send_choice == 0) {
@@ -314,9 +314,9 @@ namespace PLNTSUM {
 
         for (int16_t i = 0; i < PLNTSUM::n_ships_in_summary; ++i) {
             if (choice_mode == SHIP_TYPE_COLONY) {
-                Set_Colony_Ship_To_Star_Distances(i, ship_summary[i].colony_ship.get());
+                Set_Colony_Ship_To_Star_Distances(world, i, ship_summary[i].colony_ship.get());
             } else if (choice_mode == SHIP_TYPE_OUTPOST) {
-                Set_Outpost_Ship_To_Star_Distances(i, ship_summary[i].outpost_ship.get());
+                Set_Outpost_Ship_To_Star_Distances(world, i, ship_summary[i].outpost_ship.get());
             }
         }
     }
@@ -336,7 +336,7 @@ namespace PLNTSUM {
         }
     }
 
-    void __cdecl Add_Plntsum_Fields() {
+    void Add_Plntsum_Fields(const game::s_game_state& world) {
         screen->buttons[0] = fields::Add_Multi_Button_Field(441, 200, "", screen->pics[1], &sort_choice, 0, "", 41);
         screen->buttons[1] = fields::Add_Multi_Button_Field(501, 200, "", screen->pics[2], &sort_choice, 1, "", 41);
         screen->buttons[2] = fields::Add_Multi_Button_Field(567, 200, "", screen->pics[3], &sort_choice, 2, "", 41);
@@ -387,7 +387,7 @@ namespace PLNTSUM {
         screen->up_button = fields::Add_Button_Field(422, 16, "", screen->pics[9], "-", 40);
         screen->dn_button = fields::Add_Button_Field(421, 448, "", screen->pics[10], "+", 40);
 
-        Add_PlntSum_Galaxy_Map_Fields(screen->planet_icons);
+        Add_PlntSum_Galaxy_Map_Fields(world, screen->planet_icons);
         Add_Planet_Summary_Bar_Field();
 
         screen->esc_button = fields::Add_Button_Field(
@@ -407,7 +407,7 @@ namespace PLNTSUM {
         screen->refresh_fields = false;
     }
 
-    void __cdecl Refresh_Plntsum_Fields() {
+    void Refresh_Plntsum_Fields(const game::s_game_state& world) {
         if (screen->fields_first_row != MOX::scroll_bar->first_visible_row ||
             screen->fields_total_rows != MOX::scroll_bar->total_rows ||
             screen->fields_sort_choice != sort_choice) {
@@ -417,11 +417,11 @@ namespace PLNTSUM {
         // Rebuilding fields during a scroll-bar drag would discard its active field.
         if (screen->refresh_fields && mouse::Mouse_Button() == 0) {
             fields::Clear_Fields();
-            Add_Plntsum_Fields();
+            Add_Plntsum_Fields(world);
         }
     }
 
-    void __cdecl Handle_Send_Button(int16_t input_id) {
+    void Handle_Send_Button(game::s_game& owner, int16_t input_id) {
         int16_t choice;
         uint8_t* status;
         uint8_t* other_status;
@@ -437,8 +437,8 @@ namespace PLNTSUM {
             return;
         }
 
-        if (EVENTS::Event_Check_Hyperspace_Flux(game::current_state) != 0) {
-            GENDRAW::Warning_Box(HAROLD::H_Message(0x13f));
+        if (EVENTS::Event_Check_Hyperspace_Flux(owner.world) != 0) {
+            GENDRAW::Warning_Box(owner, HAROLD::H_Message(0x13f));
             *status = 1;
             if (*other_status != 0) {
                 *other_status = 1;
@@ -455,13 +455,13 @@ namespace PLNTSUM {
             send_choice = choice;
         }
     }
-    void __cdecl Determine_Button_Status() {
-        Build_Ship_Summary();
+    void Determine_Button_Status(game::s_game_state& world) {
+        Build_Ship_Summary(world);
 
         draw_colony_button_status = 0;
         draw_outpost_button_status = 0;
 
-        if (MOX::scroll_bar->total_rows > 0 && EVENTS::Event_Check_Hyperspace_Flux(game::current_state) == 0) {
+        if (MOX::scroll_bar->total_rows > 0 && EVENTS::Event_Check_Hyperspace_Flux(world) == 0) {
             if (Send_Colony_Button_Selectable()) {
                 draw_colony_button_status = 1;
             }
@@ -478,7 +478,7 @@ namespace PLNTSUM {
         }
     }
 
-    void __cdecl Check_For_Colony_And_Outpost_Ships() {
+    void Check_For_Colony_And_Outpost_Ships(game::s_game_state& world) {
         found_colony_ship = 0;
         found_outpost_ship = 0;
         bool stop_searching = false;
@@ -497,14 +497,14 @@ namespace PLNTSUM {
 
             while (true) {
                 int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
-                s_ship_data* ship = &ship_slots::At(game::current_state, ship_idx);
+                s_ship_data* ship = &ship_slots::At(world, ship_idx);
 
-                bool can_order = HACCESS::Player_Can_Order_Ship(MOX::local_player, ship);
+                bool can_order = HACCESS::Player_Can_Order_Ship(world, MOX::local_player, ship);
 
                 // Colony ship check (SHIP_TYPE_COLONY = 1)
                 if (ship->d.ship_type == SHIP_TYPE_COLONY) {
                     if (can_order && ship->status != 1) {
-                        if (Ship_Is_Not_Colonizing(ship)) {
+                        if (Ship_Is_Not_Colonizing(world, ship)) {
                             draw_colony_button_status = 1;
                             found_colony_ship = 1;
                         }
@@ -514,7 +514,7 @@ namespace PLNTSUM {
                 // Outpost ship check (SHIP_TYPE_OUTPOST = 4)
                 if (ship->d.ship_type == SHIP_TYPE_OUTPOST) {
                     if (can_order && ship->status != 1) {
-                        if (Ship_Is_Not_Colonizing(ship)) {
+                        if (Ship_Is_Not_Colonizing(world, ship)) {
                             draw_outpost_button_status = 1;
                             found_outpost_ship = 1;
                         }
@@ -540,7 +540,7 @@ namespace PLNTSUM {
         }
     }
 
-    void Build_Ship_Summary() {
+    void Build_Ship_Summary(game::s_game_state& world) {
         n_ships_in_summary = 0;
         memset(ship_summary, 0xFF, sizeof(*ship_summary) * MAX_SHIPS);
         memset(can_reach_star, 0, sizeof(can_reach_star));
@@ -553,30 +553,30 @@ namespace PLNTSUM {
                 int16_t node_idx = MOX::ship_stack_start[stack_idx];
                 int16_t first_node_ship_idx = MOX::ship_node[node_idx].ship_idx;
 
-                if (HACCESS::Player_Can_Order_Ship(MOX::local_player, &ship_slots::At(game::current_state, first_node_ship_idx)) && node_idx != -1) {
+                if (HACCESS::Player_Can_Order_Ship(world, MOX::local_player, &ship_slots::At(world, first_node_ship_idx)) && node_idx != -1) {
                     bool stop_stack = false;
                     do {
                         int16_t icon_id = HACCESS::Ship_Icon_Id_From_Node_Ptr(node_idx);
                         ship_summary[n_ships_in_summary].ship_icon_id = icon_id;
 
                         int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
-                        int16_t owner = HACCESS::Ship_Owner(ship_idx).code;
-                        s_ship_data* ship = &ship_slots::At(game::current_state, ship_idx);
+                        int16_t owner = HACCESS::Ship_Owner(world, ship_idx).code;
+                        s_ship_data* ship = &ship_slots::At(world, ship_idx);
 
                         if (ship->id != game::NO_SHIP && ship->d.ship_type == SHIP_TYPE_COLONY && owner == MOX::Legacy_Local_Player_Slot() && ship->status < 3) {
                             ship_summary[n_ships_in_summary].colony_ship = ship->id;
-                            if (Ship_Is_Not_Colonizing(ship)) {
+                            if (Ship_Is_Not_Colonizing(world, ship)) {
                                 found_colony_ship = 1;
-                                Set_Colony_Ship_To_Star_Distances(n_ships_in_summary, ship->id);
+                                Set_Colony_Ship_To_Star_Distances(world, n_ships_in_summary, ship->id);
                                 ship_summary[n_ships_in_summary].colony_available = true;
                             } else {
                                 ship_summary[n_ships_in_summary].colony_available = false;
                             }
                         } else if (ship->id != game::NO_SHIP && ship->d.ship_type == SHIP_TYPE_OUTPOST && owner == MOX::Legacy_Local_Player_Slot() && ship->status < 3) {
                             ship_summary[n_ships_in_summary].outpost_ship = ship->id;
-                            if (Ship_Is_Not_Colonizing(ship)) {
+                            if (Ship_Is_Not_Colonizing(world, ship)) {
                                 found_outpost_ship = 1;
-                                Set_Outpost_Ship_To_Star_Distances(n_ships_in_summary, ship->id);
+                                Set_Outpost_Ship_To_Star_Distances(world, n_ships_in_summary, ship->id);
                                 ship_summary[n_ships_in_summary].output_available = true;
                             } else {
                                 ship_summary[n_ships_in_summary].output_available = false;
@@ -600,7 +600,7 @@ namespace PLNTSUM {
             }
         }
 
-        Update_Ship_Etas();
+        Update_Ship_Etas(world);
     }
 
     void Filter_Explored_Planets(game::s_game& owner, int16_t* summary_count) {
@@ -704,9 +704,9 @@ namespace PLNTSUM {
         return result;
     }
 
-    void Set_Colony_Ship_To_Star_Distances(int16_t ship_summary_idx, game::id_ship key) {
-        const auto ship_entry = game::current_state.ships.find(key);
-        const auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
+    void Set_Colony_Ship_To_Star_Distances(game::s_game_state& world, int16_t ship_summary_idx, game::id_ship key) {
+        const auto ship_entry = world.ships.find(key);
+        const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
         if (!ship || factions::Legacy_Code(ship->owner) != MOX::Legacy_Local_Player_Slot() || ship->status >= 3 || ship->d.ship_type != SHIP_TYPE_COLONY) return;
         bool in_stasis_1000 = false;
         bool in_stasis_500 = false;
@@ -728,10 +728,10 @@ namespace PLNTSUM {
         }
 
         for (int16_t star_idx = 0; star_idx < MAX_STARS; ++star_idx) {
-            int16_t summary_planet_idx = Summary_Planet_Index(star_idx);
+            int16_t summary_planet_idx = Summary_Planet_Index(world, star_idx);
 
             if (summary_planet_idx != -1) {
-                SHIPMOVE::Evaluate_Fleet_Move(game::current_state, moving_ships, game::Destination_At_Row(game::current_state, star_idx), &move_info);
+                SHIPMOVE::Evaluate_Fleet_Move(world, moving_ships, game::Destination_At_Row(world, star_idx), &move_info);
 
                 if (move_info.moving != 0) {
                     int16_t turns = (uint8_t)move_info.turns_left;
@@ -746,7 +746,7 @@ namespace PLNTSUM {
                     if (planet_summary[summary_planet_idx].best_colony_eta == -1 ||
                         turns < planet_summary[summary_planet_idx].best_colony_eta) {
                         for (int16_t p = 0; p < 5; ++p) {
-                            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[p];
+                            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[p];
                             if (planet_idx != game::NO_PLANET) {
                                 int16_t summary_id = Planet_Summary_Id(planet_idx);
                                 if (summary_id != -1) {
@@ -769,9 +769,9 @@ namespace PLNTSUM {
         }
     }
 
-    void Set_Outpost_Ship_To_Star_Distances(int16_t ship_summary_idx, game::id_ship key) {
-        const auto ship_entry = game::current_state.ships.find(key);
-        const auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
+    void Set_Outpost_Ship_To_Star_Distances(game::s_game_state& world, int16_t ship_summary_idx, game::id_ship key) {
+        const auto ship_entry = world.ships.find(key);
+        const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
         if (!ship || factions::Legacy_Code(ship->owner) != MOX::Legacy_Local_Player_Slot() || ship->status >= 3 || ship->d.ship_type != SHIP_TYPE_OUTPOST) return;
         bool in_stasis_1000 = false;
         bool in_stasis_500 = false;
@@ -787,10 +787,10 @@ namespace PLNTSUM {
         }
 
         for (int16_t star_idx = 0; star_idx < MAX_STARS; ++star_idx) {
-            int16_t summary_planet_idx = Summary_Planet_Index(star_idx);
+            int16_t summary_planet_idx = Summary_Planet_Index(world, star_idx);
 
             if (summary_planet_idx != -1) {
-                SHIPMOVE::Evaluate_Fleet_Move(game::current_state, moving_ships, game::Destination_At_Row(game::current_state, star_idx), &move_info);
+                SHIPMOVE::Evaluate_Fleet_Move(world, moving_ships, game::Destination_At_Row(world, star_idx), &move_info);
 
                 if (move_info.moving != 0) {
                     can_reach_star[star_idx] = 1;
@@ -805,7 +805,7 @@ namespace PLNTSUM {
                     if (planet_summary[summary_planet_idx].best_outpost_eta == -1 ||
                         turns < planet_summary[summary_planet_idx].best_outpost_eta) {
                         for (int16_t p = 0; p < 5; ++p) {
-                            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[p];
+                            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[p];
                             if (planet_idx != game::NO_PLANET) {
                                 int16_t summary_id = Planet_Summary_Id(planet_idx);
                                 if (summary_id != -1) {
@@ -879,27 +879,27 @@ namespace PLNTSUM {
         }
     }
 
-    void __cdecl Add_PlntSum_Galaxy_Map_Fields(int16_t* fields_array) {
+    void Add_PlntSum_Galaxy_Map_Fields(const game::s_game_state& world, int16_t* fields_array) {
         for (int16_t i = 0; i < MAX_STARS; ++i) {
             fields_array[i] = -1000;
         }
 
-        if (std::ssize(game::current_state.stars) > 0) {
-            for (int16_t j = 0; j < std::ssize(game::current_state.stars); ++j) {
+        if (std::ssize(world.stars) > 0) {
+            for (int16_t j = 0; j < std::ssize(world.stars); ++j) {
                 short x, y;
-                MOVEBOX::Get_Galaxy_Map_Star_XY(j, 443, 17, 180, 116, 0, 0, 0, &x, &y);
+                MOVEBOX::Get_Galaxy_Map_Star_XY(world, j, 443, 17, 180, 116, 0, 0, 0, &x, &y);
                 fields_array[j] = fields::Add_Hidden_Field(x, y, x + 5, y + 5, "", 41);
             }
         }
     }
 
-    static game::id_ship Ship_Sent_To_Planet(game::id_planet planet_idx, int16_t order_type) {
+    static game::id_ship Ship_Sent_To_Planet(const game::s_game_state& world, game::id_planet planet_idx, int16_t order_type) {
         // Update_Ship_Etas uses the last matching ship for each planet's icon.
-        for (int16_t ship_idx = static_cast<int16_t>(game::current_state.ship_slots.size()) - 1; ship_idx >= 0; --ship_idx) {
-            if (game::current_state.ship_slots[ship_idx] == game::NO_SHIP) continue;
-            s_ship_data* ship = &ship_slots::At(game::current_state, ship_idx);
+        for (int16_t ship_idx = static_cast<int16_t>(world.ship_slots.size()) - 1; ship_idx >= 0; --ship_idx) {
+            if (world.ship_slots[ship_idx] == game::NO_SHIP) continue;
+            const auto* ship = &ship_slots::At(world, ship_idx);
             if (ship->id != game::NO_SHIP && ship->d.ship_type == order_type && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot() &&
-                game::Ship_Target_Row(game::current_state, ship->position) >= 0 &&
+                game::Ship_Target_Row(world, ship->position) >= 0 &&
                 Colony_Ship_Auto_Colonization(ship) == planet_idx) {
                 return ship->id;
             }
@@ -907,9 +907,9 @@ namespace PLNTSUM {
         return game::NO_SHIP;
     }
 
-    void __cdecl Undo_Send_Order(game::id_planet planet_idx, int16_t order_type) {
-        auto& state = game::current_state;
-        const auto key = Ship_Sent_To_Planet(planet_idx, order_type);
+    void Undo_Send_Order(game::s_game& owner, game::id_planet planet_idx, int16_t order_type) {
+        auto& state = owner.world;
+        const auto key = Ship_Sent_To_Planet(state, planet_idx, order_type);
         const auto target_entry = state.ships.find(key);
         auto* target = target_entry == state.ships.end() ? nullptr : &target_entry->second;
         if (!target || !state.planets.contains(planet_idx)) return;
@@ -918,23 +918,23 @@ namespace PLNTSUM {
         char buffer2[200];
         char eta_str[40];
 
-        if (!HACCESS::Player_Can_Order_Ship(MOX::local_player, target)) {
+        if (!HACCESS::Player_Can_Order_Ship(state, MOX::local_player, target)) {
             int16_t msg_id = (order_type == SHIP_TYPE_COLONY) ? 0x149 /* HESTR_149_YOU_ARE_UNABLE_TO_UNDO */ : 0x14A /* HESTR_14A_YOU_ARE_UNABLE_TO_UNDO */;
             const char* msg = HAROLD::H_Message(msg_id);
             strlcpy(buffer1, msg, sizeof(buffer1));
-            char* planet_name = HACCESS::Get_Planet_Name_No_Prime(game::current_state, planet_idx);
+            char* planet_name = HACCESS::Get_Planet_Name_No_Prime(state, planet_idx);
             snprintf(buffer2, sizeof(buffer2), buffer1, planet_name);
-            GENDRAW::Warning_Box(buffer2);
+            GENDRAW::Warning_Box(owner, buffer2);
             PLNTSUM::screen->refresh_fields = true;
             return;
         }
 
         {
-            auto destination = game::Destination_At_Row(state, HAROLD::XY_To_Star_Id(before.x, before.y));
+            auto destination = game::Destination_At_Row(state, HAROLD::XY_To_Star_Id(state, before.x, before.y));
             if (destination.kind == game::e_star_destination::none) {
-                auto star = HACCESS::Nearest_Friendly_Star(key, MOX::local_player);
+                auto star = HACCESS::Nearest_Friendly_Star(state, key, MOX::local_player);
                 if (star == game::NO_STAR) {
-                    const auto home = state.planets.find(game::current_state.players.at(MOX::local_player.id).home_planet_id);
+                    const auto home = state.planets.find(state.players.at(MOX::local_player.id).home_planet_id);
                     if (home == state.planets.end()) return;
                     star = home->second.star_id;
                 }
@@ -943,7 +943,7 @@ namespace PLNTSUM {
 
             const game::id_ship keys[] = {key};
             s_ship_move_info move_info{};
-            if (SHIPMOVE::Evaluate_Fleet_Move(game::current_state, keys, destination, &move_info) == SHIPMOVE::e_fleet_evaluation::invalid_input) return;
+            if (SHIPMOVE::Evaluate_Fleet_Move(state, keys, destination, &move_info) == SHIPMOVE::e_fleet_evaluation::invalid_input) return;
             MOX::g_ship_move_info = move_info;
 
             int16_t eta_msg_id = (MOX::g_ship_move_info.turns_left == 1) ? 0x14B /* HESTR_14B_ETA_D_TURN */ : 0x14C /* HESTR_14C_ETA_D_TURNS */;
@@ -955,19 +955,19 @@ namespace PLNTSUM {
             strlcpy(buffer1, heading_raw, sizeof(buffer1));
 
             const char* eta_param = (MOX::g_ship_move_info.turns_left == 0) ? "" : eta_str;
-            char* planet_name = HACCESS::Get_Planet_Name_No_Prime(game::current_state, planet_idx);
+            char* planet_name = HACCESS::Get_Planet_Name_No_Prime(state, planet_idx);
 
             const auto row = game::Destination_Row(state, destination);
             if (row < 0) return;
             snprintf(buffer2, sizeof(buffer2), buffer1, planet_name, &game::Destination_Record_At_Row(state, row), eta_param);
 
-            if (GENDRAW::Do_Confirmation_Box(buffer2)) {
+            if (GENDRAW::Do_Confirmation_Box(owner, buffer2)) {
                 const auto ship_entry = state.ships.find(key);
                 auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
                 if (ship && *ship == before && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot() &&
-                    SHIPMOVE::Order_Fleet_Move(game::current_state, keys, destination, &move_info)) {
+                    SHIPMOVE::Order_Fleet_Move(state, keys, destination, &move_info)) {
                     SHIPS::Clear_Auto_Colonization_Flag(ship);
-                    PLNTSUM::Update_Ship_Etas();
+                    PLNTSUM::Update_Ship_Etas(state);
                 }
             }
             PLNTSUM::screen->refresh_fields = true;
@@ -985,7 +985,7 @@ namespace PLNTSUM {
         animate::Draw(x, y, screen->pics[13]);
     }
 
-    int16_t __cdecl Get_ETA_To_Star(int16_t star_idx) {
+    int16_t Get_ETA_To_Star(game::s_game_state& world, int16_t star_idx) {
         auto best_ship = game::NO_SHIP;
 
         if (MOX::scroll_bar->total_rows > 0) {
@@ -995,12 +995,12 @@ namespace PLNTSUM {
                 }
 
                 const auto planet_idx = planet_summary[i].planet_id.get();
-                if (game::Star_Row(game::current_state, game::current_state.planets.at(planet_idx).star_id) == star_idx) {
+                if (game::Star_Row(world, world.planets.at(planet_idx).star_id) == star_idx) {
                     // Preserve the old preference for the later roster row.
                     const auto colony = planet_summary[i].best_colony_ship.get();
                     const auto outpost = planet_summary[i].best_outpost_ship.get();
-                    const auto colony_row = game::Ship_Slot(game::current_state, colony);
-                    const auto outpost_row = game::Ship_Slot(game::current_state, outpost);
+                    const auto colony_row = game::Ship_Slot(world, colony);
+                    const auto outpost_row = game::Ship_Slot(world, outpost);
                     if (outpost_row > colony_row) best_ship = outpost;
                     else if (colony_row >= 0) best_ship = colony;
                 }
@@ -1008,7 +1008,7 @@ namespace PLNTSUM {
         }
 
         if (best_ship != game::NO_SHIP) {
-            return HAROLD::N_Turns_To_Star(best_ship, game::Destination_At_Row(game::current_state, star_idx));
+            return HAROLD::N_Turns_To_Star(world, best_ship, game::Destination_At_Row(world, star_idx));
         }
 
         return 0;

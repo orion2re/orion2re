@@ -392,12 +392,12 @@ namespace OFFICER {
         if (leader->status == 4) {
             const auto* player = &owner.world.players.at(MOX::local_player.id);
             if (player->bc < cost) {
-                Not_Enough_BCs_Message(leader_idx, cost);
+                Not_Enough_BCs_Message(owner, leader_idx, cost);
             } else {
                 result = (int16_t)Ask_For_Hire(owner, leader_idx);
             }
         } else {
-            Already_Hired_Message(leader_idx);
+            Already_Hired_Message(owner, leader_idx);
         }
 
         return result;
@@ -432,7 +432,7 @@ namespace OFFICER {
                     sizeof(message),
                     HAROLD::H_Message(0x117),
                     Leader_Name(leader_idx, 0));
-                HAROLD::User_Box(
+                HAROLD::User_Box(owner,
                     &MOX::draw_main_screen_to_back, message, 3);
                 return;
             }
@@ -449,7 +449,7 @@ namespace OFFICER {
                     sizeof(message),
                     HAROLD::H_Message(message_id),
                     Leader_Name(leader_idx, 0));
-                HAROLD::User_Box(
+                HAROLD::User_Box(owner,
                     &MOX::draw_main_screen_to_back, message, 3);
                 return;
             }
@@ -466,7 +466,7 @@ namespace OFFICER {
                     HAROLD::H_Message(HESTR_120_S_IS_IN_SS_HIRING_QUEU),
                     Leader_Name(leader_idx, 0),
                     game::current_state.players[player_idx].name);
-                HAROLD::User_Box(
+                HAROLD::User_Box(owner,
                     &MOX::draw_main_screen_to_back, message, 3);
                 return;
             }
@@ -477,7 +477,7 @@ namespace OFFICER {
                 HAROLD::H_Message(HESTR_132_MAKE_S_AVAILABLE_TO_S),
                 Leader_Name(leader_idx, 1),
                 game::current_state.players.at(MOX::local_player.id).name);
-            if (HAROLD::User_Box(
+            if (HAROLD::User_Box(owner,
                     &MOX::draw_main_screen_to_back, message, 1) != 0) {
                 game::current_state.players.at(MOX::local_player.id).officer_for_hire =
                     leader_slots::Decode(leader_idx);
@@ -487,7 +487,7 @@ namespace OFFICER {
         }
     }
 
-    void __cdecl Not_Enough_BCs_Message(int16_t leader_idx, int32_t cost) {
+    void Not_Enough_BCs_Message(game::s_game& owner, int16_t leader_idx, int32_t cost) {
         char format_string[200];
         char output_buffer[256];
 
@@ -496,14 +496,14 @@ namespace OFFICER {
 
         char* leader_name = Leader_Name(leader_idx, 1);
 
-        snprintf(output_buffer, sizeof(output_buffer), format_string, game::current_state.players.at(MOX::local_player.id).bc, leader_name, (int32_t)cost);
+        snprintf(output_buffer, sizeof(output_buffer), format_string, owner.world.players.at(MOX::local_player.id).bc, leader_name, (int32_t)cost);
 
-        Officer_Screen_User_Box(output_buffer, 0);
+        Officer_Screen_User_Box(owner, output_buffer, 0);
 
         MOX::officer_selected = -1;
     }
 
-    void __cdecl Already_Hired_Message(int16_t officer_id) {
+    void Already_Hired_Message(game::s_game& owner, int16_t officer_id) {
         char format_buffer[200];
         char output_buffer[200];
 
@@ -515,7 +515,7 @@ namespace OFFICER {
 
         snprintf(output_buffer, sizeof(output_buffer), format_buffer, leader_name);
 
-        Officer_Screen_User_Box(output_buffer, 0);
+        Officer_Screen_User_Box(owner, output_buffer, 0);
 
         MOX::officer_selected = -1;
     }
@@ -548,8 +548,6 @@ namespace OFFICER {
             MOX::officers_original_star_id[i] = current_state.leaders.at(i).star_location;
         }
     }
-
-    static void Draw_Officer_Screen_In_World(const game::s_game_state& world);
 
     void Draw_Officer_Screen_To_Back(const game::s_game_state& world) {
         bool is_fleet_screen = OFFICER::Is_Fleet_Officer_Screen();
@@ -616,12 +614,12 @@ namespace OFFICER {
 
         if (Is_Fleet_Officer_Screen() && MOX::small_ship_stack_ptr > -1) {
             int16_t ship_id = MOX::ship_stack_start[MOX::small_ship_stack_ptr];
-            KEN::Load_Player_Ship_Palette(HACCESS::Ship_Stack_Owner(ship_id));
+            KEN::Load_Player_Ship_Palette(owner.world, HACCESS::Ship_Stack_Owner(ship_id));
         }
 
         palstore::Darken_Palette(100);
         video::Set_Page_Off();
-        Draw_Officer_Screen_In_World(owner.world);
+        Draw_Officer_Screen(owner);
         palette::Clear_Palette_Changes(0, 0xFF);
         RUSS::Mox_Sync_Update(owner);
 
@@ -666,10 +664,7 @@ namespace OFFICER {
     }
 
     void __cdecl Draw_Officer_Screen(game::s_game& owner) {
-        Draw_Officer_Screen_In_World(owner.world);
-    }
-
-    static void Draw_Officer_Screen_In_World(const game::s_game_state& world) {
+        const auto& world = owner.world;
         char buffer[100];
         int32_t hire_cost;
         int16_t maint_cost;
@@ -688,25 +683,25 @@ namespace OFFICER {
                     MOX::scanned_big_ship = -1;
                 }
                 if (MOX::small_ship_stack_ptr > -1) {
-                    FLT1::Draw_Fltscrn_Big_Ship_Icons(29);
+                    FLT1::Draw_Fltscrn_Big_Ship_Icons(owner.world, 29);
                 }
             } else {
                 OFFICER::offscrn_skip_draw_ships = 0;
             }
         } else {
-            Wrapper_For_Offscrn_System_Popup(game::Star_Row(world, officer_star_displayed));
+            Wrapper_For_Offscrn_System_Popup(owner, game::Star_Row(world, officer_star_displayed));
         }
 
         MOVEBOX::Draw_Galaxy_Map_Box(nullptr, 0, 306, 235, 318, 169, 0, 0, 0, 0, 1, 0);
-        FLT1::Draw_Fltscrn_Ship_Destination_Lines(29);
-        FLT1::Draw_Fltscrn_Small_Ship_Icons();
+        FLT1::Draw_Fltscrn_Ship_Destination_Lines(owner.world, 29);
+        FLT1::Draw_Fltscrn_Small_Ship_Icons(owner.world);
 
         if (MOX::scanned_small_ship > -1) {
             Print_Galmap_Scanned_Ship(MOX::scanned_small_ship);
         }
 
         if (MOX::small_ship_stack_ptr > -1 && is_fleet_screen) {
-            FLT1::Draw_Flashing_Small_Ship_Icon();
+            FLT1::Draw_Flashing_Small_Ship_Icon(owner.world);
         }
 
         if (MOX::scanned_big_ship > -1 && is_fleet_screen) {
@@ -850,11 +845,11 @@ namespace OFFICER {
 
         Reload_Officer_Screen_Pictures();
         SHIPS::Build_Ship_Icons(world);
-        FLT::Set_Fltscrn_Small_Ship_Icon_XYs(0x132, 0xEB, 0x13E, 0xA9);
+        FLT::Set_Fltscrn_Small_Ship_Icon_XYs(owner.world, 0x132, 0xEB, 0x13E, 0xA9);
 
         if (Is_Fleet_Officer_Screen()) {
             if (MOX::small_ship_stack_ptr < 0) {
-                FLT2::Set_Initial_Stack_Pointer();
+                FLT2::Set_Initial_Stack_Pointer(owner.world);
             }
 
             if (MOX::small_ship_stack_ptr != -1 &&
@@ -872,7 +867,7 @@ namespace OFFICER {
             }
             officer_star_displayed = game::Star_Key_At_Row(world, star_idx);
             officer_star_chosen = game::Star_Key_At_Row(world, star_idx);
-            if (star_idx >= 0) SYS::Init_System_Display(star_idx);
+            if (star_idx >= 0) SYS::Init_System_Display(owner, star_idx);
         }
 
         MOX::draw_officer_to_back = 1;
@@ -987,16 +982,16 @@ namespace OFFICER {
                                     char buffer[200];
                                     const char* fmt = HAROLD::H_Message(0x12D /* HESTR_12D_S_CANNOT_BE_PUT_INTO_S */);
                                     snprintf(buffer, sizeof(buffer), fmt, Leader_Name((int16_t)MOX::officer_selected, 0));
-                                    Officer_Screen_User_Box(buffer, 0);
+                                    Officer_Screen_User_Box(owner, buffer, 0);
                                 } else {
-                                    Assign_Captain(leader_slots::Decode(MOX::officer_selected), key);
+                                    Assign_Captain(owner, leader_slots::Decode(MOX::officer_selected), key);
                                     MOX::draw_officer_to_back = 1;
                                     Deselect_Offpop_Icons();
                                 }
                                 if (const auto icon = Chosen_Ship_Icon(); icon >= 0) MOX::fltscrn_big_icon[icon].selected = 0;
                             }
                         } else {
-                            Officer_Screen_User_Box(HAROLD::H_Message(0x12C /* HESTR_12C_YOU_MAY_NOT_PLACE_LEAD */), 3);
+                            Officer_Screen_User_Box(owner, HAROLD::H_Message(0x12C /* HESTR_12C_YOU_MAY_NOT_PLACE_LEAD */), 3);
                         }
                     }
                 } else if (scan_res == 1) {
@@ -1010,7 +1005,7 @@ namespace OFFICER {
             }
             if (officer_button_mode == -1) {
                 int16_t star_scan_id, star_id;
-                int map_res = MAINSCR::Scan_Galaxy_Map_Fields(scanned_id, input, &star_scan_id, &star_id);
+                int map_res = MAINSCR::Scan_Galaxy_Map_Fields(owner.world, scanned_id, input, &star_scan_id, &star_id);
                 if (star_scan_id > -1) {
                     MOX::galaxy_map_scanned_star = game::Star_Key_At_Row(world, star_scan_id);
                     MOX::scanned_small_ship = -1;
@@ -1031,7 +1026,7 @@ namespace OFFICER {
             if (officer_button_mode == -1 && !is_fleet) {
                 game::id_planet clicked_planet;
                 int16_t hovered_ship_idx, clicked_ship_idx, hovered_system_icon;
-                int16_t sys_res = MAINSCR::Scan_System_Display_Fields(scanned_id, input, MOX::planet_buttons, &clicked_planet, &hovered_ship_idx, &clicked_ship_idx, &hovered_system_icon);
+                int16_t sys_res = MAINSCR::Scan_System_Display_Fields(owner, scanned_id, input, MOX::planet_buttons, &clicked_planet, &hovered_ship_idx, &clicked_ship_idx, &hovered_system_icon);
                 MOX::system_display_ship_scanned = hovered_ship_idx;
                 if (hovered_system_icon > -1) {
                     MOX::system_icon_scanned = hovered_system_icon;
@@ -1039,7 +1034,7 @@ namespace OFFICER {
                 if (sys_res == 0 && clicked_planet != game::NO_PLANET) {
                     const auto colony = world.planets.at(clicked_planet).colony_id;
                     if (world.colonies.contains(colony) && MAINSCR::officer_screen_return_screen == 0x27) {
-                        Officer_Screen_User_Box(HAROLD::H_Message(0x12E), 0);
+                        Officer_Screen_User_Box(owner, HAROLD::H_Message(0x12E), 0);
                     }
                 }
             }
@@ -1048,7 +1043,7 @@ namespace OFFICER {
                 if (input == next_btn) {
                     if (Is_Fleet_Officer_Screen()) {
                         int16_t dummy_out;
-                        MAINSCR::Cycle_Ship_Icons(&MOX::small_ship_stack_ptr, &dummy_out, 1);
+                        MAINSCR::Cycle_Ship_Icons(owner.world, &MOX::small_ship_stack_ptr, &dummy_out, 1);
                         FLT1::Restore_Current_Fleet_Summary();
                         needs_help_reset = 1;
                         MOX::scanned_big_ship = -1;
@@ -1059,7 +1054,7 @@ namespace OFFICER {
                 } else if (input == prev_btn) {
                     if (Is_Fleet_Officer_Screen()) {
                         int16_t dummy_out;
-                        MAINSCR::Cycle_Ship_Icons(&MOX::small_ship_stack_ptr, &dummy_out, 0);
+                        MAINSCR::Cycle_Ship_Icons(owner.world, &MOX::small_ship_stack_ptr, &dummy_out, 0);
                         FLT1::Restore_Current_Fleet_Summary();
                         needs_help_reset = 1;
                         MOX::scanned_big_ship = -1;
@@ -1086,7 +1081,7 @@ namespace OFFICER {
                     mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
                 } else {
                     if (MOX::officer_selected > -1) {
-                        Move_Officer_To_Limbo((int16_t)MOX::officer_selected);
+                        Move_Officer_To_Limbo(owner, (int16_t)MOX::officer_selected);
                     } else {
                         officer_button_mode = 1;
                         mouse::Set_Mouse_List(&DIP_SCRN::diplomacy_hand_mouse, 1);
@@ -1139,7 +1134,7 @@ namespace OFFICER {
 
             if (exit_screen == 0) {
                 video::Set_Page_Off();
-                Draw_Officer_Screen_In_World(world);
+                Draw_Officer_Screen(owner);
                 RUSS::Mox_Sync_Update(owner);
             }
 
@@ -1152,7 +1147,7 @@ namespace OFFICER {
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         Move_From_Limbo_To_Pool();
         Check_For_Colony_Calculation_Update();
-        COLCALC::Do_Player_Colony_Calculations(MOX::local_player);
+        COLCALC::Do_Player_Colony_Calculations(owner, MOX::local_player);
 
         MOX::cur_map_scale = (int16_t)saved_map_scale;
         MOX::reloaded_ship_palette = 0;
@@ -1168,14 +1163,14 @@ namespace OFFICER {
         animate::Draw(300, 12, MOX::officer_fleet_box_seg);
     }
 
-    void __cdecl Text_Box_With_Refresh(const char* title, const char* body) {
-        TEXTBOX::Text_Box(title, body);
+    void Text_Box_With_Refresh(game::s_game& owner, const char* title, const char* body) {
+        TEXTBOX::Text_Box(owner, title, body);
 
         if (OFFICER::full_draw == 0) {
             video::Set_Page_Off();
             MOX::draw_officer_to_back = 1;
-            Draw_Officer_Screen_In_World(current_state);
-            RUSS::Mox_Sync_Update();
+            Draw_Officer_Screen(owner);
+            RUSS::Mox_Sync_Update(owner);
         }
     }
 
@@ -1476,8 +1471,8 @@ namespace OFFICER {
                     mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
                     snprintf(final_msg, sizeof(final_msg), format_str, Leader_Name(MOX::officer_selected, 1));
 
-                    if (plan && Officer_Screen_User_Box(final_msg, 1) != 0 && MOX::local_player == plan->leader.employer &&
-                        SHIPMOVE::Confirm_Officer_Routes(plan->routes) && MOX::local_player == plan->leader.employer &&
+                    if (plan && Officer_Screen_User_Box(owner, final_msg, 1) != 0 && MOX::local_player == plan->leader.employer &&
+                        SHIPMOVE::Confirm_Officer_Routes(owner, plan->routes) && MOX::local_player == plan->leader.employer &&
                         Apply_Release(world, *plan, true, true)) {
                         Build_Captain_Id_List();
                         Get_Officer_Pictures();
@@ -1495,14 +1490,14 @@ namespace OFFICER {
                         officer_button_mode = -1;
                         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
                     } else {
-                        Move_Officer_To_Limbo(field2);
+                        Move_Officer_To_Limbo(owner, field2);
                     }
                     MOX::draw_officer_to_back = 1;
                 } else if (is_fleet_screen) {
                     if (Chosen_Ship_Icon() >= 0) {
                         const auto key = officer_ship_chosen;
                         if (Leader_Can_Be_Assigned(field2) != 0) {
-                            Assign_Captain(leader_slots::Decode(MOX::officer_selected), key);
+                            Assign_Captain(owner, leader_slots::Decode(MOX::officer_selected), key);
                             MOX::draw_officer_to_back = 1;
                             Deselect_Offpop_Icons();
                         } else {
@@ -1510,15 +1505,15 @@ namespace OFFICER {
                             char final_msg[200];
                             strlcpy(format_str, HAROLD::H_Message(HESTR_127_S_MUST_BE_HIRED_BEFORE), sizeof(format_str));
                             snprintf(final_msg, sizeof(final_msg), format_str, Leader_Name(MOX::officer_selected, 0));
-                            Officer_Screen_User_Box(final_msg, 0);
+                            Officer_Screen_User_Box(owner, final_msg, 0);
                         }
                         MOX::officer_selected = -1;
                     }
-                } else if (officer_star_chosen != game::NO_STAR && HAROLD::Player_Has_Colony(MOX::local_player, game::Star_Row(world, officer_star_chosen))) {
+                } else if (officer_star_chosen != game::NO_STAR && HAROLD::Player_Has_Colony(world, MOX::local_player, game::Star_Row(world, officer_star_chosen))) {
                     if (Leader_Can_Be_Assigned(MOX::officer_selected) != 0) {
                         const auto& leader = world.leaders.at(static_cast<uint8_t>(MOX::officer_selected));
                         if (leader.star_location != officer_star_chosen) {
-                            Assign_Governor(leader_slots::Decode(MOX::officer_selected), officer_star_chosen);
+                            Assign_Governor(owner, leader_slots::Decode(MOX::officer_selected), officer_star_chosen);
                             MOX::draw_officer_to_back = 1;
                         }
                     } else {
@@ -1531,7 +1526,7 @@ namespace OFFICER {
                             strlcpy(format_str, HAROLD::H_Message(HESTR_128_YOU_CANNOT_ASSIGN_S_TO), sizeof(format_str));
                             snprintf(final_msg, sizeof(final_msg), format_str, Leader_Name(MOX::officer_selected, 0), world.stars.at(officer_star_chosen).name);
                         }
-                        Officer_Screen_User_Box(final_msg, 0);
+                        Officer_Screen_User_Box(owner, final_msg, 0);
                     }
                     MOX::officer_selected = -1;
                 }
@@ -1539,9 +1534,9 @@ namespace OFFICER {
         } else if (scan_result == 1) {
             if (field1 != -1) {
                 int32_t bonus = Officer_Skill_Bonus(MOX::Legacy_Local_Player_Slot(), field2, field1);
-                Print_Officer_Skill_Help(field1, static_cast<int16_t>(bonus), field2);
+                Print_Officer_Skill_Help(owner, field1, static_cast<int16_t>(bonus), field2);
             } else {
-                Find_Selected_Leader(field2);
+                Find_Selected_Leader(owner, field2);
             }
         }
     }
@@ -1572,11 +1567,10 @@ namespace OFFICER {
         }
     }
 
-    int8_t Get_Ship_Leader_ETA(game::s_game_state& state, const s_player& player, game::id_leader key, const s_ship_data& ship) {
+    int8_t Get_Ship_Leader_ETA(const game::s_game_state& state, const s_player& player, game::id_leader key,
+        const s_ship_data& ship, const s_prev_leader_data* previous) {
         if (key.id >= state.leaders.size()) return 5;
-        const auto* previous = &state == &current_state && prev_leaders ? &prev_leaders[key.id] : nullptr;
-        auto& world = state;
-        const auto* source = previous ? [&] { const auto entry = world.ships.find(previous->ship_location.get()); return entry == world.ships.end() ? nullptr : &entry->second; }()
+        const auto* source = previous ? [&] { const auto entry = state.ships.find(previous->ship_location.get()); return entry == state.ships.end() ? nullptr : &entry->second; }()
             : game::Find_Leader_Ship(state, state.leaders.at(key.id));
         const bool at_same_place = source && source->x == ship.x && source->y == ship.y;
         if (!previous) {
@@ -1599,23 +1593,24 @@ namespace OFFICER {
             return 0;
         }
 
-        if (HAROLD::XY_To_Star_Id(ship.x, ship.y) == home_star_id) {
+        if (HAROLD::XY_To_Star_Id(state, ship.x, ship.y) == home_star_id) {
             return 0;
         }
 
         return 5;
     }
 
-    static int8_t Get_Star_Leader_ETA(const game::s_game_state& state, const s_player& player, game::id_leader key, game::id_star target) {
+    static int8_t Get_Star_Leader_ETA(const game::s_game_state& state, const s_player& player, game::id_leader key,
+        game::id_star target, const s_prev_leader_data* previous) {
         const auto home = state.planets.find(player.home_planet_id);
         const auto home_star = home == state.planets.end() ? game::NO_STAR : home->second.star_id;
         if (target == game::NO_STAR || key.id >= state.leaders.size()) return 5;
-        if (&state != &current_state || OFFICER::prev_leaders == nullptr) {
+        if (!previous) {
             if (target == home_star && state.leaders.at(key.id).status == 0) {
                 return 0;
             }
         } else {
-            auto& prev = OFFICER::prev_leaders[key.id];
+            const auto& prev = *previous;
             if (prev.status == 0 || prev.status == 4) {
                 if (target == home_star) {
                     return 0;
@@ -1628,31 +1623,28 @@ namespace OFFICER {
         return 5;
     }
 
-    int8_t __cdecl Get_Star_Leader_ETA(const game::s_game_state& state, game::id_player player_key, game::id_leader leader, int16_t target_star_index) {
-        return Get_Star_Leader_ETA(state, state.players.at(player_key.id), leader, game::Star_Key_At_Slot(state, target_star_index));
-    }
-
-    void Assign_Captain(game::id_leader officer, game::id_ship key) {
-        if (officer.id >= current_state.leaders.size()) return;
+    void Assign_Captain(game::s_game& owner, game::id_leader officer, game::id_ship key) {
+        auto& world = owner.world;
+        if (officer.id >= world.leaders.size()) return;
         const auto leader_idx = leader_slots::Encode(officer); // Dialogue catalog slot.
         char format_buf[200];
         char display_buf[200];
         int8_t eta;
 
         {
-            const auto target_ship_entry = current_state.ships.find(key);
-            auto* target_ship = target_ship_entry == current_state.ships.end() ? nullptr : &target_ship_entry->second;
+            const auto target_ship_entry = world.ships.find(key);
+            auto* target_ship = target_ship_entry == world.ships.end() ? nullptr : &target_ship_entry->second;
             if (!target_ship || target_ship->status >= 3 || target_ship->d.ship_type != SHIP_TYPE_COMBAT) return;
             if (factions::Legacy_Code(target_ship->owner) != MOX::Legacy_Local_Player_Slot()) {
                 strlcpy(format_buf, HAROLD::H_Message(HESTR_117_YOU_MAY_NOT_ASSIGN_S_T), sizeof(format_buf));
                 snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(leader_idx, 0));
-                Officer_Screen_User_Box(display_buf, 3);
+                Officer_Screen_User_Box(owner, display_buf, 3);
                 return;
             }
 
-            auto& world = current_state;
             const auto player = MOX::local_player;
-            eta = Get_Ship_Leader_ETA(world, world.players.at(player.id), officer, *target_ship);
+            eta = Get_Ship_Leader_ETA(world, world.players.at(player.id), officer, *target_ship,
+                prev_leaders ? &prev_leaders[officer.id] : nullptr);
             const auto plan = Plan_Assignment(world, player, officer, key, eta);
             if (!plan) return;
             const auto* target_name = plan->target_ship->d.name;
@@ -1669,36 +1661,37 @@ namespace OFFICER {
                 }
             }
 
-            if (Officer_Screen_User_Box(display_buf, 1)) {
+            if (Officer_Screen_User_Box(owner, display_buf, 1)) {
                 if (MOX::local_player != player || !Assignment_Is_Current(world, *plan)) return;
                 const auto existing_leader = leader_slots::Encode(plan->incumbent);
                 bool proceed = true;
 
                 if (existing_leader != -1) {
-                    auto* leader = &current_state.leaders.at(existing_leader);
+                    auto* leader = &world.leaders.at(existing_leader);
                     int16_t msg_id = (leader->eta < 1) ? HESTR_11B_S_CURRENTLY_ON_S_WILL_ : HESTR_11A_S_IN_ROUTE_TO_S_WILL_B;
 
                     strlcpy(format_buf, HAROLD::H_Message(msg_id), sizeof(format_buf));
                     snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(existing_leader, 1), target_name);
-                    proceed = Officer_Screen_User_Box(display_buf, 1) != 0;
+                    proceed = Officer_Screen_User_Box(owner, display_buf, 1) != 0;
                 }
 
                 if (proceed && MOX::local_player == player && Assignment_Is_Current(world, *plan) &&
-                    SHIPMOVE::Confirm_Officer_Routes(plan->routes) && MOX::local_player == player) {
+                    SHIPMOVE::Confirm_Officer_Routes(owner, plan->routes) && MOX::local_player == player) {
                     Apply_Assignment(world, *plan, {.replace_incumbent = true, .accept_route_warnings = true});
                 }
             }
         }
     }
 
-    void Assign_Governor(game::id_leader officer, game::id_star key) {
-        auto& world = current_state;
+    void Assign_Governor(game::s_game& owner, game::id_leader officer, game::id_star key) {
+        auto& world = owner.world;
         const auto player = MOX::local_player;
         if (player.id >= MAX_PLAYERS || officer.id >= world.leaders.size() || !world.stars.contains(key)) return;
         const auto leader_idx = leader_slots::Encode(officer); // Dialogue catalog slot.
         char format_buf[200];
         char display_buf[200];
-        const auto eta = Get_Star_Leader_ETA(world, world.players.at(player.id), officer, key);
+        const auto eta = Get_Star_Leader_ETA(world, world.players.at(player.id), officer, key,
+            prev_leaders ? &prev_leaders[officer.id] : nullptr);
         const auto plan = Plan_Assignment(world, player, officer, key, eta);
         if (!plan) return;
         {
@@ -1717,18 +1710,18 @@ namespace OFFICER {
                 }
             }
 
-            if (Officer_Screen_User_Box(display_buf, 1)) {
+            if (Officer_Screen_User_Box(owner, display_buf, 1)) {
                 if (MOX::local_player != player || !Assignment_Is_Current(world, *plan)) return;
                 const auto existing_leader = leader_slots::Encode(plan->incumbent);
                 bool proceed = true;
 
                 if (leader_idx != existing_leader && existing_leader != -1) {
-                    auto* leader = &current_state.leaders.at(existing_leader);
+                    auto* leader = &world.leaders.at(existing_leader);
                     int16_t msg_id = (leader->eta < 1) ? HESTR_11B_S_CURRENTLY_ON_S_WILL_ : HESTR_11A_S_IN_ROUTE_TO_S_WILL_B;
 
                     strlcpy(format_buf, HAROLD::H_Message(msg_id), sizeof(format_buf));
                     snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(existing_leader, 1), target_name);
-                    proceed = Officer_Screen_User_Box(display_buf, 1) != 0;
+                    proceed = Officer_Screen_User_Box(owner, display_buf, 1) != 0;
                 }
 
                 if (proceed && MOX::local_player == player) {
@@ -1738,13 +1731,13 @@ namespace OFFICER {
         }
     }
 
-    int16_t __cdecl Officer_Screen_User_Box(const char* message, int16_t type) {
+    int16_t Officer_Screen_User_Box(game::s_game& owner, const char* message, int16_t type) {
         int16_t result = -1;
 
         if (type == 1) {
-            result = GENDRAW::Confirmation_Box(message);
+            result = GENDRAW::Do_Confirmation_Box(owner, message);
         } else if (type == 3) {
-            GENDRAW::Warning_Box(message);
+            GENDRAW::Warning_Box(owner, message);
         } else if (type == 5) {
             int8_t duration = MOX::global_var;
             if (duration < 0) {
@@ -1752,16 +1745,16 @@ namespace OFFICER {
             }
 
             MOX::global_var = duration;
-            TEXTBOX::Timed_Text_Box(nullptr, message, static_cast<int16_t>(duration));
+            TEXTBOX::Timed_Text_Box(owner, nullptr, message, static_cast<int16_t>(duration));
             MOX::global_var = 0;
         } else {
-            GENDRAW::Message_Box(message);
+            GENDRAW::Message_Box(owner, message);
         }
 
         video::Set_Page_Off();
         MOX::draw_officer_to_back = 1;
-        Draw_Officer_Screen_In_World(current_state);
-        RUSS::Mox_Sync_Update();
+        Draw_Officer_Screen(owner);
+        RUSS::Mox_Sync_Update(owner);
 
         return result;
     }
@@ -1803,7 +1796,7 @@ namespace OFFICER {
         Clear_Chosen_Ship();
     }
 
-    void __cdecl Print_Officer_Skill_Help(int16_t skill_id, int16_t bonus, int16_t leader_idx) {
+    void Print_Officer_Skill_Help(game::s_game& owner, int16_t skill_id, int16_t bonus, int16_t leader_idx) {
         char leader_name_buf[80];
         char skill_desc_buf[256];
         char skill_name_buf[80];
@@ -1811,7 +1804,7 @@ namespace OFFICER {
         char* leader_raw_name = Leader_Name(leader_idx, 1);
         snprintf(leader_name_buf, sizeof(leader_name_buf), MOX::s_fmt_s, leader_raw_name);
 
-        if (MOX::settings.language != 4 && current_state.leaders.at(leader_idx).title[0] != '\0') {
+        if (MOX::settings.language != 4 && owner.world.leaders.at(leader_idx).title[0] != '\0') {
             strlcat(leader_name_buf, ",", sizeof(leader_name_buf));
         }
 
@@ -1830,14 +1823,15 @@ namespace OFFICER {
         MISC::Replace_Char(skill_name_buf, '_', ' ');
 
         if (MOX::current_screen == SCREEN_OFFICERS) {
-            Text_Box_With_Refresh(skill_name_buf, skill_desc_buf);
+            Text_Box_With_Refresh(owner, skill_name_buf, skill_desc_buf);
         } else {
-            TEXTBOX::Text_Box(skill_name_buf, skill_desc_buf);
+            TEXTBOX::Text_Box(owner, skill_name_buf, skill_desc_buf);
         }
     }
 
-    void __cdecl Move_Officer_To_Limbo(int16_t leader_idx) {
-        auto& leader = current_state.leaders.at(leader_idx);
+    void Move_Officer_To_Limbo(game::s_game& owner, int16_t leader_idx) {
+        auto& world = owner.world;
+        auto& leader = world.leaders.at(leader_idx);
 
         if (leader.status == 4 /* CAPTURED/PRISONER */) {
             const char* message_template = HAROLD::H_Message(HESTR_12B_YOU_MAY_NOT_PLACE_S_IN);
@@ -1849,13 +1843,13 @@ namespace OFFICER {
 
             snprintf(final_message, sizeof(final_message), template_buffer, leader_name);
 
-            Officer_Screen_User_Box(final_message, 3);
+            Officer_Screen_User_Box(owner, final_message, 3);
             return;
         }
 
-        const auto plan = Plan_Release(current_state, leader_slots::Decode(leader_idx));
-        if (!plan || !SHIPMOVE::Confirm_Officer_Routes(plan->routes) || MOX::local_player != plan->leader.employer ||
-            !Apply_Release(current_state, *plan, false, true)) return;
+        const auto plan = Plan_Release(world, leader_slots::Decode(leader_idx));
+        if (!plan || !SHIPMOVE::Confirm_Officer_Routes(owner, plan->routes) || MOX::local_player != plan->leader.employer ||
+            !Apply_Release(world, *plan, false, true)) return;
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         officer_button_mode = -1;
         MOX::officer_selected = -1;
@@ -1884,7 +1878,7 @@ namespace OFFICER {
             }
 
             const auto star_idx = game::Star_Row(world, officer_star_displayed);
-            if (star_idx >= 0) SYS::Init_System_Display(star_idx);
+            if (star_idx >= 0) SYS::Init_System_Display(owner, star_idx);
             MOX::draw_officer_to_back = 1;
             OFFICER::officer_star_chosen = OFFICER::officer_star_displayed;
             OFFICER::Reload_Officer_Screen_Pictures();
@@ -1894,7 +1888,7 @@ namespace OFFICER {
             return;
         }
 
-        FLT1::Set_Small_Ship_Stack_Pointer(0);
+        FLT1::Set_Small_Ship_Stack_Pointer(owner.world, 0);
 
         if (MOX::small_ship_stack_ptr != -1) {
             int16_t stack_id = MOX::ship_stack_start[MOX::small_ship_stack_ptr];
@@ -1903,7 +1897,7 @@ namespace OFFICER {
             }
         }
 
-        FLT2::Build_Fltscrn_Big_Icon_Fields(
+        FLT2::Build_Fltscrn_Big_Icon_Fields(owner.world,
             MOX::small_ship_stack_ptr,
             MOX::scroll_bar->first_visible_row);
         OFFICER::Reload_Officer_Screen_Pictures();
@@ -1912,7 +1906,7 @@ namespace OFFICER {
         OFFICER::offscrn_skip_draw_ships = 1;
         OFFICER::Draw_Officer_Screen(owner);
         RUSS::Mox_Sync_Update(owner);
-        KEN::Load_Player_Ship_Palette(factions::From_Player(MOX::local_player));
+        KEN::Load_Player_Ship_Palette(owner.world, factions::From_Player(MOX::local_player));
 
         *out_flag = 1;
         MOX::old_small_ship_stack_ptr = -1;
@@ -1946,13 +1940,13 @@ namespace OFFICER {
         }
     }
 
-    void __cdecl Wrapper_For_Offscrn_System_Popup(int16_t system_id) {
+    void Wrapper_For_Offscrn_System_Popup(game::s_game& owner, int16_t system_id) {
         if (system_id < 0) return;
-        if (SYS::Ok_To_View_System(system_id, MOX::local_player)) {
-            SYS::Init_System_Display(system_id);
+        if (SYS::Ok_To_View_System(owner.world, system_id, MOX::local_player)) {
+            SYS::Init_System_Display(owner, system_id);
         }
 
-        SYS::Draw_System_Display_Popup(
+        SYS::Draw_System_Display_Popup(owner.world,
             system_id,
             0,
             s__00551100,
@@ -2544,7 +2538,7 @@ namespace OFFICER {
      * and performs the assignment.
      */
     void __cdecl Ai_Assign_Leader_To_Ship(game::s_game_state& state, s_player* player, game::id_leader leader, s_ship_data* ship) {
-        const auto eta = Get_Ship_Leader_ETA(state, *player, leader, *ship);
+        const auto eta = Get_Ship_Leader_ETA(state, *player, leader, *ship, nullptr);
         Assign_Leader_To_Ship(state, leader, ship, eta);
     }
 
@@ -2918,10 +2912,10 @@ namespace OFFICER {
                 MOX::officer_dn_button_seg,
                 "+",
                 0x28);
-            FLT2::Fleet_Screen_Big_Icon_Fields(big_icon_fields, 0x264, 0x2d, 0xa, 0x79);
+            FLT2::Fleet_Screen_Big_Icon_Fields(world, big_icon_fields, 0x264, 0x2d, 0xa, 0x79);
             MOX::scroll_bar->total_rows = (short)MOX::n_fltscrn_rows;
         } else {
-            Add_Display_Popup_Fields(game::Star_Row(current_state, officer_star_displayed));
+            Add_Display_Popup_Fields(world, game::Star_Row(world, officer_star_displayed));
         }
 
         MOX::scroll_bar->up_btn = *up_btn;
@@ -2951,7 +2945,7 @@ namespace OFFICER {
             s__00551100,
             0x29);
 
-        FLT2::Add_Fltscrn_Small_Icon_Fields();
+        FLT2::Add_Fltscrn_Small_Icon_Fields(world);
 
         int16_t galaxy_map_name_field;
         MOVEBOX::Add_Galaxy_Map_Fields_2(
@@ -3019,11 +3013,11 @@ namespace OFFICER {
         return false;
     }
 
-    void __cdecl Add_Display_Popup_Fields(int16_t system_id) {
+    void Add_Display_Popup_Fields(const game::s_game_state& world, int16_t system_id) {
         int16_t popup_close_field;
         int16_t popup_name_field;
 
-        SYS::Add_System_Display_Popup_Fields(system_id, 0x132, 0x11, 0, 0, 0, 0, &popup_close_field, nullptr, &popup_name_field);
+        SYS::Add_System_Display_Popup_Fields(world, system_id, 0x132, 0x11, 0, 0, 0, 0, &popup_close_field, nullptr, &popup_name_field);
     }
 
     void __cdecl Print_ETA_On_Officer_Picture(int16_t leader_idx, int16_t x, int16_t y, int16_t w) {
@@ -3114,15 +3108,16 @@ namespace OFFICER {
         strlcpy(dst, Leader_Name(officer_idx, 0), dst_size);
     }
 
-    void __cdecl Find_Selected_Leader(int16_t leader_idx) {
+    void Find_Selected_Leader(game::s_game& owner, int16_t leader_idx) {
+        const auto& world = owner.world;
         char msg_buf1[200];
         char msg_buf2[200];
         char msg_buf3[200];
 
-        const auto& leader = current_state.leaders.at(leader_idx);
+        const auto& leader = world.leaders.at(leader_idx);
         const bool captain = leader.type == LEADER_TYPE_SHIP;
-        const auto* ship = captain ? game::Find_Leader_Ship(current_state, leader) : nullptr;
-        const auto location = captain ? -1 : game::Leader_Assignment_Row(current_state, leader);
+        const auto* ship = captain ? game::Find_Leader_Ship(world, leader) : nullptr;
+        const auto location = captain ? -1 : game::Leader_Assignment_Row(world, leader);
 
         msg_buf2[0] = '\0';
         msg_buf3[0] = '\0';
@@ -3141,12 +3136,12 @@ namespace OFFICER {
         if (msg_buf2[0] == '\0') {
             if (ship) {
                 const auto key = ship->id;
-                const auto target = current_state.stars.find(ship->position.star_id);
-                if (ship->status == 4 && ship->position.target == game::e_ship_target::star && target != current_state.stars.end()) {
+                const auto target = world.stars.find(ship->position.star_id);
+                if (ship->status == 4 && ship->position.target == game::e_ship_target::star && target != world.stars.end()) {
                     strlcpy(msg_buf1, HAROLD::H_Message(HESTR_113_S_IS_LOCATED_ON_S_WHIC), sizeof(msg_buf1));
                     snprintf(msg_buf2, sizeof(msg_buf2), msg_buf1, Leader_Name(leader_idx, 0), ship, &target->second);
                 } else {
-                    int16_t stack_id = HACCESS::Ship_Stack_From_Ship_Key(key);
+                    int16_t stack_id = HACCESS::Ship_Stack_From_Ship_Key(owner.world, key);
                     if (stack_id == -1) {
                         strlcpy(msg_buf1, HAROLD::H_Message(HESTR_114_S_CANNOT_BE_LOCATED), sizeof(msg_buf1));
                         snprintf(msg_buf2, sizeof(msg_buf2), msg_buf1, Leader_Name(leader_idx, 0));
@@ -3155,29 +3150,29 @@ namespace OFFICER {
                         MOX::small_ship_stack_ptr = stack_id;
                         FLT1::Restore_Current_Fleet_Summary();
                         fleet_icon_ship_id_to_move = key;
-                        if (const auto* focused = [&] { const auto entry = current_state.ships.find(key); return entry == current_state.ships.end() ? nullptr : &entry->second; }(); diff && focused) {
+                        if (const auto* focused = [&] { const auto entry = world.ships.find(key); return entry == world.ships.end() ? nullptr : &entry->second; }(); diff && focused) {
                             snprintf(msg_buf3, sizeof(msg_buf3), HAROLD::H_Message(HESTR_115_TRANSFERING_DISPLAY_TO), focused);
                         }
                     }
                 }
             } else {
-                officer_star_chosen = game::Star_Key_At_Row(current_state, location);
+                officer_star_chosen = game::Star_Key_At_Row(world, location);
                 bool diff = officer_star_displayed != officer_star_chosen;
                 officer_star_displayed = officer_star_chosen;
                 if (diff) {
-                    snprintf(msg_buf3, sizeof(msg_buf3), HAROLD::H_Message(HESTR_116_TRANSFERING_DISPLAY_TO), &game::current_state.stars.at(officer_star_chosen));
+                    snprintf(msg_buf3, sizeof(msg_buf3), HAROLD::H_Message(HESTR_116_TRANSFERING_DISPLAY_TO), &world.stars.at(officer_star_chosen));
                 }
             }
         }
 
         if (msg_buf2[0] != '\0') {
-            Officer_Screen_User_Box(msg_buf2, 3);
+            Officer_Screen_User_Box(owner, msg_buf2, 3);
         } else if (msg_buf3[0] != '\0') {
             MOX::global_var = 0;
-            if (game::current_state.rules.game_difficulty != GAME_DIFFICULTY_TUTOR) {
+            if (world.rules.game_difficulty != GAME_DIFFICULTY_TUTOR) {
                 MOX::global_var = 0xf;
             }
-            Officer_Screen_User_Box(msg_buf3, 5);
+            Officer_Screen_User_Box(owner, msg_buf3, 5);
         }
     }
 
@@ -3363,11 +3358,11 @@ namespace OFFICER {
         }
     }
 
-    void __cdecl Rescued_Loknar_Popup(int16_t* tech_app_ids, int16_t tech_app_count) {
+    void Rescued_Loknar_Popup(game::s_game& owner, int16_t* tech_app_ids, int16_t tech_app_count) {
         char buffer[500];
 
         Make_Loknar_Message(buffer, sizeof(buffer), tech_app_ids, tech_app_count);
-        HAROLD::User_Box(&MOX::draw_main_screen_to_back, buffer, 0);
+        HAROLD::User_Box(owner, &MOX::draw_main_screen_to_back, buffer, 0);
         MOX::FULL_DRAW_SCREEN_FLAG = 1;
     }
 
@@ -3435,14 +3430,6 @@ namespace OFFICER {
         return result;
     }
 
-    int32_t __cdecl Calculate_Officer_Cost(game::id_player player_key, game::id_leader leader) {
-        return Officer_Cost(player_key, leader);
-    }
-
-    bool __cdecl Marooned_Hero_At_Star_Can_Join(game::id_star star, game::id_leader* hero, game::id_player player_key) {
-        return Marooned_Hero_At_Star_Can_Join(current_state, star, hero, player_key, MOX::Tech_Grant_Context());
-    }
-
     bool Marooned_Hero_At_Star_Can_Join(game::s_game_state& state, game::id_star star, game::id_leader* hero, game::id_player player_key, const game::s_tech_grant_context& context) {
         bool found = false;
         auto deassign_id = game::NO_LEADER;
@@ -3491,7 +3478,7 @@ namespace OFFICER {
     }
 
     void Ai_Assign_Leader_To_Star(game::s_game_state& world, game::id_player player_key, game::id_leader leader, s_star_data& star) {
-        const auto eta = Get_Star_Leader_ETA(world, world.players.at(player_key.id), leader, star.id);
+        const auto eta = Get_Star_Leader_ETA(world, world.players.at(player_key.id), leader, star.id, nullptr);
         Assign_Leader_To_Star(world, player_key, leader, &star, eta);
     }
 
@@ -4030,7 +4017,7 @@ namespace OFFICER {
         }
     }
 
-    void __cdecl Wrapper_For_Officer_Popup_Help_Fields(int16_t field_x, int16_t officer_idx) {
+    void Wrapper_For_Officer_Popup_Help_Fields(game::s_game& owner, int16_t field_x, int16_t officer_idx) {
         int16_t skill_id = -1;
 
         for (int16_t skill_index = 0; skill_index < 5; ++skill_index) {
@@ -4055,7 +4042,7 @@ namespace OFFICER {
         const int16_t skill_bonus =
             static_cast<int16_t>(OFFICER::Officer_Skill_Bonus(static_cast<uint32_t>(MOX::Legacy_Local_Player_Slot()), officer_idx, skill_id));
 
-        OFFICER::Print_Officer_Skill_Help(skill_id, skill_bonus, officer_idx);
+        OFFICER::Print_Officer_Skill_Help(owner, skill_id, skill_bonus, officer_idx);
         allocate::Pop_Block(MOX::screen_seg);
     }
 

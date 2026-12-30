@@ -68,6 +68,7 @@ namespace {
     }
 
     bool Can_Bomb_Planet(
+        const game::s_game_state& world,
         int16_t ship_idx,
         int16_t planet_idx,
         uint8_t bombing_range) {
@@ -75,9 +76,9 @@ namespace {
         int16_t ship_offset_y;
         int16_t planet_offset_x;
         int16_t planet_offset_y;
-        COMBINIT::Ship_Center_Offsets(
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat,
             ship_idx, &ship_offset_x, &ship_offset_y);
-        COMBINIT::Ship_Center_Offsets(
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat,
             planet_idx, &planet_offset_x, &planet_offset_y);
 
         int32_t distance_x =
@@ -387,7 +388,7 @@ namespace CMBTFIRE {
     template<bool live>
     static void Clear_Destruction_Links(const game::s_game_state& world, game::s_combat_context& combat,
         int16_t source, int16_t (&ordnance)[15]) {
-        if constexpr (live) COMBAT1::Remove_Continuing_Effect_Specials(source);
+        if constexpr (live) COMBAT1::Remove_Continuing_Effect_Specials(world, source);
         else {
             COMBAT1::Clear_Continuing_Effect_Links(combat, source);
             COMBAT1::Refresh_After_Continuing_Effect_Removal(world, combat, ordnance);
@@ -410,8 +411,9 @@ namespace CMBTFIRE {
         }
     }
 
-    void __cdecl Destroy_Ship_By(int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state, int16_t killer_ship_idx) {
+    void Destroy_Ship_By(game::s_game& owner, int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state, int16_t killer_ship_idx) {
         if (ship_idx < 0 || ship_idx >= MAX_COMBAT_SHIPS) return;
+        auto& world = owner.world;
         auto& combat = game::current_combat;
         auto& ship = combat.combat_data[ship_idx];
         // A spherical blast can re-enter before the source is marked destroyed.
@@ -421,28 +423,28 @@ namespace CMBTFIRE {
         const bool first_destruction = ship.unit_status == 0;
         const auto new_owner = ship.owner == combat.attacking_faction ? combat.defending_faction : combat.attacking_faction;
         ship.is_retreating = 0;
-        Clear_Destruction_Links<true>(game::current_state, combat, ship_idx, MOX::ordnance_bonus);
+        Clear_Destruction_Links<true>(world, combat, ship_idx, MOX::ordnance_bonus);
 
         if (MOX::apply_damage_to_planet != 1) {
             ship.unit_status = 5;
         } else if (ship.unit_status == 0) {
             const int16_t destruction_type = death_state > 1 ? death_state : 1;
             if (MOX::super_fast_flag == 0) {
-                CMBTSPEC::Destroy_Ship_FX(ship_idx, draw_x, draw_y, destruction_type);
+                CMBTSPEC::Destroy_Ship_FX(owner, ship_idx, draw_x, draw_y, destruction_type);
             } else if (destruction_type > 1 && factions::Legacy_Code(ship.previous_owner) < 10) {
                 const int16_t damage = CMBTFIR2::Damage_From_Ship_Exploding(ship_idx);
-                CMBTSPEC::Do_Spherical_SFX(ship_idx, draw_x, draw_y, destruction_type, damage);
+                CMBTSPEC::Do_Spherical_SFX(owner, ship_idx, draw_x, draw_y, destruction_type, damage);
                 ship.unit_status = 5;
             } else {
                 ship.plasma_web_damage = 0;
                 ship.unit_status = 5;
-                COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
+                COMBAT1::Assign_Combat_Grids(owner.world, MOX::cur_ship);
             }
         }
-        Finish_Ship_Destruction<true>(game::current_state, combat, ship_idx, new_owner, MOX::ordnance_bonus);
+        Finish_Ship_Destruction<true>(world, combat, ship_idx, new_owner, MOX::ordnance_bonus);
         if (first_destruction) {
             const orion2re::lua::game::s_ship_destroyed_event event{ship_idx, killer_ship_idx, death_state};
-            orion2re::lua::game::Ship_Destroyed(game::current_state, &event);
+            orion2re::lua::game::Ship_Destroyed(owner, &event);
         }
     }
 
@@ -469,8 +471,8 @@ namespace CMBTFIRE {
         Finish_Ship_Destruction<false>(world, combat, ship_idx, new_owner, ordnance);
     }
 
-    void __cdecl Destroy_Ship(int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state) {
-        Destroy_Ship_By(ship_idx, draw_x, draw_y, death_state, -1);
+    void Destroy_Ship(game::s_game& owner, int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state) {
+        Destroy_Ship_By(owner, ship_idx, draw_x, draw_y, death_state, -1);
     }
 
     int16_t __cdecl Target_Is_Legal_For_Weapon(int16_t weapon_id, uint16_t specials, int16_t target_idx, int16_t target_type) {
@@ -557,7 +559,7 @@ namespace CMBTFIRE {
         }
     }
 
-    int16_t __cdecl Weapon_In_Range(int16_t weapon_slot_idx, int16_t ship_idx, int16_t target_idx, int16_t target_type, int16_t range) {
+    int16_t Weapon_In_Range(const game::s_game_state& world, int16_t weapon_slot_idx, int16_t ship_idx, int16_t target_idx, int16_t target_type, int16_t range) {
         uint16_t specials;
         int16_t weapon_id;
 
@@ -580,29 +582,29 @@ namespace CMBTFIRE {
                     ship_idx, SPECIAL_TRANSPORTERS) != 0) {
                 bombing_range = BOARDING::board_range.transporters;
             }
-            return Can_Bomb_Planet(
+            return Can_Bomb_Planet(world,
                 ship_idx, target_idx, bombing_range);
         }
 
         if (range == 0) {
             switch (weapon_id) {
                 case WEAPON_PULSAR:
-                    return Spherical_Effect_In_Range(
+                    return Spherical_Effect_In_Range(world, game::current_combat,
                         ship_idx, target_idx, target_type, SPHERICAL_EFFECT_PULSAR);
                 case WEAPON_SPATIAL_COMPRESSOR:
-                    return Spherical_Effect_In_Range(
+                    return Spherical_Effect_In_Range(world, game::current_combat,
                         ship_idx, target_idx, target_type, SPHERICAL_EFFECT_SPATIAL_COMPRESSOR);
                 case WEAPON_PLASMA_FLUX:
-                    return Spherical_Effect_In_Range(
+                    return Spherical_Effect_In_Range(world, game::current_combat,
                         ship_idx, target_idx, target_type, SPHERICAL_EFFECT_PLASMA_FLUX);
                 default:
                     break;
             }
 
             if (target_type == 1) {
-                range = CMBTAI::Range_To_Missile(ship_idx, target_idx);
+                range = CMBTAI::Range_To_Missile(world, game::current_combat, ship_idx, target_idx);
             } else {
-                range = CMBTAI::Range_To_Ship(ship_idx, target_idx);
+                range = CMBTAI::Range_To_Ship(world, game::current_combat, ship_idx, target_idx);
             }
         }
 
@@ -867,8 +869,8 @@ namespace CMBTFIRE {
 
     void __cdecl Apply_Damage_To_Missile(int16_t missile_idx, int16_t* damage_io, uint16_t specials, uint16_t weapon_flags) {
         auto& missile = MOX::missile[missile_idx];
-        int16_t max_hits = (int16_t)CMBTMIS::Get_Missile_Hits(
-            missile.type, missile.owner.get().code, missile.specials);
+        int16_t max_hits = (int16_t)CMBTMIS::Get_Missile_Hits(game::current_state,
+            missile.type, factions::From_Legacy(missile.owner.get().code), missile.specials);
         *damage_io = Accumulate_Flyer_Damage(missile, *damage_io, max_hits);
     }
 
@@ -1478,15 +1480,16 @@ namespace CMBTFIRE {
         return result.kills;
     }
 
-    int16_t __cdecl Fire_Beam_Weapon(int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage) {
+    int16_t Fire_Beam_Weapon(game::s_game_state& world, int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage) {
         *hit_x = *hit_y = *damage = 0;
         uint16_t return_flags = 0;
         const bool ship_target = target_type == TARGET_TYPE_SHIP;
-        const int16_t shield_arc = ship_target ? Facing_Shield(CMBTDRW1::Relative_Bearing(target, source)) : 0;
-        const int16_t range = ship_target ? CMBTAI::Range_To_Ship(source, target) : CMBTAI::Range_To_Missile(source, target);
+        const int16_t shield_arc = ship_target ? Facing_Shield(CMBTDRW1::Relative_Bearing(world, game::current_combat, target, source)) : 0;
+        const int16_t range = ship_target ? CMBTAI::Range_To_Ship(world, game::current_combat, source, target)
+            : CMBTAI::Range_To_Missile(world, game::current_combat, source, target);
         const auto ordnance = MOX::ordnance_bonus[MOX::combat_data[source].owner.code];
         if (ship_target && target != 0) {
-            const auto result = Resolve_Unit_Beam_Trigger(game::current_state, game::current_combat, source, target,
+            const auto result = Resolve_Unit_Beam_Trigger(world, game::current_combat, source, target,
                 weapon_id, specials, range, shield_arc, ordnance, CMBTFIR2::Live_Damage_Environment());
             *hit_x = result.damage;
             *hit_y = result.shield_damage;
@@ -1495,14 +1498,14 @@ namespace CMBTFIRE {
         }
         if (!ship_target) {
             auto& flyer = MOX::missile[target];
-            const auto result = Resolve_Flyer_Beam_Trigger(game::current_state, MOX::combat_data[source], flyer,
-                weapon_id, specials, range, ordnance, CMBTMIS::Missile_Dcv(flyer.type, MOX::combat_data[flyer.source_unit_idx].owner),
+            const auto result = Resolve_Flyer_Beam_Trigger(world, MOX::combat_data[source], flyer,
+                weapon_id, specials, range, ordnance, CMBTMIS::Missile_Dcv(world, game::current_combat,
+                    flyer.type, MOX::combat_data[flyer.source_unit_idx].owner),
                 COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_RANGEMASTER_UNIT) == 1,
                 COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_HIGH_ENERGY_FOCUS) != 0);
             *hit_x = result.kills;
             return result.flags;
         }
-        auto& world = game::current_state;
         const auto& defender = MOX::combat_data[target];
         const auto trigger = Prepare_Beam_Trigger(weapon_id, specials, range,
             COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_RANGEMASTER_UNIT) == 1,
@@ -1548,14 +1551,15 @@ namespace CMBTFIRE {
         return result;
     }
 
-    void __cdecl Energy_Absorber_Attack(int16_t source_ship_idx, int16_t target_ship_idx) {
+    void Energy_Absorber_Attack(game::s_game& owner, int16_t source_ship_idx, int16_t target_ship_idx) {
+        const auto& world = owner.world;
         s_beam_fx_entry beam_fx_entries[16];
         struct_::Clear_Structure(beam_fx_entries, sizeof(beam_fx_entries));
 
         int32_t damage_bonus = 0;
-        int16_t target_shield_arc = Facing_Shield(CMBTDRW1::Relative_Bearing(target_ship_idx, source_ship_idx));
+        int16_t target_shield_arc = Facing_Shield(CMBTDRW1::Relative_Bearing(world, game::current_combat, target_ship_idx, source_ship_idx));
 
-        int16_t range = CMBTAI::Range_To_Ship(source_ship_idx, target_ship_idx);
+        int16_t range = CMBTAI::Range_To_Ship(world, game::current_combat, source_ship_idx, target_ship_idx);
         int32_t hit_bonus;
         Get_Beam_Weapon_Modifiers(source_ship_idx, range, 0, 3, &hit_bonus, &damage_bonus);
 
@@ -1590,7 +1594,7 @@ namespace CMBTFIRE {
 
         if (MOX::apply_damage_to_planet != 0 && MOX::super_fast_flag == 0) {
             if (CMBTDRW1::Ship_Completely_On_Screen(target_ship_idx) == 0) {
-                COMBINIT::Snap_Center_Combat_Screen(MOX::combat_data[target_ship_idx].x, MOX::combat_data[target_ship_idx].y);
+                COMBINIT::Snap_Center_Combat_Screen(world, MOX::combat_data[target_ship_idx].x, MOX::combat_data[target_ship_idx].y);
             }
 
             beam_fx_entries[0].weapon_id = 0x2e;
@@ -1602,7 +1606,7 @@ namespace CMBTFIRE {
             beam_fx_entries[0].is_damage_entry = 0;
             beam_fx_entries[0].specials = 0;
 
-            BEAMS::Beam_SFX(
+            BEAMS::Beam_SFX(world,
                 source_ship_idx,
                 (MOX::combat_data[source_ship_idx].x - MOX::cur_combat_x) * 20,
                 (MOX::combat_data[source_ship_idx].y - MOX::cur_combat_y) * 20,
@@ -1614,7 +1618,7 @@ namespace CMBTFIRE {
         }
 
         if (is_dead != 0) {
-            Destroy_Ship_By(target_ship_idx,
+            Destroy_Ship_By(owner, target_ship_idx,
                 MOX::combat_data[target_ship_idx].x * 20,
                 MOX::combat_data[target_ship_idx].y * 20,
                 is_dead,
@@ -1685,10 +1689,10 @@ namespace CMBTFIRE {
         }
     }
 
-    void __cdecl Place_Ship_In_Stasis(int16_t ship_idx, int16_t source_idx) {
+    void Place_Ship_In_Stasis(const game::s_game_state& world, int16_t ship_idx, int16_t source_idx) {
         MOX::combat_data[ship_idx].stasis_source_idx = (uint16_t)source_idx;
-        CMBTFIRE::Retarget_Missiles_Aimed_At(ship_idx);
-        COMBAT1::Remove_Continuing_Effect_Specials(ship_idx);
+        CMBTFIRE::Retarget_Missiles_Aimed_At(world, game::current_combat, ship_idx);
+        COMBAT1::Remove_Continuing_Effect_Specials(world, ship_idx);
     }
 
 } // namespace CMBTFIRE

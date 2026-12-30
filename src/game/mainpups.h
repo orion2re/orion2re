@@ -76,9 +76,9 @@ namespace MAINPUPS {
 
     void __cdecl Load_Colony_Fields();
 
-    void __cdecl Set_G_Special_Value(int16_t star_idx);
+    void Set_G_Special_Value(game::s_game_state& world, int16_t star_idx);
 
-    void __cdecl Update_Selection_Fields();
+    void Update_Selection_Fields(game::s_game& owner);
 
     void __cdecl Draw_Selection_Popup(game::s_game& owner);
 
@@ -92,7 +92,7 @@ namespace MAINPUPS {
      */
     game::id_planet Check_System_Display_Fields_Selection(game::s_game& owner, int16_t* mouse_x, int16_t* mouse_y, int16_t* selection_confirmed);
 
-    int8_t __cdecl New_Colony_Confirmation_Box(game::id_planet planet_idx);
+    int8_t New_Colony_Confirmation_Box(game::s_game& owner, game::id_planet planet_idx);
 
     void __cdecl Load_SLIDER_Popup();
     void __cdecl Load_Slider_Fields();
@@ -120,7 +120,7 @@ namespace MAINPUPS {
 
     void __cdecl Eric_Push_Fields();
 
-    void __cdecl Add_Selection_Fields();
+    void Add_Selection_Fields(game::s_game& owner);
 
     void __cdecl Draw_Tax_Rate_Popup(game::s_game& owner);
 
@@ -130,13 +130,13 @@ namespace MAINPUPS {
 
     void Mainpups_Tested_Execute_Autofunction(game::s_game& owner);
 
-    void __cdecl Leader_Technology_String(game::id_player player, int16_t leader_idx, char* output_buf, uint32_t output_buf_size);
+    void Leader_Technology_String(const game::s_game_state& world, game::id_player player, int16_t leader_idx, char* output_buf, uint32_t output_buf_size);
 
-    void __cdecl Evaluate_Tax_Rate_Input(int16_t* input_val, int16_t* scan_val, int16_t* exit_flag);
+    void Evaluate_Tax_Rate_Input(game::s_game& owner, int16_t* input_val, int16_t* scan_val, int16_t* exit_flag);
 
     void __cdecl Do_Popup_Cleanup();
 
-    void __cdecl Load_Colony_Combat_Popup();
+    void Load_Colony_Combat_Popup(const game::s_game_state& world);
 
     void __cdecl Draw_Colony_Combat_Popup(game::s_game& owner);
 
@@ -145,40 +145,40 @@ namespace MAINPUPS {
      * @param popup_mode Popup mode selector used by the combat popup loop.
      * @param combat_state_ptr Current bombing/invasion substate used to choose available actions.
      */
-    void __cdecl Update_Colony_Combat_Fields(int16_t popup_mode, int16_t* combat_state_ptr);
+    void Update_Colony_Combat_Fields(const game::s_game_state& world, int16_t popup_mode, int16_t* combat_state_ptr);
 
     /**
      * Adds the actionable colony-combat buttons for the current popup mode and combat state.
      * @param popup_mode Popup mode selector used by the combat popup loop.
      * @param combat_state_ptr Current bombing/invasion substate used to choose available actions.
      */
-    void __cdecl Add_Colony_Combat_Fields(int16_t popup_mode, int16_t* combat_state_ptr);
+    void Add_Colony_Combat_Fields(const game::s_game_state& world, int16_t popup_mode, int16_t* combat_state_ptr);
 
     void __cdecl Setup_To_Apply_Bomb_Hits(s_combat_bomb_result* result, int16_t* p_bomb_hits_remaining, int16_t* p_bio_hits_remaining);
 
     void Apply_Next_Bomb_Hit(game::s_game_state& world, s_combat_bomb_result* bomb, int16_t* state, int16_t* bomb_hits, int16_t* bio_hits);
 
-    int16_t __cdecl Evaluate_Colony_Combat_Input(int16_t* field_id_ptr, int16_t* unused_input, int16_t* close_popup_flag, int16_t* selection_idx_ptr);
+    int16_t Evaluate_Colony_Combat_Input(game::s_game& owner, int16_t* field_id_ptr, int16_t* unused_input, int16_t* close_popup_flag, int16_t* selection_idx_ptr);
 
-    void __cdecl Load_Combat_Colony_Picture_To_Screen_Seg(game::id_colony colony_idx);
+    void Load_Combat_Colony_Picture_To_Screen_Seg(const game::s_game_state& world, game::id_colony colony_idx);
 
     void __cdecl Load_System_Discovery_Popup();
 
     void __cdecl Clear_System_Special_Slots();
 
-    void __cdecl Update_Discovery_Fields();
+    void Update_Discovery_Fields(game::s_game& owner);
 
     void __cdecl Draw_Discovery_Popup(game::s_game& owner);
 
-    void __cdecl Do_Evaluate_Discovery_Input(int16_t* mouse_x, int16_t* mouse_y);
+    void Do_Evaluate_Discovery_Input(game::s_game& owner, int16_t* mouse_x, int16_t* mouse_y);
 
-    void __cdecl Evaluate_Discovery_Input(int16_t* input_1, int16_t* input_2);
+    void Evaluate_Discovery_Input(game::s_game& owner, int16_t* input_1, int16_t* input_2);
 
     void Marooned_Officer_Fails_Popup(game::s_game& owner, int16_t star_idx, int16_t officer_idx);
 
     void Marooned_Officer_Joins_Popup(game::s_game& owner, int16_t star_idx, int16_t officer_idx);
 
-    void __cdecl Build_Generic_Planet_Or_Colony_Description_String_Formatted(game::id_planet planet_idx, char* buffer, uint32_t buffer_size);
+    void Build_Generic_Planet_Or_Colony_Description_String_Formatted(const game::s_game_state& world, game::id_planet planet_idx, char* buffer, uint32_t buffer_size);
 
     game::id_star Dragon_New_Star_Popup(game::s_game& owner, game::id_player player, game::id_star origin);
 
@@ -188,7 +188,7 @@ namespace MAINPUPS {
 
     void __cdecl Update_Dragon_New_Star_Fields();
 
-    game::id_star Evaluate_Dragon_New_Star_Input(int16_t field_idx, int16_t mouse_field, int16_t* status, game::id_star origin);
+    game::id_star Evaluate_Dragon_New_Star_Input(game::s_game& owner, int16_t field_idx, int16_t mouse_field, int16_t* status, game::id_star origin);
 
     using defense_selection = std::variant<std::monostate, game::owner_slot, game::id_colony>;
     defense_selection Defense_Colony_Selection_Popup(game::s_game& owner, int16_t star_idx, game::id_player player);
@@ -197,7 +197,7 @@ namespace MAINPUPS {
 
     void __cdecl Draw_Defense_Selection_Popup(game::s_game& owner);
 
-    void __cdecl Update_Colony_Defense_Fields();
+    void Update_Colony_Defense_Fields(game::s_game& owner);
 
     defense_selection Evaluate_Defense_Selection_Input(game::s_game& owner, int16_t* field_idx, int16_t* mouse_status, int16_t* selection_made);
 
@@ -209,7 +209,7 @@ namespace MAINPUPS {
      */
     defense_selection Check_System_Display_Fields_Defense_Selection(game::s_game& owner, int16_t* mouse_x, int16_t* mouse_y, int16_t* selection_made);
 
-    void __cdecl Player_Attacked_Popup(game::owner_slot attacker, game::owner_slot defender, int16_t star_idx, game::id_colony colony_idx);
+    void Player_Attacked_Popup(game::s_game& owner, game::owner_slot attacker, game::owner_slot defender, int16_t star_idx, game::id_colony colony_idx);
 
     int16_t Slider_Popup(game::s_game& owner, int16_t min, int16_t max, int16_t initial_value, char* msg, int16_t popup_style);
 
@@ -293,5 +293,5 @@ namespace MAINPUPS {
         int16_t bombing_result,
         int8_t has_stellar_converter);
 
-    int8_t __cdecl Player_Has_Colony_Or_Outpost_At_Star(game::id_player player, game::id_star star);
+    int8_t Player_Has_Colony_Or_Outpost_At_Star(const game::s_game_state& world, game::id_player player, game::id_star star);
 } // namespace MAINPUPS

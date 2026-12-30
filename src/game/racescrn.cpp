@@ -108,7 +108,7 @@ namespace RACESCRN {
         Calculate_Icon_Group_Data(group);
     }
 
-    void __cdecl Draw_Race_Text(s_racescrn_race_display* display) {
+    void Draw_Race_Text(game::s_game_state& world, s_racescrn_race_display* display) {
         char treaty_text_buffer[200];
         char treaty_segment_buffer[64];
         int16_t spy_bonus;
@@ -119,13 +119,13 @@ namespace RACESCRN {
             int16_t race_text_y = race_text[i * 2 + 1];
 
             if (display->is_empty_slot != 0 ||
-                (HAROLD::Player_Is_Omniscient(MOX::local_player) && game::current_state.players.at(MOX::local_player.id).contact[display->player.id] == 0)) {
+                (HAROLD::Player_Is_Omniscient(world, MOX::local_player) && world.players.at(MOX::local_player.id).contact[display->player.id] == 0)) {
                 fonts::Set_Font_Style(4, &race_normal_color);
                 fonts::Print_Centered(race_text_x + 0x5B, race_text_y + 10, no_contact_str);
 
                 if (i < MOX::active_count &&
-                    HAROLD::Player_Is_Omniscient(MOX::local_player) &&
-                    game::current_state.players.at(MOX::local_player.id).contact[display->player.id] == 0) {
+                    HAROLD::Player_Is_Omniscient(world, MOX::local_player) &&
+                    world.players.at(MOX::local_player.id).contact[display->player.id] == 0) {
                     fonts::Set_Font_Style_Outline(2, &race_high_color);
                     BILL::Squeeze_Centered_Print(
                         race_picture[i * 2],
@@ -144,7 +144,7 @@ namespace RACESCRN {
                 if (display->is_eliminated == 0) {
                     treaty_text_buffer[0] = '\0';
 
-                    int16_t treaty = game::current_state.players.at(MOX::local_player.id).treaty[display->player.id];
+                    int16_t treaty = world.players.at(MOX::local_player.id).treaty[display->player.id];
                     if (treaty > 0) {
                         if (treaty > 5) {
                             treaty = 5;
@@ -153,8 +153,8 @@ namespace RACESCRN {
                         strupr(treaty_text_buffer);
                     }
 
-                    if (game::current_state.players.at(MOX::local_player.id).research_treaty[display->player.id] != 0) {
-                        int16_t research_level = game::current_state.players.at(MOX::local_player.id).current_research_agreement_level[display->player.id];
+                    if (world.players.at(MOX::local_player.id).research_treaty[display->player.id] != 0) {
+                        int16_t research_level = world.players.at(MOX::local_player.id).current_research_agreement_level[display->player.id];
                         const char* type_str;
 
                         switch (MOX::settings.language) {
@@ -183,23 +183,23 @@ namespace RACESCRN {
                         strlcat(treaty_text_buffer, treaty_segment_buffer, sizeof(treaty_text_buffer));
                     }
 
-                    if (game::current_state.players.at(MOX::local_player.id).trade_treaty[display->player.id] != 0) {
-                        int16_t trade_level = game::current_state.players.at(MOX::local_player.id).current_trade_agreement_level[display->player.id];
+                    if (world.players.at(MOX::local_player.id).trade_treaty[display->player.id] != 0) {
+                        int16_t trade_level = world.players.at(MOX::local_player.id).current_trade_agreement_level[display->player.id];
                         const char* format = (MOX::settings.language == 1) ? "\r%s%iMC" : "\r%s%iBC";
                         snprintf(treaty_segment_buffer, sizeof(treaty_segment_buffer), format, trade_treaty_buffer, trade_level);
                         strlcat(treaty_text_buffer, treaty_segment_buffer, sizeof(treaty_text_buffer));
                     }
 
-                    if (game::current_state.players.at(MOX::local_player.id).tribute_treaty[display->player.id] != 0) {
+                    if (world.players.at(MOX::local_player.id).tribute_treaty[display->player.id] != 0) {
                         strlcat(treaty_text_buffer, "\r", sizeof(treaty_text_buffer));
                         strlcpy(treaty_segment_buffer, giving_treaty_buffer, sizeof(treaty_segment_buffer));
-                        int stat_num = (game::current_state.players.at(MOX::local_player.id).tribute_treaty[display->player.id] == 1) ? 5 : 10;
+                        int stat_num = (world.players.at(MOX::local_player.id).tribute_treaty[display->player.id] == 1) ? 5 : 10;
                         JIM::Decode_Text_Stat(treaty_segment_buffer, stat_num, sizeof(treaty_segment_buffer));
                         strlcat(treaty_text_buffer, treaty_segment_buffer, sizeof(treaty_text_buffer));
-                    } else if (game::current_state.players.at(display->player.id).tribute_treaty[MOX::Legacy_Local_Player_Slot()] != 0) {
+                    } else if (world.players.at(display->player.id).tribute_treaty[MOX::Legacy_Local_Player_Slot()] != 0) {
                         strlcat(treaty_text_buffer, "\r", sizeof(treaty_text_buffer));
                         strlcpy(treaty_segment_buffer, receiving_treaty_buffer, sizeof(treaty_segment_buffer));
-                        int stat_num = (game::current_state.players.at(display->player.id).tribute_treaty[MOX::Legacy_Local_Player_Slot()] == 1) ? 5 : 10;
+                        int stat_num = (world.players.at(display->player.id).tribute_treaty[MOX::Legacy_Local_Player_Slot()] == 1) ? 5 : 10;
                         JIM::Decode_Text_Stat(treaty_segment_buffer, stat_num, sizeof(treaty_segment_buffer));
                         strlcat(treaty_text_buffer, treaty_segment_buffer, sizeof(treaty_text_buffer));
                     }
@@ -216,7 +216,7 @@ namespace RACESCRN {
         }
 
         fonts::Set_Font_Style(3, &race_normal_color);
-        spy::Compute_Spy_Bonuses(game::current_state, &game::current_state.players.at(MOX::local_player.id), &spy_bonus, &agent_bonus);
+        spy::Compute_Spy_Bonuses(world, &world.players.at(MOX::local_player.id), &spy_bonus, &agent_bonus);
 
         const char* spy_sign = (spy_bonus < 0) ? "" : "+";
         snprintf(treaty_segment_buffer, sizeof(treaty_segment_buffer), "%s%s%hi", spy_bonus_str, spy_sign, spy_bonus);
@@ -253,7 +253,7 @@ namespace RACESCRN {
         allocate::Pop_Block(MOX::screen_seg);
     }
 
-    void __cdecl Draw_Race_Photos(s_racescrn_race_display* race_displays) {
+    void Draw_Race_Photos(const game::s_game_state& world, s_racescrn_race_display* race_displays) {
         for (int i = 0; i < (int)MOX::active_count; ++i) {
             s_racescrn_race_display* display = &race_displays[i];
             int16_t x = race_picture[i * 2];
@@ -265,7 +265,7 @@ namespace RACESCRN {
                 animate::Draw(x, y, display->eliminated_overlay_img);
             }
 
-            uint8_t color_idx = game::current_state.players.at(display->player.id).color;
+            uint8_t color_idx = world.players.at(display->player.id).color;
 
             graphics::Box(x, y, 76, 88, 1, banner_color_high.colors[color_idx]);
             graphics::Box(x + 1, y + 1, 74, 86, 1, banner_color_low.colors[color_idx]);
@@ -278,10 +278,10 @@ namespace RACESCRN {
         }
     }
 
-    void __cdecl Init_Race_Display_Data(s_racescrn_race_display* race_displays, s_racescrn_mouse_group* agent_group) {
+    void Init_Race_Display_Data(game::s_game_state& world, s_racescrn_race_display* race_displays, s_racescrn_mouse_group* agent_group) {
         memset(race_displays, 0, sizeof(*race_displays) * (MAX_PLAYERS - 1));
 
-        s_animation_header* spy_agent_icon_sprite = (s_animation_header*)farload::Far_Reload_Next("races.lbx", game::current_state.players.at(MOX::local_player.id).race + 0x2E, MOX::screen_seg);
+        s_animation_header* spy_agent_icon_sprite = (s_animation_header*)farload::Far_Reload_Next("races.lbx", world.players.at(MOX::local_player.id).race + 0x2E, MOX::screen_seg);
         s_animation_header* slider_sprite = (s_animation_header*)farload::Far_Reload_Next("races.lbx", 2, MOX::screen_seg);
         s_animation_header* eliminated_overlay_sprite = (s_animation_header*)farload::Far_Reload_Next("races.lbx", 0x1F, MOX::screen_seg);
 
@@ -290,8 +290,8 @@ namespace RACESCRN {
 
             if (i < MOX::active_count) {
                 const auto active_player_idx = MOX::active_player[i].id;
-                s_player* player = &game::current_state.players[active_player_idx];
-                int16_t relations_val = game::current_state.players.at(MOX::local_player.id).relations[active_player_idx] + 100;
+                s_player* player = &world.players[active_player_idx];
+                int16_t relations_val = world.players.at(MOX::local_player.id).relations[active_player_idx] + 100;
 
                 int16_t relation_idx = 0;
                 while ((int16_t)RACESCRN::relation_name_table[relation_idx] < relations_val) {
@@ -525,7 +525,8 @@ namespace RACESCRN {
         BILL::Set_My_Agent_Number((uint8_t)RACESCRN::g_agent_group_p->count);
     }
 
-    void __cdecl Draw_Race_Screen() {
+    void __cdecl Draw_Race_Screen(game::s_game& owner) {
+        const auto& world = owner.world;
         s_racescrn_race_display* display;
         int16_t input_field;
         int16_t mouse_x;
@@ -546,7 +547,7 @@ namespace RACESCRN {
             RACESCRN::Draw_Icon_Group(&display->spy_icons_group);
 
             if (display->is_eliminated == 0) {
-                int16_t spy_count = BILL::Get_Their_Spy_Number(game::current_state, display->player, MOX::local_player);
+                int16_t spy_count = BILL::Get_Their_Spy_Number(world, display->player, MOX::local_player);
                 if (spy_count > 0) {
                     fonts::Set_Font_Style_Outline(2, &RACESCRN::race_high_color);
                     const STRBUILD::s_named_argument argument = STRBUILD::Named_Argument("SPIES", spy_count);
@@ -575,7 +576,7 @@ namespace RACESCRN {
                 }
             }
 
-            if (game::current_state.players.at(MOX::local_player.id).ignoring.test(display->player)) {
+            if (world.players.at(MOX::local_player.id).ignoring.test(display->player)) {
                 fonts::Set_Font_Style_Outline(1, &RACESCRN::race_high_color);
                 fonts::Print_Centered(RACESCRN::race_picture[list_idx * 2] + 0x25, RACESCRN::race_picture[list_idx * 2 + 1] + 0x42, RACESCRN::ignoring_str);
             }
@@ -689,40 +690,40 @@ namespace RACESCRN {
         MOX2::Get_Auto_Function(&auto_function);
         palette::Save_Palette();
         fields::Disable_Draw_All_Fields();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int i = 0; i < 17; ++i) {
             JIM::Get_Text_Message("billtext.lbx", 0x21 + i, relation_text[i], sizeof(relation_text[i]));
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
 
         JIM::Get_Text_Message("billtext.lbx", 0x32, ignoring_str, sizeof(ignoring_str));
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         JIM::Get_Text_Message("billtext.lbx", 0x33, no_contact_str, sizeof(no_contact_str));
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         JIM::Get_Text_Message("billtext.lbx", 0x34, spy_bonus_str, sizeof(spy_bonus_str));
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         JIM::Get_Text_Message("billtext.lbx", 0x35, agent_bonus_str, sizeof(agent_bonus_str));
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         JIM::Get_Text_Message("billtext.lbx", 0x39, research_treaty_buffer, sizeof(research_treaty_buffer));
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         JIM::Get_Text_Message("billtext.lbx", 0x3A, trade_treaty_buffer, sizeof(trade_treaty_buffer));
         JIM::Get_Text_Message("billtext.lbx", 0x3B, giving_treaty_buffer, sizeof(giving_treaty_buffer));
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         JIM::Get_Text_Message("billtext.lbx", 0x3C, receiving_treaty_buffer, sizeof(receiving_treaty_buffer));
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         JIM::Get_Text_Message("billtext.lbx", 0x4C, diplomacy_net_requesting_buffer, sizeof(diplomacy_net_requesting_buffer));
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         JIM::Get_Text_Message("billtext.lbx", 0x4D, diplomacy_net_wait_buffer, sizeof(diplomacy_net_wait_buffer));
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         JIM::Get_Text_Message("billtex2.lbx", 0x1A, declare_war_buffer, sizeof(declare_war_buffer));
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         ERIC::Fast_Fade_Out();
 
         while (true) {
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             s_racescrn_race_display race_display_data[MAX_PLAYERS - 1];
             s_racescrn_mouse_group agent_group;
@@ -733,26 +734,26 @@ namespace RACESCRN {
             g_mouse_group_p = &mouse_group;
             g_agent_group_p = &agent_group;
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             BILLHELP::Races_Help();
             fields::Clear_Fields();
             video::Set_Page_Off();
             video::Set_Refresh_Stencil();
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             uint32_t bmp_size = bitmap::Get_Bitmap_Size(187, 25);
             s_animation_header* sprite = (s_animation_header*)allocate::Allocate_First_Block(MOX::screen_seg, bmp_size);
             bitmap::Create_Blank_Bitmap(187, 25, sprite);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             s_animation_header* anim = (s_animation_header*)farload::Far_Reload_Next("races.lbx", 0, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             arrow_seg = (s_animation_header*)farload::Far_Reload_Next("races.lbx", 1, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             g_mouse_seg = (s_animation_header*)farload::Far_Reload_Next("races.lbx", 4, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             int16_t sprite_idx = 5;
             switch (MOX::settings.language) {
@@ -763,41 +764,41 @@ namespace RACESCRN {
                 case 4: sprite_idx = 63; break;
             }
             s_animation_header* mouse_pic = (s_animation_header*)farload::Far_Reload_Next("races.lbx", sprite_idx, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             netbox_seg = (s_animation_header*)farload::Far_Reload_Next("races.lbx", 59, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             JIM::Bill_Picture_To_Mouse(g_mouse_seg);
             BILL::Get_Players_Dead_Or_Alive_Or_Omniscient(0, 0);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
-            Init_Race_Display_Data(race_display_data, &agent_group);
-            RUSS::Mox_Update();
+            Init_Race_Display_Data(owner.world, race_display_data, &agent_group);
+            RUSS::Mox_Update(owner);
 
             Setup_Icon_Group_Data(&mouse_group, &mouse_group_data, 0, nullptr, sprite);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             graphics::Fill(0, 0, 639, 479, 0);
             animate::Draw(0, 0, anim);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             if (ERIC::Get_Fade_Percent() > 0) {
                 BILL::Turn_Off_Palettes(0, 255);
             }
             palette::Reset_Cycle_Palette_Color();
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             fonts::Set_Outline_Color(177, 177);
-            Draw_Race_Photos(race_display_data);
-            RUSS::Mox_Update();
+            Draw_Race_Photos(owner.world, race_display_data);
+            RUSS::Mox_Update(owner);
 
-            Draw_Race_Text(race_display_data);
-            RUSS::Mox_Update();
+            Draw_Race_Text(owner.world, race_display_data);
+            RUSS::Mox_Update(owner);
 
             BILL::Get_Active_Players(0, 0);
             Draw_Relations_Sliders(race_display_data);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             video::Copy_Off_To_Back();
 
@@ -814,20 +815,20 @@ namespace RACESCRN {
             int16_t state_war = 0;
 
             int16_t display_base = Setup_Main_Fields(&exit_field, &btn_diplomacy, &state_diplomacy, &btn_report, &state_report, &btn_ignoring, &state_ignoring, &btn_war, &state_war);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             Setup_Race_Display_Fields(race_display_data, display_base);
 
             who_cancel_field = fields::Add_Hidden_Field(0, 0, 639, 479, strings::s__00551100, 0);
 
             fields::Assign_Auto_Function(Draw_Race_Screen, 2);
-            RUSS::Mox_Update();
-            Draw_Race_Screen();
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
+            Draw_Race_Screen(owner);
+            RUSS::Mox_Update(owner);
 
             s_racescrn_mouse_group* active_spy_group = nullptr;
             palette::Clear_Palette_Changes(0, 255);
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             ERIC::Fast_Fade_In();
 
             g_in_spy_mode = 0;
@@ -838,7 +839,7 @@ namespace RACESCRN {
             uint8_t human_rejected = 0;
 
             while (true) {
-                int16_t input = fields::Get_Input();
+                int16_t input = fields::Get_Input(owner);
 
                 if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
                     if (g_in_spy_mode) {
@@ -854,8 +855,8 @@ namespace RACESCRN {
 
                 if (input == 0) {
                     timer::Mark_Time();
-                    Draw_Race_Screen();
-                    RUSS::Mox_Sync_Update();
+                    Draw_Race_Screen(owner);
+                    RUSS::Mox_Sync_Update(owner);
                     timer::Release_Time(2);
                     continue;
                 }
@@ -892,36 +893,36 @@ namespace RACESCRN {
                         const auto target_player_idx = target.id;
 
                         if (active_action_field == btn_ignoring) {
-                            game::current_state.players.at(MOX::local_player.id).ignoring.flip_slot(target_player_idx);
+                            owner.world.players.at(MOX::local_player.id).ignoring.flip_slot(target_player_idx);
                             break;
                         } else if (active_action_field == btn_report) {
                             JIM::Bill_Picture_To_Mouse(g_mouse_seg);
                             ERIC::Fast_Fade_Out();
                             Update_Spy_Stuff(race_display_data);
-                            RACERPRT::Race_Report_Screen(game::current_state.players[target_player_idx].id);
-                            RUSS::Mox_Update();
+                            RACERPRT::Race_Report_Screen(owner, owner.world.players[target_player_idx].id);
+                            RUSS::Mox_Update(owner);
                             break;
                         } else if (active_action_field == btn_war) {
                             Update_Spy_Stuff(race_display_data);
-                            if (game::current_state.players.at(MOX::local_player.id).treaty[target_player_idx] >= 4) {
+                            if (owner.world.players.at(MOX::local_player.id).treaty[target_player_idx] >= 4) {
                                 break;
                             }
                             strlcpy(message_buffer, declare_war_buffer, sizeof(message_buffer));
                             JIM::Decode_Text_Race(message_buffer, target, sizeof(message_buffer));
-                            if (GENDRAW::Do_Confirmation_Box(message_buffer) == 1) {
-                                game::current_state.players.at(MOX::local_player.id).delayed_diplomacy_orders[target_player_idx] = 0;
+                            if (GENDRAW::Do_Confirmation_Box(owner, message_buffer) == 1) {
+                                owner.world.players.at(MOX::local_player.id).delayed_diplomacy_orders[target_player_idx] = 0;
                             }
                             break;
                         } else if (active_action_field == btn_diplomacy) {
                             Update_Spy_Stuff(race_display_data);
-                            game::current_state.players.at(MOX::local_player.id).ignoring.reset_slot(target_player_idx);
+                            owner.world.players.at(MOX::local_player.id).ignoring.reset_slot(target_player_idx);
 
                             if (MOX::game_type != 2 && MOX::game_type != 3) {
                                 DIP_SCRN::Diplomacy_Screen(owner, target);
                                 break;
                             }
 
-                            if (game::current_state.players[target_player_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
+                            if (owner.world.players[target_player_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
                                 net_state = 1;
                                 net_cancel_requested = 0;
                                 NETMOX::Net_Request_AI_Diplomacy(owner, target);
@@ -932,12 +933,12 @@ namespace RACESCRN {
                                                 timer::Mark_Time();
                                                 fields::Clear_Fields();
                                                 fields::Add_Hidden_Field(0, 0, 639, 479, strings::s__00551100, 0);
-                                                if (fields::Get_Input() != 0) {
+                                                if (fields::Get_Input(owner) != 0) {
                                                     net_cancel_requested = 1;
                                                 }
-                                                Draw_Race_Screen();
-                                                RUSS::Mox_Sync_Update();
-                                                RUSS::Mox_Update();
+                                                Draw_Race_Screen(owner);
+                                                RUSS::Mox_Sync_Update(owner);
+                                                RUSS::Mox_Update(owner);
                                                 timer::Release_Time(2);
                                                 if (NETMOX::Net_May_Begin_AI_Diplomacy() != 0) break;
                                                 if (net_cancel_requested != 0) break;
@@ -958,7 +959,7 @@ namespace RACESCRN {
                                 } else {
                                     NETMOX::Net_Cancel_AI_Diplomacy_Request(owner);
                                     while (NETMOX::Net_Cancel_AI_Diplomacy_Confirmed() == 0) {
-                                        RUSS::Mox_Update();
+                                        RUSS::Mox_Update(owner);
                                     }
                                 }
                                 break;
@@ -974,7 +975,7 @@ namespace RACESCRN {
                                                 timer::Mark_Time();
                                                 fields::Clear_Fields();
                                                 fields::Add_Hidden_Field(0, 0, 639, 479, strings::s__00551100, 0);
-                                                if (fields::Get_Input() != 0) {
+                                                if (fields::Get_Input(owner) != 0) {
                                                     if (NETMOX::Allowed_To_Cancel_Human_Diplomacy() != 0) {
                                                         net_cancel_requested = 1;
                                                     }
@@ -985,9 +986,9 @@ namespace RACESCRN {
                                                 if (NETMOX::Net_Human_Rejected_Diplomacy() != 0) {
                                                     human_rejected = 1;
                                                 }
-                                                Draw_Race_Screen();
-                                                RUSS::Mox_Sync_Update();
-                                                RUSS::Mox_Update();
+                                                Draw_Race_Screen(owner);
+                                                RUSS::Mox_Sync_Update(owner);
+                                                RUSS::Mox_Update(owner);
                                                 timer::Release_Time(2);
                                                 if (human_rejected != 0) break;
                                                 if (NETMOX::Net_May_Begin_Human_Diplomacy() != 0) break;

@@ -33,6 +33,11 @@ namespace game {
         uint8_t failures;
     };
 
+    struct s_satellite_capture_state {
+        id_colony colony_idx = NO_COLONY;
+        int16_t building_idx = -1;
+    };
+
     struct s_combat_context {
         // The screen arena owns the buffers; these handles do not free them.
         s_combat_data* combat_data = nullptr;
@@ -46,6 +51,7 @@ namespace game {
         int16_t combat_defender_count = 0;
         int16_t combat_total_ship_count = 0;
         uint8_t colony_defense_flags = 0;
+        s_satellite_capture_state satellite_capture;
         int8_t player_mode[15]{};
 
         int16_t combat_grid_width = ORIGINAL_COMBAT_GRID_WIDTH;

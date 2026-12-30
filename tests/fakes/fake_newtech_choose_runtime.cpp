@@ -1,27 +1,22 @@
 #include "pch.h"
 
 namespace {
-auto& players = game::current_state.players;
 uint32_t selected_weight;
 }
 
 namespace TEST_NEWTECH_CHOOSE {
-void Reset_() {
-    players = ::player_roster::Make_Roster();
+void Reset_(game::s_game_state& world) {
+    world.players = ::player_roster::Make_Roster();
     memset(MOX::tech_categories, 0, sizeof(MOX::tech_categories));
     memset(TECHDATA::technology_applications, 0,
            sizeof(TECHDATA::technology_applications));
     memset(TECHDATA::technology_fields, 0,
            sizeof(TECHDATA::technology_fields));
     selected_weight = 0;
-    game::current_state.player_count = 1;
+    world.player_count = 1;
     MOX::settings = {};
-    game::current_state.rules = {};
-    game::current_state.stardate = 0;
-}
-
-s_player* Player_() {
-    return &players[0];
+    world.rules = {};
+    world.stardate = 0;
 }
 
 uint32_t Selected_Weight_() {

@@ -50,7 +50,7 @@ namespace NETTURN {
         return slot < 0 ? nullptr : &players[slot];
     }
 
-    void Confirm_Player_Drop(const game::s_game& owner, game::id_player player) {
+    void Confirm_Player_Drop(game::s_game& owner, game::id_player player) {
         const auto& name = owner.world.players.at(player.id).name;
         const auto* checkpoint = turn_checkpoint;
         const bool mid_turn = checkpoint != nullptr;
@@ -63,7 +63,7 @@ namespace NETTURN {
                 save_failed ? "Autosave failed.\n\n" : "",
                 (int)sizeof(name), name[0] != '\0' ? name : "(unnamed)",
                 mid_turn ? "autosave from the start of turn resolution" : "autosave");
-            if (GENDRAW::Confirmation_Box(message) != 0) {
+            if (GENDRAW::Do_Confirmation_Box(owner, message) != 0) {
                 return;
             }
             std::vector<uint8_t> current_save;
@@ -84,7 +84,7 @@ namespace NETTURN {
         s_net_chat chat_buffer;
         s_net_election_msg election_msg;
 
-        CMBTFIR2::Save_Artemis_Random_Seed();
+        CMBTFIR2::Save_Artemis_Random_Seed(world.random_seed);
 
         if (legacy_world::Encode_Player_Slot(world.players.at(MOX::local_player.id).surrender_to) != -1) {
             NETMOX::Human_Surrenders(owner, MOX::local_player);
@@ -155,7 +155,7 @@ namespace NETTURN {
                     return;
                 }
 
-                ERIC::Play_Loose_Flic();
+                ERIC::Play_Loose_Flic(owner);
                 while (netcode::Net_Is_Sending()) {
                     RUSS::Mox_Update(owner);
                 }

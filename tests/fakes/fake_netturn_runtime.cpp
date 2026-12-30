@@ -89,7 +89,7 @@ namespace SAVEGAME {
 
 #ifndef TEST_REAL_MAIN_RECEIVE
 namespace NETTURN {
-    void Confirm_Player_Drop(const game::s_game&, game::id_player) {}
+    void Confirm_Player_Drop(game::s_game&, game::id_player) {}
 }
 #endif
 
@@ -100,7 +100,7 @@ namespace NETSTART {
 } // namespace NETSTART
 
 namespace CMBTFIR2 {
-    void __cdecl Save_Artemis_Random_Seed() {}
+    void Save_Artemis_Random_Seed(uint32_t) {}
 } // namespace CMBTFIR2
 
 namespace MULTPLAY {
@@ -128,7 +128,7 @@ namespace ERICNET {
 } // namespace ERICNET
 
 namespace ERIC {
-    void __cdecl Play_Loose_Flic() {}
+    void Play_Loose_Flic(game::s_game&) {}
 } // namespace ERIC
 
 namespace TEST_NETMOX_UI {
@@ -217,7 +217,7 @@ namespace diplomac {
 
 namespace GENDRAW {
     void __cdecl Message_Box(char const*) {}
-    int16_t __cdecl Confirmation_Box(const char* message) {
+    int16_t Do_Confirmation_Box(game::s_game&, const char* message) {
         TEST_NETTURN_DROP::prompt = message;
         return TEST_NETTURN_DROP::confirm_hook != nullptr ? TEST_NETTURN_DROP::confirm_hook(message) : 1;
     }
@@ -293,7 +293,7 @@ namespace RACESEL {
 } // namespace RACESEL
 
 namespace diplomac {
-    void __cdecl Declare_War(game::id_player, game::id_player) {}
+    void Declare_War(game::s_game_state&, game::id_player, game::id_player) {}
 } // namespace diplomac
 
 namespace BOMB {

@@ -284,7 +284,7 @@ namespace RUSS {
 
     void Mox_Sync_Update(game::s_game& owner) {
         Mox_Update(owner);
-        platform::Toggle_Pages_Stub();
+        platform::Toggle_Pages_Stub(owner);
     }
 
     void Make_Player_Into_AI(game::s_game_state& world, game::id_player player) {

@@ -335,7 +335,7 @@ namespace COMBINIT {
             has_high_energy_focus;
     }
 
-    void __cdecl Snap_Center_Combat_Screen(int16_t, int16_t) {
+    void Snap_Center_Combat_Screen(const game::s_game_state&, int16_t, int16_t) {
     }
 
     void __cdecl Ship_Center_Offsets(
@@ -415,11 +415,11 @@ namespace game_random {
 }
 
 namespace COMBAT1 {
-    void __cdecl Remove_Continuing_Effect_Specials(int16_t source_idx) {
+    void Remove_Continuing_Effect_Specials(const game::s_game_state&, int16_t source_idx) {
         cleanup_sources[cleanup_count++] = source_idx;
     }
 
-    void __cdecl Assign_Combat_Grids(int16_t) {
+    void Assign_Combat_Grids(const game::s_game_state&, int16_t) {
         ++grid_assignments;
     }
 
@@ -433,13 +433,17 @@ namespace CMBTDRW1 {
         return 0;
     }
 
+    int16_t Relative_Bearing(const game::s_game_state&, const game::s_combat_context&, int16_t source, int16_t target) {
+        return Relative_Bearing(source, target);
+    }
+
     int16_t __cdecl Ship_Completely_On_Screen(int16_t) {
         return 1;
     }
 }
 
 namespace BEAMS {
-    void __cdecl Beam_SFX(
+    void Beam_SFX(const game::s_game_state&,
         int16_t, int16_t, int16_t, int16_t, int16_t, int16_t,
         s_beam_fx_entry*, int16_t
     ) {
@@ -447,11 +451,11 @@ namespace BEAMS {
 }
 
 namespace CMBTAI {
-    int16_t __cdecl Range_To_Ship(int16_t, int16_t) {
+    int16_t Range_To_Ship(const game::s_game_state&, const game::s_combat_context&, int16_t, int16_t) {
         return beam_target_range;
     }
 
-    int16_t __cdecl Range_To_Missile(int16_t, int16_t) {
+    int16_t Range_To_Missile(const game::s_game_state&, const game::s_combat_context&, int16_t, int16_t) {
         return beam_target_range;
     }
 }
@@ -521,7 +525,7 @@ namespace CMBTSPEC {
         int16_t, int16_t, int16_t, int16_t, int16_t, int16_t (&)[15], std::span<const int16_t, 2>,
         const CMBTFIR2::s_tactical_damage_environment&) {}
 
-    void __cdecl Destroy_Ship_FX(
+    void Destroy_Ship_FX(game::s_game&,
         int16_t ship_idx, int16_t, int16_t, int16_t explosion_type) {
         destroy_fx_type = explosion_type;
         ++destroy_fx_count;
@@ -533,7 +537,7 @@ namespace CMBTSPEC {
         MOX::combat_data[ship_idx].unit_status = 5;
     }
 
-    void __cdecl Do_Spherical_SFX(
+    void Do_Spherical_SFX(game::s_game&,
         int16_t source_ship_idx, int16_t, int16_t, int16_t effect_type, int16_t damage) {
         spherical_effect_type = effect_type;
         spherical_damage = damage;

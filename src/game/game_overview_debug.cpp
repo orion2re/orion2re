@@ -5,9 +5,9 @@
 
 namespace GAME_OVERVIEW_DEBUG {
     namespace {
-        bool Valid_Player_(int16_t player) {
+        bool Valid_Player_(const game::s_game_state& world, int16_t player) {
             return player >= 0 &&
-                   player < std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
+                   player < std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
         }
 
         void Draw_Count_(const char* label, int32_t value) {
@@ -49,20 +49,20 @@ namespace GAME_OVERVIEW_DEBUG {
             }
         }
 
-        void Draw_Game_Stats_() {
+        void Draw_Game_Stats_(const game::s_game_state& world) {
             const int16_t player_count =
-                std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
+                std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             int16_t active_players = 0;
-            if (game::current_state.players.data() != nullptr) {
+            if (world.players.data() != nullptr) {
                 for (int16_t player = 0; player < player_count; ++player) {
-                    if (game::current_state.players[player].eliminated == 0) ++active_players;
+                    if (world.players[player].eliminated == 0) ++active_players;
                 }
             }
 
             char stardate[32];
             snprintf(stardate, sizeof(stardate), "%d.%d",
-                     (int)(game::current_state.stardate / 10),
-                     (int)(game::current_state.stardate % 10));
+                     (int)(world.stardate / 10),
+                     (int)(world.stardate % 10));
 
             if (ImGui::BeginTable("game_stats", 2,
                     ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_RowBg |
@@ -72,10 +72,10 @@ namespace GAME_OVERVIEW_DEBUG {
                 Draw_Value_("Stardate", stardate);
                 Draw_Count_("Active players", active_players);
                 Draw_Count_("Player slots", player_count);
-                Draw_Count_("Stars", std::clamp<int16_t>(std::ssize(game::current_state.stars), 0, MAX_STARS));
-                Draw_Count_("Planets", static_cast<int16_t>(game::current_state.planets.size()));
-                Draw_Count_("Colonies", game::current_state.colonies.size());
-                Draw_Count_("Ships", std::clamp<int16_t>(static_cast<int16_t>(game::current_state.ship_slots.size()), 0, MAX_SHIPS));
+                Draw_Count_("Stars", std::clamp<int16_t>(std::ssize(world.stars), 0, MAX_STARS));
+                Draw_Count_("Planets", static_cast<int16_t>(world.planets.size()));
+                Draw_Count_("Colonies", world.colonies.size());
+                Draw_Count_("Ships", std::clamp<int16_t>(static_cast<int16_t>(world.ship_slots.size()), 0, MAX_SHIPS));
                 ImGui::EndTable();
             }
         }
@@ -105,14 +105,14 @@ namespace GAME_OVERVIEW_DEBUG {
             }
         }
 
-        void Draw_Current_Player_(game::id_player player_id) {
-            if (player_id.id >= MAX_PLAYERS || !Valid_Player_(static_cast<int16_t>(player_id.id))) {
+        void Draw_Current_Player_(const game::s_game_state& world, game::id_player player_id) {
+            if (player_id.id >= MAX_PLAYERS || !Valid_Player_(world, static_cast<int16_t>(player_id.id))) {
                 ImGui::TextDisabled("No current player is loaded.");
                 return;
             }
 
             const auto player_index = player_id.id;
-            const s_player& player = game::current_state.players[player_index];
+            const s_player& player = world.players[player_index];
             char player_name[sizeof(player.name) + 1];
             char race_name[sizeof(player.race_name) + 1];
             strlcpy(player_name, player.name, sizeof(player_name));
@@ -149,7 +149,7 @@ namespace GAME_OVERVIEW_DEBUG {
                              "Settlers freighted", player.settlers_freighted);
 
             if (ImGui::Button("Open current player details")) {
-                debug_game_editors::Open_Player(player.id);
+                debug_game_editors::Open_Player(world, player.id);
             }
         }
 
@@ -161,7 +161,7 @@ namespace GAME_OVERVIEW_DEBUG {
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);
                 ImGui::TextUnformatted("Game");
-                Draw_Game_Stats_();
+                Draw_Game_Stats_(context.owner.world);
                 ImGui::TableSetColumnIndex(1);
                 ImGui::TextUnformatted("Network");
                 Draw_Network_Stats_();
@@ -169,7 +169,7 @@ namespace GAME_OVERVIEW_DEBUG {
             }
 
             ImGui::SeparatorText("Current player");
-            Draw_Current_Player_(context.player_id);
+            Draw_Current_Player_(context.owner.world, context.player_id);
         }
 
         debug_overlay::s_global_pane_registration g_registration("Game", Draw_);

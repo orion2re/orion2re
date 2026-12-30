@@ -95,46 +95,46 @@ namespace ERIC {
     void __cdecl Pulsing_Box(int16_t x1, int16_t y1, int16_t x2, int16_t y2, int16_t box_color, int32_t reserved_arg, int16_t cycle_delay);
 
     /* Plays the defeat cinematic. */
-    void __cdecl Play_Loose_Flic();
+    void Play_Loose_Flic(game::s_game& owner);
 
     /* Plays the standard victory cinematic. */
-    void __cdecl Play_Normal_Win_Flic();
+    void Play_Normal_Win_Flic(game::s_game& owner);
 
     /* Plays the all-victories cinematic sequence. */
-    void __cdecl Play_All_Flics();
+    void Play_All_Flics(game::s_game& owner);
 
     /* Plays the Orion capture cinematic. */
-    void __cdecl Play_Take_Orion_Flic();
+    void Play_Take_Orion_Flic(game::s_game& owner);
 
     /* Draws the cinematic popup background into the offscreen page. */
-    void __cdecl Cinematic_Autofunction();
+    void __cdecl Cinematic_Autofunction(game::s_game& owner);
 
     /* Saves state and prepares the cinematic popup environment. */
-    void __cdecl Do_Cinematic_Popup_Setup();
+    void Do_Cinematic_Popup_Setup(game::s_game& owner);
 
     /* Restores state after a cinematic popup finishes. */
-    void __cdecl Do_Cinematic_Popup_Cleanup();
+    void Do_Cinematic_Popup_Cleanup(game::s_game& owner);
 
     /* Switches the active screen refresh mode. */
     void __cdecl Set_Refresh_Mode(int16_t mode);
 
     /* Plays the dimensional portal cinematic. */
-    void __cdecl Play_Dimensional_Portal_Flic();
+    void Play_Dimensional_Portal_Flic(game::s_game& owner);
 
     /* Plays the planetary destruction cinematic. */
-    void __cdecl Play_Planetary_Destruction_Flic();
+    void Play_Planetary_Destruction_Flic(game::s_game& owner);
 
     /* Plays the Antarans attack cinematic. */
-    void __cdecl Play_Antarans_Attack_Flic();
+    void Play_Antarans_Attack_Flic(game::s_game& owner);
 
     /* Returns whether value appears in list. */
     bool __cdecl Sint_Is_In_List(int16_t value, int16_t* list, uint16_t count);
 
     /* Plays the diplomatic victory cinematic sequence. */
-    void __cdecl Play_Diplomatic_Win_Flic();
+    void Play_Diplomatic_Win_Flic(game::s_game& owner);
 
     /* Plays the space amoeba cinematic. */
-    void __cdecl Play_Amoeba_Flic();
+    void Play_Amoeba_Flic(game::s_game& owner);
 
     /* Returns whether the player has a ship of at least the requested size at the star. */
     int8_t __cdecl Player_Has_Ship_Size_Or_Larger_At_Star(game::id_player player_idx, int16_t minimum_size, int16_t star_idx);
@@ -153,8 +153,8 @@ namespace ERIC {
     void __cdecl Force_Fade_To_Colony_Palette(uint8_t flag);
 
     /* Returns the player's capitol colony, or a random owned colony if none is flagged. */
-    game::id_colony __cdecl Player_Capitol_World(game::id_player player_idx);
+    game::id_colony Player_Capitol_World(game::s_game_state& world, game::id_player player_idx);
 
     /* Returns a random colony owned by the requested player. */
-    game::id_colony __cdecl Pick_Random_Colony(game::id_player owner_idx);
+    game::id_colony Pick_Random_Colony(game::s_game_state& world, game::id_player owner_idx);
 } // namespace ERIC

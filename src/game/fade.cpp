@@ -1,7 +1,7 @@
 #include "pch.h"
 
 namespace fade {
-    void __cdecl Blinds_Fade(int16_t x1, int16_t y1, int16_t x2, int16_t y2, int16_t step) {
+    void Blinds_Fade(game::s_game& owner, int16_t x1, int16_t y1, int16_t x2, int16_t y2, int16_t step) {
         if (step < 1) {
             return;
         }
@@ -16,7 +16,7 @@ namespace fade {
                 setvesa::Add_Square_To_Scan_List(x1, y, x2, y);
             }
 
-            platform::Toggle_Pages_Stub();
+            platform::Toggle_Pages_Stub(owner);
         }
 
         video::Restore_Refresh();

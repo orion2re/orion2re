@@ -142,7 +142,7 @@ namespace COLCALC {
     bool __cdecl Colony_Can_Build_Large_Ships(s_colony*) {
         return can_build_large_ships;
     }
-    int32_t Colony_Product_Cost(const game::s_game_state&, s_colony* colony, game::colony_product) {
+    int32_t Colony_Product_Cost(const game::s_game_state&, const s_colony* colony, game::colony_product) {
         TEST_ORBITAL_DEFENSE::priced_colonies.push_back(colony);
         return 100;
     }

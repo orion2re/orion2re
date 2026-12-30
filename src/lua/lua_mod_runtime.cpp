@@ -1620,7 +1620,7 @@ namespace orion2re::lua {
             const bool invoked = Invoke_Runtime_Function_Results(
                 provider->state, reference, Build_Export_Arguments, &call, Consume_Export_Results, &call, &result,
                 Runtime_Map_World(lua_state), Runtime_Ship_World(lua_state), Runtime_Topology(lua_state),
-                Runtime_Galaxy_Generation(lua_state));
+                Runtime_Galaxy_Generation(lua_state), Runtime_Ruleset(lua_state), Runtime_Published_Traits(lua_state));
             provider->invocation_active = false;
             --cross_mod_call_depth_;
             if (!invoked) {
@@ -1904,13 +1904,13 @@ namespace orion2re::lua {
 
         bool Replace_Storage_From_Bytes(s_lua_mod_runtime* runtime,
             const std::vector<uint8_t>& bytes,
-            std::string* diagnostic) {
+            std::string* diagnostic, ::game::s_game_state* world) {
             int replacement_reference = LUA_NOREF;
             if (!Deserialize_Storage_Reference(runtime,
                     bytes.data(),
                     bytes.size(),
                     &replacement_reference,
-                    diagnostic)) {
+                    diagnostic, world)) {
                 return false;
             }
             lua_State* lua_state = Get_Runtime_State_Handle(runtime->state);
@@ -2096,7 +2096,7 @@ namespace orion2re::lua {
 
         bool Dispatch_Loaded_Event_Impl(
             s_lua_mod_runtime_set* runtime_set,
-            std::string* diagnostic, ::game::s_game_state* world = nullptr) {
+            std::string* diagnostic, ::game::s_game_state* world, const s_lua_game_traits* published_traits) {
             for (size_t index = 0; index < runtime_set->runtimes.size(); ++index) {
                 s_lua_mod_runtime* runtime = runtime_set->runtimes[index];
                 std::vector<uint8_t> prior_storage;
@@ -2108,7 +2108,7 @@ namespace orion2re::lua {
                         "game.loaded",
                         Build_Loaded_Event,
                         nullptr,
-                        &result, nullptr, world)) {
+                        &result, nullptr, world, 0, nullptr, nullptr, published_traits)) {
                     *diagnostic = runtime->package_id +
                         ": game.loaded callback failed: " + result.diagnostic;
                     return false;
@@ -2128,7 +2128,7 @@ namespace orion2re::lua {
 
     } // namespace
 
-    bool Create_Mod_Runtime(const char* package_id, const char* package_version, const char* main_source, size_t main_source_size, const char* main_source_name, size_t package_source_bytes, const s_lua_event_descriptor* event_descriptors, size_t event_descriptor_count, const s_lua_rule_descriptor* rule_descriptors, size_t rule_descriptor_count, const s_lua_mod_limits* limits, s_lua_mod_runtime** runtime, s_lua_result* result) {
+    bool Create_Mod_Runtime(const char* package_id, const char* package_version, const char* main_source, size_t main_source_size, const char* main_source_name, size_t package_source_bytes, const s_lua_event_descriptor* event_descriptors, size_t event_descriptor_count, const s_lua_rule_descriptor* rule_descriptors, size_t rule_descriptor_count, const s_lua_mod_limits* limits, s_lua_mod_runtime** runtime, s_lua_result* result, ::game::s_game_state* world) {
         if (package_id == nullptr || package_version == nullptr ||
             main_source == nullptr || main_source_name == nullptr ||
             (event_descriptor_count != 0 && event_descriptors == nullptr) ||
@@ -2222,7 +2222,7 @@ namespace orion2re::lua {
             Destroy_Mod_Runtime(candidate);
             return false;
         }
-        if (!Execute_Runtime_Source(candidate->state, main_source, main_source_size, main_source_name, result)) {
+        if (!Execute_Runtime_Source(candidate->state, main_source, main_source_size, main_source_name, result, world)) {
             Destroy_Mod_Runtime(candidate);
             return false;
         }
@@ -2282,7 +2282,7 @@ namespace orion2re::lua {
                     Build_New_Game_Postprocess_Event,
                     nullptr,
                     &result,
-                    generation, world ? world : &owner.world, ship_world, topology)) {
+                    generation, world ? world : &owner.world, ship_world, topology, nullptr, active->game_traits)) {
                 *diagnostic = runtime->package_id +
                     ": new_game.postprocess callback failed: " +
                     result.diagnostic;
@@ -2361,7 +2361,8 @@ namespace orion2re::lua {
 
     bool Dispatch_Mod_Event(s_lua_mod_runtime* runtime, const char* event_name, t_lua_argument_builder build_event,
         void* user_data, s_lua_result* result, const MAPGEN::s_map_generation* generation, ::game::s_game_state* map_world,
-        uint64_t ship_world, game::internal::s_topology_identity* topology) {
+        uint64_t ship_world, game::internal::s_topology_identity* topology, ::game::s_ruleset_context* ruleset,
+        const s_lua_game_traits* published_traits) {
         if (runtime == nullptr || event_name == nullptr || result == nullptr) {
             return false;
         }
@@ -2389,7 +2390,7 @@ namespace orion2re::lua {
                     user_data,
                     result,
                     generation,
-                    map_world, ship_world, topology);
+                    map_world, ship_world, topology, ruleset, published_traits);
             }
             if (!invoked) {
                 runtime->invocation_active = false;
@@ -2426,7 +2427,7 @@ namespace orion2re::lua {
         std::int64_t minimum,
         std::int64_t maximum,
         std::int64_t* value,
-        s_lua_result* result) {
+        s_lua_result* result, const s_lua_game_traits* published_traits, ::game::s_game_state* world) {
         if (result == nullptr) {
             return false;
         }
@@ -2468,7 +2469,7 @@ namespace orion2re::lua {
                     prior_storage.data(),
                     prior_storage.size(),
                     &isolated_storage_reference,
-                    &storage_diagnostic)) {
+                    &storage_diagnostic, world)) {
                 Set_Runtime_Error(result, storage_diagnostic);
                 return false;
             }
@@ -2493,7 +2494,7 @@ namespace orion2re::lua {
                     &invocation,
                     Consume_Rule_Result,
                     &invocation,
-                    result);
+                    result, world, 0, nullptr, nullptr, nullptr, published_traits);
                 storage_root_unchanged =
                     Storage_Global_Unchanged(runtime);
                 game_root_unchanged = Game_Global_Unchanged(runtime);
@@ -2509,7 +2510,7 @@ namespace orion2re::lua {
                 persistent_storage_valid && persistent_storage == prior_storage;
             if (!persistent_storage_unchanged &&
                 !Replace_Storage_From_Bytes(
-                    runtime, prior_storage, &storage_diagnostic)) {
+                    runtime, prior_storage, &storage_diagnostic, world)) {
                 Set_Runtime_Error(result,
                     runtime->package_id +
                         ": unable to restore storage after rule modifier: " +
@@ -2592,7 +2593,7 @@ namespace orion2re::lua {
         return active_callback_kind_ == LUA_CALLBACK_RULE;
     }
 
-    bool Stage_Mod_Runtimes(const ::game::s_game_state& source_world,
+    bool Stage_Mod_Runtimes(::game::s_game_state& source_world,
         const std::vector<config::s_mod_manifest>* packages_high_to_low_priority,
         const s_lua_mod_limits* limits,
         s_lua_registry* registry,
@@ -2680,7 +2681,7 @@ namespace orion2re::lua {
                         std::size(RUNTIME_RULES_),
                         limits,
                         &runtime,
-                        &result)) {
+                        &result, &source_world)) {
                     creation_context_ = {};
                     Destroy_Mod_Runtime_Set(staged);
                     return Fail(main_path,
@@ -2800,7 +2801,7 @@ namespace orion2re::lua {
                 nullptr,
                 nullptr,
                 &result,
-                generation, world ? world : &owner.world, ship_world, topology);
+                generation, world ? world : &owner.world, ship_world, topology, nullptr, active->game_traits);
         }
         provider->invocation_active = false;
         *invoked = true;
@@ -2986,7 +2987,7 @@ namespace orion2re::lua {
         return serialized;
     }
 
-    bool Restore_Mod_Storage(const ::game::s_game& owner, s_lua_mod_runtime* runtime,
+    bool Restore_Mod_Storage(::game::s_game& owner, s_lua_mod_runtime* runtime,
         uint32_t saved_version,
         const uint8_t* bytes,
         size_t size,
@@ -3007,6 +3008,7 @@ namespace orion2re::lua {
             return false;
         }
 
+        if (!world) world = &owner.world;
         lua_State* lua_state = Get_Runtime_State_Handle(runtime->state);
         int candidate_reference = LUA_NOREF;
         if (!Deserialize_Storage_Reference(runtime, bytes, size, &candidate_reference, diagnostic, world)) {
@@ -3082,7 +3084,7 @@ namespace orion2re::lua {
         return true;
     }
 
-    bool Prepare_Active_Mod_Storage_Restore(const ::game::s_game& owner, s_lua_mod_runtime* runtime,
+    bool Prepare_Active_Mod_Storage_Restore(::game::s_game& owner, s_lua_mod_runtime* runtime,
         uint32_t saved_version,
         const uint8_t* bytes,
         size_t size,
@@ -3116,7 +3118,7 @@ namespace orion2re::lua {
                 bytes,
                 size,
                 &prepared->candidate_reference,
-                diagnostic)) {
+                diagnostic, &owner.world)) {
             *diagnostic = runtime->package_id + ": " + *diagnostic;
             delete prepared;
             return false;
@@ -3189,7 +3191,7 @@ namespace orion2re::lua {
                     "game.initialized",
                     Build_Loaded_Event,
                     nullptr,
-                    &result, nullptr, &owner.world)) {
+                    &result, nullptr, &owner.world, 0, nullptr, nullptr, active->game_traits)) {
                 *diagnostic = runtime->package_id +
                     ": game.initialized callback failed: " + result.diagnostic;
                 return false;
@@ -3209,10 +3211,10 @@ namespace orion2re::lua {
         }
         diagnostic->clear();
         return !owner.runtime || !owner.runtime->lua.mods ||
-            Dispatch_Loaded_Event_Impl(owner.runtime->lua.mods.get(), diagnostic, &owner.world);
+            Dispatch_Loaded_Event_Impl(owner.runtime->lua.mods.get(), diagnostic, &owner.world, Get_Active_Game_Traits(owner));
     }
 
-    bool Dispatch_Configuration_Changed_Event(const ::game::s_game& owner,
+    bool Dispatch_Configuration_Changed_Event(::game::s_game& owner,
         s_lua_mod_runtime_set* runtime_set,
         const std::vector<s_lua_configuration_change>* changes,
         std::string* diagnostic, ::game::s_game_state* world) {
@@ -3238,7 +3240,7 @@ namespace orion2re::lua {
                     "game.configuration_changed",
                     Build_Configuration_Changed_Event,
                     &context,
-                    &result, nullptr, world)) {
+                    &result, nullptr, world ? world : &owner.world, 0, nullptr, nullptr, Get_Active_Game_Traits(owner))) {
                 *diagnostic = runtime->package_id +
                     ": game.configuration_changed callback failed: " +
                     result.diagnostic;
@@ -3274,7 +3276,7 @@ namespace orion2re::lua {
                     "game.configuration_changed",
                     Build_Configuration_Changed_Event,
                     &context,
-                    &result, nullptr, &owner.world)) {
+                    &result, nullptr, &owner.world, 0, nullptr, nullptr, active->game_traits)) {
                 *diagnostic = runtime->package_id +
                     ": game.configuration_changed callback failed after configuration reload: " +
                     result.diagnostic;
@@ -3289,7 +3291,7 @@ namespace orion2re::lua {
         return true;
     }
 
-    bool Dispatch_Loaded_Event(const ::game::s_game& owner, s_lua_mod_runtime_set* runtime_set,
+    bool Dispatch_Loaded_Event(::game::s_game& owner, s_lua_mod_runtime_set* runtime_set,
         std::string* diagnostic, ::game::s_game_state* world) {
         if (runtime_set == nullptr || diagnostic == nullptr) {
             return false;
@@ -3300,7 +3302,7 @@ namespace orion2re::lua {
                 "game.loaded can be dispatched only to staged Lua runtimes";
             return false;
         }
-        return Dispatch_Loaded_Event_Impl(runtime_set, diagnostic, world);
+        return Dispatch_Loaded_Event_Impl(runtime_set, diagnostic, world ? world : &owner.world, Get_Active_Game_Traits(owner));
     }
 
     s_lua_game_traits* Get_Active_Game_Traits(const ::game::s_game& owner) {

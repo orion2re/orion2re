@@ -102,7 +102,7 @@ namespace RACESCRN {
      *  @param race_displays Output display array.
      *  @param agent_group Output icon group for unassigned agents.
      */
-    void __cdecl Init_Race_Display_Data(s_racescrn_race_display* race_displays, s_racescrn_mouse_group* agent_group);
+    void Init_Race_Display_Data(game::s_game_state& world, s_racescrn_race_display* race_displays, s_racescrn_mouse_group* agent_group);
 
     /** Recomputes spacing and extents for an icon group.
      *  @param group Group to update.
@@ -119,11 +119,11 @@ namespace RACESCRN {
     /** Draws the race portraits and banner frames for each active display slot.
      *  @param race_displays Display array to render.
      */
-    void __cdecl Draw_Race_Photos(s_racescrn_race_display* race_displays);
+    void Draw_Race_Photos(const game::s_game_state& world, s_racescrn_race_display* race_displays);
     /** Draws player names, treaty text, and spy/agent bonus text for each display slot.
      *  @param display Display array to render.
      */
-    void __cdecl Draw_Race_Text(s_racescrn_race_display* display);
+    void Draw_Race_Text(game::s_game_state& world, s_racescrn_race_display* display);
     /** Draws the relationship bars and slider markers for each display slot.
      *  @param displays Display array to render.
      */
@@ -146,7 +146,7 @@ namespace RACESCRN {
      */
     int8_t __cdecl Setup_Race_Display_Fields(s_racescrn_race_display* race_displays, int16_t base_field_id);
     /** Draws the full race screen for the current input and mode state. */
-    void __cdecl Draw_Race_Screen();
+    void __cdecl Draw_Race_Screen(game::s_game& owner);
 
     /** Draws an icon group either directly to the screen or into its destination bitmap.
      *  @param group Group to draw.

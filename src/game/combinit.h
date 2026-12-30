@@ -130,10 +130,7 @@ namespace COMBINIT {
             (satellite_size_class_plus_one != 0 ? 1 : 0);
     }
 
-    struct s_satellite_capture_state {
-        game::id_colony colony_idx = game::NO_COLONY;
-        int16_t building_idx = -1;
-    };
+    using game::s_satellite_capture_state;
 
     inline void Reset_Satellite_Capture_State(s_satellite_capture_state* state) {
         state->colony_idx = game::NO_COLONY;
@@ -193,7 +190,6 @@ namespace COMBINIT {
     // Copies a strategic ship into a combat-data slot.
     // ship_idx: Strategic ship index to load.
     // combat_idx: Combat-data slot to populate.
-    void Load_Combat_Ship(const s_ship_data& backing, game::id_ship key, int16_t combat_idx);
     void Load_Combat_Ship(const game::s_game_state& world, const s_ship_data& backing, game::id_ship key,
         s_combat_data& unit, bool in_nebula);
 
@@ -277,7 +273,7 @@ namespace COMBINIT {
     void __cdecl Init_Special_Devices(int16_t combat_ship_idx);
 
     // Places loaded combat units onto the tactical grid.
-    void __cdecl Deploy_Ships();
+    void Deploy_Ships(const game::s_game_state& world);
 
     // Returns the deployment spacing offset for a hull size.
     // size: Combat hull-size class.
@@ -287,7 +283,7 @@ namespace COMBINIT {
     // x: Candidate combat-grid X coordinate.
     // y: Candidate combat-grid Y coordinate.
     // ship_idx: Optional blocking ship index, or -1.
-    int8_t __cdecl Ship_Can_Deploy_At(int16_t x, int16_t y, int16_t ship_idx);
+    int8_t Ship_Can_Deploy_At(const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx);
 
     // Compares two combat-data entries by hull size for qsort, largest first.
     // a: Pointer to the first combat-data entry.
@@ -297,17 +293,17 @@ namespace COMBINIT {
     // Centers the visible combat map near a target grid position.
     // target_x: Combat-grid X coordinate to center on.
     // target_y: Combat-grid Y coordinate to center on.
-    void __cdecl Snap_Center_Combat_Screen(int16_t target_x, int16_t target_y);
+    void Snap_Center_Combat_Screen(const game::s_game_state& world, int16_t target_x, int16_t target_y);
 
     // Scrolls the combat camera while the pointer is at the screen edge.
-    void __cdecl Scroll_Combat_Screen();
+    void Scroll_Combat_Screen(game::s_game& owner);
 
     // Applies end-of-phase plasma web damage to one side.
     // owner_idx: Owner whose ships should take web damage.
-    void __cdecl Plasma_Web_Damage(game::owner_slot owner, bool time_warp_only = false);
+    void Plasma_Web_Damage(game::s_game& owner, game::owner_slot side, bool time_warp_only = false);
     // Advances black-hole-generator countdown effects for one side.
     // player_idx: Owner whose ships should be processed.
-    void __cdecl Increment_Bhg(game::owner_slot owner, bool time_warp_only = false);
+    void Increment_Bhg(game::s_game& owner, game::owner_slot side, bool time_warp_only = false);
     int16_t Run_Live_Tactical_Round(game::s_game& owner);
     // Recharges shields for all eligible combat ships.
     void __cdecl Recharge_Shields(bool time_warp_only = false);
@@ -318,12 +314,12 @@ namespace COMBINIT {
     void Reactivate_Combat_Missiles_For_Pass(bool time_warp_only);
     void Reactivate_Combat_Missiles_For_Pass(game::s_combat_context& combat, bool time_warp_only);
     // Runs end-of-turn tactical combat maintenance.
-    void __cdecl End_Of_Turn_Bookeeping();
+    void End_Of_Turn_Bookeeping(const game::s_game_state& world);
     // Resolves post-combat cleanup and strategic side effects.
     // star_idx: Star index for the battle, or NUM_STARS for Antares.
     // colony_pop_lost: Population lost during the battle.
     // combat_winner: Tactical combat result code.
-    void __cdecl End_Of_Combat(int16_t star_idx, int16_t colony_pop_lost, int16_t combat_winner);
+    void End_Of_Combat(game::s_game& owner, int16_t star_idx, int16_t colony_pop_lost, int16_t combat_winner);
 
     // Runs a tactical combat encounter and returns the result code.
     // plr1_ships and plr2_ships: ordered strategic ship keys, sorted during combat setup.
@@ -353,13 +349,13 @@ namespace COMBINIT {
 
     // Writes tactical combat damage state back to the strategic ship record.
     // combat_ship_idx: Combat-data ship index to unload.
-    void __cdecl Unload_Combat_Ship(int16_t combat_ship_idx);
+    void Unload_Combat_Ship(game::s_game_state& world, game::s_combat_context& combat, int16_t unit_idx);
 
     // Applies diplomatic penalties for bio-weapon use.
     // player_idx: Attacking player responsible for the penalty.
     // star_idx: Star index where the combat occurred.
     // colony_pop_lost: Population lost during the battle.
-    void __cdecl Apply_Bio_Weapon_Penalty(game::id_player player, int16_t star_idx, int16_t colony_pop_lost);
+    void Apply_Bio_Weapon_Penalty(game::s_game& owner, game::id_player player, int16_t star_idx, int16_t colony_pop_lost);
 
     extern uint8_t real_attack_flag;
     // Compares two ship indices by hull size for qsort, largest first.

@@ -47,10 +47,10 @@ namespace COMBFIND {
         int16_t current_row = -1; // The host's current combat presence, if selected.
     };
 
-    // Resolve an already-won encounter. Off the live world, bombardment is strategic.
-    bool Resolve_Automated_Colony_Victory(game::s_game_state& world, std::span<const game::id_ship> fleet,
+    // Resolve an already-won encounter using the campaign's combat rules.
+    bool Resolve_Automated_Colony_Victory(game::s_game& game, std::span<const game::id_ship> fleet,
         game::owner_slot attacker, game::id_colony colony, s_star_presence& presence, s_battle_results& results,
-        const game::s_tech_grant_context& tech_grant);
+        const game::s_tech_grant_context* tech_grant, game::s_satellite_capture_state* satellites = nullptr);
 
     enum class e_colony_choice { stellar, bombing_result, invasion, mind_control };
     struct s_colony_target {
@@ -59,9 +59,10 @@ namespace COMBFIND {
         game::id_star star;
         game::id_player defender;
     };
-    bool Apply_Chosen_Colony_Outcome(game::s_game_state& world, s_colony_target target,
+    bool Apply_Chosen_Colony_Outcome(game::s_game& game_owner, s_colony_target target,
         game::id_player attacker, std::span<const game::id_ship> fleet, e_colony_choice choice,
-        s_star_presence& presence, s_battle_results& results, const game::s_tech_grant_context& tech_grant);
+        s_star_presence& presence, s_battle_results& results, const game::s_tech_grant_context* tech_grant,
+        game::s_satellite_capture_state* satellites = nullptr);
 
     extern char* research_treaty_msg;
     extern char* s_attacks_you_at_s_msg;
@@ -85,19 +86,16 @@ namespace COMBFIND {
     };
 
     enum class e_search_progress { continue_search, stop_search };
-    void Process_Retreating_Ships(game::s_game_state& world);
+    void Process_Retreating_Ships(game::s_game& owner);
 
     bool Wandering_Monster_Retires(
         game::s_game_state& world, int8_t monster_type, bool amoeba_toxicized_colony = false);
-    bool Wandering_Monster_Retires(
-        int8_t monster_type, bool amoeba_toxicized_colony = false);
 
     bool Is_Star_Or_Antares_Location(int16_t location, int16_t star_count);
 
     game::id_star Closest_Other_Colony_Star(const game::s_game_state& state, game::id_player player, game::id_star source);
 
 
-    void __cdecl Reset_One_Shot_System_Special(s_star_data* star);
     void Reset_One_Shot_System_Special(game::s_game_state& state, s_star_data& star);
 
     // Resolve discoveries from current orbital presence without running battles.
@@ -162,7 +160,7 @@ namespace COMBFIND {
 
     void Decode_Star_Player_Presence(SERIAL::Reader_* reader, s_star_presence* presence);
 
-    int32_t __cdecl Do_Bombardment(game::owner_slot attacker, game::id_colony colony_idx);
+    int32_t Do_Bombardment(game::s_game& owner, game::owner_slot attacker, game::id_colony colony_idx);
 
 
 

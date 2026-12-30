@@ -7,8 +7,8 @@ namespace CMBTFIR2 {
         bool has_artemis_random_seed;
     }
 
-    void __cdecl Save_Artemis_Random_Seed() {
-        artemis_random_seed = game_random::Get_Random_Seed();
+    void Save_Artemis_Random_Seed(uint32_t seed) {
+        artemis_random_seed = seed;
         has_artemis_random_seed = true;
     }
 
@@ -35,11 +35,11 @@ namespace CMBTFIR2 {
         return destroyed_all;
     }
 
-    bool __cdecl Apply_Combat_Artemis_Net(char strategic) {
+    bool Apply_Combat_Artemis_Net(game::s_game_state& world, char strategic) {
         if (has_artemis_random_seed && (MOX::game_type == 2 || MOX::game_type == 3)) {
-            game_random::Set_Random_Seed(artemis_random_seed);
+            world.random_seed = artemis_random_seed;
         }
-        if (strategic != 0) return Apply_Strategic_Artemis_Net(game::current_state, game::current_combat);
+        if (strategic != 0) return Apply_Strategic_Artemis_Net(world, game::current_combat);
 
         int16_t ship_idx = 1;
         bool is_active = true;
@@ -49,7 +49,7 @@ namespace CMBTFIR2 {
                 const auto size_class = MOX::combat_data[ship_idx].size_class;
 
                 int16_t chance = artemis_system_net.trigger_chance[size_class];
-                int32_t roll = game_random::Random(100);
+                int32_t roll = game_random::Random(world, 100);
 
                 if (chance < roll) {
                     is_active = false;
@@ -60,7 +60,7 @@ namespace CMBTFIR2 {
                     }
 
                     int32_t total_damage =
-                        game_random::Random(artemis_system_net.random_total_damage) +
+                        game_random::Random(world, artemis_system_net.random_total_damage) +
                         artemis_system_net.minimum_total_damage;
 
                     while (total_damage > 0 && !CMBTFIRE::Is_Combat_Ship_Dead(ship_idx)) {
@@ -87,7 +87,7 @@ namespace CMBTFIR2 {
         return is_active;
     }
 
-    void __cdecl Final_Fire(
+    void Final_Fire(game::s_game& owner,
         int16_t ship_idx,
         int16_t target_x,
         int16_t target_y,
@@ -96,7 +96,7 @@ namespace CMBTFIR2 {
         int16_t center_x_offset;
         int16_t center_y_offset;
 
-        COMBINIT::Ship_Center_Offsets(ship_idx, &center_x_offset, &center_y_offset);
+        COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, ship_idx, &center_x_offset, &center_y_offset);
 
         if (CMBTAI::Will_Missile_Do_Damage(ship_idx, missile_idx) == 0) return;
         const auto& flyer = MOX::missile[missile_idx];
@@ -109,7 +109,7 @@ namespace CMBTFIR2 {
             if (!Final_Fire_Slot_Enabled(saved_active[i], id, is_seeking)) continue;
             if (!Is_Point_Defense_Beam(weapon) && id != WEAPON_SPATIAL_COMPRESSOR && id != WEAPON_ANTI_MISSILE_ROCKET) continue;
             weapon.active = 1;
-            CMBTFIRE::Fire_Ship(ship_idx, target_x - center_x_offset, target_y - center_y_offset,
+            CMBTFIRE::Fire_Ship(owner, ship_idx, target_x - center_x_offset, target_y - center_y_offset,
                 missile_idx, flyer.x, flyer.y, TARGET_TYPE_MISSILE);
             weapon.active = -1;
         }

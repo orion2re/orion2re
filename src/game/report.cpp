@@ -107,12 +107,12 @@ namespace REPORT {
         }
     }
 
-    int8_t Has_Msg(const game::s_game_state& state, game::id_player player_key, int8_t show_summary) {
+    int8_t Has_Msg(game::s_game_state& state, game::id_player player_key, int8_t show_summary) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int8_t result = 0;
 
         // Check if the summary for this player hasn't been displayed yet
-        if (!REPORT::displayed_msgs.test(player_key)) {
+        if (!state.report_progress.displayed_msgs.test(player_key)) {
             int16_t num_msgs = MSG_::N_Msgs_For_Player(state, player_key);
 
             if (num_msgs > 0 && MOX::settings.end_of_turn_summary != 0) {
@@ -186,7 +186,7 @@ namespace REPORT {
                         MOX::current_screen = SCREEN_TURN_SUMMARY;
                         MOX::return_screen = SCREEN_REPORTS;
                         MOX::global_esc = 1;
-                        REPORT::displayed_msgs.set(player_key);
+                        state.report_progress.displayed_msgs.set(player_key);
                     }
                 }
             }
@@ -290,7 +290,7 @@ namespace REPORT {
                                         planet != state.planets.end() && planet->second.colony_id == game::NO_COLONY) {
                                         char msg[200];
                                         snprintf(msg, sizeof(msg), outpost_preselected_planet_fmt, HACCESS::Get_Planet_Name(state, planet_id));
-                                        if (GENDRAW::Do_Confirmation_Box(msg) == 0) {
+                                        if (GENDRAW::Do_Confirmation_Box(owner, msg) == 0) {
                                             planet_id = game::NO_PLANET;
                                         } else {
                                             if (namestar::Can_Change_Star_Name(owner.world, star_idx) != 0 && MOX::settings.animations_on == 0) {
@@ -313,7 +313,7 @@ namespace REPORT {
                                             auto_colonized = true;
                                             char msg[200];
                                             snprintf(msg, sizeof(msg), colonize_preselected_planet_fmt, HACCESS::Get_Planet_Name(state, planet_id));
-                                            if (GENDRAW::Do_Confirmation_Box(msg) == 0) {
+                                            if (GENDRAW::Do_Confirmation_Box(owner, msg) == 0) {
                                                 planet_id = game::NO_PLANET;
                                             } else {
                                                 if (namestar::Can_Change_Star_Name(owner.world, star_idx) != 0 && MOX::settings.animations_on == 0) {
@@ -333,7 +333,7 @@ namespace REPORT {
                                         int refund = TECHDATA::buildings[BUILDING_COLONY_BASE].cost / 2;
                                         char msg[200];
                                         snprintf(msg, sizeof(msg), really_trash_colony_base_fmt, refund);
-                                        if (GENDRAW::Do_Confirmation_Box(msg) == 0) {
+                                        if (GENDRAW::Do_Confirmation_Box(owner, msg) == 0) {
                                             planet_id = MAINPUPS::New_Colony_Selection_Popup(owner, star_idx, colony_base_id == game::NO_COLONY);
                                         } else {
                                             if (state.stardate != date || !Has_Colony_Base(state, player_key, star_id_, colony_base_id)) break;
@@ -376,20 +376,20 @@ namespace REPORT {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int8_t status;
 
-        if (done_player_reports.test(player_key)) {
-            return 0;
-        }
-
-        if (owner.world.stardate == 35000) {
-            return 0;
-        }
-
         auto& state = owner.world;
-        if ((status = Antarans(state, player_key, (int8_t)show_ui)) != 0) return status;
-        if ((status = Has_GNN(player_key, show_ui != 0)) != 0) return status;
-        if ((status = Set_Initial_Tech(state, player_key, (int8_t)show_ui)) != 0) return status;
-        if ((status = Has_Report(state, player_key, show_ui != 0)) != 0) return status;
-        if ((status = Has_Research_Breakthrough(state, player_key, (int8_t)show_ui)) != 0) return status;
+        if (state.report_progress.done_player_reports.test(player_key)) {
+            return 0;
+        }
+
+        if (state.stardate == 35000) {
+            return 0;
+        }
+
+        if ((status = Antarans(owner, player_key, (int8_t)show_ui)) != 0) return status;
+        if ((status = Has_GNN(owner, player_key, show_ui != 0)) != 0) return status;
+        if ((status = Set_Initial_Tech(owner, player_key, (int8_t)show_ui)) != 0) return status;
+        if ((status = Has_Report(owner, player_key, show_ui != 0)) != 0) return status;
+        if ((status = Has_Research_Breakthrough(owner, player_key, (int8_t)show_ui)) != 0) return status;
         if ((status = Has_Evolutionary_Upgrade(owner, player_key, (int8_t)show_ui)) != 0) return status;
         if ((status = Explored_New_Star(owner, player_key, (int8_t)show_ui)) != 0) return status;
         if ((status = Colonization(owner, player_key, (int8_t)show_ui)) != 0) return status;
@@ -400,7 +400,7 @@ namespace REPORT {
         if ((status = Empty_Colony_Queue(state, player_key, (int8_t)show_ui)) != 0) return status;
         if ((status = Need_To_Set_Occupation_Policy(owner, player_key, (int8_t)show_ui)) != 0) return status;
 
-        done_player_reports.set(player_key);
+        state.report_progress.done_player_reports.set(player_key);
 
         return 0;
     }
@@ -492,16 +492,17 @@ namespace REPORT {
      * @param mark_as_displayed If true, marks the event as displayed and triggers event processing.
      * @return int8_t Returns 7 if a GNN event message is available, 0 otherwise.
      */
-    int8_t __cdecl Has_GNN(game::id_player player_key, bool mark_as_displayed) {
+    int8_t Has_GNN(game::s_game& owner, game::id_player player_key, bool mark_as_displayed) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int8_t status = 0;
+        auto& displayed = owner.world.report_progress.displayed_gnn;
 
-        if (!REPORT::displayed_gnn.test_slot(player_idx)) {
-            if (EVENTS::Check_For_Event_Message() != 0) {
+        if (!displayed.test_slot(player_idx)) {
+            if (EVENTS::Check_For_Event_Message(owner.world) != 0) {
                 status = 7;
                 if (mark_as_displayed) {
-                    EVENTS::Check_For_Event();
-                    REPORT::displayed_gnn.set_slot(player_idx);
+                    EVENTS::Check_For_Event(owner);
+                    displayed.set_slot(player_idx);
                 }
             }
         }
@@ -530,7 +531,8 @@ namespace REPORT {
         return displayed;
     }
 
-    int8_t Set_Initial_Tech(const game::s_game_state& state, game::id_player player_key, int8_t select_tech) {
+    int8_t Set_Initial_Tech(game::s_game& owner, game::id_player player_key, int8_t select_tech) {
+        const auto& state = owner.world;
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         if (initial_tech_prompt != 0 && state.stardate > 35000) {
             uint8_t field_idx = (uint8_t)state.players[player_idx].current_research_field;
@@ -538,7 +540,7 @@ namespace REPORT {
             // Check if current research field progress is at state 3 and field is 0
             if (state.players[player_idx].tech_fields[field_idx] == 3 && field_idx == TECH_FIELD_STARTING_TECH) {
                 if (select_tech != 0) {
-                    TECH::Tech_Select();
+                    TECH::Tech_Select(owner);
                 }
                 return 2;
             }
@@ -566,7 +568,8 @@ namespace REPORT {
         return has_officer;
     }
 
-    int8_t Has_Research_Breakthrough(game::s_game_state& state, game::id_player player_key, int8_t do_select) {
+    int8_t Has_Research_Breakthrough(game::s_game& owner, game::id_player player_key, int8_t do_select) {
+        auto& state = owner.world;
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int8_t status = 0;
 
@@ -574,7 +577,7 @@ namespace REPORT {
             status = 1;
             if (do_select != 0) {
                 const auto date = state.stardate;
-                TECH::Tech_Select();
+                TECH::Tech_Select(owner);
                 player_orders::Acknowledge_Breakthrough(state, player_key, date);
                 status = 2;
             }
@@ -748,7 +751,8 @@ namespace REPORT {
      * @param show_notification Flag indicating if notification logic should proceed beyond basic state check.
      * @return int8_t 0 if no notification, 6 if stardate matches but logic skipped, 1 if attack movie played.
      */
-    int8_t Antarans(game::s_game_state& state, game::id_player unused_player_key, int8_t show_notification) {
+    int8_t Antarans(game::s_game& owner, game::id_player unused_player_key, int8_t show_notification) {
+        auto& state = owner.world;
         int unused_player_idx = legacy_world::Encode_Player_Slot(unused_player_key);
         int8_t result = 0;
         (void)unused_player_idx;
@@ -788,7 +792,7 @@ namespace REPORT {
 
                     if (!room_screen_shown) {
                         result = 1;
-                        ERIC::Play_Antarans_Attack_Flic();
+                        ERIC::Play_Antarans_Attack_Flic(owner);
                     }
 
                     // Mark player as notified
@@ -875,7 +879,8 @@ namespace REPORT {
         return true;
     }
 
-    int8_t Has_Report(game::s_game_state& state, game::id_player player_key, bool show_messages) {
+    int8_t Has_Report(game::s_game& owner, game::id_player player_key, bool show_messages) {
+        auto& state = owner.world;
         int8_t status = 0;
         char buf[200];
 
@@ -892,13 +897,13 @@ namespace REPORT {
                         if (const auto* theft = std::get_if<s_report_steal>(&report.payload)) {
                             status = 2;
                             MOVEBOX::Remove_Box_Check();
-                            SCIENCE::Show_Off_Stolen_Tech(
+                            SCIENCE::Show_Off_Stolen_Tech(owner,
                                 theft->tech_app_id, theft->victim);
                             report_handled = true;
                         } else if (const auto* artifacts = std::get_if<s_report_artifacts>(&report.payload)) {
                             status = 2;
                             MOVEBOX::Remove_Box_Check();
-                            SCIENCE::Show_Off_Artifact_Tech(
+                            SCIENCE::Show_Off_Artifact_Tech(owner,
                                 artifacts->tech_app_id, artifacts->planet_id);
                             report_handled = true;
                         }

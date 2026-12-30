@@ -34,7 +34,7 @@ namespace CMBTSPEC {
      * @param ship_idx Combat ship index to animate.
      * @param cloak_type Cloak effect variant to display.
      */
-    void __cdecl Draw_Cloak(int16_t ship_idx, int16_t cloak_type);
+    void Draw_Cloak(const game::s_game_state& world, int16_t ship_idx, int16_t cloak_type);
 
     /** Draws the persistent tractor beam between a ship and its stored target.
      * @param ship_idx Combat ship index emitting the beam.
@@ -68,7 +68,7 @@ namespace CMBTSPEC {
      * @param target_x Target x position in pixels.
      * @param target_y Target y position in pixels.
      */
-    void __cdecl Lightning_Field(int16_t ship_idx, int16_t missile_idx, int16_t target_x, int16_t target_y);
+    void Lightning_Field(game::s_game& owner, int16_t ship_idx, int16_t missile_idx, int16_t target_x, int16_t target_y);
 
     /** Plays the ship destruction visual effect at the given combat position.
      * @param ship_idx Combat ship index being destroyed.
@@ -76,7 +76,7 @@ namespace CMBTSPEC {
      * @param y Ship y position in pixels.
      * @param explosion_type Explosion effect variant.
      */
-    void __cdecl Destroy_Ship_FX(int16_t ship_idx, int16_t x, int16_t y, int16_t explosion_type);
+    void Destroy_Ship_FX(game::s_game& owner, int16_t ship_idx, int16_t x, int16_t y, int16_t explosion_type);
 
     /** Draws a stasis ball sprite centered on a combat ship.
      * @param ship_idx Combat ship index to center on.
@@ -100,7 +100,7 @@ namespace CMBTSPEC {
      * @param effect_type Area-effect subtype to use.
      * @param shot_count Damage-strength shot count for the effect.
      */
-    void __cdecl Do_Spherical_SFX(int16_t source_ship_idx, int16_t effect_x, int16_t effect_y, int16_t effect_type, int16_t shot_count);
+    void Do_Spherical_SFX(game::s_game& owner, int16_t source_ship_idx, int16_t effect_x, int16_t effect_y, int16_t effect_type, int16_t shot_count);
     // Explosion widths are the loaded animation widths for effect types 3 and 4.
     void Resolve_Supplied_Spherical_Effect(game::s_game_state& world, game::s_combat_context& combat,
         int16_t source, int16_t effect_x, int16_t effect_y, int16_t type, int16_t shot_count,
@@ -119,7 +119,7 @@ namespace CMBTSPEC {
      * @param source_ship_idx Combat ship index firing the beam.
      * @param target_ship_idx Combat ship index being struck.
      */
-    void __cdecl Draw_Stasis_Beam(int16_t source_ship_idx, int16_t target_ship_idx);
+    void Draw_Stasis_Beam(game::s_game& owner, int16_t source_ship_idx, int16_t target_ship_idx);
 
     /** Draws anti-missile rockets traveling from a ship toward a missile.
      * @param ship_idx Combat ship index launching the rockets.
@@ -144,14 +144,14 @@ namespace CMBTSPEC {
      * @param weapon_slot_idx Weapon slot used for the attack.
      * @param tech_level Anti-missile tech level affecting hit chance.
      */
-    void __cdecl Anti_Missile_Rockets(int16_t ship_idx, int16_t ship_x, int16_t ship_y, int16_t missile_idx, int16_t weapon_slot_idx, int16_t tech_level);
+    void Anti_Missile_Rockets(game::s_game_state& world, int16_t ship_idx, int16_t ship_x, int16_t ship_y, int16_t missile_idx, int16_t weapon_slot_idx, int16_t tech_level);
 
     /** Plays the gyro destabilizer effect and applies its structural damage.
      * @param source_idx Combat ship index using the special.
      * @param target_idx Combat ship index being struck.
      * @param attack_count Number of gyro attacks to resolve.
      */
-    void __cdecl Gyro_Destablizer(int16_t source_idx, int16_t target_idx, int16_t attack_count);
+    void Gyro_Destablizer(game::s_game& owner, int16_t source_idx, int16_t target_idx, int16_t attack_count);
 
     /** Draws the gyro destabilizer beam effect between two ships.
      * @param source_ship_idx Combat ship index emitting the effect.
@@ -164,20 +164,20 @@ namespace CMBTSPEC {
      * @param target_idx Combat ship index being struck.
      * @param weapon_slot_idx Weapon slot used for the attack.
      */
-    void __cdecl Plasma_Web(int16_t attacker_idx, int16_t target_idx, int16_t weapon_slot_idx);
+    void Plasma_Web(game::s_game& owner, int16_t attacker_idx, int16_t target_idx, int16_t weapon_slot_idx);
 
     /** Plays the stellar converter beam and applies its damage.
      * @param attacker_idx Combat ship index firing the weapon.
      * @param target_idx Combat ship index being struck.
      * @param num_shots Number of shots being resolved.
      */
-    void __cdecl Stellar_Converter(int16_t attacker_idx, int16_t target_idx, int16_t num_shots);
+    void Stellar_Converter(game::s_game& owner, int16_t attacker_idx, int16_t target_idx, int16_t num_shots);
 
     /** Resolves a tractor beam effect between two combat ships.
      * @param source_ship_idx Combat ship index applying the tractor beam.
      * @param target_ship_idx Combat ship index being tractored.
      */
-    void __cdecl Tractor_Beam(int16_t source_ship_idx, int16_t target_ship_idx);
+    void Tractor_Beam(const game::s_game_state& world, int16_t source_ship_idx, int16_t target_ship_idx);
 
     /** Draws the transporter bomb beam from a ship to a target point.
      * @param ship_idx Combat ship index emitting the beam.
@@ -192,7 +192,7 @@ namespace CMBTSPEC {
      * @param ty Target y position in pixels.
      * @param is_targeting_missile Nonzero when the target is another missile.
      */
-    void __cdecl Missile_Launch_FX(int16_t missile_idx, int16_t tx, int16_t ty, int16_t is_targeting_missile);
+    void Missile_Launch_FX(game::s_game& owner, int16_t missile_idx, int16_t tx, int16_t ty, int16_t is_targeting_missile);
 
     /** Plays a ship explosion sound appropriate for the destroyed ship size.
      * @param size_class Destroyed ship size class.

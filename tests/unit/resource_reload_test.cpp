@@ -308,10 +308,10 @@ DOCTEST_TEST_CASE("text boxes and help work with a full screen arena without a s
     const auto capacity = allocate::Get_Max_Block_Space(MOX::screen_seg);
     DOCTEST_REQUIRE(allocate::Allocate_Next_Block_No_Header(MOX::screen_seg, capacity) != nullptr);
     const auto mark_depth = allocate::mark_stack_pos[0];
-    TEXTBOX::Timed_Text_Box(nullptr, "", 1);
+    TEXTBOX::Timed_Text_Box(game::current_game, nullptr, "", 1);
     DOCTEST_CHECK(allocate::Get_Remaining_Block_Space(MOX::screen_seg) == 0);
     key::Push_Key_Code(0x011B, SDL_SCANCODE_ESCAPE);
-    TEXTBOX::Draw_Help_Entry(0);
+    TEXTBOX::Draw_Help_Entry(game::current_game, 0);
     DOCTEST_CHECK(allocate::Get_Remaining_Block_Space(MOX::screen_seg) == 0);
     DOCTEST_CHECK(allocate::mark_stack_pos[0] == mark_depth);
     DOCTEST_CHECK(TEXTBOX::field_save_ix == 0);
@@ -374,7 +374,7 @@ DOCTEST_TEST_CASE("imported setup preferences recover without changing the loade
             imported.game_difficulty = GAME_DIFFICULTY_HARD;
             imported.start_of_game_seed = 123;
             const s_settings original = imported;
-            MOX::Apply_Save_Settings(&imported);
+            MOX::Apply_Save_Settings(game::current_state, &imported);
             const bool valid = (count >= 2 && count <= MAX_PLAYERS) ||
                 count == NEW_GAME_RANDOM_PLAYER_COUNT;
             const int expected = valid ? count : fallback;
@@ -685,9 +685,9 @@ DOCTEST_TEST_CASE("invalid planet links do not escape the planet and star arrays
     DOCTEST_CHECK(HAROLD::Planet_Number(game::current_state, game::id_planet{0}) == 0);
     DOCTEST_CHECK(HAROLD::Planet_Number(game::current_state, game::NO_PLANET) == 0);
     DOCTEST_CHECK(HAROLD::Planet_Number(game::current_state, game::id_planet{70000}) == 0);
-    HAROLD::Confirm_Planet_And_Star_Index_Link("test");
+    HAROLD::Confirm_Planet_And_Star_Index_Link(game::current_state, "test");
     state.stars[0].orbit_planet_ids[0] = game::id_planet{0};
-    HAROLD::Confirm_Planet_And_Star_Index_Link("test");
+    HAROLD::Confirm_Planet_And_Star_Index_Link(game::current_state, "test");
     test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
     test_planets::Record(0).orbit = 0;
     DOCTEST_CHECK(HAROLD::Planet_Number(game::current_state, game::id_planet{0}) == 0);
@@ -739,10 +739,10 @@ DOCTEST_TEST_CASE("system display returns the clicked planet key and keeps the h
 
     auto clicked = game::NO_PLANET;
     int16_t hovered_ship, clicked_ship, selection;
-    DOCTEST_CHECK(MAINSCR::Scan_System_Display_Fields(301, 301, buttons, &clicked, &hovered_ship, &clicked_ship, &selection) == 0);
+    DOCTEST_CHECK(MAINSCR::Scan_System_Display_Fields(game::current_game, 301, 301, buttons, &clicked, &hovered_ship, &clicked_ship, &selection) == 0);
     DOCTEST_CHECK(clicked == planet_id);
     DOCTEST_CHECK(clicked_ship == -1);
-    DOCTEST_CHECK(MAINSCR::Scan_System_Display_Fields(301, 400, buttons, &clicked, &hovered_ship, &clicked_ship, &selection) == 4);
+    DOCTEST_CHECK(MAINSCR::Scan_System_Display_Fields(game::current_game, 301, 400, buttons, &clicked, &hovered_ship, &clicked_ship, &selection) == 4);
     DOCTEST_CHECK(clicked == game::NO_PLANET);
     DOCTEST_CHECK(selection == 4);
 }
@@ -1261,7 +1261,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         leader.ship_location = original;
 
         hull.status = 5;
-        DOCTEST_REQUIRE(debug_game_editors::Store_Ship_Edit(original, hull) == original);
+        DOCTEST_REQUIRE(debug_game_editors::Store_Ship_Edit(world, original, hull) == original);
         DOCTEST_CHECK(world.ships.at(original).officer_id == game::NO_LEADER);
         DOCTEST_CHECK(leader.ship_location == game::NO_SHIP);
         DOCTEST_CHECK(leader.status == 0);
@@ -1271,7 +1271,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         leader.ship_location = original;
         leader.status = 1;
         hull.status = 0;
-        const auto replacement = debug_game_editors::Store_Ship_Edit(original, hull);
+        const auto replacement = debug_game_editors::Store_Ship_Edit(world, original, hull);
         DOCTEST_REQUIRE(replacement != game::NO_SHIP);
         DOCTEST_CHECK(replacement != original);
         DOCTEST_CHECK_FALSE(world.ships.contains(original));
@@ -1310,25 +1310,25 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         world.next_ship_id = second.id + 1;
         auto draft = world.ships.at(first);
         draft.owner = game::owner_slot{1};
-        DOCTEST_REQUIRE(debug_game_editors::Store_Ship_Edit(first, draft) == first);
+        DOCTEST_REQUIRE(debug_game_editors::Store_Ship_Edit(world, first, draft) == first);
         DOCTEST_CHECK(world.leaders[captain.id].ship_location == game::NO_SHIP);
         DOCTEST_CHECK(world.ships.at(first).officer_id == game::NO_LEADER);
         draft = world.ships.at(first);
         draft.officer_id = other;
-        DOCTEST_CHECK(debug_game_editors::Store_Ship_Edit(first, draft) == game::NO_SHIP);
+        DOCTEST_CHECK(debug_game_editors::Store_Ship_Edit(world, first, draft) == game::NO_SHIP);
         DOCTEST_CHECK(world.ships.at(second).officer_id == other);
 
         draft.owner = game::owner_slot{0};
-        DOCTEST_REQUIRE(debug_game_editors::Store_Ship_Edit(first, draft) == first);
+        DOCTEST_REQUIRE(debug_game_editors::Store_Ship_Edit(world, first, draft) == first);
         DOCTEST_CHECK(world.leaders[other.id].ship_location == first);
         DOCTEST_CHECK(world.ships.at(second).officer_id == game::NO_LEADER);
         DOCTEST_CHECK(game::Arrived_Captain(world, world.ships.at(first)) == other);
         draft = world.ships.at(first);
         draft.officer_id = game::NO_LEADER;
-        DOCTEST_REQUIRE(debug_game_editors::Store_Ship_Edit(first, draft) == first);
+        DOCTEST_REQUIRE(debug_game_editors::Store_Ship_Edit(world, first, draft) == first);
         DOCTEST_CHECK(world.leaders[other.id].ship_location == game::NO_SHIP);
         draft.officer_id = captain;
-        DOCTEST_REQUIRE(debug_game_editors::Store_Ship_Edit(first, draft) == first);
+        DOCTEST_REQUIRE(debug_game_editors::Store_Ship_Edit(world, first, draft) == first);
         world.ships.at(second).officer_id = captain;
         world.leaders[captain.id].special_skills = LEADER_SHIP_SKILL_NAVIGATOR;
         world.leaders[captain.id].general_skills = LEADER_GENERAL_SKILL_COMMANDO;
@@ -1349,7 +1349,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
             SHIPMOVE::Evaluate_Fleet_Move(world, fleet, destination, &info);
             DOCTEST_CHECK((info.has_navigator > 0) == (key == first));
             s_invasion_player_bonuses bonuses{};
-            invasion::Compute_Attacker_Officer_Bonus(fleet, &bonuses);
+            invasion::Compute_Attacker_Officer_Bonus(game::current_state, fleet, &bonuses);
             DOCTEST_CHECK((bonuses.officer_bonus > 0) == (key == first));
             DOCTEST_CHECK(bonuses.officer_id.get() == (key == first ? captain : game::NO_LEADER));
         }
@@ -1381,7 +1381,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         monster.position.Set({game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares});
         ship_slots::Put(world, 4, monster);
         world.next_ship_id = 90005;
-        COMBFIND::Process_Retreating_Ships(game::current_state);
+        COMBFIND::Process_Retreating_Ships(game::current_game);
         for (int owner = 0; owner < 2; ++owner) {
             DOCTEST_REQUIRE(world.message_count[owner] == 1);
             const auto report = world.messages[world.first_message[owner]].View();
@@ -1420,7 +1420,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         }
         world.next_ship_id = 3;
 
-        COMBFIND::Process_Retreating_Ships(game::current_state);
+        COMBFIND::Process_Retreating_Ships(game::current_game);
 
         for (int i : {1, 2}) {
             const auto& ship = ship_slots::At(world, i);
@@ -1450,8 +1450,8 @@ DOCTEST_TEST_CASE("strategic fleet recovery resolves fuel loss, portal returns a
     COMBFIND::monsters_stay = 0;
     COMBFIND::monsters_stay_chance = 1;
 
-    auto state = std::make_unique<game::s_game_state>();
-    auto& world = *state;
+    auto owner = std::make_unique<game::s_game>();
+    auto& world = owner->world;
     world.player_count = 2;
     world.next_star_id = 70000;
     world.next_planet_id = 71000;
@@ -1501,13 +1501,15 @@ DOCTEST_TEST_CASE("strategic fleet recovery resolves fuel loss, portal returns a
     world.leaders[captain.id] = {.type = LEADER_TYPE_SHIP, .status = 1, .employer = stranded,
         .id = captain, .ship_location = casualty};
 
-    auto blocked = std::make_unique<game::s_game_state>(world);
+    auto blocked_owner = std::make_unique<game::s_game>();
+    blocked_owner->world = world;
+    auto* blocked = &blocked_owner->world;
     blocked->events.records[EVENT_HYPERSPACE_FLUX].status = 2;
     blocked->stars.at(*home).has_dimensional_portal.reset(explorer);
     const auto blocked_before = std::make_unique<game::s_game_state>(*blocked);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
-    lostship::Lose_Out_Of_Range_Ships(world);
+    lostship::Lose_Out_Of_Range_Ships(*owner);
     for (const auto key : {fleet_a, fleet_b}) {
         const auto& ship = world.ships.at(key);
         DOCTEST_CHECK(int(ship.status) == 1);
@@ -1535,7 +1537,7 @@ DOCTEST_TEST_CASE("strategic fleet recovery resolves fuel loss, portal returns a
     DOCTEST_CHECK(int(loss.u.retreat.leader_count) == 1);
     DOCTEST_CHECK(*blocked == *blocked_before);
 
-    lostship::Lose_Out_Of_Range_Ships(*blocked);
+    lostship::Lose_Out_Of_Range_Ships(*blocked_owner);
     DOCTEST_REQUIRE(blocked->message_count[explorer.id] == 2);
     const auto flux_loss = blocked->messages[0].View();
     const auto portal_loss = blocked->messages[1].View();

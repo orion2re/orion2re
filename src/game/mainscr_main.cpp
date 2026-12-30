@@ -29,7 +29,7 @@ namespace MAINSCR {
         SYS::Clear_System_Display_Loaded_Flag();
         mouse::Clear_Mouse_XY();
         EVANHELP::Set_Main_Screen_Help_List();
-        MAINSCR::Clear_Twinkling_Star_Data();
+        MAINSCR::Clear_Twinkling_Star_Data(world);
         MOX::fleet_ship_scanned = -1;
         MOX::galaxy_map_scanned_star = game::NO_STAR;
         fields::Set_Field_Outline_Color(20);
@@ -42,7 +42,7 @@ namespace MAINSCR {
 
         if (MOX::game_type != 1) {
             if (MOVEBOX::Moveable_Box_Selected(2)) {
-                if (HACCESS::Get_Stack_Start_From_Saved_Ship_Array() == 0) {
+                if (HACCESS::Get_Stack_Start_From_Saved_Ship_Array(world) == 0) {
                     MOVEBOX::Vanish_Fleet_Movement_Box();
                 }
             }
@@ -55,7 +55,7 @@ namespace MAINSCR {
         exit_flag = 0;
 
         fields::Clear_Fields();
-        MAINSCR::Clear_Main_Screen_Fields();
+        MAINSCR::Clear_Main_Screen_Fields(world);
         MAINSCR::Add_Cheats();
 
         if (!is_main_palette && MOX::previous_screen == SCREEN_REPORTS) {
@@ -69,8 +69,8 @@ namespace MAINSCR {
         SHIPS::Set_Ship_Icon_XYs(world);
 
         if (clear_fleet_fields == 0) {
-            if (FLEETPOP::Some_Icon_Selected()) {
-                FLEETPOP::Reload_Ship_Selection_Status();
+            if (FLEETPOP::Some_Icon_Selected(world)) {
+                FLEETPOP::Reload_Ship_Selection_Status(world);
             }
         } else {
             MOX::first_node_ptr_in_stack_ = -1;
@@ -90,7 +90,7 @@ namespace MAINSCR {
                 RUSS::Mox_Sync_Update(owner);
                 video::Set_Refresh_Stencil();
             }
-            MAINSCR::Add_Map_Fields();
+            MAINSCR::Add_Map_Fields(owner);
         } else {
             MAINSCR::Fade_Into_Main_Screen(owner);
             MOX::draw_fleet_screen_to_back = 1;
@@ -126,7 +126,7 @@ namespace MAINSCR {
             uint8_t player_num = (uint8_t)MOX::Legacy_Local_Player_Slot();
             if (warn_about_cheaters.test(MOX::local_player)) {
                 warn_about_cheaters.reset(MOX::local_player);
-                MAINSCR::Warn_About_Cheating_Players();
+                MAINSCR::Warn_About_Cheating_Players(owner);
             }
         }
 
@@ -136,10 +136,10 @@ namespace MAINSCR {
                 if (MAINSCR::Check_For_Diplomacy_Request(owner) == 1) {
                     fields::Assign_Auto_Function(static_cast<MOX2::owned_action_func_t>(MAINSCR::Draw_Main_Screen), 1);
                     fields::Clear_Fields();
-                    MAINSCR::Clear_Main_Screen_Fields();
+                    MAINSCR::Clear_Main_Screen_Fields(world);
                     MAINSCR::Add_Cheats();
                     ERIC::Fast_Fade_Out();
-                    MAINSCR::Add_Map_Fields();
+                    MAINSCR::Add_Map_Fields(owner);
 
                     if (MOVEBOX::Moveable_Box_Selected(2)) {
                         already_faded_into_main_screen = 0;
@@ -186,14 +186,14 @@ namespace MAINSCR {
                 icon_selected_flag = static_cast<uint8_t>((input <= 0) + 1);
 
                 if (MOVEBOX::Moveable_Box_Selected(2)) {
-                    MAINSCR::Check_Stars_XY(mx, my, static_cast<int8_t>(icon_selected_flag));
+                    MAINSCR::Check_Stars_XY(world, mx, my, static_cast<int8_t>(icon_selected_flag));
                     if (game::Star_Row(world, MOX::mouse_XY.star_id.get()) == -1) {
-                        MAINSCR::Check_Ships_XY(mx, my, static_cast<int8_t>(icon_selected_flag));
+                        MAINSCR::Check_Ships_XY(world, mx, my, static_cast<int8_t>(icon_selected_flag));
                     }
                 } else {
-                    MAINSCR::Check_Ships_XY(mx, my, static_cast<int8_t>(icon_selected_flag));
+                    MAINSCR::Check_Ships_XY(world, mx, my, static_cast<int8_t>(icon_selected_flag));
                     if (MOX::mouse_XY.ship_icon_idx == -1) {
-                        MAINSCR::Check_Stars_XY(mx, my, static_cast<int8_t>(icon_selected_flag));
+                        MAINSCR::Check_Stars_XY(world, mx, my, static_cast<int8_t>(icon_selected_flag));
                     }
                 }
             } else {
@@ -204,18 +204,18 @@ namespace MAINSCR {
             if (MOX::skip_fields == 0) {
                 icon_selected_flag = 0;
 
-                int16_t mouse_status = MAINSCR::Get_Mouse_Field(0, &hovered_target_id, &selected_target_id);
+                int16_t mouse_status = MAINSCR::Get_Mouse_Field(world, 0, &hovered_target_id, &selected_target_id);
                 main_screen_scanned_star = hovered_target_id;
 
                 if ((mouse_status == 0 || mouse_status == 4) && MOVEBOX::Moveable_Box_Selected(2)) {
-                    icon_selected_flag = FLEETPOP::Some_Icon_Selected();
+                    icon_selected_flag = FLEETPOP::Some_Icon_Selected(world);
                 }
 
                 if (mouse_status == 0 && world.stars.at(game::Star_Key_At_Row(world, selected_target_id)).spectral_class != STAR_CLASS_BLACK_HOLE && merging_relocations != 0) {
                     merging_relocations = 0;
                     mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
                     HACCESS::Set_All_Star_Relocations(world, game::Star_Key_At_Slot(world, selected_target_id), MOX::local_player);
-                    Show_Relocation_Confirmation(selected_target_id, HESTR_0DD_ALL_NEW_SHIPS_BUILT_WI, &MOX::draw_main_screen_to_back);
+                    Show_Relocation_Confirmation(owner, selected_target_id, HESTR_0DD_ALL_NEW_SHIPS_BUILT_WI, &MOX::draw_main_screen_to_back);
                 } else {
                     if (mouse_status == 0 && selected_target_id >= 0) {
                         if (!icon_selected_flag) {
@@ -224,16 +224,16 @@ namespace MAINSCR {
                                 colony_idx = HACCESS::Last_Colony_Selected(selected_target_id, MOX::local_player);
                             }
                             if (colony_idx == game::NO_COLONY) {
-                                MAINSCR::Do_System_Popup(selected_target_id);
+                                MAINSCR::Do_System_Popup(owner, selected_target_id);
                             } else {
-                                MAINSCR::Do_Colony_Screen(colony_idx, &exit_flag);
+                                MAINSCR::Do_Colony_Screen(owner, colony_idx, &exit_flag);
                             }
                         }
                     }
 
                     if (icon_selected_flag) {
                         if (selected_target_id > -1 && mouse_status == 0 && world.stars.at(game::Star_Key_At_Row(world, selected_target_id)).spectral_class != STAR_CLASS_BLACK_HOLE) {
-                            const auto ships = HACCESS::Selected_Fleet_Ship_Keys();
+                            const auto ships = HACCESS::Selected_Fleet_Ship_Keys(world);
                             const auto destination = game::Destination_At_Row(world, selected_target_id);
                             SHIPMOVE::Evaluate_Fleet_Move(world, ships, destination, &MOX::g_ship_move_info);
 
@@ -251,12 +251,12 @@ namespace MAINSCR {
                                 if (msg_id != 0) {
                                     const char* msg = HAROLD::H_Message(msg_id);
                                     strlcpy(msg_buffer, msg, sizeof(msg_buffer));
-                                    HAROLD::User_Box(&MOX::draw_main_screen_to_back, msg_buffer, 3);
+                                    HAROLD::User_Box(owner, &MOX::draw_main_screen_to_back, msg_buffer, 3);
                                 }
                             } else {
                                 const bool moves_whole_stack = FLEETPOP::Fleet_Buttons_Chosen() == MOX::fleet_box.count;
-                                const auto focus = HACCESS::Fleet_Movement_Ship_Key(moves_whole_stack ? 0 : FLEETPOP::First_Unselected_Icon());
-                                if (SHIPMOVE::Apply_Player_Movement_Order(world,
+                                const auto focus = HACCESS::Fleet_Movement_Ship_Key(world, moves_whole_stack ? 0 : FLEETPOP::First_Unselected_Icon());
+                                if (SHIPMOVE::Apply_Player_Movement_Order(owner,
                                         ships, destination, MOX::g_ship_move_info) != SHIPMOVE::e_fleet_order_result::applied) {
                                     continue;
                                 }
@@ -269,9 +269,9 @@ namespace MAINSCR {
                                 SHIPS::Build_Ship_Icons(world);
                                 SHIPS::Set_Ship_Icon_XYs(world);
 
-                                MOX::fleet_box_ship_stack = HACCESS::Ship_Stack_From_Ship_Key(focus);
+                                MOX::fleet_box_ship_stack = HACCESS::Ship_Stack_From_Ship_Key(world, focus);
 
-                                FLEETPOP::Set_Fleet_Movement_Icon_Selections(0, 0);
+                                FLEETPOP::Set_Fleet_Movement_Icon_Selections(world, 0, 0);
                                 HACCESS::Clear_Fleet_Box_Selected_Ship_Status();
 
                                 if (MOX::fleet_box_ship_stack == -1) {
@@ -298,7 +298,7 @@ namespace MAINSCR {
                     int mx = mouse::Pointer_X();
                     int my = mouse::Pointer_Y();
 
-                    int res = MAINSCR::Scan_System_Display_Fields(mouse_input, input, MOX::planet_buttons, &clicked_planet, &m_ship_idx, &ship_idx, &system_hover_selection_id);
+                    int res = MAINSCR::Scan_System_Display_Fields(owner, mouse_input, input, MOX::planet_buttons, &clicked_planet, &m_ship_idx, &ship_idx, &system_hover_selection_id);
 
                     MOX::system_display_ship_scanned = m_ship_idx;
                     if (system_hover_selection_id == -1 && MOX::system_icon_scanned > 2000 && MOX::system_icon_scanned < 2004) {
@@ -317,11 +317,11 @@ namespace MAINSCR {
                         if (clicked_planet != game::NO_PLANET) {
                             const auto colony_id = world.planets.at(clicked_planet).colony_id;
                             if (world.colonies.contains(colony_id) && world.colonies.at(colony_id).owner == MOX::local_player) {
-                                MAINSCR::Do_Colony_Screen(colony_id, &exit_flag);
+                                MAINSCR::Do_Colony_Screen(owner, colony_id, &exit_flag);
                             }
                         } else if (ship_idx >= 0) {
                             int16_t ship_icon = HACCESS::Ship_Icon_Id_From_Node_Ptr(ship_idx);
-                            MAINSCR::Do_Fleet_Popup(ship_icon, 0);
+                            MAINSCR::Do_Fleet_Popup(owner, ship_icon, 0);
                         }
                     }
                 }
@@ -330,13 +330,13 @@ namespace MAINSCR {
             MAINSCR::Scan_Moveable_Box_Fields(owner, MOX::skip_fields, input, mouse_input, &exit_flag);
 
             if (MOX::skip_fields == 0) {
-                int field_res = MAINSCR::Get_Mouse_Field(1, &hovered_target_id, &selected_target_id);
+                int field_res = MAINSCR::Get_Mouse_Field(world, 1, &hovered_target_id, &selected_target_id);
                 main_screen_ship_icon_scanned = hovered_target_id;
                 if (hovered_target_id != -1) {
                     MOX::eta_star_id = game::NO_STAR;
                 }
                 if (field_res == 0) {
-                    MAINSCR::Do_Fleet_Popup(selected_target_id, 1);
+                    MAINSCR::Do_Fleet_Popup(owner, selected_target_id, 1);
                 }
 
                 MAINSCR::Check_Function_Keys(owner, input, &exit_flag);
@@ -370,7 +370,7 @@ namespace MAINSCR {
                 } else {
                     const char* msg = HAROLD::H_Message(0x20);
                     strlcpy(msg_buffer, msg, sizeof(msg_buffer));
-                    HAROLD::User_Box(&MOX::draw_main_screen_to_back, msg_buffer, 3);
+                    HAROLD::User_Box(owner, &MOX::draw_main_screen_to_back, msg_buffer, 3);
                 }
             }
 
@@ -408,7 +408,7 @@ namespace MAINSCR {
                 MOX::auto_turn_exit = 0;
                 next_turn_hit = 1;
                 MOX::global_exit_field = -1000;
-                MAINSCR::Do_Next_Turn(&exit_flag, 0);
+                MAINSCR::Do_Next_Turn(owner, &exit_flag, 0);
             }
 
             if (input == races_button && MOX::skip_fields == 0) {
@@ -444,7 +444,7 @@ namespace MAINSCR {
             if (input == research_window_field && MOX::skip_fields == 0) {
                 MOX::dont_draw_main_screen_to_back = 1;
                 fields::Clear_Fields();
-                MAINSCR::Clear_Main_Screen_Fields();
+                MAINSCR::Clear_Main_Screen_Fields(world);
                 video::Set_Page_Off();
                 MAINSCR::Draw_Mini_Main_Screen(owner);
                 video::Copy_Off_To_Back();
@@ -461,7 +461,7 @@ namespace MAINSCR {
                 if (world.players.at(MOX::local_player.id).n_freighters < 1) {
                     const char* msg = HAROLD::H_Message(HESTR_0DF_YOU_DO_NOT_HAVE_ANY_FR);
                     strlcpy(msg_buffer, msg, sizeof(msg_buffer));
-                    HAROLD::User_Box(&MOX::draw_main_screen_to_back, msg_buffer, 3);
+                    HAROLD::User_Box(owner, &MOX::draw_main_screen_to_back, msg_buffer, 3);
                 } else {
                     MOX::return_screen = SCREEN_MAIN;
                     clear_fleet_fields = 0;
@@ -476,7 +476,7 @@ namespace MAINSCR {
             } else if (input == treasury_window_field) {
                 input = -1;
                 fields::Clear_Fields();
-                MAINSCR::Clear_Main_Screen_Fields();
+                MAINSCR::Clear_Main_Screen_Fields(world);
                 fields::Assign_Auto_Function(static_cast<MOX2::owned_action_func_t>(MAINSCR::Draw_Mini_Main_Screen), 1);
                 video::Set_Page_Off();
                 MAINSCR::Draw_Mini_Main_Screen(owner);
@@ -484,7 +484,7 @@ namespace MAINSCR {
                 video::Set_Refresh_Stencil();
                 RUSS::Mox_Sync_Update(owner);
                 MAINSCR::Tax_Rate_Popup(owner);
-                COLCALC::Do_Player_Colony_Calculations(MOX::local_player);
+                COLCALC::Do_Player_Colony_Calculations(owner, MOX::local_player);
                 MOX::current_screen = SCREEN_MAIN;
                 exit_flag = 1;
                 clear_fleet_fields = 0;
@@ -493,7 +493,7 @@ namespace MAINSCR {
             // Zoom Logic
             if ((input == zoom_out_button && MOX::cur_map_scale < MOX::max_map_scale) ||
                 (input == zoom_in_button && HAROLD::Map_Scale_To_Zoom_Count() > 0)) {
-                Clear_Twinkling_Star_Data();
+                Clear_Twinkling_Star_Data(world);
                 fields::Deactivate_Help_List();
             }
 
@@ -524,7 +524,7 @@ namespace MAINSCR {
 
                 MOX::zoom_in = 1;
                 fields::Clear_Fields_Above(last_field);
-                MAINSCR::Add_Map_Fields();
+                MAINSCR::Add_Map_Fields(owner);
                 mouse::Set_Mouse_List(MOX::mouse_list_zoom_mode, 5);
 
                 HAROLD::Decrement_Zoom_Count();
@@ -555,7 +555,7 @@ namespace MAINSCR {
                 MOX::draw_main_screen_to_back = 1;
                 MAINSCR::Get_New_Paralax_XYs(MOX::cur_map_x - old_x, MOX::cur_map_y - old_y, 1);
             } else if (input == whole_screen_field && MOX::zoom_in == 1 && MOX::skip_fields == 0) {
-                MOVEBOX::Restore_Boxes();
+                MOVEBOX::Restore_Boxes(owner);
                 boxes_saved_flag = 0;
                 MOX::zoom_in = 0;
                 EVANHELP::Set_Main_Screen_Help_List();
@@ -592,10 +592,10 @@ namespace MAINSCR {
                     MOX::skip_fields = 0;
                     fields::Disable_Draw_All_Fields();
                     fields::Clear_Fields();
-                    MAINSCR::Clear_Main_Screen_Fields();
+                    MAINSCR::Clear_Main_Screen_Fields(world);
                     MAINSCR::Add_Cheats();
                 }
-                MAINSCR::Add_Map_Fields();
+                MAINSCR::Add_Map_Fields(owner);
 
                 if (MOX::zoom_in == 1) {
                     video::Set_Page_Off();
@@ -615,8 +615,8 @@ namespace MAINSCR {
                         fields::Set_Input_Delay(2);
                     }
                 }
-                FLEETPOP::Save_Ship_Selection_Status();
-                if (!FLEETPOP::Some_Icon_Selected()) {
+                FLEETPOP::Save_Ship_Selection_Status(world);
+                if (!FLEETPOP::Some_Icon_Selected(world)) {
                     MOX::eta_star_id = game::NO_STAR;
                 }
             }
@@ -646,12 +646,13 @@ namespace MAINSCR {
      * Draws one main-screen frame, including map contents, overlays, and movable boxes.
      */
     void __cdecl Draw_Main_Screen(game::s_game& owner) {
-        Draw_Main_Screen_In_World(owner.world);
+        Draw_Main_Screen_In_World(owner);
     }
 
-    void Draw_Main_Screen_In_World(game::s_game_state& world) {
+    void Draw_Main_Screen_In_World(game::s_game& owner) {
+        auto& world = owner.world;
         if (MOX::stencil_box_id >= 0 && MOX::stencil_box_id <= 4) {
-            Draw_Main_Screen_While_Moving_Boxes(world);
+            Draw_Main_Screen_While_Moving_Boxes(owner);
             video::Clip_Off();
             graphics::Reset_Window();
         } else {
@@ -684,12 +685,12 @@ namespace MAINSCR {
 
             Draw_Black_Holes(world);
             Draw_Gate_Icons(world);
-            SHIPS::Do_Ship_Destination_Lines();
+            SHIPS::Do_Ship_Destination_Lines(world);
             const bool draw_star_highlights_after_stars =
                 Use_Maximum_Galaxy_Overview(world);
 
             if (game::Star_Row(world, MOX::eta_star_id) > -1 && MOX::fleet_ship_scanned == -1) {
-                Draw_ETA_Destination_Line();
+                Draw_ETA_Destination_Line(world);
                 if (!draw_star_highlights_after_stars) {
                     Highlight_Star(world, game::Star_Row(world, MOX::eta_star_id));
                 }
@@ -713,13 +714,13 @@ namespace MAINSCR {
 
             if (mouse::Mouse_Button() == 1) {
                 if (MOVEBOX::Moveable_Box_Selected(2)) {
-                    if (FLEETPOP::Can_Select_Fleet_Box_Ship(0) && MOVEBOX::Mouse_Within_Fleet_Box()) {
+                    if (FLEETPOP::Can_Select_Fleet_Box_Ship(world, 0) && MOVEBOX::Mouse_Within_Fleet_Box()) {
                         int16_t scanned_field = fields::Scan_Input();
                         if (scanned_field != MOX::moveable_box[2].drag_field) {
                             if (mouse_btn_pressed == 0) {
                                 fltpop_field_selection_status = (FLEETPOP::Icon_Selection_Status(scanned_field) == 0);
                             }
-                            Set_Painted_Fleet_Fields(scanned_field);
+                            Set_Painted_Fleet_Fields(world, scanned_field);
                         }
                         mouse_btn_pressed = 1;
                     }
@@ -733,13 +734,13 @@ namespace MAINSCR {
                         Highlight_Star(world, game::Star_Row(world, MOX::moveable_box[0].star_id.get()));
                     }
                     if (box_id == 2) {
-                        Draw_Fleet_Box_Selected_Ship_Seg();
+                        Draw_Fleet_Box_Selected_Ship_Seg(world);
                     }
                 }
             }
 
             if (main_screen_ship_icon_scanned > -1 && main_screen_ship_icon_scanned < MOX::ship_icon_count) {
-                Draw_Scanned_Ship_Seg();
+                Draw_Scanned_Ship_Seg(world);
             }
 
             for (int16_t i = 4; i >= 0; --i) {
@@ -752,12 +753,12 @@ namespace MAINSCR {
                             MOVEBOX::Move_Moveable_Box(box_id, btn);
                         }
                     }
-                    MOVEBOX::Draw_Moveable_Box(box_id);
+                    MOVEBOX::Draw_Moveable_Box(owner, box_id);
                 }
             }
 
             if (world.stars.contains(MOX::galaxy_map_scanned_star)) {
-                Print_Galaxy_Map_Scanned_Star();
+                Print_Galaxy_Map_Scanned_Star(world);
             }
 
             video::Clip_Off();
@@ -769,10 +770,10 @@ namespace MAINSCR {
         }
 
         if (MOX::game_type == 2 || MOX::game_type == 3) {
-            Draw_Diplomacy_Request_Lights();
+            Draw_Diplomacy_Request_Lights(world);
         }
         if (MOX::game_type == 1 || MOX::game_type == 2 || MOX::game_type == 3) {
-            Draw_Player_Done_Lights();
+            Draw_Player_Done_Lights(world);
         }
 
         Check_Mouse_XY_Fields(world);

@@ -150,7 +150,7 @@ namespace COLBLDG {
     /** Opens the colony build-queue popup and runs its input loop. */
     void Build_Queue_Popup(game::s_game& owner);
 
-    game::id_ship Colbldg_Create_Ship(int16_t design_slot);
+    game::id_ship Colbldg_Create_Ship(game::s_game_state& world, int16_t design_slot);
 
     extern uint8_t return_to_build_popup_from_custom_design;
     extern uint8_t field_mode;
@@ -196,7 +196,7 @@ namespace COLBLDG {
 
     bool __cdecl Apply_Build_Queue_Hotkey(int16_t field_id);
 
-    void __cdecl Draw_Build_Queue_Popup();
+    void Draw_Build_Queue_Popup(game::s_game& owner);
 
     void __cdecl Draw_Buildings_List();
 
@@ -206,7 +206,7 @@ namespace COLBLDG {
 
     void __cdecl Draw_Build_Queue();
 
-    void __cdecl Draw_Current_Selection();
+    void Draw_Current_Selection(game::s_game_state& world);
 
     /**
      * Prints cost and timing lines for the selected production item.
@@ -266,7 +266,7 @@ namespace COLBLDG {
 
     void __cdecl Print_Setting_Description(int16_t x, int16_t y, int16_t width, int16_t setting_id);
 
-    void __cdecl Draw_Ship_Design_Info(int16_t id);
+    void Draw_Ship_Design_Info(game::s_game_state& world, int16_t id);
 
     void __cdecl Draw_Building_Centered_In_Window(int16_t building_id);
 
@@ -276,7 +276,7 @@ namespace COLBLDG {
 
     void __cdecl Draw_Building_Info(int16_t building_idx);
 
-    void __cdecl Draw_Ship_Info(game::colony_product item);
+    void Draw_Ship_Info(game::s_game_state& world, game::colony_product item);
 
     void __cdecl Draw_Active_Prod();
 
@@ -288,15 +288,15 @@ namespace COLBLDG {
     extern s_mouse_list mouse_list_which_ship;
     extern uint8_t hacky_speed_refitted_ship_flag;
 
-    void __cdecl Add_Refited_Ship_To_Queue();
+    void Add_Refited_Ship_To_Queue(game::s_game& owner);
     int8_t __cdecl Something_Behind_Settting();
     void __cdecl Squish_Out_Queue_Slot(int16_t slot_idx);
     void __cdecl Do_Draw_Build_Queue();
     void __cdecl Do_Exit_Screen_Cleanup();
     void __cdecl Remove_Ships(int8_t flag);
     int16_t __cdecl First_Prod_Queue_Slot(game::colony_product prod_idx);
-    void __cdecl Delete_From_Queue(int16_t slot_idx);
-    int8_t __cdecl Add_To_Queue(game::colony_product prod_idx);
+    void Delete_From_Queue(game::s_game& owner, int16_t slot_idx);
+    int8_t Add_To_Queue(game::s_game& owner, game::colony_product prod_idx);
     /**
      * Moves the selected queue entry before another queue slot.
      * @param source_slot_idx Slot currently holding the item to move.

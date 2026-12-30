@@ -124,8 +124,8 @@ namespace allocate {
 } // namespace allocate
 
 namespace MOX2 {
-    void Init_Map_Pictures_Default_(const game::s_game_state&) {}
-    void __cdecl Init_Map_Defaults() {}
+    void Init_Map_Pictures_Default_(game::s_game_state&) {}
+    void Init_Map_Defaults(game::s_game_state&) {}
 } // namespace MOX2
 
 namespace MAPGEN {

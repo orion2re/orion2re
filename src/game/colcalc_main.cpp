@@ -221,6 +221,10 @@ namespace COLCALC {
     }
 
     void Pass_Out_Imports(game::s_game_state& world, game::id_player player_key, game::id_colony colony_id, int16_t difficulty) {
+        Pass_Out_Imports(game::current_game, world, player_key, colony_id, difficulty);
+    }
+
+    void Pass_Out_Imports(game::s_game& owner, game::s_game_state& world, game::id_player player_key, game::id_colony colony_id, int16_t difficulty) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         s_player* player = &world.players[player_idx];
         game::id_colony needy_colony_indices[MAX_COLONIES];
@@ -352,13 +356,13 @@ namespace COLCALC {
             for (int16_t i = 0; i < num_needy; ++i) {
                 s_colony* c = &world.colonies.at(needy_colony_indices[i]);
                 const auto needy_id = needy_colony_indices[i];
-                Post_Import_Computing(world, needy_id, c, difficulty);
+                Post_Import_Computing(owner, world, needy_id, c, difficulty);
                 if (needy_id == colony_id) {
                     colony_was_updated = true;
                 }
             }
             if (!colony_was_updated) {
-                Post_Import_Computing(world, colony_id, &world.colonies.at(colony_id), difficulty);
+                Post_Import_Computing(owner, world, colony_id, &world.colonies.at(colony_id), difficulty);
             }
         }
     }

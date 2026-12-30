@@ -420,8 +420,11 @@ namespace config {
     }
 
     bool Record_Active_Native_Config_Write(game::s_game& owner, t_variable_id variable_id) {
-        if (!owner.runtime || !owner.runtime->ruleset.ready || variable_id >= variable_count) return false;
-        auto& ruleset = owner.runtime->ruleset;
+        return owner.runtime && Record_Active_Native_Config_Write(owner.runtime->ruleset, variable_id);
+    }
+
+    bool Record_Active_Native_Config_Write(game::s_ruleset_context& ruleset, t_variable_id variable_id) {
+        if (!ruleset.ready || variable_id >= variable_count) return false;
         s_typed_value value;
         if (!generated::Get_Current_Value(variable_id, &value) ||
             !Set_State_Value(
@@ -700,7 +703,7 @@ namespace config {
         return true;
     }
 
-    bool Stage_Network_Config_Snapshot(const game::s_game& owner, const void* bytes,
+    bool Stage_Network_Config_Snapshot(game::s_game& owner, const void* bytes,
         uint32_t size,
         s_network_config_candidate** candidate,
         s_cfg_diagnostic* diagnostic) {

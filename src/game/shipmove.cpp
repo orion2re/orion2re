@@ -165,11 +165,11 @@ namespace SHIPMOVE {
             return delay > 0 ? s_fleet_warning{e_fleet_warning::delayed, delay} : s_fleet_warning{};
         }
 
-        bool Confirm_Fleet_Warning(s_fleet_warning warning) {
+        bool Confirm_Fleet_Warning(game::s_game& owner, s_fleet_warning warning) {
             if (warning.reason == e_fleet_warning::none) return true;
 
             if (warning.reason == e_fleet_warning::black_hole) {
-                return GENDRAW::Confirmation_Box(
+                return GENDRAW::Do_Confirmation_Box(owner,
                            "The fleet on course to pass the black hole will have no navigator. "
                            "If this is not remedied the fleet will be lost at the end of the turn. Continue?") != 0;
             }
@@ -182,7 +182,7 @@ namespace SHIPMOVE {
                 "The fleet without navigator will be delayed by %d turn%s. Continue?",
                 delay,
                 delay == 1 ? "" : "s");
-            return GENDRAW::Confirmation_Box(message) != 0;
+            return GENDRAW::Do_Confirmation_Box(owner, message) != 0;
         }
 
         std::vector<s_ship_data> Capture_Fleet(t_fleet_view ships) {
@@ -705,8 +705,9 @@ namespace SHIPMOVE {
         return evaluation;
     }
 
-    e_fleet_order_result Apply_Player_Movement_Order(game::s_game_state& world, std::span<const game::id_ship> keys,
+    e_fleet_order_result Apply_Player_Movement_Order(game::s_game& owner, std::span<const game::id_ship> keys,
         game::s_star_destination destination, s_ship_move_info& route) {
+        auto& world = owner.world;
         using result = e_fleet_order_result;
         s_player_movement_plan plan;
         const auto evaluation = Plan_Player_Movement_Order(world, keys, destination, plan);
@@ -720,7 +721,7 @@ namespace SHIPMOVE {
             const auto target_before = Capture_Fleet(plan.target);
             const auto remainder_before = Capture_Fleet(plan.remainder);
             const auto date = world.stardate;
-            if (!Confirm_Fleet_Warning(target_warning) || !Confirm_Fleet_Warning(remainder_warning)) {
+            if (!Confirm_Fleet_Warning(owner, target_warning) || !Confirm_Fleet_Warning(owner, remainder_warning)) {
                 return result::declined;
             }
 
@@ -1208,12 +1209,12 @@ namespace SHIPMOVE {
         };
     }
 
-    bool Confirm_Officer_Routes(const s_officer_route_warnings& warnings) {
-        return Confirm_Fleet_Warning(warnings.source) && Confirm_Fleet_Warning(warnings.target);
+    bool Confirm_Officer_Routes(game::s_game& owner, const s_officer_route_warnings& warnings) {
+        return Confirm_Fleet_Warning(owner, warnings.source) && Confirm_Fleet_Warning(owner, warnings.target);
     }
 
-    bool Confirm_Officer_Change(game::id_leader key, s_ship_data* target, int8_t target_eta) {
-        return Confirm_Officer_Routes(Preview_Officer_Change(current_state, key, target, target_eta));
+    bool Confirm_Officer_Change(game::s_game& owner, game::id_leader key, s_ship_data* target, int8_t target_eta) {
+        return Confirm_Officer_Routes(owner, Preview_Officer_Change(owner.world, key, target, target_eta));
     }
 
     static void Recalculate_Fleet(game::s_game_state& state, t_fleet ships) {

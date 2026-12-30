@@ -140,21 +140,21 @@ namespace COLCALC {
 
     char tmp_quotient[20];
 
-    int16_t __cdecl Get_System_Population(game::id_player player_key, int16_t star_idx) {
+    int16_t Get_System_Population(const game::s_game_state& world, game::id_player player_key, int16_t star_idx) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int16_t total_pop = 0;
 
         for (int i = 0; i < 5; ++i) {
-            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET) {
-                game::id_colony colony_idx = current_state.planets.at(planet_idx).colony_id;
+                game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
 
                 if (colony_idx != game::NO_COLONY) {
                     // Check if colony belongs to the specified player
-                    if (legacy_world::Encode_Player_Slot(game::current_state.colonies.at(colony_idx).owner) == player_idx) {
+                    if (legacy_world::Encode_Player_Slot(world.colonies.at(colony_idx).owner) == player_idx) {
                         // n_pops is accumulated as an unsigned byte value
-                        total_pop += (uint8_t)game::current_state.colonies.at(colony_idx).n_pops;
+                        total_pop += (uint8_t)world.colonies.at(colony_idx).n_pops;
                     }
                 }
             }
@@ -163,15 +163,15 @@ namespace COLCALC {
         return total_pop;
     }
 
-    void __cdecl Show_Command_Points(game::id_player player_key) {
+    void Show_Command_Points(game::s_game& owner, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         char msg_buffer[3000];
         STRBUILD::s_builder builder = STRBUILD::Init(msg_buffer, sizeof(msg_buffer));
 
         // Assembly calculates offset: player_idx * 3753 (0xEA9)
-        Compute_Player_Maintenance(&game::current_state.players[player_idx], &builder);
+        Compute_Player_Maintenance(owner.world, &owner.world.players[player_idx], &builder);
 
-        TEXTBOX::Text_Box(command_summary_msg, msg_buffer);
+        TEXTBOX::Text_Box(owner, command_summary_msg, msg_buffer);
     }
 
     game::id_leader __cdecl Colony_Officer(const s_colony* colony) {
@@ -188,15 +188,12 @@ namespace COLCALC {
     static game::id_colony First_Player_Colony(const game::s_game_state& state, game::id_player player);
     static bool Monster_At_Star(const game::s_game_state& state, int16_t star_idx);
 
-    void __cdecl Twiddle_Initial_Homeworlds() {
-        Twiddle_Initial_Homeworlds(current_state);
-    }
-
-    void Twiddle_Initial_Homeworlds(game::s_game_state& state) {
+    void Twiddle_Initial_Homeworlds(game::s_game& owner) {
+        auto& state = owner.world;
         int min_command_points = 30000;
 
         CONTACT::Compute_Contacts(state);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             Twiddle_Initial_Homeworld(state, roster_id, roster_colony);
@@ -204,7 +201,7 @@ namespace COLCALC {
 
         SHIPMOVE::Update_All_Ship_Ranges(state);
         RUSS::Assert_Settings();
-        Refresh_Colony_Economy(state);
+        Refresh_Colony_Economy(owner);
 
         for (int i = 0; i < state.player_count; ++i) {
             const auto& player = state.players[i];
@@ -221,7 +218,7 @@ namespace COLCALC {
 
             for (int i = 0; i < state.player_count; ++i) {
                 auto* player = &state.players[i];
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
 
                 state.stars.at(state.planets.at(player->home_planet_id).star_id).colonize_player = factions::From_Player(player->id);
 
@@ -270,7 +267,7 @@ namespace COLCALC {
                 }
 
                 for (;;) {
-                    RUSS::Mox_Update();
+                    RUSS::Mox_Update(owner);
                     if (pool_remaining == 0 || first_colony == game::NO_COLONY) {
                         break;
                     }
@@ -289,7 +286,7 @@ namespace COLCALC {
                 }
             }
             RUSS::Assert_Settings();
-            Refresh_Colony_Economy(state);
+            Refresh_Colony_Economy(owner);
         }
     }
 
@@ -859,7 +856,7 @@ namespace COLCALC {
     }
 
 
-    static void Pop_Grows(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, int16_t difficulty) {
+    static void Pop_Grows(game::s_game& owner, const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, int16_t difficulty) {
         int total_pops = static_cast<uint8_t>(colony->n_pops);
         if (total_pops == 0) {
             for (int i = 0; i < COLONY_POP_RACE_COUNT; ++i) {
@@ -1045,24 +1042,16 @@ namespace COLCALC {
             const int64_t growth =
                 static_cast<int64_t>(colony->pop_growth[i]) +
                 native_growth;
-            colony->pop_growth[i] = orion2re::lua::game::Modify_Population_Growth(&context, growth);
+            colony->pop_growth[i] = orion2re::lua::game::Modify_Population_Growth(owner, &context, growth);
         }
     }
 
     void __cdecl Colony_Pop_Grows(game::id_colony colony_id, s_colony* colony) {
-        Pop_Grows(current_state, colony_id, colony, current_state.rules.game_difficulty);
+        Pop_Grows(game::current_game, current_state, colony_id, colony, current_state.rules.game_difficulty);
     }
 
-    void __cdecl Post_Import_Computing(game::id_colony colony_id, s_colony* colony) {
-        Post_Import_Computing(current_state, colony_id, colony);
-    }
-
-    void Post_Import_Computing(game::s_game_state& world, game::id_colony colony_id, s_colony* colony) {
-        Post_Import_Computing(world, colony_id, colony, world.rules.game_difficulty);
-    }
-
-    void Post_Import_Computing(game::s_game_state& world, game::id_colony colony_id, s_colony* colony, int16_t difficulty) {
-        Pop_Grows(world, colony_id, colony, difficulty);
+    void Post_Import_Computing(game::s_game& owner, game::s_game_state& world, game::id_colony colony_id, s_colony* colony, int16_t difficulty) {
+        Pop_Grows(owner, world, colony_id, colony, difficulty);
         COLCALC::Colony_Specialty(colony);
     }
 
@@ -1140,12 +1129,13 @@ namespace COLCALC {
         return static_cast<short>(max_pop);
     }
 
-    void __cdecl All_Colony_Calculations() {
+    void All_Colony_Calculations(game::s_game& owner) {
         RUSS::Assert_Settings();
-        Refresh_Colony_Economy(current_state);
+        Refresh_Colony_Economy(owner);
     }
 
-    void Refresh_Colony_Economy(game::s_game_state& state) {
+    void Refresh_Colony_Economy(game::s_game& owner) {
+        auto& state = owner.world;
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) != -1 && colony->outpost_flag == 0) {
@@ -1154,13 +1144,13 @@ namespace COLCALC {
         }
 
         for (int16_t i = 0; i < state.player_count; ++i) {
-            Pass_Out_Imports(state, state.players[i].id, game::NO_COLONY);
+            Pass_Out_Imports(owner, state, state.players[i].id, game::NO_COLONY, state.rules.game_difficulty);
         }
 
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) != -1 && colony->outpost_flag == 0) {
-                Post_Import_Computing(state, roster_id, colony);
+                Post_Import_Computing(owner, state, roster_id, colony, state.rules.game_difficulty);
             }
         }
 
@@ -1328,22 +1318,24 @@ namespace COLCALC {
         return false;
     }
 
-    void __cdecl Show_Industry_Production(game::id_colony colony_idx) {
+    void Show_Industry_Production(game::s_game& owner, game::id_colony colony_idx) {
+        auto& world = owner.world;
         char buffer[3000];
         STRBUILD::s_builder builder = STRBUILD::Init(buffer, sizeof(buffer));
 
-        s_colony* colony = &game::current_state.colonies.at(colony_idx);
+        s_colony* colony = &world.colonies.at(colony_idx);
 
-        Colony_Industry_Production(colony_idx, colony, &builder);
-        TEXTBOX::Text_Box(industry_summary_msg, buffer);
+        Colony_Industry_Production(world, colony_idx, colony, &builder);
+        TEXTBOX::Text_Box(owner, industry_summary_msg, buffer);
     }
 
-    void __cdecl Show_Research_Production(game::id_colony colony_idx) {
+    void Show_Research_Production(game::s_game& owner, game::id_colony colony_idx) {
+        auto& world = owner.world;
         char buffer[3000];
         STRBUILD::s_builder builder = STRBUILD::Init(buffer, sizeof(buffer));
 
-        Colony_Research_Production(colony_idx, &game::current_state.colonies.at(colony_idx), &builder);
-        TEXTBOX::Text_Box(research_summary_msg, buffer);
+        Colony_Research_Production(world, colony_idx, &world.colonies.at(colony_idx), &builder);
+        TEXTBOX::Text_Box(owner, research_summary_msg, buffer);
     }
 
     void __cdecl Colony_Food_Maintenance(game::id_colony colony_id, s_colony* colony) {
@@ -1498,32 +1490,34 @@ namespace COLCALC {
         return result;
     }
 
-    void __cdecl Do_Player_Colony_Calculations(game::id_player player_key) {
-        Do_Player_Colony_Calculations(current_state, player_key);
-    }
-
     void Do_Player_Colony_Calculations(game::s_game_state& world, game::id_player player_key) {
         Do_Player_Colony_Calculations(world, player_key, world.rules.game_difficulty);
     }
 
-    void Do_Player_Colony_Calculations(game::s_game_state& world, game::id_player player_key, int16_t difficulty) {
+    static void Do_Player_Colony_Post_Production(game::s_game& owner, game::s_game_state& world, game::id_player player_key, int16_t difficulty);
+
+    static void Do_Player_Colony_Calculations(game::s_game& owner, game::s_game_state& world, game::id_player player_key, int16_t difficulty) {
         if (player_key.id >= MAX_PLAYERS) return;
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             auto* colony = &roster_colony;
             if (colony->owner == player_key && colony->outpost_flag == 0) {
                 Pre_Import_Computing(world, roster_id, colony, difficulty);
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
             }
         }
 
-        Do_Player_Colony_Post_Production(world, player_key, difficulty);
-        RUSS::Mox_Update();
+        Do_Player_Colony_Post_Production(owner, world, player_key, difficulty);
+        RUSS::Mox_Update(owner);
     }
 
-    void __cdecl Do_Player_Colony_Post_Production(game::id_player player_key) {
-        Do_Player_Colony_Post_Production(current_state, player_key);
+    void Do_Player_Colony_Calculations(game::s_game_state& world, game::id_player player_key, int16_t difficulty) {
+        Do_Player_Colony_Calculations(game::current_game, world, player_key, difficulty);
+    }
+
+    void Do_Player_Colony_Calculations(game::s_game& owner, game::id_player player_key) {
+        Do_Player_Colony_Calculations(owner, owner.world, player_key, owner.world.rules.game_difficulty);
     }
 
     void Do_Player_Colony_Post_Production(game::s_game_state& world, game::id_player player_key) {
@@ -1531,18 +1525,26 @@ namespace COLCALC {
     }
 
     void Do_Player_Colony_Post_Production(game::s_game_state& world, game::id_player player_key, int16_t difficulty) {
+        Do_Player_Colony_Post_Production(game::current_game, world, player_key, difficulty);
+    }
+
+    static void Do_Player_Colony_Post_Production(game::s_game& owner, game::s_game_state& world, game::id_player player_key, int16_t difficulty) {
         if (player_key.id >= MAX_PLAYERS) return;
-        Pass_Out_Imports(world, player_key, game::NO_COLONY, difficulty);
+        Pass_Out_Imports(owner, world, player_key, game::NO_COLONY, difficulty);
 
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             auto* colony = &roster_colony;
             if (colony->owner == player_key && colony->outpost_flag == 0) {
-                Post_Import_Computing(world, roster_id, colony, difficulty);
-                RUSS::Mox_Update();
+                Post_Import_Computing(owner, world, roster_id, colony, difficulty);
+                RUSS::Mox_Update(owner);
             }
         }
 
         Update_Player_Stats(world, &world.players[player_key.id], difficulty);
+    }
+
+    void Do_Player_Colony_Post_Production(game::s_game& owner, game::id_player player_key) {
+        Do_Player_Colony_Post_Production(owner, owner.world, player_key, owner.world.rules.game_difficulty);
     }
 
     bool __cdecl Player_May_Get_Tech_App(const s_player* plr, int tech_app) {
@@ -1703,7 +1705,7 @@ namespace COLCALC {
         return Colony_Cost_To_Buy_Given_Product(current_state, colony, product, production_spent);
     }
 
-    int32_t Colony_Cost_To_Buy_Given_Product(const game::s_game_state& world, s_colony* colony, game::colony_product product, int32_t production_spent) {
+    int32_t Colony_Cost_To_Buy_Given_Product(const game::s_game_state& world, const s_colony* colony, game::colony_product product, int32_t production_spent) {
         switch (production::Code_Or(product, COLONY_PRODUCTION_QUEUED_SHIP_BASE)) {
             case COLONY_PRODUCTION_AI_UNASSIGNED:
             case COLONY_PRODUCTION_AI_TRADE_GOODS:
@@ -1740,12 +1742,12 @@ namespace COLCALC {
         return cost;
     }
 
-    bool __cdecl Colony_Can_Afford_To_Buy_Product(game::id_colony colony_idx) {
-        s_colony* colony = &game::current_state.colonies.at(colony_idx);
+    bool Colony_Can_Afford_To_Buy_Product(const game::s_game_state& world, game::id_colony colony_idx) {
+        const auto* colony = &world.colonies.at(colony_idx);
 
-        int32_t current_bc = game::current_state.players.at(colony->owner.id).bc;
+        int32_t current_bc = world.players.at(colony->owner.id).bc;
 
-        int32_t cost = Colony_Cost_To_Buy_Producing_Product(colony);
+        int32_t cost = Colony_Cost_To_Buy_Producing_Product(world, colony);
 
         return current_bc >= cost;
     }
@@ -1754,7 +1756,7 @@ namespace COLCALC {
         return Colony_Cost_To_Buy_Producing_Product(current_state, colony);
     }
 
-    int32_t Colony_Cost_To_Buy_Producing_Product(const game::s_game_state& world, s_colony* colony) {
+    int32_t Colony_Cost_To_Buy_Producing_Product(const game::s_game_state& world, const s_colony* colony) {
         return COLCALC::Colony_Cost_To_Buy_Given_Product(
             world, colony,
             colony->producing[0],
@@ -1837,15 +1839,23 @@ namespace COLCALC {
         Recalculate_Colony_And_Player(world, colony_id, world.rules.game_difficulty);
     }
 
-    void Recalculate_Colony_And_Player(game::s_game_state& world, game::id_colony colony_id, int16_t difficulty) {
+    static void Recalculate_Colony_And_Player(game::s_game& owner, game::s_game_state& world, game::id_colony colony_id, int16_t difficulty) {
         s_colony* colony = &world.colonies.at(colony_id);
 
         if (colony->outpost_flag == 0) {
             Pre_Import_Computing(world, colony_id, colony, difficulty);
-            Pass_Out_Imports(world, colony->owner, colony_id, difficulty);
+            Pass_Out_Imports(owner, world, colony->owner, colony_id, difficulty);
         }
 
         Update_Player_Stats(world, &world.players.at(colony->owner.id), difficulty);
+    }
+
+    void Recalculate_Colony_And_Player(game::s_game_state& world, game::id_colony colony_id, int16_t difficulty) {
+        Recalculate_Colony_And_Player(game::current_game, world, colony_id, difficulty);
+    }
+
+    void Recalculate_Colony_And_Player(game::s_game& owner, game::id_colony colony_id) {
+        Recalculate_Colony_And_Player(owner, owner.world, colony_id, owner.world.rules.game_difficulty);
     }
 
     int16_t __cdecl N_Colonies_And_Outposts_At_Star(int16_t star_index) {
@@ -1953,7 +1963,7 @@ namespace COLCALC {
         } while (techs_known == 0 && field_idx < 75);
     }
 
-    void __cdecl Compute_Potential_Colony_Info(s_player* plr, s_planet_data* planet, s_potential_colony_info* results) {
+    void __cdecl Compute_Potential_Colony_Info(const s_player* plr, const s_planet_data* planet, s_potential_colony_info* results) {
         results->pop_growth_bonus = 0;
         results->maintenance = 0;
         results->field2_0x4 = 0;
@@ -2057,16 +2067,13 @@ namespace COLCALC {
         return living_count;
     }
 
-    void __cdecl Apply_All_Player_Changes() {
-        Apply_All_Player_Changes(current_state, MOX::Tech_Grant_Context());
-    }
-
-    void Apply_All_Player_Changes(game::s_game_state& state, const game::s_tech_grant_context& tech_grant) {
+    void Apply_All_Player_Changes(game::s_game& owner, const game::s_tech_grant_context* supplied_grant) {
+        auto& state = owner.world;
         for (int16_t i = 0; i < state.player_count; ++i) {
             s_player* plr = &state.players[i];
 
             if (plr->eliminated == 0) {
-                maintain::Player_Maintenance(state, plr->id);
+                maintain::Player_Maintenance(owner, plr->id);
 
                 // Add surplus BC to player treasury
                 plr->bc += static_cast<int>(plr->surplus_bc);
@@ -2074,7 +2081,7 @@ namespace COLCALC {
                 Update_Player_Stats(state, plr);
                 // Live tactical design work may reset the combat coordinate during an earlier grant.
                 Check_For_Research_Breakthrough(state, plr,
-                    &state == &current_state ? MOX::Tech_Grant_Context() : tech_grant);
+                    supplied_grant ? *supplied_grant : MOX::Tech_Grant_Context());
                 Compute_Player_Total_Known_Tech_Cost(plr);
 
                 // Notify if the player is running out of money
@@ -2814,7 +2821,7 @@ namespace COLCALC {
         return Colony_Product_Cost(current_state, colony, product_id);
     }
 
-    int32_t Colony_Product_Cost(const game::s_game_state& world, s_colony* colony, game::colony_product product_id) {
+    int32_t Colony_Product_Cost(const game::s_game_state& world, const s_colony* colony, game::colony_product product_id) {
         const auto code = production::Code_Or(product_id);
         if (COLBLDG::Colony_Production_Is_Building(product_id)) {
             int32_t base_cost = TECHDATA::buildings[code].cost;

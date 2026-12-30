@@ -88,10 +88,10 @@ namespace debug_tactical_editor {
             return true;
         }
 
-        void Format_Combat_Owner_(int16_t owner, char* label, size_t label_size) {
-            const int16_t player_count = std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
+        void Format_Combat_Owner_(const game::s_game_state& world, int16_t owner, char* label, size_t label_size) {
+            const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             if (owner >= 0 && owner < player_count) {
-                snprintf(label, label_size, "%d: %.14s", (int)owner, game::current_state.players[owner].race_name);
+                snprintf(label, label_size, "%d: %.14s", (int)owner, world.players[owner].race_name);
                 return;
             }
             const char* name = nullptr;
@@ -115,14 +115,14 @@ namespace debug_tactical_editor {
         }
 
         template <typename T>
-        bool Combat_Owner_(const char* label, T* owner) {
+        bool Combat_Owner_(const game::s_game_state& world, const char* label, T* owner) {
             char preview[48];
-            Format_Combat_Owner_((int16_t)*owner, preview, sizeof(preview));
+            Format_Combat_Owner_(world, (int16_t)*owner, preview, sizeof(preview));
             bool changed = false;
             if (ImGui::BeginCombo(label, preview)) {
                 for (int16_t index = 0; index <= NONPLAYER_SHIP_TYPE_HYDRA; ++index) {
                     char item[48];
-                    Format_Combat_Owner_(index, item, sizeof(item));
+                    Format_Combat_Owner_(world, index, item, sizeof(item));
                     if (ImGui::Selectable(item, (int16_t)*owner == index)) {
                         *owner = (T)index;
                         changed = true;
@@ -225,12 +225,12 @@ namespace debug_tactical_editor {
             MOX::combat_defender_count = defenders;
         }
 
-        void Synchronize_Combat_State_() {
+        void Synchronize_Combat_State_(const game::s_game_state& world) {
             Recount_Sides_();
             if (Valid_Ship_(MOX::cur_ship) &&
                 MOX::combat_data[MOX::cur_ship].unit_status == 0 &&
                 MOX::combat_data[MOX::cur_ship].is_captured == 0) {
-                COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
+                COMBAT1::Assign_Combat_Grids(world, MOX::cur_ship);
             }
         }
 
@@ -255,7 +255,7 @@ namespace debug_tactical_editor {
             }
         }
 
-        bool Ready_Ship_(int16_t ship_index, bool synchronize = true) {
+        bool Ready_Ship_(const game::s_game_state& world, int16_t ship_index, bool synchronize = true) {
             if (!Valid_Ship_(ship_index) ||
                 MOX::combat_data[ship_index].is_captured != 0) {
                 g_status = "Captured ships cannot be readied by the tactical editor.";
@@ -275,15 +275,15 @@ namespace debug_tactical_editor {
                 ship.weapons[slot].status = 0;
                 ship.weapon_ready_flags[slot] = 1;
             }
-            COMBAT1::Recalculate_Combat_Ship(ship_index);
+            COMBAT1::Recalculate_Combat_Ship(world, game::current_combat, ship_index);
             Add_To_Turn_Order_(ship_index);
             if (synchronize) {
-                Synchronize_Combat_State_();
+                Synchronize_Combat_State_(world);
             }
             return true;
         }
 
-        bool Repair_Ship_(int16_t ship_index, bool synchronize = true) {
+        bool Repair_Ship_(const game::s_game_state& world, int16_t ship_index, bool synchronize = true) {
             if (!Valid_Ship_(ship_index) ||
                 MOX::combat_data[ship_index].is_captured != 0) {
                 g_status = "Captured ships cannot be repaired by the tactical editor.";
@@ -301,7 +301,7 @@ namespace debug_tactical_editor {
                 }
             }
             CMBTFIR2::Repair_Combat_Ship(
-                game::current_state, game::current_combat, ship_index,
+                world, game::current_combat, ship_index,
                 std::numeric_limits<int16_t>::max(), MOX::in_nebula_flag != 0);
             ship.unit_status = 0;
             ship.structure_damage = 0;
@@ -323,10 +323,10 @@ namespace debug_tactical_editor {
                         std::numeric_limits<uint8_t>::max());
                 }
             }
-            return Ready_Ship_(ship_index, synchronize);
+            return Ready_Ship_(world, ship_index, synchronize);
         }
 
-        void Remove_Ship_(int16_t ship_index) {
+        void Remove_Ship_(const game::s_game_state& world, int16_t ship_index) {
             if (!Valid_Ship_(ship_index) || ship_index == 0) {
                 return;
             }
@@ -334,8 +334,8 @@ namespace debug_tactical_editor {
             removed.unit_status = 5;
             removed.structure_damage = removed.structure_max;
             removed.movement_left = 0;
-            CMBTFIRE::Retarget_Missiles_Aimed_At(ship_index);
-            COMBAT1::Remove_Continuing_Effect_Specials(ship_index);
+            CMBTFIRE::Retarget_Missiles_Aimed_At(world, game::current_combat, ship_index);
+            COMBAT1::Remove_Continuing_Effect_Specials(world, ship_index);
             for (int16_t index = 0; index < MAX_COMBAT_SHIPS; ++index) {
                 if (MOX::ship_turn_order[index] == ship_index) {
                     MOX::ship_turn_order[index] = -1;
@@ -364,7 +364,7 @@ namespace debug_tactical_editor {
                     MOX::cur_ship = -1;
                 }
             }
-            Synchronize_Combat_State_();
+            Synchronize_Combat_State_(world);
             g_status = "Ship removed from active combat. Its fixed combat slot is retained.";
         }
 
@@ -389,7 +389,7 @@ namespace debug_tactical_editor {
             return -1;
         }
 
-        int16_t Clone_Ship_(int16_t source_index, game::owner_slot owner) {
+        int16_t Clone_Ship_(const game::s_game_state& world, int16_t source_index, game::owner_slot owner) {
             if (!Valid_Ship_(source_index) || source_index == 0 ||
                 MOX::combat_data[source_index].ftl_type == DRIVE_NO_DRIVE ||
                 MOX::combat_data[source_index].drive_max_hits == 0 ||
@@ -424,26 +424,26 @@ namespace debug_tactical_editor {
             strlcpy(base_name, clone.name, sizeof(base_name));
             snprintf(clone.name, sizeof(clone.name), "%.24s copy", base_name);
             ++MOX::combat_total_ship_count;
-            Repair_Ship_(new_index);
+            Repair_Ship_(world, new_index);
             g_selected_ship = new_index;
             g_status = "Tactical-only clone added. It will not be written to the strategic fleet.";
             return new_index;
         }
 
-        void Add_Side_Ship_(game::owner_slot owner) {
+        void Add_Side_Ship_(const game::s_game_state& world, game::owner_slot owner) {
             const int16_t source = Find_Side_Template_(owner);
             if (source < 0) {
                 g_status = "No active mobile ship is available as a template.";
                 return;
             }
-            Clone_Ship_(source, owner);
+            Clone_Ship_(world, source, owner);
         }
 
-        void Remove_Last_Side_Ship_(bool attacker) {
+        void Remove_Last_Side_Ship_(const game::s_game_state& world, bool attacker) {
             for (int16_t index = MOX::combat_total_ship_count - 1; index > 0; --index) {
                 const s_combat_data& ship = MOX::combat_data[index];
                 if (ship.unit_status == 0 && Is_Attacker_(ship) == attacker) {
-                    Remove_Ship_(index);
+                    Remove_Ship_(world, index);
                     g_selected_ship = std::clamp<int16_t>(
                         g_selected_ship, 0, MOX::combat_total_ship_count - 1);
                     return;
@@ -476,19 +476,19 @@ namespace debug_tactical_editor {
             ImGui::PopID();
         }
 
-        void Draw_Combat_Globals_() {
+        void Draw_Combat_Globals_(const game::s_game_state& world) {
             ImGui::Text("Total fixed slots: %d / %d", (int)MOX::combat_total_ship_count, (int)MAX_COMBAT_SHIPS);
             ImGui::Text("Active attackers: %d", (int)MOX::combat_attacker_count);
             ImGui::Text("Active defenders: %d", (int)MOX::combat_defender_count);
-            Combat_Owner_("Attacker player", &MOX::attacking_faction.code);
-            Combat_Owner_("Defender player", &MOX::defending_faction.code);
+            Combat_Owner_(world, "Attacker player", &MOX::attacking_faction.code);
+            Combat_Owner_(world, "Defender player", &MOX::defending_faction.code);
             MOX::attacking_faction = factions::From_Legacy(std::clamp<int16_t>(
                 MOX::attacking_faction.code, 0, NONPLAYER_SHIP_TYPE_HYDRA));
             MOX::defending_faction = factions::From_Legacy(std::clamp<int16_t>(
                 MOX::defending_faction.code, 0, NONPLAYER_SHIP_TYPE_HYDRA));
             Input_S16_("Combat turn", &MOX::combat_turn);
-            debug_game_widgets::Colony_Reference("Colony", &MOX::cmbt_colony_id);
-            if (!game::current_state.colonies.contains(MOX::cmbt_colony_id)) {
+            debug_game_widgets::Colony_Reference(world, "Colony", &MOX::cmbt_colony_id);
+            if (!world.colonies.contains(MOX::cmbt_colony_id)) {
                 MOX::cmbt_colony_id = game::NO_COLONY;
             }
             Input_S16_("Current ship", &MOX::cur_ship);
@@ -529,7 +529,7 @@ namespace debug_tactical_editor {
             Checkbox_("Auto combat attacker", &MOX::auto_combat_flag[0]);
             Checkbox_("Auto combat defender", &MOX::auto_combat_flag[1]);
             if (ImGui::Button("Recount sides and rebuild grid")) {
-                Synchronize_Combat_State_();
+                Synchronize_Combat_State_(world);
                 g_status = "Combat counts and grids refreshed.";
             }
         }
@@ -577,15 +577,15 @@ namespace debug_tactical_editor {
             ImGui::PopID();
         }
 
-        void Draw_Ship_Form_(s_combat_data& ship) {
+        void Draw_Ship_Form_(const game::s_game_state& world, s_combat_data& ship) {
             ImGui::InputText("Name", ship.name, sizeof(ship.name));
             auto key = ship.ship_id;
             if (ImGui::InputScalar("Strategic ship ID", ImGuiDataType_U32, &key.id) &&
-                (key == game::NO_SHIP || game::current_state.ships.contains(key))) {
+                (key == game::NO_SHIP || world.ships.contains(key))) {
                 ship.ship_id = key;
             }
-            Combat_Owner_("Owner", &ship.owner.code);
-            Combat_Owner_("Previous owner", &ship.previous_owner.code);
+            Combat_Owner_(world, "Owner", &ship.owner.code);
+            Combat_Owner_(world, "Previous owner", &ship.previous_owner.code);
             Input_S8_("Unit status", &ship.unit_status);
             debug_game_widgets::Enum(
                 "Size class", &ship.size_class, k_ship_sizes, SHIP_SIZE_COUNT);
@@ -641,7 +641,7 @@ namespace debug_tactical_editor {
                 Input_S16_("Tactical evade", &ship.tac_val_evade);
                 debug_game_widgets::Enum(
                     "Crew quality", &ship.crew_quality, k_crew_qualities, CREW_QUALITY_COUNT);
-                debug_game_widgets::Officer_Reference("Officer", &ship.officer_id);
+                debug_game_widgets::Officer_Reference(world, "Officer", &ship.officer_id);
                 ship.crew_quality = (int8_t)std::clamp<int16_t>(
                     ship.crew_quality, 0, CREW_QUALITY_COUNT - 1);
                 Input_U8_("Marines", &ship.marine_count);
@@ -747,26 +747,26 @@ namespace debug_tactical_editor {
             }
         }
 
-        void Draw_Ship_Actions_(int16_t ship_index) {
+        void Draw_Ship_Actions_(const game::s_game_state& world, int16_t ship_index) {
             ImGui::BeginDisabled(ship_index == 0);
             if (ImGui::Button("Repair")) {
-                if (Repair_Ship_(ship_index)) {
+                if (Repair_Ship_(world, ship_index)) {
                     g_status = "Ship fully repaired and readied.";
                 }
             }
             ImGui::SameLine();
             if (ImGui::Button("Ready")) {
-                if (Ready_Ship_(ship_index)) {
+                if (Ready_Ship_(world, ship_index)) {
                     g_status = "Movement and weapons readied.";
                 }
             }
             ImGui::SameLine();
             if (ImGui::Button("Clone")) {
-                Clone_Ship_(ship_index, MOX::combat_data[ship_index].owner);
+                Clone_Ship_(world, ship_index, MOX::combat_data[ship_index].owner);
             }
             ImGui::SameLine();
             if (ImGui::Button("Remove")) {
-                Remove_Ship_(ship_index);
+                Remove_Ship_(world, ship_index);
             }
             ImGui::EndDisabled();
             ImGui::SameLine();
@@ -780,7 +780,7 @@ namespace debug_tactical_editor {
                         if (MOX::ship_turn_order[index] == ship_index) {
                             MOX::cur_ptr = index;
                             MOX::cur_ship = ship_index;
-                            Synchronize_Combat_State_();
+                            Synchronize_Combat_State_(world);
                             g_status = "Current tactical unit changed.";
                             break;
                         }
@@ -793,8 +793,8 @@ namespace debug_tactical_editor {
                 if (ship.ftl_type != DRIVE_NO_DRIVE && ship.drive_max_hits == 0) {
                     g_status = "Cannot recalculate a mobile ship with zero maximum drive hits.";
                 } else {
-                    COMBAT1::Recalculate_Combat_Ship(ship_index);
-                    Synchronize_Combat_State_();
+                    COMBAT1::Recalculate_Combat_Ship(world, game::current_combat, ship_index);
+                    Synchronize_Combat_State_(world);
                     g_status = "Derived combat values recalculated.";
                 }
             }
@@ -821,42 +821,42 @@ namespace debug_tactical_editor {
             ImGui::EndChild();
         }
 
-        void Draw_Ships_() {
+        void Draw_Ships_(const game::s_game_state& world) {
             ImGui::Checkbox("Show destroyed/inactive slots", &g_show_destroyed_ships);
             if (ImGui::Button("Add attacker ship")) {
-                Add_Side_Ship_(MOX::attacking_faction);
+                Add_Side_Ship_(world, MOX::attacking_faction);
             }
             ImGui::SameLine();
             if (ImGui::Button("Remove last attacker")) {
-                Remove_Last_Side_Ship_(true);
+                Remove_Last_Side_Ship_(world, true);
             }
             ImGui::SameLine();
             if (ImGui::Button("Repair all attackers")) {
                 for (int16_t index = 1; index < MOX::combat_total_ship_count; ++index) {
                     if (Is_Attacker_(MOX::combat_data[index]) &&
                         MOX::combat_data[index].is_captured == 0) {
-                        Repair_Ship_(index, false);
+                        Repair_Ship_(world, index, false);
                     }
                 }
-                Synchronize_Combat_State_();
+                Synchronize_Combat_State_(world);
                 g_status = "All attacker ships repaired.";
             }
             if (ImGui::Button("Add defender ship")) {
-                Add_Side_Ship_(MOX::defending_faction);
+                Add_Side_Ship_(world, MOX::defending_faction);
             }
             ImGui::SameLine();
             if (ImGui::Button("Remove last defender")) {
-                Remove_Last_Side_Ship_(false);
+                Remove_Last_Side_Ship_(world, false);
             }
             ImGui::SameLine();
             if (ImGui::Button("Repair all defenders")) {
                 for (int16_t index = 1; index < MOX::combat_total_ship_count; ++index) {
                     if (!Is_Attacker_(MOX::combat_data[index]) &&
                         MOX::combat_data[index].is_captured == 0) {
-                        Repair_Ship_(index, false);
+                        Repair_Ship_(world, index, false);
                     }
                 }
-                Synchronize_Combat_State_();
+                Synchronize_Combat_State_(world);
                 g_status = "All defender ships repaired.";
             }
 
@@ -872,18 +872,18 @@ namespace debug_tactical_editor {
                 g_selected_ship, 0, MOX::combat_total_ship_count - 1);
             ImGui::Separator();
             ImGui::Text("Editing fixed combat slot %d", (int)g_selected_ship);
-            Draw_Ship_Actions_(g_selected_ship);
-            Draw_Ship_Form_(MOX::combat_data[g_selected_ship]);
+            Draw_Ship_Actions_(world, g_selected_ship);
+            Draw_Ship_Form_(world, MOX::combat_data[g_selected_ship]);
         }
 
-        void Draw_Missile_(s_missile& missile, int16_t index) {
+        void Draw_Missile_(const game::s_game_state& world, s_missile& missile, int16_t index) {
             ImGui::PushID((int32_t)index);
             char label[64];
             snprintf(label, sizeof(label), "%d: type %d, source %d, target %d", (int)index, (int)missile.type, (int)missile.source_unit_idx, (int)missile.target_unit_idx);
             if (ImGui::TreeNode(label)) {
                 Weapon_("Type", &missile.type);
                 auto owner = missile.owner.get().code;
-                Combat_Owner_("Owner", &owner);
+                Combat_Owner_(world, "Owner", &owner);
                 Input_S16_("Source unit", &missile.source_unit_idx);
                 Input_S16_("Target unit/missile", &missile.target_unit_idx);
                 Checkbox_("Target is missile", &missile.target_is_missile);
@@ -925,7 +925,7 @@ namespace debug_tactical_editor {
             ImGui::PopID();
         }
 
-        void Draw_Missiles_() {
+        void Draw_Missiles_(const game::s_game_state& world) {
             ImGui::Text("Reported current missile count: %d", (int)MOX::cur_missile_count);
             ImGui::Checkbox("Show inactive missile slots", &g_show_inactive_missiles);
             if (MOX::missile == nullptr) {
@@ -934,7 +934,7 @@ namespace debug_tactical_editor {
             }
             for (int16_t index = 0; index < MAX_COMBAT_FLYERS; ++index) {
                 if (g_show_inactive_missiles || MOX::missile[index].is_active != 0) {
-                    Draw_Missile_(MOX::missile[index], index);
+                    Draw_Missile_(world, MOX::missile[index], index);
                 }
             }
         }
@@ -969,7 +969,7 @@ namespace debug_tactical_editor {
         }
 
         void Draw_(const debug_overlay::s_panel_context& context) {
-            (void)context;
+            const auto& world = context.owner.world;
             if (!Tactical_Active_()) {
                 return;
             }
@@ -984,15 +984,15 @@ namespace debug_tactical_editor {
                     "Tactical Combat Overview", nullptr, ImGuiWindowFlags_HorizontalScrollbar)) {
                 if (ImGui::BeginTabBar("tactical_debug_tabs")) {
                     if (ImGui::BeginTabItem("Combat")) {
-                        Draw_Combat_Globals_();
+                        Draw_Combat_Globals_(world);
                         ImGui::EndTabItem();
                     }
                     if (ImGui::BeginTabItem("Ships")) {
-                        Draw_Ships_();
+                        Draw_Ships_(world);
                         ImGui::EndTabItem();
                     }
                     if (ImGui::BeginTabItem("Missiles")) {
-                        Draw_Missiles_();
+                        Draw_Missiles_(world);
                         ImGui::EndTabItem();
                     }
                     if (ImGui::BeginTabItem("Order and grid")) {

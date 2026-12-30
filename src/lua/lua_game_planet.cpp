@@ -19,7 +19,6 @@ extern "C" {
 #include <lua.h>
 }
 
-using game::current_state;
 using game::id_star;
 
 using game::Leader_Assignment_Row;
@@ -1210,8 +1209,9 @@ namespace orion2re::lua::game::internal {
     }
 
     s_game_state& Map_Invocation_World(lua_State* lua_state) {
-        auto* world = Runtime_Map_World(lua_state);
-        return world ? *world : current_state;
+        if (auto* world = Runtime_Map_World(lua_state)) return *world;
+        luaL_error(lua_state, "game world is unavailable in this invocation");
+        std::abort();
     }
 
     bool Resolve_Planet_System(const s_game_state& world, id_planet planet_id, std::int16_t* system_id) {

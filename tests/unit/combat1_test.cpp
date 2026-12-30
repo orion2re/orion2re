@@ -42,7 +42,7 @@ DOCTEST_TEST_CASE("initiative missile pass retargets fighters from both sides") 
     }
     TECHDATA::weapons[WEAPON_INTERCEPTOR].type = WEAPON_TYPE_FIGHTER;
 
-    COMBAT1::Seeking_Missiles(game::owner_slot{0}, false);
+    COMBAT1::Seeking_Missiles(game::current_game, game::owner_slot{0}, false);
 
     DOCTEST_CHECK(TEST_COMBAT1::Retarget_Count_() == 2);
     CMBTMIS::smarter_fighter_retargeting = false;
@@ -63,7 +63,7 @@ DOCTEST_TEST_CASE("fighter reaching a destroyed ship retargets instead of disapp
     fighter.is_active = 1;
     TECHDATA::weapons[WEAPON_INTERCEPTOR].type = WEAPON_TYPE_FIGHTER;
 
-    COMBAT1::Seeking_Missiles(game::owner_slot{0}, false);
+    COMBAT1::Seeking_Missiles(game::current_game, game::owner_slot{0}, false);
 
     DOCTEST_CHECK(TEST_COMBAT1::Retarget_Count_() == 2);
     DOCTEST_CHECK(fighter.type == WEAPON_INTERCEPTOR);
@@ -88,7 +88,7 @@ DOCTEST_TEST_CASE("intermediate initiative cloak maintenance applies only to TWF
     TEST_COMBAT1::Set_Phasing_Cloak_(0, true);
     TEST_COMBAT1::Set_Phasing_Cloak_(1, false);
 
-    COMBAT1::Update_Phasing_Cloak_Timers(game::current_combat, true);
+    COMBAT1::Update_Phasing_Cloak_Timers(game::current_state, game::current_combat, true);
 
     DOCTEST_CHECK(TEST_COMBAT1::Phasing_Timer_(0) == 1);
     DOCTEST_CHECK(TEST_COMBAT1::Phasing_Timer_(1) == 2);
@@ -98,9 +98,9 @@ DOCTEST_TEST_CASE("phasing cloak expiry draws in legacy order before changing st
     TEST_COMBAT1::Reset_();
     TEST_COMBAT1::Set_Phasing_Cloak_(0, true);
     auto& live = game::current_combat;
-    COMBAT1::Update_Phasing_Cloak_Timers(live, true);
+    COMBAT1::Update_Phasing_Cloak_Timers(game::current_state, live, true);
     DOCTEST_CHECK(TEST_COMBAT1::cloak_draws.empty());
-    COMBAT1::Update_Phasing_Cloak_Timers(live, true);
+    COMBAT1::Update_Phasing_Cloak_Timers(game::current_state, live, true);
     DOCTEST_CHECK((TEST_COMBAT1::cloak_draws == std::vector<std::array<int16_t, 3>>{{0, 5, 4}, {0, 1, 4}}));
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 1);
 }
@@ -118,7 +118,7 @@ DOCTEST_TEST_CASE("ordinary recloaking accepts every enabled working cloak") {
         TEST_COMBAT1::Set_Ordinary_Cloak_(0, special_id, 2);
         COMBAT1::recloak_next_turn = 1;
 
-        COMBAT1::Update_Ordinary_Cloak(0);
+        COMBAT1::Update_Ordinary_Cloak(game::current_state, 0);
 
         DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 1);
         DOCTEST_CHECK(TEST_COMBAT1::Cloak_Draw_Count_() == 1);
@@ -130,13 +130,13 @@ DOCTEST_TEST_CASE("classic ordinary recloaking waits one start of turn") {
     TEST_COMBAT1::Set_Ordinary_Cloak_(
         0, SPECIAL_PHASING_CLOAK, 2);
 
-    COMBAT1::Update_Ordinary_Cloak(0);
+    COMBAT1::Update_Ordinary_Cloak(game::current_state, 0);
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 2);
 
-    COMBAT1::Init_Ship_For_Start_Of_Turn(0);
+    COMBAT1::Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, 0);
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 3);
 
-    COMBAT1::Update_Ordinary_Cloak(0);
+    COMBAT1::Update_Ordinary_Cloak(game::current_state, 0);
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 1);
 }
 
@@ -146,14 +146,14 @@ DOCTEST_TEST_CASE("ordinary recloaking rejects disabled or damaged cloaks") {
         0, SPECIAL_STEALTH_FIELD, 2);
     COMBAT1::recloak_next_turn = 1;
     CMBTFIR2::combat_bonus.stealth_field_beam_defense = 0;
-    COMBAT1::Update_Ordinary_Cloak(0);
+    COMBAT1::Update_Ordinary_Cloak(game::current_state, 0);
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 2);
 
     TEST_COMBAT1::Reset_();
     TEST_COMBAT1::Set_Ordinary_Cloak_(
         0, SPECIAL_CLOAKING_DEVICE, 2, true);
     COMBAT1::recloak_next_turn = 1;
-    COMBAT1::Update_Ordinary_Cloak(0);
+    COMBAT1::Update_Ordinary_Cloak(game::current_state, 0);
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 2);
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_Draw_Count_() == 0);
 }
@@ -265,7 +265,7 @@ DOCTEST_TEST_CASE("continuing effect cleanup clears outgoing and incoming links"
     target.black_hole_flag = 1;
     target.black_hole_source_idx = 0;
 
-    COMBAT1::Remove_Continuing_Effect_Specials(0);
+    COMBAT1::Remove_Continuing_Effect_Specials(game::current_state, 0);
 
     DOCTEST_CHECK((source.special_cooldown == COMBAT_SHIP_NONE));
     DOCTEST_CHECK((target.special_cooldown == COMBAT_SHIP_NONE));
@@ -280,11 +280,11 @@ DOCTEST_TEST_CASE("continuous BHG keeps one shot committed to an active target")
     MOX::combat_data[0].weapons[0].count = 2;
     MOX::combat_data[1].black_hole_source_idx = 0;
 
-    COMBAT1::Init_Ship_For_Start_Of_Turn(0);
+    COMBAT1::Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, 0);
     DOCTEST_CHECK(MOX::combat_data[0].weapons[0].shots_left == 2);
 
     COMBAT1::continuous_bhg = 1;
-    COMBAT1::Init_Ship_For_Start_Of_Turn(0);
+    COMBAT1::Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, 0);
     DOCTEST_CHECK(MOX::combat_data[0].weapons[0].shots_left == 1);
 }
 
@@ -296,12 +296,12 @@ DOCTEST_TEST_CASE("start-of-turn initialization refreshes defensive-fire range")
     attacker.weapons[0].count = 1;
     TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
 
-    COMBAT1::Init_Ship_For_Start_Of_Turn(0);
+    COMBAT1::Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, 0);
 
     DOCTEST_CHECK(attacker.weapons[0].shots_left == 1);
     DOCTEST_CHECK(attacker.ai_range_tactic == 6);
 
     attacker.weapons[0].count = 0;
-    COMBAT1::Init_Ship_For_Start_Of_Turn(0);
+    COMBAT1::Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, 0);
     DOCTEST_CHECK(attacker.ai_range_tactic == -1);
 }

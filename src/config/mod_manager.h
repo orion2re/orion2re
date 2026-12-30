@@ -53,7 +53,7 @@ namespace config {
         s_effective_config* candidate,
         s_cfg_diagnostic* diagnostic,
         t_config_document_loader load_document);
-    bool Stage_Config_With_Mods_Transaction(const game::s_game_state& source_world, const s_cfg_document& base_document,
+    bool Stage_Config_With_Mods_Transaction(game::s_game_state& source_world, const s_cfg_document& base_document,
         const char* package_id,
         s_cfg_diagnostic* diagnostic,
         t_config_document_loader load_document,

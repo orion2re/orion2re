@@ -8,5 +8,5 @@ namespace FLT {
      * @param map_width Width of the map viewport.
      * @param map_height Height of the map viewport.
      */
-    void __cdecl Set_Fltscrn_Small_Ship_Icon_XYs(int16_t map_x, int16_t map_y, int16_t map_width, int16_t map_height);
+    void Set_Fltscrn_Small_Ship_Icon_XYs(const game::s_game_state& world, int16_t map_x, int16_t map_y, int16_t map_width, int16_t map_height);
 } // namespace FLT

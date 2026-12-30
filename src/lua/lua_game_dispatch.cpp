@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "game/legacy_ids.h"
+#include "game/game_runtime.h"
 
 #include "lua/lua_game.h"
 
@@ -287,7 +288,7 @@ namespace orion2re::lua::game {
                     "planet.generated",
                     Build_Planet_Generated_Event_,
                     const_cast<s_planet_generated_event*>(event),
-                    &result, nullptr, &world)) {
+                    &result, nullptr, &world, 0, nullptr, nullptr, Get_Active_Game_Traits(owner))) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s event=planet.generated error=%s",
@@ -337,7 +338,7 @@ namespace orion2re::lua::game {
                     "new_game.technology_setup",
                     Build_Technology_Setup_Event_,
                     const_cast<s_technology_setup_event*>(event),
-                    &result, nullptr, &owner.world)) {
+                    &result, nullptr, &owner.world, 0, nullptr, &owner.runtime->ruleset, Get_Active_Game_Traits(owner))) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 *diagnostic = "package=" +
                     std::string(package_id == nullptr ? "" : package_id) +
@@ -370,7 +371,7 @@ namespace orion2re::lua::game {
                     "new_game.player_setup",
                     Build_Player_Setup_Event_,
                     const_cast<s_player_setup_event*>(event),
-                    &result, nullptr, &world)) {
+                    &result, nullptr, &world, 0, nullptr, nullptr, Get_Active_Game_Traits(owner))) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s event=new_game.player_setup error=%s",
@@ -412,7 +413,7 @@ namespace orion2re::lua::game {
                     "new_game.home_system_generated",
                     Build_Home_System_Generated_Event_,
                     const_cast<s_home_system_generated_event*>(event),
-                    &result, nullptr, &world)) {
+                    &result, nullptr, &world, 0, nullptr, nullptr, Get_Active_Game_Traits(owner))) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s event=new_game.home_system_generated error=%s",
@@ -426,8 +427,9 @@ namespace orion2re::lua::game {
         }
     }
 
-    void Ship_Destroyed(::game::s_game_state& world, const s_ship_destroyed_event* event) {
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(::game::current_game);
+    void Ship_Destroyed(::game::s_game& owner, const s_ship_destroyed_event* event) {
+        auto& world = owner.world;
+        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(owner);
         const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count == 0) {
             return;
@@ -452,7 +454,7 @@ namespace orion2re::lua::game {
                     "ship.destroyed",
                     internal::Build_Ship_Destroyed_Event,
                     &record,
-                    &result, nullptr, &world)) {
+                    &result, nullptr, &world, 0, nullptr, nullptr, Get_Active_Game_Traits(owner))) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s event=ship.destroyed error=%s",
@@ -466,13 +468,13 @@ namespace orion2re::lua::game {
         }
     }
 
-    std::int16_t Modify_Population_Growth(
+    std::int16_t Modify_Population_Growth(::game::s_game& owner,
         const s_population_growth_context* context, std::int64_t growth) {
         if (growth < INT16_MIN || growth > INT16_MAX) {
             exitm::Exit_With_Message(
                 "native population growth exceeds its signed 16-bit field");
         }
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(::game::current_game);
+        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(owner);
         const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         const bool network_game =
             MOX::game_type == 2 || MOX::game_type == 3;
@@ -502,7 +504,7 @@ namespace orion2re::lua::game {
                     INT16_MIN,
                     INT16_MAX,
                     &value,
-                    &result)) {
+                    &result, Get_Active_Game_Traits(owner), &owner.world)) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s rule=population.growth error=%s",
@@ -517,13 +519,13 @@ namespace orion2re::lua::game {
         return static_cast<std::int16_t>(value);
     }
 
-    std::int16_t Modify_Combat_Beam_Damage(
+    std::int16_t Modify_Combat_Beam_Damage(::game::s_game& owner,
         const s_combat_beam_damage_context* context, std::int64_t damage) {
         if (damage < 0 || damage > INT16_MAX) {
             exitm::Exit_With_Message(
                 "native combat beam damage exceeds its signed 16-bit field");
         }
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(::game::current_game);
+        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(owner);
         const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count == 0 || MOX::game_type == 2 ||
             MOX::game_type == 3) {
@@ -551,7 +553,7 @@ namespace orion2re::lua::game {
                     0,
                     INT16_MAX,
                     &value,
-                    &result)) {
+                    &result, Get_Active_Game_Traits(owner), &owner.world)) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s rule=combat.beam_damage error=%s",

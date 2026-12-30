@@ -99,7 +99,8 @@ namespace MAINSCR {
 }
 
 namespace COLCALC {
-    void Refresh_Colony_Economy(game::s_game_state& state) {
+    void Refresh_Colony_Economy(game::s_game& owner) {
+        auto& state = owner.world;
         TEST_NEXTTURN::colony_calculation_population_growth_scope[colony_calculation_count] = population_growth_scope_active;
         if (colony_calculation_count++ == 0) {
             state.players[0].surplus_bc = 20;
@@ -107,8 +108,8 @@ namespace COLCALC {
         }
     }
 
-    void Apply_All_Player_Changes(game::s_game_state& state, const game::s_tech_grant_context&) {
-        s_player& player = state.players[0];
+    void Apply_All_Player_Changes(game::s_game& owner, const game::s_tech_grant_context*) {
+        s_player& player = owner.world.players[0];
         player.bc += player.surplus_bc;
         player.research_accumulated += player.research_produced;
     }
@@ -125,7 +126,7 @@ namespace COLCALC {
 
 namespace EVENTS {
     uint8_t force_event_type = 0;
-    void __cdecl Clear_Deferred_Monster_Event_Target() { ++TEST_NEXTTURN::turn_side_effects; }
+    void Clear_Deferred_Monster_Event_Target(game::s_game_state&) { ++TEST_NEXTTURN::turn_side_effects; }
 
     void Determine_Event(game::s_game_state& state, uint8_t) {
         TEST_NEXTTURN::observed_event_bc = state.players[0].bc;
@@ -260,7 +261,7 @@ namespace ERICNET {
 }
 
 namespace lostship {
-    void Lose_Out_Of_Range_Ships(game::s_game_state&) {}
+    void Lose_Out_Of_Range_Ships(game::s_game&) {}
 }
 
 namespace SETTLER {
@@ -285,7 +286,7 @@ namespace OFFICER {
 }
 
 namespace invasion {
-    void Check_All_Rebellions(game::s_game_state&) {}
+    void Check_All_Rebellions(game::s_game_state&, game::s_satellite_capture_state*) {}
 }
 
 namespace INITSHIP {

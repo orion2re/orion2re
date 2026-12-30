@@ -412,7 +412,7 @@ DOCTEST_TEST_CASE("Antares portal orders survive ETA updates, arrival and live-s
     const game::id_ship ships[] = {key};
     const game::s_star_destination destination{game::e_star_destination::antares, game::NO_STAR};
     s_ship_move_info move{};
-    DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_state, ships, destination, move) == SHIPMOVE::e_fleet_order_result::applied);
+    DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, ships, destination, move) == SHIPMOVE::e_fleet_order_result::applied);
     DOCTEST_CHECK((ship.travelling_speed == UINT8_MAX));
     SHIPMOVE::Update_Ship_ETAs(state, game::NO_PLAYER);
     DOCTEST_CHECK((ship.turns_left == 1));
@@ -427,7 +427,7 @@ DOCTEST_TEST_CASE("Antares portal orders survive ETA updates, arrival and live-s
     test_stars::Record(0).ignore_combat_ships = game::player_bitmap::From_Byte(1);
     SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags(state);
     DOCTEST_CHECK(test_stars::Record(0).ignore_combat_ships.none());
-    lostship::Lose_Out_Of_Range_Ships(game::current_state);
+    lostship::Lose_Out_Of_Range_Ships(game::current_game);
     DOCTEST_CHECK((ship.status == 0));
 }
 
@@ -467,7 +467,7 @@ DOCTEST_TEST_CASE("keyed fleet movement preserves departure order across a row r
     const auto before = test_ships::Rows(state).Copy_Rows();
     DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(game::current_state, keys, destination, &keyed) == SHIPMOVE::e_fleet_evaluation::invalid_input);
     DOCTEST_CHECK_FALSE(SHIPMOVE::Order_Fleet_Move(game::current_state, keys, destination, &before_reorder));
-    DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(state, keys, destination, keyed) == SHIPMOVE::e_fleet_order_result::invalid_input);
+    DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, keys, destination, keyed) == SHIPMOVE::e_fleet_order_result::invalid_input);
     DOCTEST_CHECK(test_ships::Rows(state).Copy_Rows() == before);
 }
 
@@ -495,17 +495,19 @@ DOCTEST_TEST_CASE("real fleet order distinguishes invalid, blocked and accepted 
     const std::array ships{Bind_Test_Ship(0)};
     const auto destination = Destination(1);
     auto& world = game::current_state;
-    auto draft = std::make_unique<game::s_game_state>(world);
+    auto draft_owner = std::make_unique<game::s_game>();
+    auto* draft = &draft_owner->world;
+    *draft = world;
     s_ship_move_info route{};
     using result = SHIPMOVE::e_fleet_order_result;
     auto apply = [&](auto keys, game::s_star_destination target) {
-        return SHIPMOVE::Apply_Player_Movement_Order(*draft, keys, target, route);
+        return SHIPMOVE::Apply_Player_Movement_Order(*draft_owner, keys, target, route);
     };
     const auto old_ship = draft->ships.at(ships[0]);
     DOCTEST_CHECK(apply(std::array{game::id_ship{123456}}, destination) == result::invalid_input);
     DOCTEST_CHECK(apply(ships, {game::e_star_destination::star, game::id_star{123456}}) == result::invalid_input);
     TEST_SHIPMOVE::Set_Hyperspace_Flux_(true);
-    DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(world, ships, destination, route) == result::blocked);
+    DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, ships, destination, route) == result::blocked);
     DOCTEST_CHECK(world.ships.at(ships[0]) == old_ship);
     DOCTEST_CHECK(draft->ships.at(ships[0]) == old_ship);
     TEST_SHIPMOVE::Set_Hyperspace_Flux_(false);
@@ -538,7 +540,7 @@ DOCTEST_TEST_CASE("a player order is cancelled when confirmation replaces the se
 
     const game::id_ship keys[] = {key};
     s_ship_move_info result{};
-    DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(state, keys, game::Destination_At_Row(state, 1), result) == SHIPMOVE::e_fleet_order_result::changed);
+    DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, keys, game::Destination_At_Row(state, 1), result) == SHIPMOVE::e_fleet_order_result::changed);
     TEST_SHIPMOVE::on_confirmation = nullptr;
     DOCTEST_CHECK(test_ships::Rows(state)[0] == s_ship_data{.id = game::id_ship{90002}});
     DOCTEST_CHECK(test_ships::Rows(state)[1] == ship);
@@ -565,7 +567,7 @@ DOCTEST_TEST_CASE("captain transfer preview restores keyed ship assignments afte
     game::Set_Leader_Ship(leader, test_ships::Rows(state)[0], 0);
     test_ships::Rows(state).Swap_Rows(0, 1);
     const auto before = leader;
-    DOCTEST_REQUIRE(SHIPMOVE::Confirm_Officer_Change(game::id_leader{0}, &test_ships::Rows(state)[0], 1));
+    DOCTEST_REQUIRE(SHIPMOVE::Confirm_Officer_Change(game::current_game, game::id_leader{0}, &test_ships::Rows(state)[0], 1));
     DOCTEST_CHECK(leader == before);
     DOCTEST_CHECK((test_ships::Rows(state)[0].officer_id == game::NO_LEADER));
     DOCTEST_CHECK((test_ships::Rows(state)[1].officer_id == game::id_leader{0}));
@@ -1043,7 +1045,7 @@ DOCTEST_TEST_CASE("fleet orders confirm a split and merge and reject stale appro
     DOCTEST_CHECK(TEST_SHIPMOVE::confirmation_messages.empty());
 
     DOCTEST_SUBCASE("approval commits both routes and leaves other fleets alone") {
-        DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(live, keys, destination, route) == result::applied);
+        DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, keys, destination, route) == result::applied);
         DOCTEST_CHECK(route == forecast);
         DOCTEST_CHECK(ships::Destination(live.ships.at(selected).position) == destination);
         DOCTEST_CHECK(live.ships.at(selected).turns_left == live.ships.at(joined).turns_left);
@@ -1053,7 +1055,7 @@ DOCTEST_TEST_CASE("fleet orders confirm a split and merge and reject stale appro
     }
     DOCTEST_SUBCASE("declining the second warning applies neither route") {
         TEST_SHIPMOVE::decline_confirmation = 2;
-        DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(live, keys, destination, route) == result::declined);
+        DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, keys, destination, route) == result::declined);
         DOCTEST_CHECK(live == *before);
         DOCTEST_CHECK_FALSE(route.moving);
     }
@@ -1062,7 +1064,7 @@ DOCTEST_TEST_CASE("fleet orders confirm a split and merge and reject stale appro
             auto& state = game::current_state;
             state.ships.at(state.ship_slots[3]).x = 30;
         };
-        DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(live, keys, destination, route) == result::changed);
+        DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, keys, destination, route) == result::changed);
         DOCTEST_CHECK(live.ships.at(outsider).x == 30);
         DOCTEST_CHECK(live.ships.at(selected) == before->ships.at(selected));
         DOCTEST_CHECK(live.ships.at(remaining) == before->ships.at(remaining));
@@ -1070,7 +1072,7 @@ DOCTEST_TEST_CASE("fleet orders confirm a split and merge and reject stale appro
     }
     DOCTEST_SUBCASE("changed route geometry invalidates the old approval") {
         TEST_SHIPMOVE::on_confirmation = [] { test_stars::Record(2).x = 300; };
-        DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(live, keys, destination, route) == result::changed);
+        DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, keys, destination, route) == result::changed);
         DOCTEST_CHECK(live.ships == before->ships);
         DOCTEST_CHECK_FALSE(route.moving);
     }
@@ -1114,7 +1116,7 @@ DOCTEST_TEST_CASE("splitting an in-flight fleet recalculates the remaining ships
     s_ship_move_info move_info;
     SHIPMOVE::Evaluate_Fleet_Move(game::current_state, ship_list, Destination(2), &move_info);
 
-    DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_state, ship_list, Destination(2), move_info) == SHIPMOVE::e_fleet_order_result::applied);
+    DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, ship_list, Destination(2), move_info) == SHIPMOVE::e_fleet_order_result::applied);
     DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(&test_ships::Rows(game::current_state)[0]) == 2);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].travelling_speed == 6);
     DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(&test_ships::Rows(game::current_state)[1]) == 1);
@@ -1144,7 +1146,7 @@ DOCTEST_TEST_CASE("joining an in-flight fleet updates only the ships on its rout
 
     const game::id_ship ship_list[] = {Bind_Test_Ship(0)};
     s_ship_move_info move_info = {};
-    DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_state, ship_list, Destination(2), move_info) == SHIPMOVE::e_fleet_order_result::applied);
+    DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, ship_list, Destination(2), move_info) == SHIPMOVE::e_fleet_order_result::applied);
     DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(&test_ships::Rows(game::current_state)[0]) == 2);
     DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(&test_ships::Rows(game::current_state)[1]) == 2);
     DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(&test_ships::Rows(game::current_state)[2]) == 2);
@@ -1171,12 +1173,12 @@ DOCTEST_TEST_CASE("complete in-flight fleet can return to its prior jump gate de
 
     const game::id_ship complete_fleet[] = {Bind_Test_Ship(0), Bind_Test_Ship(1)};
     s_ship_move_info move_info;
-    DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_state, complete_fleet, Destination(2), move_info) == SHIPMOVE::e_fleet_order_result::applied);
+    DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, complete_fleet, Destination(2), move_info) == SHIPMOVE::e_fleet_order_result::applied);
     DOCTEST_CHECK(move_info.has_jumpgate_route == 0);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].prior_jump_gate_destination == game::id_star{1});
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[1].prior_jump_gate_destination == game::id_star{1});
 
-    DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_state, complete_fleet, Destination(1), move_info) == SHIPMOVE::e_fleet_order_result::applied);
+    DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, complete_fleet, Destination(1), move_info) == SHIPMOVE::e_fleet_order_result::applied);
     DOCTEST_CHECK(move_info.has_jumpgate_route == 1);
     DOCTEST_CHECK(move_info.traveling_speed == 7);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].prior_jump_gate_destination == game::NO_STAR);
@@ -1208,7 +1210,7 @@ DOCTEST_TEST_CASE("prior jump gate destination does not grant a partial fleet or
     DOCTEST_CHECK(move_info.has_jumpgate_route == 0);
     DOCTEST_CHECK(move_info.traveling_speed == 4);
 
-    DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_state, partial_fleet, Destination(1), move_info) == SHIPMOVE::e_fleet_order_result::applied);
+    DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, partial_fleet, Destination(1), move_info) == SHIPMOVE::e_fleet_order_result::applied);
     DOCTEST_CHECK(move_info.has_jumpgate_route == 0);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].prior_jump_gate_destination == game::NO_STAR);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[1].prior_jump_gate_destination == game::NO_STAR);

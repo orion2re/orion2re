@@ -1,10 +1,6 @@
 #include "pch.h"
 
 namespace CMBTDRW1 {
-    int16_t __cdecl Relative_Bearing(int16_t ship_a_idx, int16_t ship_b_idx) {
-        return Relative_Bearing(game::current_state, game::current_combat, ship_a_idx, ship_b_idx);
-    }
-
     int16_t Relative_Bearing(const game::s_game_state& world, const game::s_combat_context& combat,
         int16_t ship_a_idx, int16_t ship_b_idx) {
         int16_t x1, y1;
@@ -89,7 +85,7 @@ namespace CMBTDRW1 {
         return arc_flags;
     }
 
-    void __cdecl Get_Draw_Ship_Offsets(int16_t ship_idx, int16_t* out_x, int16_t* out_y) {
+    void Get_Draw_Ship_Offsets(const game::s_game_state& world, int16_t ship_idx, int16_t* out_x, int16_t* out_y) {
         *out_x = 0;
         *out_y = 0;
 
@@ -109,7 +105,7 @@ namespace CMBTDRW1 {
             };
 
             int16_t planet_size =
-                game::current_state.planets.at(game::current_state.colonies.at(MOX::cmbt_colony_id).planet_id).size;
+                world.planets.at(world.colonies.at(MOX::cmbt_colony_id).planet_id).size;
             if (planet_size < PLANET_SIZE_TINY ||
                 planet_size >= PLANET_SIZE_COUNT) {
                 return;

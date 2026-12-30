@@ -8,7 +8,7 @@
 namespace {
     struct s_leader_text_fixture {
 
-        game::s_game_state saved_state = std::move(game::current_state);
+        game::s_game_state world;
 
         decltype(MOX::government_labels) saved_labels;
         decltype(TECHDATA::technology_applications) saved_applications;
@@ -22,19 +22,16 @@ namespace {
             memcpy(saved_labels, MOX::government_labels, sizeof(saved_labels));
             memcpy(saved_applications, TECHDATA::technology_applications, sizeof(saved_applications));
             memcpy(saved_strings, ESTRINGS::strings, sizeof(saved_strings));
-            game::current_state = game::s_game_state{};
 
             memset(MOX::government_labels, 0, sizeof(MOX::government_labels));
             memset(TECHDATA::technology_applications, 0, sizeof(TECHDATA::technology_applications));
-            game::current_state.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_DEMOCRACY;
+            world.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_DEMOCRACY;
             MOX::government_labels[GOVERNMENT_FEDERATION] = federation;
             for (auto& text : ESTRINGS::strings) text = empty;
             ESTRINGS::strings[207] = string_format;
         }
 
         ~s_leader_text_fixture() {
-            game::current_state = std::move(saved_state);
-
             memcpy(MOX::government_labels, saved_labels, sizeof(saved_labels));
             memcpy(TECHDATA::technology_applications, saved_applications, sizeof(saved_applications));
             memcpy(ESTRINGS::strings, saved_strings, sizeof(saved_strings));
@@ -48,16 +45,15 @@ DOCTEST_TEST_CASE("leader technology text uses the configured government leader"
     OFFICER::progression.special_leaders.advanced_government_leader_id = 46;
     char output[80];
 
-    MAINPUPS::Leader_Technology_String(game::id_player{0}, 46, output, sizeof(output));
+    MAINPUPS::Leader_Technology_String(fixture.world, game::id_player{0}, 46, output, sizeof(output));
     DOCTEST_CHECK(strcmp(output, "Federation") == 0);
 
-    MAINPUPS::Leader_Technology_String(game::id_player{0}, 47, output, sizeof(output));
+    MAINPUPS::Leader_Technology_String(fixture.world, game::id_player{0}, 47, output, sizeof(output));
     DOCTEST_CHECK(output[0] == '\0');
 }
 
 DOCTEST_TEST_CASE("defense popup colony lookup uses star and player keys and includes outposts") {
-    s_leader_text_fixture fixture;
-    auto& state = game::current_state;
+    game::s_game_state state;
     constexpr game::id_star star{90000};
     constexpr game::id_planet planet{80000};
     constexpr game::id_colony colony{70000};
@@ -67,10 +63,10 @@ DOCTEST_TEST_CASE("defense popup colony lookup uses star and player keys and inc
     state.colonies[colony].owner = player;
     state.colonies[colony].outpost_flag = 1;
 
-    DOCTEST_CHECK(MAINPUPS::Player_Has_Colony_Or_Outpost_At_Star(player, star) == 1);
-    DOCTEST_CHECK(MAINPUPS::Player_Has_Colony_Or_Outpost_At_Star(game::id_player{0}, star) == 0);
-    DOCTEST_CHECK(MAINPUPS::Player_Has_Colony_Or_Outpost_At_Star(game::NO_PLAYER, star) == 0);
-    DOCTEST_CHECK(MAINPUPS::Player_Has_Colony_Or_Outpost_At_Star(player, game::NO_STAR) == 0);
+    DOCTEST_CHECK(MAINPUPS::Player_Has_Colony_Or_Outpost_At_Star(state, player, star) == 1);
+    DOCTEST_CHECK(MAINPUPS::Player_Has_Colony_Or_Outpost_At_Star(state, game::id_player{0}, star) == 0);
+    DOCTEST_CHECK(MAINPUPS::Player_Has_Colony_Or_Outpost_At_Star(state, game::NO_PLAYER, star) == 0);
+    DOCTEST_CHECK(MAINPUPS::Player_Has_Colony_Or_Outpost_At_Star(state, player, game::NO_STAR) == 0);
 }
 
 DOCTEST_TEST_CASE("diplomacy system scan uses the supplied state and preserves the NPC owner fallback") {
@@ -111,8 +107,7 @@ DOCTEST_TEST_CASE("diplomacy system scan uses the supplied state and preserves t
 }
 
 DOCTEST_TEST_CASE("captain ETA follows the original ship key across roster changes") {
-    s_leader_text_fixture fixture;
-    auto& state = game::current_state;
+    game::s_game_state state;
     ship_slots::Resize(state, 2);
     state.next_ship_id = 90003;
     test_ships::Rows(state).resize(2);
@@ -123,12 +118,10 @@ DOCTEST_TEST_CASE("captain ETA follows the original ship key across roster chang
     previous.status = 1;
     previous.eta = 2;
     previous.ship_location = source;
-    test::s_saved_value saved_snapshot{OFFICER::prev_leaders};
-    OFFICER::prev_leaders = &previous;
     const s_ship_data target{.x = 40, .y = 12};
 
     test_ships::Rows(state).Swap_Rows(0, 1);
-    DOCTEST_CHECK(OFFICER::Get_Ship_Leader_ETA(state, state.players[0], game::id_leader{0}, target) == 2);
+    DOCTEST_CHECK(OFFICER::Get_Ship_Leader_ETA(state, state.players[0], game::id_leader{0}, target, &previous) == 2);
     test_ships::Rows(state).Set_Key_At_Row(1, game::id_ship{90002});
-    DOCTEST_CHECK(OFFICER::Get_Ship_Leader_ETA(state, state.players[0], game::id_leader{0}, target) == 5);
+    DOCTEST_CHECK(OFFICER::Get_Ship_Leader_ETA(state, state.players[0], game::id_leader{0}, target, &previous) == 5);
 }

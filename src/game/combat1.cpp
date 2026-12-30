@@ -12,9 +12,10 @@ namespace COMBAT1 {
     static int16_t reload_interface_button;
     static int16_t dump_config_button = -100;
 
-    static int16_t Advance_Next_Ship(
+    static int16_t Advance_Next_Ship(game::s_game& owner,
         int16_t active_player_id, COMBAT_SHIP_ACTION action);
-    static int16_t Finish_Next_Ship(int16_t result);
+    static int16_t Finish_Next_Ship(game::s_game& owner, int16_t result);
+    static void Retreat_Ship(game::s_game& owner, int16_t ship_idx);
 
     static bool Process_Interface_Reload_Input(game::s_game& owner, int16_t input_value) {
         if (input_value == dump_config_button) {
@@ -62,7 +63,7 @@ namespace COMBAT1 {
 
     uint16_t start_of_turn;
 
-    void __cdecl Add_Tactical_Combat_Fields(void) {
+    void Add_Tactical_Combat_Fields(const game::s_game_state& world) {
         reload_config_button = -100;
         reload_interface_button = -100;
         dump_config_button = -100;
@@ -155,8 +156,8 @@ namespace COMBAT1 {
             MOX::grid_button = -100;
             MOX::self_destruct_button = -100;
 
-            const auto* attacker = player_roster::Find(game::current_state, factions::Player(MOX::attacking_faction));
-            const auto* defender = player_roster::Find(game::current_state, factions::Player(MOX::defending_faction));
+            const auto* attacker = player_roster::Find(world, factions::Player(MOX::attacking_faction));
+            const auto* defender = player_roster::Find(world, factions::Player(MOX::defending_faction));
             if (attacker && defender && attacker->objectives == PLAYER_OBJECTIVE_HUMAN && defender->objectives == PLAYER_OBJECTIVE_HUMAN) {
                 MOX::super_fast_button = -1000;
             } else {
@@ -210,17 +211,17 @@ namespace COMBAT1 {
             ship_idx, time_warp_phase_active);
     }
 
-    void Process_Live_Retreats(game::owner_slot active_owner, bool time_warp_only) {
+    void Process_Live_Retreats(game::s_game& owner, game::owner_slot active_owner, bool time_warp_only) {
         auto& combat = game::current_combat;
         const bool initiative = MOX::combat_init != 0;
         for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
             if (!Prepare_Pending_Retreat(combat, i, active_owner, initiative, time_warp_only)) continue;
             if (MOX::net_flag != 0 && MOX::combat_init != 0) {
                 NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
             }
             combat.cur_ship = i;
-            Retreat_Ship(i);
+            Retreat_Ship(owner, i);
         }
     }
 
@@ -243,7 +244,7 @@ namespace COMBAT1 {
         MOX::cur_ship = -1;
     }
 
-    static void Advance_After_Ship_Owner_Change(
+    static void Advance_After_Ship_Owner_Change(game::s_game& owner,
         int8_t original_owner,
         int16_t active_player_id,
         int16_t* next_ship_flag) {
@@ -254,14 +255,14 @@ namespace COMBAT1 {
         const COMBAT_SHIP_ACTION action = ship_initiative == 2
             ? COMBAT_SHIP_ACTION_NONE
             : COMBAT_SHIP_ACTION_DONE;
-        *next_ship_flag = Advance_Next_Ship(active_player_id, action);
+        *next_ship_flag = Advance_Next_Ship(owner, active_player_id, action);
     }
 
     void Do_Combat_Turn(game::s_game& owner, game::owner_slot active_owner, int16_t time_warp_only) {
         const auto active_player_id = active_owner.code;
         time_warp_phase_active = time_warp_only != 0;
-        MOX::player_mode[MOX::attacking_faction.code] = CMBTAI::Get_Player_Mode(MOX::attacking_faction);
-        MOX::player_mode[MOX::defending_faction.code] = CMBTAI::Get_Player_Mode(MOX::defending_faction);
+        MOX::player_mode[MOX::attacking_faction.code] = CMBTAI::Get_Player_Mode(owner.world, MOX::attacking_faction);
+        MOX::player_mode[MOX::defending_faction.code] = CMBTAI::Get_Player_Mode(owner.world, MOX::defending_faction);
 
         for (int16_t i = 0; i < 15; ++i) {
             MOX::side_end_of_turn[i] = 0;
@@ -272,13 +273,13 @@ namespace COMBAT1 {
             for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
                 if (Combat_Ship_Participates_In_Pass(i, time_warp_only != 0)) {
                     if (MOX::combat_init != 0 || factions::Legacy_Code(MOX::combat_data[i].owner) == active_player_id) {
-                        Init_Ship_For_Start_Of_Turn(i);
+                        Init_Ship_For_Start_Of_Turn(owner.world, game::current_combat, i);
                     }
                 }
             }
         }
 
-        Process_Live_Retreats(active_owner, time_warp_only != 0);
+        Process_Live_Retreats(owner, active_owner, time_warp_only != 0);
         RUSS::Mox_Update(owner);
 
         int16_t order_idx = Collect_Combat_Turn_Order(game::current_combat, active_owner,
@@ -291,7 +292,7 @@ namespace COMBAT1 {
 
         if (order_idx != 0) {
             if (MOX::combat_init != 0) {
-                qsort(MOX::ship_turn_order, order_idx, sizeof(MOX::ship_turn_order[0]), qsort_ship_initiative);
+                Sort_Combat_Initiative(owner.world, order_idx);
             }
             MOX::ship_turn_order[order_idx++] = -10;
             while (order_idx < MAX_COMBAT_SHIPS) {
@@ -302,7 +303,7 @@ namespace COMBAT1 {
             RUSS::Mox_Update(owner);
             COMBAT1::start_of_turn = 1;
             MOX::cur_ptr = -1;
-            int16_t next_ship_flag = Advance_Next_Ship(
+            int16_t next_ship_flag = Advance_Next_Ship(owner,
                 active_player_id, COMBAT_SHIP_ACTION_NONE);
 
             if (next_ship_flag == 1) {
@@ -321,7 +322,7 @@ namespace COMBAT1 {
                         if (COMBINIT::Is_Combat_Satellite(&MOX::combat_data[i]) &&
                             MOX::combat_data[i].unit_status == 0) {
                             if (CMBTMOV1::Ship_Is_In_Stasis(i) == 0) {
-                                CMBTMOV1::Rotate_Ship(i, (MOX::combat_data[i].facing_dir + 2) & 0xf, (MOX::combat_data[i].x - MOX::cur_combat_x) * 20, (MOX::combat_data[i].y - MOX::cur_combat_y) * 20);
+                                CMBTMOV1::Rotate_Ship(owner, i, (MOX::combat_data[i].facing_dir + 2) & 0xf, (MOX::combat_data[i].x - MOX::cur_combat_x) * 20, (MOX::combat_data[i].y - MOX::cur_combat_y) * 20);
                             }
                         }
                     }
@@ -335,23 +336,23 @@ namespace COMBAT1 {
                     MOX::FULL_DRAW_SCREEN_FLAG = 0;
                     int16_t m_left = MOX::combat_data[MOX::cur_ship].movement_left;
 
-                    if (Ship_Controlled_By_Computer(MOX::cur_ship) != 0 &&
+                    if (Ship_Controlled_By_Computer(owner.world, MOX::cur_ship) != 0 &&
                         (MOX::net_flag == 0 || factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) == MOX::Legacy_Local_Player_Slot())) {
                         if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                            Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_AUTO_TURN, 0, 0, 0);
+                            Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_AUTO_TURN, 0, 0, 0);
                         }
-                        CMBTAI::Do_Auto_Ship_Turn();
+                        CMBTAI::Do_Auto_Ship_Turn(owner);
                         if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-                            Add_Tactical_Combat_Fields();
-                            Assign_Combat_Grids(MOX::cur_ship);
+                            Add_Tactical_Combat_Fields(owner.world);
+                            Assign_Combat_Grids(owner.world, MOX::cur_ship);
                             CMBTDRW1::Refresh_Combat_Screen_Full();
                         }
                         MOX::ship_turn_order[MOX::cur_ptr] = -1;
-                        next_ship_flag = Advance_Next_Ship(
+                        next_ship_flag = Advance_Next_Ship(owner,
                             active_player_id, COMBAT_SHIP_ACTION_AUTOMATIC);
                         if (MOX::net_flag != 0) {
                             NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                         }
                         timer::Release_Time(1);
                         continue;
@@ -371,11 +372,11 @@ namespace COMBAT1 {
                                         if (MOX::missile_field[m_idx] == input_val) {
                                             if (CMBTMIS::Missile_Owner(m_idx).code != factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner)) {
                                                 if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                                    Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_FIRE_WEAPON, m_idx, 1, 0);
+                                                    Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_FIRE_WEAPON, m_idx, 1, 0);
                                                 }
-                                                CMBTFIRE::Fire_Ship(MOX::cur_ship, MOX::combat_data[MOX::cur_ship].x * 20, MOX::combat_data[MOX::cur_ship].y * 20, m_idx, MOX::missile[m_idx].x, MOX::missile[m_idx].y, 1);
-                                                Add_Tactical_Combat_Fields();
-                                                Assign_Combat_Grids(MOX::cur_ship);
+                                                CMBTFIRE::Fire_Ship(owner, MOX::cur_ship, MOX::combat_data[MOX::cur_ship].x * 20, MOX::combat_data[MOX::cur_ship].y * 20, m_idx, MOX::missile[m_idx].x, MOX::missile[m_idx].y, 1);
+                                                Add_Tactical_Combat_Fields(owner.world);
+                                                Assign_Combat_Grids(owner.world, MOX::cur_ship);
                                                 for (int16_t i = 0; i < 8; ++i) {
                                                     if (MOX::combat_data[MOX::cur_ship].weapons[i].active == 0) {
                                                         MOX::combat_data[MOX::cur_ship].weapons[i].active = 1;
@@ -383,7 +384,7 @@ namespace COMBAT1 {
                                                 }
                                                 if (MOX::net_flag != 0) {
                                                     NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                                    CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                                    CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                                 }
                                             }
                                             input_val = 0;
@@ -402,13 +403,13 @@ namespace COMBAT1 {
 
                                     if (Consume_Combat_Side_Wait_Input(&input_val)) {
                                         if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                            Send_Combat_Side_Wait_Message(MOX::net_destination);
+                                            Send_Combat_Side_Wait_Message(owner, MOX::net_destination);
                                         }
-                                        next_ship_flag = Finish_Next_Ship(
-                                            Select_After_Combat_Side_Wait());
+                                        next_ship_flag = Finish_Next_Ship(owner,
+                                            Select_After_Combat_Side_Wait(owner.world));
                                         if (MOX::net_flag != 0) {
                                             NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                         }
                                     }
 
@@ -455,22 +456,22 @@ namespace COMBAT1 {
                                         } else {
                                             KEN::Ken_Get_Text_Message(57, buf, sizeof(buf));
                                             palette::Refresh_Palette();
-                                            if (GENDRAW::Do_Confirmation_Box(buf) != 0) {
+                                            if (GENDRAW::Do_Confirmation_Box(owner, buf) != 0) {
                                                 MOX::order_info_flag = 1 - MOX::order_info_flag;
                                                 CMBTDRW1::Move_Options_Background();
                                                 if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                                    Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_SELF_DESTRUCT, 0, 0, 0);
+                                                    Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_SELF_DESTRUCT, 0, 0, 0);
                                                 }
                                                 MOX::combat_data[MOX::cur_ship].drive_current_hits = 0;
                                                 int8_t saved_ftl_type = MOX::combat_data[MOX::cur_ship].ftl_type;
                                                 MOX::combat_data[MOX::cur_ship].ftl_type = 1;
-                                                CMBTFIRE::Destroy_Ship(MOX::cur_ship, MOX::combat_data[MOX::cur_ship].x * 20, MOX::combat_data[MOX::cur_ship].y * 20, CMBTFIRE::Is_Combat_Ship_Dead(MOX::cur_ship));
+                                                CMBTFIRE::Destroy_Ship(owner, MOX::cur_ship, MOX::combat_data[MOX::cur_ship].x * 20, MOX::combat_data[MOX::cur_ship].y * 20, CMBTFIRE::Is_Combat_Ship_Dead(MOX::cur_ship));
                                                 MOX::combat_data[MOX::cur_ship].ftl_type = saved_ftl_type;
                                                 MOX::ship_turn_order[MOX::cur_ptr] = -1;
-                                                next_ship_flag = Next_Ship(active_player_id);
+                                                next_ship_flag = Next_Ship(owner, active_player_id);
                                                 if (MOX::net_flag != 0) {
                                                     NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                                    CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                                    CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                                 }
                                             }
                                         }
@@ -480,21 +481,21 @@ namespace COMBAT1 {
 
                                     if (input_val == MOX::msl_warning_button) {
                                         if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                            Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_CYCLE_MISSILE_WARNING, 0, 0, 0);
+                                            Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_CYCLE_MISSILE_WARNING, 0, 0, 0);
                                         }
                                         MOX::missile_warning = (MOX::missile_warning + 1) % 3;
                                         if (MOX::net_flag != 0) {
                                             NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                         }
-                                        Add_Tactical_Combat_Fields();
-                                        Assign_Combat_Grids(MOX::cur_ship);
+                                        Add_Tactical_Combat_Fields(owner.world);
+                                        Assign_Combat_Grids(owner.world, MOX::cur_ship);
                                         input_val = 0;
                                     }
 
                                     if (input_val == MOX::auto_button) {
                                         if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                            Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_TOGGLE_AUTO_COMBAT, 0, 0, 0);
+                                            Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_TOGGLE_AUTO_COMBAT, 0, 0, 0);
                                         }
                                         if (factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) == MOX::attacking_faction.code) {
                                             MOX::auto_combat_flag[0] = 1 - MOX::auto_combat_flag[0];
@@ -510,7 +511,7 @@ namespace COMBAT1 {
                                         MOX::auto_button = fields::Add_Hidden_Field(0, 0, 639, 479, "", 0);
                                         if (MOX::net_flag != 0) {
                                             NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                         }
                                         input_val = 0;
                                     }
@@ -527,14 +528,14 @@ namespace COMBAT1 {
 
                                     if (input_val == MOX::wait_button) {
                                         if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                            Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_WAIT, 0, 0, 0);
+                                            Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_WAIT, 0, 0, 0);
                                         }
-                                        next_ship_flag = Advance_Next_Ship(
+                                        next_ship_flag = Advance_Next_Ship(owner,
                                             active_player_id,
                                             COMBAT_SHIP_ACTION_WAIT);
                                         if (MOX::net_flag != 0) {
                                             NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                         }
                                         input_val = 0;
                                     }
@@ -543,7 +544,7 @@ namespace COMBAT1 {
                                         if (MOX::weapon_button[w_idx] == input_val) {
                                             if (MOX::ship_status_display == 0) {
                                                 if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                                    Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_TOGGLE_WEAPON, w_idx, 0, 0);
+                                                    Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_TOGGLE_WEAPON, w_idx, 0, 0);
                                                 }
                                                 MOX::combat_data[MOX::cur_ship].weapons[w_idx].active -= 1;
                                                 if (MOX::combat_data[MOX::cur_ship].weapons[w_idx].active < -1) {
@@ -551,7 +552,7 @@ namespace COMBAT1 {
                                                 }
                                                 if (MOX::net_flag != 0) {
                                                     NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                                    CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                                    CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                                 }
                                                 MOX::last_ship_status = -1;
                                             }
@@ -568,7 +569,7 @@ namespace COMBAT1 {
 
                                     if (input_val == MOX::scan_button) {
                                         MOX::board_flag = 0;
-                                        Assign_Combat_Grids(MOX::cur_ship);
+                                        Assign_Combat_Grids(owner.world, MOX::cur_ship);
                                         input_val = 0;
                                     }
 
@@ -594,14 +595,14 @@ namespace COMBAT1 {
                                                 CMBTDRW1::Refresh_Combat_Screen_Full();
                                             } else {
                                                 if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                                    Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_RETREAT, 0, 0, 0);
+                                                    Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_RETREAT, 0, 0, 0);
                                                 }
                                                 MOX::combat_data[MOX::cur_ship].is_retreating = 1;
                                                 MOX::ship_turn_order[MOX::cur_ptr] = -1;
-                                                next_ship_flag = Next_Ship(active_player_id);
+                                                next_ship_flag = Next_Ship(owner, active_player_id);
                                                 if (MOX::net_flag != 0) {
                                                     NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                                    CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                                    CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                                 }
                                             }
                                         }
@@ -618,14 +619,14 @@ namespace COMBAT1 {
                                             CMBTDRW1::Refresh_Combat_Screen_Full();
                                             MOX::board_flag = 0;
                                         } else {
-                                            Add_Tactical_Combat_Fields();
-                                            Assign_Combat_Grids(MOX::cur_ship);
+                                            Add_Tactical_Combat_Fields(owner.world);
+                                            Assign_Combat_Grids(owner.world, MOX::cur_ship);
                                         }
                                         input_val = 0;
                                     }
 
                                     if (input_val == MOX::map_field) {
-                                        COMBINIT::Snap_Center_Combat_Screen((MOX::map_x * 2) / 3, (MOX::map_y * 2 * MOX::combat_grid_height) / (3 * ORIGINAL_COMBAT_GRID_HEIGHT));
+                                        COMBINIT::Snap_Center_Combat_Screen(owner.world, (MOX::map_x * 2) / 3, (MOX::map_y * 2 * MOX::combat_grid_height) / (3 * ORIGINAL_COMBAT_GRID_HEIGHT));
                                         input_val = 0;
                                     }
 
@@ -634,11 +635,11 @@ namespace COMBAT1 {
                                         (mouse::Pointer_X() > 635 && MOX::cur_combat_x < MOX::combat_grid_width - COMBAT_GRID_VIEW_WIDTH) ||
                                         (mouse::Pointer_Y() < 5 && MOX::cur_combat_y > 0) ||
                                         (mouse::Pointer_Y() > 475 && MOX::cur_combat_y < MOX::combat_grid_height - COMBAT_GRID_VIEW_HEIGHT)) {
-                                        COMBINIT::Scroll_Combat_Screen();
+                                        COMBINIT::Scroll_Combat_Screen(owner);
                                     }
 
                                     if (input_val == MOX::center_button) {
-                                        COMBINIT::Snap_Center_Combat_Screen(MOX::combat_data[MOX::cur_ship].x, MOX::combat_data[MOX::cur_ship].y);
+                                        COMBINIT::Snap_Center_Combat_Screen(owner.world, MOX::combat_data[MOX::cur_ship].x, MOX::combat_data[MOX::cur_ship].y);
                                     }
 
                                     if ((int16_t)(input_val + MOX::space_field) == 0) {
@@ -646,13 +647,13 @@ namespace COMBAT1 {
                                         int16_t face_y = MOX::cur_combat_y + MOX::ypos / 2;
                                         int8_t original_owner = factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner);
                                         if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                            Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_TURN_TO_FACE, face_x, face_y, 0);
+                                            Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_TURN_TO_FACE, face_x, face_y, 0);
                                         }
-                                        CMBTMOV1::Turn_To_Face(MOX::cur_ship, face_x, face_y);
-                                        Advance_After_Ship_Owner_Change(original_owner, active_player_id, &next_ship_flag);
+                                        CMBTMOV1::Turn_To_Face(owner, MOX::cur_ship, face_x, face_y);
+                                        Advance_After_Ship_Owner_Change(owner, original_owner, active_player_id, &next_ship_flag);
                                         if (MOX::net_flag != 0) {
                                             NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                         }
                                         input_val = 0;
                                     }
@@ -680,14 +681,14 @@ namespace COMBAT1 {
                                             if (tgt_idx == 2000) {
                                                 int8_t orig_owner = factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner);
                                                 if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                                    Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_MOVE_SHIP, tx, ty, 0);
+                                                    Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_MOVE_SHIP, tx, ty, 0);
                                                 }
                                                 int16_t move_cost = CMBTMOV1::Move_Cost(MOX::cur_ship, tx, ty);
                                                 if (MOX::combat_data[MOX::cur_ship].movement_left < 0) {
                                                     MOX::combat_data[MOX::cur_ship].movement_left = 0;
                                                 }
                                                 int16_t used_tp1 = CMBTFIR2::Used_Teleporter(MOX::cur_ship);
-                                                int16_t act_cost = CMBTMOV1::Move_Ship(MOX::cur_ship, tx, ty, move_cost);
+                                                int16_t act_cost = CMBTMOV1::Move_Ship(owner, MOX::cur_ship, tx, ty, move_cost);
                                                 int16_t used_tp2 = CMBTFIR2::Used_Teleporter(MOX::cur_ship);
                                                 if (used_tp1 == used_tp2) {
                                                     MOX::combat_data[MOX::cur_ship].movement_left -= act_cost;
@@ -695,23 +696,23 @@ namespace COMBAT1 {
                                                         MOX::combat_data[MOX::cur_ship].movement_left = 0;
                                                     }
                                                 }
-                                                Assign_Combat_Grids(MOX::cur_ship);
+                                                Assign_Combat_Grids(owner.world, MOX::cur_ship);
                                                 CMBTDRW1::Refresh_Combat_Screen_Full();
-                                                Advance_After_Ship_Owner_Change(orig_owner, active_player_id, &next_ship_flag);
+                                                Advance_After_Ship_Owner_Change(owner, orig_owner, active_player_id, &next_ship_flag);
                                                 if (MOX::net_flag != 0) {
                                                     NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                                    CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                                    CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                                 }
                                             } else if (tgt_idx >= 0 && tgt_idx < MOX::combat_total_ship_count && MOX::combat_data[tgt_idx].unit_status == 0) {
                                                 if (factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) == factions::Legacy_Code(MOX::combat_data[tgt_idx].owner)) {
                                                     if (MOX::combat_init == 0) {
                                                         if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                                            Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_SELECT_SHIP, tgt_idx, 0, 0);
+                                                            Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_SELECT_SHIP, tgt_idx, 0, 0);
                                                         }
                                                         Set_Cur_Ship_To(tgt_idx);
                                                         if (MOX::net_flag != 0) {
                                                             NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                                         }
                                                     }
                                                 } else {
@@ -720,14 +721,14 @@ namespace COMBAT1 {
                                                         KEN::Ken_Get_Text_Message(61, buf, sizeof(buf));
                                                         palette::Set_Palette_Gradient(144, 32, 0, 0, 0, 0, 0, 0);
                                                         palette::Refresh_Palette();
-                                                        if (GENDRAW::Do_Confirmation_Box(buf) != 0) {
+                                                        if (GENDRAW::Do_Confirmation_Box(owner, buf) != 0) {
                                                             if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                                                Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_REMOVE_STASIS, tgt_idx, 0, 0);
+                                                                Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_REMOVE_STASIS, tgt_idx, 0, 0);
                                                             }
                                                             CMBTFIRE::Remove_Stasis_Beam(tgt_idx);
                                                             if (MOX::net_flag != 0) {
                                                                 NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                                                CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                                                CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                                             }
                                                         }
                                                         CMBTDRW1::Refresh_Combat_Screen_Full();
@@ -739,11 +740,11 @@ namespace COMBAT1 {
                                                         CMBTDRW1::Refresh_Combat_Screen_Full();
                                                     } else {
                                                         if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                                            Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_FIRE_WEAPON, tgt_idx, 0, 0);
+                                                            Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_FIRE_WEAPON, tgt_idx, 0, 0);
                                                         }
-                                                        CMBTFIRE::Fire_Ship(MOX::cur_ship, MOX::combat_data[MOX::cur_ship].x * 20, MOX::combat_data[MOX::cur_ship].y * 20, tgt_idx, MOX::combat_data[tgt_idx].x * 20, MOX::combat_data[tgt_idx].y * 20, 0);
-                                                        Add_Tactical_Combat_Fields();
-                                                        Assign_Combat_Grids(MOX::cur_ship);
+                                                        CMBTFIRE::Fire_Ship(owner, MOX::cur_ship, MOX::combat_data[MOX::cur_ship].x * 20, MOX::combat_data[MOX::cur_ship].y * 20, tgt_idx, MOX::combat_data[tgt_idx].x * 20, MOX::combat_data[tgt_idx].y * 20, 0);
+                                                        Add_Tactical_Combat_Fields(owner.world);
+                                                        Assign_Combat_Grids(owner.world, MOX::cur_ship);
                                                         for (int16_t w = 0; w < 8; ++w) {
                                                             if (MOX::combat_data[MOX::cur_ship].weapons[w].active == 0) {
                                                                 MOX::combat_data[MOX::cur_ship].weapons[w].active = 1;
@@ -751,7 +752,7 @@ namespace COMBAT1 {
                                                         }
                                                         if (MOX::net_flag != 0) {
                                                             NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                                         }
                                                     }
                                                 }
@@ -759,38 +760,38 @@ namespace COMBAT1 {
                                         } else if (MOX::skan_flag != 0 && tgt_idx >= 0 && tgt_idx < MOX::combat_total_ship_count && MOX::combat_data[tgt_idx].unit_status == 0) {
                                             CMBTDRW1::Display_Combat_View_Ship(owner, tgt_idx);
                                         } else if (MOX::board_flag != 0 && tgt_idx >= 0 && tgt_idx < MOX::combat_total_ship_count && MOX::combat_data[tgt_idx].unit_status == 0) {
-                                            Initiate_Boarding_Action(owner.world, MOX::cur_ship, tgt_idx);
+                                            Initiate_Boarding_Action(owner, MOX::cur_ship, tgt_idx);
                                         }
                                         input_val = 0;
                                     }
 
                                     if (input_val == end_of_turn_button) {
                                         if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                            Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_END_TURN, MOX::cur_combat_x, MOX::cur_combat_y, 0);
+                                            Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_END_TURN, MOX::cur_combat_x, MOX::cur_combat_y, 0);
                                         }
                                         if (MOX::combat_init == 0) {
                                             next_ship_flag = 1;
                                         } else {
                                             End_Side_Turn();
-                                            next_ship_flag = Next_Ship(active_player_id);
+                                            next_ship_flag = Next_Ship(owner, active_player_id);
                                         }
                                         if (MOX::net_flag != 0) {
                                             NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                         }
                                         input_val = 0;
                                     }
 
                                     if (input_val == MOX::done_button) {
                                         if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
-                                            Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_SHIP_DONE, 0, 0, 0);
+                                            Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_SHIP_DONE, 0, 0, 0);
                                         }
                                         CMBTFIR2::Set_Combat_Ship_Done(MOX::cur_ship);
                                         MOX::ship_turn_order[MOX::cur_ptr] = -1;
-                                        next_ship_flag = Next_Ship(active_player_id);
+                                        next_ship_flag = Next_Ship(owner, active_player_id);
                                         if (MOX::net_flag != 0) {
                                             NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                         }
                                         fields::Set_Input_Delay(3);
                                     }
@@ -801,8 +802,8 @@ namespace COMBAT1 {
                                             CMBTDRW1::Draw_Main_Combat_Screen();
                                             RUSS::Mox_Sync_Update(owner);
                                         } else {
-                                            Add_Tactical_Combat_Fields();
-                                            Assign_Combat_Grids(MOX::cur_ship);
+                                            Add_Tactical_Combat_Fields(owner.world);
+                                            Assign_Combat_Grids(owner.world, MOX::cur_ship);
                                             CMBTDRW1::Refresh_Combat_Screen_Full();
                                         }
                                     }
@@ -814,7 +815,7 @@ namespace COMBAT1 {
                                             timer::Mark_Time();
                                             if (MOX::net_flag != 0) {
                                                 if (Get_Tactical_Input(owner) == MOX::auto_button) {
-                                                    CMBTAI::Toggle_Auto_Combat_Flags();
+                                                    CMBTAI::Toggle_Auto_Combat_Flags(owner);
                                                 }
                                             }
                                             video::Set_Page_Off();
@@ -824,7 +825,7 @@ namespace COMBAT1 {
                                             timer::Release_Time(1);
                                         } else {
                                             net_processed = 1;
-                                            COMBINIT::Snap_Center_Combat_Screen(MOX::new_message.viewport_x + 16, MOX::new_message.viewport_y + 9);
+                                            COMBINIT::Snap_Center_Combat_Screen(owner.world, MOX::new_message.viewport_x + 16, MOX::new_message.viewport_y + 9);
                                             int16_t f10 = MOX::new_message.arg1;
                                             int16_t f12 = MOX::new_message.arg2;
                                             int16_t f14 = MOX::new_message.arg3;
@@ -848,23 +849,23 @@ namespace COMBAT1 {
                                                     {
                                                         int8_t saved_ftl_type = MOX::combat_data[MOX::cur_ship].ftl_type;
                                                         MOX::combat_data[MOX::cur_ship].ftl_type = 1;
-                                                        CMBTFIRE::Destroy_Ship(MOX::cur_ship, MOX::combat_data[MOX::cur_ship].x * 20, MOX::combat_data[MOX::cur_ship].y * 20, CMBTFIRE::Is_Combat_Ship_Dead(MOX::cur_ship));
+                                                        CMBTFIRE::Destroy_Ship(owner, MOX::cur_ship, MOX::combat_data[MOX::cur_ship].x * 20, MOX::combat_data[MOX::cur_ship].y * 20, CMBTFIRE::Is_Combat_Ship_Dead(MOX::cur_ship));
                                                         MOX::combat_data[MOX::cur_ship].ftl_type = saved_ftl_type;
                                                     }
                                                     MOX::tactical_net_choice = TACTICAL_NET_MSG_SELF_DESTRUCT;
                                                     MOX::ship_turn_order[MOX::cur_ptr] = -1;
-                                                    next_ship_flag = Next_Ship(active_player_id);
+                                                    next_ship_flag = Next_Ship(owner, active_player_id);
                                                     break;
                                                 case TACTICAL_NET_MSG_AUTO_TURN:
-                                                    CMBTAI::Do_Auto_Ship_Turn();
+                                                    CMBTAI::Do_Auto_Ship_Turn(owner);
                                                     MOX::ship_turn_order[MOX::cur_ptr] = -1;
-                                                    next_ship_flag = Advance_Next_Ship(
+                                                    next_ship_flag = Advance_Next_Ship(owner,
                                                         active_player_id,
                                                         COMBAT_SHIP_ACTION_AUTOMATIC);
                                                     break;
                                                 case TACTICAL_NET_MSG_SHIP_DONE:
                                                     MOX::ship_turn_order[MOX::cur_ptr] = -1;
-                                                    next_ship_flag = Next_Ship(active_player_id);
+                                                    next_ship_flag = Next_Ship(owner, active_player_id);
                                                     break;
                                                 case TACTICAL_NET_MSG_MOVE_SHIP: {
                                                     int8_t orig_owner = factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner);
@@ -873,7 +874,7 @@ namespace COMBAT1 {
                                                         MOX::combat_data[MOX::cur_ship].movement_left = 0;
                                                     }
                                                     int16_t used_tp1 = CMBTFIR2::Used_Teleporter(MOX::cur_ship);
-                                                    int16_t act_cost = CMBTMOV1::Move_Ship(MOX::cur_ship, f10, f12, move_cost);
+                                                    int16_t act_cost = CMBTMOV1::Move_Ship(owner, MOX::cur_ship, f10, f12, move_cost);
                                                     int16_t used_tp2 = CMBTFIR2::Used_Teleporter(MOX::cur_ship);
                                                     if (used_tp1 == used_tp2) {
                                                         MOX::combat_data[MOX::cur_ship].movement_left -= act_cost;
@@ -881,19 +882,19 @@ namespace COMBAT1 {
                                                             MOX::combat_data[MOX::cur_ship].movement_left = 0;
                                                         }
                                                     }
-                                                    Assign_Combat_Grids(MOX::cur_ship);
+                                                    Assign_Combat_Grids(owner.world, MOX::cur_ship);
                                                     CMBTDRW1::Refresh_Combat_Screen_Full();
-                                                    Advance_After_Ship_Owner_Change(orig_owner, active_player_id, &next_ship_flag);
+                                                    Advance_After_Ship_Owner_Change(owner, orig_owner, active_player_id, &next_ship_flag);
                                                     break;
                                                 }
                                                 case TACTICAL_NET_MSG_FIRE_WEAPON:
                                                     if (f12 == 0) {
-                                                        CMBTFIRE::Fire_Ship(MOX::cur_ship, MOX::combat_data[MOX::cur_ship].x * 20, MOX::combat_data[MOX::cur_ship].y * 20, f10, MOX::combat_data[f10].x * 20, MOX::combat_data[f10].y * 20, f12);
+                                                        CMBTFIRE::Fire_Ship(owner, MOX::cur_ship, MOX::combat_data[MOX::cur_ship].x * 20, MOX::combat_data[MOX::cur_ship].y * 20, f10, MOX::combat_data[f10].x * 20, MOX::combat_data[f10].y * 20, f12);
                                                     } else {
-                                                        CMBTFIRE::Fire_Ship(MOX::cur_ship, MOX::combat_data[MOX::cur_ship].x * 20, MOX::combat_data[MOX::cur_ship].y * 20, f10, MOX::missile[f10].x, MOX::missile[f10].y, f12);
+                                                        CMBTFIRE::Fire_Ship(owner, MOX::cur_ship, MOX::combat_data[MOX::cur_ship].x * 20, MOX::combat_data[MOX::cur_ship].y * 20, f10, MOX::missile[f10].x, MOX::missile[f10].y, f12);
                                                     }
-                                                    Add_Tactical_Combat_Fields();
-                                                    Assign_Combat_Grids(MOX::cur_ship);
+                                                    Add_Tactical_Combat_Fields(owner.world);
+                                                    Assign_Combat_Grids(owner.world, MOX::cur_ship);
                                                     for (int16_t i = 0; i < 8; ++i) {
                                                         if (MOX::combat_data[MOX::cur_ship].weapons[i].active == 0) {
                                                             MOX::combat_data[MOX::cur_ship].weapons[i].active = 1;
@@ -902,8 +903,8 @@ namespace COMBAT1 {
                                                     break;
                                                 case TACTICAL_NET_MSG_CYCLE_MISSILE_WARNING:
                                                     MOX::missile_warning = (MOX::missile_warning + 1) % 3;
-                                                    Add_Tactical_Combat_Fields();
-                                                    Assign_Combat_Grids(MOX::cur_ship);
+                                                    Add_Tactical_Combat_Fields(owner.world);
+                                                    Assign_Combat_Grids(owner.world, MOX::cur_ship);
                                                     break;
                                                 case TACTICAL_NET_MSG_TOGGLE_AUTO_COMBAT:
                                                     fields::Clear_Fields();
@@ -917,13 +918,13 @@ namespace COMBAT1 {
                                                     }
                                                     break;
                                                 case TACTICAL_NET_MSG_WAIT:
-                                                    next_ship_flag = Advance_Next_Ship(
+                                                    next_ship_flag = Advance_Next_Ship(owner,
                                                         active_player_id,
                                                         COMBAT_SHIP_ACTION_WAIT);
                                                     break;
                                                 case TACTICAL_NET_MSG_SIDE_WAIT:
-                                                    next_ship_flag = Finish_Next_Ship(
-                                                        Select_After_Combat_Side_Wait());
+                                                    next_ship_flag = Finish_Next_Ship(owner,
+                                                        Select_After_Combat_Side_Wait(owner.world));
                                                     break;
                                                 case TACTICAL_NET_MSG_TOGGLE_WEAPON:
                                                     MOX::combat_data[MOX::cur_ship].weapons[f10].active -= 1;
@@ -934,12 +935,12 @@ namespace COMBAT1 {
                                                 case TACTICAL_NET_MSG_RETREAT:
                                                     MOX::combat_data[MOX::cur_ship].is_retreating = 1;
                                                     MOX::ship_turn_order[MOX::cur_ptr] = -1;
-                                                    next_ship_flag = Next_Ship(active_player_id);
+                                                    next_ship_flag = Next_Ship(owner, active_player_id);
                                                     break;
                                                 case TACTICAL_NET_MSG_TURN_TO_FACE: {
                                                     int8_t original_owner = factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner);
-                                                    CMBTMOV1::Turn_To_Face(MOX::cur_ship, f10, f12);
-                                                    Advance_After_Ship_Owner_Change(original_owner, active_player_id, &next_ship_flag);
+                                                    CMBTMOV1::Turn_To_Face(owner, MOX::cur_ship, f10, f12);
+                                                    Advance_After_Ship_Owner_Change(owner, original_owner, active_player_id, &next_ship_flag);
                                                     break;
                                                 }
                                                 case TACTICAL_NET_MSG_REMOVE_STASIS:
@@ -954,36 +955,36 @@ namespace COMBAT1 {
                                                     if (f14 == 1) {
                                                         if (MOX::combat_data[MOX::cur_ship].special_status_flag == 1) {
                                                             if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                                                                CMBTSPEC::Draw_Cloak(MOX::cur_ship, 2);
+                                                                CMBTSPEC::Draw_Cloak(owner.world, MOX::cur_ship, 2);
                                                             }
                                                             MOX::combat_data[MOX::cur_ship].special_status_flag = 2;
-                                                            Recalculate_Combat_Ship(MOX::cur_ship);
+                                                            Recalculate_Combat_Ship(owner.world, game::current_combat, MOX::cur_ship);
                                                         } else if (MOX::combat_data[MOX::cur_ship].special_status_flag == 4) {
                                                             if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                                                                CMBTSPEC::Draw_Cloak(MOX::cur_ship, 5);
+                                                                CMBTSPEC::Draw_Cloak(owner.world, MOX::cur_ship, 5);
                                                             }
                                                             MOX::combat_data[MOX::cur_ship].special_status_flag = 6;
                                                         }
                                                         CMBTFIR2::Set_Boarded_Flag(MOX::cur_ship);
                                                         MOX::combat_data[MOX::cur_ship].marine_count -= (int8_t)f12;
-                                                        CMBTFIR2::Resolve_Raid(MOX::cur_ship, f10, &f12);
+                                                        CMBTFIR2::Resolve_Raid(owner, MOX::cur_ship, f10, &f12);
                                                         MOX::combat_data[MOX::cur_ship].marine_count += (int8_t)f12;
                                                     } else {
                                                         if (MOX::combat_data[MOX::cur_ship].special_status_flag == 1) {
                                                             if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                                                                CMBTSPEC::Draw_Cloak(MOX::cur_ship, 2);
+                                                                CMBTSPEC::Draw_Cloak(owner.world, MOX::cur_ship, 2);
                                                             }
                                                             MOX::combat_data[MOX::cur_ship].special_status_flag = 2;
-                                                            Recalculate_Combat_Ship(MOX::cur_ship);
+                                                            Recalculate_Combat_Ship(owner.world, game::current_combat, MOX::cur_ship);
                                                         } else if (MOX::combat_data[MOX::cur_ship].special_status_flag == 4) {
                                                             if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                                                                CMBTSPEC::Draw_Cloak(MOX::cur_ship, 5);
+                                                                CMBTSPEC::Draw_Cloak(owner.world, MOX::cur_ship, 5);
                                                             }
                                                             MOX::combat_data[MOX::cur_ship].special_status_flag = 6;
                                                         }
                                                         CMBTFIR2::Set_Boarded_Flag(MOX::cur_ship);
                                                         MOX::combat_data[MOX::cur_ship].marine_count -= (int8_t)f12;
-                                                        CMBTFIR2::Resolve_Capture(MOX::cur_ship, f10, f12, MOX::combat_data[f10].x * 20, MOX::combat_data[f10].y * 20);
+                                                        CMBTFIR2::Resolve_Capture(owner, MOX::cur_ship, f10, f12, MOX::combat_data[f10].x * 20, MOX::combat_data[f10].y * 20);
                                                     }
                                                     break;
                                                 case TACTICAL_NET_MSG_END_TURN:
@@ -991,20 +992,20 @@ namespace COMBAT1 {
                                                         next_ship_flag = 1;
                                                     } else {
                                                         End_Side_Turn();
-                                                        next_ship_flag = Next_Ship(active_player_id);
+                                                        next_ship_flag = Next_Ship(owner, active_player_id);
                                                     }
                                                     break;
                                             }
                                             MOX::tactical_net_choice = 0;
                                             NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                                            CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                                         }
                                     }
                                 }
                             }
                         } else {
                             MOX::ship_turn_order[MOX::cur_ptr] = -1;
-                            next_ship_flag = Next_Ship(active_player_id);
+                            next_ship_flag = Next_Ship(owner, active_player_id);
                         }
                     }
 
@@ -1014,8 +1015,8 @@ namespace COMBAT1 {
                             CMBTDRW1::Draw_Main_Combat_Screen();
                             RUSS::Mox_Sync_Update(owner);
                         } else {
-                            Add_Tactical_Combat_Fields();
-                            Assign_Combat_Grids(MOX::cur_ship);
+                            Add_Tactical_Combat_Fields(owner.world);
+                            Assign_Combat_Grids(owner.world, MOX::cur_ship);
                             CMBTDRW1::Refresh_Combat_Screen_Full();
                         }
                     }
@@ -1035,7 +1036,7 @@ namespace COMBAT1 {
             }
         }
 
-        Seeking_Missiles(active_owner, time_warp_only != 0);
+        Seeking_Missiles(owner, active_owner, time_warp_only != 0);
 
         if (MOX::combat_total_ship_count > 0) {
             for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
@@ -1047,20 +1048,20 @@ namespace COMBAT1 {
                                 MOX::combat_data[i].weapons[j].status = 1;
                             }
                         }
-                        Update_Ordinary_Cloak(i);
+                        Update_Ordinary_Cloak(owner.world, i);
                         const int8_t rephase_state =
                             rephase_cloak_next_turn != 0 ? 6 : 7;
                         if (MOX::combat_data[i].special_status_flag == rephase_state &&
                             MOX::combat_data[i].special_status_timer > 0 &&
                             COMBINIT::Does_Combat_Ship_Have_Special(
                                 i, SPECIAL_PHASING_CLOAK) != 0) {
-                            CMBTSPEC::Draw_Cloak(i, 4);
+                            CMBTSPEC::Draw_Cloak(owner.world, i, 4);
                             MOX::combat_data[i].special_status_flag = 4;
 
                             const uint16_t tractor_target_idx = MOX::combat_data[i].special_cooldown;
                             MOX::combat_data[i].special_cooldown = COMBAT_SHIP_NONE;
                             if (tractor_target_idx < MOX::combat_total_ship_count) {
-                                Recalculate_Combat_Ship(tractor_target_idx);
+                                Recalculate_Combat_Ship(owner.world, game::current_combat, tractor_target_idx);
                             }
 
                             for (int16_t tractor_ship_idx = 0;
@@ -1071,12 +1072,12 @@ namespace COMBAT1 {
                                 }
                             }
 
-                            Recalculate_Combat_Ship(i);
+                            Recalculate_Combat_Ship(owner.world, game::current_combat, i);
                             CMBTDRW1::Refresh_Combat_Screen_Full();
 
                             for (int16_t m = 0; m < MAX_COMBAT_FLYERS; ++m) {
                                 if (MOX::missile[m].type > 0 && MOX::missile[m].target_unit_idx == i && MOX::missile[m].source_unit_idx != i) {
-                                    CMBTMIS::Retarget_Missile(m);
+                                    CMBTMIS::Retarget_Missile(owner.world, game::current_combat, m);
                                 }
                             }
                         }
@@ -1092,44 +1093,44 @@ namespace COMBAT1 {
             }
             if (MOX::net_flag != 0) {
                 NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
             }
         }
         time_warp_phase_active = false;
     }
 
-    static int16_t Finish_Next_Ship(int16_t result) {
+    static int16_t Finish_Next_Ship(game::s_game& owner, int16_t result) {
         if (result == 0) {
             if ((MOX::combat_init != 0 && center_on_next_ship) ||
                 (CMBTDRW1::Ship_Completely_On_Screen(MOX::cur_ship) == 0 &&
                     COMBAT1::start_of_turn != 0)) {
-                COMBINIT::Snap_Center_Combat_Screen(MOX::combat_data[MOX::cur_ship].x, MOX::combat_data[MOX::cur_ship].y);
+                COMBINIT::Snap_Center_Combat_Screen(owner.world, MOX::combat_data[MOX::cur_ship].x, MOX::combat_data[MOX::cur_ship].y);
             }
 
-            COMBAT1::Add_Tactical_Combat_Fields();
-            COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
+            COMBAT1::Add_Tactical_Combat_Fields(owner.world);
+            COMBAT1::Assign_Combat_Grids(owner.world, MOX::cur_ship);
             CMBTDRW1::Refresh_Combat_Screen_Full();
 
-            int8_t owner = factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner);
-            if (owner == MOX::attacking_faction.code) {
+            int8_t ship_owner = factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner);
+            if (ship_owner == MOX::attacking_faction.code) {
                 MOX::auto_combat = MOX::auto_combat_flag[0];
             } else {
                 MOX::auto_combat = MOX::auto_combat_flag[1];
             }
 
             if (MOX::net_flag != 0) {
-                if (owner == MOX::attacking_faction.code) {
+                if (ship_owner == MOX::attacking_faction.code) {
                     MOX::net_destination = factions::Player(MOX::defending_faction);
                 } else {
                     MOX::net_destination = factions::Player(MOX::attacking_faction);
                 }
 
-                if (owner == MOX::Legacy_Local_Player_Slot()) {
+                if (ship_owner == MOX::Legacy_Local_Player_Slot()) {
                     MOX::msl_impact_warning_flag = MOX::saved_msl_warning;
-                    NETMOX::Mox_Send_Message(game::current_state.players.at(MOX::net_destination.id).network_player_id, TACTICAL_NET_PACKET_MISSILE_WARNING, &MOX::msl_impact_warning_flag, sizeof(MOX::msl_impact_warning_flag));
+                    NETMOX::Mox_Send_Message(owner, owner.world.players.at(MOX::net_destination.id).network_player_id, TACTICAL_NET_PACKET_MISSILE_WARNING, &MOX::msl_impact_warning_flag, sizeof(MOX::msl_impact_warning_flag));
                 }
                 NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
             }
         }
 
@@ -1139,22 +1140,22 @@ namespace COMBAT1 {
         return result;
     }
 
-    static int16_t Advance_Next_Ship(
+    static int16_t Advance_Next_Ship(game::s_game& owner,
         int16_t active_player_id, COMBAT_SHIP_ACTION action) {
         (void)active_player_id;
         if (ship_initiative == 2) {
-            return Finish_Next_Ship(Select_Next_Strict_Ship(action));
+            return Finish_Next_Ship(owner, Select_Next_Strict_Ship(owner.world, action));
         }
-        return Finish_Next_Ship(Select_Next_Classic_Ship(action));
+        return Finish_Next_Ship(owner, Select_Next_Classic_Ship(owner.world, action));
     }
 
-    int16_t __cdecl Next_Ship(int16_t unused_player_idx) {
+    int16_t Next_Ship(game::s_game& owner, int16_t unused_player_idx) {
         return Advance_Next_Ship(
-            unused_player_idx, COMBAT_SHIP_ACTION_DONE);
+            owner, unused_player_idx, COMBAT_SHIP_ACTION_DONE);
     }
 
-    void __cdecl Retreat_Ship(int16_t ship_idx) {
-        if (!Validate_Retreating_Ship(ship_idx)) {
+    static void Retreat_Ship(game::s_game& owner, int16_t ship_idx) {
+        if (!Validate_Retreating_Ship(owner.world, ship_idx)) {
             return;
         }
 
@@ -1162,26 +1163,26 @@ namespace COMBAT1 {
 
         if (MOX::apply_damage_to_planet == 1) {
             if (MOX::super_fast_flag == 0) {
-                COMBINIT::Snap_Center_Combat_Screen(ship->x, ship->y);
+                COMBINIT::Snap_Center_Combat_Screen(owner.world, ship->x, ship->y);
             }
 
             // Turning to the side's map edge is a rule (missile hits and defensive
             // fire), so it happens in super-fast mode too.
             const int16_t exit_facing = (MOX::attacking_faction == ship->owner) ? 8 : 0;
             if (ship->facing_dir != exit_facing) {
-                CMBTMOV1::Rotate_Ship(
+                CMBTMOV1::Rotate_Ship(owner,
                     ship_idx, exit_facing, MOX::cur_combat_x * -20 + ship->x * 20, MOX::cur_combat_y * -20 + ship->y * 20);
             }
-            if (!Validate_Retreating_Ship(ship_idx)) {
+            if (!Validate_Retreating_Ship(owner.world, ship_idx)) {
                 return;
             }
 
             if (MOX::super_fast_flag == 0) {
-                CMBTDRW1::Draw_Retreating_Ship(ship_idx);
+                CMBTDRW1::Draw_Retreating_Ship(owner, ship_idx);
             }
         }
 
-        Complete_Tactical_Retreat(game::current_state, game::current_combat, ship_idx, MOX::ordnance_bonus);
+        Complete_Tactical_Retreat(owner.world, game::current_combat, ship_idx, MOX::ordnance_bonus);
     }
 
     void __cdecl Add_Missile_Fields() {
@@ -1430,8 +1431,8 @@ namespace COMBAT1 {
         CMBTDRW1::Refresh_Combat_Screen_Full();
     }
 
-    void __cdecl Assign_Combat_Grids(int16_t active_ship_idx) {
-        Rebuild_Combat_Occupancy(game::current_state, game::current_combat, active_ship_idx,
+    void Assign_Combat_Grids(const game::s_game_state& world, int16_t active_ship_idx) {
+        Rebuild_Combat_Occupancy(world, game::current_combat, active_ship_idx,
             MOX::order_info_flag == 1, MOX::skan_flag == 1 || MOX::board_flag == 1);
         if (MOX::cur_ship == active_ship_idx && active_ship_idx >= 0) {
             COMBAT1::Set_Legal_Moves(active_ship_idx, MOX::combat_data[active_ship_idx].movement_left, 1);

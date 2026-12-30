@@ -15,7 +15,7 @@ namespace init {
         memset(io_buffer, 0, kIoBufferSize);
     }
 
-    int8_t __cdecl Init_Drivers(uint32_t unused, char* font_name) {
+    int8_t Init_Drivers(game::s_game& owner, uint32_t unused, char* font_name) {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "init: Init_Drivers start font='%s'", font_name != nullptr ? font_name : "<null>");
 
         init::Create_IO_Buffer();
@@ -45,7 +45,7 @@ namespace init {
         video::Set_Page_Off();
         graphics::Fill(0, 0, 639, 479, 0);
 
-        platform::Toggle_Pages_Stub();
+        platform::Toggle_Pages_Stub(owner);
 
         video::Set_Page_Off();
         graphics::Fill(0, 0, 639, 479, 0);

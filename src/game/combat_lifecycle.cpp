@@ -1,12 +1,6 @@
 #include "pch.h"
 #include "player_roster.h"
 
-using game::current_state;
-
-namespace {
-    COMBINIT::s_satellite_capture_state satellite_capture_state;
-
-} // namespace
 
 namespace COMBINIT {
     uint8_t real_attack_flag;
@@ -26,15 +20,15 @@ namespace COMBINIT {
     }
 
     void __cdecl Reset_Satellite_Capture() {
-        Reset_Satellite_Capture_State(&satellite_capture_state);
+        Reset_Satellite_Capture_State(&game::current_combat.satellite_capture);
     }
 
     void __cdecl Record_Captured_Satellite(game::id_colony colony_idx, int16_t building_idx) {
-        Record_Captured_Satellite_State(&satellite_capture_state, colony_idx, building_idx);
+        Record_Captured_Satellite_State(&game::current_combat.satellite_capture, colony_idx, building_idx);
     }
 
     int16_t __cdecl Take_Captured_Satellite(game::id_colony colony_idx) {
-        return Take_Captured_Satellite_State(&satellite_capture_state, colony_idx);
+        return Take_Captured_Satellite_State(&game::current_combat.satellite_capture, colony_idx);
     }
 
     int16_t __cdecl Damaged_Drive_Combat_Speed(
@@ -55,10 +49,6 @@ namespace COMBINIT {
     }
 
     static void Init_Special_Devices(s_combat_data& unit);
-
-    void Load_Combat_Ship(const s_ship_data& backing, game::id_ship key, int16_t combat_idx) {
-        Load_Combat_Ship(current_state, backing, key, MOX::combat_data[combat_idx], MOX::in_nebula_flag != 0);
-    }
 
     void Load_Combat_Ship(const game::s_game_state& world, const s_ship_data& backing, game::id_ship key,
         s_combat_data& unit, bool in_nebula) {
@@ -313,7 +303,7 @@ namespace COMBINIT {
         }
     }
 
-    void __cdecl Increment_Bhg(game::owner_slot owner, bool time_warp_only) {
+    void Increment_Bhg(game::s_game& owner, game::owner_slot side, bool time_warp_only) {
         auto& combat = game::current_combat;
         const bool initiative = MOX::combat_init != 0;
         bool collapse[MAX_COMBAT_SHIPS] = {};
@@ -325,7 +315,7 @@ namespace COMBINIT {
                 s_combat_data& ship = combat.combat_data[i];
 
                 if (ship.unit_status == 0 &&
-                    (initiative || ship.owner == owner) &&
+                    (initiative || ship.owner == side) &&
                     (!time_warp_only ||
                         !initiative ||
                         Has_Operational_Combat_Special(ship, SPECIAL_TIME_WARP_FACILITATOR))) {
@@ -356,7 +346,7 @@ namespace COMBINIT {
 
                     combat.cur_ship = i;
                     const auto& ship = combat.combat_data[i];
-                    CMBTFIRE::Destroy_Ship(i, ship.x * 20, ship.y * 20, 1);
+                    CMBTFIRE::Destroy_Ship(owner, i, ship.x * 20, ship.y * 20, 1);
                 }
             }
 
@@ -398,7 +388,7 @@ namespace COMBINIT {
         if (MOX::combat_init == 0) {
             COMBAT1::Do_Combat_Turn(owner, first, false);
             COMBAT1::Check_For_Winner();
-            Plasma_Web_Damage(second, false);
+            Plasma_Web_Damage(owner, second, false);
             show();
 
             winner = COMBAT1::Check_For_Winner();
@@ -407,7 +397,7 @@ namespace COMBINIT {
                 COMBAT1::Do_Combat_Turn(owner, second, false);
                 COMBAT1::Check_For_Winner();
             }
-            Plasma_Web_Damage(first, false);
+            Plasma_Web_Damage(owner, first, false);
             show();
 
             winner = COMBAT1::Check_For_Winner();
@@ -415,7 +405,7 @@ namespace COMBINIT {
                 CMBTAI::fleet_target = -1;
                 COMBAT1::Do_Combat_Turn(owner, first, true);
                 COMBAT1::Check_For_Winner();
-                Increment_Bhg(first, true);
+                Increment_Bhg(owner, first, true);
             }
             show();
 
@@ -424,40 +414,40 @@ namespace COMBINIT {
                 CMBTAI::fleet_target = -1;
                 COMBAT1::Do_Combat_Turn(owner, second, true);
                 COMBAT1::Check_For_Winner();
-                Increment_Bhg(second, true);
+                Increment_Bhg(owner, second, true);
             }
             show();
             winner = COMBAT1::Check_For_Winner();
         } else {
             constexpr game::owner_slot all_sides{0};
             COMBAT1::Do_Combat_Turn(owner, all_sides, false);
-            Increment_Bhg(all_sides, false);
-            Plasma_Web_Damage(game::NO_OWNER, false);
+            Increment_Bhg(owner, all_sides, false);
+            Plasma_Web_Damage(owner, game::NO_OWNER, false);
             winner = COMBAT1::Check_For_Winner();
             if (winner == 0) {
-                COMBAT1::Update_Phasing_Cloak_Timers(combat, true);
+                COMBAT1::Update_Phasing_Cloak_Timers(owner.world, combat, true);
                 Recharge_Shields(true);
                 Repair_All_Combat_Ships(owner.world, combat, true);
                 Refresh_Combat_Stats(owner.world, true);
                 Reactivate_Combat_Missiles_For_Pass(true);
                 RUSS::Mox_Update(owner);
                 COMBAT1::Do_Combat_Turn(owner, all_sides, true);
-                Increment_Bhg(all_sides, true);
-                Plasma_Web_Damage(game::NO_OWNER, true);
+                Increment_Bhg(owner, all_sides, true);
+                Plasma_Web_Damage(owner, game::NO_OWNER, true);
                 winner = COMBAT1::Check_For_Winner();
             }
             show();
         }
 
         ++combat.combat_turn;
-        End_Of_Turn_Bookeeping();
+        End_Of_Turn_Bookeeping(owner.world);
         return winner;
     }
 
-    void __cdecl End_Of_Turn_Bookeeping() {
-        COMBAT1::Update_Phasing_Cloak_Timers(game::current_combat, false);
+    void End_Of_Turn_Bookeeping(const game::s_game_state& world) {
+        COMBAT1::Update_Phasing_Cloak_Timers(world, game::current_combat, false);
         Recharge_Shields(false);
-        Repair_All_Combat_Ships(current_state, game::current_combat, false);
+        Repair_All_Combat_Ships(world, game::current_combat, false);
 
         int16_t turn = MOX::combat_turn;
         if (MOX::combat_data->unit_status == 0 &&
@@ -530,10 +520,6 @@ namespace COMBINIT {
             }
         }
     }
-    static void Unload_Combat_Ship(game::s_game_state& state, s_combat_data& unit, int16_t live_index);
-
-    static void Apply_Bio_Weapon_Penalty(game::s_game_state& state, game::id_player player,
-        int16_t star_idx, int16_t colony_pop_lost);
 
     static bool Is_Antaran_Reserve(const s_combat_data& unit) {
         return unit.ship_id == game::NO_SHIP && unit.previous_owner == game::owner_slot{MAX_PLAYERS} &&
@@ -552,8 +538,9 @@ namespace COMBINIT {
         bool capture_satellites;
     };
 
-    static void Settle_Tactical_Battle(game::s_game_state& state, game::s_combat_context& combat, std::span<s_combat_data> units,
+    static void Settle_Tactical_Battle(game::s_game& owner, game::s_combat_context& combat, std::span<s_combat_data> units,
         const s_tactical_aftermath& aftermath, int16_t star_idx, s_satellite_capture_state& satellites) {
+        auto& state = owner.world;
         const auto attacker_faction = aftermath.attacker;
         const auto defender_faction = aftermath.defender;
         const auto colony = aftermath.colony;
@@ -669,7 +656,7 @@ namespace COMBINIT {
                     strategic->d.speed = 0;
                 }
 
-                Unload_Combat_Ship(state, *ship, unit_idx);
+                Unload_Combat_Ship(state, combat, unit_idx);
             }
         }
 
@@ -677,7 +664,7 @@ namespace COMBINIT {
         const auto defending_player = factions::Player(defender_faction);
         if (auto* attacker = player_roster::Find(state, attacking_player)) {
             if (aftermath.biological_weapons) {
-                Apply_Bio_Weapon_Penalty(state, attacking_player, star_idx, colony_pop_lost);
+                Apply_Bio_Weapon_Penalty(owner, attacking_player, star_idx, colony_pop_lost);
             }
             if (auto* defender = player_roster::Find(state, defending_player)) {
                 attacker->ship_war_losses[defending_player.id] += (int16_t)attacker_power_lost;
@@ -689,9 +676,9 @@ namespace COMBINIT {
 
                 if (aftermath.real_attack) {
                     if (colony_pop_lost > 0) {
-                        NETMOX::Russ_Change_Relations(state, -10000, attacking_player, defending_player, 10, star_idx, colony_pop_lost);
+                        NETMOX::Russ_Change_Relations(owner, -10000, attacking_player, defending_player, 10, star_idx, colony_pop_lost);
                     }
-                    NETMOX::Russ_Change_Relations(state, -15 * defender_losses, attacking_player, defending_player, 11, star_idx, 0);
+                    NETMOX::Russ_Change_Relations(owner, -15 * defender_losses, attacking_player, defending_player, 11, star_idx, 0);
                 }
             }
         }
@@ -805,7 +792,7 @@ namespace COMBINIT {
         }
     }
 
-    void __cdecl End_Of_Combat(int16_t star_idx, int16_t colony_pop_lost, int16_t combat_winner) {
+    void End_Of_Combat(game::s_game& owner, int16_t star_idx, int16_t colony_pop_lost, int16_t combat_winner) {
         const s_tactical_aftermath aftermath{
             .colony = MOX::cmbt_colony_id, .attacker = MOX::attacking_faction, .defender = MOX::defending_faction,
             .population_lost = colony_pop_lost, .winner = combat_winner,
@@ -815,14 +802,11 @@ namespace COMBINIT {
         const auto units = MOX::combat_total_ship_count > 1
             ? std::span(MOX::combat_data + 1, static_cast<size_t>(MOX::combat_total_ship_count - 1))
             : std::span<s_combat_data>{};
-        Settle_Tactical_Battle(current_state, game::current_combat, units, aftermath, star_idx, satellite_capture_state);
+        Settle_Tactical_Battle(owner, game::current_combat, units, aftermath, star_idx, game::current_combat.satellite_capture);
     }
 
-    void __cdecl Unload_Combat_Ship(int16_t combat_ship_idx) {
-        Unload_Combat_Ship(current_state, MOX::combat_data[combat_ship_idx], combat_ship_idx);
-    }
-
-    static void Unload_Combat_Ship(game::s_game_state& state, s_combat_data& unit, int16_t unit_idx) {
+    void Unload_Combat_Ship(game::s_game_state& state, game::s_combat_context& combat, int16_t unit_idx) {
+        auto& unit = combat.combat_data[unit_idx];
         const auto strategic_entry = state.ships.find(unit.ship_id);
         auto* strategic = strategic_entry == state.ships.end() ? nullptr : &strategic_entry->second;
         if (!strategic) return;
@@ -833,7 +817,7 @@ namespace COMBINIT {
         } else {
             while (unit.current_speed < 1) {
                 unit.drive_current_hits++;
-                unit.current_speed = COMBAT1::Calc_Current_Speed(current_state, game::current_combat, unit_idx);
+                unit.current_speed = COMBAT1::Calc_Current_Speed(state, combat, unit_idx);
             }
         }
 
@@ -865,17 +849,14 @@ namespace COMBINIT {
         }
     }
 
-    void __cdecl Apply_Bio_Weapon_Penalty(game::id_player player, int16_t star_idx, int16_t colony_pop_lost) {
-        Apply_Bio_Weapon_Penalty(current_state, player, star_idx, colony_pop_lost);
-    }
-
-    static void Apply_Bio_Weapon_Penalty(game::s_game_state& state, game::id_player player, int16_t star_idx, int16_t colony_pop_lost) {
+    void Apply_Bio_Weapon_Penalty(game::s_game& owner, game::id_player player, int16_t star_idx, int16_t colony_pop_lost) {
+        auto& state = owner.world;
         if (player.id >= MAX_PLAYERS) return;
         for (int16_t i = 0; i < state.player_count; ++i) {
             const auto& other = state.players[i];
             if (other.objectives != PLAYER_OBJECTIVE_HUMAN && other.id != player) {
                 int16_t change = -(int16_t)game_random::Random(state, 10);
-                NETMOX::Russ_Change_Relations(state, change, player, other.id, 6, star_idx, colony_pop_lost);
+                NETMOX::Russ_Change_Relations(owner, change, player, other.id, 6, star_idx, colony_pop_lost);
             }
         }
     }

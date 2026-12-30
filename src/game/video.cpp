@@ -397,7 +397,7 @@ namespace video {
         }
     }
 
-    void __cdecl Toggle_Pages() {
+    void Toggle_Pages(game::s_game& owner) {
         platform::Check_Exit();
 
         platform::g_pending_toggle_pages = true;
@@ -410,7 +410,7 @@ namespace video {
         if (g_window_focus_state != 0 || platform::k_keep_rendering_when_unfocused) {
             palette::Refresh_Palette();
             mouse::Enable_Mouse();
-            debug_overlay::Build_Game_Frame();
+            debug_overlay::Build_Game_Frame(owner);
 
             // Snapshot the completed Off page before any legacy stencil restore
             // mutates it to prepare the next incremental frame.
@@ -460,16 +460,16 @@ namespace video {
         video::screen_refresh_flag = 2;
     }
 
-    void __cdecl Clear_Display_And_Release_Palette() {
+    void Clear_Display_And_Release_Palette(game::s_game& owner) {
         fields::Clear_Fields();
         video::Set_Refresh_Full();
         video::Set_Page_Off();
         graphics::Fill(0, 0, 0x27f, 0x1df, 0);
-        platform::Toggle_Pages_Stub();
+        platform::Toggle_Pages_Stub(owner);
         video::Set_Page_Off();
         graphics::Fill(0, 0, 0x27f, 0x1df, 0);
-        platform::Toggle_Pages_Stub();
-        video::Toggle_Pages_On_Odd_Frame();
+        platform::Toggle_Pages_Stub(owner);
+        video::Toggle_Pages_On_Odd_Frame(owner);
     }
     void __cdecl Stencil_Out_Background() {
         platform::Lock_Offscreen_Surface();
@@ -507,10 +507,10 @@ namespace video {
         platform::Unlock_Offscreen_Surface();
     }
 
-    void __cdecl Toggle_Pages_On_Odd_Frame() {
+    void Toggle_Pages_On_Odd_Frame(game::s_game& owner) {
         if ((platform::g_frame_count & 1u) != 0) {
             Set_Page_Off();
-            platform::Toggle_Pages_Stub();
+            platform::Toggle_Pages_Stub(owner);
         }
     }
 

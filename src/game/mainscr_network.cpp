@@ -730,7 +730,7 @@ namespace MAINSCR {
                 if (!payload || payload_len != sizeof(int32_t)) break;
                 int32_t target_player_id;
                 memcpy(&target_player_id, payload, sizeof(target_player_id));
-                diplomac::Declare_War(sender_key, legacy_world::Decode_Player_Slot(target_player_id));
+                diplomac::Declare_War(world, sender_key, legacy_world::Decode_Player_Slot(target_player_id));
                 break;
             }
         }

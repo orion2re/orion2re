@@ -10,15 +10,6 @@
 #include "fake_plntsum_runtime.h"
 
 namespace {
-    auto& players = game::current_state.players;
-
-    test_stars::Slots<MAX_STARS + 1> stars;
-    test_colonies::Slots<2> colonies;
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        rows.resize(8);
-        return rows;
-    }();
     s_scroll_bar scroll;
     s_plntsum_screen screen;
     s_animation_header icon;
@@ -60,14 +51,13 @@ namespace TEST_PLNTSUM {
     int16_t moved_to_star;
     int16_t draw_x;
     int16_t draw_y;
-    void (*on_confirmation)() = nullptr;
+    void (*on_confirmation)(game::s_game_state&) = nullptr;
 
-    void Reset_() {
-        players = ::player_roster::Make_Roster();
-        test_planets::Reset(0);
-        stars.Reset();
-        colonies.Reset();
-        ships.assign(8, s_ship_data{});
+    void Reset_(game::s_game_state& world) {
+        world.players = ::player_roster::Make_Roster();
+        game::Reset_Planets(world);
+        game::Reset_Colonies(world);
+        test_ships::Rows(world).assign(8, s_ship_data{});
         memset(&scroll, 0, sizeof(scroll));
         memset(&screen, 0, sizeof(screen));
         memset(ship_summary, 0xFF, sizeof(ship_summary));
@@ -88,7 +78,7 @@ namespace TEST_PLNTSUM {
         memset(summary, 0xFF, sizeof(summary));
         memset(MOX::ship_stack_start, 0xFF, sizeof(MOX::ship_stack_start));
         memset(MOX::ship_node, 0xFF, sizeof(MOX::ship_node));
-        for (auto& [id, planet] : game::current_state.planets) {
+        for (auto& [id, planet] : world.planets) {
             planet.colony_id = game::NO_COLONY;
             planet.planet_type = PLANET_TYPE_ASTEROID;
         }
@@ -96,11 +86,11 @@ namespace TEST_PLNTSUM {
             reachable = true;
         }
         MOX::local_player = game::id_player{0};
-        test_planets::Resize_Dense(0);
+        test_planets::Resize_Dense(0, world);
         MOX::ship_stack_count = 0;
-        ship_slots::Resize(game::current_state, 0);
-        game::current_state.next_ship_id = 0;
-        test_stars::Resize(0);
+        ship_slots::Resize(world, 0);
+        world.next_ship_id = 0;
+        test_stars::Resize(0, world);
         MOX::scanned_field = -1;
         PLNTSUM::planet_summary = summary;
         PLNTSUM::ship_summary = ship_summary;
@@ -155,10 +145,6 @@ namespace OFFICER {
     void Move_Officer_To_Pool(game::s_game_state&, game::id_leader leader) { Move_Officer_To_Pool(leader); }
     void Kill_Officer(game::s_game_state&, game::id_leader leader) { Kill_Officer(leader); }
 
-    bool __cdecl One_Leader_With_Galactic_Lore(game::id_player player_key) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        return game::current_state.players[player_idx].has_galactic_lore != 0;
-    }
 } // namespace OFFICER
 
 namespace SHIPMOVE {
@@ -166,9 +152,8 @@ namespace SHIPMOVE {
         return TEST_PLNTSUM::in_range[star.id.id];
     }
 
-    e_fleet_evaluation Evaluate_Fleet_Move(game::s_game_state&, std::span<const game::id_ship> keys, game::s_star_destination destination,
+    e_fleet_evaluation Evaluate_Fleet_Move(game::s_game_state& state, std::span<const game::id_ship> keys, game::s_star_destination destination,
         s_ship_move_info* move_info, std::optional<game::id_star>) {
-        auto& state = game::current_state;
         if (!move_info) return e_fleet_evaluation::invalid_input;
         *move_info = {};
         if (keys.size() != 1 || !state.ships.contains(keys.front()) || game::Destination_Row(state, destination) < 0) {
@@ -179,8 +164,7 @@ namespace SHIPMOVE {
         return e_fleet_evaluation::can_move;
     }
 
-    bool Order_Fleet_Move(game::s_game_state&, std::span<const game::id_ship> keys, game::s_star_destination destination, const s_ship_move_info* info) {
-        auto& state = game::current_state;
+    bool Order_Fleet_Move(game::s_game_state& state, std::span<const game::id_ship> keys, game::s_star_destination destination, const s_ship_move_info* info) {
         auto* ship = keys.size() == 1 ? [&] { const auto entry = state.ships.find(keys.front()); return entry == state.ships.end() ? nullptr : &entry->second; }() : nullptr;
         const auto star = game::Destination_Row(state, destination);
         if (!ship || star < 0 || !info) return false;
@@ -193,11 +177,11 @@ namespace SHIPMOVE {
 } // namespace SHIPMOVE
 
 namespace HACCESS {
-    game::owner_slot __cdecl Ship_Owner(int16_t ship_idx) {
-        return test_ships::Rows(game::current_state)[ship_idx].owner;
+    game::owner_slot Ship_Owner(const game::s_game_state& world, int16_t ship_idx) {
+        return ship_slots::At(world, ship_idx).owner;
     }
 
-    bool Player_Can_Order_Ship(game::id_player player, const s_ship_data* ship) {
+    bool Player_Can_Order_Ship(const game::s_game_state&, game::id_player player, const s_ship_data* ship) {
         return TEST_PLNTSUM::can_select_ship && factions::Player(ship->owner) == player && ship->status < 3;
     }
 
@@ -205,8 +189,8 @@ namespace HACCESS {
         return MOX::ship_node[node_idx].ship_idx;
     }
 
-    game::id_star Nearest_Friendly_Star(game::id_ship, game::id_player) {
-        return game::Star_Key_At_Row(game::current_state, 0);
+    game::id_star Nearest_Friendly_Star(game::s_game_state& world, game::id_ship, game::id_player) {
+        return game::Star_Key_At_Row(world, 0);
     }
 
     char* Get_Planet_Name_No_Prime(const game::s_game_state&, game::id_planet) {
@@ -298,20 +282,20 @@ namespace mouse {
 } // namespace mouse
 
 namespace MOVEBOX {
-    void __cdecl Get_Galaxy_Map_Star_XY(int16_t, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t* x, int16_t* y) {
+    void Get_Galaxy_Map_Star_XY(const game::s_game_state&, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t* x, int16_t* y) {
         *x = 450;
         *y = 20;
     }
 } // namespace MOVEBOX
 
 namespace GENDRAW {
-    int16_t __cdecl Do_Confirmation_Box(const char*) {
+    int16_t Do_Confirmation_Box(game::s_game& owner, const char*) {
         ++TEST_PLNTSUM::confirmation_count;
-        if (TEST_PLNTSUM::on_confirmation) TEST_PLNTSUM::on_confirmation();
+        if (TEST_PLNTSUM::on_confirmation) TEST_PLNTSUM::on_confirmation(owner.world);
         return TEST_PLNTSUM::confirm_recall;
     }
 
-    void __cdecl Warning_Box(const char*) {
+    void Warning_Box(game::s_game&, const char*) {
         ++TEST_PLNTSUM::warning_count;
     }
 } // namespace GENDRAW

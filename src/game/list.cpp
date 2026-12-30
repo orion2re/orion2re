@@ -35,7 +35,7 @@ namespace LIST {
         state->selected_item = items_start;
     }
 
-    void __cdecl Display_List_Text(s_list_state* state, s_list_item* item) {
+    void Display_List_Text(const game::s_game_state& world, s_list_state* state, s_list_item* item) {
         if (item == nullptr || item == (s_list_item*)-7) {
             return;
         }
@@ -60,28 +60,28 @@ namespace LIST {
 
                     if (RACERPRT::race_report_jim_hack == 1) {
                         uint8_t app_id = item->tech_app_ids[i];
-                        if (game::current_state.players.at(MOX::local_player.id).tech_applications[app_id] != TECH_RESEARCH_STATUS_RESEARCHED) {
+                        if (world.players.at(MOX::local_player.id).tech_applications[app_id] != TECH_RESEARCH_STATUS_RESEARCHED) {
                             fonts::Set_Font_Style(state->item_font, state->disabled_color);
                         }
                     }
 
                     if (state->draw_app_cb != nullptr) {
                         draw_app_fn draw_fn = (draw_app_fn)state->draw_app_cb;
-                        draw_fn(item->app_base_x, item->app_y_offsets[i] + item->y, item->tech_app_ids[i]);
+                        draw_fn(world, item->app_base_x, item->app_y_offsets[i] + item->y, item->tech_app_ids[i]);
                     }
                 }
             }
         }
     }
 
-    void __cdecl Display_List_Page(s_list_state* state) {
+    void Display_List_Page(const game::s_game_state& world, s_list_state* state) {
         Set_List_Page_Pointer(state);
 
         s_list_item* item = state->selected_item;
         s_list_item* end = &state->items[state->num_items];
 
         while (item != end) {
-            Display_List_Text(state, item);
+            Display_List_Text(world, state, item);
 
             ++item;
 
@@ -245,7 +245,7 @@ namespace LIST {
         state->items[0].stop_flag = 1;
     }
 
-    void __cdecl Display_Selected_List_Text(s_list_state* state, s_list_item* item) {
+    void Display_Selected_List_Text(const game::s_game_state& world, s_list_state* state, s_list_item* item) {
         if (item == nullptr || item == (s_list_item*)-7) {
             return;
         }
@@ -259,7 +259,7 @@ namespace LIST {
             draw_app_fn draw_cb = (draw_app_fn)state->draw_app_cb;
 
             int16_t current_app_y = item->app_y_offsets[item->current_app_index] + item->y;
-            draw_cb(item->app_base_x, current_app_y, item->tech_app_ids[item->current_app_index]);
+            draw_cb(world, item->app_base_x, current_app_y, item->tech_app_ids[item->current_app_index]);
 
             if (state->marker_color != 0) {
                 int16_t marker_x = item->x + 2;
@@ -323,7 +323,7 @@ namespace LIST {
         return selected_item;
     }
 
-    void __cdecl Display_Selected_List_Text_For_Tech_List(s_list_state* list_state, s_list_item* item) {
+    void Display_Selected_List_Text_For_Tech_List(const game::s_game_state& world, s_list_state* list_state, s_list_item* item) {
         if (item != nullptr && item != (s_list_item*)-7) {
             fonts::Set_Font_Style(list_state->group_font, list_state->active_color);
             BILL::Squeeze_Print(item->x, item->y, item->group_name, list_state->item_width);
@@ -334,7 +334,7 @@ namespace LIST {
                 draw_app_fn draw_cb = (draw_app_fn)list_state->draw_app_cb;
 
                 uint8_t app_idx = item->current_app_index;
-                draw_cb(item->app_base_x,
+                draw_cb(world, item->app_base_x,
                     item->app_y_offsets[app_idx] + item->y,
                     item->tech_app_ids[app_idx]);
             }

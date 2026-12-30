@@ -99,7 +99,8 @@ DOCTEST_TEST_CASE("tractor attachment recalculates the target before continuing 
     MOX::combat_data[0].y = 6;
     MOX::combat_data[1].x = 7;
     MOX::combat_data[1].y = 8;
-    CMBTSPEC::Tractor_Beam(0, 1);
+    const game::s_game_state world;
+    CMBTSPEC::Tractor_Beam(world, 0, 1);
     DOCTEST_CHECK((MOX::combat_data[0].special_cooldown == 1));
     DOCTEST_CHECK(TEST_CMBTSPEC::recalculate_calls == 1);
     DOCTEST_CHECK(TEST_CMBTSPEC::recalculated_ship == 1);
@@ -128,7 +129,8 @@ DOCTEST_TEST_CASE("ship destruction refreshes grids after the explosion animatio
     TEST_CMBTSPEC::Reset_();
     TEST_CMBTSPEC::Set_Frames_(2);
     MOX::combat_data[1].officer_id = game::NO_LEADER;
-    CMBTSPEC::Destroy_Ship_FX(1, 100, 120, 1);
+    game::s_game owner;
+    CMBTSPEC::Destroy_Ship_FX(owner, 1, 100, 120, 1);
     DOCTEST_CHECK((MOX::combat_data[1].unit_status == 5));
     DOCTEST_CHECK(TEST_CMBTSPEC::full_draw_calls == 1);
     DOCTEST_CHECK(TEST_CMBTSPEC::grid_calls == 1);
@@ -139,7 +141,8 @@ DOCTEST_TEST_CASE("ship destruction refreshes grids after the explosion animatio
 
 DOCTEST_TEST_CASE("drive explosions use the supplied damage for their spherical effect") {
     TEST_CMBTSPEC::Reset_();
-    CMBTSPEC::Destroy_Ship_FX(0, 0, 0, 3);
+    game::s_game owner;
+    CMBTSPEC::Destroy_Ship_FX(owner, 0, 0, 0, 3);
     DOCTEST_CHECK(TEST_CMBTSPEC::explosion_queries == 1);
     DOCTEST_CHECK(TEST_CMBTSPEC::explosion_ship == 0);
     DOCTEST_CHECK(TEST_CMBTSPEC::Apply_Ship_Damage_Call_Count_() == 1);
@@ -153,7 +156,8 @@ DOCTEST_TEST_CASE("defending monster explosions remap each flipped animation fra
     MOX::combat_data[1].previous_owner = factions::From_Legacy(10);
     MOX::combat_data[1].owner = MOX::defending_faction;
     MOX::combat_data[1].facing_dir = 5;
-    CMBTSPEC::Destroy_Ship_FX(1, 100, 120, 1);
+    game::s_game owner;
+    CMBTSPEC::Destroy_Ship_FX(owner, 1, 100, 120, 1);
     DOCTEST_CHECK(TEST_CMBTSPEC::flip_count == 16);
     DOCTEST_CHECK(TEST_CMBTSPEC::replace_calls == 16);
     DOCTEST_CHECK(TEST_CMBTSPEC::replaced_start == 32);
@@ -234,7 +238,8 @@ DOCTEST_TEST_CASE("Stellar Converter optionally uses Displacement Device beam mi
         TECHDATA::weapons[WEAPON_STELLAR_CONVERTER].type = WEAPON_TYPE_SPECIAL;
         TECHDATA::weapons[WEAPON_STELLAR_CONVERTER].max_damage = 100;
 
-        CMBTSPEC::Stellar_Converter(0, 1, 2);
+        game::s_game owner;
+        CMBTSPEC::Stellar_Converter(owner, 0, 1, 2);
 
         DOCTEST_CHECK(TEST_CMBTSPEC::Applied_Ship_Damage_() == (value.hits ? 800 : 0));
         DOCTEST_CHECK(TEST_CMBTSPEC::Apply_Ship_Damage_Call_Count_() == (value.hits ? 4 : 0));
@@ -252,7 +257,8 @@ DOCTEST_TEST_CASE("Spatial Compressor damage scales with every ship size class")
         CMBTSPEC::compressor_per_size_class_damage = 1;
         MOX::combat_data[1].size_class = (int8_t)size_class;
 
-        CMBTSPEC::Do_Spherical_SFX(0, 0, 0, 2, 1);
+        game::s_game owner;
+        CMBTSPEC::Do_Spherical_SFX(owner, 0, 0, 0, 2, 1);
 
         DOCTEST_CHECK(
             MOX::combat_data[1].structure_damage ==
@@ -270,7 +276,8 @@ DOCTEST_TEST_CASE("disabled Spatial Compressor scaling keeps classic damage") {
     CMBTSPEC::compressor_per_size_class_damage = 0;
     MOX::combat_data[1].size_class = SHIP_SIZE_DOOM_STAR;
 
-    CMBTSPEC::Do_Spherical_SFX(0, 0, 0, 2, 1);
+    game::s_game owner;
+    CMBTSPEC::Do_Spherical_SFX(owner, 0, 0, 0, 2, 1);
 
     DOCTEST_CHECK(MOX::combat_data[1].structure_damage == 10);
     DOCTEST_CHECK(TEST_CMBTSPEC::Random_Call_Count_() == 13);
@@ -296,7 +303,8 @@ DOCTEST_TEST_CASE("Anti-Missile Rockets use the executable hit threshold") {
         MOX::missile[0].type = WEAPON_MERCULITE_MISSILE;
         MOX::missile[0].quantity = 1;
 
-        CMBTSPEC::Anti_Missile_Rockets(0, 0, 0, 0, 0, 0);
+        game::s_game_state world;
+        CMBTSPEC::Anti_Missile_Rockets(world, 0, 0, 0, 0, 0, 0);
 
         DOCTEST_CHECK((MOX::missile[0].quantity == test_case.expected_quantity));
         DOCTEST_CHECK(MOX::combat_data[0].weapons[0].shots_left == 0);
@@ -326,7 +334,8 @@ DOCTEST_TEST_CASE("Proton Torpedo launch distance follows speed-base mode") {
         MOX::missile[0].type = WEAPON_PROTON_TORPEDO;
         MOX::missile[0].travel_dist = 37;
 
-        CMBTSPEC::Missile_Launch_FX(0, 0, 0, 0);
+        game::s_game owner;
+        CMBTSPEC::Missile_Launch_FX(owner, 0, 0, 0, 0);
 
         DOCTEST_CHECK((MOX::missile[0].travel_dist ==
             test_case.expected_travel_distance));
@@ -341,7 +350,8 @@ DOCTEST_TEST_CASE("Dragon Breath keeps its independent instant launch distance")
     MOX::missile[0].type = WEAPON_DRAGON_BREATH;
     MOX::missile[0].travel_dist = 37;
 
-    CMBTSPEC::Missile_Launch_FX(0, 0, 0, 0);
+    game::s_game owner;
+    CMBTSPEC::Missile_Launch_FX(owner, 0, 0, 0, 0);
 
     DOCTEST_CHECK((MOX::missile[0].travel_dist == 10000));
     DOCTEST_CHECK(TEST_CMBTSPEC::Missile_Move_Call_Count_() == 1);
@@ -367,7 +377,8 @@ DOCTEST_TEST_CASE("Spatial Compressor overkill reports the full rolled damage") 
         MOX::apply_damage_to_planet = 1;
         MOX::super_fast_flag = 0;
 
-        CMBTSPEC::Do_Spherical_SFX(0, 0, 0, 2, 1);
+        game::s_game owner;
+        CMBTSPEC::Do_Spherical_SFX(owner, 0, 0, 0, 2, 1);
 
         DOCTEST_CHECK(MOX::combat_data[1].structure_damage == 3);
         DOCTEST_CHECK(
@@ -398,7 +409,8 @@ DOCTEST_TEST_CASE("cloak animation accepts the positive uint7 step domain") {
         MOX::speedx2_flag = test_case.speedx2;
         MOX::net_flag = test_case.network;
 
-        CMBTSPEC::Draw_Cloak(0, 1);
+        const game::s_game_state world;
+        CMBTSPEC::Draw_Cloak(world, 0, 1);
 
         DOCTEST_CHECK(
             TEST_CMBTSPEC::Cloak_Frame_Count_() == test_case.expected_frames);
@@ -414,7 +426,8 @@ DOCTEST_TEST_CASE("Spatial Compressor damage saturates at remaining structure") 
     TECHDATA::weapons[WEAPON_SPATIAL_COMPRESSOR].min_damage = INT16_MAX;
     TECHDATA::weapons[WEAPON_SPATIAL_COMPRESSOR].max_damage = INT16_MAX;
 
-    CMBTSPEC::Do_Spherical_SFX(0, 0, 0, 2, 1);
+    game::s_game owner;
+    CMBTSPEC::Do_Spherical_SFX(owner, 0, 0, 0, 2, 1);
 
     DOCTEST_CHECK(MOX::combat_data[1].structure_damage == INT16_MAX);
     DOCTEST_CHECK(TEST_CMBTSPEC::Random_Call_Count_() == 13);
@@ -443,7 +456,8 @@ DOCTEST_TEST_CASE("Gyro Destabilizer spin does not depend on the animation speed
         MOX::net_flag = test_case.net;
         MOX::combat_data[1].facing_dir = 3;
 
-        CMBTSPEC::Gyro_Destablizer(0, 1, 0);
+        game::s_game owner;
+        CMBTSPEC::Gyro_Destablizer(owner, 0, 1, 0);
 
         // Nineteen rolls of 13 spin 247 facings after the beam effect's eight.
         DOCTEST_CHECK(MOX::combat_data[1].facing_dir == (3 + 8 + 247) % 16);
@@ -473,7 +487,8 @@ DOCTEST_TEST_CASE("missile launch flight steps do not depend on the animation sp
         MOX::net_flag = test_case.net;
         MOX::missile[0].type = WEAPON_MERCULITE_MISSILE;
 
-        CMBTSPEC::Missile_Launch_FX(0, 0, 0, 0);
+        game::s_game owner;
+        CMBTSPEC::Missile_Launch_FX(owner, 0, 0, 0, 0);
 
         DOCTEST_CHECK(TEST_CMBTSPEC::Missile_Move_Call_Count_() == 3);
         DOCTEST_CHECK(TEST_CMBTSPEC::Missile_Move_Distance_() == 12);
@@ -486,7 +501,8 @@ DOCTEST_TEST_CASE("ship explosion sound choice leaves the rules generator alone"
     TEST_CMBTSPEC::Set_Frames_(2);
     MOX::combat_data[1].officer_id = game::NO_LEADER;
 
-    CMBTSPEC::Destroy_Ship_FX(1, 100, 120, 1);
+    game::s_game owner;
+    CMBTSPEC::Destroy_Ship_FX(owner, 1, 100, 120, 1);
 
     DOCTEST_CHECK(TEST_CMBTSPEC::Random_Call_Count_() == 0);
     DOCTEST_CHECK(TEST_CMBTSPEC::Cosmetic_Random_Call_Count_() == 1);
@@ -501,7 +517,8 @@ DOCTEST_TEST_CASE("drawing a spherical blast draws no rules random numbers") {
         MOX::apply_damage_to_planet = 1;
         MOX::super_fast_flag = super_fast;
 
-        CMBTSPEC::Do_Spherical_SFX(0, 0, 0, 3, 42);
+        game::s_game owner;
+        CMBTSPEC::Do_Spherical_SFX(owner, 0, 0, 0, 3, 42);
 
         rules_draws[super_fast] = TEST_CMBTSPEC::Random_Call_Count_();
         cosmetic_draws[super_fast] = TEST_CMBTSPEC::Cosmetic_Random_Call_Count_();

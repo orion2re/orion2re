@@ -30,11 +30,11 @@ namespace AIPOWER {
     void __cdecl Ship_Strength_Vs_Planetary_Shield(game::s_game_state* world, int16_t strategic_combat, game::id_ship ship_idx, uint16_t* shield_strengths);
 
     /** Returns the maximum hit total for the ship under the current combat mode. */
-    int16_t __cdecl Max_Ship_Hits(game::s_game_state* world, int16_t strategic_combat, game::id_ship ship_idx);
-    int16_t Max_Ship_Hits_For_Record(game::s_game_state& world, int16_t strategic_combat, const s_ship_data& ship);
+    int16_t __cdecl Max_Ship_Hits(const game::s_game_state* world, int16_t strategic_combat, game::id_ship ship_idx);
+    int16_t Max_Ship_Hits_For_Record(const game::s_game_state& world, int16_t strategic_combat, const s_ship_data& ship);
 
     /** Returns the ship's remaining hit total after structural and armor damage. */
-    int16_t __cdecl Current_Ship_Hits(game::s_game_state* world, int16_t strategic_combat, game::id_ship ship_idx);
+    int16_t __cdecl Current_Ship_Hits(const game::s_game_state* world, int16_t strategic_combat, game::id_ship ship_idx);
 
     /** Returns the generic ship attack bonus used for strategic strength estimates. */
     int16_t Base_Generic_Ocv(game::s_game_state* world, game::id_player player_idx);

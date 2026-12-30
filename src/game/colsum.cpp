@@ -197,7 +197,7 @@ namespace COLSUM {
             input_val = fields::Get_Input(owner);
             scan_val = fields::Scan_Input();
 
-            if (!COLSUM::Evaluate_Input(world, &input_val, &scan_val)) {
+            if (!COLSUM::Evaluate_Input(owner, &input_val, &scan_val)) {
                 FAKEBUTS::Clear_Fake_Buttons();
                 COLONY::Clear_Galaxy_Map_Fields();
                 fields::Clear_Fields();
@@ -347,7 +347,7 @@ namespace COLSUM {
                 list_col_prod_fields[i] = fields::Add_Hidden_Field(512, y1, 597, y_row_end, ESTRINGS::E_Strings(12), 0);
 
                 game::id_colony col_idx = list_col[i];
-                if (COLONY::Colony_Can_Buy_Product_0(col_idx) == 0 && world.colonies.at(col_idx).bought_outright == 0) {
+                if (COLONY::Colony_Can_Buy_Product_0(world, col_idx) == 0 && world.colonies.at(col_idx).bought_outright == 0) {
                     short bx1 = 599;
                     short by1 = buy_btn_y_coords[i];
                     short w = animate::Get_Width(anims[i + 11]);
@@ -358,13 +358,13 @@ namespace COLSUM {
                 }
             }
             y_row_end += 31;
-            Add_Fields_Pop_For(i);
+            Add_Fields_Pop_For(world, i);
         }
 
         x_fields[0] = fields::Add_Hidden_Field(0, 0, 639, 479, s__005510f0, 0);
     }
 
-    void __cdecl Add_Fields_Pop_For(int16_t row_idx) {
+    void Add_Fields_Pop_For(const game::s_game_state& world, int16_t row_idx) {
         game::id_colony col_id = list_col[row_idx];
         for (int16_t i = 0; i < 3; ++i) {
             int32_t idx = row_idx * 3 + i;
@@ -383,7 +383,7 @@ namespace COLSUM {
                     val1 = 512;
                 }
 
-                COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(
+                COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(world,
                     col_id,
                     i,
                     1,
@@ -530,7 +530,7 @@ namespace COLSUM {
         fonts::Set_Outline_Color(0x50, 0x50);
 
         if (colony_idx == COLONY::g_colony_n) {
-            Draw_Info_Pop_For(list_idx);
+            Draw_Info_Pop_For(world, list_idx);
         }
 
         int16_t event_id = EVENTS::Colony_Has_Event(world, colony_idx);
@@ -569,7 +569,7 @@ namespace COLSUM {
 
         if (COLONY::full_draw != 0) {
             fonts::Set_Font_Style_Shadow_Down(0, &COLONY::font_color_array);
-            Draw_Info_Pop_For(list_idx);
+            Draw_Info_Pop_For(world, list_idx);
 
             int16_t turn_count = COLONY::Calculate_Current_Production_Turn_Count(world, colony_idx);
             COLONY::Set_Colony_Font_To(1);
@@ -677,7 +677,7 @@ namespace COLSUM {
         wee_event_strings[35] = ESTRINGS::E_Strings(0x186);
     }
 
-    void __cdecl Draw_Info_Pop_For(int16_t row_idx) {
+    void Draw_Info_Pop_For(const game::s_game_state& world, int16_t row_idx) {
         const game::id_colony list_col_value = COLSUM::list_col[row_idx];
         const int32_t colony_pop_base = static_cast<int32_t>(row_idx) * 3;
         const int16_t row_coord = static_cast<int16_t>(static_cast<int32_t>(row_idx) * 0x1f + 0x26);
@@ -709,7 +709,7 @@ namespace COLSUM {
 
             const int32_t pop_ref_index = colony_pop_base + pop_slot;
 
-            COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(
+            COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(world,
                 list_col_value,
                 pop_slot,
                 0,
@@ -769,7 +769,8 @@ namespace COLSUM {
         video::Clip_Off();
     }
 
-    bool Evaluate_Input(game::s_game_state& world, int16_t* field_ptr, int16_t* scan_val) {
+    bool Evaluate_Input(game::s_game& owner, int16_t* field_ptr, int16_t* scan_val) {
+        auto& world = owner.world;
         int16_t field = *field_ptr;
 
         if (field == fields::INPUT_HOME || field == fields::INPUT_END) {
@@ -869,13 +870,14 @@ namespace COLSUM {
             return true;
         }
 
-        bool result = Evaluate_Col_List_Input(world, field_ptr, scan_val);
+        bool result = Evaluate_Col_List_Input(owner, field_ptr, scan_val);
         Check_Galaxy_Map_Fields(world, field_ptr, scan_val);
 
         return result;
     }
 
-    void Evaluate_Colony_Pop_Input(game::s_game_state& world, int16_t* input_field_1, int16_t* input_field_2, int16_t colony_idx_in_list) {
+    void Evaluate_Colony_Pop_Input(game::s_game& owner, int16_t* input_field_1, int16_t* input_field_2, int16_t colony_idx_in_list) {
+        auto& world = owner.world;
         if (colony_idx_in_list == 0) {
             COLONY::scanned_pop = -1;
         }
@@ -886,13 +888,13 @@ namespace COLSUM {
 
             if (*input_field_1 == job_field_id) {
                 if (COLMOVE::cluster_colony_n == game::NO_COLONY) {
-                    int16_t selected_pop = Get_Selected_Pop(colony_idx_in_list, job_idx);
+                    int16_t selected_pop = Get_Selected_Pop(world, colony_idx_in_list, job_idx);
                     if (selected_pop != -1) {
                         COLMOVE::Get_Cluster(world, list_col[colony_idx_in_list], selected_pop);
                     }
                     COLONY::full_draw = 1;
                 } else {
-                    COLMOVE::Send_Cluster(world, list_col[colony_idx_in_list], job_idx);
+                    COLMOVE::Send_Cluster(owner, list_col[colony_idx_in_list], job_idx);
                     Draw_Colony_Summary(world);
                 }
             }
@@ -915,7 +917,8 @@ namespace COLSUM {
         }
     }
 
-    bool Evaluate_Col_List_Input(game::s_game_state& world, int16_t* p_input_field, int16_t* p_input_field_2) {
+    bool Evaluate_Col_List_Input(game::s_game& owner, int16_t* p_input_field, int16_t* p_input_field_2) {
+        auto& world = owner.world;
         if (COLSUM::draw_planet_sum == 1) {
             if (*p_input_field == 0) {
                 return true;
@@ -931,7 +934,7 @@ namespace COLSUM {
 
             if (COLSUM::list_fields[i] == current_input) {
                 if (COLMOVE::cluster_colony_n != game::NO_COLONY) {
-                    COLMOVE::Send_Cluster(world, COLSUM::list_col[i], -1);
+                    COLMOVE::Send_Cluster(owner, COLSUM::list_col[i], -1);
                     COLSUM::Draw_Colony_Summary(world);
                 } else {
                     game::id_colony colony_idx = COLSUM::list_col[i];
@@ -972,11 +975,11 @@ namespace COLSUM {
                 preview_planet = planet_idx;
                 COLSUM::draw_planet_sum = 1;
             } else if (list_buy_fields[i] == current_input) {
-                COLONY::Tested_Colony_Buys_Outright(world, COLSUM::list_col[i]);
+                COLONY::Tested_Colony_Buys_Outright(owner, COLSUM::list_col[i]);
                 COLSUM::Draw_Colony_Summary(world);
             }
 
-            COLSUM::Evaluate_Colony_Pop_Input(world, p_input_field, p_input_field_2, i);
+            COLSUM::Evaluate_Colony_Pop_Input(owner, p_input_field, p_input_field_2, i);
         }
 
         return true;
@@ -1005,7 +1008,7 @@ namespace COLSUM {
 
         int32_t list_idx = (int32_t)colony_list_row * 3 + (int32_t)job_type;
 
-        int16_t result = COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(
+        int16_t result = COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(world,
             colony_idx,
             job_type,
             4,
@@ -1024,7 +1027,7 @@ namespace COLSUM {
         return result;
     }
 
-    int16_t __cdecl Get_Selected_Pop(int16_t row_idx, int16_t job_idx) {
+    int16_t Get_Selected_Pop(const game::s_game_state& world, int16_t row_idx, int16_t job_idx) {
         int32_t ebx_val;
         if (job_idx == -1) {
             ebx_val = 101;
@@ -1045,7 +1048,7 @@ namespace COLSUM {
 
         int32_t index = (int32_t)row_idx * 3 + (int32_t)job_idx;
 
-        return COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(
+        return COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(world,
             list_col[row_idx],
             job_idx,
             3,

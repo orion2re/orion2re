@@ -130,9 +130,9 @@ namespace council {
             council::Control_Main_Council_Screen();
             council::Next_Council_State();
             if (council::council_state == 2) {
-                council::Council_Votes(world);
+                council::Council_Votes(owner);
                 council::Council_Finished_Voting(world);
-                council::Council_Accept_Ruling(world);
+                council::Council_Accept_Ruling(owner);
             }
         }
 
@@ -213,7 +213,8 @@ namespace council {
         RUSS::Mox_Update();
     }
 
-    void Council_Player_Vote(game::s_game_state& world) {
+    void Council_Player_Vote(game::s_game& owner) {
+        auto& world = owner.world;
         char list_items[4][25];
         char title_msg[48];
         int16_t vote_choice = 0;
@@ -259,7 +260,7 @@ namespace council {
         council::council_message[0] = '\0';
         list_metadata = 0;
 
-        int16_t selection = fields::Get_List_Field(
+        int16_t selection = fields::Get_List_Field(owner,
             214, 388, 180, title_msg, (char*)list_items, 25, &list_metadata, active_mask, 17, nullptr, 0, nullptr, 0, 0);
 
         if (selection == 0) {
@@ -397,7 +398,8 @@ namespace council {
         return total;
     }
 
-    void Council_Votes(game::s_game_state& state) {
+    void Council_Votes(game::s_game& owner) {
+        auto& state = owner.world;
         const auto local = MOX::local_player;
         const std::span<const game::id_player, 2> nominees{council_nominee_};
         const std::span<const game::id_player> members{council_members, council_total_members};
@@ -418,7 +420,7 @@ namespace council {
                 Council_Vote_Result(state, council_vote_cast >= 1 ? i + 1 : 0, council_voter);
             }
         }
-        Council_Player_Vote(state);
+        Council_Player_Vote(owner);
     }
 
     void Reload_Main_Council_Screen(const game::s_game_state& state) {
@@ -581,7 +583,8 @@ namespace council {
         diplomac::Declare_War(state, opposition, local);
     }
 
-    void Council_Accept_Ruling(game::s_game_state& world) {
+    void Council_Accept_Ruling(game::s_game& owner) {
+        auto& world = owner.world;
         char choice_labels[3][25];
         char prompt_text[40];
         int8_t list_metadata[2];
@@ -609,7 +612,7 @@ namespace council {
             active_mask[2] = 1;
             active_mask[3] = 1;
 
-            int16_t selection = fields::Get_List_Field(
+            int16_t selection = fields::Get_List_Field(owner,
                 0xD6, 0x184, 0xB4, prompt_text, choice_labels[0], 0x19, list_metadata, active_mask, 0x11, nullptr, 0, nullptr, 0, 0);
 
             if (selection == 0) {
@@ -618,7 +621,7 @@ namespace council {
 
                 if (MOX::local_player == winner) {
                     Council_Player_Voted_Winner(world);
-                    ERIC::Play_Diplomatic_Win_Flic();
+                    ERIC::Play_Diplomatic_Win_Flic(owner);
                 }
 
                 Record_Accepted_Winner(world, winner);

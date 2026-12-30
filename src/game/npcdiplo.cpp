@@ -2,10 +2,6 @@
 
 namespace npcdiplo {
 
-    void __cdecl Clear_Last_Proposal_Turn(game::id_player player_id_1, game::id_player player_id_2) {
-        Clear_Last_Proposal_Turn(game::current_state, player_id_1, player_id_2);
-    }
-
     void Clear_Last_Proposal_Turn(game::s_game_state& state, game::id_player player_id_1, game::id_player player_id_2) {
         auto& first = state.players.at(player_id_1.id);
         auto& second = state.players.at(player_id_2.id);
@@ -755,10 +751,10 @@ namespace npcdiplo {
      * @param other_player_idx The index of the other involved player.
      * @param accepted Whether the proposal was accepted (1) or rejected (0).
      */
-    void __cdecl NPC_Proposal_Rejection_Accept(game::id_player player_id, game::id_player other, int8_t accepted) {
+    void NPC_Proposal_Rejection_Accept(game::s_game_state& state, game::id_player player_id, game::id_player other, int8_t accepted) {
         const auto player_idx = player_id.id;
         const auto other_player_idx = other.id;
-        s_player* player = &game::current_state.players[player_idx];
+        s_player* player = &state.players[player_idx];
         int16_t rejection_val = player->diplomacy_proposal_rejection[other_player_idx];
 
         if (accepted == 1) {
@@ -805,11 +801,7 @@ namespace npcdiplo {
         }
 
         player->diplomacy_proposal_rejection[other_player_idx] = rejection_val;
-        game::current_state.players[other_player_idx].diplomacy_proposal_rejection[player_idx] = rejection_val;
-    }
-
-    bool __cdecl NPC_Good_Proposal_Check(game::id_player npc_id, game::id_player player) {
-        return NPC_Good_Proposal_Check(game::current_state, npc_id, player);
+        state.players[other_player_idx].diplomacy_proposal_rejection[player_idx] = rejection_val;
     }
 
     bool NPC_Good_Proposal_Check(game::s_game_state& state, game::id_player npc_id, game::id_player player) {
@@ -863,26 +855,26 @@ namespace npcdiplo {
         return ((const s_npcdiplo_tech*)a)->value - ((const s_npcdiplo_tech*)b)->value;
     }
 
-    int16_t __cdecl Get_Tech_Exchange_Reaction(game::id_player player, game::id_player target, int16_t reaction_bonus_flag) {
+    int16_t Get_Tech_Exchange_Reaction(game::s_game_state& state, game::id_player player, game::id_player target, int16_t reaction_bonus_flag) {
         const auto player_idx = player.id;
         const auto target_idx = target.id;
-        int32_t rand_val = game_random::Random(150);
+        int32_t rand_val = game_random::Random(state, 150);
 
-        int32_t reaction = game::current_state.players[player_idx].diplomacy_proposal_rejection[target_idx] * 20 + COLCALC::Best_Leader_Diplomat_Bonus(player) + (GAME_DIFFICULTY_HARD - game::current_state.rules.game_difficulty) * 50 + game::current_state.players[player_idx].broken_treaties_modifier[target_idx] + game::current_state.players[player_idx].relations[target_idx];
+        int32_t reaction = state.players[player_idx].diplomacy_proposal_rejection[target_idx] * 20 + COLCALC::Best_Leader_Diplomat_Bonus(state, player) + (GAME_DIFFICULTY_HARD - state.rules.game_difficulty) * 50 + state.players[player_idx].broken_treaties_modifier[target_idx] + state.players[player_idx].relations[target_idx];
 
-        if (game::current_state.players[player_idx].traits[TRAIT_CHARISMATIC] != 0) {
+        if (state.players[player_idx].traits[TRAIT_CHARISMATIC] != 0) {
             reaction += 50;
         }
 
-        if (game::current_state.players[player_idx].tech_applications[TECH_APP_XENO_PSYCHOLOGY] == TECH_RESEARCH_STATUS_RESEARCHED) {
+        if (state.players[player_idx].tech_applications[TECH_APP_XENO_PSYCHOLOGY] == TECH_RESEARCH_STATUS_RESEARCHED) {
             reaction += 50;
         }
 
         int32_t personality_modifier;
-        if (game::current_state.players[target_idx].personality == PLAYER_PERSONALITY_HONORABLE && game::current_state.players[target_idx].dishonored_flag[player_idx] == 1) {
+        if (state.players[target_idx].personality == PLAYER_PERSONALITY_HONORABLE && state.players[target_idx].dishonored_flag[player_idx] == 1) {
             personality_modifier = diplodef::personality_relation_modifiers[PLAYER_PERSONALITY_DISHONORED];
         } else {
-            personality_modifier = diplodef::personality_relation_modifiers[game::current_state.players[target_idx].personality];
+            personality_modifier = diplodef::personality_relation_modifiers[state.players[target_idx].personality];
         }
 
         reaction += personality_modifier;
@@ -890,7 +882,7 @@ namespace npcdiplo {
         if (reaction_bonus_flag == 1) {
             reaction += 150;
         } else {
-            reaction += rand_val + game::current_state.players[player_idx].tech_exchange_modifier[target_idx] - 1;
+            reaction += rand_val + state.players[player_idx].tech_exchange_modifier[target_idx] - 1;
         }
 
         if (reaction < 0) {
@@ -900,10 +892,10 @@ namespace npcdiplo {
         return (int16_t)(reaction + 100);
     }
 
-    void __cdecl NPC_Message_Rejection_Check(game::id_player player, game::id_player target, int16_t* msg_type) {
+    void NPC_Message_Rejection_Check(game::s_game_state& state, game::id_player player, game::id_player target, int16_t* msg_type) {
         const auto player_idx = player.id;
         const auto target_idx = target.id;
-        int16_t rejection_val = game::current_state.players[player_idx].diplomacy_proposal_rejection[target_idx];
+        int16_t rejection_val = state.players[player_idx].diplomacy_proposal_rejection[target_idx];
         if (rejection_val > -4) {
             return;
         }
@@ -919,33 +911,33 @@ namespace npcdiplo {
 
         *msg_type = 0xaf;
 
-        switch (game::current_state.players[player_idx].personality) {
+        switch (state.players[player_idx].personality) {
             case PLAYER_PERSONALITY_XENOPHOBIC:
-                rejection_val = (int16_t)(game_random::Random(4) - 6);
+                rejection_val = (int16_t)(game_random::Random(state, 4) - 6);
                 break;
             case PLAYER_PERSONALITY_RUTHLESS:
             case PLAYER_PERSONALITY_AGGRESSIVE:
-                rejection_val = (int16_t)(-1 - (int32_t)game_random::Random(3));
+                rejection_val = (int16_t)(-1 - (int32_t)game_random::Random(state, 3));
                 break;
             case PLAYER_PERSONALITY_ERRATIC:
-                rejection_val = (int16_t)(-(int32_t)game_random::Random(4));
+                rejection_val = (int16_t)(-(int32_t)game_random::Random(state, 4));
                 break;
             case PLAYER_PERSONALITY_HONORABLE:
-                if (game::current_state.players[player_idx].dishonored_flag[target_idx] == 1) {
-                    rejection_val = (int16_t)(game_random::Random(4) - 6);
+                if (state.players[player_idx].dishonored_flag[target_idx] == 1) {
+                    rejection_val = (int16_t)(game_random::Random(state, 4) - 6);
                 } else {
-                    rejection_val = (int16_t)(-(int32_t)game_random::Random(3));
+                    rejection_val = (int16_t)(-(int32_t)game_random::Random(state, 3));
                 }
                 break;
             case PLAYER_PERSONALITY_PACIFIST:
-                rejection_val = (int16_t)(-(int32_t)game_random::Random(3));
+                rejection_val = (int16_t)(-(int32_t)game_random::Random(state, 3));
                 break;
             default:
                 break;
         }
 
-        game::current_state.players[player_idx].diplomacy_proposal_rejection[target_idx] = rejection_val;
-        game::current_state.players[target_idx].diplomacy_proposal_rejection[player_idx] = rejection_val;
+        state.players[player_idx].diplomacy_proposal_rejection[target_idx] = rejection_val;
+        state.players[target_idx].diplomacy_proposal_rejection[player_idx] = rejection_val;
     }
 
     static int32_t Get_Tech_Exchange_Expectation(game::s_game_state& state, game::id_player player, game::id_player target) {
@@ -975,14 +967,6 @@ namespace npcdiplo {
         }
 
         return expectation + 100;
-    }
-
-    int32_t __cdecl Get_Tech_Exchange_Expectation(game::id_player player, game::id_player target) {
-        return Get_Tech_Exchange_Expectation(game::current_state, player, target);
-    }
-
-    void __cdecl NPC_Tech_Exchange_Check(game::id_player player, game::id_player target) {
-        NPC_Tech_Exchange_Check(game::current_state, player, target);
     }
 
     void NPC_Tech_Exchange_Check(game::s_game_state& state, game::id_player player, game::id_player target) {
@@ -1031,25 +1015,25 @@ namespace npcdiplo {
         }
     }
 
-    void __cdecl Get_Exchange_Tech_List(game::id_player offerer, game::id_player recipient, int16_t* out_count, uint8_t* out_tech_index, uint8_t* out_human_tech_index) {
+    void Get_Exchange_Tech_List(game::s_game_state& state, game::id_player offerer, game::id_player recipient, int16_t* out_count, uint8_t* out_tech_index, uint8_t* out_human_tech_index) {
         const auto player_a = offerer.id;
         const auto player_b = recipient.id;
-        int16_t reaction_modifier = Get_Tech_Exchange_Reaction(offerer, recipient, 0);
+        int16_t reaction_modifier = Get_Tech_Exchange_Reaction(state, offerer, recipient, 0);
 
         if (reaction_modifier <= 0) {
             *out_count = 0;
             return;
         }
 
-        const auto recipient_scores = newtech::Competition_Tech_Scores(recipient);
+        const auto recipient_scores = newtech::Competition_Tech_Scores(state, recipient);
         s_npcdiplo_tech human_tech[TECH_APP_COUNT];
         s_npcdiplo_tech target_tech[TECH_APP_COUNT];
         int human_count = 0;
 
         for (int i = 0; i < 204; i++) {
-            if (game::current_state.players[player_a].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                if (COLCALC::Player_May_Get_Tech_App(&game::current_state.players[player_b], i)) {
-                    int32_t val = Tech_Trade_Value(recipient, offerer, i, recipient_scores);
+            if (state.players[player_a].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (COLCALC::Player_May_Get_Tech_App(&state.players[player_b], i, state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
+                    int32_t val = Tech_Trade_Value(state, recipient, offerer, i, recipient_scores);
                     if (val != 0) {
                         human_tech[human_count].index = (uint8_t)i;
                         human_tech[human_count].value = val;
@@ -1071,14 +1055,14 @@ namespace npcdiplo {
         }
 
         int target_count = 0;
-        const auto offerer_scores = newtech::Competition_Tech_Scores(offerer);
+        const auto offerer_scores = newtech::Competition_Tech_Scores(state, offerer);
 
         int max_target_val = (reaction_modifier * max_human_tech) / reaction_modifier;
 
         for (int i = 0; i < TECH_APP_COUNT; i++) {
-            if (game::current_state.players[player_b].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                if (COLCALC::Player_May_Get_Tech_App(&game::current_state.players[player_a], i)) {
-                    int32_t val = Tech_Trade_Value(offerer, recipient, i, offerer_scores);
+            if (state.players[player_b].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (COLCALC::Player_May_Get_Tech_App(&state.players[player_a], i, state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
+                    int32_t val = Tech_Trade_Value(state, offerer, recipient, i, offerer_scores);
                     if (val != 0 && val <= max_target_val) {
                         target_tech[target_count].index = (uint8_t)i;
                         target_tech[target_count].value = val;

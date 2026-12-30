@@ -40,14 +40,14 @@ namespace FLEETPOP {
             scroll_anim);
     }
 
-    void __cdecl Draw_Damage_Bars(int16_t x, int16_t y, int16_t width, int16_t y_offset, int16_t x_offset, game::id_ship ship) {
+    void Draw_Damage_Bars(const game::s_game_state& world, int16_t x, int16_t y, int16_t width, int16_t y_offset, int16_t x_offset, game::id_ship ship) {
         int16_t effective_width = width - 4;
         int16_t draw_x = x_offset + x;
         int16_t draw_y = y + y_offset - 5;
 
-        int16_t max_hits = AIPOWER::Max_Ship_Hits(&game::current_state, game::current_state.rules.strategic_combat_flag, ship);
+        int16_t max_hits = AIPOWER::Max_Ship_Hits(&world, world.rules.strategic_combat_flag, ship);
         if (max_hits <= 0) return;
-        int16_t current_hits = AIPOWER::Current_Ship_Hits(&game::current_state, game::current_state.rules.strategic_combat_flag, ship);
+        int16_t current_hits = AIPOWER::Current_Ship_Hits(&world, world.rules.strategic_combat_flag, ship);
 
         int16_t green_width = (static_cast<int>(current_hits) * effective_width) / max_hits;
         if (green_width < 2) {
@@ -125,15 +125,15 @@ namespace FLEETPOP {
         return grid_height + close_btn_height + bottom_height + name_height;
     }
 
-    void __cdecl Add_Fleet_Movement_Box_Fields(int16_t node_ptr, int16_t allow_input_fields) {
+    void Add_Fleet_Movement_Box_Fields(const game::s_game_state& world, int16_t node_ptr, int16_t allow_input_fields) {
         int16_t first_icon_x = -1;
         int16_t first_icon_y = -1;
-        int16_t stack_node = HACCESS::Node_Ptr_From_Ship_Stack(MOX::fleet_box_ship_stack);
+        int16_t stack_node = HACCESS::Node_Ptr_From_Ship_Stack(world, MOX::fleet_box_ship_stack);
 
         if (stack_node == MOX::first_node_ptr_in_stack_) {
             node_ptr = stack_node;
-            int16_t num_icons = N_Fleet_Icons(node_ptr);
-            Fleet_Box_Data(num_icons);
+            int16_t num_icons = N_Fleet_Icons(world, node_ptr);
+            Fleet_Box_Data(world, num_icons);
 
             int16_t box_x = MOX::moveable_box[2].x;
             int16_t box_y = MOX::moveable_box[2].y;
@@ -163,12 +163,12 @@ namespace FLEETPOP {
                     icon_x, icon_y, icon_x + 0x35, icon_y + 0x35, (char*)"", 0x29);
             }
 
-            node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(MOX::fleet_box_ship_stack);
+            node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(world, MOX::fleet_box_ship_stack);
             int16_t ship_idx = MOX::ship_node[node_ptr].ship_idx;
 
             if (MOX::moveable_box_order[0] == 2 && allow_input_fields != 0 &&
-                HACCESS::Ship_Owner(ship_idx) == factions::From_Player(MOX::local_player) &&
-                HACCESS::Player_Can_Order_Ship(MOX::local_player, &ship_slots::At(game::current_state, ship_idx))) {
+                HACCESS::Ship_Owner(world, ship_idx) == factions::From_Player(MOX::local_player) &&
+                HACCESS::Player_Can_Order_Ship(world, MOX::local_player, &ship_slots::At(world, ship_idx))) {
                 int16_t btn_x = box_x + 16;
                 if (MOX::fleet_box.is_small_frame == 1) {
                     btn_x += 1;
@@ -247,33 +247,33 @@ namespace FLEETPOP {
         return animate::Get_Width(MOX::fleet_box.name_seg);
     }
 
-    void __cdecl Reload_Fleet_Box_Data(void) {
-        if (HACCESS::Get_Stack_Start_From_Saved_Ship_Array() == 0) {
+    void Reload_Fleet_Box_Data(const game::s_game_state& world) {
+        if (HACCESS::Get_Stack_Start_From_Saved_Ship_Array(world) == 0) {
             MOVEBOX::Vanish_Fleet_Movement_Box();
             return;
         }
 
-        int16_t node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(MOX::fleet_box_ship_stack);
-        int16_t num_icons = FLEETPOP::N_Fleet_Icons(node_ptr);
-        FLEETPOP::Fleet_Box_Data(num_icons);
+        int16_t node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(world, MOX::fleet_box_ship_stack);
+        int16_t num_icons = FLEETPOP::N_Fleet_Icons(world, node_ptr);
+        FLEETPOP::Fleet_Box_Data(world, num_icons);
     }
 
-    void __cdecl Set_Fleet_Movement_Icon_Selections(int16_t state, uint8_t auto_select_flag) {
+    void Set_Fleet_Movement_Icon_Selections(const game::s_game_state& world, int16_t state, uint8_t auto_select_flag) {
         for (int16_t i = 0; i < MOX::fleet_box.count; ++i) {
             int16_t node_idx = MOX::fleet_movement_icon[i].ship_node_idx;
             s_ship_node& node = MOX::ship_node[node_idx];
-            const auto* ship = game::Find_Legacy_Ship_At_Row(game::current_state, node.ship_idx);
+            const auto* ship = game::Find_Legacy_Ship_At_Row(world, node.ship_idx);
 
             if (ship && ship->owner == factions::From_Player(MOX::local_player)) {
                 if (state == 0) {
                     node.selected = 0;
                 } else if (state == 1) {
                     if (auto_select_flag != 0) {
-                        if (FLEETPOP::Ship_Should_Be_Auto_Selected(*ship)) {
+                        if (FLEETPOP::Ship_Should_Be_Auto_Selected(world, *ship)) {
                             node.selected = 1;
                         }
                     } else {
-                        if (MAINSCR::Ship_Can_Be_Selected(*ship)) {
+                        if (MAINSCR::Ship_Can_Be_Selected(world, *ship)) {
                             node.selected = 1;
                         }
                     }
@@ -284,21 +284,21 @@ namespace FLEETPOP {
         MOX::fleet_movement_icons_on = static_cast<uint8_t>(state);
     }
 
-    bool __cdecl Some_Icon_Selected() {
-        return MOVEBOX::Moveable_Box_Selected(2) && !HACCESS::Selected_Fleet_Ship_Keys().empty();
+    bool Some_Icon_Selected(const game::s_game_state& world) {
+        return MOVEBOX::Moveable_Box_Selected(2) && !HACCESS::Selected_Fleet_Ship_Keys(world).empty();
     }
 
-    void __cdecl Reload_Ship_Selection_Status() {
-        int16_t node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(MOX::fleet_box_ship_stack);
-        const auto stack_owner = HACCESS::Ship_Stack_Owner(node_ptr);
+    void Reload_Ship_Selection_Status(const game::s_game_state& world) {
+        int16_t node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(world, MOX::fleet_box_ship_stack);
+        const auto stack_owner = HACCESS::Ship_Stack_Owner(world, node_ptr);
         const int16_t ship_node_count =
             (int16_t)(sizeof(MOX::ship_node) / sizeof(MOX::ship_node[0]));
 
         if (factions::From_Player(MOX::local_player) == stack_owner) {
             for (int16_t i = 0; i < ship_node_count; ++i) {
-                const auto* ship = game::Find_Legacy_Ship_At_Row(game::current_state, MOX::ship_node[i].ship_idx);
+                const auto* ship = game::Find_Legacy_Ship_At_Row(world, MOX::ship_node[i].ship_idx);
                 MOX::ship_node[i].selected = ship && MOX::fleet_selected_ships.contains(ship->id) &&
-                    MAINSCR::Ship_Can_Be_Selected(*ship);
+                    MAINSCR::Ship_Can_Be_Selected(world, *ship);
             }
         }
     }
@@ -323,9 +323,9 @@ namespace FLEETPOP {
         return first_unselected_index;
     }
 
-    void __cdecl Save_Ship_Selection_Status() {
-        int16_t node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(MOX::fleet_box_ship_stack);
-        const auto owner = HACCESS::Ship_Stack_Owner(node_ptr);
+    void Save_Ship_Selection_Status(const game::s_game_state& world) {
+        int16_t node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(world, MOX::fleet_box_ship_stack);
+        const auto owner = HACCESS::Ship_Stack_Owner(world, node_ptr);
 
         if (factions::From_Player(MOX::local_player) == owner) {
             for (int16_t i = 0; i < MOX::fleet_box.count; ++i) {
@@ -334,7 +334,7 @@ namespace FLEETPOP {
                 if (ship_node_idx != -1) {
                     s_ship_node& node = MOX::ship_node[ship_node_idx];
 
-                    const auto key = game::Ship_Key_At_Slot(game::current_state, node.ship_idx);
+                    const auto key = game::Ship_Key_At_Slot(world, node.ship_idx);
                     if (key == game::NO_SHIP) continue;
                     if (node.selected) MOX::fleet_selected_ships.insert(key);
                     else MOX::fleet_selected_ships.erase(key);
@@ -362,9 +362,9 @@ namespace FLEETPOP {
         return selected_count;
     }
 
-    bool __cdecl Can_Select_Fleet_Box_Ship(int16_t icon_index) {
+    bool Can_Select_Fleet_Box_Ship(const game::s_game_state& world, int16_t icon_index) {
         int16_t ship_node_idx = MOX::fleet_movement_icon[icon_index].ship_node_idx;
-        const auto owner_id = HACCESS::Ship_Stack_Owner(ship_node_idx);
+        const auto owner_id = HACCESS::Ship_Stack_Owner(world, ship_node_idx);
 
         return owner_id == factions::From_Player(MOX::local_player);
     }
@@ -397,13 +397,13 @@ namespace FLEETPOP {
         }
     }
 
-    void __cdecl Reload_Fleet_Box_Palette(game::owner_slot owner) {
-        KEN::Load_Player_Ship_Palette(owner);
+    void Reload_Fleet_Box_Palette(const game::s_game_state& world, game::owner_slot owner) {
+        KEN::Load_Player_Ship_Palette(world, owner);
         MOX::mainscr_palette = 2;
     }
 
-    bool __cdecl Ship_Should_Be_Auto_Selected(const s_ship_data& ship) {
-        if (MAINSCR::Ship_Can_Be_Selected(ship) && MOX::just_moved_stack == 0) {
+    bool Ship_Should_Be_Auto_Selected(const game::s_game_state& world, const s_ship_data& ship) {
+        if (MAINSCR::Ship_Can_Be_Selected(world, ship) && MOX::just_moved_stack == 0) {
             return true;
         }
         return false;
@@ -477,25 +477,26 @@ namespace FLEETPOP {
         }
     }
 
-    int16_t __cdecl N_Fleet_Icons(int16_t node_idx) {
+    int16_t N_Fleet_Icons(const game::s_game_state& world, int16_t node_idx) {
         int16_t count = 1;
         const int16_t ship_node_count =
             (int16_t)(sizeof(MOX::ship_node) / sizeof(MOX::ship_node[0]));
 
         while (MOX::ship_node[node_idx].next_node != -1 && count < ship_node_count) {
             count++;
-            HACCESS::Ship_Owner(MOX::ship_node[node_idx].ship_idx);
+            HACCESS::Ship_Owner(world, MOX::ship_node[node_idx].ship_idx);
             node_idx = MOX::ship_node[node_idx].next_node;
         }
 
         return count;
     }
 
-    bool __cdecl At_Least_One_Ship_Of_Type_Selected(int16_t ship_type) {
-        return !HACCESS::Selected_Fleet_Ship_Keys(ship_type).empty();
+    bool At_Least_One_Ship_Of_Type_Selected(const game::s_game_state& world, int16_t ship_type) {
+        return !HACCESS::Selected_Fleet_Ship_Keys(world, ship_type).empty();
     }
 
-    void __cdecl Draw_Fleet_Movement_Box() {
+    void Draw_Fleet_Movement_Box(game::s_game& owner) {
+        const auto& world = owner.world;
         s_colors font_colors;
         char title[120];
         char race_or_ship_name[80];
@@ -515,16 +516,16 @@ namespace FLEETPOP {
 
         const int16_t content_offset_x = MOX::moveable_box[2].content_offset_x;
         const int16_t content_offset_y = MOX::moveable_box[2].content_offset_y;
-        const int16_t head_node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(MOX::fleet_box_ship_stack);
+        const int16_t head_node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(world, MOX::fleet_box_ship_stack);
 
         bool rebuild_saved_ship_array;
         if (head_node_ptr == MOX::first_node_ptr_in_stack_) {
             rebuild_saved_ship_array = false;
         } else {
             const int16_t fleet_icon_count =
-                FLEETPOP::N_Fleet_Icons(HACCESS::Node_Ptr_From_Ship_Stack(MOX::fleet_box_ship_stack));
+                FLEETPOP::N_Fleet_Icons(world, HACCESS::Node_Ptr_From_Ship_Stack(world, MOX::fleet_box_ship_stack));
 
-            FLEETPOP::Fleet_Box_Data(fleet_icon_count);
+            FLEETPOP::Fleet_Box_Data(world, fleet_icon_count);
 
             int32_t scroll_rows = (fleet_icon_count + 2) / 3;
             if (scroll_rows <= 1) {
@@ -536,7 +537,7 @@ namespace FLEETPOP {
             HACCESS::Clear_Fleet_Box_Selected_Ship_Status();
         }
 
-        const auto stack_owner = HACCESS::Ship_Stack_Owner(head_node_ptr);
+        const auto stack_owner = HACCESS::Ship_Stack_Owner(world, head_node_ptr);
 
         FLEETPOP::Buffer_Reload_Fleetpop_Frame();
 
@@ -571,14 +572,14 @@ namespace FLEETPOP {
             if (stack_owner.code < 9) {
                 MOX::mox_font_colors_offset = 0x71;
                 MISC::Get_Mox_Font_Colors(4, 'o', 's', &font_colors);
-                HACCESS::Race_Name(stack_owner, race_or_ship_name, sizeof(race_or_ship_name));
+                HACCESS::Race_Name(world, stack_owner, race_or_ship_name, sizeof(race_or_ship_name));
                 snprintf(title, sizeof(title), HAROLD::H_Message(0x66), race_or_ship_name);
                 fonts::Set_Font_Style_Outline(4, &font_colors);
                 fonts::Set_Outline_Color(2, 1);
                 fonts::Set_Font_Spacing(1);
             } else {
                 MISC::Get_Mox_Font_Colors(4, 'K', 'N', &font_colors);
-                strlcpy(title, ship_slots::At(game::current_state, MOX::ship_node[head_node_ptr].ship_idx).d.name, sizeof(title));
+                strlcpy(title, ship_slots::At(world, MOX::ship_node[head_node_ptr].ship_idx).d.name, sizeof(title));
                 strings::String_To_Upper(title);
                 fonts::Set_Font_Style_Outline(4, &font_colors);
                 fonts::Set_Outline_Color(2, 1);
@@ -638,7 +639,7 @@ namespace FLEETPOP {
         if ((MOX::first_time != 0) &&
             (MOX::settings.auto_select_ships != 0) &&
             (factions::From_Player(MOX::local_player) == stack_owner)) {
-            FLEETPOP::Set_Fleet_Movement_Icon_Selections(1, 1);
+            FLEETPOP::Set_Fleet_Movement_Icon_Selections(world, 1, 1);
         }
 
         if (rebuild_saved_ship_array) {
@@ -671,12 +672,12 @@ namespace FLEETPOP {
                 MOX::fleet_movement_icon[visible_icon_idx].y = icon_button_y;
 
                 int16_t ship_picture_y_offset = 2;
-                if (ship_slots::At(game::current_state, ship_idx).d.size == SHIP_SIZE_DOOM_STAR) {
+                if (ship_slots::At(world, ship_idx).d.size == SHIP_SIZE_DOOM_STAR) {
                     ship_picture_y_offset = 0;
                 }
 
-                const auto ship_id = HACCESS::Fleet_Movement_Ship_Key(visible_icon_idx);
-                const auto ship = game::current_state.ships.find(ship_id);
+                const auto ship_id = HACCESS::Fleet_Movement_Ship_Key(world, visible_icon_idx);
+                const auto ship = world.ships.find(ship_id);
                 if (HACCESS::Fleet_Movement_Icon_Selected(visible_icon_idx)) {
                     int16_t selection_x_offset = 0;
                     if (MOX::fleet_box.is_small_frame == 1) {
@@ -690,14 +691,14 @@ namespace FLEETPOP {
 
                 }
 
-                if (ship != game::current_state.ships.end()) {
+                if (ship != world.ships.end()) {
                     animate::Draw(
                         static_cast<int16_t>(icon_button_x + 2),
                         static_cast<int16_t>(icon_button_y + ship_picture_y_offset),
-                        KEN::Get_Ship_Picture_Seg(ship->second));
+                        KEN::Get_Ship_Picture_Seg(world, ship->second));
 
                     if (factions::From_Player(MOX::local_player) == stack_owner && ship->second.d.ship_type == SHIP_TYPE_COMBAT) {
-                        FLEETPOP::Draw_Damage_Bars(
+                        FLEETPOP::Draw_Damage_Bars(world,
                             static_cast<int16_t>(MOX::fleet_movement_icon[visible_icon_idx].x - 1),
                             MOX::fleet_movement_icon[visible_icon_idx].y,
                             0x35,
@@ -712,13 +713,13 @@ namespace FLEETPOP {
             } while (visible_icon_idx < visible_icon_end);
         }
 
-        KEN::Load_Player_Ship_Palette(
-            ship_slots::At(game::current_state, MOX::ship_node[head_node_ptr].ship_idx).owner);
+        KEN::Load_Player_Ship_Palette(world,
+            ship_slots::At(world, MOX::ship_node[head_node_ptr].ship_idx).owner);
 
         MOX::first_node_ptr_in_stack_ = head_node_ptr;
 
         if (MOX::draw_expanding_box == 0) {
-            FLEETPOP::Print_Fleet_Box_Info();
+            FLEETPOP::Print_Fleet_Box_Info(world);
 
             if (MOX::fleet_box.count > 9) {
                 SCROLL::Draw_Generic_Vertical_Scroll_Bar(&MOX::fltpop_scroll_bar, Fleet_Movement_Scroll_Callback);
@@ -733,7 +734,7 @@ namespace FLEETPOP {
 
             MOX::draw_expanding_box = 0;
 
-            MAINSCR::Draw_Exploding_Plasma_Box(
+            MAINSCR::Draw_Exploding_Plasma_Box(owner,
                 static_cast<int16_t>(MOX::ship_icon[ship_icon_id].x + 3),
                 static_cast<int16_t>(MOX::ship_icon[ship_icon_id].y + 3),
                 MOX::moveable_box[2].x,
@@ -742,7 +743,7 @@ namespace FLEETPOP {
                 MOX::moveable_box[2].height,
                 2);
 
-            FLEETPOP::Draw_Fleet_Movement_Box();
+            FLEETPOP::Draw_Fleet_Movement_Box(owner);
         }
 
         if (MOX::add_help_fields == 0) {
@@ -751,38 +752,38 @@ namespace FLEETPOP {
         }
     }
 
-    void __cdecl Set_Added_Button_Stuff() {
+    void Set_Added_Button_Stuff(const game::s_game_state& world) {
         int16_t added_buttons_height = 0;
 
         FLEETPOP::n_added_buttons = 1;
 
-        if (FLEETPOP::Check_For_Colonization_Button()) {
+        if (FLEETPOP::Check_For_Colonization_Button(world)) {
             added_buttons_height = animate::Get_Height(MOX::fleet_box_colonize_lg_button_seg);
             ++FLEETPOP::n_added_buttons;
         }
 
-        if (FLEETPOP::Check_For_Transport_Troops_Button()) {
+        if (FLEETPOP::Check_For_Transport_Troops_Button(world)) {
             added_buttons_height = static_cast<int16_t>(
                 static_cast<uint16_t>(added_buttons_height) +
                 static_cast<uint16_t>(animate::Get_Height(MOX::fleet_box_transport_lg_button_seg)));
             ++FLEETPOP::n_added_buttons;
         }
 
-        if (FLEETPOP::Check_For_Build_Outpost_Button()) {
+        if (FLEETPOP::Check_For_Build_Outpost_Button(world)) {
             added_buttons_height = static_cast<int16_t>(
                 static_cast<uint16_t>(added_buttons_height) +
                 static_cast<uint16_t>(animate::Get_Height(MOX::fleet_box_outpost_lg_button_seg)));
             ++FLEETPOP::n_added_buttons;
         }
 
-        if (FLEETPOP::Check_For_Engage_Enemy_Forces_Button()) {
+        if (FLEETPOP::Check_For_Engage_Enemy_Forces_Button(world)) {
             added_buttons_height = static_cast<int16_t>(
                 static_cast<uint16_t>(added_buttons_height) +
                 static_cast<uint16_t>(animate::Get_Height(MOX::fleet_box_engage_lg_button_seg)));
             ++FLEETPOP::n_added_buttons;
         }
 
-        if (FLEETPOP::Check_For_Attack_Antares_Button()) {
+        if (FLEETPOP::Check_For_Attack_Antares_Button(world)) {
             added_buttons_height = static_cast<int16_t>(
                 static_cast<uint16_t>(added_buttons_height) +
                 static_cast<uint16_t>(animate::Get_Height(MOX::fleet_box_att_xenons_lg_button_seg)));
@@ -872,7 +873,7 @@ namespace FLEETPOP {
         *current_y = static_cast<int16_t>(*current_y + animate::Get_Height(bottom_frame));
     }
 
-    void __cdecl Fleet_Box_Data(int16_t ship_count) {
+    void Fleet_Box_Data(const game::s_game_state& world, int16_t ship_count) {
         if (MOX::first_time != 0) {
             MOX::fleet_box_scroll_first_ship = 0;
             MOX::fleet_box.mouse_pressed = 0;
@@ -927,11 +928,11 @@ namespace FLEETPOP {
         MOX::fleet_box.field8_0xe = MOX::fleet_box.height;
 
         if (MOX::fleet_box.mouse_pressed == 0) {
-            Set_Added_Button_Stuff();
+            Set_Added_Button_Stuff(world);
         }
     }
 
-    void __cdecl Print_Fleet_Box_Info() {
+    void Print_Fleet_Box_Info(const game::s_game_state& world) {
         int16_t info_value = -1;
         int16_t destination_star = -1;
         int16_t info_type = 9;
@@ -940,10 +941,10 @@ namespace FLEETPOP {
         s_colors font_colors;
         s_colors fitted_colors;
 
-        const auto first = game::current_state.ships.find(HACCESS::Fleet_Movement_Ship_Key(0));
-        if (first == game::current_state.ships.end()) return;
+        const auto first = world.ships.find(HACCESS::Fleet_Movement_Ship_Key(world, 0));
+        if (first == world.ships.end()) return;
         const auto& ship = first->second;
-        const bool icon_selected = FLEETPOP::Some_Icon_Selected();
+        const bool icon_selected = FLEETPOP::Some_Icon_Selected(world);
 
         int16_t max_width;
         int16_t text_y;
@@ -969,7 +970,7 @@ namespace FLEETPOP {
             MOX::moveable_box[2].y +
             text_y);
 
-        if (game::Star_Row(game::current_state, MOX::eta_star_id) == -1) {
+        if (game::Star_Row(world, MOX::eta_star_id) == -1) {
             if (MOX::fleet_ship_scanned != -1) {
                 info_type = 0;
             } else if (!icon_selected) {
@@ -981,9 +982,9 @@ namespace FLEETPOP {
                     if (MOX::fleet_ship_scanned == -1) {
                         if (ship.status == 0) {
                             info_type = 1;
-                            info_value = game::Ship_Orbit_Row(game::current_state, ship.position);
+                            info_value = game::Ship_Orbit_Row(world, ship.position);
                         } else {
-                            FLEETPOP::Get_Absolute_Location_Scan_Info(
+                            FLEETPOP::Get_Absolute_Location_Scan_Info(world,
                                 ship,
                                 &info_value,
                                 &destination_star,
@@ -994,24 +995,24 @@ namespace FLEETPOP {
             } else {
                 if (ship.status == 0) {
                     info_type = 1;
-                    info_value = game::Ship_Orbit_Row(game::current_state, ship.position);
+                    info_value = game::Ship_Orbit_Row(world, ship.position);
                 } else {
-                    FLEETPOP::Get_Absolute_Location_Scan_Info(
+                    FLEETPOP::Get_Absolute_Location_Scan_Info(world,
                         ship,
                         &info_value,
                         &destination_star,
                         &info_type);
                 }
             }
-        } else if ((game::Star_Row(game::current_state, MOX::eta_star_id) > -1) && icon_selected) {
+        } else if ((game::Star_Row(world, MOX::eta_star_id) > -1) && icon_selected) {
             if (MOX::g_ship_move_info.moving != 0) {
                 if (MOX::g_ship_move_info.turns_left == 0) {
                     info_type = 1;
-                    info_value = game::Star_Row(game::current_state, MOX::eta_star_id);
-                } else if (HAROLD::Player_Has_Visited(MOX::local_player, game::Star_Row(game::current_state, MOX::eta_star_id))) {
+                    info_value = game::Star_Row(world, MOX::eta_star_id);
+                } else if (HAROLD::Player_Has_Visited(world, MOX::local_player, game::Star_Row(world, MOX::eta_star_id))) {
                     info_type = 2;
                     info_value = static_cast<uint8_t>(MOX::g_ship_move_info.turns_left);
-                    destination_star = game::Star_Row(game::current_state, MOX::eta_star_id);
+                    destination_star = game::Star_Row(world, MOX::eta_star_id);
                 } else {
                     info_type = 3;
                     info_value = static_cast<uint8_t>(MOX::g_ship_move_info.turns_left);
@@ -1021,10 +1022,10 @@ namespace FLEETPOP {
             } else if (MOX::g_ship_move_info.immobile != 0) {
                 info_type = 5;
             } else if (MOX::g_ship_move_info.out_of_range != 0) {
-                if (HAROLD::Player_Has_Visited(MOX::local_player, game::Star_Row(game::current_state, MOX::eta_star_id))) {
+                if (HAROLD::Player_Has_Visited(world, MOX::local_player, game::Star_Row(world, MOX::eta_star_id))) {
                     info_type = 6;
                     info_value = static_cast<uint8_t>(MOX::g_ship_move_info.parsecs);
-                    destination_star = game::Star_Row(game::current_state, MOX::eta_star_id);
+                    destination_star = game::Star_Row(world, MOX::eta_star_id);
                 } else {
                     info_type = 7;
                     info_value = static_cast<uint8_t>(MOX::g_ship_move_info.parsecs);
@@ -1036,14 +1037,14 @@ namespace FLEETPOP {
 
         switch (info_type) {
             case 0:
-                FLEETPOP::Get_Fleetpop_Scanned_Ship_Info(text, sizeof(text));
+                FLEETPOP::Get_Fleetpop_Scanned_Ship_Info(world, text, sizeof(text));
                 break;
 
             case 1:
                 if (info_value == game::ANTARES_POSITION) {
                     strlcpy(text, HAROLD::H_Message(0x68), sizeof(text));
-                } else if (const auto star = game::current_state.stars.find(game::Star_Key_At_Row(game::current_state, info_value));
-                           star != game::current_state.stars.end()) {
+                } else if (const auto star = world.stars.find(game::Star_Key_At_Row(world, info_value));
+                           star != world.stars.end()) {
                     snprintf(text, sizeof(text), HAROLD::H_Message(0x67), star->second.name);
                 } else {
                     text[0] = '\0';
@@ -1054,9 +1055,9 @@ namespace FLEETPOP {
                 if (destination_star == game::ANTARES_POSITION) {
                     strlcpy(text, HAROLD::H_Message(0x68), sizeof(text));
                 } else if (info_value == 1) {
-                    snprintf(text, sizeof(text), HAROLD::H_Message(0x69), 1, game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, destination_star)).name);
+                    snprintf(text, sizeof(text), HAROLD::H_Message(0x69), 1, world.stars.at(game::Star_Key_At_Row(world, destination_star)).name);
                 } else {
-                    snprintf(text, sizeof(text), HAROLD::H_Message(0x6a), info_value, game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, destination_star)).name);
+                    snprintf(text, sizeof(text), HAROLD::H_Message(0x6a), info_value, world.stars.at(game::Star_Key_At_Row(world, destination_star)).name);
                 }
                 break;
 
@@ -1080,9 +1081,9 @@ namespace FLEETPOP {
 
             case 6:
                 if (info_value == 1) {
-                    snprintf(text, sizeof(text), HAROLD::H_Message(0x6f), 1, game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, destination_star)).name);
+                    snprintf(text, sizeof(text), HAROLD::H_Message(0x6f), 1, world.stars.at(game::Star_Key_At_Row(world, destination_star)).name);
                 } else {
-                    snprintf(text, sizeof(text), HAROLD::H_Message(0x70), info_value, game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, destination_star)).name);
+                    snprintf(text, sizeof(text), HAROLD::H_Message(0x70), info_value, world.stars.at(game::Star_Key_At_Row(world, destination_star)).name);
                 }
                 use_primary_colors = false;
                 break;
@@ -1310,7 +1311,7 @@ namespace FLEETPOP {
         MOX::fleet_box.name_seg = seg;
     }
 
-    void __cdecl Get_Fleetpop_Scanned_Ship_Info(char* out_text, uint32_t out_text_size) {
+    void Get_Fleetpop_Scanned_Ship_Info(const game::s_game_state& world, char* out_text, uint32_t out_text_size) {
         if (out_text == nullptr || out_text_size == 0) {
             return;
         }
@@ -1321,8 +1322,8 @@ namespace FLEETPOP {
             return;
         }
 
-        const auto entry = game::current_state.ships.find(HACCESS::Fleet_Movement_Ship_Key(MOX::fleet_ship_scanned));
-        if (entry == game::current_state.ships.end()) return;
+        const auto entry = world.ships.find(HACCESS::Fleet_Movement_Ship_Key(world, MOX::fleet_ship_scanned));
+        if (entry == world.ships.end()) return;
         const auto* ship = &entry->second;
         const auto ship_owner = ship->owner;
         const int16_t hull_size = static_cast<int8_t>(ship->d.size);
@@ -1342,9 +1343,9 @@ namespace FLEETPOP {
         strlcpy(out_text, ship->d.name, out_text_size);
     }
 
-    bool __cdecl Check_For_Colonization_Button() {
+    bool Check_For_Colonization_Button(const game::s_game_state& world) {
         const uint8_t colonize_button_flag =
-            FLEETPOP::Set_Colonize_Button_Flag(MOX::fleet_box.count);
+            FLEETPOP::Set_Colonize_Button_Flag(world, MOX::fleet_box.count);
 
         MOX::fleet_box.colonize_btn_active =
             static_cast<int8_t>(colonize_button_flag);
@@ -1352,9 +1353,9 @@ namespace FLEETPOP {
         return colonize_button_flag != 0;
     }
 
-    bool __cdecl Check_For_Transport_Troops_Button(void) {
+    bool Check_For_Transport_Troops_Button(const game::s_game_state& world) {
         const uint8_t transport_button_state =
-            FLEETPOP::Set_Transport_Troops_Flag(MOX::fleet_box.count);
+            FLEETPOP::Set_Transport_Troops_Flag(world, MOX::fleet_box.count);
 
         MOX::fleet_box.transport_btn_active =
             static_cast<int8_t>(transport_button_state);
@@ -1362,9 +1363,9 @@ namespace FLEETPOP {
         return transport_button_state != 0;
     }
 
-    bool __cdecl Check_For_Build_Outpost_Button() {
+    bool Check_For_Build_Outpost_Button(const game::s_game_state& world) {
         const uint8_t outpost_button_flag =
-            FLEETPOP::Set_Build_Outpost_Button_Flag(MOX::fleet_box.count);
+            FLEETPOP::Set_Build_Outpost_Button_Flag(world, MOX::fleet_box.count);
 
         MOX::fleet_box.outpost_btn_active =
             static_cast<int8_t>(outpost_button_flag);
@@ -1372,9 +1373,9 @@ namespace FLEETPOP {
         return outpost_button_flag != 0;
     }
 
-    bool __cdecl Check_For_Engage_Enemy_Forces_Button(void) {
+    bool Check_For_Engage_Enemy_Forces_Button(const game::s_game_state& world) {
         const uint8_t engage_btn_active =
-            FLEETPOP::Set_Engage_Enemy_Forces_Flag(MOX::fleet_box.count);
+            FLEETPOP::Set_Engage_Enemy_Forces_Flag(world, MOX::fleet_box.count);
 
         MOX::fleet_box.engage_btn_active =
             static_cast<int8_t>(engage_btn_active);
@@ -1382,8 +1383,8 @@ namespace FLEETPOP {
         return engage_btn_active != 0;
     }
 
-    bool __cdecl Check_For_Attack_Antares_Button() {
-        const uint8_t attack_btn_active = FLEETPOP::Set_Attack_Antares_Button_Flag();
+    bool Check_For_Attack_Antares_Button(const game::s_game_state& world) {
+        const uint8_t attack_btn_active = FLEETPOP::Set_Attack_Antares_Button_Flag(world);
         MOX::fleet_box.attack_btn_active = static_cast<int8_t>(attack_btn_active);
         return attack_btn_active != 0;
     }
@@ -1403,16 +1404,17 @@ namespace FLEETPOP {
         }
     }
 
-    void __cdecl Get_Absolute_Location_Scan_Info(
+    void Get_Absolute_Location_Scan_Info(
+        const game::s_game_state& world,
         const s_ship_data& ship,
         int16_t* value,
         int16_t* star_idx,
         int16_t* info_type) {
-        int16_t absolute_location = game::Ship_Target_Row(game::current_state, ship.position);
+        int16_t absolute_location = game::Ship_Target_Row(world, ship.position);
         uint16_t turns_left = static_cast<uint16_t>(static_cast<uint8_t>(ship.turns_left));
 
         if (absolute_location != game::ANTARES_POSITION) {
-            if (absolute_location < 0 || !HAROLD::Player_Has_Visited(MOX::local_player, absolute_location)) {
+            if (absolute_location < 0 || !HAROLD::Player_Has_Visited(world, MOX::local_player, absolute_location)) {
                 *value = static_cast<int16_t>(turns_left);
                 *info_type = 3;
                 return;
@@ -1424,20 +1426,20 @@ namespace FLEETPOP {
         *info_type = 2;
     }
 
-    uint8_t __cdecl Set_Build_Outpost_Button_Flag(int16_t ship_count) {
+    uint8_t Set_Build_Outpost_Button_Flag(const game::s_game_state& world, int16_t ship_count) {
         if (MOX::fleet_box_ship_stack == -1) {
             return 0;
         }
 
         int16_t current_node = MOX::ship_stack_start[MOX::fleet_box_ship_stack];
         int16_t ship_idx = MOX::ship_node[current_node].ship_idx;
-        const auto ship_owner = HACCESS::Ship_Owner(ship_idx);
+        const auto ship_owner = HACCESS::Ship_Owner(world, ship_idx);
         uint8_t can_build_outpost = 0;
 
-        const int16_t location = game::Ship_Orbit_Row(game::current_state, ship_slots::At(game::current_state, ship_idx).position);
+        const int16_t location = game::Ship_Orbit_Row(world, ship_slots::At(world, ship_idx).position);
         const bool valid_star_location =
             location >= 0 &&
-            location < std::ssize(game::current_state.stars);
+            location < std::ssize(world.stars);
 
         if (factions::From_Player(MOX::local_player) != ship_owner) {
             return can_build_outpost;
@@ -1447,7 +1449,7 @@ namespace FLEETPOP {
             return can_build_outpost;
         }
 
-        if (factions::Legacy_Code(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, location)).colonize_player) != MOX::Legacy_Local_Player_Slot()) {
+        if (factions::Legacy_Code(world.stars.at(game::Star_Key_At_Row(world, location)).colonize_player) != MOX::Legacy_Local_Player_Slot()) {
             return can_build_outpost;
         }
 
@@ -1466,9 +1468,9 @@ namespace FLEETPOP {
             }
 
             ship_idx = MOX::ship_node[current_node].ship_idx;
-            if (ship_slots::At(game::current_state, ship_idx).d.ship_type == SHIP_TYPE_OUTPOST) {
+            if (ship_slots::At(world, ship_idx).d.ship_type == SHIP_TYPE_OUTPOST) {
                 for (int16_t planet_slot = 0; planet_slot < 5; ++planet_slot) {
-                    if (FLEETPOP::Can_Build_Outpost(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, location)).orbit_planet_ids[planet_slot]) != 0) {
+                    if (FLEETPOP::Can_Build_Outpost(world, world.stars.at(game::Star_Key_At_Row(world, location)).orbit_planet_ids[planet_slot]) != 0) {
                         can_build_outpost = 1;
                         break;
                     }
@@ -1482,23 +1484,23 @@ namespace FLEETPOP {
         return can_build_outpost;
     }
 
-    int8_t __cdecl Set_Transport_Troops_Flag(int16_t ship_count) {
+    int8_t Set_Transport_Troops_Flag(const game::s_game_state& world, int16_t ship_count) {
         if (MOX::fleet_box_ship_stack == -1) {
             return 0;
         }
 
         int16_t current_node = MOX::ship_stack_start[MOX::fleet_box_ship_stack];
         int16_t first_ship_idx = MOX::ship_node[current_node].ship_idx;
-        const auto first_ship_owner = HACCESS::Ship_Owner(first_ship_idx);
+        const auto first_ship_owner = HACCESS::Ship_Owner(world, first_ship_idx);
         int8_t transport_troops_flag = 0;
 
-        const auto& position = ship_slots::At(game::current_state, first_ship_idx).position;
-        int16_t star_idx = game::Ship_Orbit_Row(game::current_state, position);
-        const bool is_valid_star_location = star_idx >= 0 && star_idx < std::ssize(game::current_state.stars);
-        const bool needs_xy_to_star = position.kind == game::e_ship_location::in_wormhole && game::Ship_Target_Row(game::current_state, position) > 0;
+        const auto& position = ship_slots::At(world, first_ship_idx).position;
+        int16_t star_idx = game::Ship_Orbit_Row(world, position);
+        const bool is_valid_star_location = star_idx >= 0 && star_idx < std::ssize(world.stars);
+        const bool needs_xy_to_star = position.kind == game::e_ship_location::in_wormhole && game::Ship_Target_Row(world, position) > 0;
 
         if (needs_xy_to_star) {
-            star_idx = HAROLD::XY_To_Star_Id(ship_slots::At(game::current_state, first_ship_idx).x, ship_slots::At(game::current_state, first_ship_idx).y);
+            star_idx = HAROLD::XY_To_Star_Id(world, ship_slots::At(world, first_ship_idx).x, ship_slots::At(world, first_ship_idx).y);
         }
 
         if ((factions::From_Player(MOX::local_player) == first_ship_owner) && is_valid_star_location) {
@@ -1514,15 +1516,15 @@ namespace FLEETPOP {
                     }
 
                     const int16_t ship_idx = MOX::ship_node[current_node].ship_idx;
-                    (void)HACCESS::Ship_Owner(ship_idx);
+                    (void)HACCESS::Ship_Owner(world, ship_idx);
 
-                    if (ship_slots::At(game::current_state, ship_idx).d.ship_type == SHIP_TYPE_TRANSPORT) {
+                    if (ship_slots::At(world, ship_idx).d.ship_type == SHIP_TYPE_TRANSPORT) {
                         for (int16_t planet_slot = 0; planet_slot < 5; ++planet_slot) {
-                            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[planet_slot];
+                            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[planet_slot];
                             if (planet_idx != game::NO_PLANET) {
-                                const game::id_colony colony_idx = game::current_state.planets.at(planet_idx).colony_id;
+                                const game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
                                 if (colony_idx != game::NO_COLONY) {
-                                    if (static_cast<int16_t>(legacy_world::Encode_Player_Slot(game::current_state.colonies.at(colony_idx).owner)) == MOX::Legacy_Local_Player_Slot()) {
+                                    if (static_cast<int16_t>(legacy_world::Encode_Player_Slot(world.colonies.at(colony_idx).owner)) == MOX::Legacy_Local_Player_Slot()) {
                                         transport_troops_flag = 1;
                                     }
                                 }
@@ -1539,7 +1541,7 @@ namespace FLEETPOP {
         return transport_troops_flag;
     }
 
-    bool __cdecl Set_Attack_Antares_Button_Flag(void) {
+    bool Set_Attack_Antares_Button_Flag(const game::s_game_state& world) {
         bool found_matching_ship = false;
         bool has_dimensional_portal = false;
 
@@ -1547,21 +1549,21 @@ namespace FLEETPOP {
             const int16_t selected_ship_idx =
                 MOX::ship_node[MOX::ship_stack_start[MOX::fleet_box_ship_stack]].ship_idx;
             const int16_t star_idx =
-                HAROLD::XY_To_Star_Id(ship_slots::At(game::current_state, selected_ship_idx).x, ship_slots::At(game::current_state, selected_ship_idx).y);
+                HAROLD::XY_To_Star_Id(world, ship_slots::At(world, selected_ship_idx).x, ship_slots::At(world, selected_ship_idx).y);
 
-            if (star_idx >= 0 && star_idx < std::ssize(game::current_state.stars)) {
+            if (star_idx >= 0 && star_idx < std::ssize(world.stars)) {
                 int16_t ship_slot = 0;
 
-                if (static_cast<int16_t>(game::current_state.ship_slots.size()) > 0) {
+                if (static_cast<int16_t>(world.ship_slots.size()) > 0) {
                     do {
-                        if (game::current_state.ship_slots[ship_slot] != game::NO_SHIP &&
-                            ship_slots::At(game::current_state, ship_slot).status < 3) {
+                        if (world.ship_slots[ship_slot] != game::NO_SHIP &&
+                            ship_slots::At(world, ship_slot).status < 3) {
                             // BUG: selected_ship_idx is used here instead of ship_slot.
-                            if (ship_slots::At(game::current_state, selected_ship_idx).d.ship_type == SHIP_TYPE_COMBAT) {
-                                if (game::Ship_Target_Row(game::current_state, ship_slots::At(game::current_state, selected_ship_idx).position) !=
+                            if (ship_slots::At(world, selected_ship_idx).d.ship_type == SHIP_TYPE_COMBAT) {
+                                if (game::Ship_Target_Row(world, ship_slots::At(world, selected_ship_idx).position) !=
                                     game::ANTARES_POSITION) {
-                                    if (ship_slots::At(game::current_state, ship_slot).x == ship_slots::At(game::current_state, selected_ship_idx).x) {
-                                        if (ship_slots::At(game::current_state, ship_slot).y == ship_slots::At(game::current_state, selected_ship_idx).y) {
+                                    if (ship_slots::At(world, ship_slot).x == ship_slots::At(world, selected_ship_idx).x) {
+                                        if (ship_slots::At(world, ship_slot).y == ship_slots::At(world, selected_ship_idx).y) {
                                             found_matching_ship = true;
                                         }
                                     }
@@ -1570,14 +1572,14 @@ namespace FLEETPOP {
                         }
 
                         ++ship_slot;
-                    } while (ship_slot < static_cast<int16_t>(game::current_state.ship_slots.size()) && !found_matching_ship);
+                    } while (ship_slot < static_cast<int16_t>(world.ship_slots.size()) && !found_matching_ship);
                 }
 
                 if (found_matching_ship) {
                     has_dimensional_portal =
                         HAROLD::Player_Has_Dimensional_Portal(
-                            &game::current_state.players[ship_slots::At(game::current_state, selected_ship_idx).owner.code],
-                            &game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)));
+                            &world.players[ship_slots::At(world, selected_ship_idx).owner.code],
+                            &world.stars.at(game::Star_Key_At_Row(world, star_idx)));
                 }
             }
         }
@@ -1585,26 +1587,26 @@ namespace FLEETPOP {
         return has_dimensional_portal;
     }
 
-    int8_t __cdecl Set_Colonize_Button_Flag(int16_t ship_count) {
+    int8_t Set_Colonize_Button_Flag(const game::s_game_state& world, int16_t ship_count) {
         if (MOX::fleet_box_ship_stack == -1) {
             return 0;
         }
 
         int16_t current_node_index = MOX::ship_stack_start[MOX::fleet_box_ship_stack];
         int16_t ship_idx = MOX::ship_node[current_node_index].ship_idx;
-        const auto ship_owner = HACCESS::Ship_Owner(ship_idx);
+        const auto ship_owner = HACCESS::Ship_Owner(world, ship_idx);
         int8_t colonize_button_flag = 0;
         bool found_colonizable_planet = false;
 
-        const auto& position = ship_slots::At(game::current_state, ship_idx).position;
-        const int16_t star_index = game::Ship_Target_Row(game::current_state, position);
+        const auto& position = ship_slots::At(world, ship_idx).position;
+        const int16_t star_index = game::Ship_Target_Row(world, position);
         const bool is_at_star = position.kind == game::e_ship_location::at_star && star_index >= 0;
         const bool is_in_transit_to_star = position.kind == game::e_ship_location::in_wormhole && star_index > 0;
 
         if ((ship_owner == factions::From_Player(MOX::local_player)) &&
             (is_at_star || is_in_transit_to_star) &&
-            star_index < std::ssize(game::current_state.stars) &&
-            (factions::Legacy_Code(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_index)).colonize_player) == MOX::Legacy_Local_Player_Slot()) &&
+            star_index < std::ssize(world.stars) &&
+            (factions::Legacy_Code(world.stars.at(game::Star_Key_At_Row(world, star_index)).colonize_player) == MOX::Legacy_Local_Player_Slot()) &&
             (ship_count > 0)) {
             int16_t processed_count = 0;
 
@@ -1618,9 +1620,9 @@ namespace FLEETPOP {
                 }
 
                 ship_idx = MOX::ship_node[current_node_index].ship_idx;
-                HACCESS::Ship_Owner(ship_idx);
+                HACCESS::Ship_Owner(world, ship_idx);
 
-                if (ship_slots::At(game::current_state, ship_idx).d.ship_type == SHIP_TYPE_COLONY) {
+                if (ship_slots::At(world, ship_idx).d.ship_type == SHIP_TYPE_COLONY) {
                     int16_t planet_slot = 0;
 
                     if (!found_colonizable_planet) {
@@ -1629,7 +1631,7 @@ namespace FLEETPOP {
                                 break;
                             }
 
-                            if (FLEETPOP::Planet_Is_Colonizable(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_index)).orbit_planet_ids[planet_slot]) != 0) {
+                            if (FLEETPOP::Planet_Is_Colonizable(world, world.stars.at(game::Star_Key_At_Row(world, star_index)).orbit_planet_ids[planet_slot]) != 0) {
                                 found_colonizable_planet = true;
                                 colonize_button_flag = 1;
                             }
@@ -1647,30 +1649,30 @@ namespace FLEETPOP {
         return colonize_button_flag;
     }
 
-    uint8_t __cdecl Can_Build_Outpost(game::id_planet planet_idx) {
+    uint8_t Can_Build_Outpost(const game::s_game_state& world, game::id_planet planet_idx) {
         if (planet_idx == game::NO_PLANET) {
             return 0;
         }
 
-        if (game::current_state.planets.at(planet_idx).colony_id != game::NO_COLONY) {
+        if (world.planets.at(planet_idx).colony_id != game::NO_COLONY) {
             return 0;
         }
 
-        if (HAROLD::Planet_Has_Outpost(planet_idx) != 0) {
+        if (HAROLD::Planet_Has_Outpost(world, planet_idx) != 0) {
             return 0;
         }
 
         return 1;
     }
 
-    int8_t __cdecl Planet_Is_Colonizable(game::id_planet planet_idx) {
+    int8_t Planet_Is_Colonizable(const game::s_game_state& world, game::id_planet planet_idx) {
         int8_t is_colonizable = 0;
 
         if (planet_idx != game::NO_PLANET) {
-            s_planet_data* planet = &game::current_state.planets.at(planet_idx);
+            const s_planet_data* planet = &world.planets.at(planet_idx);
             if (planet->planet_type == PLANET_TYPE_PLANET) {
                 game::id_colony colony_idx = planet->colony_id;
-                if (colony_idx == game::NO_COLONY || game::current_state.colonies.at(colony_idx).outpost_flag != 0) {
+                if (colony_idx == game::NO_COLONY || world.colonies.at(colony_idx).outpost_flag != 0) {
                     is_colonizable = 1;
                 }
             }
@@ -1679,7 +1681,7 @@ namespace FLEETPOP {
         return is_colonizable;
     }
 
-    int8_t __cdecl Set_Engage_Enemy_Forces_Flag(int16_t ship_count) {
+    int8_t Set_Engage_Enemy_Forces_Flag(const game::s_game_state& world, int16_t ship_count) {
         bool has_owned_combat_ship = false;
 
         if (MOX::fleet_box_ship_stack == -1) {
@@ -1689,18 +1691,18 @@ namespace FLEETPOP {
         int8_t engage_enemy_forces = 0;
         int16_t stack_node_idx = MOX::ship_stack_start[MOX::fleet_box_ship_stack];
         int16_t primary_ship_idx = MOX::ship_node[stack_node_idx].ship_idx;
-        const auto primary_owner = HACCESS::Ship_Owner(primary_ship_idx);
-        const auto& position = ship_slots::At(game::current_state, primary_ship_idx).position;
-        int16_t star_idx = game::Ship_Orbit_Row(game::current_state, position);
+        const auto primary_owner = HACCESS::Ship_Owner(world, primary_ship_idx);
+        const auto& position = ship_slots::At(world, primary_ship_idx).position;
+        int16_t star_idx = game::Ship_Orbit_Row(world, position);
 
-        const bool is_at_xy_star = position.kind == game::e_ship_location::in_wormhole && game::Ship_Target_Row(game::current_state, position) > 0;
+        const bool is_at_xy_star = position.kind == game::e_ship_location::in_wormhole && game::Ship_Target_Row(world, position) > 0;
 
         if (is_at_xy_star) {
-            star_idx = HAROLD::XY_To_Star_Id(ship_slots::At(game::current_state, primary_ship_idx).x, ship_slots::At(game::current_state, primary_ship_idx).y);
+            star_idx = HAROLD::XY_To_Star_Id(world, ship_slots::At(world, primary_ship_idx).x, ship_slots::At(world, primary_ship_idx).y);
         }
 
         if (factions::From_Player(MOX::local_player) == primary_owner && star_idx >= 0 &&
-            (star_idx < std::ssize(game::current_state.stars) || star_idx == game::ANTARES_POSITION)) {
+            (star_idx < std::ssize(world.stars) || star_idx == game::ANTARES_POSITION)) {
             for (int16_t i = 0; i < ship_count; ++i) {
                 if (has_owned_combat_ship) {
                     break;
@@ -1711,9 +1713,9 @@ namespace FLEETPOP {
                 }
 
                 const int16_t ship_idx = MOX::ship_node[stack_node_idx].ship_idx;
-                if ((ship_slots::At(game::current_state, ship_idx).d.ship_type == SHIP_TYPE_COMBAT) &&
-                    (ship_slots::At(game::current_state, ship_idx).status < 3) &&
-                    (HACCESS::Ship_Owner(ship_idx) == factions::From_Player(MOX::local_player))) {
+                if ((ship_slots::At(world, ship_idx).d.ship_type == SHIP_TYPE_COMBAT) &&
+                    (ship_slots::At(world, ship_idx).status < 3) &&
+                    (HACCESS::Ship_Owner(world, ship_idx) == factions::From_Player(MOX::local_player))) {
                     has_owned_combat_ship = true;
                 }
 
@@ -1721,7 +1723,7 @@ namespace FLEETPOP {
             }
 
             if (has_owned_combat_ship) {
-                if (game::Ignores_Combat_Ships(game::Destination_Record_At_Row(game::current_state, star_idx), MOX::Legacy_Local_Player_Slot())) {
+                if (game::Ignores_Combat_Ships(game::Destination_Record_At_Row(world, star_idx), MOX::Legacy_Local_Player_Slot())) {
                     engage_enemy_forces = 1;
                 }
             }

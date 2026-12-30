@@ -52,7 +52,7 @@ namespace video {
 } // namespace video
 
 namespace platform {
-    void __cdecl Toggle_Pages_Stub() {
+    void Toggle_Pages_Stub(game::s_game&) {
         video::Publish_Off_Page();
     }
 } // namespace platform
@@ -162,7 +162,7 @@ namespace ERIC {
 } // namespace ERIC
 
 namespace RUSS {
-    void __cdecl Mox_Update() {}
+    void Mox_Update(game::s_game&) {}
 } // namespace RUSS
 
 namespace JIM {
@@ -186,7 +186,8 @@ DOCTEST_TEST_CASE("cinematic cleanup leaves published pixels compatible with the
             test_fade_percent = 0;
             auto_function = nullptr;
 
-            SMACK::Play_Cinematic("test.smk", 0, use_fade);
+            game::s_game owner;
+            SMACK::Play_Cinematic(owner, "test.smk", 0, use_fade);
 
             DOCTEST_CHECK_FALSE(movie_palette);
             DOCTEST_CHECK(restore_count == (use_fade == 0 ? 1 : 0));

@@ -77,7 +77,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "Meklar and Bulrathi starting relat
     game::current_state.players[0].race = STOCK_RACE_BULRATHI;
     game::current_state.players[1].race = STOCK_RACE_MEKLAR;
 
-    diplomac::Init_Diplomatic_Relations();
+    diplomac::Init_Diplomatic_Relations(game::current_state);
 
     DOCTEST_CHECK(game::current_state.players[0].relations[1] == -12);
     DOCTEST_CHECK(game::current_state.players[1].relations[0] == -12);
@@ -483,15 +483,15 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "diplomacy does not resolve missing
     const auto player = state.players.at(0).id;
     const auto before = state.players.at(0);
     const auto seed = game_random::Get_Random_Seed();
-    void (__cdecl* const cancellations[])(game::id_player, game::id_player) = {
+    void (*const cancellations[])(game::s_game_state&, game::id_player, game::id_player) = {
         diplomac::Break_Trade, diplomac::Break_Research, diplomac::Break_Tribute};
     for (const auto missing : {game::NO_PLAYER, game::id_player{65536}}) {
-        diplomac::Change_Relations(-50, player, missing, 0, 0, 0);
-        diplomac::Declare_War(missing, player);
-        diplomac::Break_Treaties(player, missing);
+        diplomac::Change_Relations(state, -50, player, missing, 0, 0, 0);
+        diplomac::Declare_War(state, missing, player);
+        diplomac::Break_Treaties(state, player, missing);
         for (const auto cancel : cancellations) {
-            cancel(player, missing);
-            cancel(missing, player);
+            cancel(state, player, missing);
+            cancel(state, missing, player);
         }
     }
     DOCTEST_CHECK(state.players.at(0) == before);
@@ -508,7 +508,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "accepted stop spying demand protec
 
     int16_t accepted = 0;
     int16_t response_code = 0;
-    diplomac::Get_Demand_Response(legacy_world::Decode_Player_Slot(requester), legacy_world::Decode_Player_Slot(responder), 5, 0, &accepted, &response_code);
+    diplomac::Get_Demand_Response(game::current_state, legacy_world::Decode_Player_Slot(requester), legacy_world::Decode_Player_Slot(responder), 5, 0, &accepted, &response_code);
 
     DOCTEST_REQUIRE(accepted == 1);
     DOCTEST_CHECK(game::current_state.players[responder].stop_spying_duration[requester] > 0);
@@ -550,7 +550,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "breaking research scores wars and 
 
         game_random::Set_Random_Seed(14); // Score roll 120, personality roll 48.
         int16_t response = 0;
-        diplomac::Get_Break_Research_Message(game::id_player{sender}, game::id_player{responder}, &response);
+        diplomac::Get_Break_Research_Message(game::current_state, game::id_player{sender}, game::id_player{responder}, &response);
 
         const int8_t expected_treaty = scenario.breaks_pact ? 0 : nonaggression;
         DOCTEST_CHECK(world.players[sender].treaty[responder] == expected_treaty);
@@ -764,7 +764,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "configured starting relations init
         diplomac::starting_relations[STOCK_RACE_HUMAN][STOCK_RACE_TRILARIAN];
     diplomac::starting_relations[STOCK_RACE_HUMAN][STOCK_RACE_TRILARIAN] = -37;
 
-    diplomac::Init_Diplomatic_Relations();
+    diplomac::Init_Diplomatic_Relations(game::current_state);
 
     DOCTEST_CHECK(game::current_state.players[0].relations[1] == -37);
     DOCTEST_CHECK(game::current_state.players[0].base_relations[1] == -37);
@@ -885,17 +885,17 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "demand drafts remain independent u
     diplomac::s_demand_draft first;
     diplomac::s_demand_draft second;
 
-    DOCTEST_REQUIRE(diplomac::Get_Demands(requester, target, 2, 0, 0, 1, 0, first) == 1);
-    DOCTEST_REQUIRE(diplomac::Get_Demands(requester, target, 4, 0, 0, 1, 0, second) == 1);
+    DOCTEST_REQUIRE(diplomac::Get_Demands(game::current_state, requester, target, 2, 0, 0, 1, 0, first) == 1);
+    DOCTEST_REQUIRE(diplomac::Get_Demands(game::current_state, requester, target, 4, 0, 0, 1, 0, second) == 1);
     DOCTEST_CHECK(first.gold == 200);
     DOCTEST_CHECK(second.gold == 400);
     DOCTEST_CHECK(players[0].diplomacy_proposal_gold_bribe[1] == 0);
     DOCTEST_CHECK(players[1].diplomacy_proposal_gold_bribe[0] == 0);
 
-    diplomac::Set_Demands(requester, target, first);
+    diplomac::Set_Demands(game::current_state, requester, target, first);
     DOCTEST_CHECK(players[0].diplomacy_proposal_gold_bribe[1] == 200);
     DOCTEST_CHECK(players[1].diplomacy_proposal_gold_bribe[0] == 200);
-    DOCTEST_CHECK(diplomac::Get_Demands(requester, target, 0, 0, 0, 1, 0, second) == 0);
+    DOCTEST_CHECK(diplomac::Get_Demands(game::current_state, requester, target, 0, 0, 0, 1, 0, second) == 0);
     DOCTEST_CHECK(second.gold == 0);
     DOCTEST_CHECK(first.gold == 200);
     DOCTEST_CHECK(players[0].diplomacy_proposal_gold_bribe[1] == 200);
@@ -948,16 +948,16 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty replies thank the proposer 
         check_reply(proposal.default_response, conversation);
 
         int16_t gift_response = 0;
-        diplomac::Get_Gift_Response(game::id_player{0}, game::id_player{1}, 2, 1, &gift_response, &conversation);
+        diplomac::Get_Gift_Response(game::current_state, game::id_player{0}, game::id_player{1}, 2, 1, &gift_response, &conversation);
         check_reply(proposal.default_response, conversation);
 
-        diplomac::Get_Gift_Response(game::id_player{1}, game::id_player{0}, 2, 1, &gift_response, &conversation);
+        diplomac::Get_Gift_Response(game::current_state, game::id_player{1}, game::id_player{0}, 2, 1, &gift_response, &conversation);
         diplomac::s_conversation next_conversation;
         check_reply(proposal.default_response, next_conversation);
         check_reply(0x89, conversation);
         check_reply(proposal.default_response, conversation);
 
-        diplomac::Get_Gift_Response(game::id_player{1}, game::id_player{0}, 2, 1, &gift_response, &conversation);
+        diplomac::Get_Gift_Response(game::current_state, game::id_player{1}, game::id_player{0}, 2, 1, &gift_response, &conversation);
         check_reply(proposal.default_response, next_conversation);
         DOCTEST_CHECK(players[0].last_gift[1] == 2);
     }

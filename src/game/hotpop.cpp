@@ -115,7 +115,7 @@ namespace HOTPOP {
 
             if (input == btn_accept) {
                 if (HOTPOP::hotseat_human_players == 1) {
-                    if (GENDRAW::Confirmation_Box((char*)HAROLD::H_Message(162)) == 0) {
+                    if (GENDRAW::Do_Confirmation_Box(owner, HAROLD::H_Message(162)) == 0) {
                         video::Set_Page_Back();
                         animate::Draw(0, 0, grid_background[0]);
                         video::Copy_Back_To_Off();
@@ -134,7 +134,7 @@ namespace HOTPOP {
 
                     snprintf(warning_buf, sizeof(warning_buf), HAROLD::H_Message(163), HOTPOP::hotseat_human_players, msg_players_plural, (MOX::settings.number_of_players - HOTPOP::hotseat_human_players), remaining_player_label);
 
-                    if (GENDRAW::Confirmation_Box(warning_buf) == 0) {
+                    if (GENDRAW::Do_Confirmation_Box(owner, warning_buf) == 0) {
                         video::Set_Page_Back();
                         animate::Draw(0, 0, grid_background[0]);
                         video::Copy_Back_To_Off();

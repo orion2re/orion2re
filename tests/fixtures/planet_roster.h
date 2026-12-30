@@ -3,9 +3,8 @@
 #include "game/game_state.h"
 
 namespace test_planets {
-    inline s_planet_data& Record(uint32_t key) {
+    inline s_planet_data& Record(uint32_t key, game::s_game_state& state = game::current_state) {
         const game::id_planet id{key};
-        auto& state = game::current_state;
         auto [it, inserted] = state.planets.try_emplace(id);
         if (inserted) {
             it->second.id = id;
@@ -16,16 +15,15 @@ namespace test_planets {
         return it->second;
     }
 
-    inline s_planet_data& Set(uint32_t key, s_planet_data planet) {
+    inline s_planet_data& Set(uint32_t key, s_planet_data planet, game::s_game_state& state = game::current_state) {
         planet.id = game::id_planet{key};
-        return Record(key) = planet;
+        return Record(key, state) = planet;
     }
 
-    inline void Resize_Dense(uint32_t count) {
-        auto& state = game::current_state;
+    inline void Resize_Dense(uint32_t count, game::s_game_state& state = game::current_state) {
         std::erase_if(state.planets, [count](const auto& entry) { return entry.first.id >= count; });
         std::erase_if(state.planet_order, [count](auto id) { return id.id >= count; });
-        for (uint32_t i = 0; i < count; ++i) Record(i);
+        for (uint32_t i = 0; i < count; ++i) Record(i, state);
     }
 
     inline void Reset(uint32_t count = 0) {

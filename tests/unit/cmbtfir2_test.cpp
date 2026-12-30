@@ -38,7 +38,7 @@ DOCTEST_TEST_CASE("breaking an unused duplicate Stasis Field preserves its targe
     source.weapon_hits[1] = 1;
     source.weapon_hits_per_unit[1] = 1;
     MOX::combat_data[1].stasis_source_idx = 0;
-    COMBAT1::Init_Ship_For_Start_Of_Turn(0);
+    COMBAT1::Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, 0);
     DOCTEST_REQUIRE(source.weapons[0].shots_left == 0);
     DOCTEST_REQUIRE(source.weapons[1].shots_left == 1);
 
@@ -61,7 +61,7 @@ DOCTEST_TEST_CASE("breaking a committed duplicate Stasis Field releases one targ
     source.weapon_hits[1] = 1;
     source.weapon_hits_per_unit[1] = 1;
     MOX::combat_data[1].stasis_source_idx = 0;
-    COMBAT1::Init_Ship_For_Start_Of_Turn(0);
+    COMBAT1::Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, 0);
     DOCTEST_REQUIRE(source.weapons[0].shots_left == 0);
 
     int16_t damage = 1;
@@ -84,7 +84,7 @@ DOCTEST_TEST_CASE("breaking duplicate Black Hole Generators follows slot reserva
     source.weapon_hits_per_unit[1] = 1;
     MOX::combat_data[1].black_hole_flag = 1;
     MOX::combat_data[1].black_hole_source_idx = 0;
-    COMBAT1::Init_Ship_For_Start_Of_Turn(0);
+    COMBAT1::Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, 0);
     DOCTEST_REQUIRE(source.weapons[0].shots_left == 0);
     DOCTEST_REQUIRE(source.weapons[1].shots_left == 1);
 
@@ -282,7 +282,7 @@ DOCTEST_TEST_CASE("final fire selects missile defenses by weapon identity and ac
             ? WEAPON_TYPE_BEAM
             : WEAPON_TYPE_SPECIAL;
 
-        CMBTFIR2::Final_Fire(0, 7, 9, 0, test_case.is_seeking);
+        CMBTFIR2::Final_Fire(game::current_game, 0, 7, 9, 0, test_case.is_seeking);
 
         DOCTEST_CHECK(
             TEST_STASIS_AREA_EFFECTS::Final_Fire_Count_() ==
@@ -303,7 +303,7 @@ DOCTEST_TEST_CASE("artemis restores the network turn random seed before rolling"
 
     constexpr uint32_t synchronized_seed = 0x13572468u;
     game_random::Set_Random_Seed(synchronized_seed);
-    CMBTFIR2::Save_Artemis_Random_Seed();
+    CMBTFIR2::Save_Artemis_Random_Seed(game::current_state.random_seed);
 
     game_random::Set_Random_Seed(synchronized_seed);
     game_random::Random(100);
@@ -314,7 +314,7 @@ DOCTEST_TEST_CASE("artemis restores the network turn random seed before rolling"
     game_random::Random(5);
     game_random::Random(5);
 
-    CMBTFIR2::Apply_Combat_Artemis_Net(1);
+    CMBTFIR2::Apply_Combat_Artemis_Net(game::current_state, 1);
 
     DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
 
@@ -333,7 +333,7 @@ DOCTEST_TEST_CASE("artemis widens inherent natural properties without sign exten
         CMBTFIR2::artemis_system_net.inherent_modifications = inherent_value;
         CMBTFIR2::artemis_system_net.trigger_chance[SHIP_SIZE_SMALL] = 100;
 
-        CMBTFIR2::Apply_Combat_Artemis_Net(0);
+        CMBTFIR2::Apply_Combat_Artemis_Net(game::current_state, 0);
 
         DOCTEST_CHECK(TEST_STASIS_AREA_EFFECTS::Artemis_Damage_Count_() == 1);
         DOCTEST_CHECK(
@@ -350,7 +350,7 @@ DOCTEST_TEST_CASE("artemis damage pool advances by the configured counter") {
     CMBTFIR2::artemis_system_net.counter = 2;
     CMBTFIR2::artemis_system_net.trigger_chance[SHIP_SIZE_SMALL] = 100;
 
-    CMBTFIR2::Apply_Combat_Artemis_Net(0);
+    CMBTFIR2::Apply_Combat_Artemis_Net(game::current_state, 0);
 
     DOCTEST_CHECK(TEST_STASIS_AREA_EFFECTS::Artemis_Damage_Count_() == 3);
 }

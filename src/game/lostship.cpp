@@ -33,10 +33,11 @@ namespace lostship {
         }
     }
 
-    void Lose_Out_Of_Range_Ships(game::s_game_state& state) {
+    void Lose_Out_Of_Range_Ships(game::s_game& owner) {
+        auto& state = owner.world;
         for (int slot = 0; slot < state.player_count; ++slot) {
             Mark_Out_Of_Range_Ships(state, game::id_player{static_cast<uint32_t>(slot)});
-            COMBFIND::Process_Retreating_Ships(state);
+            COMBFIND::Process_Retreating_Ships(owner);
         }
     }
 }

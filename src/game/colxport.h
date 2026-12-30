@@ -60,7 +60,7 @@ namespace COLXPORT {
      * @brief Draws the population/job summary for one visible colony entry.
      * @param entry_index Visible list entry index.
      */
-    void __cdecl Draw_Info_Pop_For(int16_t entry_index);
+    void Draw_Info_Pop_For(const game::s_game_state& world, int16_t entry_index);
 
     /**
      * @brief Rebuilds the transport popup input fields for the current page.

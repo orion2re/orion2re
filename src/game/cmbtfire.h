@@ -113,25 +113,25 @@ namespace CMBTFIRE {
     int16_t Combat_Ship_Death_Type(const s_combat_data& ship);
 
     /** Finalizes destruction or disabling for a combat ship and triggers any matching effects. */
-    void __cdecl Destroy_Ship(int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state);
+    void Destroy_Ship(game::s_game& owner, int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state);
 
     /** Finalizes ship destruction and identifies the live combat ship responsible when known. */
-    void __cdecl Destroy_Ship_By(int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state, int16_t killer_ship_idx);
+    void Destroy_Ship_By(game::s_game& owner, int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state, int16_t killer_ship_idx);
     void Destroy_Supplied_Ship(game::s_game_state& world, game::s_combat_context& combat,
         int16_t ship_idx, int16_t death_state, int16_t (&ordnance)[15],
         std::span<const int16_t, 2> explosion_widths, const CMBTFIR2::s_tactical_damage_environment& environment);
 
     /** Fires all legal ready weapons from the source ship at the selected target. */
-    int16_t __cdecl Fire_Ship(int16_t source_ship_idx, int16_t sx, int16_t sy, int16_t target_ship_idx, int16_t tx, int16_t ty, int16_t flag);
+    int16_t Fire_Ship(game::s_game& owner, int16_t source_ship_idx, int16_t sx, int16_t sy, int16_t target_ship_idx, int16_t tx, int16_t ty, int16_t flag);
 
     /** Triggers pre-fire weapon specials that activate before the main attack resolution. */
-    void __cdecl Pre_Weapon_Specials(int16_t unit_idx, int16_t target_idx, int16_t target_type);
+    void Pre_Weapon_Specials(game::s_game& owner, int16_t unit_idx, int16_t target_idx, int16_t target_type);
 
     /** Converts reflected damage into an Energy Absorber counterattack against the target ship. */
-    void __cdecl Energy_Absorber_Attack(int16_t unit_idx, int16_t target_idx);
+    void Energy_Absorber_Attack(game::s_game& owner, int16_t unit_idx, int16_t target_idx);
 
     /** Resolves a beam weapon shot against a ship or missile target. */
-    int16_t __cdecl Fire_Beam_Weapon(int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage);
+    int16_t Fire_Beam_Weapon(game::s_game_state& world, int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage);
     int16_t Fire_Flyer_Beam_Shot(game::s_game_state& world, game::s_combat_context& combat,
         int16_t source, int16_t slot, int16_t target, int16_t range, const int16_t (&ordnance)[15]);
 
@@ -173,10 +173,10 @@ namespace CMBTFIRE {
     int16_t __cdecl Fire_Bomb(int16_t ship_idx, int16_t unused_target_idx, int16_t weapon_slot_idx);
 
     /** Resolves a special-weapon activation against the selected ship or missile target. */
-    void __cdecl Fire_Special_Weapon(int16_t ship_idx, int16_t x, int16_t y, int16_t target_idx, int16_t weapon_slot_idx, int16_t target_type);
+    void Fire_Special_Weapon(game::s_game& owner, int16_t ship_idx, int16_t x, int16_t y, int16_t target_idx, int16_t weapon_slot_idx, int16_t target_type);
 
     /** Applies the Black Hole Generator effect to the target ship. */
-    void __cdecl BHG(int16_t source_idx, int16_t target_idx);
+    void BHG(const game::s_game_state& world, int16_t source_idx, int16_t target_idx);
 
     /** Clears the stasis state and weapon availability effects from a ship. */
     void __cdecl Remove_Stasis_Beam(int16_t ship_idx);
@@ -186,7 +186,7 @@ namespace CMBTFIRE {
     void Retarget_Missiles_Aimed_At(const game::s_game_state& world, game::s_combat_context& combat, int16_t unit_idx);
 
     /** Places the target ship into stasis and records the source ship. */
-    void __cdecl Place_Ship_In_Stasis(int16_t ship_idx, int16_t source_idx);
+    void Place_Ship_In_Stasis(const game::s_game_state& world, int16_t ship_idx, int16_t source_idx);
 
     /** Returns a bitfield describing which planetary defenses are currently present. */
     int16_t __cdecl Does_Combat_Planet_Have_Defenses();
@@ -245,7 +245,7 @@ namespace CMBTFIRE {
     int16_t __cdecl Weapon_Can_Fire_At_Missiles(int16_t weapon_idx, uint16_t flags);
 
     /** Returns whether the selected weapon slot can currently reach the target. */
-    int16_t __cdecl Weapon_In_Range(int16_t weapon_slot_idx, int16_t ship_idx, int16_t target_idx, int16_t target_type, int16_t range);
+    int16_t Weapon_In_Range(const game::s_game_state& world, int16_t weapon_slot_idx, int16_t ship_idx, int16_t target_idx, int16_t target_type, int16_t range);
 
     /** Returns whether a spherical effect reaches the selected ship or flyer. */
     bool Spherical_Effect_In_Range(

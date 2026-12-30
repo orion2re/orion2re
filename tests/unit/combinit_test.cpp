@@ -74,7 +74,7 @@ DOCTEST_TEST_CASE("ordinary combat loading zero-extends strategic ammo") {
     ship_slots::Resize(state, 1);
     state.next_ship_id = 90001;
     test_ships::Rows(state).Set_Key_At_Row(0, key);
-    COMBINIT::Load_Combat_Ship(test_ships::Rows(state)[0], key, 0);
+    COMBINIT::Load_Combat_Ship(state, test_ships::Rows(state)[0], key, MOX::combat_data[0], MOX::in_nebula_flag != 0);
 
     DOCTEST_CHECK(TEST_COMBINIT::Tactical_Missile_Ammo_() == UINT8_MAX);
     DOCTEST_CHECK(MOX::combat_data[0].ship_id == key);
@@ -113,7 +113,7 @@ DOCTEST_TEST_CASE("crystal keep retains monster captures and immobilizes retaine
         TEST_COMBINIT::Set_Captured_Ship_(value.owner, 0, 4);
         COMBINIT::crystal_keep = value.crystal_keep;
 
-        COMBINIT::End_Of_Combat(0, 0, 1);
+        COMBINIT::End_Of_Combat(game::current_game, 0, 0, 1);
 
         DOCTEST_CHECK(
             TEST_COMBINIT::Strategic_Ship_Killed_() == !value.retained);
@@ -133,7 +133,7 @@ DOCTEST_TEST_CASE("attacker victory removes a satellite recaptured by the defend
         TEST_COMBINIT::Set_Defender_Recaptured_Satellite_();
         COMBINIT::satellite_capture_enabled = capture_enabled;
 
-        COMBINIT::End_Of_Combat(0, 0, 1);
+        COMBINIT::End_Of_Combat(game::current_game, 0, 0, 1);
 
         DOCTEST_CHECK(TEST_COMBINIT::Satellite_Building_Removed_(
             game::id_colony{0}, BUILDING_STAR_BASE));
@@ -147,7 +147,7 @@ DOCTEST_TEST_CASE("attacker-captured satellite is retained only when enabled") {
         TEST_COMBINIT::Set_Attacker_Captured_Satellite_();
         COMBINIT::satellite_capture_enabled = capture_enabled;
 
-        COMBINIT::End_Of_Combat(0, 0, 1);
+        COMBINIT::End_Of_Combat(game::current_game, 0, 0, 1);
 
         DOCTEST_CHECK(TEST_COMBINIT::Satellite_Building_Removed_(
             game::id_colony{0}, BUILDING_STAR_BASE));
@@ -161,7 +161,7 @@ DOCTEST_TEST_CASE("destroyed attacker-captured satellite is not retained") {
     TEST_COMBINIT::Set_Attacker_Captured_Satellite_(true);
     COMBINIT::satellite_capture_enabled = 1;
 
-    COMBINIT::End_Of_Combat(0, 0, 1);
+    COMBINIT::End_Of_Combat(game::current_game, 0, 0, 1);
 
     DOCTEST_CHECK(TEST_COMBINIT::Satellite_Building_Removed_(
         game::id_colony{0}, BUILDING_STAR_BASE));
@@ -199,7 +199,7 @@ DOCTEST_TEST_CASE("post-battle crew XP respects the configured ceiling and canno
         MOX::combat_data[1].owner = ship.owner;
         MOX::combat_data[1].officer_id = game::NO_LEADER;
 
-        COMBINIT::End_Of_Combat(0, 0, 1);
+        COMBINIT::End_Of_Combat(game::current_game, 0, 0, 1);
 
         DOCTEST_CHECK((world.ships.at(key).crew_experience == value.after));
     }
@@ -235,7 +235,7 @@ DOCTEST_TEST_CASE("survival pods recover more than eight leaders after an expand
         test_ships::Rows(state).Replace_Row(surviving_idx - 1, s_ship_data{.officer_id = game::NO_LEADER, .id = surviving_key});
     }
 
-    COMBINIT::End_Of_Combat(0, 0, 1);
+    COMBINIT::End_Of_Combat(game::current_game, 0, 0, 1);
 
     for (int16_t i = 0; i < leader_count; ++i) {
         const int16_t surviving_idx = leader_count + i + 1;
@@ -249,7 +249,7 @@ DOCTEST_TEST_CASE("large attacker deployment fills both halves before advancing"
     TEST_COMBINIT::Reset_();
     TEST_COMBINIT::Set_Deployment_Fleet_(18, 0, SHIP_SIZE_HUGE, false);
 
-    COMBINIT::Deploy_Ships();
+    COMBINIT::Deploy_Ships(game::current_state);
 
     DOCTEST_CHECK(TEST_COMBINIT::Count_Ships_At_(0, 25, 2) == 1);
     DOCTEST_CHECK(TEST_COMBINIT::Count_Ships_At_(0, 22, 30) == 1);
@@ -260,7 +260,7 @@ DOCTEST_TEST_CASE("large defender deployment commits only valid candidates") {
     TEST_COMBINIT::Reset_();
     TEST_COMBINIT::Set_Deployment_Fleet_(0, 18, SHIP_SIZE_HUGE, true);
 
-    COMBINIT::Deploy_Ships();
+    COMBINIT::Deploy_Ships(game::current_state);
 
     DOCTEST_CHECK(TEST_COMBINIT::Defender_Placements_Are_Valid_());
     DOCTEST_CHECK(TEST_COMBINIT::Count_Ships_At_(1, 58, 30) == 1);
@@ -272,7 +272,7 @@ DOCTEST_TEST_CASE("deployment preserves the configured tactical planet size clas
     TEST_COMBINIT::Set_Deployment_Fleet_(1, 0, SHIP_SIZE_SMALL, false);
     TEST_COMBINIT::Set_Combat_Planet_Size_(SHIP_SIZE_LARGE);
 
-    COMBINIT::Deploy_Ships();
+    COMBINIT::Deploy_Ships(game::current_state);
 
     DOCTEST_CHECK(TEST_COMBINIT::Combat_Planet_Size_() == SHIP_SIZE_LARGE);
 }
@@ -283,7 +283,7 @@ DOCTEST_TEST_CASE("500 ships per side deploy without overlap in either orientati
             TEST_COMBINIT::Reset_();
             TEST_COMBINIT::Set_Deployment_Fleet_(500, 500, size, true);
             MOX::local_player = legacy_world::Decode_Player_Slot(local_player);
-            COMBINIT::Deploy_Ships();
+            COMBINIT::Deploy_Ships(game::current_state);
 
             DOCTEST_REQUIRE(MOX::combat_total_ship_count == 1002);
             DOCTEST_CHECK(MOX::combat_grid_width == 81);
@@ -310,25 +310,26 @@ DOCTEST_TEST_CASE("500 ships per side deploy without overlap in either orientati
     }
     TEST_COMBINIT::Reset_();
     TEST_COMBINIT::Set_Deployment_Fleet_(100, 100, SHIP_SIZE_DOOM_STAR, true);
-    COMBINIT::Deploy_Ships();
+    COMBINIT::Deploy_Ships(game::current_state);
     DOCTEST_CHECK(MOX::combat_grid_height == ORIGINAL_COMBAT_GRID_HEIGHT);
 }
 
 DOCTEST_TEST_CASE("large battlefield camera clamps and wraps parallax without truncation") {
     TEST_COMBINIT::Reset_();
+    game::s_game_state world;
     MOX::combat_grid_height = MAX_COMBAT_GRID_HEIGHT;
     MOX::cur_combat_x = 0;
     MOX::cur_combat_y = 0;
     MOX::combat_near_y = 0;
     MOX::combat_mid_y = 0;
     MOX::combat_far_y = 0;
-    COMBINIT::Snap_Center_Combat_Screen(80, 339);
+    COMBINIT::Snap_Center_Combat_Screen(world, 80, 339);
     DOCTEST_CHECK(MOX::cur_combat_x == 49);
     DOCTEST_CHECK(MOX::cur_combat_y == 322);
     DOCTEST_CHECK(MOX::combat_near_y == (322 * 160) % 480);
     DOCTEST_CHECK(MOX::combat_mid_y == (322 * 80) % 480);
     DOCTEST_CHECK(MOX::combat_far_y == (322 * 20) % 480);
-    COMBINIT::Snap_Center_Combat_Screen(0, 0);
+    COMBINIT::Snap_Center_Combat_Screen(world, 0, 0);
     DOCTEST_CHECK(MOX::combat_near_y == 0);
     DOCTEST_CHECK(MOX::combat_mid_y == 0);
     DOCTEST_CHECK(MOX::combat_far_y == 0);
@@ -356,7 +357,7 @@ DOCTEST_TEST_CASE("time warp BHG phase excludes ordinary ships") {
     TEST_COMBINIT::Set_Black_Hole_Target_(1, 0, true);
     TEST_COMBINIT::Set_Black_Hole_Target_(2, 0, false);
 
-    COMBINIT::Increment_Bhg(game::owner_slot{0}, true);
+    COMBINIT::Increment_Bhg(game::current_game, game::owner_slot{0}, true);
 
     DOCTEST_CHECK(TEST_COMBINIT::Destroyed_(1));
     DOCTEST_CHECK_FALSE(TEST_COMBINIT::Destroyed_(2));
@@ -368,7 +369,7 @@ DOCTEST_TEST_CASE("non-initiative BHG phase includes ordinary ships from the act
     TEST_COMBINIT::Set_Black_Hole_Target_(1, 0, false);
     TEST_COMBINIT::Set_Black_Hole_Target_(2, 1, false);
 
-    COMBINIT::Increment_Bhg(game::owner_slot{0}, true);
+    COMBINIT::Increment_Bhg(game::current_game, game::owner_slot{0}, true);
 
     DOCTEST_CHECK(TEST_COMBINIT::Destroyed_(1));
     DOCTEST_CHECK_FALSE(TEST_COMBINIT::Destroyed_(2));
@@ -381,7 +382,7 @@ DOCTEST_TEST_CASE("simultaneous BHG collapses are collected before destruction")
     TEST_COMBINIT::Set_Black_Hole_Target_(1, 0, false);
     TEST_COMBINIT::Set_Black_Hole_Target_(2, 1, false);
 
-    COMBINIT::Increment_Bhg(game::owner_slot{0});
+    COMBINIT::Increment_Bhg(game::current_game, game::owner_slot{0});
 
     DOCTEST_CHECK(TEST_COMBINIT::Destroyed_(1));
     DOCTEST_CHECK(TEST_COMBINIT::Destroyed_(2));
@@ -503,7 +504,7 @@ DOCTEST_TEST_CASE("fighter garrison replacement restores fixed ammunition") {
     TEST_COMBINIT::Reset_();
     TEST_COMBINIT::Set_Depleted_Fighter_Garrison_();
 
-    COMBINIT::End_Of_Turn_Bookeeping();
+    COMBINIT::End_Of_Turn_Bookeeping(game::current_state);
 
     DOCTEST_CHECK(TEST_COMBINIT::Fighter_Count_() == 5);
     DOCTEST_CHECK(TEST_COMBINIT::Fighter_Ammo_() == 1);
@@ -513,7 +514,7 @@ DOCTEST_TEST_CASE("zero-base-speed ships unload without an endless drive repair 
     TEST_COMBAT_REPAIR::Reset_();
     TEST_COMBAT_REPAIR::Set_Zero_Speed_Unload_();
 
-    COMBINIT::Unload_Combat_Ship(0);
+    COMBINIT::Unload_Combat_Ship(game::current_state, game::current_combat, 0);
 
     DOCTEST_CHECK(TEST_COMBAT_REPAIR::Speed_Calc_Count_() == 0);
     DOCTEST_CHECK(TEST_COMBAT_REPAIR::Drive_Current_Hits_() == 10);
@@ -527,7 +528,7 @@ DOCTEST_TEST_CASE("subsystem damage writeback accepts the unsigned word domain")
         TEST_COMBAT_REPAIR::Reset_();
         TEST_COMBAT_REPAIR::Set_Subsystem_Unload_(maximum, maximum / 2);
 
-        COMBINIT::Unload_Combat_Ship(0);
+        COMBINIT::Unload_Combat_Ship(game::current_state, game::current_combat, 0);
 
         DOCTEST_CHECK(TEST_COMBAT_REPAIR::Stored_Drive_Damage_() == 50);
         DOCTEST_CHECK(TEST_COMBAT_REPAIR::Stored_Shield_Damage_() == 50);
@@ -548,12 +549,12 @@ DOCTEST_TEST_CASE("combat writeback follows a ship key across reordered and reus
     test_ships::Rows(state).Replace_Row(1, s_ship_data{.id = unrelated});
     MOX::combat_data[0].ship_id = original;
     test_ships::Rows(state).Swap_Rows(0, 1);
-    COMBINIT::Unload_Combat_Ship(0);
+    COMBINIT::Unload_Combat_Ship(game::current_state, game::current_combat, 0);
     DOCTEST_CHECK((test_ships::Rows(state)[1].shield_damage_percent == 50));
     DOCTEST_CHECK((test_ships::Rows(state)[0].shield_damage_percent == 0));
 
     test_ships::Rows(state).Replace_Row(1, s_ship_data{.id = replacement});
-    COMBINIT::Unload_Combat_Ship(0);
+    COMBINIT::Unload_Combat_Ship(game::current_state, game::current_combat, 0);
     DOCTEST_CHECK((test_ships::Rows(state)[1].shield_damage_percent == 0));
     DOCTEST_CHECK((test_ships::Rows(state)[0].shield_damage_percent == 0));
 }
@@ -569,11 +570,12 @@ DOCTEST_TEST_CASE("regeneration remains disabled by default") {
 
 DOCTEST_TEST_CASE("denied scroll polls still advance acceleration") {
     TEST_COMBINIT::Reset_();
+    game::s_game owner;
     TEST_COMBINIT::Prepare_Scroll_(1);
-    COMBINIT::Scroll_Combat_Screen();
+    COMBINIT::Scroll_Combat_Screen(owner);
 
     TEST_COMBINIT::Prepare_Scroll_(1);
-    COMBINIT::Scroll_Combat_Screen();
+    COMBINIT::Scroll_Combat_Screen(owner);
 
     DOCTEST_CHECK(TEST_COMBINIT::Scroll_Draw_Count_() == 1);
     DOCTEST_CHECK(TEST_COMBINIT::Combat_X_() == 7);
@@ -581,9 +583,10 @@ DOCTEST_TEST_CASE("denied scroll polls still advance acceleration") {
 
 DOCTEST_TEST_CASE("zero scroll interval remains unrestricted") {
     TEST_COMBINIT::Reset_();
+    game::s_game owner;
     TEST_COMBINIT::Prepare_Scroll_(0);
 
-    COMBINIT::Scroll_Combat_Screen();
+    COMBINIT::Scroll_Combat_Screen(owner);
 
     DOCTEST_CHECK(TEST_COMBINIT::Scroll_Draw_Count_() == 1);
     DOCTEST_CHECK(TEST_COMBINIT::Combat_X_() == 9);

@@ -97,11 +97,11 @@ namespace CMBTFIR2 {
     int16_t Get_Fleet_Ordnance_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner);
 
     /** Applies the Artemis Net effect to eligible combat units. */
-    bool __cdecl Apply_Combat_Artemis_Net(char strategic);
+    bool Apply_Combat_Artemis_Net(game::s_game_state& world, char strategic);
     bool Apply_Strategic_Artemis_Net(game::s_game_state& world, game::s_combat_context& battle);
 
     /** Captures the synchronized random seed used by subsequent Artemis Net combats. */
-    void __cdecl Save_Artemis_Random_Seed();
+    void Save_Artemis_Random_Seed(uint32_t seed);
 
     int16_t __cdecl Used_Teleporter(int16_t ship_idx);
 
@@ -119,16 +119,16 @@ namespace CMBTFIR2 {
 
     int16_t __cdecl Get_Fleet_Security_Bonus(game::owner_slot owner);
 
-    void __cdecl Select_Raid_Internal(int16_t ship_idx, int16_t* raid_type, int16_t* component_idx);
+    void Select_Raid_Internal(game::s_game_state& world, int16_t ship_idx, int16_t* raid_type, int16_t* component_idx);
 
     int16_t __cdecl Get_Combat_Ship_Special_Id(int16_t ship_idx, int16_t occurrence);
 
-    void __cdecl Resolve_Raid(int16_t attacker_idx, int16_t target_idx, int16_t* raiders);
+    void Resolve_Raid(game::s_game& owner, int16_t attacker_idx, int16_t target_idx, int16_t* raiders);
 
     /** Resolves a boarding capture attempt between two combat ships. */
-    void __cdecl Resolve_Capture(int16_t attacker_idx, int16_t defender_idx, int16_t attacker_marines, int16_t target_x, int16_t target_y);
+    void Resolve_Capture(game::s_game& owner, int16_t attacker_idx, int16_t defender_idx, int16_t attacker_marines, int16_t target_x, int16_t target_y);
 
-    void __cdecl Capture_Ship(int16_t ship_idx, int16_t x, int16_t y);
+    void Capture_Ship(game::s_game& owner, int16_t ship_idx, int16_t x, int16_t y);
 
     int16_t __cdecl Already_Boarded(int16_t ship_idx);
 
@@ -189,8 +189,8 @@ namespace CMBTFIR2 {
     /** Opens the boarding popup and returns the selected boarding action. */
     int16_t __cdecl Init_Boarding_Action(int16_t unit_idx, int16_t* boarding_choice_out);
 
-    void __cdecl Defensive_Fire_Check(int16_t target_idx, int16_t target_x, int16_t target_y, int16_t dest_x, int16_t dest_y);
-    void __cdecl Final_Fire(
+    void Defensive_Fire_Check(game::s_game& owner, int16_t target_idx, int16_t target_x, int16_t target_y, int16_t dest_x, int16_t dest_y);
+    void Final_Fire(game::s_game& owner,
         int16_t ship_idx,
         int16_t target_x,
         int16_t target_y,

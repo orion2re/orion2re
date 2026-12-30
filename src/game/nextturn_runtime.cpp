@@ -44,7 +44,7 @@ namespace NEXTTURN {
             Do_Autosave(owner);
         }
 
-        HAROLD::Confirm_Planet_And_Star_Index_Link(HAROLD::s_in_next_turn);
+        HAROLD::Confirm_Planet_And_Star_Index_Link(world, HAROLD::s_in_next_turn);
         if (!Next_Turn_Calc(owner, ai)) return;
 
         MOX::current_screen = MOX::return_screen;
@@ -54,22 +54,22 @@ namespace NEXTTURN {
                 ERIC::Fast_Fade_Out();
                 video::Set_Page_Off();
                 graphics::Fill(0, 0, 0x27f, 0x1df, 0);
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 video::Copy_Off_To_Back();
                 video::Set_Refresh_Stencil();
-                ERIC::Play_Loose_Flic();
+                ERIC::Play_Loose_Flic(owner);
                 SCORE::End_Of_Game_Hi_Score(owner, MOX::local_player);
                 MOX::current_screen = SCREEN_MAIN_MENU;
             } else {
                 if (COLCALC::N_Living_Players(world) < 2) {
                     const auto winner = Get_Winner(world);
                     ERIC::Fast_Fade_Out();
-                    ERIC::Play_Normal_Win_Flic();
+                    ERIC::Play_Normal_Win_Flic(owner);
                     if (winner != game::NO_PLAYER) SCORE::End_Of_Game_Hi_Score(owner, winner);
                     MOX::current_screen = SCREEN_MAIN_MENU;
                 } else if (const auto winner = council::Accepted_Winner(world); winner != game::NO_PLAYER) {
                     if (MOX::local_player != winner) {
-                        ERIC::Play_Loose_Flic();
+                        ERIC::Play_Loose_Flic(owner);
                     }
                     SCORE::End_Of_Game_Hi_Score(owner, MOX::local_player);
                     MOX::current_screen = SCREEN_MAIN_MENU;
@@ -77,7 +77,7 @@ namespace NEXTTURN {
                     for (int i = 0; i < world.player_count; ++i) {
                         if (world.players[i].captured_antares != 0) {
                             fields::Deactivate_Auto_Function();
-                            ERIC::Play_All_Flics();
+                            ERIC::Play_All_Flics(owner);
                             SCORE::End_Of_Game_Hi_Score(owner, world.players[i].id);
                             MOX::current_screen = SCREEN_MAIN_MENU;
                         }

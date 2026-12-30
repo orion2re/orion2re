@@ -10,9 +10,9 @@ namespace MOX2 {
     void Set_Game_Random_Seed(game::s_game_state& world);
 
     /** Resets map-related globals and screen state to their default values. */
-    void __cdecl Init_Map_Defaults();
+    void Init_Map_Defaults(game::s_game_state& world);
     /** Loads default nebula art, then resets the map state. */
-    void Init_Map_Pictures_Default_(const game::s_game_state& world);
+    void Init_Map_Pictures_Default_(game::s_game_state& world);
     extern uint8_t user_wants_n_space_monsters;
     extern uint8_t pan_main_menu_panel;
     extern uint8_t skip_intro;
@@ -64,7 +64,6 @@ namespace MOX2 {
      * Invokes the callback stored in the caller-provided slot if one is present.
      * @param function_entry Points to the callback pointer to execute.
      */
-    void __cdecl Execute_Auto_Function(action_func_t* function_entry);
 
     /**
      * Replaces the current auto-update callback with the caller-provided one.

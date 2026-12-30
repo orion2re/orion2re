@@ -63,7 +63,7 @@ namespace COLDRAW {
     void __cdecl Draw_Veggie_CR(int16_t row_idx, int16_t col_idx, uint8_t draw_pass_count);
 
     // Scans, lays out, or draws colony population icons depending on mode.
-    int16_t __cdecl Do_Colony_Info_Pop_Stuff_For_Pop(game::id_colony colony_idx, int16_t job_filter, int16_t mode, int16_t left_x, int16_t top_y, int16_t right_x, uint8_t show_farm_shadows, int16_t* pop_index_by_slot, int16_t* last_slot_idx_ptr, int16_t* scroll_value_ptr, int16_t* scroll_field_id_ptr);
+    int16_t Do_Colony_Info_Pop_Stuff_For_Pop(const game::s_game_state& world, game::id_colony colony_idx, int16_t job_filter, int16_t mode, int16_t left_x, int16_t top_y, int16_t right_x, uint8_t show_farm_shadows, int16_t* pop_index_by_slot, int16_t* last_slot_idx_ptr, int16_t* scroll_value_ptr, int16_t* scroll_field_id_ptr);
 
     // Draws production, import, and shortage icons for one colony resource row.
     void Draw_Colony_Prod_Both(const s_colony& colony, int16_t prod_type, int16_t x, int16_t y, int16_t width, int16_t spacing, int8_t frame);

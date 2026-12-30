@@ -1,9 +1,10 @@
 #include "pch.h"
 
 namespace COMBAT1 {
-    void Initiate_Boarding_Action(const game::s_game_state& world, int16_t attacker_idx, int16_t defender_idx) {
+    void Initiate_Boarding_Action(game::s_game& owner, int16_t attacker_idx, int16_t defender_idx) {
+        const auto& world = owner.world;
         bool can_board = true;
-        int16_t range = CMBTAI::Range_To_Ship_Squares(attacker_idx, defender_idx);
+        int16_t range = CMBTAI::Range_To_Ship_Squares(world, game::current_combat, attacker_idx, defender_idx);
         int16_t has_transporters = COMBINIT::Does_Combat_Ship_Have_Special(attacker_idx, SPECIAL_TRANSPORTERS);
         int16_t max_range = has_transporters == 1
             ? BOARDING::board_range.transporters
@@ -65,7 +66,7 @@ namespace COMBAT1 {
                         "Damper Field prevents transporter boarding.");
                     CMBTDRW1::Refresh_Combat_Screen_Full();
                 } else {
-                    int16_t bearing = CMBTDRW1::Relative_Bearing(defender_idx, attacker_idx);
+                    int16_t bearing = CMBTDRW1::Relative_Bearing(owner.world, game::current_combat, defender_idx, attacker_idx);
                     int16_t shield_idx = CMBTFIRE::Facing_Shield(bearing);
                     if (target->shield_arc_current[shield_idx] > 0) {
                         can_board = false;
@@ -109,47 +110,47 @@ namespace COMBAT1 {
                         msg_player = factions::Player(MOX::defending_faction);
                     }
                     if (MOX::local_player != msg_player) {
-                        COMBAT1::Send_Tactical_Combat_Message(msg_player, TACTICAL_NET_MSG_BOARDING_ACTION, defender_idx, marines_sent, result);
+                        COMBAT1::Send_Tactical_Combat_Message(owner, msg_player, TACTICAL_NET_MSG_BOARDING_ACTION, defender_idx, marines_sent, result);
                     }
                 }
 
                 if (result == 1) { // Raid
                     if (MOX::combat_data[MOX::cur_ship].special_status_flag == 1) {
                         if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                            CMBTSPEC::Draw_Cloak(MOX::cur_ship, 2);
+                            CMBTSPEC::Draw_Cloak(world, MOX::cur_ship, 2);
                         }
                         MOX::combat_data[MOX::cur_ship].special_status_flag = 2;
-                        Recalculate_Combat_Ship(MOX::cur_ship);
+                        Recalculate_Combat_Ship(world, game::current_combat, MOX::cur_ship);
                     } else if (MOX::combat_data[MOX::cur_ship].special_status_flag == 4) {
                         if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                            CMBTSPEC::Draw_Cloak(MOX::cur_ship, 5);
+                            CMBTSPEC::Draw_Cloak(world, MOX::cur_ship, 5);
                         }
                         MOX::combat_data[MOX::cur_ship].special_status_flag = 6;
                     }
                     CMBTFIR2::Set_Boarded_Flag(MOX::cur_ship);
-                    CMBTFIR2::Resolve_Raid(MOX::cur_ship, defender_idx, &marines_sent);
+                    CMBTFIR2::Resolve_Raid(owner, MOX::cur_ship, defender_idx, &marines_sent);
                     MOX::combat_data[MOX::cur_ship].marine_count += (int8_t)marines_sent;
                 } else if (result == 2) { // Capture
                     if (MOX::combat_data[MOX::cur_ship].special_status_flag == 1) {
                         if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                            CMBTSPEC::Draw_Cloak(MOX::cur_ship, 2);
+                            CMBTSPEC::Draw_Cloak(world, MOX::cur_ship, 2);
                         }
                         MOX::combat_data[MOX::cur_ship].special_status_flag = 2;
-                        Recalculate_Combat_Ship(MOX::cur_ship);
+                        Recalculate_Combat_Ship(world, game::current_combat, MOX::cur_ship);
                     } else if (MOX::combat_data[MOX::cur_ship].special_status_flag == 4) {
                         if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                            CMBTSPEC::Draw_Cloak(MOX::cur_ship, 5);
+                            CMBTSPEC::Draw_Cloak(world, MOX::cur_ship, 5);
                         }
                         MOX::combat_data[MOX::cur_ship].special_status_flag = 6;
                     }
                     CMBTFIR2::Set_Boarded_Flag(MOX::cur_ship);
-                    CMBTFIR2::Resolve_Capture(MOX::cur_ship, defender_idx, marines_sent, target->x * 20, target->y * 20);
+                    CMBTFIR2::Resolve_Capture(owner, MOX::cur_ship, defender_idx, marines_sent, target->x * 20, target->y * 20);
                 }
 
                 MOX::board_flag = 0;
                 if (MOX::net_flag != 0) {
                     NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                    CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                    CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
                 }
             }
         }

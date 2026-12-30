@@ -3,7 +3,7 @@
 namespace npcdiplo {
     uint16_t ai_surrender_delay = 150;
 
-    static int32_t Tech_Trade_Value(const game::s_game_state& state,
+    int32_t Tech_Trade_Value(const game::s_game_state& state,
         game::id_player recipient,
         game::id_player other,
         int16_t tech_app_idx,
@@ -24,27 +24,8 @@ namespace npcdiplo {
         return tech_value;
     }
 
-    int32_t Tech_Trade_Value(game::id_player recipient, game::id_player other, int16_t tech_app_idx,
-        const newtech::s_competition_scores& scores) {
-        return Tech_Trade_Value(game::current_state, recipient, other, tech_app_idx, scores);
-    }
-
     int __cdecl reverse_compare_tech(const void* a, const void* b) {
         return ((const s_npcdiplo_tech*)b)->value - ((const s_npcdiplo_tech*)a)->value;
-    }
-
-    void __cdecl Get_Differential_Tech_List(
-        game::id_player player,
-        game::id_player other,
-        uint32_t min_tech_value,
-        uint32_t max_tech_value,
-        uint8_t* tech_list_indices,
-        int32_t* tech_list_values,
-        int16_t* tech_count,
-        int16_t sort_flag,
-        newtech::s_competition_scores* prepared_scores) {
-        Get_Differential_Tech_List(game::current_state, player, other, min_tech_value, max_tech_value,
-            tech_list_indices, tech_list_values, tech_count, sort_flag, prepared_scores);
     }
 
     void Get_Differential_Tech_List(const game::s_game_state& state, game::id_player player, game::id_player other,
@@ -99,10 +80,6 @@ namespace npcdiplo {
                 tech_list_values[i] = human_tech[i].value;
             }
         }
-    }
-
-    game::id_player __cdecl NPC_Surrender_Check(game::id_player player) {
-        return NPC_Surrender_Check(game::current_state, player);
     }
 
     game::id_player NPC_Surrender_Check(game::s_game_state& state, game::id_player player) {

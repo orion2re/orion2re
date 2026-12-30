@@ -755,7 +755,7 @@ namespace MOX {
      * Copies persisted game-setup values into the active global settings.
      * @param settings Source settings record loaded from save data.
      */
-    void __cdecl Apply_Save_Settings(s_settings* settings);
+    void Apply_Save_Settings(game::s_game_state& world, s_settings* settings);
     inline game::s_game_rules Read_Rules(const s_settings& source) {
         return {source.random_events, source.xenons_exist, source.game_difficulty,
             source.strategic_combat_flag, source.galaxy_size, source.galaxy_age,

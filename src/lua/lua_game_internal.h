@@ -79,12 +79,6 @@ namespace orion2re::lua::game::internal {
         const config::s_generated_enum* metadata,
         bool* has_trait,
         s_invalid_builtin_trait_value* invalid_value = nullptr);
-    e_player_builtin_trait_result Read_Player_Builtin_Trait(
-        ::game::id_player player_id,
-        const char* trait_id,
-        const config::s_generated_enum* metadata,
-        bool* has_trait,
-        s_invalid_builtin_trait_value* invalid_value = nullptr);
     bool Read_Player_Storage_Reference(lua_State* lua_state,
         int index,
         s_lua_storage_reference* reference);

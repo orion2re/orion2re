@@ -10,7 +10,7 @@ namespace maintain {
 
     /// Scraps player assets until the maintenance deficit is resolved.
     /// @param player Player whose upkeep is being processed.
-    void Player_Maintenance(game::s_game_state& state, game::id_player player);
+    void Player_Maintenance(game::s_game& owner, game::id_player player);
 
     extern uint8_t ship_scrap_refund_percent;
 
@@ -25,6 +25,6 @@ namespace maintain {
     /// @param at_colony_only Whether ships must be at an owned colony.
     /// @param restricted_mission Whether only a restricted set of missions is allowed.
     /// @param ship_type Ship class to target.
-    void Kill_Ships(game::s_game_state& state, game::id_player player, bool at_colony_only, bool restricted_mission, int16_t ship_type,
+    void Kill_Ships(game::s_game& owner, game::id_player player, bool at_colony_only, bool restricted_mission, int16_t ship_type,
         std::span<const int32_t, MAX_SHIPS> worths);
 } // namespace maintain

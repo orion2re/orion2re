@@ -411,7 +411,7 @@ namespace COMBINIT {
         int16_t combat_winner = 0;
 
         if (star_idx == game::ANTARES_POSITION) {
-            ERIC::Play_Dimensional_Portal_Flic();
+            ERIC::Play_Dimensional_Portal_Flic(owner);
         }
 
         auto& world = state;
@@ -496,7 +496,7 @@ namespace COMBINIT {
 
         if (MOX::defending_faction.code < MAX_PLAYERS && !antares) {
             if (HAROLD::Player_Has_Artemis_Net(&state.players[MOX::defending_faction.code], &state.stars.at(destination.star_id.get()))) {
-                abort_tactical = CMBTFIR2::Apply_Combat_Artemis_Net(0);
+                abort_tactical = CMBTFIR2::Apply_Combat_Artemis_Net(owner.world, 0);
                 if (abort_tactical == 0) {
                     KEN::Ken_Get_Text_Message(0x53, msg_buf, 80);
                 } else {
@@ -846,14 +846,14 @@ namespace COMBINIT {
                 Init_Special_Devices(i);
             }
 
-            Deploy_Ships();
+            Deploy_Ships(owner.world);
             RUSS::Mox_Update();
 
             MOX::auto_combat_flag[0] = 0;
             MOX::auto_combat_flag[1] = 0;
             MOX::skan_flag = 0;
 
-            COMBAT1::Add_Tactical_Combat_Fields();
+            COMBAT1::Add_Tactical_Combat_Fields(world);
             RUSS::Mox_Update();
 
             combat_winner = COMBAT1::Check_For_Winner();
@@ -868,7 +868,7 @@ namespace COMBINIT {
                 }
                 NETMOX::Mox_Send_Message(owner, state.players[net_plr].network_player_id, TACTICAL_NET_PACKET_INIT_SYNC, &MOX::combat_init, sizeof(MOX::combat_init));
                 NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                CMBTMOV1::Wait_Until_Net_Opponent_Finished(0);
+                CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 0);
             }
 
             RUSS::Mox_Update();
@@ -905,19 +905,19 @@ namespace COMBINIT {
             }
         }
 
-        End_Of_Combat(star_idx, colony_pop, combat_winner);
+        End_Of_Combat(owner, star_idx, colony_pop, combat_winner);
 
         if (combat_winner == 1 || combat_winner == 0x29A) {
             const auto* ship = first_ship(plr2_ships);
             if (MOX::attacking_faction.code < MAX_PLAYERS && MOX::defending_faction.code >= 10 && ship && ship->d.speed > 0) {
-                NETMOX::Russ_Event_Monster_Update(world, MOX::defending_faction, game::NO_PLANET, MOX::attacking_faction);
+                NETMOX::Russ_Event_Monster_Update(owner, MOX::defending_faction, game::NO_PLANET, MOX::attacking_faction);
             }
         }
 
         if (combat_winner == -1 || combat_winner == 0x29A) {
             const auto* ship = first_ship(plr1_ships);
             if (MOX::defending_faction.code < MAX_PLAYERS && MOX::attacking_faction.code >= 10 && ship && ship->d.speed > 0) {
-                NETMOX::Russ_Event_Monster_Update(world, MOX::attacking_faction, game::NO_PLANET, MOX::defending_faction);
+                NETMOX::Russ_Event_Monster_Update(owner, MOX::attacking_faction, game::NO_PLANET, MOX::defending_faction);
             }
         }
 
@@ -1729,7 +1729,7 @@ namespace COMBINIT {
         }
     }
 
-    void __cdecl Plasma_Web_Damage(game::owner_slot owner, bool time_warp_only) {
+    void Plasma_Web_Damage(game::s_game& owner, game::owner_slot side, bool time_warp_only) {
         if (MOX::combat_total_ship_count <= 0) {
             return;
         }
@@ -1745,7 +1745,7 @@ namespace COMBINIT {
                 continue;
             }
 
-            if (owner != game::NO_OWNER && ship->owner != owner) {
+            if (side != game::NO_OWNER && ship->owner != side) {
                 continue;
             }
 
@@ -1784,7 +1784,7 @@ namespace COMBINIT {
             }
             if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
                 if (CMBTDRW1::Ship_Completely_On_Screen(i) == 0) {
-                    COMBINIT::Snap_Center_Combat_Screen(ship->x, ship->y);
+                    COMBINIT::Snap_Center_Combat_Screen(owner.world, ship->x, ship->y);
                 }
 
                 BEAMS::Add_Damage_Indicator_For_Ship(
@@ -1800,7 +1800,7 @@ namespace COMBINIT {
 
             int16_t cause = CMBTFIRE::Is_Combat_Ship_Dead(i);
             if (cause != 0) {
-                CMBTFIRE::Destroy_Ship(i, ship->x * 20, ship->y * 20, cause);
+                CMBTFIRE::Destroy_Ship(owner, i, ship->x * 20, ship->y * 20, cause);
             } else {
                 if (plasma_web_dissipation == PLASMA_WEB_DISSIPATION_HALVE) {
                     ship->plasma_web_damage /= 2;

@@ -122,7 +122,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "colony UI counts and orders assig
     ESTRINGS::strings[12] = shortcut;
     int16_t indices[] = {-1, -1, -1, -1};
     int16_t last_slot = -1, scroll = 0, field_id = -1;
-    COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(id, -1, 1, 0, 0, 300, 0,
+    COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(game::current_state, id, -1, 1, 0, 0, 300, 0,
         indices, &last_slot, &scroll, &field_id);
     DOCTEST_CHECK(last_slot == 1);
     DOCTEST_CHECK(indices[0] == 1);
@@ -580,7 +580,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "pending refit cannot change a repla
     test_ships::Rows(state).Set_Key_At_Row(0, game::id_ship{90001});
     const auto& ship = test_ships::Rows(state)[0];
     const auto replacement = ship;
-    COLBLDG::Add_Refited_Ship_To_Queue();
+    COLBLDG::Add_Refited_Ship_To_Queue(game::current_game);
     DOCTEST_CHECK(ship == replacement);
     DOCTEST_CHECK(COLBLDG::Pending_Refit_Design() == nullptr);
 }
@@ -610,12 +610,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "refit design selection follows the 
     int16_t selected = 100, hovered = 100;
 
     test_ships::Rows(state).Swap_Rows(0, 1);
-    DOCTEST_CHECK(COLREFIT::Evaluate2_Input(game::current_state, key, &selected, &hovered) == -3);
+    DOCTEST_CHECK(COLREFIT::Evaluate2_Input(game::current_game, key, &selected, &hovered) == -3);
     DOCTEST_CHECK(COLBLDG::refitting_ship == key);
     COLBLDG::Clear_Pending_Refit_Design();
 
     test_ships::Rows(state).Set_Key_At_Row(1, replacement);
-    DOCTEST_CHECK(COLREFIT::Evaluate2_Input(game::current_state, key, &selected, &hovered) == -1);
+    DOCTEST_CHECK(COLREFIT::Evaluate2_Input(game::current_game, key, &selected, &hovered) == -1);
     DOCTEST_CHECK(COLBLDG::Pending_Refit_Design() == nullptr);
 }
 

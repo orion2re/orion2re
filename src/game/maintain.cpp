@@ -6,10 +6,10 @@
 namespace maintain {
     enum class e_building_scrap_phase { nonessential, upkeep, all_but_capitol };
 
-    static void Kill_Research_Buildings(game::s_game_state& state, s_player* player);
-    static void Kill_Buildings(game::s_game_state& state, s_player* player, e_building_scrap_phase phase);
-    static void Kill_Spy(game::s_game_state& state, s_player* player);
-    static void Kill_Leaders(game::s_game_state& state, s_player* player);
+    static void Kill_Research_Buildings(game::s_game& owner, s_player* player);
+    static void Kill_Buildings(game::s_game& owner, s_player* player, e_building_scrap_phase phase);
+    static void Kill_Spy(game::s_game& owner, s_player* player);
+    static void Kill_Leaders(game::s_game& owner, s_player* player);
 
     uint8_t research_building_table[4] = {
         BUILDING_AUTOLAB,
@@ -36,10 +36,11 @@ namespace maintain {
         return building_idx != BUILDING_CAPITOL;
     }
 
-    void Player_Maintenance(game::s_game_state& state, game::id_player player_id) {
+    void Player_Maintenance(game::s_game& owner, game::id_player player_id) {
+        auto& state = owner.world;
         auto* player = &state.players.at(player_id.id);
         if (player->do_not_research) {
-            Kill_Research_Buildings(state, player);
+            Kill_Research_Buildings(owner, player);
         }
 
         if ((int32_t)player->surplus_bc + player->bc >= 0) {
@@ -49,7 +50,7 @@ namespace maintain {
         int32_t worths[MAX_SHIPS];
         memset(worths, 0, sizeof(worths));
         const auto kill_ships = [&](bool at_colony_only, bool restricted_mission, int16_t ship_type) {
-            Kill_Ships(state, player_id, at_colony_only, restricted_mission, ship_type, worths);
+            Kill_Ships(owner, player_id, at_colony_only, restricted_mission, ship_type, worths);
         };
 
         uint8_t eligible_players[MAX_PLAYERS];
@@ -111,7 +112,7 @@ namespace maintain {
             kill_ships(0, 1, SHIP_TYPE_COMBAT);
         }
 
-        Kill_Buildings(state, player, e_building_scrap_phase::nonessential);
+        Kill_Buildings(owner, player, e_building_scrap_phase::nonessential);
         kill_ships(1, 1, SHIP_TYPE_OUTPOST);
         kill_ships(1, 0, SHIP_TYPE_OUTPOST);
         kill_ships(0, 1, SHIP_TYPE_OUTPOST);
@@ -120,18 +121,18 @@ namespace maintain {
         kill_ships(1, 1, SHIP_TYPE_COMBAT);
         kill_ships(0, 1, SHIP_TYPE_TRANSPORT);
         kill_ships(0, 1, SHIP_TYPE_COMBAT);
-        Kill_Buildings(state, player, e_building_scrap_phase::upkeep);
+        Kill_Buildings(owner, player, e_building_scrap_phase::upkeep);
         kill_ships(1, 0, SHIP_TYPE_TRANSPORT);
         kill_ships(0, 0, SHIP_TYPE_TRANSPORT);
         kill_ships(1, 1, SHIP_TYPE_COLONY);
         kill_ships(0, 1, SHIP_TYPE_COLONY);
         kill_ships(1, 0, SHIP_TYPE_COLONY);
         kill_ships(0, 0, SHIP_TYPE_COLONY);
-        Kill_Spy(state, player);
+        Kill_Spy(owner, player);
         kill_ships(1, 0, SHIP_TYPE_COMBAT);
         kill_ships(0, 0, SHIP_TYPE_COMBAT);
-        Kill_Leaders(state, player);
-        Kill_Buildings(state, player, e_building_scrap_phase::all_but_capitol);
+        Kill_Leaders(owner, player);
+        Kill_Buildings(owner, player, e_building_scrap_phase::all_but_capitol);
 
     }
 
@@ -152,7 +153,8 @@ namespace maintain {
      * half of the building's cost, and a difficulty-based bonus is applied unless they have reached objective 100.
      * If the colony was currently producing the removed building, its production is reset.
      */
-    static void Kill_Research_Buildings(game::s_game_state& state, s_player* player) {
+    static void Kill_Research_Buildings(game::s_game& owner, s_player* player) {
+        auto& state = owner.world;
         int32_t player_idx = (int32_t)(player->id.id);
         bool any_removed = false;
 
@@ -185,7 +187,7 @@ namespace maintain {
         }
 
         if (any_removed) {
-            COLCALC::Do_Player_Colony_Calculations(state, player->id);
+            COLCALC::Do_Player_Colony_Calculations(owner, player->id);
         }
     }
 
@@ -210,7 +212,8 @@ namespace maintain {
      * Reduces the number of spies for a player if they have a negative BC balance (deficit).
      * The spies are removed until the deficit is cleared or all spies are gone.
      */
-    static void Kill_Spy(game::s_game_state& state, s_player* player) {
+    static void Kill_Spy(game::s_game& owner, s_player* player) {
+        auto& state = owner.world;
         int deficit = (int)player->bc + (int)player->surplus_bc;
 
         if (deficit < 0) {
@@ -237,11 +240,12 @@ namespace maintain {
                 }
             }
 
-            COLCALC::Do_Player_Colony_Post_Production(state, player->id);
+            COLCALC::Do_Player_Colony_Post_Production(owner, player->id);
         }
     }
 
-    static void Kill_Leaders(game::s_game_state& state, s_player* player) {
+    static void Kill_Leaders(game::s_game& owner, s_player* player) {
+        auto& state = owner.world;
         bool searched_without_removal = false;
         int32_t balance = (int32_t)player->surplus_bc + player->bc;
 
@@ -257,7 +261,7 @@ namespace maintain {
                     if (OFFICER::Officer_Maintenance(state, player->id, leader) > 0) {
                         OFFICER::Deassign_Officer(state, leader);
                         searched_without_removal = false;
-                        COLCALC::Do_Player_Colony_Calculations(state, player->id);
+                        COLCALC::Do_Player_Colony_Calculations(owner, player->id);
 
                         s_MSG msg;
                         memset(&msg, 0, sizeof(msg));
@@ -330,7 +334,8 @@ namespace maintain {
         return worth;
     }
 
-    static void Kill_Buildings(game::s_game_state& state, s_player* player, e_building_scrap_phase phase) {
+    static void Kill_Buildings(game::s_game& owner, s_player* player, e_building_scrap_phase phase) {
+        auto& state = owner.world;
         int16_t player_idx = (int16_t)(player->id.id);
         bool no_more_buildings = false;
 
@@ -376,7 +381,7 @@ namespace maintain {
                     player->bc += state.rules.game_difficulty;
                 }
 
-                COLCALC::Recalculate_Colony_And_Player(state, colony_idx);
+                COLCALC::Recalculate_Colony_And_Player(owner, colony_idx);
 
                 s_MSG msg;
                 memset(&msg, 0, sizeof(msg));

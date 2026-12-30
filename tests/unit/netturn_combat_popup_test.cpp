@@ -25,7 +25,7 @@ namespace COMBFIND {
 }
 
 namespace TEXTBOX {
-    void __cdecl Timed_Text_Box(const char*, const char* message, uint16_t duration) {
+    void Timed_Text_Box(game::s_game&, const char*, const char* message, uint16_t duration) {
         ++popup.count;
         popup.message = message != nullptr ? message : "";
         popup.duration = duration;
@@ -33,12 +33,12 @@ namespace TEXTBOX {
 }
 
 namespace ERIC {
-    void __cdecl Play_Amoeba_Flic() { DOCTEST_FAIL_CHECK("unexpected amoeba cinematic"); }
-    void __cdecl Play_Planetary_Destruction_Flic() { DOCTEST_FAIL_CHECK("unexpected planetary destruction"); }
+    void Play_Amoeba_Flic(game::s_game&) { DOCTEST_FAIL_CHECK("unexpected amoeba cinematic"); }
+    void Play_Planetary_Destruction_Flic(game::s_game&) { DOCTEST_FAIL_CHECK("unexpected planetary destruction"); }
 }
 
 namespace COLBOMB {
-    void __cdecl Colony_Bombing_Screen(s_combat_bomb_result*) { DOCTEST_FAIL_CHECK("unexpected bombardment"); }
+    void Colony_Bombing_Screen(game::s_game&, s_combat_bomb_result*) { DOCTEST_FAIL_CHECK("unexpected bombardment"); }
 }
 
 namespace COLGCBT {

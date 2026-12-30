@@ -21,10 +21,6 @@ namespace KEN {
     void __cdecl Ken_Init() {
     }
 
-    uint16_t __cdecl Get_Weighted_Choice(uint16_t* weights, int16_t count) {
-        return Get_Weighted_Choice(game::current_state, weights, count);
-    }
-
     uint16_t Get_Weighted_Choice(game::s_game_state& state, uint16_t* weights, int16_t count) {
         uint32_t sum;
 
@@ -72,14 +68,14 @@ namespace KEN {
         return idx;
     }
 
-    void __cdecl Load_Player_Ship_Palette(game::owner_slot owner) {
+    void Load_Player_Ship_Palette(const game::s_game_state& world, game::owner_slot owner) {
         s_animation_header* palette_anim;
 
         const auto player = factions::Player(owner);
         if (player != game::NO_PLAYER) {
             palette_anim = (s_animation_header*)buffer::Buffer_Reload(
                 "ships.lbx",
-                (uint8_t)game::current_state.players[player.id].color * 50 + 49,
+                (uint8_t)world.players[player.id].color * 50 + 49,
                 MOX::global_cache_seg);
         } else {
             switch (owner.code) {
@@ -123,10 +119,6 @@ namespace KEN {
         } else {
             JIM::Get_Text_Message("KENTEXT.LBX", (int16_t)msg_index, buffer, message_arg);
         }
-    }
-
-    void __cdecl Init_NPC_Personalities_Objectives_Themes() {
-        Init_NPC_Personalities_Objectives_Themes(game::current_state);
     }
 
     void Init_NPC_Personalities_Objectives_Themes(game::s_game_state& state) {
@@ -393,10 +385,6 @@ namespace KEN {
         }
     }
 
-    void __cdecl Get_Derelict_Applications(game::id_player player, uint16_t* app_array, int16_t* app_count) {
-        Get_Derelict_Applications(game::current_state, player, app_array, app_count);
-    }
-
     void Get_Derelict_Applications(const game::s_game_state& state, game::id_player player, uint16_t* app_array, int16_t* app_count) {
         int16_t best_shield_idx = SHIELD_NO_SHIELD;
         int16_t max_weapon_idx = WEAPON_LASER_CANNON;
@@ -455,15 +443,15 @@ namespace KEN {
         }
     }
 
-    s_animation_header* Get_Ship_Picture_Seg(const s_ship_data& ship) {
-        return Get_Ship_Picture_Seg(ship.d.previous_owner, ship.d.picture_num);
+    s_animation_header* Get_Ship_Picture_Seg(const game::s_game_state& world, const s_ship_data& ship) {
+        return Get_Ship_Picture_Seg(world, ship.d.previous_owner, ship.d.picture_num);
     }
 
-    s_animation_header* __cdecl Get_Ship_Picture_Seg(game::owner_slot owner, int16_t ship_type) {
+    s_animation_header* Get_Ship_Picture_Seg(const game::s_game_state& world, game::owner_slot owner, int16_t ship_type) {
         int8_t color = MAX_PLAYERS;
         const auto player = factions::Player(owner);
         if (player != game::NO_PLAYER) {
-            color = (int8_t)game::current_state.players[player.id].color;
+            color = (int8_t)world.players[player.id].color;
         }
 
         return (s_animation_header*)buffer::Buffer_Reload(

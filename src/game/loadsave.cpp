@@ -85,19 +85,19 @@ namespace LOADSAVE {
         if (type == 0) {
             video::Set_Refresh_Full();
             draw_game_popup_to_back = 1;
-            GENDRAW::Message_Box(message);
+            GENDRAW::Message_Box(owner, message);
             fields::Clear_Fields();
             Restore_Game_Popup(owner);
         } else if (type == 1) {
             video::Set_Refresh_Full();
             draw_game_popup_to_back = 1;
-            result = GENDRAW::Do_Confirmation_Box(message);
+            result = GENDRAW::Do_Confirmation_Box(owner, message);
             fields::Clear_Fields();
             Restore_Game_Popup(owner);
         } else if (type == 3) {
             video::Set_Refresh_Full();
             draw_game_popup_to_back = 1;
-            GENDRAW::Warning_Box(message);
+            GENDRAW::Warning_Box(owner, message);
             fields::Clear_Fields();
             Restore_Game_Popup(owner);
         }
@@ -425,7 +425,7 @@ namespace LOADSAVE {
                     if (MOX::settings.language > 4) {
                         MOX::settings.language = 0;
                     }
-                    LOADSAVE::Reload_Language_Strings();
+                    LOADSAVE::Reload_Language_Strings(owner.world);
                     HAROLD::Write_Language_Setting_File();
                 }
                 return;
@@ -927,7 +927,7 @@ namespace LOADSAVE {
                 break;
         }
 
-        MAINSCR::Draw_Main_Main_Screen(owner.world);
+        MAINSCR::Draw_Main_Main_Screen(owner);
         video::Copy_Off_To_Back();
         video::Set_Refresh_Stencil();
 
@@ -1159,7 +1159,7 @@ namespace LOADSAVE {
                     video::Set_Page_Back();
                     graphics::Fill(0, 0, 639, 479, 0);
                     MAINSCR::Draw_Mini_Main_Screen(owner);
-                    MAINSCR::Draw_Main_Main_Screen(owner.world);
+                    MAINSCR::Draw_Main_Main_Screen(owner);
                     video::Copy_Back_To_Off();
                 }
             } else if (input == game_popup_fields->btn_main_quit_id) {
@@ -1184,7 +1184,7 @@ namespace LOADSAVE {
                     video::Set_Page_Back();
                     graphics::Fill(0, 0, 639, 479, 0);
                     MAINSCR::Draw_Mini_Main_Screen(owner);
-                    MAINSCR::Draw_Main_Main_Screen(owner.world);
+                    MAINSCR::Draw_Main_Main_Screen(owner);
                     video::Copy_Back_To_Off();
                 }
             } else if (input == game_popup_fields->btn_main_options_id) {
@@ -1533,7 +1533,7 @@ namespace LOADSAVE {
 
         snprintf(message_buffer, sizeof(message_buffer), message_format, save_slot + 1, save_description->description);
 
-        int16_t choice = HAROLD::User_Box(&MOX::draw_main_screen_to_back, message_buffer, 1);
+        int16_t choice = HAROLD::User_Box(owner, &MOX::draw_main_screen_to_back, message_buffer, 1);
         if (choice != 0) {
             FILEDEF::Load_Game(owner, (int8_t)MOX::settings.active_save_slot);
             MOX::return_screen = SCREEN_HOTSEAT_SELECT_PLAYER;
@@ -1667,18 +1667,18 @@ namespace LOADSAVE {
         }
     }
 
-    void __cdecl Reload_Language_Strings() {
+    void Reload_Language_Strings(game::s_game_state& world) {
         HAROLD::Load_H_Strings();
         RUSS::Load_Russ_Strings();
         ESTRINGS::Load_E_Strings();
         HAROLD::Load_Language_Fonts();
         HAROLD::Load_Leader_Titles();
-        HAROLD::Set_Language_Race_Names();
+        HAROLD::Set_Language_Race_Names(world);
         TECHINIT::Load_Tech_Names();
-        INITSHIP::Update_Ship_Names_To_New_Language();
+        INITSHIP::Update_Ship_Names_To_New_Language(world);
     }
 
-    void Auto_Load_Last_Saved_Game(const game::s_game& owner, int16_t* out_flag) {
+    void Auto_Load_Last_Saved_Game(game::s_game& owner, int16_t* out_flag) {
         int32_t save_descriptions_buffer[10];
         char text_buffer[200];
 
@@ -1689,7 +1689,7 @@ namespace LOADSAVE {
 
         snprintf(text_buffer, sizeof(text_buffer), format_str, slot + 1, MOX::save_game_description[slot].description);
 
-        int16_t box_res = HAROLD::User_Box(&MOX::draw_main_screen_to_back, text_buffer, 1);
+        int16_t box_res = HAROLD::User_Box(owner, &MOX::draw_main_screen_to_back, text_buffer, 1);
 
         if (box_res != 0) {
             FILEDEF::Save_Game(owner, static_cast<int16_t>(MOX::settings.active_save_slot));

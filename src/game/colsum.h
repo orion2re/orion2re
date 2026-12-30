@@ -49,7 +49,7 @@ namespace COLSUM {
 
     void Add_Fields(const game::s_game_state& world);
 
-    void __cdecl Add_Fields_Pop_For(int16_t row_idx);
+    void Add_Fields_Pop_For(const game::s_game_state& world, int16_t row_idx);
 
     void Update_Col_List(const game::s_game_state& world);
 
@@ -99,19 +99,19 @@ namespace COLSUM {
 
     void Draw_Colony_Summary_For_Colony(game::s_game_state& world, int16_t index);
 
-    void __cdecl Draw_Info_Pop_For(int16_t row_idx);
+    void Draw_Info_Pop_For(const game::s_game_state& world, int16_t row_idx);
 
     void __cdecl Colsum_Connect_Galaxy_Map_Stars(int16_t star_idx1, int16_t star_idx2, s_colors* pattern);
 
     void Draw_Bar_Indicator(const game::s_game_state& world);
 
-    bool Evaluate_Input(game::s_game_state& world, int16_t* input_val, int16_t* scan_val);
+    bool Evaluate_Input(game::s_game& owner, int16_t* input_val, int16_t* scan_val);
 
-    bool Evaluate_Col_List_Input(game::s_game_state& world, int16_t* field_ptr, int16_t* scan_val);
+    bool Evaluate_Col_List_Input(game::s_game& owner, int16_t* field_ptr, int16_t* scan_val);
 
-    void Evaluate_Colony_Pop_Input(game::s_game_state& world, int16_t* input_field_1, int16_t* input_field_2, int16_t colony_idx_in_list);
+    void Evaluate_Colony_Pop_Input(game::s_game& owner, int16_t* input_field_1, int16_t* input_field_2, int16_t colony_idx_in_list);
 
-    int16_t __cdecl Get_Selected_Pop(int16_t row_idx, int16_t job_idx);
+    int16_t Get_Selected_Pop(const game::s_game_state& world, int16_t row_idx, int16_t job_idx);
 
     int16_t Get_Scanned_Pop(const game::s_game_state& world, int16_t colony_list_row, int16_t job_type);
 

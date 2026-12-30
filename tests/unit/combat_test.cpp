@@ -18,12 +18,7 @@ namespace {
 
     s_combat_data combat_data[MAX_COMBAT_SHIPS];
     s_missile missiles[MAX_COMBAT_FLYERS];
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        return rows;
-    }();
     s_colony colonies[1];
-    auto& players = game::current_state.players;
     s_qship qcombat_data[MAX_SHIPS + 1];
     uint32_t random_result;
     uint32_t random_bound;
@@ -34,16 +29,21 @@ namespace {
     orion2re::lua::game::s_combat_beam_damage_context beam_damage_contexts[3];
 } // namespace
 
-namespace TEST_BOMBARDMENT_AMMO {
+struct s_bombardment_fixture {
+    game::s_game owner;
+    game::s_game_state& world = owner.world;
+    test_ships::s_rows ships{world};
+
     void Reset_() {
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
-        ship_slots::Resize(game::current_state, 1);
-        game::current_state.next_ship_id = 90000u + MAX_SHIPS;
+        ship_slots::Resize(world, 1);
+        world.next_ship_id = 90000u + MAX_SHIPS;
         ships.Set_Key_At_Row(0, Ship_Key(0));
         memset(colonies, 0, sizeof(colonies));
-        test_colonies::Reset(1);
-        players = ::player_roster::Make_Roster();
+        game::Reset_Colonies(world);
+        test_colonies::Record(0, world);
+        world.players = ::player_roster::Make_Roster();
         memset(qcombat_data, 0, sizeof(qcombat_data));
         memset(TECHDATA::hull_data, 0, sizeof(TECHDATA::hull_data));
         memset(TECHDATA::shields, 0, sizeof(TECHDATA::shields));
@@ -76,7 +76,7 @@ namespace TEST_BOMBARDMENT_AMMO {
         beam_damage_calls = 0;
         memset(beam_damage_contexts, 0, sizeof(beam_damage_contexts));
     }
-} // namespace TEST_BOMBARDMENT_AMMO
+};
 
 namespace TEST_COMBAT_BEAM_DAMAGE {
     void Set_Adjustment_(int16_t adjustment) {
@@ -94,7 +94,7 @@ namespace TEST_COMBAT_BEAM_DAMAGE {
 } // namespace TEST_COMBAT_BEAM_DAMAGE
 
 namespace orion2re::lua::game {
-    std::int16_t Modify_Combat_Beam_Damage(
+    std::int16_t Modify_Combat_Beam_Damage(::game::s_game&,
         const s_combat_beam_damage_context* context, std::int64_t damage) {
         beam_damage_contexts[beam_damage_calls++] = *context;
         return static_cast<std::int16_t>(damage + beam_damage_adjustment);
@@ -108,6 +108,7 @@ namespace MOX {
     int16_t fighter_beam_type[9];
     int16_t fighter_bomb_type[9];
     uint16_t apply_damage_to_planet;
+    int16_t in_nebula_flag;
     s_combat_bomb_result combat_bomb_result;
 } // namespace MOX
 
@@ -176,8 +177,8 @@ namespace INITSHIP {
 } // namespace INITSHIP
 
 namespace COMBINIT {
-    void Load_Combat_Ship(const s_ship_data&, game::id_ship key, int16_t combat_idx) {
-        s_combat_data* ship = &MOX::combat_data[combat_idx];
+    void Load_Combat_Ship(const game::s_game_state&, const s_ship_data&, game::id_ship key, s_combat_data& unit, bool) {
+        auto* ship = &unit;
         ship->ship_id = key;
         const int16_t weapon_ids[] = {
             kBeamWeapon,
@@ -215,16 +216,16 @@ namespace CMBTFIR2 {
 } // namespace CMBTFIR2
 
 namespace CMBTFIRE {
-    int16_t __cdecl Fire_Ship(int16_t, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t) {
+    int16_t Fire_Ship(game::s_game&, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t) {
         return 0;
     }
 } // namespace CMBTFIRE
 
-DOCTEST_TEST_CASE("tactical bombardment orders supplied ships by descending hull size") {
-    TEST_BOMBARDMENT_AMMO::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "tactical bombardment orders supplied ships by descending hull size") {
+    Reset_();
     game::id_ship keys[] = {Ship_Key(0), Ship_Key(1), Ship_Key(2)};
     const int8_t sizes[] = {1, 3, 2};
-    ship_slots::Resize(game::current_state, 3);
+    ship_slots::Resize(world, 3);
     for (int i = 0; i < 3; ++i) {
         ships.Set_Key_At_Row(i, keys[i]);
         ships[i].owner = factions::From_Legacy(kAttacker);
@@ -232,11 +233,13 @@ DOCTEST_TEST_CASE("tactical bombardment orders supplied ships by descending hull
         ships[i].d.size = sizes[i];
     }
     constexpr game::id_colony wide{70000};
-    test_colonies::Set(wide.id, game::current_state.colonies.at(game::id_colony{0}));
+    auto colony = world.colonies.at(game::id_colony{0});
+    colony.id = wide;
+    test_colonies::Record(wide.id, world) = colony;
     s_combat_bomb_result result{.colony_id = wide};
     result.attacker = factions::From_Legacy(kAttacker);
     ships.Swap_Rows(0, 1);
-    COMBAT::Tactical_Bombardment(keys, &result);
+    COMBAT::Tactical_Bombardment(owner, keys, &result);
     DOCTEST_CHECK(MOX::cmbt_colony_id == wide);
     DOCTEST_CHECK(keys[0] == Ship_Key(1));
     DOCTEST_CHECK(keys[1] == Ship_Key(2));
@@ -245,8 +248,8 @@ DOCTEST_TEST_CASE("tactical bombardment orders supplied ships by descending hull
     DOCTEST_CHECK(MOX::combat_total_ship_count == 4);
 }
 
-DOCTEST_TEST_CASE("stellar converters choose the strongest active enemy ship without a random draw") {
-    TEST_BOMBARDMENT_AMMO::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "stellar converters choose the strongest active enemy ship without a random draw") {
+    Reset_();
     MOX::combat_total_ship_count = 5;
     qcombat_data[1].player = factions::From_Legacy(kAttacker);
     qcombat_data[0].player = qcombat_data[2].player = qcombat_data[3].player = qcombat_data[4].player = game::owner_slot{1};
@@ -265,13 +268,13 @@ DOCTEST_TEST_CASE("stellar converters choose the strongest active enemy ship wit
     DOCTEST_CHECK(random_calls == 0);
 }
 
-DOCTEST_TEST_CASE("tactical bombardment advances only torpedo cooldown") {
-    TEST_BOMBARDMENT_AMMO::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "tactical bombardment advances only torpedo cooldown") {
+    Reset_();
     game::id_ship keys[] = {Ship_Key(0)};
     s_combat_bomb_result result{.colony_id = game::id_colony{0}};
     result.attacker = factions::From_Legacy(kAttacker);
 
-    COMBAT::Tactical_Bombardment(keys, &result);
+    COMBAT::Tactical_Bombardment(owner, keys, &result);
 
     const s_combat_data* ship = &combat_data[1];
     DOCTEST_CHECK(ship->weapons[0].ammo == 20);
@@ -280,26 +283,26 @@ DOCTEST_TEST_CASE("tactical bombardment advances only torpedo cooldown") {
     DOCTEST_CHECK((ship->weapons[3].ammo == 20));
 }
 
-DOCTEST_TEST_CASE("tactical bombardment refreshes attacker fighter weapons") {
-    TEST_BOMBARDMENT_AMMO::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "tactical bombardment refreshes attacker fighter weapons") {
+    Reset_();
     game::id_ship keys[] = {Ship_Key(0)};
     s_combat_bomb_result result{.colony_id = game::id_colony{0}};
     result.attacker = factions::From_Legacy(kAttacker);
 
-    COMBAT::Tactical_Bombardment(keys, &result);
+    COMBAT::Tactical_Bombardment(owner, keys, &result);
 
     DOCTEST_CHECK(MOX::fighter_beam_type[kAttacker] == kBestPointDefenseWeapon);
     DOCTEST_CHECK(MOX::fighter_bomb_type[kAttacker] == kBestBombWeapon);
 }
 
-DOCTEST_TEST_CASE("tactical bombardment enforces ship caps without counting support ships") {
+DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "tactical bombardment enforces ship caps without counting support ships") {
     const int16_t limits[] = {1, ORIGINAL_MAX_COMBAT_SHIPS_PER_SIDE, MAX_COMBAT_SHIPS_PER_SIDE};
     for (int16_t limit : limits) {
-        TEST_BOMBARDMENT_AMMO::Reset_();
+        Reset_();
         COMBINIT::max_ships_per_side = limit;
         std::vector<game::id_ship> keys;
         keys.reserve(MAX_SHIPS);
-        ship_slots::Resize(game::current_state, MAX_SHIPS);
+        ship_slots::Resize(world, MAX_SHIPS);
         for (int16_t i = 0; i < MAX_SHIPS; ++i) {
             keys.push_back(Ship_Key(i));
             ships.Set_Key_At_Row(i, keys.back());
@@ -309,19 +312,19 @@ DOCTEST_TEST_CASE("tactical bombardment enforces ship caps without counting supp
         s_combat_bomb_result result{.colony_id = game::id_colony{0}};
         result.attacker = factions::From_Legacy(kAttacker);
 
-        COMBAT::Tactical_Bombardment(keys, &result);
+        COMBAT::Tactical_Bombardment(owner, keys, &result);
 
         DOCTEST_CHECK(MOX::combat_total_ship_count == limit + 1);
         DOCTEST_CHECK(combat_data[limit].weapons[0].count == 1);
         DOCTEST_CHECK(combat_data[limit + 1].weapons[0].count == 0);
     }
-    TEST_BOMBARDMENT_AMMO::Reset_();
+    Reset_();
 }
 
-DOCTEST_TEST_CASE("strategic target selection supports expanded fleets with one RNG draw") {
+DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic target selection supports expanded fleets with one RNG draw") {
     const int16_t enemy_counts[] = {1, 502, 503, 1141, MAX_SHIPS - 1};
     for (int16_t enemy_count : enemy_counts) {
-        TEST_BOMBARDMENT_AMMO::Reset_();
+        Reset_();
         qcombat_data[1].player = factions::From_Legacy(kAttacker);
         MOX::combat_total_ship_count = enemy_count + 2;
         for (int16_t i = 2; i < MOX::combat_total_ship_count; ++i) {
@@ -333,15 +336,15 @@ DOCTEST_TEST_CASE("strategic target selection supports expanded fleets with one 
             random_result = selection;
             random_calls = 0;
 
-            DOCTEST_CHECK(COMBAT::QGet_Target(1) == selection + 1);
+            DOCTEST_CHECK(COMBAT::QGet_Target(world, game::current_combat, 1) == selection + 1);
             DOCTEST_CHECK(random_bound == enemy_count);
             DOCTEST_CHECK(random_calls == 1);
         }
     }
 }
 
-DOCTEST_TEST_CASE("strategic target selection preserves eligible target order") {
-    TEST_BOMBARDMENT_AMMO::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic target selection preserves eligible target order") {
+    Reset_();
     MOX::combat_total_ship_count = 8;
     MOX::cmbt_colony_id = game::id_colony{0};
     qcombat_data[1].player = factions::From_Legacy(kAttacker);
@@ -355,31 +358,31 @@ DOCTEST_TEST_CASE("strategic target selection preserves eligible target order") 
         random_result = selection;
         random_calls = 0;
 
-        DOCTEST_CHECK(COMBAT::QGet_Target(1) == expected_targets[selection - 1]);
+        DOCTEST_CHECK(COMBAT::QGet_Target(world, game::current_combat, 1) == expected_targets[selection - 1]);
         DOCTEST_CHECK(random_bound == 2);
         DOCTEST_CHECK(random_calls == 1);
     }
 }
 
-DOCTEST_TEST_CASE("strategic target selection falls back to colony only for attacker") {
-    TEST_BOMBARDMENT_AMMO::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic target selection falls back to colony only for attacker") {
+    Reset_();
     qcombat_data[1].player = factions::From_Legacy(kAttacker);
 
-    DOCTEST_CHECK(COMBAT::QGet_Target(1) == -1);
+    DOCTEST_CHECK(COMBAT::QGet_Target(world, game::current_combat, 1) == -1);
     MOX::cmbt_colony_id = game::id_colony{0};
-    DOCTEST_CHECK(COMBAT::QGet_Target(1) == 0);
+    DOCTEST_CHECK(COMBAT::QGet_Target(world, game::current_combat, 1) == 0);
     qcombat_data[0].status = 1;
-    DOCTEST_CHECK(COMBAT::QGet_Target(1) == -1);
+    DOCTEST_CHECK(COMBAT::QGet_Target(world, game::current_combat, 1) == -1);
     qcombat_data[0].status = 2;
-    DOCTEST_CHECK(COMBAT::QGet_Target(1) == -1);
+    DOCTEST_CHECK(COMBAT::QGet_Target(world, game::current_combat, 1) == -1);
     qcombat_data[0].status = 0;
     qcombat_data[1].player = factions::From_Legacy(1);
-    DOCTEST_CHECK(COMBAT::QGet_Target(1) == -1);
+    DOCTEST_CHECK(COMBAT::QGet_Target(world, game::current_combat, 1) == -1);
     DOCTEST_CHECK(random_calls == 0);
 }
 
-DOCTEST_TEST_CASE("strategic attacks use strategic weapon damage") {
-    TEST_BOMBARDMENT_AMMO::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic attacks use strategic weapon damage") {
+    Reset_();
     constexpr int16_t attacker_idx = 1;
     constexpr int16_t target_idx = 0;
     constexpr int16_t weapon_id = 7;
@@ -406,19 +409,19 @@ DOCTEST_TEST_CASE("strategic attacks use strategic weapon damage") {
     qcombat_data[attacker_idx].bomb_weapon_id = weapon_id;
     qcombat_data[target_idx].max_hits = 30000;
 
-    COMBAT::Beam_Attack(attacker_idx, target_idx);
+    COMBAT::Beam_Attack(owner, game::current_combat, attacker_idx, target_idx);
     DOCTEST_CHECK((qcombat_data[target_idx].structural_damage == 7));
 
     qcombat_data[target_idx].structural_damage = 0;
-    COMBAT::Missile_Attack(attacker_idx, target_idx);
+    COMBAT::Missile_Attack(world, game::current_combat, attacker_idx, target_idx);
     DOCTEST_CHECK((qcombat_data[target_idx].structural_damage == 7));
 
     qcombat_data[target_idx].structural_damage = 0;
-    COMBAT::Strat_Special_Attack(attacker_idx, target_idx);
+    COMBAT::Strat_Special_Attack(world, game::current_combat, attacker_idx, target_idx);
     DOCTEST_CHECK((qcombat_data[target_idx].structural_damage == 7));
 
     qcombat_data[target_idx].structural_damage = 0;
-    COMBAT::Strat_Bomb_Attack(attacker_idx);
+    COMBAT::Strat_Bomb_Attack(world, game::current_combat, attacker_idx);
     DOCTEST_CHECK((qcombat_data[target_idx].structural_damage == 7));
 
     qcombat_data[target_idx].structural_damage = 0;
@@ -428,8 +431,8 @@ DOCTEST_TEST_CASE("strategic attacks use strategic weapon damage") {
     DOCTEST_CHECK((qcombat_data[target_idx].structural_damage == 36));
 }
 
-DOCTEST_TEST_CASE("strategic beam damage passes each hit through the Lua rule boundary") {
-    TEST_BOMBARDMENT_AMMO::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic beam damage passes each hit through the Lua rule boundary") {
+    Reset_();
     constexpr int16_t attacker_idx = 1;
     constexpr int16_t target_idx = 0;
     constexpr int16_t weapon_id = 7;
@@ -446,7 +449,7 @@ DOCTEST_TEST_CASE("strategic beam damage passes each hit through the Lua rule bo
     qcombat_data[target_idx].max_hits = 30000;
     TEST_COMBAT_BEAM_DAMAGE::Set_Adjustment_(5);
 
-    COMBAT::Beam_Attack(attacker_idx, target_idx);
+    COMBAT::Beam_Attack(owner, game::current_combat, attacker_idx, target_idx);
 
     DOCTEST_CHECK((qcombat_data[target_idx].structural_damage == 12));
     DOCTEST_CHECK(TEST_COMBAT_BEAM_DAMAGE::Calls_() == 1);
@@ -458,8 +461,8 @@ DOCTEST_TEST_CASE("strategic beam damage passes each hit through the Lua rule bo
     DOCTEST_CHECK(context.beam_count == 1);
 }
 
-DOCTEST_TEST_CASE("strategic beam damage context follows salvo retargeting") {
-    TEST_BOMBARDMENT_AMMO::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic beam damage context follows salvo retargeting") {
+    Reset_();
     constexpr int16_t attacker_idx = 1;
     constexpr int16_t first_target_idx = 0;
     constexpr int16_t second_target_idx = 2;
@@ -479,7 +482,7 @@ DOCTEST_TEST_CASE("strategic beam damage context follows salvo retargeting") {
     qcombat_data[second_target_idx].max_hits = 30000;
     MOX::combat_total_ship_count = 3;
 
-    COMBAT::Beam_Attack(attacker_idx, first_target_idx);
+    COMBAT::Beam_Attack(owner, game::current_combat, attacker_idx, first_target_idx);
 
     DOCTEST_CHECK((qcombat_data[first_target_idx].structural_damage == 7));
     DOCTEST_CHECK(qcombat_data[first_target_idx].status == 1);
@@ -495,7 +498,7 @@ DOCTEST_TEST_CASE("strategic beam damage context follows salvo retargeting") {
     DOCTEST_CHECK(second.beam_count == 2);
 }
 
-DOCTEST_TEST_CASE("strategic missile attacks use configured scanner reductions") {
+DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic missile attacks use configured scanner reductions") {
     struct s_scanner_case {
         int16_t player;
         int16_t technology;
@@ -508,7 +511,7 @@ DOCTEST_TEST_CASE("strategic missile attacks use configured scanner reductions")
     };
 
     for (const s_scanner_case& test_case : cases) {
-        TEST_BOMBARDMENT_AMMO::Reset_();
+        Reset_();
         constexpr int16_t attacker_idx = 1;
         constexpr int16_t target_idx = 0;
         constexpr int16_t weapon_idx = 7;
@@ -525,23 +528,23 @@ DOCTEST_TEST_CASE("strategic missile attacks use configured scanner reductions")
         qcombat_data[target_idx].missile_defense_bonus = 5;
         qcombat_data[target_idx].max_hits = 30000;
         if (test_case.player < MAX_PLAYERS) {
-            players[test_case.player].tech_applications[test_case.technology] =
+            world.players[test_case.player].tech_applications[test_case.technology] =
                 TECH_RESEARCH_STATUS_RESEARCHED;
         }
 
-        COMBAT::Missile_Attack(attacker_idx, target_idx);
+        COMBAT::Missile_Attack(world, game::current_combat, attacker_idx, target_idx);
 
         DOCTEST_CHECK((qcombat_data[target_idx].structural_damage == 0));
     }
 }
 
-DOCTEST_TEST_CASE("empty tactical bombardment uses the context attacker") {
-    TEST_BOMBARDMENT_AMMO::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "empty tactical bombardment uses the context attacker") {
+    Reset_();
     ships[0].owner = factions::From_Legacy(3);
     s_combat_bomb_result result{.colony_id = game::id_colony{0}};
     result.attacker = factions::From_Legacy(kAttacker);
 
-    COMBAT::Tactical_Bombardment({}, &result);
+    COMBAT::Tactical_Bombardment(owner, {}, &result);
 
     DOCTEST_CHECK(MOX::attacking_faction.code == kAttacker);
     DOCTEST_CHECK(MOX::fighter_beam_type[kAttacker] == kBestPointDefenseWeapon);

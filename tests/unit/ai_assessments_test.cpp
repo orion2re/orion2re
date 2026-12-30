@@ -695,8 +695,8 @@ DOCTEST_TEST_CASE("new galaxy seeds guards, paired wormholes and distinct office
 }
 
 DOCTEST_TEST_CASE("system demand choice and acceptance retain identity across modal changes") {
-    test::s_game_state fixture;
-    auto& world = game::current_state;
+    game::s_game owner;
+    auto& world = owner.world;
     world.player_count = 2;
     world.next_star_id = 70000;
     world.players[0].home_planet_id = world.players[1].home_planet_id = game::NO_PLANET;
@@ -714,11 +714,10 @@ DOCTEST_TEST_CASE("system demand choice and acceptance retain identity across mo
     const auto original = std::make_unique<game::s_game_state>(world);
     test::s_saved_value prompt{DIP_SCRN::system_demand_prompt};
     static int action;
-    DIP_SCRN::system_demand_prompt = +[](game::id_star key, game::id_player giver, game::id_player asker) -> int16_t {
+    DIP_SCRN::system_demand_prompt = +[](game::s_game_state& state, game::id_star key, game::id_player giver, game::id_player asker) -> int16_t {
         DOCTEST_CHECK(giver == game::id_player{0});
         DOCTEST_CHECK(asker == game::id_player{1});
         if (action == 3) return -1;
-        auto& state = game::current_state;
         if (action == 0) {
             std::swap(state.star_order[0], state.star_order[1]);
             state.star_order_sorted = false;
@@ -736,9 +735,9 @@ DOCTEST_TEST_CASE("system demand choice and acceptance retain identity across mo
     };
     for (action = 0; action < 4; ++action) {
         world = *original;
-        const auto choice = DIP_SCRN::Get_Human_Demand_Choice(game::id_player{0}, game::id_player{1}, 7, *selected);
+        const auto choice = DIP_SCRN::Get_Human_Demand_Choice(owner, game::id_player{0}, game::id_player{1}, 7, *selected);
         DOCTEST_CHECK(choice == (action == 0 ? 1 : 0));
-        if (choice == 1) DIP_SCRN::Diplomacy_Give_In_To_Demand(game::id_player{1}, game::id_player{0}, 7, 0, *selected);
+        if (choice == 1) DIP_SCRN::Diplomacy_Give_In_To_Demand(world, game::id_player{1}, game::id_player{0}, 7, 0, *selected);
         for (const auto& [key, star] : world.stars) {
             if (action == 0 && key == *selected) DOCTEST_CHECK(star.surrender_to[0].Ordered_Recipient() == game::id_player{1});
             else DOCTEST_CHECK(star.surrender_to[0].Is_None());
@@ -1405,8 +1404,8 @@ DOCTEST_TEST_CASE("blockaded colonists farm according to their own planet's food
 }
 
 DOCTEST_TEST_CASE("Dragon popup captures a star key at selection before roster order changes") {
-    test::s_game_state fixture;
-    auto& world = game::current_state;
+    game::s_game owner;
+    auto& world = owner.world;
     world.next_star_id = 90000;
     const auto origin = game::Create_Star(world);
     const auto target = game::Create_Star(world);
@@ -1421,14 +1420,14 @@ DOCTEST_TEST_CASE("Dragon popup captures a star key at selection before roster o
     MOX::galaxy_map_star_field[0] = 6;
     MOX::galaxy_map_star_field[1] = 7;
     int16_t accepted = 0;
-    const auto selected = MAINPUPS::Evaluate_Dragon_New_Star_Input(7, -1, &accepted, *origin);
+    const auto selected = MAINPUPS::Evaluate_Dragon_New_Star_Input(owner, 7, -1, &accepted, *origin);
     DOCTEST_REQUIRE(accepted == 1);
     DOCTEST_CHECK(selected == *target);
     std::swap(world.star_order[0], world.star_order[1]);
     DOCTEST_CHECK(game::Star_Key_At_Row(world, 1) == *origin);
     DOCTEST_CHECK(selected == game::Star_Key_At_Row(world, 0));
     accepted = 0;
-    DOCTEST_CHECK(MAINPUPS::Evaluate_Dragon_New_Star_Input(4, -1, &accepted, *origin) == game::NO_STAR);
+    DOCTEST_CHECK(MAINPUPS::Evaluate_Dragon_New_Star_Input(owner, 4, -1, &accepted, *origin) == game::NO_STAR);
     DOCTEST_CHECK(accepted == 1);
 }
 
@@ -2477,7 +2476,8 @@ DOCTEST_TEST_CASE("population orders apply jobs, arrivals and partial freight to
     test::s_game_state fixture;
     test::s_saved_value limit{SETTLER::max_pop_freighted};
     SETTLER::max_pop_freighted = 2;
-    auto initial = std::make_unique<game::s_game_state>();
+    auto order_owner = std::make_unique<game::s_game>();
+    auto* initial = &order_owner->world;
     initial->player_count = 2;
     initial->stardate = 35000;
     initial->random_seed = 141;
@@ -2520,13 +2520,13 @@ DOCTEST_TEST_CASE("population orders apply jobs, arrivals and partial freight to
 
     DOCTEST_SUBCASE("reassignment uses colony farm capacity, while local settlement bypasses the source cap") {
         constexpr std::array<int16_t, 1> pick{0};
-        const auto blocked = COLMOVE::Apply_Population_Order(*initial, source, source, pick, ECON_FOOD, route);
+        const auto blocked = COLMOVE::Apply_Population_Order(*order_owner, source, source, pick, ECON_FOOD, route);
         DOCTEST_CHECK(blocked.stop == stop::job_full);
         DOCTEST_CHECK(residents.pop[0].profession == POP::PROF_WORKER);
-        DOCTEST_REQUIRE(COLMOVE::Apply_Population_Order(*initial, source, source, pick, ECON_RESEARCH, route).processed == 1);
+        DOCTEST_REQUIRE(COLMOVE::Apply_Population_Order(*order_owner, source, source, pick, ECON_RESEARCH, route).processed == 1);
         DOCTEST_CHECK(residents.pop[0].profession == POP::PROF_SCIENTIST);
         initial->colonies.at(neighbor).max_farms = 2;
-        const auto moved = COLMOVE::Apply_Population_Order(*initial, source, neighbor, pick, ECON_FOOD, route);
+        const auto moved = COLMOVE::Apply_Population_Order(*order_owner, source, neighbor, pick, ECON_FOOD, route);
         DOCTEST_REQUIRE(moved.processed == 1);
         DOCTEST_CHECK(residents.n_pops == 2);
         DOCTEST_CHECK(initial->colonies.at(neighbor).pop[1].profession == POP::PROF_FARMER);
@@ -2713,7 +2713,7 @@ DOCTEST_TEST_CASE("tactical aftermath settles ships, officers and captured satel
     COMBINIT::real_attack_flag = 0;
     COMBINIT::satellite_capture_enabled = 1;
     COMBINIT::Reset_Satellite_Capture();
-    COMBINIT::End_Of_Combat(game::Star_Row(state, *star), 0, 1);
+    COMBINIT::End_Of_Combat(game::current_game, game::Star_Row(state, *star), 0, 1);
 
     DOCTEST_CHECK(COMBINIT::Take_Captured_Satellite(colony) == BUILDING_STAR_BASE);
     DOCTEST_CHECK(state.colonies.at(colony).buildings[BUILDING_STAR_BASE] == 0);

@@ -138,7 +138,7 @@ namespace {
         game::current_state.players[0].race = STOCK_RACE_ALKARI;
         game::current_state.players[0].traits[trait] = value;
         game_random::Set_Random_Seed(random_seed);
-        KEN::Init_NPC_Personalities_Objectives_Themes();
+        KEN::Init_NPC_Personalities_Objectives_Themes(game::current_state);
         return {
             game::current_state.players[0].objectives,
             game::current_state.players[0].ship_design_theme,

@@ -31,6 +31,7 @@ namespace config {
     bool Commit_Active_Config_Writes(game::s_game& owner, const s_config_write_set* writes,
         s_cfg_diagnostic* diagnostic);
     bool Record_Active_Native_Config_Write(game::s_game& owner, t_variable_id variable_id);
+    bool Record_Active_Native_Config_Write(game::s_ruleset_context& ruleset, t_variable_id variable_id);
     bool Restore_Active_Config(game::s_game& owner, const s_active_config* snapshot,
         s_cfg_diagnostic* diagnostic);
     const s_active_config* Get_Active_Config(const game::s_game& owner);
@@ -57,7 +58,7 @@ namespace config {
         s_cfg_diagnostic* diagnostic,
         const orion2re::lua::s_lua_save_snapshot* lua_snapshot = nullptr,
         bool (*stage_lua_save)(const orion2re::lua::s_lua_save_snapshot*, std::string*) = nullptr);
-    bool Stage_Network_Config_Snapshot(const game::s_game& owner, const void* bytes,
+    bool Stage_Network_Config_Snapshot(game::s_game& owner, const void* bytes,
         uint32_t size,
         s_network_config_candidate** candidate,
         s_cfg_diagnostic* diagnostic);

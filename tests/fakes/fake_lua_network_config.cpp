@@ -38,7 +38,7 @@ namespace config {
         return false;
     }
 
-    bool Record_Active_Native_Config_Write(game::s_game&, t_variable_id) {
+    bool Record_Active_Native_Config_Write(game::s_ruleset_context&, t_variable_id) {
         return true;
     }
 
@@ -61,7 +61,7 @@ namespace config {
         const std::vector<s_mod_requirement>*) {
     }
 
-    bool Stage_Network_Config_Snapshot(const game::s_game&, const void*,
+    bool Stage_Network_Config_Snapshot(game::s_game&, const void*,
         uint32_t,
         s_network_config_candidate**,
         s_cfg_diagnostic*) {

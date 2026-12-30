@@ -25,21 +25,21 @@ namespace debug_game_widgets {
         }
 
         const char* Star_Name(uint16_t bit_index, void* user_data) {
-            (void)user_data;
-            if (bit_index >= (uint16_t)std::ssize(game::current_state.stars)) {
+            const auto& world = **static_cast<const game::s_game_state* const*>(user_data);
+            if (bit_index >= (uint16_t)std::ssize(world.stars)) {
                 return nullptr;
             }
-            return Bounded_Name(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, bit_index)).name, sizeof(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, bit_index)).name));
+            const auto& star = world.stars.at(game::Star_Key_At_Row(world, bit_index));
+            return Bounded_Name(star.name, sizeof(star.name));
         }
 
-        const char* Player_Name(uint16_t bit_index, void* user_data) {
-            (void)user_data;
-            if (bit_index >= (uint16_t)game::current_state.player_count) {
+        const char* Player_Name(const game::s_game_state& world, uint16_t bit_index) {
+            if (bit_index >= (uint16_t)world.player_count) {
                 return nullptr;
             }
             return Bounded_Name(
-                game::current_state.players[bit_index].race_name,
-                sizeof(game::current_state.players[bit_index].race_name));
+                world.players[bit_index].race_name,
+                sizeof(world.players[bit_index].race_name));
         }
 
         const char* Special_Name(uint16_t bit_index, void* user_data) {
@@ -105,23 +105,24 @@ namespace debug_game_widgets {
 #endif
     }
 
-    bool Star_Bitmap(
+    bool Star_Bitmap(const game::s_game_state& world,
         const char* id,
         void* bits,
         uint16_t byte_count,
         uint16_t column_count) {
-        const int16_t star_count = std::clamp<int16_t>(std::ssize(game::current_state.stars), 0, MAX_STARS);
+        const int16_t star_count = std::clamp<int16_t>(std::ssize(world.stars), 0, MAX_STARS);
+        const auto* label_world = &world;
         return debug_widgets::Bit_Field_Checkboxes(
             id,
             bits,
             byte_count,
             (uint16_t)star_count,
             Star_Name,
-            nullptr,
+            &label_world,
             column_count);
     }
 
-    bool Player_Reference(
+    bool Player_Reference([[maybe_unused]] const game::s_game_state& world,
         const char* label,
         int8_t* player_index,
         bool allow_none,
@@ -130,7 +131,7 @@ namespace debug_game_widgets {
         if (label == nullptr || player_index == nullptr) {
             return false;
         }
-        const auto count = std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
+        const auto count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
         const char* preview = "Invalid";
         if (*player_index == -2 && allow_contested) {
             preview = "Contested";
@@ -138,8 +139,8 @@ namespace debug_game_widgets {
             preview = "None";
         } else if (*player_index < count) {
             preview = Bounded_Name(
-                game::current_state.players[*player_index].race_name,
-                sizeof(game::current_state.players[*player_index].race_name));
+                world.players[*player_index].race_name,
+                sizeof(world.players[*player_index].race_name));
         }
         bool changed = false;
         if (ImGui::BeginCombo(label, preview)) {
@@ -154,8 +155,8 @@ namespace debug_game_widgets {
             for (int16_t index = 0; index < count; ++index) {
                 const bool selected = *player_index == index;
                 const char* name = Bounded_Name(
-                    game::current_state.players[index].race_name,
-                    sizeof(game::current_state.players[index].race_name));
+                    world.players[index].race_name,
+                    sizeof(world.players[index].race_name));
                 if (ImGui::Selectable(name, selected)) {
                     *player_index = (int8_t)index;
                     changed = true;
@@ -210,7 +211,7 @@ namespace debug_game_widgets {
 #endif
     }
 
-    bool Planet_Reference(const char* label, game::id_planet* planet_id, bool allow_none) {
+    bool Planet_Reference([[maybe_unused]] const game::s_game_state& world, const char* label, game::id_planet* planet_id, bool allow_none) {
 #if defined(ORION2RE_ENABLE_DEBUG_OVERLAY)
         if (label == nullptr || planet_id == nullptr) {
             return false;
@@ -218,7 +219,7 @@ namespace debug_game_widgets {
         char preview[64];
         if (*planet_id == game::NO_PLANET) {
             strlcpy(preview, "None", sizeof(preview));
-        } else if (game::current_state.planets.contains(*planet_id)) {
+        } else if (world.planets.contains(*planet_id)) {
             snprintf(preview, sizeof(preview), "Planet %u", planet_id->id);
         } else {
             strlcpy(preview, "Invalid", sizeof(preview));
@@ -229,7 +230,7 @@ namespace debug_game_widgets {
                 *planet_id = game::NO_PLANET;
                 changed = true;
             }
-            for (const auto id : game::current_state.planet_order) {
+            for (const auto id : world.planet_order) {
                 char item[64];
                 snprintf(item, sizeof(item), "Planet %u", id.id);
                 if (ImGui::Selectable(item, *planet_id == id)) {
@@ -248,7 +249,7 @@ namespace debug_game_widgets {
 #endif
     }
 
-    bool Colony_Reference(const char* label, game::id_colony* colony_index, bool allow_none) {
+    bool Colony_Reference(const game::s_game_state& world, const char* label, game::id_colony* colony_index, bool allow_none) {
 #if defined(ORION2RE_ENABLE_DEBUG_OVERLAY)
         if (label == nullptr || colony_index == nullptr) {
             return false;
@@ -256,8 +257,8 @@ namespace debug_game_widgets {
         char preview[48];
         if (*colony_index == game::NO_COLONY) {
             strlcpy(preview, "None", sizeof(preview));
-        } else if (game::current_state.colonies.contains(*colony_index)) {
-            snprintf(preview, sizeof(preview), "Colony %u (player %d)", colony_index->id, (int)legacy_world::Encode_Player_Slot(game::current_state.colonies.at(*colony_index).owner));
+        } else if (world.colonies.contains(*colony_index)) {
+            snprintf(preview, sizeof(preview), "Colony %u (player %d)", colony_index->id, (int)legacy_world::Encode_Player_Slot(world.colonies.at(*colony_index).owner));
         } else {
             strlcpy(preview, "Invalid", sizeof(preview));
         }
@@ -267,7 +268,7 @@ namespace debug_game_widgets {
                 *colony_index = game::NO_COLONY;
                 changed = true;
             }
-            for (const auto& [id, colony] : game::current_state.colonies) {
+            for (const auto& [id, colony] : world.colonies) {
                 const auto index = id;
                 char item[64];
                 snprintf(item, sizeof(item), "Colony %u (player %d)", id.id, (int)legacy_world::Encode_Player_Slot(colony.owner));
@@ -282,17 +283,17 @@ namespace debug_game_widgets {
 #else
         (void)label;
         (void)colony_index;
+        (void)world;
         (void)allow_none;
         return false;
 #endif
     }
 
-    bool Officer_Reference(const char* label, game::id_leader* officer, bool allow_none) {
+    bool Officer_Reference([[maybe_unused]] const game::s_game_state& state, const char* label, game::id_leader* officer, bool allow_none) {
 #if defined(ORION2RE_ENABLE_DEBUG_OVERLAY)
         if (label == nullptr || officer == nullptr) {
             return false;
         }
-        const auto& state = game::current_state;
         const int16_t count = state.leaders.size();
         const char* preview = *officer == game::NO_LEADER
             ? "None"
@@ -324,17 +325,17 @@ namespace debug_game_widgets {
 #endif
     }
 
-    bool Player_Bitmap(const char* id, game::player_bitmap* bits, uint16_t column_count) {
+    bool Player_Bitmap([[maybe_unused]] const game::s_game_state& world, const char* id, game::player_bitmap* bits, uint16_t column_count) {
 #if defined(ORION2RE_ENABLE_DEBUG_OVERLAY)
         if (!id || !bits || column_count == 0) return false;
         bool changed = false;
-        const auto count = std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
+        const auto count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
         ImGui::TextUnformatted(id);
         if (ImGui::BeginTable(id, column_count)) {
             for (int16_t slot = 0; slot < count; ++slot) {
                 ImGui::TableNextColumn();
                 ImGui::PushID(slot);
-                changed |= Player_Bit(Player_Name(slot, nullptr), bits, slot);
+                changed |= Player_Bit(Player_Name(world, slot), bits, slot);
                 ImGui::PopID();
             }
             ImGui::EndTable();

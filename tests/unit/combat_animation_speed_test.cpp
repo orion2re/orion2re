@@ -182,7 +182,7 @@ DOCTEST_TEST_CASE("rotation rules ignore cached screen coordinates after a camer
         const uint32_t expected_seed = state.Seed_After_Rolls(2);
         MOX::cur_combat_x = (int16_t)view;
         // These screen coordinates were captured before the camera changed.
-        CMBTMOV1::Rotate_Ship(1, 2, 200, 200);
+        CMBTMOV1::Rotate_Ship(game::current_game, 1, 2, 200, 200);
         DOCTEST_CHECK((state.combat[1].facing_dir == 2));
         DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
     }
@@ -200,7 +200,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live rotation probe keeps the last sa
     flyer.travel_dist = 20;
     flyer.facing_dir = 5;
     int16_t facing = 3;
-    DOCTEST_CHECK(CMBTMOV1::Rotate_Ship_Until_Impact(1, &facing) == 1);
+    DOCTEST_CHECK(CMBTMOV1::Rotate_Ship_Until_Impact(game::current_game, 1, &facing) == 1);
     DOCTEST_CHECK(facing == 1);
     DOCTEST_CHECK((flyer.x == 229 && flyer.y == 210 && flyer.travel_dist == 20 && flyer.facing_dir == 5));
     DOCTEST_CHECK((combat[1].facing_dir == 0));
@@ -222,7 +222,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live rotation moves and resolves both
     missiles[3].speed = 10;
     missiles[3].travel_dist = 20;
     missiles[6] = missiles[3];
-    CMBTMOV1::Rotate_Ship(1, 0, 200, 200);
+    CMBTMOV1::Rotate_Ship(game::current_game, 1, 0, 200, 200);
     DOCTEST_CHECK((combat[1].facing_dir == 0));
     DOCTEST_CHECK((combat[1].armor_remaining == 960));
     DOCTEST_CHECK((missiles[3].type == WEAPON_NO_WEAPONS && missiles[6].type == WEAPON_NO_WEAPONS));
@@ -277,7 +277,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "one-tile translation rolls defensive 
     combat[1].facing_dir = static_cast<int8_t>(CMBTMOV1::Get_Facing(10, 10, 11, 10));
     MOX::combat_grid[11][10] = 2000;
     const auto expected = Seed_After_Rolls(4);
-    DOCTEST_CHECK(CMBTMOV1::Move_Ship(1, 11, 10, 0) == 1);
+    DOCTEST_CHECK(CMBTMOV1::Move_Ship(game::current_game, 1, 11, 10, 0) == 1);
     DOCTEST_CHECK((combat[1].x == 11));
     DOCTEST_CHECK(game_random::Get_Random_Seed() == expected);
 }
@@ -296,7 +296,7 @@ DOCTEST_TEST_CASE("rejected movement preserves display state and rules RNG in ev
                 DOCTEST_CAPTURE(mode);
                 DOCTEST_CAPTURE(super_fast);
                 DOCTEST_CAPTURE(shields);
-                DOCTEST_CHECK(CMBTMOV1::Move_Ship(1, 16, 10, 0) == 0);
+                DOCTEST_CHECK(CMBTMOV1::Move_Ship(game::current_game, 1, 16, 10, 0) == 0);
                 DOCTEST_CHECK(MOX::shields_flag == shields);
                 DOCTEST_CHECK(MOX::dont_draw_ship == -1);
                 DOCTEST_CHECK((state.combat[1].x == 10));
@@ -318,7 +318,7 @@ DOCTEST_TEST_CASE("real movement makes the same defensive fire rolls at every an
         MOX::combat_grid[16][10] = 2000;
         const uint32_t expected_seed = state.Seed_After_Rolls(20);
 
-        DOCTEST_CHECK(CMBTMOV1::Move_Ship(1, 16, 10, 0) == 6);
+        DOCTEST_CHECK(CMBTMOV1::Move_Ship(game::current_game, 1, 16, 10, 0) == 6);
         DOCTEST_CHECK((state.combat[1].x == 16));
         DOCTEST_CHECK((state.combat[1].y == 10));
         DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
@@ -339,7 +339,7 @@ DOCTEST_TEST_CASE("missile beam attacks ignore ship equipment at the matching sl
         const uint32_t expected_seed = state.Seed_After_Rolls(1);
 
         DOCTEST_CAPTURE(displacement);
-        CMBTFIRE::Fire_Ship(1, 200, 200, 3, 210, 210, TARGET_TYPE_MISSILE);
+        CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 3, 210, 210, TARGET_TYPE_MISSILE);
 
         DOCTEST_CHECK((state.missiles[3].quantity == 2));
         DOCTEST_CHECK((state.combat[1].weapons[0].shots_left == 0));
@@ -357,7 +357,7 @@ DOCTEST_TEST_CASE("beam attacks accept missile slots beyond the combat ship arra
     state.missiles[3] = {};
     const uint32_t expected_seed = state.Seed_After_Rolls(1);
 
-    CMBTFIRE::Fire_Ship(1, 200, 200, missile_idx, 210, 210, TARGET_TYPE_MISSILE);
+    CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, missile_idx, 210, 210, TARGET_TYPE_MISSILE);
 
     DOCTEST_CHECK((state.missiles[missile_idx].quantity == 2));
     DOCTEST_CHECK((state.combat[1].weapons[0].shots_left == 0));
@@ -372,7 +372,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "flyer autofire returns pending kills 
     const auto expected_seed = Seed_After_Rolls(3);
     int16_t kills{}, shield{}, reflected{};
 
-    DOCTEST_CHECK(CMBTFIRE::Fire_Beam_Weapon(1, 3, WEAPON_LASER_CANNON,
+    DOCTEST_CHECK(CMBTFIRE::Fire_Beam_Weapon(game::current_state, 1, 3, WEAPON_LASER_CANNON,
         WEAPON_MOD_FLAG_AUTO_FIRE, TARGET_TYPE_MISSILE, &kills, &shield, &reflected) == 2);
     DOCTEST_CHECK(kills == 3);
     DOCTEST_CHECK((missiles[3].quantity == 1));
@@ -404,9 +404,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied beam shot matches live envel
     arena->combat_data = units.data();
     arena->combat_total_ship_count = units.size();
     const CMBTFIRE::s_unit_beam_geometry geometry{
-        CMBTAI::Range_To_Ship(1, 2),
-        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(2, 1)),
-        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(1, 2)),
+        CMBTAI::Range_To_Ship(game::current_state, game::current_combat, 1, 2),
+        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(game::current_state, game::current_combat, 2, 1)),
+        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(game::current_state, game::current_combat, 1, 2)),
     };
     const auto seed = game_random::Get_Random_Seed();
     const auto shot = CMBTFIRE::Fire_Unit_Beam_Shot(*world, *arena, 1, 0, 2, geometry, MOX::ordnance_bonus, {});
@@ -421,7 +421,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied beam shot matches live envel
     DOCTEST_CHECK((units[2].armor_remaining == (reflects ? 1000 : 760)));
     DOCTEST_CHECK(world->random_seed == Seed_After_Rolls(reflects ? 7 : 15));
 
-    CMBTFIRE::Fire_Ship(1, 200, 200, 2, 340, 200, TARGET_TYPE_SHIP);
+    CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 2, 340, 200, TARGET_TYPE_SHIP);
     DOCTEST_CHECK((combat[1].armor_remaining == units[1].armor_remaining));
     DOCTEST_CHECK((combat[2].armor_remaining == units[2].armor_remaining));
     DOCTEST_CHECK((weapon.shots_left == 0));
@@ -448,9 +448,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private beam action matches live slot
     std::array<s_combat_data, 3> units{combat[0], source, target};
     arena->combat_data = units.data();
     arena->combat_total_ship_count = units.size();
-    const auto bearing = CMBTDRW1::Relative_Bearing(1, 2);
+    const auto bearing = CMBTDRW1::Relative_Bearing(game::current_state, game::current_combat, 1, 2);
     const CMBTFIRE::s_unit_beam_geometry geometry{
-        CMBTAI::Range_To_Ship(1, 2), CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(2, 1)),
+        CMBTAI::Range_To_Ship(game::current_state, game::current_combat, 1, 2),
+        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(game::current_state, game::current_combat, 2, 1)),
         CMBTFIRE::Facing_Shield(bearing),
     };
     DOCTEST_REQUIRE(geometry.range == 5);
@@ -470,7 +471,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private beam action matches live slot
     DOCTEST_CHECK(source.special_status_flag == 1);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == seed);
 
-    DOCTEST_CHECK(CMBTFIRE::Fire_Ship(1, 200, 200, 2, 500, 200, TARGET_TYPE_SHIP) == 1);
+    DOCTEST_CHECK(CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 2, 500, 200, TARGET_TYPE_SHIP) == 1);
     DOCTEST_CHECK((source.special_status_flag == units[1].special_status_flag));
     DOCTEST_CHECK((target.armor_remaining == units[2].armor_remaining));
     DOCTEST_CHECK(game_random::Get_Random_Seed() == world->random_seed);
@@ -552,15 +553,15 @@ DOCTEST_TEST_CASE("auto missile targeting uses the Pulsar's actual firing radius
     int32_t score = 0;
 
     missile.x = source.x * 20 + center_x + 30;
-    DOCTEST_REQUIRE(CMBTAI::Range_To_Missile(1, 3) == 1);
-    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(0, 1, 3, TARGET_TYPE_MISSILE, 0) != 0);
-    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(1, &score) == 3);
+    DOCTEST_REQUIRE(CMBTAI::Range_To_Missile(game::current_state, game::current_combat, 1, 3) == 1);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 3, TARGET_TYPE_MISSILE, 0) != 0);
+    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(game::current_state, 1, &score) == 3);
     DOCTEST_CHECK(score > 0);
 
     missile.x = source.x * 20 + center_x + 40;
-    DOCTEST_REQUIRE(CMBTAI::Range_To_Missile(1, 3) == 1);
-    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(0, 1, 3, TARGET_TYPE_MISSILE, 0) == 0);
-    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(1, &score) == -1);
+    DOCTEST_REQUIRE(CMBTAI::Range_To_Missile(game::current_state, game::current_combat, 1, 3) == 1);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 3, TARGET_TYPE_MISSILE, 0) == 0);
+    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(game::current_state, 1, &score) == -1);
 }
 
 DOCTEST_TEST_CASE("real ship firing applies queued beam kills exactly once without rendering") {
@@ -571,7 +572,7 @@ DOCTEST_TEST_CASE("real ship firing applies queued beam kills exactly once witho
         state.Set_Beam(0, 1);
         state.Set_Beam(1, 1);
 
-        CMBTFIRE::Fire_Ship(1, 200, 200, 3, 210, 210, 1);
+        CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 3, 210, 210, 1);
 
         DOCTEST_CHECK((state.missiles[3].quantity == 1));
         DOCTEST_CHECK((state.missiles[3].type == WEAPON_NUCLEAR_MISSILE));
@@ -592,7 +593,7 @@ DOCTEST_TEST_CASE("beam flush precedes anti missile rockets in the real firing p
     TECHDATA::weapons[WEAPON_ANTI_MISSILE_ROCKET].type = WEAPON_TYPE_SPECIAL;
     CMBTSPEC::anti_missile_rocket_accuracy = {100, 0, 1};
 
-    CMBTFIRE::Fire_Ship(1, 200, 200, 3, 210, 210, 1);
+    CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 3, 210, 210, 1);
 
     DOCTEST_CHECK((state.missiles[3].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK((rocket->shots_left == 2));
@@ -613,7 +614,7 @@ DOCTEST_TEST_CASE("real beam kills retarget missiles tracking the destroyed stac
     tracker->is_active = 1;
     state.players[1].tech_applications[TECH_APP_DAUNTLESS_GUIDANCE_SYSTEM] = TECH_RESEARCH_STATUS_RESEARCHED;
 
-    CMBTFIRE::Fire_Ship(1, 200, 200, 3, 210, 210, 1);
+    CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 3, 210, 210, 1);
 
     DOCTEST_CHECK((state.missiles[3].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK((tracker->type == WEAPON_NUCLEAR_MISSILE));
@@ -629,7 +630,7 @@ DOCTEST_TEST_CASE("real point defence destroys an incoming missile stack without
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].max_damage = 20;
 
-    CMBTFIR2::Final_Fire(1, 210, 210, 3, false);
+    CMBTFIR2::Final_Fire(game::current_game, 1, 210, 210, 3, false);
 
     DOCTEST_CHECK((state.missiles[3].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK((state.combat[1].weapons[0].shots_left == 0));
@@ -672,7 +673,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private final beam fire matches live 
     DOCTEST_CHECK((missiles[3].quantity == 2));
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
 
-    CMBTMIS::Resolve_Missile(3, 210, 210, seeking);
+    CMBTMIS::Resolve_Missile(game::current_game, 3, 210, 210, seeking);
     DOCTEST_CHECK((combat[1].armor_remaining == units[1].armor_remaining));
     DOCTEST_CHECK(combat[1].weapons[0].active == units[1].weapons[0].active);
     DOCTEST_CHECK(combat[1].weapons[1].active == units[1].weapons[1].active);
@@ -823,14 +824,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter strikes and return match the 
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
     DOCTEST_CHECK((combat[1].armor_remaining == 1000));
 
-    CMBTMIS::Resolve_Missile(3, 210, 210);
+    CMBTMIS::Resolve_Missile(game::current_game, 3, 210, 210);
     DOCTEST_CHECK((combat[1].armor_remaining == units[1].armor_remaining));
     DOCTEST_CHECK(std::memcmp(&flyers[3], &missiles[3], sizeof(s_missile)) == 0);
     DOCTEST_CHECK((flyers[4].type == missiles[4].type));
     DOCTEST_CHECK(world->random_seed == game_random::Get_Random_Seed());
 
     CMBTMIS::Resolve_Fighter_Impact(*world, *arena, 3, loadout, {350, 210, 10, 10}, {});
-    CMBTMIS::Resolve_Missile(3, 350, 210);
+    CMBTMIS::Resolve_Missile(game::current_game, 3, 350, 210);
     DOCTEST_CHECK((flyers[3].type == WEAPON_NO_WEAPONS && missiles[3].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK(units[2].weapons[0].count == 1);
     DOCTEST_CHECK(bay.count == 1);
@@ -855,7 +856,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live destruction transfers crystal es
         missiles[i].target_unit_idx = 1;
         missiles[i].source_unit_idx = i == 2 ? 1 : 3;
     }
-    CMBTFIRE::Destroy_Ship_By(1, 200, 200, 1, 3);
+    CMBTFIRE::Destroy_Ship_By(game::current_game, 1, 200, 200, 1, 3);
     DOCTEST_CHECK(combat[1].unit_status == 5);
     DOCTEST_CHECK(combat[1].is_retreating == 0);
     DOCTEST_CHECK((combat[1].plasma_web_damage == 0));
@@ -1204,7 +1205,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live defensive fire restores weapon m
     combat[1].drive_current_hits = 0;
     combat[1].ftl_type = DRIVE_NO_DRIVE;
     combat[1].marine_count = 0xFF;
-    CMBTFIR2::Defensive_Fire_Check(1, 200, 200, 200, 200);
+    CMBTFIR2::Defensive_Fire_Check(game::current_game, 1, 200, 200, 200, 200);
     DOCTEST_CHECK(combat[1].unit_status == 5);
     DOCTEST_CHECK(combat[2].weapons[0].active == 1);
     DOCTEST_CHECK(combat[2].weapons[0].shots_left == 0);
@@ -1258,7 +1259,7 @@ DOCTEST_TEST_CASE("beam presentation does not apply missile damage") {
     volley[0].weapon_id = WEAPON_LASER_CANNON;
     volley[0].accum_hit_x = 2;
 
-    BEAMS::Beam_SFX(1, 200, 200, 3, 210, 210, volley, 1);
+    BEAMS::Beam_SFX(game::current_state, 1, 200, 200, 3, 210, 210, volley, 1);
 
     DOCTEST_CHECK((state.missiles[3].quantity == 3));
 }
@@ -1270,12 +1271,12 @@ DOCTEST_TEST_CASE("super fast live retreat pass turns and draws defensive fire b
     MOX::cur_ship = -1;
     const uint32_t expected_seed = state.Seed_After_Rolls(8);
 
-    COMBAT1::Process_Live_Retreats(game::owner_slot{0}, true);
+    COMBAT1::Process_Live_Retreats(game::current_game, game::owner_slot{0}, true);
     DOCTEST_CHECK(MOX::cur_ship == -1);
     DOCTEST_CHECK(state.combat[1].is_retreating == 1);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
 
-    COMBAT1::Process_Live_Retreats(game::owner_slot{0}, false);
+    COMBAT1::Process_Live_Retreats(game::current_game, game::owner_slot{0}, false);
     DOCTEST_CHECK(MOX::cur_ship == 1);
     DOCTEST_CHECK((state.combat[1].facing_dir == 8));
     DOCTEST_CHECK((state.combat[1].unit_status == 5));
@@ -1292,9 +1293,9 @@ DOCTEST_TEST_CASE("real missile launch flight is independent of fast and network
         weapon->weapon_id = WEAPON_MERCULITE_MISSILE;
         weapon->count = 2;
         TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].type = WEAPON_TYPE_MISSILE;
-        const int32_t speed = CMBTMIS::Missile_Speed(WEAPON_MERCULITE_MISSILE, 0, game::owner_slot{0});
+        const int32_t speed = CMBTMIS::Missile_Speed(game::current_state, WEAPON_MERCULITE_MISSILE, 0, game::owner_slot{0});
 
-        CMBTMIS::Fire_Missile(1, 2, 0, 0);
+        CMBTMIS::Fire_Missile(game::current_game, 1, 2, 0, 0);
 
         DOCTEST_CHECK((state.missiles[0].type == WEAPON_MERCULITE_MISSILE));
         DOCTEST_CHECK((state.missiles[0].quantity == 2));
@@ -1343,9 +1344,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private mixed firing matches live lau
     arena->fighter_pursuit[0].valid = true;
     const CMBTMIS::s_tactical_launch launch{{210, 210, 350, 210}, false};
     const CMBTAI::s_flyer_loadout loadout{MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type};
-    const auto bearing = CMBTDRW1::Relative_Bearing(1, 2);
-    const CMBTFIRE::s_unit_beam_geometry geometry{CMBTAI::Range_To_Ship(1, 2),
-        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(2, 1)), CMBTFIRE::Facing_Shield(bearing)};
+    const auto bearing = CMBTDRW1::Relative_Bearing(game::current_state, game::current_combat, 1, 2);
+    const CMBTFIRE::s_unit_beam_geometry geometry{CMBTAI::Range_To_Ship(game::current_state, game::current_combat, 1, 2),
+        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(game::current_state, game::current_combat, 2, 1)), CMBTFIRE::Facing_Shield(bearing)};
     const auto action = CMBTFIRE::Fire_Unit_Weapons(*world, *arena, 1, 2, CMBTDRW1::Get_Weapon_Arc(bearing),
         geometry, loadout, {}, launch);
     DOCTEST_CHECK(action.shots_fired == 5);
@@ -1359,7 +1360,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private mixed firing matches live lau
     DOCTEST_CHECK((missiles[0].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
 
-    CMBTFIRE::Fire_Ship(1, 200, 200, 2, 340, 200, TARGET_TYPE_SHIP);
+    CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 2, 340, 200, TARGET_TYPE_SHIP);
     DOCTEST_CHECK(std::memcmp(flyers.data(), missiles.data(), sizeof(s_missile) * flyers.size()) == 0);
     for (int slot = 0; slot <= 4; ++slot) {
         DOCTEST_CHECK(units[1].weapons[slot].shots_left == 0);
@@ -1401,7 +1402,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private missile launch resolves a rea
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
     DOCTEST_CHECK(world->random_seed == Seed_After_Rolls(8));
 
-    CMBTFIRE::Fire_Ship(1, 200, 200, 2, 220, 200, TARGET_TYPE_SHIP);
+    CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 2, 220, 200, TARGET_TYPE_SHIP);
     DOCTEST_CHECK((target.armor_remaining == units[2].armor_remaining));
     DOCTEST_CHECK((missiles[0].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK(game_random::Get_Random_Seed() == world->random_seed);
@@ -1453,7 +1454,7 @@ DOCTEST_TEST_CASE("real gyro resolution preserves spin and damage RNG ordering w
     const uint32_t expected_seed = game_random::Get_Random_Seed();
     game_random::Set_Random_Seed(42);
 
-    CMBTSPEC::Gyro_Destablizer(1, 2, 2);
+    CMBTSPEC::Gyro_Destablizer(game::current_game, 1, 2, 2);
 
     DOCTEST_CHECK((state.combat[2].facing_dir == (8 + spin) % 16));
     DOCTEST_CHECK((state.combat[2].structure_damage == damage));
@@ -1471,7 +1472,7 @@ DOCTEST_TEST_CASE("super fast dragon breath flies far enough to dissipate before
         TECHDATA::weapons[WEAPON_DRAGON_BREATH].max_damage = 30;
         TECHDATA::weapons[WEAPON_DRAGON_BREATH].natural_mods = 0;
 
-        CMBTMIS::Fire_Missile(1, 2, 0, 0);
+        CMBTMIS::Fire_Missile(game::current_game, 1, 2, 0, 0);
 
         DOCTEST_CHECK((state.missiles[0].type == WEAPON_NO_WEAPONS));
         DOCTEST_CHECK((state.combat[2].armor_remaining == 1000));
@@ -1484,7 +1485,7 @@ DOCTEST_TEST_CASE("plasma web selects the damaged ship even when damage feedback
     s_combat_state state;
     state.combat[2].plasma_web_damage = 2;
 
-    COMBINIT::Plasma_Web_Damage(game::owner_slot{1});
+    COMBINIT::Plasma_Web_Damage(game::current_game, game::owner_slot{1});
 
     DOCTEST_CHECK(MOX::cur_ship == 2);
     DOCTEST_CHECK((state.combat[2].armor_remaining == 992));

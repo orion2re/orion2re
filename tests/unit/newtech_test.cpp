@@ -3,8 +3,7 @@
 #include "doctest/doctest.h"
 
 namespace TEST_NEWTECH_CHOOSE {
-void Reset_();
-s_player* Player_();
+void Reset_(game::s_game_state& world);
 uint32_t Selected_Weight_();
 }
 
@@ -12,9 +11,9 @@ namespace {
 constexpr int16_t kApplication = 1;
 constexpr int16_t kField = TECH_FIELD_ADVANCED_ENGINEERING;
 
-void Prepare_Choice_(int8_t category_modifier = 1) {
-    TEST_NEWTECH_CHOOSE::Reset_();
-    s_player* player = TEST_NEWTECH_CHOOSE::Player_();
+void Prepare_Choice_(game::s_game_state& world, int8_t category_modifier = 1) {
+    TEST_NEWTECH_CHOOSE::Reset_(world);
+    s_player* player = &world.players[0];
     player->objectives = PLAYER_OBJECTIVE_MILITARIST;
     player->research_produced = 100;
     player->tech_applications[kApplication] = TECH_RESEARCH_STATUS_AVAILABLE;
@@ -43,8 +42,8 @@ void Prepare_Choice_(int8_t category_modifier = 1) {
     };
 }
 
-uint32_t Choose_Weight_() {
-    DOCTEST_CHECK(newtech::Choose_Tech_Application(game::current_state, game::id_player{0}, newtech::Installed_Research_Context()) == kApplication);
+uint32_t Choose_Weight_(game::s_game_state& world) {
+    DOCTEST_CHECK(newtech::Choose_Tech_Application(world, game::id_player{0}, newtech::Installed_Research_Context()) == kApplication);
     return TEST_NEWTECH_CHOOSE::Selected_Weight_();
 }
 }
@@ -52,18 +51,19 @@ uint32_t Choose_Weight_() {
 DOCTEST_TEST_SUITE("AI technology choice") {
 
 DOCTEST_TEST_CASE("research ignores missing and unoccupied player IDs") {
-    Prepare_Choice_();
+    game::s_game_state world;
+    Prepare_Choice_(world);
     for (const auto id : {game::NO_PLAYER, game::id_player{1}, game::id_player{65536}}) {
-        DOCTEST_CHECK(newtech::Choose_Tech_Application(game::current_state, id, newtech::Installed_Research_Context()) == TECH_APP_NO_TECH);
-        DOCTEST_CHECK(newtech::Calc_Tech_Value(id, kApplication) == 0);
+        DOCTEST_CHECK(newtech::Choose_Tech_Application(world, id, newtech::Installed_Research_Context()) == TECH_APP_NO_TECH);
+        DOCTEST_CHECK(newtech::Calc_Tech_Value(world, id, kApplication) == 0);
     }
     DOCTEST_CHECK(TEST_NEWTECH_CHOOSE::Selected_Weight_() == 0);
-    DOCTEST_CHECK(Choose_Weight_() == 15);
+    DOCTEST_CHECK(Choose_Weight_(world) == 15);
 }
 
 DOCTEST_TEST_CASE("AI research uses the game's eligibility and scores the selected technology") {
-    Prepare_Choice_();
-    auto& world = game::current_state;
+    game::s_game_state world;
+    Prepare_Choice_(world);
     world.random_seed = 0;
     auto& candidate = world.players[0];
     candidate.got_new_app = 1;
@@ -81,11 +81,11 @@ DOCTEST_TEST_CASE("AI research uses the game's eligibility and scores the select
 }
 
 DOCTEST_TEST_CASE("strategic research obeys eligibility in the selected catalog") {
-    Prepare_Choice_();
+    game::s_game_state world;
+    Prepare_Choice_(world);
     constexpr int16_t other = 2;
     constexpr game::id_player player{0};
     TECHDATA::technology_applications[other] = TECHDATA::technology_applications[kApplication];
-    auto& world = game::current_state;
     world.players[0].tech_applications[other] = TECH_RESEARCH_STATUS_AVAILABLE;
     world.random_seed = 0;
     world.rules.strategic_combat_flag = 1;
@@ -105,41 +105,44 @@ DOCTEST_TEST_CASE("strategic research obeys eligibility in the selected catalog"
 }
 
 DOCTEST_TEST_CASE("priority selectors apply independently and stack in runtime order") {
-    Prepare_Choice_();
-    DOCTEST_CHECK(Choose_Weight_() == 15);
+    game::s_game_state world;
+    Prepare_Choice_(world);
+    DOCTEST_CHECK(Choose_Weight_(world) == 15);
 
-    Prepare_Choice_();
+    Prepare_Choice_(world);
     newtech::tech_priority.double_field_1 = kField;
-    DOCTEST_CHECK(Choose_Weight_() == 30);
+    DOCTEST_CHECK(Choose_Weight_(world) == 30);
 
-    Prepare_Choice_();
+    Prepare_Choice_(world);
     newtech::tech_priority.double_application = kApplication;
-    DOCTEST_CHECK(Choose_Weight_() == 30);
+    DOCTEST_CHECK(Choose_Weight_(world) == 30);
 
-    Prepare_Choice_();
+    Prepare_Choice_(world);
     newtech::tech_priority.quintuple_application = kApplication;
-    DOCTEST_CHECK(Choose_Weight_() == 75);
+    DOCTEST_CHECK(Choose_Weight_(world) == 75);
 
-    Prepare_Choice_();
+    Prepare_Choice_(world);
     newtech::tech_priority.double_field_2 = kField;
-    DOCTEST_CHECK(Choose_Weight_() == 30);
+    DOCTEST_CHECK(Choose_Weight_(world) == 30);
 
-    Prepare_Choice_();
+    Prepare_Choice_(world);
     newtech::tech_priority = {kField, kField, kApplication, kApplication};
-    DOCTEST_CHECK(Choose_Weight_() == 600);
+    DOCTEST_CHECK(Choose_Weight_(world) == 600);
 }
 
 DOCTEST_TEST_CASE("zero technology value is normalized after priority comparisons") {
-    Prepare_Choice_(0);
+    game::s_game_state world;
+    Prepare_Choice_(world, 0);
     newtech::tech_priority = {kField, kField, kApplication, kApplication};
-    DOCTEST_CHECK(Choose_Weight_() == 15);
+    DOCTEST_CHECK(Choose_Weight_(world) == 15);
 }
 
 DOCTEST_TEST_CASE("out-of-table legacy AI categories have no default weight") {
-    Prepare_Choice_();
+    game::s_game_state world;
+    Prepare_Choice_(world);
     TECHDATA::technology_applications[kApplication].ai_category = 59;
-    DOCTEST_CHECK(newtech::Calc_Tech_Value(game::id_player{0}, kApplication) == 0);
-    DOCTEST_CHECK(Choose_Weight_() == 15);
+    DOCTEST_CHECK(newtech::Calc_Tech_Value(world, game::id_player{0}, kApplication) == 0);
+    DOCTEST_CHECK(Choose_Weight_(world) == 15);
 }
 
 }

@@ -8,7 +8,7 @@ namespace MAINSCR2 {
     extern s_mouse_list mouse_list_to[5];
 
     /* Draw the main-screen starmap with the current star-to-star distance overlay. */
-    void __cdecl Draw_Main_Screen_For_Star_Distan();
+    void __cdecl Draw_Main_Screen_For_Star_Distan(game::s_game& owner);
     extern uint8_t main_screen_fade_in_flag;
     extern uint8_t force_main_screen_fade;
 
@@ -23,13 +23,13 @@ namespace MAINSCR2 {
     void Main_Screen_Report_Handler(game::s_game& owner, int8_t* reports_available);
 
     /* Hide the fleet movement box if its saved ship stack is no longer valid. */
-    void __cdecl Check_Fleet_Movement_Box_Status();
+    void Check_Fleet_Movement_Box_Status(const game::s_game_state& world);
 
     /* Restore the fleet movement box palette state after report handling. */
     void Restore_Fleet_Box_Palette(game::s_game& owner);
 
     /* Open the main-screen star-distance inspection mode. */
-    void __cdecl Distance_Between_Stars_Screen();
+    void Distance_Between_Stars_Screen(game::s_game& owner);
     /* Open the colony-selection flow for a colony ship on the main screen. */
     void Planet_Colonization_In_Main_Screen(game::s_game& owner);
     /* Open the outpost-placement flow for an outpost ship on the main screen. */
@@ -43,7 +43,7 @@ namespace MAINSCR2 {
     /* Enter the report-screen flow for the active player. */
     void Reports_Screen(game::s_game& owner);
     /* Show the command-points summary screen. */
-    void Show_Command_Points_Screen();
+    void Show_Command_Points_Screen(game::s_game& owner);
     /* Fade back into the main screen after popup-style reports when requested.
        redraw: Nonzero to redraw the main screen. */
     void Redraw_Main_Screen_After_Popups(game::s_game& owner, uint8_t redraw);

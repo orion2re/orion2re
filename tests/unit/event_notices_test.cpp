@@ -165,8 +165,8 @@ DOCTEST_TEST_CASE("ongoing event notices use the supplied world and preserve rec
 
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "turn bookkeeping reconciles blockades and finalizes the supplied world's records") {
     constexpr game::id_player defender{0}, attacker{1};
-    auto draft = std::make_unique<game::s_game_state>();
-    auto& state = *draft;
+    auto draft = std::make_unique<game::s_game>();
+    auto& state = draft->world;
     state.player_count = 2;
     state.stardate = 35000;
     state.next_star_id = 70000;
@@ -232,7 +232,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "turn bookkeeping reconciles block
     DOCTEST_CHECK(state.report_progress.displayed_gnn.none());
     DOCTEST_CHECK(state.antarans.attack_notified_mask.none());
 
-    NEXTTURN::Reconcile_After_Events(state, defender, 0);
+    NEXTTURN::Reconcile_After_Events(*draft, defender, 0);
     DOCTEST_CHECK(state.stardate == 35000);
     DOCTEST_CHECK(state.stars.at(target.star).blockaded.test(defender));
     DOCTEST_CHECK(state.colonies.at(target.colony).n_pops == 1);
@@ -262,8 +262,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "turn bookkeeping reconciles block
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic fleet combat settles losses and Artemis interception in the supplied world") {
     constexpr game::id_player attacker{0}, defender{1};
     constexpr game::id_ship attack_ship{90000}, defend_ship{90001};
-    auto draft = std::make_unique<game::s_game_state>();
-    auto& world = *draft;
+    auto draft = std::make_unique<game::s_game>();
+    auto& world = draft->world;
     world.player_count = 2;
     world.rules.strategic_combat_flag = 1;
     world.next_star_id = 70000;
@@ -300,9 +300,10 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic fleet combat settles lo
     ship.owner = factions::From_Player(defender);
     ship.d.size = HULL_DESTROYER;
     ship_slots::Put(world, 1, ship);
-    auto intercepted = std::make_unique<game::s_game_state>(world);
-    intercepted->stars.at(*star).has_artemis_net.set(defender);
-    const auto before_intercept = std::make_unique<game::s_game_state>(*intercepted);
+    auto intercepted = std::make_unique<game::s_game>();
+    intercepted->world = world;
+    intercepted->world.stars.at(*star).has_artemis_net.set(defender);
+    const auto before_intercept = std::make_unique<game::s_game_state>(intercepted->world);
     game::current_state = world;
     game_random::Set_Random_Seed(17);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
@@ -310,16 +311,16 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic fleet combat settles lo
     const auto live_count = MOX::combat_total_ship_count;
     const game::id_ship attackers[]{attack_ship}, defenders[]{defend_ship};
 
-    DOCTEST_CHECK(COMBAT::Strategic_Combat(world, attackers, defenders, destination, game::NO_COLONY) == 1);
+    DOCTEST_CHECK(COMBAT::Strategic_Combat(*draft, attackers, defenders, destination, game::NO_COLONY) == 1);
     DOCTEST_CHECK(world.ships.at(attack_ship).status == 0);
     DOCTEST_CHECK(world.ships.at(defend_ship).status == 5);
     DOCTEST_CHECK(world.random_seed == 2802067423u); // Target, missile roll, return target.
-    DOCTEST_CHECK(*intercepted == *before_intercept);
+    DOCTEST_CHECK(intercepted->world == *before_intercept);
 
     DOCTEST_CHECK(COMBAT::Strategic_Combat(*intercepted, attackers, defenders, destination, game::NO_COLONY) == -1);
-    DOCTEST_CHECK(intercepted->ships.at(attack_ship).status == 5);
-    DOCTEST_CHECK(intercepted->ships.at(defend_ship) == ship); // Defender never loaded.
-    DOCTEST_CHECK(intercepted->random_seed == 3554416254u); // Artemis trigger and damage.
+    DOCTEST_CHECK(intercepted->world.ships.at(attack_ship).status == 5);
+    DOCTEST_CHECK(intercepted->world.ships.at(defend_ship) == ship); // Defender never loaded.
+    DOCTEST_CHECK(intercepted->world.random_seed == 3554416254u); // Artemis trigger and damage.
     DOCTEST_CHECK(game::current_state == *live_before);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
     DOCTEST_CHECK(MOX::qcombat_data == live_queue);
@@ -329,8 +330,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic fleet combat settles lo
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic bombardment loads each world's fleet and generates hits without applying casualties") {
     constexpr game::id_player attacker{0}, defender{1};
     constexpr game::id_ship bomber{90000}, in_transit{90001};
-    auto draft = std::make_unique<game::s_game_state>();
-    auto& world = *draft;
+    auto draft = std::make_unique<game::s_game>();
+    auto& world = draft->world;
     world.player_count = 2;
     world.rules.strategic_combat_flag = 1;
     world.next_star_id = 70000;
@@ -372,9 +373,10 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic bombardment loads each 
     ship.position.Set({game::e_ship_location::in_flight, target.star});
     ship_slots::Put(world, 1, ship);
 
-    auto advanced = std::make_unique<game::s_game_state>(world);
-    advanced->players[attacker.id].tech_applications[TECH_APP_ANTI_MATTER_BOMB] = TECH_RESEARCH_STATUS_RESEARCHED;
-    const auto advanced_before = std::make_unique<game::s_game_state>(*advanced);
+    auto advanced = std::make_unique<game::s_game>();
+    advanced->world = world;
+    advanced->world.players[attacker.id].tech_applications[TECH_APP_ANTI_MATTER_BOMB] = TECH_RESEARCH_STATUS_RESEARCHED;
+    const auto advanced_before = std::make_unique<game::s_game_state>(advanced->world);
     const auto colony_before = colony;
     game::current_state = world;
     game_random::Set_Random_Seed(17);
@@ -387,22 +389,22 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic bombardment loads each 
     basic.attacker = factions::From_Player(attacker);
     basic.colony_id = target.colony;
     auto improved = basic;
-    COMBAT::Strategic_Bombardment(world, basic);
+    COMBAT::Strategic_Bombardment(*draft, basic);
     DOCTEST_CHECK(int(basic.bomb_hits_remaining) == 3);
     DOCTEST_CHECK(world.random_seed == 2802067423u); // Three fixed-damage bomb volleys.
-    DOCTEST_CHECK(*advanced == *advanced_before);
+    DOCTEST_CHECK(advanced->world == *advanced_before);
     COMBAT::Strategic_Bombardment(*advanced, improved);
     DOCTEST_CHECK(int(improved.bomb_hits_remaining) == 6);
-    DOCTEST_CHECK(advanced->random_seed == world.random_seed);
+    DOCTEST_CHECK(advanced->world.random_seed == world.random_seed);
     DOCTEST_CHECK(improved.is_planetary_hit == 1);
     DOCTEST_CHECK(improved.bio_hits_remaining == 0);
     DOCTEST_CHECK(colony == colony_before);
-    DOCTEST_CHECK(advanced->colonies.at(target.colony) == colony_before);
+    DOCTEST_CHECK(advanced->world.colonies.at(target.colony) == colony_before);
     DOCTEST_CHECK(world.ships.at(in_transit) == ship);
 
-    BOMB::Apply_Bomb_Hits(*advanced, improved);
+    BOMB::Apply_Bomb_Hits(advanced->world, improved);
     DOCTEST_CHECK(improved.colony_wiped_out == 1);
-    DOCTEST_CHECK(advanced->colonies.at(target.colony).n_pops == 0);
+    DOCTEST_CHECK(advanced->world.colonies.at(target.colony).n_pops == 0);
     DOCTEST_CHECK(colony == colony_before);
     DOCTEST_CHECK(game::current_state == *live_before);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
@@ -412,12 +414,25 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic bombardment loads each 
 }
 
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves surrender, invasion and monster aftermath in the supplied world") {
+    const auto arena_size = allocate::Global_Screen_Space();
+    auto* arena = static_cast<allocate::s_alloc_header*>(allocate::Allocate_Space(arena_size)) - 1;
+    std::unique_ptr<allocate::s_alloc_header, decltype(&free)> scratch{arena, &free};
+    memset(arena + 1, 0, arena_size);
+    test::s_saved_value saved_screen{MOX::screen_seg};
+    test::s_saved_value saved_cache{MOX::global_cache_seg};
+    test::s_saved_value saved_game_type{MOX::game_type};
+    test::s_saved_value saved_battle{game::current_combat};
+    test::s_saved_value saved_bomb{MOX::combat_bomb_result};
+    MOX::screen_seg = reinterpret_cast<s_animation_header*>(arena + 1);
+    MOX::global_cache_seg = nullptr;
+    MOX::game_type = 0;
     constexpr game::id_player attacker{0}, defender{1};
     constexpr game::id_ship key{90000};
-    auto draft = std::make_unique<game::s_game_state>();
-    auto& world = *draft;
+    auto draft = std::make_unique<game::s_game>();
+    auto& world = draft->world;
     world.player_count = 2;
     world.rules.game_difficulty = GAME_DIFFICULTY_HARD;
+    world.rules.strategic_combat_flag = 1;
     world.stardate = 35000;
     world.next_star_id = 70000;
     world.next_planet_id = 71000;
@@ -466,11 +481,11 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves
         results.bomb.colony_wiped_out = 1;
         using choice = COMBFIND::e_colony_choice;
         const auto before = std::make_unique<game::s_game_state>(world);
-        DOCTEST_CHECK_FALSE(COMBFIND::Apply_Chosen_Colony_Outcome(world, {target.colony, capital.planet, target.star, defender},
-            attacker, fleet, choice::bombing_result, presence, results, tech_grant));
+        DOCTEST_CHECK_FALSE(COMBFIND::Apply_Chosen_Colony_Outcome(*draft, {target.colony, capital.planet, target.star, defender},
+            attacker, fleet, choice::bombing_result, presence, results, &tech_grant));
         DOCTEST_CHECK(world == *before);
-        DOCTEST_REQUIRE(COMBFIND::Apply_Chosen_Colony_Outcome(world, {target.colony, target.planet, target.star, defender},
-            attacker, fleet, choice::bombing_result, presence, results, tech_grant));
+        DOCTEST_REQUIRE(COMBFIND::Apply_Chosen_Colony_Outcome(*draft, {target.colony, target.planet, target.star, defender},
+            attacker, fleet, choice::bombing_result, presence, results, &tech_grant));
         DOCTEST_CHECK_FALSE(world.colonies.contains(target.colony));
         DOCTEST_CHECK(world.colonies.contains(capital.colony));
         DOCTEST_CHECK(presence.players[defender.id].colony_count == 0);
@@ -489,7 +504,6 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves
         bomb.strat_min_damage = bomb.strat_max_damage = 80;
         TECHDATA::shields[SHIELD_NO_SHIELD].shield_class = 0;
         player.tech_applications[TECH_APP_NUCLEAR_BOMB] = TECH_RESEARCH_STATUS_RESEARCHED;
-        world.rules.strategic_combat_flag = 1;
         auto bomber = ship;
         bomber.id = game::id_ship{90001};
         bomber.d.ship_type = SHIP_TYPE_COMBAT;
@@ -497,8 +511,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves
         ship_slots::Resize(world, 2);
         ship_slots::Put(world, 1, bomber);
         const game::id_ship attackers[]{key, bomber.id};
-        DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(world, attackers, ship.owner, target.colony,
-            presence, results, tech_grant));
+        DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(*draft, attackers, ship.owner, target.colony,
+            presence, results, &tech_grant));
         DOCTEST_CHECK(int(results.bomb.bomb_hits_remaining) == 6);
         DOCTEST_CHECK(world.stars.at(target.star).surrender_to[defender.id].Proposed_Recipient() == attacker);
         DOCTEST_CHECK(colony.owner == defender);
@@ -515,8 +529,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves
         test::s_saved_value capacity{COLCALC::population_capacity};
         COLCALC::population_capacity.size[PLANET_SIZE_MEDIUM] = 12;
         std::ranges::fill(COLCALC::population_capacity.climate, 100);
-        DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(world, fleet, ship.owner, target.colony,
-            presence, results, tech_grant));
+        DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(*draft, fleet, ship.owner, target.colony,
+            presence, results, &tech_grant));
         DOCTEST_CHECK(results.bomb.bio_pop_killed == 0);
         DOCTEST_CHECK(colony.owner == attacker);
         DOCTEST_CHECK(colony.n_pops == 2);
@@ -530,8 +544,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves
         COMBFIND::monsters_stay = false;
         world.ships.at(key).owner = game::owner_slot{NONPLAYER_SHIP_TYPE_AMOEBA};
         world.events.records[EVENT_SPACE_AMOEBA].status = 2;
-        DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(world, fleet, world.ships.at(key).owner,
-            target.colony, presence, results, tech_grant));
+        DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(*draft, fleet, world.ships.at(key).owner,
+            target.colony, presence, results, &tech_grant));
         DOCTEST_CHECK(results.bomb.colony_wiped_out == 0);
         DOCTEST_CHECK(world.colonies.contains(target.colony));
         DOCTEST_CHECK(planet.climate == PLANET_CLIMATE_TOXIC);

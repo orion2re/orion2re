@@ -99,7 +99,7 @@ namespace COLMOVE {
             return e_stop::complete;
         }
 
-        bool Confirm_Transfer(const s_settler_settle_result& transfer, int16_t moved, int16_t remaining, int& last_warning);
+        bool Confirm_Transfer(game::s_game& owner, const s_settler_settle_result& transfer, int16_t moved, int16_t remaining, int& last_warning);
 
         void Show_Job_Error(e_stop error) {
             switch (error) {
@@ -116,9 +116,10 @@ namespace COLMOVE {
         }
     }
 
-    s_population_order_result Apply_Population_Order(game::s_game_state& world,
+    s_population_order_result Apply_Population_Order(game::s_game& owner,
         game::id_colony source, game::id_colony destination, std::span<const int16_t> rows,
         int16_t requested_job, s_settler_settle_result& last_transfer) {
+        auto& world = owner.world;
         last_transfer = {};
         auto from = world.colonies.find(source);
         auto to = world.colonies.find(destination);
@@ -149,7 +150,7 @@ namespace COLMOVE {
                     const auto source_before = colony;
                     const auto destination_before = to->second;
                     const auto date = world.stardate;
-                    if (!Confirm_Transfer(last_transfer, result.processed, static_cast<int16_t>(pending.count()), last_warning)) {
+                    if (!Confirm_Transfer(owner, last_transfer, result.processed, static_cast<int16_t>(pending.count()), last_warning)) {
                         last_transfer.can_settle = 0;
                         result.stop = e_stop::declined;
                         break;
@@ -196,7 +197,7 @@ namespace COLMOVE {
     }
 
     namespace {
-        bool Confirm_Transfer(const s_settler_settle_result& transfer, int16_t moved, int16_t remaining, int& last_warning) {
+        bool Confirm_Transfer(game::s_game& owner, const s_settler_settle_result& transfer, int16_t moved, int16_t remaining, int& last_warning) {
             const int warning = transfer.eta_turns ? (transfer.no_room_at_destination ? 3 : 1) : 2;
             if (last_warning == warning) return true;
             last_warning = warning;
@@ -214,13 +215,13 @@ namespace COLMOVE {
             }
 
             COLONY::Reset_Mouse_Picture();
-            const bool confirmed = GENDRAW::Do_Confirmation_Box(message) != 0;
+            const bool confirmed = GENDRAW::Do_Confirmation_Box(owner, message) != 0;
             COLONY::full_draw = 1;
             COLONY::Clear_Mouse_Picture();
             return confirmed;
         }
 
-        void Show_Transfer_Failure(const s_settler_settle_result& transfer, int16_t moved) {
+        void Show_Transfer_Failure(game::s_game& owner, const s_settler_settle_result& transfer, int16_t moved) {
             char message[1000];
             int16_t lines = 0;
             if (transfer.eta_turns) {
@@ -244,15 +245,16 @@ namespace COLMOVE {
             COLONY::full_draw = 1;
             if (lines) {
                 if (moved) ERIC::String_Builder2(message, sizeof(message), lines, ESTRINGS::E_Strings(0x80), (int32_t)moved);
-                TEXTBOX::Text_Box(ESTRINGS::E_Strings(0x1D6), message);
+                TEXTBOX::Text_Box(owner, ESTRINGS::E_Strings(0x1D6), message);
             } else {
                 GENDRAW::Help(ESTRINGS::E_Strings(0xE4));
             }
             COLONY::Clear_Mouse_Picture();
         }
 
-        void Show_Transfer_Success(const game::s_game_state& world, game::id_colony source, game::id_colony destination,
+        void Show_Transfer_Success(game::s_game& owner, game::id_colony source, game::id_colony destination,
             const s_population_order_result& result, const s_settler_settle_result& transfer, const char* pop_string) {
+            const auto& world = owner.world;
             char source_name[20], destination_name[20], message[1000];
             strlcpy(source_name, HACCESS::Get_Planet_Name(world, world.colonies.at(source).planet_id), sizeof(source_name));
             strlcpy(destination_name, HACCESS::Get_Planet_Name(world, world.colonies.at(destination).planet_id), sizeof(destination_name));
@@ -263,12 +265,13 @@ namespace COLMOVE {
             if (transfer.field10_0xa) ERIC::String_Builder2(message, sizeof(message), lines++, ESTRINGS::E_Strings(0x85));
             if (result.job_changed || transfer.field10_0xa) ERIC::String_Builder2(message, sizeof(message), lines, ESTRINGS::E_Strings(0x83));
             COLONY::Reset_Mouse_Picture();
-            TEXTBOX::Text_Box(ESTRINGS::E_Strings(0x1D5), message);
+            TEXTBOX::Text_Box(owner, ESTRINGS::E_Strings(0x1D5), message);
             COLONY::Clear_Mouse_Picture();
         }
     }
 
-    void Send_Cluster(game::s_game_state& world, game::id_colony colony_idx, int16_t requested_job) {
+    void Send_Cluster(game::s_game& owner, game::id_colony colony_idx, int16_t requested_job) {
+        auto& world = owner.world;
         const auto source = cluster_colony_n;
         if (!world.colonies.contains(colony_idx)) {
             GENDRAW::Help(ESTRINGS::E_Strings(0x210));
@@ -287,12 +290,12 @@ namespace COLMOVE {
         s_settler_settle_result transfer{};
         char pop_string[52]{};
         if (count) Colony_Pop_String(world, source, rows.front(), pop_string, sizeof(pop_string));
-        const auto result = Apply_Population_Order(world, source, colony_idx, std::span(rows).first(count),
+        const auto result = Apply_Population_Order(owner, source, colony_idx, std::span(rows).first(count),
             requested_job, transfer);
         switch (result.stop) {
             case e_stop::complete: break;
             case e_stop::transfer_blocked:
-            case e_stop::declined: Show_Transfer_Failure(transfer, result.processed); break;
+            case e_stop::declined: Show_Transfer_Failure(owner, transfer, result.processed); break;
             case e_stop::changed:
                 COLONY::full_draw = 1;
                 return;
@@ -306,9 +309,9 @@ namespace COLMOVE {
         if (colony_idx != source) {
             COLONY::Col_Calc_Wrapper(world, colony_idx);
             if (result.processed) {
-                Show_Transfer_Success(world, source, colony_idx, result, transfer, pop_string);
-                if (world.colonies.contains(source)) COLCALC::Recalculate_Colony_And_Player(world, source);
-                if (world.colonies.contains(colony_idx)) COLCALC::Recalculate_Colony_And_Player(world, colony_idx);
+                Show_Transfer_Success(owner, source, colony_idx, result, transfer, pop_string);
+                if (world.colonies.contains(source)) COLCALC::Recalculate_Colony_And_Player(owner, source);
+                if (world.colonies.contains(colony_idx)) COLCALC::Recalculate_Colony_And_Player(owner, colony_idx);
             }
         }
 

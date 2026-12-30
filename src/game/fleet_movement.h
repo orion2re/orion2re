@@ -51,7 +51,7 @@ namespace SHIPMOVE {
     // Project the proposed captain links and restore them before returning.
     s_officer_route_warnings Preview_Officer_Change(game::s_game_state& world, game::id_leader officer,
         s_ship_data* target, int8_t eta);
-    bool Confirm_Officer_Routes(const s_officer_route_warnings& warnings);
+    bool Confirm_Officer_Routes(game::s_game& owner, const s_officer_route_warnings& warnings);
 
     // The first ship determines departure conditions. Evaluation leaves the roster unchanged.
     e_fleet_evaluation Evaluate_Fleet_Move(game::s_game_state& state, std::span<const game::id_ship> ships,
@@ -74,6 +74,6 @@ namespace SHIPMOVE {
 
     // Commit both fleets, or neither. A warning needs explicit approval; a change to the
     // plan during approval invalidates the order. Route is written only on commit.
-    e_fleet_order_result Apply_Player_Movement_Order(game::s_game_state& world, std::span<const game::id_ship> ships,
+    e_fleet_order_result Apply_Player_Movement_Order(game::s_game& owner, std::span<const game::id_ship> ships,
         game::s_star_destination destination, s_ship_move_info& route);
 } // namespace SHIPMOVE

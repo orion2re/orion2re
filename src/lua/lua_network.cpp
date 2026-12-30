@@ -681,7 +681,7 @@ namespace orion2re::lua {
             buffer, capacity, &result, size);
     }
 
-    bool Process_Lua_Network_Setup_Offer(const ::game::s_game& owner,
+    bool Process_Lua_Network_Setup_Offer(::game::s_game& owner,
         const void* payload,
         uint32_t payload_size,
         e_lua_network_setup_kind expected_kind,
@@ -1092,7 +1092,7 @@ namespace orion2re::lua {
         return true;
     }
 
-    bool Prepare_Lua_Network_State(const ::game::s_game& owner,
+    bool Prepare_Lua_Network_State(::game::s_game& owner,
         const void* buffer,
         uint32_t size,
         uint32_t native_ship_count,

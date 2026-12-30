@@ -32,8 +32,9 @@ namespace maintain {
     /**
      * Iteratively scraps the cheapest ships matching criteria until player maintenance deficit is resolved.
      */
-    void Kill_Ships(game::s_game_state& state, game::id_player player_id, bool at_colony_only, bool restricted_mission, int16_t ship_type,
+    void Kill_Ships(game::s_game& owner, game::id_player player_id, bool at_colony_only, bool restricted_mission, int16_t ship_type,
         std::span<const int32_t, MAX_SHIPS> worths) {
+        auto& state = owner.world;
         auto* player = &state.players.at(player_id.id);
         int16_t player_idx = (int16_t)(player->id.id);
         bool no_more_ships_found = false;
@@ -79,7 +80,7 @@ namespace maintain {
 
                 cheapest_ship->status = 7; /* Scrapped */
 
-                COLCALC::Do_Player_Colony_Post_Production(state, player->id);
+                COLCALC::Do_Player_Colony_Post_Production(owner, player->id);
 
                 const auto ship_index = ship_slots::Row_Of(state, *cheapest_ship);
 

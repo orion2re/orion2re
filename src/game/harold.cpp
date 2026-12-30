@@ -11,10 +11,6 @@ namespace HAROLD {
     const char s___s__00556ae4[] = "(%s)";
     const char s_in_next_turn[] = "in next-turn";
 
-    uint32_t __cdecl Is_Colony_Star(int16_t star_idx) {
-        return Is_Colony_Star(game::current_state, star_idx);
-    }
-
     uint32_t Is_Colony_Star(const game::s_game_state& state, int16_t star_idx) {
         uint32_t has_colony = 0;
 
@@ -94,10 +90,6 @@ namespace HAROLD {
     }
 
     /** Returns whether the system contains outposts but no full colonies. */
-    bool __cdecl Star_Is_Outpost_Star(int16_t star_idx) {
-        return Star_Is_Outpost_Star(game::current_state, star_idx);
-    }
-
     bool Star_Is_Outpost_Star(const game::s_game_state& world, int16_t star_idx) {
         int8_t outpost_count = 0;
         int8_t colony_count = 0;
@@ -309,10 +301,6 @@ namespace HAROLD {
         return Home_Player_At_Star(star_idx) != game::NO_PLAYER;
     }
 
-    int16_t __cdecl N_Food_Planets_In_System(int16_t system_index) {
-        return N_Food_Planets_In_System(game::current_state, system_index);
-    }
-
     int16_t N_Food_Planets_In_System(const game::s_game_state& state, int16_t system_index) {
         int16_t food_planet_count = 0;
 
@@ -413,8 +401,8 @@ namespace HAROLD {
         Init_System_Display_Box();
     }
 
-    bool __cdecl Player_Has_Colony(game::id_player player, int16_t star_idx) {
-        return game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).has_colony.test(player);
+    bool Player_Has_Colony(const game::s_game_state& world, game::id_player player, int16_t star_idx) {
+        return world.stars.at(game::Star_Key_At_Row(world, star_idx)).has_colony.test(player);
     }
 
     bool __cdecl Player_Has_Jumpgate(game::id_player player, int16_t star_idx) {
@@ -439,9 +427,9 @@ namespace HAROLD {
      * @param star_id The ID of the star system.
      * @return true if the monster is sighted, false otherwise.
      */
-    bool __cdecl Player_Sighted_Monster(game::id_player player, int16_t star_id) {
-        int8_t system_special = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_id)).system_special;
-        bool has_visited = HAROLD::Player_Has_Visited(player, star_id);
+    bool Player_Sighted_Monster(const game::s_game_state& world, game::id_player player, int16_t star_id) {
+        int8_t system_special = world.stars.at(game::Star_Key_At_Row(world, star_id)).system_special;
+        bool has_visited = HAROLD::Player_Has_Visited(world, player, star_id);
 
         if (system_special == SYSTEM_SPECIAL_SPACE_MONSTER && has_visited) {
             return true;
@@ -533,20 +521,20 @@ namespace HAROLD {
      * @param star Pointer to the star data structure.
      * @return True if a dimensional portal is present, false otherwise.
      */
-    bool __cdecl Star_Has_Dimensional_Portal(s_star_data* star) {
+    bool __cdecl Star_Has_Dimensional_Portal(const s_star_data* star) {
         return star->has_dimensional_portal.any();
     }
 
-    bool __cdecl Star_Has_Artemis_Net(s_star_data* star) {
+    bool __cdecl Star_Has_Artemis_Net(const s_star_data* star) {
         return star->has_artemis_net.any();
     }
 
-    bool __cdecl Player_Has_Artemis_Net(s_player* player, s_star_data* star) {
+    bool __cdecl Player_Has_Artemis_Net(const s_player* player, const s_star_data* star) {
         int32_t player_index = static_cast<int32_t>(player->id.id);
         return (bool)(star->has_artemis_net.test_slot(player_index & 0x1f));
     }
 
-    bool __cdecl Player_Has_Dimensional_Portal(s_player* player, s_star_data* star) {
+    bool __cdecl Player_Has_Dimensional_Portal(const s_player* player, const s_star_data* star) {
         int32_t player_index = static_cast<int32_t>(player->id.id);
         return (bool)(star->has_dimensional_portal.test_slot(player_index & 0x1f));
     }
@@ -595,8 +583,8 @@ namespace HAROLD {
         } while (static_cast<int32_t>(count) < iterations);
     }
 
-    void __cdecl Set_All_Visited_Flags() {
-        for (auto& [id, star] : game::current_state.stars) {
+    void Set_All_Visited_Flags(game::s_game_state& world) {
+        for (auto& [id, star] : world.stars) {
             star.visited.set(MOX::local_player);
         }
     }
@@ -610,17 +598,17 @@ namespace HAROLD {
         saved_mouse_list_count = 0;
     }
 
-    void Confirm_Planet_And_Star_Index_Link(const char* unused_context) {
+    void Confirm_Planet_And_Star_Index_Link(const game::s_game_state& world, const char* unused_context) {
         (void)unused_context;
 
-        for (int16_t star_idx = 0; star_idx < std::ssize(game::current_state.star_order); ++star_idx) {
-            const auto star_id = game::current_state.star_order[star_idx];
+        for (int16_t star_idx = 0; star_idx < std::ssize(world.star_order); ++star_idx) {
+            const auto star_id = world.star_order[star_idx];
             int16_t orbit_taken[5] = {0, 0, 0, 0, 0}; /* keep exact 5-entry bitmap, indexed by planet->orbit */
-            s_star_data* star = &game::current_state.stars.at(star_id);
+            const auto* star = &world.stars.at(star_id);
 
             for (const auto& link : star->orbit_planet_ids) {
-                const auto planet = game::current_state.planets.find(link);
-                if (planet != game::current_state.planets.end()) {
+                const auto planet = world.planets.find(link);
+                if (planet != world.planets.end()) {
                     const auto planet_orbit = planet->second.orbit;
                     if (planet_orbit < 0 || planet_orbit >= 5) continue;
 
@@ -699,10 +687,6 @@ namespace HAROLD {
     /**
      * Counts the number of non-eliminated players with human objectives.
      */
-    int16_t __cdecl Get_N_Remaining_Humans() {
-        return Get_N_Remaining_Humans(game::current_state);
-    }
-
     int16_t Get_N_Remaining_Humans(const game::s_game_state& world) {
         int16_t count = 0;
 
@@ -715,7 +699,7 @@ namespace HAROLD {
         return count;
     }
 
-    bool __cdecl Star_Guarded_By_Monster(int16_t location_idx, int16_t* monster_owner) {
+    bool Star_Guarded_By_Monster(const game::s_game_state& world, int16_t location_idx, int16_t* monster_owner) {
         *monster_owner = 0;
         bool found = false;
 
@@ -727,11 +711,11 @@ namespace HAROLD {
             int16_t node_idx = MOX::ship_stack_start[i];
             while (node_idx != -1) {
                 int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
-                s_ship_data* ship = &ship_slots::At(game::current_state, ship_idx);
+                const auto* ship = &ship_slots::At(world, ship_idx);
 
                 // Status 0 indicates the ship is active/available.
                 // Owners >= MAX_PLAYERS (specifically owner 8) are typically neutral monsters (Orion Guardians, etc).
-                if (ship->status == 0 && factions::Legacy_Code(ship->owner) >= MAX_PLAYERS && game::Ship_Orbit_Row(game::current_state, ship->position) == location_idx) {
+                if (ship->status == 0 && factions::Legacy_Code(ship->owner) >= MAX_PLAYERS && game::Ship_Orbit_Row(world, ship->position) == location_idx) {
                     found = true;
                     *monster_owner = (int16_t)factions::Legacy_Code(ship->owner);
                     break;
@@ -786,11 +770,11 @@ namespace HAROLD {
         return Dominant_Star_Owner(state, player_counts, preferred);
     }
 
-    int16_t First_Monster_Orbiting_Star(game::id_star star_id) {
-        if (!game::current_state.stars.contains(star_id)) return -1;
-        for (int16_t i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
-            if (game::current_state.ship_slots[i] == ::game::NO_SHIP) continue;
-            const auto& ship = ship_slots::At(game::current_state, i);
+    int16_t First_Monster_Orbiting_Star(const game::s_game_state& world, game::id_star star_id) {
+        if (!world.stars.contains(star_id)) return -1;
+        for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
+            if (world.ship_slots[i] == ::game::NO_SHIP) continue;
+            const auto& ship = ship_slots::At(world, i);
             if (ship.status == 0 && factions::Legacy_Code(ship.owner) >= MAX_PLAYERS &&
                 ship.position.kind == game::e_ship_location::at_star &&
                 ship.position.target == game::e_ship_target::star && ship.position.star_id == star_id) {
@@ -844,7 +828,7 @@ namespace HAROLD {
      * @param star_idx Index of the star system to check.
      * @return true if an outpost is found on any planet in the system, false otherwise.
      */
-    bool __cdecl Star_Has_Outpost(int16_t star_idx) {
+    bool Star_Has_Outpost(const game::s_game_state& world, int16_t star_idx) {
         bool has_outpost = false;
 
         for (int16_t i = 0; i < 5; ++i) {
@@ -853,12 +837,12 @@ namespace HAROLD {
                 break;
             }
 
-            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
             if (planet_idx != game::NO_PLANET) {
-                game::id_colony colony_idx = game::current_state.planets.at(planet_idx).colony_id;
+                game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
                 if (colony_idx != game::NO_COLONY) {
                     // Offset 0x6 in s_colony is outpost_flag
-                    if (game::current_state.colonies.at(colony_idx).outpost_flag != 0) {
+                    if (world.colonies.at(colony_idx).outpost_flag != 0) {
                         has_outpost = true;
                     }
                 }
@@ -868,13 +852,13 @@ namespace HAROLD {
         return has_outpost;
     }
 
-    int8_t __cdecl Planet_Has_Outpost(game::id_planet planet_idx) {
+    int8_t Planet_Has_Outpost(const game::s_game_state& world, game::id_planet planet_idx) {
         int8_t has_outpost = 0;
 
         if (planet_idx != game::NO_PLANET) {
-            const game::id_colony colony_idx = game::current_state.planets.at(planet_idx).colony_id;
+            const game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
             if (colony_idx != game::NO_COLONY) {
-                if (game::current_state.colonies.at(colony_idx).outpost_flag != 0) {
+                if (world.colonies.at(colony_idx).outpost_flag != 0) {
                     has_outpost = 1;
                 }
             }
@@ -883,19 +867,19 @@ namespace HAROLD {
         return has_outpost;
     }
 
-    int16_t __cdecl Galaxy_Size_From_N_Stars() {
-        int16_t default_galaxy_size = game::current_state.rules.galaxy_size;
+    int16_t Galaxy_Size_From_N_Stars(const game::s_game_state& world) {
+        int16_t default_galaxy_size = world.rules.galaxy_size;
 
-        if (std::ssize(game::current_state.stars) <= MAPGEN::star_count_by_galaxy_size[GALAXY_SIZE_SMALL]) {
+        if (std::ssize(world.stars) <= MAPGEN::star_count_by_galaxy_size[GALAXY_SIZE_SMALL]) {
             return GALAXY_SIZE_SMALL;
         }
-        if (std::ssize(game::current_state.stars) <= MAPGEN::star_count_by_galaxy_size[GALAXY_SIZE_MEDIUM]) {
+        if (std::ssize(world.stars) <= MAPGEN::star_count_by_galaxy_size[GALAXY_SIZE_MEDIUM]) {
             return GALAXY_SIZE_MEDIUM;
         }
-        if (std::ssize(game::current_state.stars) <= MAPGEN::star_count_by_galaxy_size[GALAXY_SIZE_LARGE]) {
+        if (std::ssize(world.stars) <= MAPGEN::star_count_by_galaxy_size[GALAXY_SIZE_LARGE]) {
             return GALAXY_SIZE_LARGE;
         }
-        if (std::ssize(game::current_state.stars) <= ORIGINAL_MAX_STARS) {
+        if (std::ssize(world.stars) <= ORIGINAL_MAX_STARS) {
             return GALAXY_SIZE_HUGE;
         }
 
@@ -1098,7 +1082,7 @@ namespace HAROLD {
         }
     }
 
-    int16_t __cdecl User_Box(uint8_t* refresh_flag, const char* message, int16_t type) {
+    int16_t User_Box(game::s_game& owner, uint8_t* refresh_flag, const char* message, int16_t type) {
         char buffer[100];
         int16_t result = -1;
 
@@ -1106,7 +1090,7 @@ namespace HAROLD {
             case 1:
                 video::Set_Refresh_Full();
                 *refresh_flag = 1;
-                result = GENDRAW::Confirmation_Box(message);
+                result = GENDRAW::Do_Confirmation_Box(owner, message);
                 *refresh_flag = 1;
                 video::Set_Refresh_Stencil();
                 break;
@@ -1115,7 +1099,7 @@ namespace HAROLD {
                 strlcpy(buffer, MOX::temp_string, sizeof(buffer));
                 video::Set_Refresh_Full();
                 *refresh_flag = 1;
-                TEXTBOX::Text_Box(buffer, message);
+                TEXTBOX::Text_Box(owner, buffer, message);
                 *refresh_flag = 1;
                 video::Set_Refresh_Stencil();
                 break;
@@ -1123,7 +1107,7 @@ namespace HAROLD {
             case 3:
                 video::Set_Refresh_Full();
                 *refresh_flag = 1;
-                GENDRAW::Warning_Box(message);
+                GENDRAW::Warning_Box(owner, message);
                 *refresh_flag = 1;
                 video::Set_Refresh_Stencil();
                 break;
@@ -1134,7 +1118,7 @@ namespace HAROLD {
                 }
                 video::Set_Refresh_Full();
                 *refresh_flag = 1;
-                TEXTBOX::Timed_Text_Box(buffer, message, static_cast<int16_t>(MOX::global_var));
+                TEXTBOX::Timed_Text_Box(owner, buffer, message, static_cast<int16_t>(MOX::global_var));
                 *refresh_flag = 1;
                 video::Set_Refresh_Stencil();
                 break;
@@ -1145,7 +1129,7 @@ namespace HAROLD {
                 }
                 video::Set_Refresh_Full();
                 *refresh_flag = 1;
-                TEXTBOX::Timed_Text_Box(nullptr, message, static_cast<int16_t>(MOX::global_var));
+                TEXTBOX::Timed_Text_Box(owner, nullptr, message, static_cast<int16_t>(MOX::global_var));
                 *refresh_flag = 1;
                 video::Set_Refresh_Stencil();
                 MOX::global_var = 0;
@@ -1154,7 +1138,7 @@ namespace HAROLD {
             default:
                 video::Set_Refresh_Full();
                 *refresh_flag = 1;
-                GENDRAW::Message_Box(message);
+                GENDRAW::Message_Box(owner, message);
                 *refresh_flag = 1;
                 video::Set_Refresh_Stencil();
                 break;
@@ -1199,9 +1183,9 @@ namespace HAROLD {
         line::Multi_Colored_Line(x1 + 2, y1 + 2, x1 + 2, y2 - 2, &rev_colors, color_offset);
     }
 
-    void __cdecl Set_Language_Race_Names() {
-        for (int16_t player_index = 0; player_index < game::current_state.player_count; ++player_index) {
-            s_player* const player = &game::current_state.players[player_index];
+    void Set_Language_Race_Names(game::s_game_state& world) {
+        for (int16_t player_index = 0; player_index < world.player_count; ++player_index) {
+            s_player* const player = &world.players[player_index];
 
             if (player->objectives != PLAYER_OBJECTIVE_HUMAN) {
                 const int16_t race_index =
@@ -1226,7 +1210,7 @@ namespace HAROLD {
         }
     }
 
-    void __cdecl Harold_Defaults() {
+    void Harold_Defaults(game::s_game_state& world) {
         SYS::remap_gray_percentages[0] = 0;
         SYS::remap_gray_percentages[1] = 4;
         SYS::remap_gray_percentages[2] = 9;
@@ -1329,7 +1313,7 @@ namespace HAROLD {
         for (int16_t i = 0; i < MAX_STARS; ++i) {
             MOX::black_hole_anim_count[i] = (int8_t)((i % 10) * 2);
         }
-        MAINSCR::Clear_Twinkling_Star_Data();
+        MAINSCR::Clear_Twinkling_Star_Data(world);
         MOX::fleet_selected_ships.clear();
     }
 

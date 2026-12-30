@@ -217,17 +217,6 @@ namespace ERICNET {
         colony.maintenance[3] = 0;
     }
 
-    void __cdecl Init_Homeworld_Colony(game::id_planet planet_id, game::id_player player_key) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        Init_Homeworld_Colony2(game::current_state, planet_id, player_key, 1);
-    }
-
-    void __cdecl Init_Non_Homeworld_Colony(game::id_planet planet_id, game::id_player player_key) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        if (!game::current_state.planets.contains(planet_id)) return;
-        Init_Homeworld_Colony2(game::current_state, planet_id, player_key, 0);
-    }
-
     int __cdecl Mox_Play_Sound(int16_t sound_id) {
         if (MOX::settings.sound_fx_on != 0 && MOX::super_fast_flag == 0) {
             return sound::Play_Sound(sound_id);
@@ -235,8 +224,6 @@ namespace ERICNET {
 
         return 0;
     }
-
-    static void Do_XP_For_Ship(const game::s_game_state& state, s_ship_data& ship, int16_t xp_gain);
 
     void Do_All_Ships_XP_Check(game::s_game_state& state) {
         int16_t instructor_bonuses[MAX_PLAYERS] = {};
@@ -253,7 +240,7 @@ namespace ERICNET {
         }
     }
 
-    static void Calc_Ship_Level(const game::s_game_state& state, s_ship_data& ship) {
+    void Calc_Ship_Level(const game::s_game_state& state, s_ship_data& ship) {
         const uint16_t elite_xp = MOX::crew_data[CREW_QUALITY_ELITE].experience;
         const uint16_t stored_xp = ship.crew_experience;
         const uint16_t rank_xp = crew_xp_cap != 0 ? std::min(stored_xp, elite_xp) : stored_xp;
@@ -275,10 +262,6 @@ namespace ERICNET {
         }
 
         ship.crew_quality = (int8_t)level;
-    }
-
-    void __cdecl Calc_Ship_Level(s_ship_data& ship) {
-        Calc_Ship_Level(game::current_state, ship);
     }
 
     static int16_t Academy_XP_At_Location(const game::s_game_state& state, const s_ship_data* ship) {
@@ -309,7 +292,7 @@ namespace ERICNET {
         return xp;
     }
 
-    static void Do_XP_For_Ship(const game::s_game_state& state, s_ship_data& ship, int16_t xp_gain) {
+    void Do_XP_For_Ship(const game::s_game_state& state, s_ship_data& ship, int16_t xp_gain) {
         const int32_t total_xp = ship.crew_experience +
             Academy_XP_At_Location(state, &ship) + xp_gain + crew_gains_turn_xp;
         const int32_t max_xp = crew_xp_cap != 0
@@ -319,16 +302,8 @@ namespace ERICNET {
         Calc_Ship_Level(state, ship);
     }
 
-    void __cdecl Do_XP_For_Ship(s_ship_data& ship, int16_t xp_gain) {
-        Do_XP_For_Ship(game::current_state, ship, xp_gain);
-    }
-
-    void __cdecl Do_Academy_At_Location_Check(s_ship_data& ship) {
-        ship.crew_experience += Academy_XP_At_Location(game::current_state, &ship);
-    }
-
-    void __cdecl Add_Building(game::id_colony colony_idx, int16_t building_idx) {
-        Add_Building(game::current_state, colony_idx, building_idx);
+    void Do_Academy_At_Location_Check(const game::s_game_state& state, s_ship_data& ship) {
+        ship.crew_experience += Academy_XP_At_Location(state, &ship);
     }
 
     void Add_Building(game::s_game_state& state, game::id_colony colony_idx, int16_t building_idx) {

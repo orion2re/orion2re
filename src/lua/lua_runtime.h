@@ -7,11 +7,12 @@
 
 struct lua_State;
 namespace MAPGEN { struct s_map_generation; }
-namespace game { struct s_game_state; }
+namespace game { struct s_game_state; struct s_ruleset_context; }
 
 namespace orion2re::lua {
 
     struct s_lua_runtime_state;
+    struct s_lua_game_traits;
     namespace game::internal { struct s_topology_identity; }
 
     inline constexpr char LUA_UPSTREAM_VERSION[] = "5.5.1";
@@ -83,11 +84,14 @@ namespace orion2re::lua {
     bool Invoke_Runtime_Function(s_lua_runtime_state* runtime, int function_reference,
         t_lua_argument_builder build_arguments, void* user_data, s_lua_result* result,
         const MAPGEN::s_map_generation* generation = nullptr, ::game::s_game_state* map_world = nullptr,
-        uint64_t ship_world = 0, game::internal::s_topology_identity* topology = nullptr);
+        uint64_t ship_world = 0, game::internal::s_topology_identity* topology = nullptr,
+        ::game::s_ruleset_context* ruleset = nullptr, const s_lua_game_traits* published_traits = nullptr);
     const MAPGEN::s_map_generation* Runtime_Galaxy_Generation(lua_State* lua_state);
     ::game::s_game_state* Runtime_Map_World(lua_State* lua_state);
     uint64_t Runtime_Ship_World(lua_State* lua_state);
     game::internal::s_topology_identity* Runtime_Topology(lua_State* lua_state);
+    ::game::s_ruleset_context* Runtime_Ruleset(lua_State* lua_state);
+    const s_lua_game_traits* Runtime_Published_Traits(lua_State* lua_state);
     bool Invoke_Runtime_Function_Results(s_lua_runtime_state* runtime,
         int function_reference,
         t_lua_argument_builder build_arguments,
@@ -96,7 +100,8 @@ namespace orion2re::lua {
         void* result_user_data,
         s_lua_result* result, ::game::s_game_state* map_world = nullptr, uint64_t ship_world = 0,
         game::internal::s_topology_identity* topology = nullptr,
-        const MAPGEN::s_map_generation* generation = nullptr);
+        const MAPGEN::s_map_generation* generation = nullptr,
+        ::game::s_ruleset_context* ruleset = nullptr, const s_lua_game_traits* published_traits = nullptr);
 
 } // namespace orion2re::lua
 

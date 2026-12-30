@@ -17,7 +17,7 @@ namespace NEXTTURN {
     bool Next_Turn_Calc(game::s_game& owner, AIDATA::s_state& ai);
 
     // Reconcile the world after events, before the live Council checkpoint.
-    void Reconcile_After_Events(game::s_game_state& world, game::id_player local_player, int game_type);
+    void Reconcile_After_Events(game::s_game& owner, game::id_player local_player, int game_type);
     // Run recruitment and notices, record history, and advance the clock.
     void Finalize_Turn(game::s_game_state& world);
 

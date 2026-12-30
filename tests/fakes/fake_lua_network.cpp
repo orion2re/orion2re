@@ -104,7 +104,7 @@ namespace orion2re::lua {
         return TEST_LUA_NETWORK::authority_allowed;
     }
 
-    bool Process_Lua_Network_Setup_Offer(const ::game::s_game&, const void*,
+    bool Process_Lua_Network_Setup_Offer(::game::s_game&, const void*,
         uint32_t,
         e_lua_network_setup_kind,
         void*,

@@ -1,6 +1,5 @@
 #include "pch.h"
 
-using game::current_state;
 
 #if defined(ORION2RE_ENABLE_DEBUG_OVERLAY)
 #include <imgui.h>
@@ -119,23 +118,23 @@ namespace INTERNAL_STATE_DEBUG {
                 : "Unknown";
         }
 
-        const char* Player_Name_(int16_t player) {
-            static thread_local char name[sizeof(game::current_state.players[0].race_name) + 1];
+        const char* Player_Name_(const game::s_game_state& world, int16_t player) {
+            static thread_local char name[sizeof(s_player::race_name) + 1];
             const int16_t player_count = std::clamp<int16_t>(
-                game::current_state.player_count, 0, MAX_PLAYERS);
+                world.player_count, 0, MAX_PLAYERS);
             if (player < 0 || player >= player_count) {
                 return "None";
             }
-            strlcpy(name, game::current_state.players[player].race_name, sizeof(name));
+            strlcpy(name, world.players[player].race_name, sizeof(name));
             return name;
         }
 
-        const char* Leader_Name_(int16_t leader) {
+        const char* Leader_Name_(const game::s_game_state& world, int16_t leader) {
             static thread_local char name[sizeof(s_leader_data::name) + 1];
             if (leader < 0 || leader >= MAX_LEADERS) {
                 return "leader";
             }
-            strlcpy(name, current_state.leaders.at(leader).name, sizeof(name));
+            strlcpy(name, world.leaders.at(leader).name, sizeof(name));
             return name;
         }
 
@@ -143,18 +142,18 @@ namespace INTERNAL_STATE_DEBUG {
             return leader >= 0 && leader < MAX_LEADERS;
         }
 
-        bool Valid_Player_(int16_t player) {
+        bool Valid_Player_(const game::s_game_state& world, int16_t player) {
             return player >= 0 &&
-                player < std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
+                player < std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
         }
 
-        bool Valid_Star_(int16_t star) {
+        bool Valid_Star_(const game::s_game_state& world, int16_t star) {
             return star >= 0 &&
-                star < std::clamp<int16_t>(std::ssize(current_state.stars), 0, MAX_STARS);
+                star < std::clamp<int16_t>(std::ssize(world.stars), 0, MAX_STARS);
         }
 
-        bool Valid_Colony_(game::id_colony colony) {
-            return game::current_state.colonies.contains(colony);
+        bool Valid_Colony_(const game::s_game_state& world, game::id_colony colony) {
+            return world.colonies.contains(colony);
         }
 
         void Request_Redraw_() {
@@ -164,21 +163,21 @@ namespace INTERNAL_STATE_DEBUG {
             video::Set_Refresh_Stencil();
         }
 
-        void Refresh_Leader_State_() {
-            COLCALC::Compute_All_Star_Colony_Stuff();
-            COLCALC::All_Colony_Calculations();
-            SHIPMOVE::Recalculate_All_Moving_Fleets();
-            SHIPS::Build_Ship_Icons(game::current_state);
+        void Refresh_Leader_State_(game::s_game& owner) {
+            COLCALC::Compute_All_Star_Colony_Stuff(owner.world);
+            COLCALC::All_Colony_Calculations(owner);
+            SHIPMOVE::Recalculate_All_Moving_Fleets(owner.world);
+            SHIPS::Build_Ship_Icons(owner.world);
             Request_Redraw_();
         }
 
-        void Load_Leader_(int16_t leader) {
+        void Load_Leader_(const game::s_game_state& world, int16_t leader) {
             if (!Valid_Leader_(leader)) {
                 g_selected_leader = -1;
                 return;
             }
             g_selected_leader = leader;
-            g_leader_baseline = current_state.leaders.at(leader);
+            g_leader_baseline = world.leaders.at(leader);
             g_leader_draft = g_leader_baseline;
             g_transfer_player = legacy_world::Encode_Player_Slot(g_leader_draft.employer);
             g_assignment_eta = std::max<int8_t>(g_leader_draft.eta, 0);
@@ -224,11 +223,11 @@ namespace INTERNAL_STATE_DEBUG {
                 g_leader_baseline.status != 1;
         }
 
-        bool Leader_Metadata_Conflict_() {
+        bool Leader_Metadata_Conflict_(const game::s_game_state& world) {
             if (!Valid_Leader_(g_selected_leader)) {
                 return true;
             }
-            const auto& live = current_state.leaders.at(g_selected_leader);
+            const auto& live = world.leaders.at(g_selected_leader);
 #define LEADER_METADATA_CONFLICT(field) \
             (memcmp(&g_leader_draft.field, &g_leader_baseline.field, sizeof(g_leader_draft.field)) != 0 && \
                 memcmp(&live.field, &g_leader_baseline.field, sizeof(live.field)) != 0 && \
@@ -247,8 +246,8 @@ namespace INTERNAL_STATE_DEBUG {
 #undef LEADER_METADATA_CONFLICT
         }
 
-        void Save_Leader_Metadata_() {
-            auto& live = current_state.leaders.at(g_selected_leader);
+        void Save_Leader_Metadata_(game::s_game& owner) {
+            auto& live = owner.world.leaders.at(g_selected_leader);
 #define SAVE_LEADER_METADATA(field) \
             if (memcmp(&g_leader_draft.field, &g_leader_baseline.field, sizeof(g_leader_draft.field)) != 0) { \
                 memcpy(&live.field, &g_leader_draft.field, sizeof(live.field)); \
@@ -265,55 +264,55 @@ namespace INTERNAL_STATE_DEBUG {
             SAVE_LEADER_METADATA(level);
             SAVE_LEADER_METADATA(display_level_popup);
 #undef SAVE_LEADER_METADATA
-            Refresh_Leader_State_();
-            Load_Leader_(g_selected_leader);
+            Refresh_Leader_State_(owner);
+            Load_Leader_(owner.world, g_selected_leader);
             g_leader_status = "Leader metadata saved.";
         }
 
-        void Clear_Hire_References_(int16_t leader) {
-            const int16_t player_count = std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
+        void Clear_Hire_References_(game::s_game_state& world, int16_t leader) {
+            const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             for (int16_t player = 0; player < player_count; ++player) {
-                if (game::current_state.players[player].officer_for_hire == leader_slots::Decode(leader)) {
-                    game::current_state.players[player].officer_for_hire = game::NO_LEADER;
+                if (world.players[player].officer_for_hire == leader_slots::Decode(leader)) {
+                    world.players[player].officer_for_hire = game::NO_LEADER;
                 }
             }
         }
 
-        bool Star_Has_Player_Colony_(int16_t star, game::id_player player) {
-            if (!Valid_Star_(star) || player.id >= MAX_PLAYERS || !Valid_Player_(static_cast<int16_t>(player.id))) {
+        bool Star_Has_Player_Colony_(const game::s_game_state& world, int16_t star, game::id_player player) {
+            if (!Valid_Star_(world, star) || player.id >= MAX_PLAYERS || !Valid_Player_(world, static_cast<int16_t>(player.id))) {
                 return false;
             }
             for (int16_t orbit = 0; orbit < 5; ++orbit) {
-                const auto it = current_state.planets.find(game::current_state.stars.at(game::Star_Key_At_Row(current_state, star)).orbit_planet_ids[orbit]);
-                if (it == current_state.planets.end()) {
+                const auto it = world.planets.find(world.stars.at(game::Star_Key_At_Row(world, star)).orbit_planet_ids[orbit]);
+                if (it == world.planets.end()) {
                     continue;
                 }
                 const auto colony = it->second.colony_id;
-                if (Valid_Colony_(colony) && game::current_state.colonies.at(colony).owner == player) {
+                if (Valid_Colony_(world, colony) && world.colonies.at(colony).owner == player) {
                     return true;
                 }
             }
             return false;
         }
 
-        int16_t Colony_Star_(game::id_colony colony) {
-            if (!Valid_Colony_(colony)) {
+        int16_t Colony_Star_(const game::s_game_state& world, game::id_colony colony) {
+            if (!Valid_Colony_(world, colony)) {
                 return -1;
             }
-            const auto planet = game::current_state.colonies.at(colony).planet_id;
-            const auto it = current_state.planets.find(planet);
-            return it == current_state.planets.end() ? -1 : game::Star_Row(current_state, it->second.star_id);
+            const auto planet = world.colonies.at(colony).planet_id;
+            const auto it = world.planets.find(planet);
+            return it == world.planets.end() ? -1 : game::Star_Row(world, it->second.star_id);
         }
 
-        bool Player_Has_Leader_Slot_(game::id_player player, int8_t type) {
-            if (player.id >= MAX_PLAYERS || !Valid_Player_(static_cast<int16_t>(player.id)) || type < 0 || type >= LEADER_TYPE_COUNT) {
+        bool Player_Has_Leader_Slot_(const game::s_game_state& world, game::id_player player, int8_t type) {
+            if (player.id >= MAX_PLAYERS || !Valid_Player_(world, static_cast<int16_t>(player.id)) || type < 0 || type >= LEADER_TYPE_COUNT) {
                 return false;
             }
             if (OFFICER::leaders_no_limit != 0) {
                 return true;
             }
             int16_t count = 0;
-            for (const auto& data : current_state.leaders) {
+            for (const auto& data : world.leaders) {
                 if (data.employer == player && data.type == type &&
                     data.status >= 0 && data.status <= 4) {
                     ++count;
@@ -325,9 +324,9 @@ namespace INTERNAL_STATE_DEBUG {
         bool Leader_Relationship_Consistent_(const game::s_game_state& state, int16_t leader_index) {
             const auto& leader = state.leaders.at(leader_index);
             if (leader.status != 1) {
-                return game::Leader_Assignment_Row(current_state, leader) == -1;
+                return game::Leader_Assignment_Row(state, leader) == -1;
             }
-            if (!Valid_Player_(legacy_world::Encode_Player_Slot(leader.employer))) {
+            if (!Valid_Player_(state, legacy_world::Encode_Player_Slot(leader.employer))) {
                 return false;
             }
             if (leader.type == LEADER_TYPE_COLONY) {
@@ -338,48 +337,52 @@ namespace INTERNAL_STATE_DEBUG {
             return leader.type == LEADER_TYPE_SHIP && ship && ship->officer_id == leader.id;
         }
 
-        void Assign_Leader_To_Star_(int16_t star) {
-            const auto& leader = current_state.leaders.at(g_selected_leader);
+        void Assign_Leader_To_Star_(game::s_game& owner, int16_t star) {
+            auto& world = owner.world;
+            const auto& leader = world.leaders.at(g_selected_leader);
             OFFICER::Assign_Leader_To_Star(
-                current_state,
-                &game::current_state.players.at(leader.employer.id),
+                world,
+                &world.players.at(leader.employer.id),
                 leader.id,
-                &game::current_state.stars.at(game::Star_Key_At_Row(current_state, star)),
+                &world.stars.at(game::Star_Key_At_Row(world, star)),
                 g_assignment_eta);
-            Refresh_Leader_State_();
-            Load_Leader_(g_selected_leader);
+            Refresh_Leader_State_(owner);
+            Load_Leader_(world, g_selected_leader);
             g_leader_status = "Leader assigned to star.";
         }
 
-        void Assign_Leader_To_Ship_(s_ship_data& ship) {
+        void Assign_Leader_To_Ship_(game::s_game& owner, s_ship_data& ship) {
+            auto& world = owner.world;
             OFFICER::Assign_Leader_To_Ship(
-                current_state,
-                current_state.leaders.at(g_selected_leader).id,
+                world,
+                world.leaders.at(g_selected_leader).id,
                 &ship,
                 g_assignment_eta);
-            Refresh_Leader_State_();
-            Load_Leader_(g_selected_leader);
+            Refresh_Leader_State_(owner);
+            Load_Leader_(world, g_selected_leader);
             g_leader_status = "Leader assigned to ship.";
         }
 
-        void Transfer_Leader_() {
-            auto& leader = current_state.leaders.at(g_selected_leader);
+        void Transfer_Leader_(game::s_game& owner) {
+            auto& world = owner.world;
+            auto& leader = world.leaders.at(g_selected_leader);
             if (leader.status == 1) {
-                OFFICER::Move_Officer_To_Pool(g_selected_leader);
+                OFFICER::Move_Officer_To_Pool(world, leader_slots::Decode(g_selected_leader));
             } else if (leader.status == 2) {
                 leader.status = 0;
                 leader.eta = 0;
                 leader.Clear_Location();
             }
-            Clear_Hire_References_(g_selected_leader);
-            OFFICER::Set_Officer_To_Player(g_selected_leader, legacy_world::Decode_Player_Slot(g_transfer_player), 1);
-            Refresh_Leader_State_();
-            Load_Leader_(g_selected_leader);
+            Clear_Hire_References_(world, g_selected_leader);
+            OFFICER::Set_Officer_To_Player(world, leader_slots::Decode(g_selected_leader),
+                legacy_world::Decode_Player_Slot(g_transfer_player), 1, MOX::Tech_Grant_Context());
+            Refresh_Leader_State_(owner);
+            Load_Leader_(world, g_selected_leader);
             g_leader_status = "Leader moved to another player.";
         }
 
-        void Draw_Player_Filter_(const char* label, int8_t* value) {
-            const char* preview = *value == -2 ? "All" : (*value == -1 ? "Unowned / global" : Player_Name_(*value));
+        void Draw_Player_Filter_(const game::s_game_state& world, const char* label, int8_t* value) {
+            const char* preview = *value == -2 ? "All" : (*value == -1 ? "Unowned / global" : Player_Name_(world, *value));
             if (ImGui::BeginCombo(label, preview)) {
                 if (ImGui::Selectable("All", *value == -2)) {
                     *value = -2;
@@ -387,9 +390,9 @@ namespace INTERNAL_STATE_DEBUG {
                 if (ImGui::Selectable("Unowned / global", *value == -1)) {
                     *value = -1;
                 }
-                const int16_t player_count = std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
+                const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
                 for (int16_t player = 0; player < player_count; ++player) {
-                    if (ImGui::Selectable(Player_Name_(player), *value == player)) {
+                    if (ImGui::Selectable(Player_Name_(world, player), *value == player)) {
                         *value = (int8_t)player;
                     }
                 }
@@ -397,14 +400,14 @@ namespace INTERNAL_STATE_DEBUG {
             }
         }
 
-        void Draw_Leader_List_() {
+        void Draw_Leader_List_(const game::s_game_state& world) {
             static ImGuiTextFilter filter;
-            Draw_Player_Filter_("Player filter", &g_leader_player_filter);
+            Draw_Player_Filter_(world, "Player filter", &g_leader_player_filter);
             filter.Draw("Filter leaders", -1.0f);
             const float list_width = ImGui::GetContentRegionAvail().x * 0.4f;
             if (ImGui::BeginChild("leader_list", ImVec2(list_width, 0.0f), true)) {
                 for (int16_t leader = 0; leader < MAX_LEADERS; ++leader) {
-                    const auto& data = current_state.leaders.at(leader);
+                    const auto& data = world.leaders.at(leader);
                     if (g_leader_player_filter != -2 && data.employer != legacy_world::Decode_Player_Slot(g_leader_player_filter)) {
                         continue;
                     }
@@ -413,7 +416,7 @@ namespace INTERNAL_STATE_DEBUG {
                         label,
                         sizeof(label),
                         "%s [%d] - %s, %s",
-                        Leader_Name_(leader),
+                        Leader_Name_(world, leader),
                         (int)leader,
                         data.type == LEADER_TYPE_SHIP ? "ship" : "colony",
                         Leader_Status_Name_(data.status));
@@ -421,68 +424,69 @@ namespace INTERNAL_STATE_DEBUG {
                         continue;
                     }
                     if (ImGui::Selectable(label, g_selected_leader == leader)) {
-                        Load_Leader_(leader);
+                        Load_Leader_(world, leader);
                     }
                 }
             }
             ImGui::EndChild();
         }
 
-        void Draw_Leader_Relationships_() {
-            const auto& live = current_state.leaders.at(g_selected_leader);
-            ImGui::Text("Player: %s (%d)", Player_Name_(legacy_world::Encode_Player_Slot(live.employer)), (int)legacy_world::Encode_Player_Slot(live.employer));
+        void Draw_Leader_Relationships_(const game::s_game_state& world) {
+            const auto& live = world.leaders.at(g_selected_leader);
+            ImGui::Text("Player: %s (%d)", Player_Name_(world, legacy_world::Encode_Player_Slot(live.employer)), (int)legacy_world::Encode_Player_Slot(live.employer));
             ImGui::Text("Status: %s (%d)", Leader_Status_Name_(live.status), (int)live.status);
-            ImGui::Text("Location: %d", game::Leader_Assignment_Row(current_state, live));
+            ImGui::Text("Location: %d", game::Leader_Assignment_Row(world, live));
             ImGui::Text("Assignment ETA: %d", (int)live.eta);
             ImGui::Text("Calculated level: %d", (int)OFFICER::Get_Officer_Level(g_selected_leader));
-            if (Valid_Player_(legacy_world::Encode_Player_Slot(live.employer))) {
+            if (Valid_Player_(world, legacy_world::Encode_Player_Slot(live.employer))) {
                 ImGui::Text(
                     "Cost: %d | Maintenance: %d",
-                    (int)OFFICER::Officer_Cost(live.employer, g_selected_leader),
-                    (int)OFFICER::Officer_Maintenance(live.employer, g_selected_leader));
+                    (int)OFFICER::Officer_Cost(world, live.employer, leader_slots::Decode(g_selected_leader)),
+                    (int)OFFICER::Officer_Maintenance(world, live.employer, leader_slots::Decode(g_selected_leader)));
             }
         }
 
-        void Draw_Leader_Assignment_() {
-            auto& live = current_state.leaders.at(g_selected_leader);
+        void Draw_Leader_Assignment_(game::s_game& owner) {
+            auto& world = owner.world;
+            auto& live = world.leaders.at(g_selected_leader);
             const bool blocked = Network_Game_() || Leader_Metadata_Dirty_();
-            const bool can_assign = Valid_Player_(legacy_world::Encode_Player_Slot(live.employer)) &&
+            const bool can_assign = Valid_Player_(world, legacy_world::Encode_Player_Slot(live.employer)) &&
                 (live.status == 0 || live.status == 1 || live.status == 2) &&
-                Leader_Relationship_Consistent_(current_state, g_selected_leader);
+                Leader_Relationship_Consistent_(world, g_selected_leader);
             Input_S8_("ETA for new assignment", &g_assignment_eta);
             if (live.type == LEADER_TYPE_COLONY) {
-                debug_game_widgets::Star_Reference(current_state, "Target star", &g_target_star, false);
-                const auto row = game::Star_Row(current_state, g_target_star);
-                const bool star_valid = Star_Has_Player_Colony_(row, live.employer);
+                debug_game_widgets::Star_Reference(world, "Target star", &g_target_star, false);
+                const auto row = game::Star_Row(world, g_target_star);
+                const bool star_valid = Star_Has_Player_Colony_(world, row, live.employer);
                 ImGui::BeginDisabled(blocked || !can_assign || !star_valid || g_assignment_eta < 0);
                 if (ImGui::Button("Assign to star")) {
-                    Assign_Leader_To_Star_(row);
+                    Assign_Leader_To_Star_(owner, row);
                 }
                 ImGui::EndDisabled();
 
-                debug_game_widgets::Colony_Reference("Target colony", &g_target_colony, false);
-                const int16_t colony_star = Colony_Star_(g_target_colony);
-                const bool colony_valid = Valid_Colony_(g_target_colony) &&
-                    game::current_state.colonies.at(g_target_colony).owner == live.employer &&
-                    Star_Has_Player_Colony_(colony_star, live.employer);
+                debug_game_widgets::Colony_Reference(world, "Target colony", &g_target_colony, false);
+                const int16_t colony_star = Colony_Star_(world, g_target_colony);
+                const bool colony_valid = Valid_Colony_(world, g_target_colony) &&
+                    world.colonies.at(g_target_colony).owner == live.employer &&
+                    Star_Has_Player_Colony_(world, colony_star, live.employer);
                 ImGui::BeginDisabled(blocked || !can_assign || !colony_valid || g_assignment_eta < 0);
                 if (ImGui::Button("Assign to colony's star")) {
-                    Assign_Leader_To_Star_(colony_star);
+                    Assign_Leader_To_Star_(owner, colony_star);
                 }
                 ImGui::EndDisabled();
             } else {
-                auto slot = static_cast<int16_t>(game::Ship_Slot(current_state, g_target_ship));
+                auto slot = static_cast<int16_t>(game::Ship_Slot(world, g_target_ship));
                 if (Input_S16_("Target ship slot", &slot)) {
-                    g_target_ship = game::Ship_Key_At_Slot(current_state, slot);
+                    g_target_ship = game::Ship_Key_At_Slot(world, slot);
                 }
-                const auto ship = current_state.ships.find(g_target_ship);
-                const bool ship_valid = ship != current_state.ships.end() &&
+                const auto ship = world.ships.find(g_target_ship);
+                const bool ship_valid = ship != world.ships.end() &&
                     live.employer != game::NO_PLAYER &&
                     ship->second.owner == factions::From_Player(live.employer) &&
                     ship->second.status < 5;
                 ImGui::BeginDisabled(blocked || !can_assign || !ship_valid || g_assignment_eta < 0);
                 if (ImGui::Button("Assign to ship") && ship_valid) {
-                    Assign_Leader_To_Ship_(ship->second);
+                    Assign_Leader_To_Ship_(owner, ship->second);
                 }
                 ImGui::EndDisabled();
             }
@@ -490,40 +494,41 @@ namespace INTERNAL_STATE_DEBUG {
             if (live.status == 1) {
                 Input_S8_("New current ETA", &g_new_assignment_eta);
                 ImGui::BeginDisabled(
-                    blocked || !Leader_Relationship_Consistent_(current_state, g_selected_leader) ||
+                    blocked || !Leader_Relationship_Consistent_(world, g_selected_leader) ||
                     g_new_assignment_eta < 0);
                 if (ImGui::Button("Update assignment ETA")) {
                     live.eta = g_new_assignment_eta;
-                    Refresh_Leader_State_();
-                    Load_Leader_(g_selected_leader);
+                    Refresh_Leader_State_(owner);
+                    Load_Leader_(world, g_selected_leader);
                     g_leader_status = "Assignment ETA updated.";
                 }
                 ImGui::EndDisabled();
             }
 
             ImGui::BeginDisabled(
-                blocked || !Valid_Player_(legacy_world::Encode_Player_Slot(live.employer)) || live.status == -2 ||
-                !Leader_Relationship_Consistent_(current_state, g_selected_leader));
+                blocked || !Valid_Player_(world, legacy_world::Encode_Player_Slot(live.employer)) || live.status == -2 ||
+                !Leader_Relationship_Consistent_(world, g_selected_leader));
             if (ImGui::Button("Move to player's pool")) {
-                Clear_Hire_References_(g_selected_leader);
-                OFFICER::Move_Officer_To_Pool(g_selected_leader);
-                Refresh_Leader_State_();
-                Load_Leader_(g_selected_leader);
+                Clear_Hire_References_(world, g_selected_leader);
+                OFFICER::Move_Officer_To_Pool(world, leader_slots::Decode(g_selected_leader));
+                Refresh_Leader_State_(owner);
+                Load_Leader_(world, g_selected_leader);
                 g_leader_status = "Leader moved to the officer pool.";
             }
             ImGui::EndDisabled();
-            if (!Leader_Relationship_Consistent_(current_state, g_selected_leader)) {
+            if (!Leader_Relationship_Consistent_(world, g_selected_leader)) {
                 ImGui::TextUnformatted("Assignment reciprocal is inconsistent; repair it through the related star or ship editor first.");
             }
         }
 
-        void Draw_Leader_Ownership_() {
-            auto& live = current_state.leaders.at(g_selected_leader);
-            debug_game_widgets::Player_Reference("Move to player", &g_transfer_player, false);
+        void Draw_Leader_Ownership_(game::s_game& owner) {
+            auto& world = owner.world;
+            auto& live = world.leaders.at(g_selected_leader);
+            debug_game_widgets::Player_Reference(world, "Move to player", &g_transfer_player, false);
             const bool transferable_status = live.status >= -1 && live.status <= 4;
-            const bool can_transfer = Valid_Player_(g_transfer_player) &&
+            const bool can_transfer = Valid_Player_(world, g_transfer_player) &&
                 legacy_world::Decode_Player_Slot(g_transfer_player) != live.employer && transferable_status &&
-                Player_Has_Leader_Slot_(legacy_world::Decode_Player_Slot(g_transfer_player), live.type);
+                Player_Has_Leader_Slot_(world, legacy_world::Decode_Player_Slot(g_transfer_player), live.type);
             ImGui::BeginDisabled(
                 Network_Game_() || Leader_Metadata_Dirty_() || !can_transfer);
             if (ImGui::Button("Move leader to player")) {
@@ -535,32 +540,33 @@ namespace INTERNAL_STATE_DEBUG {
             const int32_t xp_room = std::max<int32_t>(0, OFFICER::xp_cap - live.xp);
             ImGui::BeginDisabled(
                 Network_Game_() || Leader_Metadata_Dirty_() ||
-                !Valid_Player_(legacy_world::Encode_Player_Slot(live.employer)) || g_xp_amount <= 0 ||
+                !Valid_Player_(world, legacy_world::Encode_Player_Slot(live.employer)) || g_xp_amount <= 0 ||
                 g_xp_amount > xp_room || live.status == -2);
             if (ImGui::Button("Grant XP")) {
-                OFFICER::Give_Officer_XP(
-                    live.employer, g_selected_leader, g_xp_amount);
-                Refresh_Leader_State_();
-                Load_Leader_(g_selected_leader);
+                OFFICER::Give_Officer_XP(world,
+                    live.employer, leader_slots::Decode(g_selected_leader), g_xp_amount);
+                Refresh_Leader_State_(owner);
+                Load_Leader_(world, g_selected_leader);
                 g_leader_status = "Leader XP granted.";
             }
             ImGui::EndDisabled();
             ImGui::SameLine();
             ImGui::BeginDisabled(
                 Network_Game_() || Leader_Metadata_Dirty_() || live.status == -2 ||
-                !Leader_Relationship_Consistent_(current_state, g_selected_leader));
+                !Leader_Relationship_Consistent_(world, g_selected_leader));
             if (ImGui::Button("Kill leader")) {
                 g_kill_requested = true;
             }
             ImGui::EndDisabled();
         }
 
-        void Draw_Leader_Editor_() {
+        void Draw_Leader_Editor_(game::s_game& owner) {
+            const auto& world = owner.world;
             if (!Valid_Leader_(g_selected_leader)) {
                 ImGui::TextUnformatted("Select a leader to inspect or edit.");
                 return;
             }
-            Draw_Leader_Relationships_();
+            Draw_Leader_Relationships_(world);
             ImGui::SeparatorText("Metadata");
             ImGui::InputText("Name", g_leader_draft.name, sizeof(g_leader_draft.name));
             ImGui::InputText("Title", g_leader_draft.title, sizeof(g_leader_draft.title));
@@ -587,15 +593,15 @@ namespace INTERNAL_STATE_DEBUG {
 
             const bool dirty = Leader_Metadata_Dirty_();
             const bool valid = Leader_Metadata_Valid_();
-            const bool conflict = Leader_Metadata_Conflict_();
+            const bool conflict = Leader_Metadata_Conflict_(world);
             ImGui::BeginDisabled(!dirty || !valid || conflict || Network_Game_());
             if (ImGui::Button("Save metadata")) {
-                Save_Leader_Metadata_();
+                Save_Leader_Metadata_(owner);
             }
             ImGui::EndDisabled();
             ImGui::SameLine();
             if (ImGui::Button("Reload live")) {
-                Load_Leader_(g_selected_leader);
+                Load_Leader_(world, g_selected_leader);
             }
             ImGui::SameLine();
             ImGui::TextUnformatted(
@@ -603,9 +609,9 @@ namespace INTERNAL_STATE_DEBUG {
                          : (!valid ? "Invalid metadata" : (dirty ? "Unsaved metadata" : "Metadata unchanged")));
 
             ImGui::SeparatorText("Assignment");
-            Draw_Leader_Assignment_();
+            Draw_Leader_Assignment_(owner);
             ImGui::SeparatorText("Ownership and lifecycle");
-            Draw_Leader_Ownership_();
+            Draw_Leader_Ownership_(owner);
             if (Network_Game_()) {
                 ImGui::TextUnformatted("Leader mutations are disabled in network games.");
             }
@@ -614,7 +620,8 @@ namespace INTERNAL_STATE_DEBUG {
             }
         }
 
-        void Draw_Leader_Modals_() {
+        void Draw_Leader_Modals_(game::s_game& owner) {
+            auto& world = owner.world;
             if (g_transfer_requested) {
                 ImGui::OpenPopup("Move leader to another player?");
                 g_transfer_requested = false;
@@ -625,19 +632,19 @@ namespace INTERNAL_STATE_DEBUG {
                     ImGuiWindowFlags_AlwaysAutoResize)) {
                 ImGui::Text(
                     "Move %s to %s? Current assignment will be cleared.",
-                    Leader_Name_(g_selected_leader),
-                    Player_Name_(g_transfer_player));
+                    Leader_Name_(world, g_selected_leader),
+                    Player_Name_(world, g_transfer_player));
                 const auto* leader = Valid_Leader_(g_selected_leader)
-                    ? &current_state.leaders.at(g_selected_leader) : nullptr;
+                    ? &world.leaders.at(g_selected_leader) : nullptr;
                 const bool valid = leader != nullptr &&
-                    Valid_Player_(g_transfer_player) && !Network_Game_() &&
+                    Valid_Player_(world, g_transfer_player) && !Network_Game_() &&
                     legacy_world::Decode_Player_Slot(g_transfer_player) != leader->employer &&
                     leader->status >= -1 && leader->status <= 4 &&
-                    Leader_Relationship_Consistent_(current_state, g_selected_leader) &&
-                    Player_Has_Leader_Slot_(legacy_world::Decode_Player_Slot(g_transfer_player), leader->type);
+                    Leader_Relationship_Consistent_(world, g_selected_leader) &&
+                    Player_Has_Leader_Slot_(world, legacy_world::Decode_Player_Slot(g_transfer_player), leader->type);
                 ImGui::BeginDisabled(!valid);
                 if (ImGui::Button("Move")) {
-                    Transfer_Leader_();
+                    Transfer_Leader_(owner);
                     ImGui::CloseCurrentPopup();
                 }
                 ImGui::EndDisabled();
@@ -656,18 +663,18 @@ namespace INTERNAL_STATE_DEBUG {
                     "Kill leader?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
                 ImGui::Text(
                     "Permanently kill %s?",
-                    Leader_Name_(g_selected_leader));
+                    Leader_Name_(world, g_selected_leader));
                 const auto* leader = Valid_Leader_(g_selected_leader)
-                    ? &current_state.leaders.at(g_selected_leader) : nullptr;
+                    ? &world.leaders.at(g_selected_leader) : nullptr;
                 const bool valid = leader != nullptr && !Network_Game_() && leader->status != -2 &&
-                    Valid_Player_(legacy_world::Encode_Player_Slot(leader->employer)) &&
-                    Leader_Relationship_Consistent_(current_state, g_selected_leader);
+                    Valid_Player_(world, legacy_world::Encode_Player_Slot(leader->employer)) &&
+                    Leader_Relationship_Consistent_(world, g_selected_leader);
                 ImGui::BeginDisabled(!valid);
                 if (ImGui::Button("Kill")) {
-                    Clear_Hire_References_(g_selected_leader);
-                    OFFICER::Kill_Officer(g_selected_leader);
-                    Refresh_Leader_State_();
-                    Load_Leader_(g_selected_leader);
+                    Clear_Hire_References_(world, g_selected_leader);
+                    OFFICER::Kill_Officer(world, leader_slots::Decode(g_selected_leader));
+                    Refresh_Leader_State_(owner);
+                    Load_Leader_(world, g_selected_leader);
                     g_leader_status = "Leader killed.";
                     ImGui::CloseCurrentPopup();
                 }
@@ -680,14 +687,14 @@ namespace INTERNAL_STATE_DEBUG {
             }
         }
 
-        void Draw_Leaders_() {
-            Draw_Leader_List_();
+        void Draw_Leaders_(game::s_game& owner) {
+            Draw_Leader_List_(owner.world);
             ImGui::SameLine();
             if (ImGui::BeginChild("leader_editor", ImVec2(0.0f, 0.0f), true)) {
-                Draw_Leader_Editor_();
+                Draw_Leader_Editor_(owner);
             }
             ImGui::EndChild();
-            Draw_Leader_Modals_();
+            Draw_Leader_Modals_(owner);
         }
 
         bool Event_Is_Global_(int16_t event) {
@@ -740,11 +747,11 @@ namespace INTERNAL_STATE_DEBUG {
             }
         }
 
-        void Initialize_Event_Record_(int16_t event) {
+        void Initialize_Event_Record_(const game::s_game_state& world, int16_t event) {
             memset(&g_event_draft, 0, sizeof(g_event_draft));
             g_event_draft.player = legacy_world::Decode_Player_Slot(Event_Is_Global_(event)
                 ? -1
-                : (MOX::Legacy_Local_Player_Slot() >= 0 && MOX::Legacy_Local_Player_Slot() < game::current_state.player_count
+                : (MOX::Legacy_Local_Player_Slot() >= 0 && MOX::Legacy_Local_Player_Slot() < world.player_count
                           ? (int8_t)MOX::Legacy_Local_Player_Slot()
                           : -1));
             g_event_draft.status = 0;
@@ -756,56 +763,56 @@ namespace INTERNAL_STATE_DEBUG {
             g_event_draft.turn_count = 0;
         }
 
-        game::id_planet Planet_For_Colony_(game::id_colony colony) {
-            const auto it = current_state.colonies.find(colony);
-            return it == current_state.colonies.end() ? game::NO_PLANET : it->second.planet_id;
+        game::id_planet Planet_For_Colony_(const game::s_game_state& world, game::id_colony colony) {
+            const auto it = world.colonies.find(colony);
+            return it == world.colonies.end() ? game::NO_PLANET : it->second.planet_id;
         }
 
-        bool Planet_Relationship_Valid_(game::id_planet planet) {
-            if (!current_state.planets.contains(planet)) {
+        bool Planet_Relationship_Valid_(const game::s_game_state& world, game::id_planet planet) {
+            if (!world.planets.contains(planet)) {
                 return false;
             }
-            const auto colony = current_state.planets.at(planet).colony_id;
-            return colony == game::NO_COLONY || Planet_For_Colony_(colony) == planet;
+            const auto colony = world.planets.at(planet).colony_id;
+            return colony == game::NO_COLONY || Planet_For_Colony_(world, colony) == planet;
         }
 
-        bool Colony_Relationship_Valid_(game::id_colony colony) {
-            const auto planet = Planet_For_Colony_(colony);
-            return Planet_Relationship_Valid_(planet) &&
-                current_state.planets.at(planet).colony_id == colony &&
-                Valid_Star_(game::Star_Row(current_state, current_state.planets.at(planet).star_id));
+        bool Colony_Relationship_Valid_(const game::s_game_state& world, game::id_colony colony) {
+            const auto planet = Planet_For_Colony_(world, colony);
+            return Planet_Relationship_Valid_(world, planet) &&
+                world.planets.at(planet).colony_id == colony &&
+                Valid_Star_(world, game::Star_Row(world, world.planets.at(planet).star_id));
         }
 
-        bool Star_Relationship_Valid_(int16_t star) {
-            if (!Valid_Star_(star)) {
+        bool Star_Relationship_Valid_(const game::s_game_state& world, int16_t star) {
+            if (!Valid_Star_(world, star)) {
                 return false;
             }
             for (int16_t orbit = 0; orbit < 5; ++orbit) {
-                const auto planet = game::current_state.stars.at(game::Star_Key_At_Row(current_state, star)).orbit_planet_ids[orbit];
-                if (planet != game::NO_PLANET && (!Planet_Relationship_Valid_(planet) ||
-                        game::Star_Row(current_state, current_state.planets.at(planet).star_id) != star)) {
+                const auto planet = world.stars.at(game::Star_Key_At_Row(world, star)).orbit_planet_ids[orbit];
+                if (planet != game::NO_PLANET && (!Planet_Relationship_Valid_(world, planet) ||
+                        game::Star_Row(world, world.planets.at(planet).star_id) != star)) {
                     return false;
                 }
             }
             return true;
         }
 
-        bool Ship_Relationship_Valid_(const s_ship_data* ship) {
+        bool Ship_Relationship_Valid_(const game::s_game_state& world, const s_ship_data* ship) {
             if (!ship) {
                 return false;
             }
             const auto leader = ship->officer_id;
             if (leader == game::NO_LEADER) return true;
-            if (leader.id >= current_state.leaders.size()) return false;
-            const auto& data = current_state.leaders.at(leader.id);
+            if (leader.id >= world.leaders.size()) return false;
+            const auto& data = world.leaders.at(leader.id);
             return data.type == LEADER_TYPE_SHIP && data.status == 1 && data.ship_location == ship->id;
         }
 
-        void Suggest_Event_Defaults_() {
-            Initialize_Event_Record_(g_selected_event);
+        void Suggest_Event_Defaults_(game::s_game_state& world) {
+            Initialize_Event_Record_(world, g_selected_event);
             const int16_t player = MOX::Legacy_Local_Player_Slot() >= 0 &&
                     MOX::Legacy_Local_Player_Slot() < std::clamp<int16_t>(
-                        game::current_state.player_count, 0, MAX_PLAYERS)
+                        world.player_count, 0, MAX_PLAYERS)
                 ? MOX::Legacy_Local_Player_Slot()
                 : -1;
             if (player < 0 && !Event_Is_Global_(g_selected_event)) {
@@ -819,11 +826,11 @@ namespace INTERNAL_STATE_DEBUG {
                     g_event_draft.amount = TECH_APP_NO_TECH;
                     break;
                 case EVENT_CLIMATIC_CHANGE:
-                    colony = EVENTS::Get_Event_Climate_Change_Colony(legacy_world::Decode_Player_Slot(player));
-                    g_event_draft.planet_target = Planet_For_Colony_(colony);
+                    colony = EVENTS::Get_Event_Climate_Change_Colony(world, legacy_world::Decode_Player_Slot(player));
+                    g_event_draft.planet_target = Planet_For_Colony_(world, colony);
                     break;
                 case EVENT_COMET:
-                    g_event_draft.colony_target = EVENTS::Pick_Random_Colony_No_Capitol(legacy_world::Decode_Player_Slot(player));
+                    g_event_draft.colony_target = EVENTS::Pick_Random_Colony_No_Capitol(world, legacy_world::Decode_Player_Slot(player));
                     g_event_draft.amount = 100;
                     g_event_draft.max_amount = 100;
                     g_event_draft.turn_count = 10;
@@ -834,99 +841,98 @@ namespace INTERNAL_STATE_DEBUG {
                     break;
                 case EVENT_DIPLOMATIC_BLUNDER:
                 case EVENT_DIPLOMATIC_MARRIAGE:
-                    g_event_draft.target_id = legacy_world::Encode_Player_Slot(EVENTS::Pick_Random_Player_In_Contact(legacy_world::Decode_Player_Slot(player)));
+                    g_event_draft.target_id = legacy_world::Encode_Player_Slot(EVENTS::Pick_Random_Player_In_Contact(world, legacy_world::Decode_Player_Slot(player)));
                     break;
                 case EVENT_DONATION:
                     g_event_draft.target_id = EVENTS::Donation_Amount(
-                        std::max<int32_t>(0, (game::current_state.stardate - 35000) / 10));
+                        std::max<int32_t>(0, (world.stardate - 35000) / 10));
                     break;
                 case EVENT_EARTHQUAKE:
                 case EVENT_PLAGUE:
-                    colony = EVENTS::Pick_Random_Colony_No_Capitol(legacy_world::Decode_Player_Slot(player));
+                    colony = EVENTS::Pick_Random_Colony_No_Capitol(world, legacy_world::Decode_Player_Slot(player));
                     g_event_draft.colony_target = colony;
-                    if (g_selected_event == EVENT_PLAGUE && Colony_Relationship_Valid_(colony)) {
+                    if (g_selected_event == EVENT_PLAGUE && Colony_Relationship_Valid_(world, colony)) {
                         g_event_draft.amount = std::max<int16_t>(
-                            1, EVENTS::Colony_Research_Points(colony));
+                            1, EVENTS::Colony_Research_Points(world, colony));
                         g_event_draft.max_amount = g_event_draft.amount;
                     }
                     break;
                 case EVENT_FREAK_ACCIDENT:
-                    g_event_draft.ship_target = EVENTS::Pick_Random_Ship(legacy_world::Decode_Player_Slot(player));
-                    g_event_draft.target_id = game::Ship_Slot(current_state, g_event_draft.ship_target);
+                    g_event_draft.ship_target = EVENTS::Pick_Random_Ship(world, legacy_world::Decode_Player_Slot(player));
+                    g_event_draft.target_id = game::Ship_Slot(world, g_event_draft.ship_target);
                     break;
                 case EVENT_INDUSTRIAL_ACCIDENT:
-                    colony = EVENTS::Get_Event_Industrial_Accident_Colony(legacy_world::Decode_Player_Slot(player));
-                    g_event_draft.planet_target = Planet_For_Colony_(colony);
+                    colony = EVENTS::Get_Event_Industrial_Accident_Colony(world, legacy_world::Decode_Player_Slot(player));
+                    g_event_draft.planet_target = Planet_For_Colony_(world, colony);
                     break;
                 case EVENT_MINERAL_DEPLETION:
-                    colony = EVENTS::Get_Event_Mineral_Depletion_Colony(legacy_world::Decode_Player_Slot(player));
-                    g_event_draft.planet_target = Planet_For_Colony_(colony);
+                    colony = EVENTS::Get_Event_Mineral_Depletion_Colony(world, legacy_world::Decode_Player_Slot(player));
+                    g_event_draft.planet_target = Planet_For_Colony_(world, colony);
                     break;
                 case EVENT_MINERAL_DEPOSIT:
-                    colony = EVENTS::Get_Event_Mineral_Deposit_Colony(legacy_world::Decode_Player_Slot(player));
-                    g_event_draft.planet_target = Planet_For_Colony_(colony);
+                    colony = EVENTS::Get_Event_Mineral_Deposit_Colony(world, legacy_world::Decode_Player_Slot(player));
+                    g_event_draft.planet_target = Planet_For_Colony_(world, colony);
                     break;
                 case EVENT_PIRATE_ACTIVITY: {
-                    const auto row = EVENTS::Pick_Completely_Random_Star();
-                    g_event_draft.star_target = game::Star_Key_At_Row(current_state, row);
-                    if (Valid_Star_(row)) {
+                    const auto row = EVENTS::Pick_Completely_Random_Star(world);
+                    g_event_draft.star_target = game::Star_Key_At_Row(world, row);
+                    if (Valid_Star_(world, row)) {
                         g_event_draft.amount = std::max<int16_t>(
-                            1, EVENTS::Event_Pirate_Activity_Strength(
-                                   row));
+                            1, EVENTS::Event_Pirate_Activity_Strength(world, row));
                         g_event_draft.max_amount = g_event_draft.amount;
                     }
                     break;
                 }
                 case EVENT_PIRATE_RAID:
-                    g_event_draft.star_target = game::Star_Key_At_Row(current_state, EVENTS::Pick_Random_Star(legacy_world::Decode_Player_Slot(player)));
+                    g_event_draft.star_target = game::Star_Key_At_Row(world, EVENTS::Pick_Random_Star(world, legacy_world::Decode_Player_Slot(player)));
                     g_event_draft.amount = 100;
                     break;
                 case EVENT_POPULATION_BOOM:
-                    g_event_draft.colony_target = EVENTS::Pick_Random_Colony_No_Outpost(legacy_world::Decode_Player_Slot(player));
+                    g_event_draft.colony_target = EVENTS::Pick_Random_Colony_No_Outpost(world, legacy_world::Decode_Player_Slot(player));
                     break;
                 case EVENT_SERENDIPITY:
-                    g_event_draft.target_id = game::current_state.players[player].current_research_field;
+                    g_event_draft.target_id = world.players[player].current_research_field;
                     break;
                 case EVENT_SPACE_AMOEBA:
                 case EVENT_SPACE_CRYSTAL:
                 case EVENT_SPACE_DRAGON:
                 case EVENT_SPACE_EEL:
                 case EVENT_SPACE_HYDRA:
-                    g_event_draft.star_target = game::Star_Key_At_Row(current_state, EVENTS::Pick_Completely_Random_Star());
+                    g_event_draft.star_target = game::Star_Key_At_Row(world, EVENTS::Pick_Completely_Random_Star(world));
                     break;
                 case EVENT_SUPERNOVA: {
-                    const auto row = EVENTS::Pick_Completely_Random_Star();
-                    g_event_draft.star_target = game::Star_Key_At_Row(current_state, row);
+                    const auto row = EVENTS::Pick_Completely_Random_Star(world);
+                    g_event_draft.star_target = game::Star_Key_At_Row(world, row);
                     g_event_draft.turn_count = 10;
-                    if (Valid_Star_(row)) {
+                    if (Valid_Star_(world, row)) {
                         g_event_draft.amount = EVENTS::Supernova_Research_Requirement(
-                            row, g_event_draft.turn_count);
+                            world, row, g_event_draft.turn_count);
                         g_event_draft.max_amount = g_event_draft.amount;
                     }
                     break;
                 }
                 case EVENT_TIME_SPACE_ANOMALY:
-                    g_event_draft.star_target = game::Star_Key_At_Row(current_state, EVENTS::Pick_Random_Star(legacy_world::Decode_Player_Slot(player)));
+                    g_event_draft.star_target = game::Star_Key_At_Row(world, EVENTS::Pick_Random_Star(world, legacy_world::Decode_Player_Slot(player)));
                     break;
                 case EVENT_UNSTABLE_WORMHOLE:
-                    g_event_draft.star_target = game::Star_Key_At_Row(current_state, EVENTS::Pick_Completely_Random_Star());
+                    g_event_draft.star_target = game::Star_Key_At_Row(world, EVENTS::Pick_Completely_Random_Star(world));
                     g_event_draft.target_id = 1; // Number of ships moved.
                     break;
                 case EVENT_EMPIRE_SURRENDERS:
-                    g_event_draft.target_id = player == 0 && game::current_state.player_count > 1 ? 1 : 0;
+                    g_event_draft.target_id = player == 0 && world.player_count > 1 ? 1 : 0;
                     break;
                 default:
                     break;
             }
         }
 
-        void Load_Event_(int16_t event) {
+        void Load_Event_(const game::s_game_state& world, int16_t event) {
             if (event < 0 || event >= EVENT_COUNT) {
                 g_selected_event = -1;
                 return;
             }
             g_selected_event = event;
-            g_event_baseline = current_state.events.records[event];
+            g_event_baseline = world.events.records[event];
             g_event_draft = g_event_baseline;
             g_event_status = nullptr;
         }
@@ -936,22 +942,22 @@ namespace INTERNAL_STATE_DEBUG {
                 g_event_draft != g_event_baseline;
         }
 
-        bool Event_Target_Valid_() {
+        bool Event_Target_Valid_(const game::s_game_state& world) {
             switch (Event_Target_Kind_(g_selected_event)) {
-                case EVENT_TARGET_PLAYER: return Valid_Player_(g_event_draft.target_id);
+                case EVENT_TARGET_PLAYER: return Valid_Player_(world, g_event_draft.target_id);
                 case EVENT_TARGET_STAR:
-                    return Star_Relationship_Valid_(game::Star_Row(current_state, g_event_draft.star_target));
+                    return Star_Relationship_Valid_(world, game::Star_Row(world, g_event_draft.star_target));
                 case EVENT_TARGET_PLANET:
-                    return current_state.planets.contains(g_event_draft.planet_target);
+                    return world.planets.contains(g_event_draft.planet_target);
                 case EVENT_TARGET_COLONY:
-                    return Colony_Relationship_Valid_(g_event_draft.colony_target);
+                    return Colony_Relationship_Valid_(world, g_event_draft.colony_target);
                 case EVENT_TARGET_SHIP: {
                     const auto key = g_event_draft.ship_target;
                     if (key == game::NO_SHIP) {
-                        return Ship_Relationship_Valid_(game::Find_Legacy_Ship_At_Row(current_state, g_event_draft.target_id));
+                        return Ship_Relationship_Valid_(world, game::Find_Legacy_Ship_At_Row(world, g_event_draft.target_id));
                     }
-                    const auto ship = current_state.ships.find(key);
-                    return ship != current_state.ships.end() && Ship_Relationship_Valid_(&ship->second);
+                    const auto ship = world.ships.find(key);
+                    return ship != world.ships.end() && Ship_Relationship_Valid_(world, &ship->second);
                 }
                 case EVENT_TARGET_TECH:
                     return g_event_draft.target_id >= 0 && g_event_draft.target_id < TECH_APP_COUNT;
@@ -959,13 +965,13 @@ namespace INTERNAL_STATE_DEBUG {
             }
         }
 
-        bool Event_Record_Valid_(bool for_trigger) {
+        bool Event_Record_Valid_(const game::s_game_state& world, bool for_trigger) {
             const bool player_valid = Event_Is_Global_(g_selected_event)
                 ? legacy_world::Encode_Player_Slot(g_event_draft.player) == -1
-                : Valid_Player_(legacy_world::Encode_Player_Slot(g_event_draft.player));
+                : Valid_Player_(world, legacy_world::Encode_Player_Slot(g_event_draft.player));
             const bool base_valid = g_selected_event >= 0 && g_selected_event < EVENT_COUNT &&
                 g_event_draft.status >= 0 && g_event_draft.status <= 6 &&
-                player_valid && (!for_trigger || Event_Target_Valid_());
+                player_valid && (!for_trigger || Event_Target_Valid_(world));
             if (!base_valid || !for_trigger) {
                 return base_valid;
             }
@@ -998,15 +1004,15 @@ namespace INTERNAL_STATE_DEBUG {
                 g_event_draft.status == 6;
         }
 
-        bool Event_Record_Saveable_() {
-            if (!Event_Record_Valid_(false)) {
+        bool Event_Record_Saveable_(const game::s_game_state& world) {
+            if (!Event_Record_Valid_(world, false)) {
                 return false;
             }
             if (!Event_Status_Is_Executable_()) {
                 return true;
             }
             if (!Event_Trigger_Supported_(g_selected_event) ||
-                !Event_Record_Valid_(true)) {
+                !Event_Record_Valid_(world, true)) {
                 return false;
             }
             if (Event_Is_Monster_(g_selected_event)) {
@@ -1015,36 +1021,36 @@ namespace INTERNAL_STATE_DEBUG {
             return true;
         }
 
-        void Save_Event_Record_(int8_t status, const char* message) {
+        void Save_Event_Record_(game::s_game_state& world, int8_t status, const char* message) {
             g_event_draft.status = status;
-            current_state.events.records[g_selected_event] = g_event_draft;
+            world.events.records[g_selected_event] = g_event_draft;
             g_event_baseline = g_event_draft;
             g_event_status = message;
             Request_Redraw_();
         }
 
-        void Clear_Event_() {
-            Initialize_Event_Record_(g_selected_event);
-            current_state.events.records[g_selected_event] = g_event_draft;
+        void Clear_Event_(game::s_game_state& world) {
+            Initialize_Event_Record_(world, g_selected_event);
+            world.events.records[g_selected_event] = g_event_draft;
             g_event_baseline = g_event_draft;
             g_event_status = "Event record cleared.";
             Request_Redraw_();
         }
 
-        const char* Event_Owner_Name_(const game::s_event_data& event) {
-            return legacy_world::Encode_Player_Slot(event.player) < 0 ? "Global" : Player_Name_(legacy_world::Encode_Player_Slot(event.player));
+        const char* Event_Owner_Name_(const game::s_game_state& world, const game::s_event_data& event) {
+            return legacy_world::Encode_Player_Slot(event.player) < 0 ? "Global" : Player_Name_(world, legacy_world::Encode_Player_Slot(event.player));
         }
 
-        void Draw_Event_List_() {
+        void Draw_Event_List_(const game::s_game_state& world) {
             static ImGuiTextFilter filter;
             static bool include_inactive = true;
-            Draw_Player_Filter_("Scope filter", &g_event_player_filter);
+            Draw_Player_Filter_(world, "Scope filter", &g_event_player_filter);
             ImGui::Checkbox("Include inactive / expired", &include_inactive);
             filter.Draw("Filter events", -1.0f);
             const float list_width = ImGui::GetContentRegionAvail().x * 0.4f;
             if (ImGui::BeginChild("event_list", ImVec2(list_width, 0.0f), true)) {
                 for (int16_t event = 0; event < EVENT_COUNT; ++event) {
-                    const auto& data = current_state.events.records[event];
+                    const auto& data = world.events.records[event];
                     if (!include_inactive && (data.status == 0 || data.status == 3)) {
                         continue;
                     }
@@ -1058,7 +1064,7 @@ namespace INTERNAL_STATE_DEBUG {
                         "%s [%d] - %s, %s",
                         k_event_names[event],
                         (int)event,
-                        Event_Owner_Name_(data),
+                        Event_Owner_Name_(world, data),
                         data.status >= 0 && data.status <= 6
                             ? k_event_statuses[(int)data.status]
                             : "Invalid");
@@ -1066,32 +1072,32 @@ namespace INTERNAL_STATE_DEBUG {
                         continue;
                     }
                     if (ImGui::Selectable(label, g_selected_event == event)) {
-                        Load_Event_(event);
+                        Load_Event_(world, event);
                     }
                 }
             }
             ImGui::EndChild();
         }
 
-        void Draw_Event_Target_() {
+        void Draw_Event_Target_(const game::s_game_state& world) {
             switch (Event_Target_Kind_(g_selected_event)) {
                 case EVENT_TARGET_PLAYER: {
                     int8_t player = (int8_t)g_event_draft.target_id;
-                    if (debug_game_widgets::Player_Reference("Target player", &player, false)) {
+                    if (debug_game_widgets::Player_Reference(world, "Target player", &player, false)) {
                         g_event_draft.target_id = player;
                     }
                     break;
                 }
                 case EVENT_TARGET_STAR: {
                     auto key = g_event_draft.star_target;
-                    if (debug_game_widgets::Star_Reference(current_state, "Target star", &key, false)) {
+                    if (debug_game_widgets::Star_Reference(world, "Target star", &key, false)) {
                         g_event_draft.star_target = key;
                     }
                     break;
                 }
                 case EVENT_TARGET_PLANET: {
                     auto planet_id = g_event_draft.planet_target;
-                    if (debug_game_widgets::Planet_Reference("Target planet", &planet_id, false)) {
+                    if (debug_game_widgets::Planet_Reference(world, "Target planet", &planet_id, false)) {
                         g_event_draft.planet_target = planet_id;
                     }
                     break;
@@ -1104,7 +1110,7 @@ namespace INTERNAL_STATE_DEBUG {
                 case EVENT_TARGET_SHIP: {
                     auto key = g_event_draft.ship_target;
                     if (Input_U32_("Target ship ID", &key.id)) {
-                        const auto row = game::Ship_Slot(current_state, key);
+                        const auto row = game::Ship_Slot(world, key);
                         g_event_draft.ship_target = key;
                         g_event_draft.target_id = row;
                     }
@@ -1119,7 +1125,7 @@ namespace INTERNAL_STATE_DEBUG {
             }
         }
 
-        void Draw_Event_Editor_() {
+        void Draw_Event_Editor_(game::s_game_state& world) {
             if (g_selected_event < 0 || g_selected_event >= EVENT_COUNT) {
                 ImGui::TextUnformatted("Select an event to inspect, queue, or trigger.");
                 return;
@@ -1131,10 +1137,10 @@ namespace INTERNAL_STATE_DEBUG {
                 ImGui::TextUnformatted("Scope: Global");
                 g_event_draft.player = legacy_world::Decode_Player_Slot(-1);
             } else {
-                debug_game_widgets::Player_Reference(
+                debug_game_widgets::Player_Reference(world,
                     "Player", &g_event_draft.player, false);
             }
-            Draw_Event_Target_();
+            Draw_Event_Target_(world);
             Input_S16_("Amount", &g_event_draft.amount);
             Input_S16_("Maximum amount", &g_event_draft.max_amount);
             Input_S8_("Turn count", &g_event_draft.turn_count);
@@ -1142,38 +1148,38 @@ namespace INTERNAL_STATE_DEBUG {
                 "Status", &g_event_draft.status, k_event_statuses, 7);
 
             if (ImGui::Button("Suggest valid defaults")) {
-                Suggest_Event_Defaults_();
+                Suggest_Event_Defaults_(world);
             }
             ImGui::SameLine();
             if (ImGui::Button("Reload live")) {
-                Load_Event_(g_selected_event);
+                Load_Event_(world, g_selected_event);
             }
 
-            const bool record_valid = Event_Record_Saveable_();
-            const bool trigger_valid = Event_Record_Valid_(true) &&
+            const bool record_valid = Event_Record_Saveable_(world);
+            const bool trigger_valid = Event_Record_Valid_(world, true) &&
                 Event_Trigger_Supported_(g_selected_event);
             ImGui::BeginDisabled(
                 !Event_Record_Dirty_() || !record_valid || Network_Game_());
             if (ImGui::Button("Save record")) {
-                Save_Event_Record_(g_event_draft.status, "Event record saved.");
+                Save_Event_Record_(world, g_event_draft.status, "Event record saved.");
             }
             ImGui::EndDisabled();
             ImGui::SameLine();
             ImGui::BeginDisabled(!trigger_valid || Network_Game_());
             if (ImGui::Button("Queue event")) {
-                Save_Event_Record_(1, "Event queued for normal processing.");
+                Save_Event_Record_(world, 1, "Event queued for normal processing.");
             }
             ImGui::SameLine();
             ImGui::BeginDisabled(Event_Is_Monster_(g_selected_event));
             if (ImGui::Button("Trigger next update")) {
-                Save_Event_Record_(4, "Event will trigger on the next event update.");
+                Save_Event_Record_(world, 4, "Event will trigger on the next event update.");
             }
             ImGui::EndDisabled();
             ImGui::EndDisabled();
             ImGui::SameLine();
             ImGui::BeginDisabled(Network_Game_());
             if (ImGui::Button("Clear event")) {
-                Clear_Event_();
+                Clear_Event_(world);
             }
             ImGui::EndDisabled();
 
@@ -1181,7 +1187,7 @@ namespace INTERNAL_STATE_DEBUG {
                 ImGui::TextUnformatted("This event has no safe generic trigger path; edit/save its record only.");
             } else if (Event_Is_Monster_(g_selected_event)) {
                 ImGui::TextUnformatted("Monster events must be queued so normal processing can spawn them at a star.");
-            } else if (!Event_Target_Valid_()) {
+            } else if (!Event_Target_Valid_(world)) {
                 ImGui::TextUnformatted("Select a valid target before queueing or triggering.");
             }
             if (Network_Game_()) {
@@ -1192,14 +1198,14 @@ namespace INTERNAL_STATE_DEBUG {
             }
         }
 
-        void Draw_Event_Globals_() {
+        void Draw_Event_Globals_(game::s_game_state& world) {
             if (!ImGui::CollapsingHeader("Event scheduler state")) {
                 return;
             }
             ImGui::BeginDisabled(Network_Game_());
             Input_U8_("Current event", &EVENTS::current_event);
-            Input_U32_("Last event stardate", &current_state.events.last_event_stardate);
-            Input_S16_("Event delay count", &current_state.events.delay_count);
+            Input_U32_("Last event stardate", &world.events.last_event_stardate);
+            Input_S16_("Event delay count", &world.events.delay_count);
             int16_t forced_event = EVENTS::force_event_type;
             if (Input_S16_("Forced event type (0=none, 1-36=event)", &forced_event)) {
                 EVENTS::force_event_type = (uint8_t)std::clamp<int16_t>(
@@ -1210,37 +1216,37 @@ namespace INTERNAL_STATE_DEBUG {
             ImGui::EndDisabled();
         }
 
-        void Draw_Events_() {
-            Draw_Event_Globals_();
+        void Draw_Events_(game::s_game_state& world) {
+            Draw_Event_Globals_(world);
             ImGui::Separator();
-            Draw_Event_List_();
+            Draw_Event_List_(world);
             ImGui::SameLine();
             if (ImGui::BeginChild("event_editor", ImVec2(0.0f, 0.0f), true)) {
-                Draw_Event_Editor_();
+                Draw_Event_Editor_(world);
             }
             ImGui::EndChild();
         }
 
         void Draw_(const debug_overlay::s_panel_context& context) {
-            (void)context;
+            auto& world = context.owner.world;
             if (ImGui::Button("Open current player editor")) {
                 const int16_t player = std::clamp<int16_t>(
                     MOX::Legacy_Local_Player_Slot(),
                     0,
-                    std::max<int16_t>(game::current_state.player_count - 1, 0));
-                if (game::current_state.player_count > 0) debug_game_editors::Open_Player(game::current_state.players[player].id);
+                    std::max<int16_t>(world.player_count - 1, 0));
+                if (world.player_count > 0) debug_game_editors::Open_Player(world, world.players[player].id);
             }
             ImGui::SameLine();
             if (ImGui::Button("Open Antaran editor")) {
-                debug_game_editors::Open_Antaran();
+                debug_game_editors::Open_Antaran(world);
             }
             if (ImGui::BeginTabBar("internal_state_tabs")) {
                 if (ImGui::BeginTabItem("Leaders")) {
-                    Draw_Leaders_();
+                    Draw_Leaders_(context.owner);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Events")) {
-                    Draw_Events_();
+                    Draw_Events_(world);
                     ImGui::EndTabItem();
                 }
                 ImGui::EndTabBar();

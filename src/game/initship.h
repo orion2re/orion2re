@@ -208,7 +208,7 @@ namespace INITSHIP {
     void Load_Transport_Ship_Design(const game::s_game_state& world, game::id_player player, s_ship_design* design);
 
     /** Updates localized non-combat ship names after a language change. */
-    void __cdecl Update_Ship_Names_To_New_Language();
+    void Update_Ship_Names_To_New_Language(game::s_game_state& state);
 
     int16_t __cdecl Best_Missile_Damage_Special(game::owner_slot owner);
 

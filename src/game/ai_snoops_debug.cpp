@@ -32,7 +32,7 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Colony_Assessments_(const AIDATA::s_state* ai) {
+        void Draw_Colony_Assessments_(const game::s_game_state& world, const AIDATA::s_state* ai) {
             if (ImGui::BeginTable("colony_assessments", 7,
                     ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders |
                         ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp,
@@ -45,7 +45,7 @@ namespace AI_SNOOPS_DEBUG {
                 ImGui::TableSetupColumn("Food buildings relevant");
                 ImGui::TableSetupColumn("Pollution controls relevant");
                 ImGui::TableHeadersRow();
-                for (const auto& [id, colony] : game::current_state.colonies) {
+                for (const auto& [id, colony] : world.colonies) {
                     auto entry = ai->colonies.find(id);
                     if (entry == ai->colonies.end()) continue;
                     const AIDATA::s_colony_assessment& info = entry->second;
@@ -54,7 +54,7 @@ namespace AI_SNOOPS_DEBUG {
                     const auto label = std::to_string(id.id);
                     ImGui::PushID(label.c_str());
                     if (ImGui::Selectable(label.c_str())) {
-                        debug_game_editors::Open_Colony(id);
+                        debug_game_editors::Open_Colony(world, id);
                     }
                     ImGui::PopID();
                     ImGui::TableSetColumnIndex(1);
@@ -74,39 +74,39 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        const char* Player_Name_(int player, char* buffer, size_t buffer_size) {
+        const char* Player_Name_(const game::s_game_state& world, int player, char* buffer, size_t buffer_size) {
             if (player < 0 || player >= MAX_PLAYERS) {
                 snprintf(buffer, buffer_size, "Player %d", player);
             } else {
-                char race_name[sizeof(game::current_state.players[0].race_name) + 1];
-                strlcpy(race_name, game::current_state.players[player].race_name, sizeof(race_name));
+                char race_name[sizeof(world.players[0].race_name) + 1];
+                strlcpy(race_name, world.players[player].race_name, sizeof(race_name));
                 snprintf(buffer, buffer_size, "%d: %s", player,
                          race_name[0] == '\0' ? "Player" : race_name);
             }
             return buffer;
         }
 
-        const char* Star_Name_(int star, char* buffer, size_t buffer_size) {
+        const char* Star_Name_(const game::s_game_state& world, int star, char* buffer, size_t buffer_size) {
             if (star < 0 || star >= MAX_STARS) {
                 snprintf(buffer, buffer_size, "Star %d", star);
             } else {
                 char name[sizeof(s_star_data::name) + 1];
-                strlcpy(name, game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star)).name, sizeof(name));
+                strlcpy(name, world.stars.at(game::Star_Key_At_Row(world, star)).name, sizeof(name));
                 snprintf(buffer, buffer_size, "%d: %s", star,
                          name[0] == '\0' ? "Star" : name);
             }
             return buffer;
         }
 
-        bool Player_Selector_(const char* label, int* player) {
-            if (game::current_state.player_count <= 0) return false;
-            *player = std::clamp(*player, 0, (int)game::current_state.player_count - 1);
+        bool Player_Selector_(const game::s_game_state& world, const char* label, int* player) {
+            if (world.player_count <= 0) return false;
+            *player = std::clamp(*player, 0, (int)world.player_count - 1);
             char preview[64];
             bool changed = false;
-            if (ImGui::BeginCombo(label, Player_Name_(*player, preview, sizeof(preview)))) {
-                for (int index = 0; index < game::current_state.player_count; ++index) {
+            if (ImGui::BeginCombo(label, Player_Name_(world, *player, preview, sizeof(preview)))) {
+                for (int index = 0; index < world.player_count; ++index) {
                     char name[64];
-                    if (ImGui::Selectable(Player_Name_(index, name, sizeof(name)),
+                    if (ImGui::Selectable(Player_Name_(world, index, name, sizeof(name)),
                                           index == *player)) {
                         *player = index;
                         changed = true;
@@ -135,11 +135,11 @@ namespace AI_SNOOPS_DEBUG {
                 ai->planets.size(), ai->colonies.size());
         }
 
-        void Draw_Build_Needs_(const AIDATA::s_build_needs* needs, game::id_player player) {
+        void Draw_Build_Needs_(game::s_game_state& world, const AIDATA::s_build_needs* needs, game::id_player player) {
             const AIDATA::s_fleet_composition& ships = needs->ship_sizes;
             if (ImGui::BeginTable("build_needs", 2,
                     ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) {
-                Stat_("War level", AIBUILD::Player_War_Level(&game::current_state, player));
+                Stat_("War level", AIBUILD::Player_War_Level(&world, player));
                 Stat_("Combat ships", ships.combat_ship_count);
                 Stat_("Weighted ship size", ships.weighted_ship_size);
                 Stat_("Target ship size", ships.target_ship_size);
@@ -165,17 +165,17 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Empire_() {
+        void Draw_Empire_(game::s_game_state& world) {
             const AIDATA::s_state* ai = State_();
             if (ai == nullptr) {
                 ImGui::TextDisabled("No AI turn has run yet.");
             } else {
                 Draw_State_Header_(ai);
-                Player_Selector_("Player", &g_player);
+                Player_Selector_(world, "Player", &g_player);
                 const int player = g_player;
                 const AIDATA::s_empire_assessment& info = ai->players[player].empire;
                 const AIDATA::s_technology_assessment& tech = ai->players[player].technology;
-                const s_player* live = player < game::current_state.player_count ? &game::current_state.players[player] : nullptr;
+                const s_player* live = player < world.player_count ? &world.players[player] : nullptr;
 
                 if (ImGui::BeginTabBar("empire_tabs")) {
                         if (ImGui::BeginTabItem("Summary")) {
@@ -200,11 +200,11 @@ namespace AI_SNOOPS_DEBUG {
                                 ImGui::TableSetupColumn("Reachable");
                                 ImGui::TableSetupColumn("Ship strength");
                                 ImGui::TableHeadersRow();
-                                for (int other = 0; other < game::current_state.player_count; ++other) {
+                            for (int other = 0; other < world.player_count; ++other) {
                                     char name[64];
                                     ImGui::TableNextRow();
                                     ImGui::TableSetColumnIndex(0);
-                                    ImGui::TextUnformatted(Player_Name_(other, name, sizeof(name)));
+                                    ImGui::TextUnformatted(Player_Name_(world, other, name, sizeof(name)));
                                     ImGui::TableSetColumnIndex(1);
                                     ImGui::TextUnformatted(info.reachable_players[other] ? "yes" : "no");
                                     ImGui::TableSetColumnIndex(2);
@@ -215,7 +215,7 @@ namespace AI_SNOOPS_DEBUG {
                             ImGui::EndTabItem();
                         }
                         if (ImGui::BeginTabItem("Build needs")) {
-                            if (live) Draw_Build_Needs_(&ai->players[player].build, live->id);
+                            if (live) Draw_Build_Needs_(world, &ai->players[player].build, live->id);
                             ImGui::EndTabItem();
                         }
                         if (ImGui::BeginTabItem("Tech assessment")) {
@@ -251,7 +251,7 @@ namespace AI_SNOOPS_DEBUG {
                     ImGui::EndTabBar();
                 }
                 if (ImGui::Button("Open player details")) {
-                    if (live) debug_game_editors::Open_Player(live->id);
+                    if (live) debug_game_editors::Open_Player(world, live->id);
                 }
             }
         }
@@ -265,18 +265,18 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Route_Query_(const AIDATA::s_route_cache* routes) {
-            if (std::ssize(game::current_state.stars) <= 0 || game::current_state.player_count <= 0) return;
-            if (g_player < 0 || g_player >= game::current_state.player_count || g_player >= MAX_PLAYERS) return;
-            const auto player = game::current_state.players[g_player].id;
-            g_source_star = std::clamp(g_source_star, 0, (int)std::ssize(game::current_state.stars) - 1);
-            g_dest_star = std::clamp(g_dest_star, 0, (int)std::ssize(game::current_state.stars) - 1);
-            ImGui::SliderInt("Source star", &g_source_star, 0, std::ssize(game::current_state.stars) - 1);
-            ImGui::SliderInt("Destination star", &g_dest_star, 0, std::ssize(game::current_state.stars) - 1);
-            const auto turns = AIDATA::N_Turns_From_To(routes, game::Star_Key_At_Row(game::current_state, g_source_star), game::Star_Key_At_Row(game::current_state, g_dest_star), player);
+        void Draw_Route_Query_(const game::s_game_state& world, const AIDATA::s_route_cache* routes) {
+            if (std::ssize(world.stars) <= 0 || world.player_count <= 0) return;
+            if (g_player < 0 || g_player >= world.player_count || g_player >= MAX_PLAYERS) return;
+            const auto player = world.players[g_player].id;
+            g_source_star = std::clamp(g_source_star, 0, (int)std::ssize(world.stars) - 1);
+            g_dest_star = std::clamp(g_dest_star, 0, (int)std::ssize(world.stars) - 1);
+            ImGui::SliderInt("Source star", &g_source_star, 0, std::ssize(world.stars) - 1);
+            ImGui::SliderInt("Destination star", &g_dest_star, 0, std::ssize(world.stars) - 1);
+            const auto turns = AIDATA::N_Turns_From_To(routes, game::Star_Key_At_Row(world, g_source_star), game::Star_Key_At_Row(world, g_dest_star), player);
             ImGui::Text("Direct turns: %s", turns ? std::to_string(*turns).c_str() : "unreachable");
             auto entry = routes->intermediate.find({player,
-                game::Star_Key_At_Row(game::current_state, g_source_star), game::Star_Key_At_Row(game::current_state, g_dest_star)});
+                game::Star_Key_At_Row(world, g_source_star), game::Star_Key_At_Row(world, g_dest_star)});
             if (entry == routes->intermediate.end()) {
                 ImGui::TextDisabled("Intermediate route not computed.");
                 return;
@@ -286,13 +286,13 @@ namespace AI_SNOOPS_DEBUG {
             Draw_Route_Result_("Extended", &route.extended);
         }
 
-        void Draw_Star_State_(const AIDATA::s_state* ai, int player) {
-            if (std::ssize(game::current_state.stars) <= 0) return;
-            g_star = std::clamp(g_star, 0, (int)std::ssize(game::current_state.stars) - 1);
-            ImGui::SliderInt("Star", &g_star, 0, std::ssize(game::current_state.stars) - 1);
+        void Draw_Star_State_(const game::s_game_state& world, const AIDATA::s_state* ai, int player) {
+            if (std::ssize(world.stars) <= 0) return;
+            g_star = std::clamp(g_star, 0, (int)std::ssize(world.stars) - 1);
+            ImGui::SliderInt("Star", &g_star, 0, std::ssize(world.stars) - 1);
             char star_name[64];
-            ImGui::TextUnformatted(Star_Name_(g_star, star_name, sizeof(star_name)));
-            auto entry = ai->stars.find(game::Star_Key_At_Row(game::current_state, g_star));
+            ImGui::TextUnformatted(Star_Name_(world, g_star, star_name, sizeof(star_name)));
+            auto entry = ai->stars.find(game::Star_Key_At_Row(world, g_star));
             if (entry == ai->stars.end()) return;
             const auto& star = entry->second;
             const AIDATA::s_star_neighborhood& info = star.neighborhood;
@@ -312,7 +312,7 @@ namespace AI_SNOOPS_DEBUG {
                 Stat_("Other-player arrivals", block.other_player_arrivals);
                 Stat_("Base stage weight", star.base_stage_weights[player]);
                 Stat_("Stage weight", star.stage_weights[player]);
-                const auto* group = ai->players[player].Find_Combat_Ships(game::Star_Key_At_Row(game::current_state, g_star));
+                    const auto* group = ai->players[player].Find_Combat_Ships(game::Star_Key_At_Row(world, g_star));
                 if (group) Stat_("Combat ship cursor", group->next);
                 ImGui::EndTable();
             }
@@ -342,11 +342,11 @@ namespace AI_SNOOPS_DEBUG {
                 ImGui::EndTable();
             }
             if (ImGui::Button("Open star details")) {
-                debug_game_editors::Open_Star((int16_t)g_star);
+                debug_game_editors::Open_Star(world, (int16_t)g_star);
             }
         }
 
-        void Draw_Planet_Values_(const AIDATA::s_state* ai, int player) {
+        void Draw_Planet_Values_(const game::s_game_state& world, const AIDATA::s_state* ai, int player) {
             static bool valued_only = true;
             ImGui::Checkbox("Valued only", &valued_only);
             if (ImGui::BeginTable("planet_values", 5,
@@ -359,7 +359,7 @@ namespace AI_SNOOPS_DEBUG {
                 ImGui::TableSetupColumn("Contextual");
                 ImGui::TableSetupColumn("Stage");
                 ImGui::TableHeadersRow();
-                for (const auto& [id, body] : game::current_state.planets) {
+                for (const auto& [id, body] : world.planets) {
                     auto entry = ai->planets.find(id);
                     if (entry == ai->planets.end()) continue;
                     const uint16_t base = entry->second.base_values[player];
@@ -372,11 +372,11 @@ namespace AI_SNOOPS_DEBUG {
                     ImGui::PushID(label.c_str());
                     if (ImGui::Selectable(label.c_str(), false,
                                           ImGuiSelectableFlags_SpanAllColumns)) {
-                        debug_game_editors::Open_Planet(id);
+                        debug_game_editors::Open_Planet(world, id);
                     }
                     ImGui::PopID();
                     ImGui::TableSetColumnIndex(1);
-                    ImGui::Text("%d", static_cast<int>(game::Star_Row(game::current_state, body.star_id)));
+                    ImGui::Text("%d", static_cast<int>(game::Star_Row(world, body.star_id)));
                     ImGui::TableSetColumnIndex(2);
                     ImGui::Text("%u", (unsigned)base);
                     ImGui::TableSetColumnIndex(3);
@@ -388,29 +388,29 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Worlds_() {
+        void Draw_Worlds_(const game::s_game_state& world) {
             const AIDATA::s_state* ai = State_();
             if (ai == nullptr) {
                 ImGui::TextDisabled("No AI turn has run yet.");
             } else {
                 Draw_State_Header_(ai);
-                Player_Selector_("Player", &g_player);
-                Player_Selector_("Opponent", &g_opponent);
+                Player_Selector_(world, "Player", &g_player);
+                Player_Selector_(world, "Opponent", &g_opponent);
                 if (ImGui::BeginTabBar("world_tabs")) {
                         if (ImGui::BeginTabItem("Star threats")) {
-                            Draw_Star_State_(ai, g_player);
+                            Draw_Star_State_(world, ai, g_player);
                             ImGui::EndTabItem();
                         }
                         if (ImGui::BeginTabItem("Planet values")) {
-                            Draw_Planet_Values_(ai, g_player);
+                            Draw_Planet_Values_(world, ai, g_player);
                             ImGui::EndTabItem();
                         }
                         if (ImGui::BeginTabItem("Colony assessments")) {
-                            Draw_Colony_Assessments_(ai);
+                            Draw_Colony_Assessments_(world, ai);
                             ImGui::EndTabItem();
                         }
                         if (ImGui::BeginTabItem("Route cache")) {
-                            Draw_Route_Query_(&ai->routes);
+                            Draw_Route_Query_(world, &ai->routes);
                             ImGui::EndTabItem();
                         }
                     ImGui::EndTabBar();
@@ -418,7 +418,7 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Fleet_Table_(const AIDATA::s_state* ai) {
+        void Draw_Fleet_Table_(const game::s_game_state& world, const AIDATA::s_state* ai) {
             static bool refits_only = false;
             ImGui::Checkbox("Refit candidates only", &refits_only);
             if (ImGui::BeginTable("fleet_state", 7,
@@ -434,26 +434,26 @@ namespace AI_SNOOPS_DEBUG {
                 ImGui::TableSetupColumn("Refit");
                 ImGui::TableHeadersRow();
                 for (game::id_ship ship_id : ai->combat_ships) {
-                    const auto ship = game::Ship_Slot(game::current_state, ship_id);
+                        const auto ship = game::Ship_Slot(world, ship_id);
                     if (ship < 0) continue;
                     auto entry = ai->ships.find(ship_id);
                     if (entry == ai->ships.end()) continue;
                     const auto& assessment = entry->second;
                     const int desirability = assessment.refit_desirability;
                     if (refits_only && desirability == 0) continue;
-                    const s_ship_data* live = game::current_state.ship_slots.empty() ? nullptr : &ship_slots::At(game::current_state, ship);
+                            const s_ship_data* live = world.ship_slots.empty() ? nullptr : &ship_slots::At(world, ship);
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0);
                     ImGui::PushID(ship);
                     if (ImGui::Selectable(std::to_string(ship).c_str())) {
                         g_ship = ship;
-                        debug_game_editors::Open_Ship(ship_id);
+                        debug_game_editors::Open_Ship(world, ship_id);
                     }
                     ImGui::PopID();
                     ImGui::TableSetColumnIndex(1);
                     ImGui::Text("%d", live == nullptr ? -1 : (int)factions::Legacy_Code(live->owner));
                     ImGui::TableSetColumnIndex(2);
-                    ImGui::Text("%d", live == nullptr ? -1 : game::Ship_Orbit_Row(game::current_state, live->position));
+                            ImGui::Text("%d", live == nullptr ? -1 : game::Ship_Orbit_Row(world, live->position));
                     ImGui::TableSetColumnIndex(3);
                     ImGui::Text("%u", (unsigned)assessment.strengths[g_opponent]);
                     ImGui::TableSetColumnIndex(4);
@@ -471,15 +471,15 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Ship_Route_(const AIDATA::s_route_cache* routes) {
-            if (static_cast<int16_t>(game::current_state.ship_slots.size()) <= 0 || std::ssize(game::current_state.stars) <= 0) return;
-            g_ship = std::clamp(g_ship, 0, (int)static_cast<int16_t>(game::current_state.ship_slots.size()) - 1);
-            g_dest_star = std::clamp(g_dest_star, 0, (int)std::ssize(game::current_state.stars) - 1);
-            ImGui::SliderInt("Ship", &g_ship, 0, static_cast<int16_t>(game::current_state.ship_slots.size()) - 1);
-            ImGui::SliderInt("Destination", &g_dest_star, 0, std::ssize(game::current_state.stars) - 1);
-            const auto turns = AIDATA::Ship_N_Turns_To(routes, game::Ship_Key_At_Slot(game::current_state, g_ship), game::Star_Key_At_Row(game::current_state, g_dest_star));
+        void Draw_Ship_Route_(const game::s_game_state& world, const AIDATA::s_route_cache* routes) {
+            if (static_cast<int16_t>(world.ship_slots.size()) <= 0 || std::ssize(world.stars) <= 0) return;
+            g_ship = std::clamp(g_ship, 0, (int)static_cast<int16_t>(world.ship_slots.size()) - 1);
+            g_dest_star = std::clamp(g_dest_star, 0, (int)std::ssize(world.stars) - 1);
+            ImGui::SliderInt("Ship", &g_ship, 0, static_cast<int16_t>(world.ship_slots.size()) - 1);
+            ImGui::SliderInt("Destination", &g_dest_star, 0, std::ssize(world.stars) - 1);
+            const auto turns = AIDATA::Ship_N_Turns_To(routes, game::Ship_Key_At_Slot(world, g_ship), game::Star_Key_At_Row(world, g_dest_star));
             ImGui::Text("Direct turns: %s", turns ? std::to_string(*turns).c_str() : "unreachable");
-            auto entry = routes->ship_intermediate.find(AIDATA::Ship_Route_Key(game::Ship_Key_At_Slot(game::current_state, g_ship), game::Star_Key_At_Row(game::current_state, g_dest_star)));
+            auto entry = routes->ship_intermediate.find(AIDATA::Ship_Route_Key(game::Ship_Key_At_Slot(world, g_ship), game::Star_Key_At_Row(world, g_dest_star)));
             if (entry == routes->ship_intermediate.end()) {
                 ImGui::TextDisabled("Intermediate route not computed.");
                 return;
@@ -488,8 +488,8 @@ namespace AI_SNOOPS_DEBUG {
             Draw_Route_Result_("Intermediate", &route);
         }
 
-        void Draw_Refit_Queue_(const AIDATA::s_state* ai) {
-            Player_Selector_("Player", &g_player);
+        void Draw_Refit_Queue_(const game::s_game_state& world, const AIDATA::s_state* ai) {
+            Player_Selector_(world, "Player", &g_player);
             const auto& refits = ai->players[g_player].refits;
             const int count = (int)refits.size();
             ImGui::Text("Remaining refit candidates: %d", count);
@@ -508,8 +508,8 @@ namespace AI_SNOOPS_DEBUG {
                     ImGui::Text("%d", count - index);
                     ImGui::TableSetColumnIndex(1);
                     ImGui::PushID(index);
-                    if (ImGui::Selectable(std::to_string(game::Ship_Slot(game::current_state, entry.ship_id)).c_str())) {
-                        debug_game_editors::Open_Ship(entry.ship_id);
+                    if (ImGui::Selectable(std::to_string(game::Ship_Slot(world, entry.ship_id)).c_str())) {
+                        debug_game_editors::Open_Ship(world, entry.ship_id);
                     }
                     ImGui::PopID();
                     ImGui::TableSetColumnIndex(2);
@@ -519,24 +519,24 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Fleets_() {
+        void Draw_Fleets_(const game::s_game_state& world) {
             const AIDATA::s_state* ai = State_();
             if (ai == nullptr) {
                 ImGui::TextDisabled("No AI turn has run yet.");
             } else {
                 Draw_State_Header_(ai);
-                Player_Selector_("Opponent perspective", &g_opponent);
+                Player_Selector_(world, "Opponent perspective", &g_opponent);
                 if (ImGui::BeginTabBar("fleet_tabs")) {
                         if (ImGui::BeginTabItem("Strength and refits")) {
-                            Draw_Fleet_Table_(ai);
+                            Draw_Fleet_Table_(world, ai);
                             ImGui::EndTabItem();
                         }
                         if (ImGui::BeginTabItem("Ship route cache")) {
-                            Draw_Ship_Route_(&ai->routes);
+                            Draw_Ship_Route_(world, &ai->routes);
                             ImGui::EndTabItem();
                         }
                         if (ImGui::BeginTabItem("Refit queues")) {
-                            Draw_Refit_Queue_(ai);
+                            Draw_Refit_Queue_(world, ai);
                             ImGui::EndTabItem();
                         }
                     ImGui::EndTabBar();
@@ -544,7 +544,7 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Colony_Decisions_(const AIDATA::s_colony_workspace* work) {
+        void Draw_Colony_Decisions_(const game::s_game_state& world, const AIDATA::s_colony_workspace* work) {
             const auto& decisions = *work;
             if (!decisions.complete) {
                 ImGui::TextDisabled("The colony phase did not run for this player.");
@@ -569,7 +569,7 @@ namespace AI_SNOOPS_DEBUG {
                     ImGui::TableSetColumnIndex(0);
                     ImGui::PushID((int)index);
                     if (ImGui::Selectable(std::to_string(colony.colony_id.id).c_str())) {
-                        debug_game_editors::Open_Colony(colony.colony_id);
+                        debug_game_editors::Open_Colony(world, colony.colony_id);
                     }
                     ImGui::PopID();
                     ImGui::TableSetColumnIndex(1);
@@ -593,7 +593,7 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Movement_Decisions_(const AIDATA::s_movement_workspace* work) {
+        void Draw_Movement_Decisions_(const game::s_game_state& world, const AIDATA::s_movement_workspace* work) {
             const auto& movement = *work;
             if (!movement.complete) {
                 ImGui::TextDisabled("The movement phase did not run for this player.");
@@ -616,7 +616,7 @@ namespace AI_SNOOPS_DEBUG {
                     ImGui::TableSetColumnIndex(1);
                     ImGui::PushID((int)index);
                     if (ImGui::Selectable(std::to_string(planet.planet_id.id).c_str())) {
-                        debug_game_editors::Open_Planet(planet.planet_id);
+                        debug_game_editors::Open_Planet(world, planet.planet_id);
                     }
                     ImGui::PopID();
                     ImGui::TableSetColumnIndex(2);
@@ -626,8 +626,8 @@ namespace AI_SNOOPS_DEBUG {
             }
             if (!movement.flee_stars.empty()) {
                 ImGui::TextUnformatted("Avoided stars:");
-                for (int star = 0; star < std::ssize(game::current_state.star_order); ++star) {
-                    const auto star_id = game::current_state.star_order[star];
+                    for (int star = 0; star < std::ssize(world.star_order); ++star) {
+                        const auto star_id = world.star_order[star];
                     auto entry = movement.flee_stars.find(star_id);
                     if (entry == movement.flee_stars.end() || entry->second[AIDATA::LAST_FORECAST_TURN] == 0) continue;
                     ImGui::SameLine();
@@ -636,8 +636,8 @@ namespace AI_SNOOPS_DEBUG {
             }
             if (!movement.nonplayer_here.empty()) {
                 ImGui::TextUnformatted("Monster-occupied stars:");
-                for (int star = 0; star < std::ssize(game::current_state.star_order); ++star) {
-                    const auto star_id = game::current_state.star_order[star];
+                    for (int star = 0; star < std::ssize(world.star_order); ++star) {
+                        const auto star_id = world.star_order[star];
                     auto entry = movement.nonplayer_here.find(star_id);
                     if (entry == movement.nonplayer_here.end()) continue;
                     ImGui::SameLine();
@@ -646,20 +646,20 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Decisions_() {
+        void Draw_Decisions_(const game::s_game_state& world) {
             const AIDATA::s_state* ai = State_();
             if (ai == nullptr) {
                 ImGui::TextDisabled("No AI turn has run yet.");
             } else {
                 Draw_State_Header_(ai);
-                Player_Selector_("Player", &g_player);
+                Player_Selector_(world, "Player", &g_player);
                 if (ImGui::BeginTabBar("decision_tabs")) {
                         if (ImGui::BeginTabItem("Colony allocation")) {
-                            Draw_Colony_Decisions_(&ai->players[g_player].colony_work);
+                            Draw_Colony_Decisions_(world, &ai->players[g_player].colony_work);
                             ImGui::EndTabItem();
                         }
                         if (ImGui::BeginTabItem("Movement and expansion")) {
-                            Draw_Movement_Decisions_(&ai->players[g_player].movement);
+                            Draw_Movement_Decisions_(world, &ai->players[g_player].movement);
                             ImGui::EndTabItem();
                         }
                     ImGui::EndTabBar();
@@ -668,22 +668,22 @@ namespace AI_SNOOPS_DEBUG {
         }
 
         void Draw_(const debug_overlay::s_panel_context& context) {
-            (void)context;
+            auto& world = context.owner.world;
             if (ImGui::BeginTabBar("ai_snoop_tabs")) {
                 if (ImGui::BeginTabItem("Empire")) {
-                    Draw_Empire_();
+                    Draw_Empire_(world);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Worlds")) {
-                    Draw_Worlds_();
+                    Draw_Worlds_(world);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Fleets")) {
-                    Draw_Fleets_();
+                    Draw_Fleets_(world);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Decisions")) {
-                    Draw_Decisions_();
+                    Draw_Decisions_(world);
                     ImGui::EndTabItem();
                 }
                 ImGui::EndTabBar();

@@ -82,7 +82,7 @@ DOCTEST_TEST_CASE("cinematic setup installs its frame callback and restores the 
     MOX::settings.sound_fx_on = 1;
     MOX::settings.music_on = 1;
     MOX::settings.music_level = 20;
-    ERIC::Do_Cinematic_Popup_Setup();
+    ERIC::Do_Cinematic_Popup_Setup(game::current_game);
     DOCTEST_CHECK(test_eric_runtime::resource_load_count == 3);
     DOCTEST_CHECK(test_eric_runtime::draw_x == 307);
     DOCTEST_CHECK(test_eric_runtime::draw_y == 232);
@@ -90,7 +90,7 @@ DOCTEST_TEST_CASE("cinematic setup installs its frame callback and restores the 
     DOCTEST_CHECK(test_eric_runtime::assignment_delay == 1);
     DOCTEST_CHECK(test_eric_runtime::auto_function == MOX2::action_func_t{ERIC::Cinematic_Autofunction});
     DOCTEST_CHECK(MOX::settings.music_level == 55);
-    ERIC::Do_Cinematic_Popup_Cleanup();
+    ERIC::Do_Cinematic_Popup_Cleanup(game::current_game);
     DOCTEST_CHECK(test_eric_runtime::auto_function == saved_auto);
     DOCTEST_CHECK(MOX::settings.music_level == 20);
     DOCTEST_CHECK(test_eric_runtime::Cinematic_Dismissed_());
@@ -98,7 +98,7 @@ DOCTEST_TEST_CASE("cinematic setup installs its frame callback and restores the 
 
 DOCTEST_TEST_CASE("portal cinematics use the expected asset and clean up the popup") {
     test_eric_runtime::Reset_Cinematic_();
-    ERIC::Play_Dimensional_Portal_Flic();
+    ERIC::Play_Dimensional_Portal_Flic(game::current_game);
     DOCTEST_CHECK(test_eric_runtime::movie_count == 1);
     DOCTEST_CHECK(test_eric_runtime::movie_name == "DIMTVFIN.LBX");
     DOCTEST_CHECK(test_eric_runtime::movie_flags == 0);
@@ -131,24 +131,21 @@ DOCTEST_TEST_CASE("string building appends lines and reports oversized formattin
 }
 
 DOCTEST_TEST_CASE("colony choice prefers the capitol and handles an empty owner set") {
-    test_eric_runtime::Reset_();
-    const uint32_t saved_seed = game_random::Get_Random_Seed();
-    for (int i = 0; i < 4; ++i) test_colonies::Record(i).owner = legacy_world::Decode_Player_Slot(1);
-    test_colonies::Record(1).owner = legacy_world::Decode_Player_Slot(0);
-    test_colonies::Record(3).owner = legacy_world::Decode_Player_Slot(0);
-    game_random::Set_Random_Seed(650);
-    DOCTEST_CHECK(ERIC::Pick_Random_Colony(game::id_player{0}) == game::id_colony{3});
-    test_colonies::Record(1).buildings[BUILDING_CAPITOL] = 1;
-    DOCTEST_CHECK(ERIC::Player_Capitol_World(game::id_player{0}) == game::id_colony{1});
-    DOCTEST_CHECK(ERIC::Pick_Random_Colony(game::id_player{2}) == game::NO_COLONY);
-    game_random::Set_Random_Seed(saved_seed);
-    test_eric_runtime::Reset_();
+    game::s_game_state world;
+    for (int i = 0; i < 4; ++i) test_colonies::Record(i, world).owner = legacy_world::Decode_Player_Slot(1);
+    test_colonies::Record(1, world).owner = legacy_world::Decode_Player_Slot(0);
+    test_colonies::Record(3, world).owner = legacy_world::Decode_Player_Slot(0);
+    world.random_seed = 650;
+    DOCTEST_CHECK(ERIC::Pick_Random_Colony(world, game::id_player{0}) == game::id_colony{3});
+    test_colonies::Record(1, world).buildings[BUILDING_CAPITOL] = 1;
+    DOCTEST_CHECK(ERIC::Player_Capitol_World(world, game::id_player{0}) == game::id_colony{1});
+    DOCTEST_CHECK(ERIC::Pick_Random_Colony(world, game::id_player{2}) == game::NO_COLONY);
 }
 
 DOCTEST_TEST_CASE("Cinematic cleanup dismisses the frame before returning to the map or fading") {
     test_eric_runtime::Reset_Cinematic_();
 
-    ERIC::Do_Cinematic_Popup_Cleanup();
+    ERIC::Do_Cinematic_Popup_Cleanup(game::current_game);
 
     DOCTEST_CHECK(test_eric_runtime::Cinematic_Dismissed_());
     DOCTEST_CHECK(ERIC::Get_Fade_Percent() == 0);

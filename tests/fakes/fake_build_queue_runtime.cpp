@@ -117,16 +117,16 @@ namespace COLCALC {
         return product == TEST_BUILD_QUEUE::rejected_product ? 0 : 1;
     }
 
-    int32_t Colony_Product_Cost(const game::s_game_state&, s_colony*, game::colony_product) {
+    int32_t Colony_Product_Cost(const game::s_game_state&, const s_colony*, game::colony_product) {
         return 100;
     }
 
-    int32_t __cdecl Colony_Cost_To_Buy_Given_Product(s_colony*, game::colony_product,
+    int32_t __cdecl Colony_Cost_To_Buy_Given_Product(const s_colony*, game::colony_product,
                                                        int32_t production_spent) {
         return std::max<int32_t>(0, 100 - production_spent);
     }
 
-    int32_t Colony_Cost_To_Buy_Producing_Product(const game::s_game_state&, s_colony* colony) {
+    int32_t Colony_Cost_To_Buy_Producing_Product(const game::s_game_state&, const s_colony* colony) {
         return Colony_Cost_To_Buy_Given_Product(
             colony, colony->producing[0], colony->production_spent);
     }

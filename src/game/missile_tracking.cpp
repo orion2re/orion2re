@@ -77,10 +77,6 @@ namespace CMBTMIS {
         }
     }
 
-    void Reconsider_Fighter_Target(int16_t missile_idx) {
-        Reconsider_Fighter_Target(game::current_state, game::current_combat, missile_idx);
-    }
-
     void Reconsider_Fighter_Target(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx) {
         const s_missile& fighter = combat.missile[missile_idx];
         s_fighter_pursuit_history& history = combat.fighter_pursuit[missile_idx];
@@ -308,10 +304,6 @@ namespace CMBTMIS {
         *best_is_missile = best.is_missile;
     }
 
-    void __cdecl Retarget_Missile(int16_t missile_idx) {
-        Retarget_Missile(game::current_state, game::current_combat, missile_idx);
-    }
-
     void Retarget_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx) {
         int16_t best_target = -1;
         bool best_is_missile = false;
@@ -422,10 +414,6 @@ namespace CMBTMIS {
         }
     }
 
-    void __cdecl Kill_Missile(int16_t missile_idx) {
-        Kill_Missile(game::current_state, game::current_combat, missile_idx);
-    }
-
     void Kill_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx) {
         combat.incoming_valid[missile_idx] = false;
         Clear_Fighter_Slot_History(combat, missile_idx);
@@ -448,11 +436,11 @@ namespace CMBTMIS {
         return true;
     }
 
-    void __cdecl Apply_Beam_Volley_To_Missile(int16_t missile_idx, const s_beam_fx_entry* fx_entries) {
+    void Apply_Beam_Volley_To_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx, const s_beam_fx_entry* fx_entries) {
         // Damage entries carry reflected damage for the shooter, not missile kills.
         for (int16_t i = 0; i < 16 && fx_entries[i].weapon_id > WEAPON_NO_WEAPONS; ++i) {
             const s_beam_fx_entry* fx = &fx_entries[i];
-            if (fx->is_damage_entry == 0) Apply_Flyer_Kills(game::current_state, game::current_combat, missile_idx, fx->accum_hit_x);
+            if (fx->is_damage_entry == 0) Apply_Flyer_Kills(world, combat, missile_idx, fx->accum_hit_x);
         }
     }
 
@@ -461,10 +449,6 @@ namespace CMBTMIS {
         auto& flyer = combat.missile[missile_idx];
         flyer.quantity -= kills;
         if (flyer.quantity <= 0) Kill_Missile(world, combat, missile_idx);
-    }
-
-    void __cdecl Merge_Missile(int16_t missile_idx) {
-        Merge_Missile(game::current_state, game::current_combat, missile_idx, MOX::apply_damage_to_planet != 0);
     }
 
     void Merge_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx, bool keep_in_flight) {

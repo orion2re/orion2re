@@ -4,7 +4,7 @@
 #include "game/npcdiplo.h"
 
 namespace TEST_NPCDIPLO {
-    void Reset_();
+    void Reset_(game::s_game_state& world);
     void Set_Player_May_Get_Tech_(bool may_get);
     void Set_Tech_Value_(int32_t value);
     void Set_Tech_Value_For_App_(int16_t app, int32_t value);
@@ -18,25 +18,27 @@ DOCTEST_TEST_CASE("AI treaty scoring counts trade and research independently") {
 }
 
 namespace {
-    void Prepare_Human_Trade_() {
-        TEST_NPCDIPLO::Reset_();
-        game::current_state.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
-        game::current_state.players[1].objectives = PLAYER_OBJECTIVE_HUMAN;
-        game::current_state.players[1].tech_applications[0] = TECH_RESEARCH_STATUS_RESEARCHED;
-    }
+    struct s_diplomacy_fixture {
+        game::s_game_state world;
 
-    int16_t Get_Differential_Tech_Count_(
-        uint8_t* tech_indices,
-        int32_t* tech_values
-    ) {
-        int16_t tech_count = 0;
-        npcdiplo::Get_Differential_Tech_List(
-            game::id_player{0}, game::id_player{1}, 0, UINT32_MAX, tech_indices, tech_values, &tech_count, 0);
-        return tech_count;
-    }
+        s_diplomacy_fixture() { TEST_NPCDIPLO::Reset_(world); }
+
+        void Prepare_Human_Trade_() {
+            world.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
+            world.players[1].objectives = PLAYER_OBJECTIVE_HUMAN;
+            world.players[1].tech_applications[0] = TECH_RESEARCH_STATUS_RESEARCHED;
+        }
+
+        int16_t Get_Differential_Tech_Count_(uint8_t* tech_indices, int32_t* tech_values) {
+            int16_t tech_count = 0;
+            npcdiplo::Get_Differential_Tech_List(world,
+                game::id_player{0}, game::id_player{1}, 0, UINT32_MAX, tech_indices, tech_values, &tech_count, 0);
+            return tech_count;
+        }
+    };
 }
 
-DOCTEST_TEST_CASE("human technology trade includes eligible zero-valued technology") {
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_fixture, "human technology trade includes eligible zero-valued technology") {
     Prepare_Human_Trade_();
     uint8_t tech_indices[TECH_APP_COUNT] = {};
     int32_t tech_values[TECH_APP_COUNT] = {};
@@ -48,7 +50,7 @@ DOCTEST_TEST_CASE("human technology trade includes eligible zero-valued technolo
     DOCTEST_CHECK(tech_values[0] == 1);
 }
 
-DOCTEST_TEST_CASE("human technology trade preserves hard zero results") {
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_fixture, "human technology trade preserves hard zero results") {
     Prepare_Human_Trade_();
     uint8_t tech_indices[TECH_APP_COUNT] = {};
     int32_t tech_values[TECH_APP_COUNT] = {};
@@ -57,20 +59,20 @@ DOCTEST_TEST_CASE("human technology trade preserves hard zero results") {
     DOCTEST_CHECK(Get_Differential_Tech_Count_(tech_indices, tech_values) == 0);
 
     TEST_NPCDIPLO::Set_Player_May_Get_Tech_(true);
-    game::current_state.players[0].tech_applications[0] = TECH_RESEARCH_STATUS_RESEARCHED;
+    world.players[0].tech_applications[0] = TECH_RESEARCH_STATUS_RESEARCHED;
     DOCTEST_CHECK(Get_Differential_Tech_Count_(tech_indices, tech_values) == 0);
 }
 
-DOCTEST_TEST_CASE("AI technology trade still omits zero-valued technology") {
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_fixture, "AI technology trade still omits zero-valued technology") {
     Prepare_Human_Trade_();
-    game::current_state.players[1].objectives = PLAYER_OBJECTIVE_DIPLOMATIC;
+    world.players[1].objectives = PLAYER_OBJECTIVE_DIPLOMATIC;
     uint8_t tech_indices[TECH_APP_COUNT] = {};
     int32_t tech_values[TECH_APP_COUNT] = {};
 
     DOCTEST_CHECK(Get_Differential_Tech_Count_(tech_indices, tech_values) == 0);
 }
 
-DOCTEST_TEST_CASE("human technology trade preserves nonzero valuation") {
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_fixture, "human technology trade preserves nonzero valuation") {
     Prepare_Human_Trade_();
     TEST_NPCDIPLO::Set_Tech_Value_(137);
     uint8_t tech_indices[TECH_APP_COUNT] = {};
@@ -82,38 +84,36 @@ DOCTEST_TEST_CASE("human technology trade preserves nonzero valuation") {
     DOCTEST_CHECK(tech_values[0] == 137);
 }
 
-DOCTEST_TEST_CASE("AI surrender delay gates surrender evaluation") {
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_fixture, "AI surrender delay gates surrender evaluation") {
     struct s_delay_scope {
         uint16_t saved = npcdiplo::ai_surrender_delay;
         ~s_delay_scope() { npcdiplo::ai_surrender_delay = saved; }
     } scope;
-    TEST_NPCDIPLO::Reset_();
-    game::current_state.players[0].objectives = PLAYER_OBJECTIVE_DIPLOMATIC;
-    game::current_state.players[1].objectives = PLAYER_OBJECTIVE_DIPLOMATIC;
-    game::current_state.players[0].total_pop = 1;
-    game::current_state.players[1].total_pop = 100;
-    game::current_state.players[0].contact[1] = 1;
+    world.players[0].objectives = PLAYER_OBJECTIVE_DIPLOMATIC;
+    world.players[1].objectives = PLAYER_OBJECTIVE_DIPLOMATIC;
+    world.players[0].total_pop = 1;
+    world.players[1].total_pop = 100;
+    world.players[0].contact[1] = 1;
 
     npcdiplo::ai_surrender_delay = 150;
-    game::current_state.stardate = 35149;
-    DOCTEST_CHECK(npcdiplo::NPC_Surrender_Check(game::id_player{0}) == game::NO_PLAYER);
+    world.stardate = 35149;
+    DOCTEST_CHECK(npcdiplo::NPC_Surrender_Check(world, game::id_player{0}) == game::NO_PLAYER);
 
     npcdiplo::ai_surrender_delay = 149;
-    DOCTEST_CHECK(npcdiplo::NPC_Surrender_Check(game::id_player{0}) == game::id_player{1});
+    DOCTEST_CHECK(npcdiplo::NPC_Surrender_Check(world, game::id_player{0}) == game::id_player{1});
 }
 
-DOCTEST_TEST_CASE("technology trade sorts multiple eligible applications by value") {
-    TEST_NPCDIPLO::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_fixture, "technology trade sorts multiple eligible applications by value") {
     const int16_t apps[] = {TECH_APP_NUCLEAR_DRIVE, TECH_APP_NUCLEAR_MISSILE, TECH_APP_NUCLEAR_BOMB};
     const int32_t values[] = {10, 30, 20};
     for (int i = 0; i < 3; ++i) {
-        game::current_state.players[1].tech_applications[apps[i]] = TECH_RESEARCH_STATUS_RESEARCHED;
+        world.players[1].tech_applications[apps[i]] = TECH_RESEARCH_STATUS_RESEARCHED;
         TEST_NPCDIPLO::Set_Tech_Value_For_App_(apps[i], values[i]);
     }
     uint8_t indices[TECH_APP_COUNT] = {};
     int32_t sorted_values[TECH_APP_COUNT] = {};
     int16_t count = 0;
-    npcdiplo::Get_Differential_Tech_List(game::id_player{0}, game::id_player{1}, 0, UINT32_MAX, indices, sorted_values, &count, 1);
+    npcdiplo::Get_Differential_Tech_List(world, game::id_player{0}, game::id_player{1}, 0, UINT32_MAX, indices, sorted_values, &count, 1);
     DOCTEST_REQUIRE(count == 3);
     DOCTEST_CHECK(indices[0] == apps[1]);
     DOCTEST_CHECK(indices[1] == apps[2]);
@@ -123,16 +123,16 @@ DOCTEST_TEST_CASE("technology trade sorts multiple eligible applications by valu
     DOCTEST_CHECK(sorted_values[2] == 10);
 }
 
-DOCTEST_TEST_CASE("differential trade passes keep their own prepared competition scores") {
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_fixture, "differential trade passes keep their own prepared competition scores") {
     Prepare_Human_Trade_();
     uint8_t indices[TECH_APP_COUNT]{};
     int32_t values[TECH_APP_COUNT]{};
     int16_t count = 0;
     newtech::s_competition_scores first;
     newtech::s_competition_scores second;
-    npcdiplo::Get_Differential_Tech_List(game::id_player{0}, game::id_player{1}, 0, UINT32_MAX,
+    npcdiplo::Get_Differential_Tech_List(world, game::id_player{0}, game::id_player{1}, 0, UINT32_MAX,
         indices, values, &count, 1, &first);
-    npcdiplo::Get_Differential_Tech_List(game::id_player{1}, game::id_player{0}, 0, UINT32_MAX,
+    npcdiplo::Get_Differential_Tech_List(world, game::id_player{1}, game::id_player{0}, 0, UINT32_MAX,
         indices, values, &count, 1, &second);
 
     DOCTEST_CHECK(first.categories[0] == 1);

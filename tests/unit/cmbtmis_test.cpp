@@ -7,7 +7,6 @@
 namespace {
     s_combat_data combat_data[6];
     s_missile missiles[MAX_COMBAT_FLYERS];
-    auto& players = game::current_state.players;
     int16_t target_ranges[6];
     bool planet_has_defenses = true;
     int16_t fleet_pilot_bonus;
@@ -21,7 +20,12 @@ namespace {
     int16_t bearing_y;
 }
 
-namespace TEST_FIGHTER_RETARGETING {
+struct s_flyer_fixture {
+    game::s_game_state world;
+    decltype(world.players)& players = world.players;
+
+    void Set_Up_Merge_();
+
     void Reset_() {
         game::current_combat.combat_data = ::combat_data;
         game::current_combat.missile = missiles;
@@ -69,7 +73,7 @@ namespace TEST_FIGHTER_RETARGETING {
     void Set_Range_(int16_t ship_idx, int16_t range) {
         target_ranges[ship_idx] = range;
     }
-}
+};
 
 namespace MOX {
 
@@ -197,27 +201,25 @@ namespace CMBTFIR2 {
     }
 }
 
-namespace TEST_MISSILE_MERGING {
-    void Set_Up_() {
-        TEST_FIGHTER_RETARGETING::Reset_();
+void s_flyer_fixture::Set_Up_Merge_() {
+    Reset_();
 
-        s_missile* existing = &MOX::missile[0];
-        existing->type = WEAPON_NUCLEAR_MISSILE;
-        existing->owner = factions::From_Legacy(1);
-        existing->target_unit_idx = 2;
-        existing->x = 100;
-        existing->y = 120;
-        existing->quantity = 3;
-        existing->specials = WEAPON_MOD_FLAG_FAST;
-        existing->fighter_count = 2;
+    s_missile* existing = &MOX::missile[0];
+    existing->type = WEAPON_NUCLEAR_MISSILE;
+    existing->owner = factions::From_Legacy(1);
+    existing->target_unit_idx = 2;
+    existing->x = 100;
+    existing->y = 120;
+    existing->quantity = 3;
+    existing->specials = WEAPON_MOD_FLAG_FAST;
+    existing->fighter_count = 2;
 
-        MOX::missile[1] = *existing;
-        MOX::missile[1].quantity = 4;
-        MOX::missile[1].fighter_count = 0;
-    }
+    MOX::missile[1] = *existing;
+    MOX::missile[1].quantity = 4;
+    MOX::missile[1].fighter_count = 0;
 }
 
-DOCTEST_TEST_CASE("missile bearing uses incoming coordinates until the slot is cleared") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "missile bearing uses incoming coordinates until the slot is cleared") {
     struct s_incoming_scope {
         int16_t x = CMBTMIS::incoming_x[0];
         int16_t y = CMBTMIS::incoming_y[0];
@@ -228,7 +230,7 @@ DOCTEST_TEST_CASE("missile bearing uses incoming coordinates until the slot is c
             CMBTMIS::incoming_valid[0] = valid;
         }
     } incoming_scope;
-    TEST_FIGHTER_RETARGETING::Reset_();
+    Reset_();
     CMBTMIS::incoming_x[0] = 11;
     CMBTMIS::incoming_y[0] = 22;
     CMBTMIS::incoming_valid[0] = true;
@@ -236,7 +238,7 @@ DOCTEST_TEST_CASE("missile bearing uses incoming coordinates until the slot is c
     DOCTEST_CHECK(bearing_target == 2);
     DOCTEST_CHECK(bearing_x == 11);
     DOCTEST_CHECK(bearing_y == 22);
-    CMBTMIS::Kill_Missile(0);
+    CMBTMIS::Kill_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK_FALSE(CMBTMIS::incoming_valid[0]);
     missiles[0].x = 90;
     missiles[0].y = 100;
@@ -245,8 +247,8 @@ DOCTEST_TEST_CASE("missile bearing uses incoming coordinates until the slot is c
     DOCTEST_CHECK(bearing_y == 100);
 }
 
-DOCTEST_TEST_CASE("beam volleys remove missile kills in volley order") {
-    TEST_FIGHTER_RETARGETING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "beam volleys remove missile kills in volley order") {
+    Reset_();
     MOX::missile[3].type = WEAPON_NUCLEAR_MISSILE;
     MOX::missile[3].quantity = 6;
 
@@ -259,7 +261,7 @@ DOCTEST_TEST_CASE("beam volleys remove missile kills in volley order") {
     volley[2].weapon_id = WEAPON_FUSION_BEAM;
     volley[2].accum_hit_x = 1;
 
-    CMBTMIS::Apply_Beam_Volley_To_Missile(3, volley);
+    CMBTMIS::Apply_Beam_Volley_To_Missile(world, game::current_combat, 3, volley);
     DOCTEST_CHECK((MOX::missile[3].quantity == 3));
     DOCTEST_CHECK((MOX::missile[3].type == WEAPON_NUCLEAR_MISSILE));
 
@@ -267,13 +269,13 @@ DOCTEST_TEST_CASE("beam volleys remove missile kills in volley order") {
     volley[3].accum_hit_x = 3;
     MOX::missile[3].quantity = 6;
 
-    CMBTMIS::Apply_Beam_Volley_To_Missile(3, volley);
+    CMBTMIS::Apply_Beam_Volley_To_Missile(world, game::current_combat, 3, volley);
     DOCTEST_CHECK((MOX::missile[3].quantity == 0));
     DOCTEST_CHECK((MOX::missile[3].type == WEAPON_NO_WEAPONS));
 }
 
-DOCTEST_TEST_CASE("flyer caps preserve the classic shared limit") {
-    TEST_FIGHTER_RETARGETING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "flyer caps preserve the classic shared limit") {
+    Reset_();
     DOCTEST_CHECK(COMBINIT::max_flyers_per_side == 300);
     DOCTEST_CHECK(COMBINIT::max_flyers_total == 300);
     int16_t slot;
@@ -285,13 +287,13 @@ DOCTEST_TEST_CASE("flyer caps preserve the classic shared limit") {
     }
     CMBTMIS::Next_Missile_Id(&slot, game::owner_slot{1});
     DOCTEST_CHECK(slot == -1);
-    CMBTMIS::Kill_Missile(150);
+    CMBTMIS::Kill_Missile(world, game::current_combat, 150);
     CMBTMIS::Next_Missile_Id(&slot, game::owner_slot{1});
     DOCTEST_CHECK(slot == 150);
 }
 
-DOCTEST_TEST_CASE("flyer quotas allow 2500 groups per side and reuse high slots") {
-    TEST_FIGHTER_RETARGETING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "flyer quotas allow 2500 groups per side and reuse high slots") {
+    Reset_();
     COMBINIT::max_flyers_per_side = 2500;
     COMBINIT::max_flyers_total = 5000;
     int16_t slot;
@@ -305,7 +307,7 @@ DOCTEST_TEST_CASE("flyer quotas allow 2500 groups per side and reuse high slots"
         CMBTMIS::Next_Missile_Id(&slot, game::owner_slot{owner});
         DOCTEST_CHECK(slot == -1);
     }
-    CMBTMIS::Kill_Missile(4999);
+    CMBTMIS::Kill_Missile(world, game::current_combat, 4999);
     CMBTMIS::Next_Missile_Id(&slot, game::owner_slot{0});
     DOCTEST_CHECK(slot == -1);
     CMBTMIS::Next_Missile_Id(&slot, game::owner_slot{1});
@@ -314,8 +316,8 @@ DOCTEST_TEST_CASE("flyer quotas allow 2500 groups per side and reuse high slots"
     COMBINIT::max_flyers_total = 300;
 }
 
-DOCTEST_TEST_CASE("flyer total and side quotas restrict launches independently") {
-    TEST_FIGHTER_RETARGETING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "flyer total and side quotas restrict launches independently") {
+    Reset_();
     COMBINIT::max_flyers_per_side = 2;
     COMBINIT::max_flyers_total = 3;
     MOX::missile[0].type = WEAPON_NUCLEAR_MISSILE;
@@ -333,8 +335,8 @@ DOCTEST_TEST_CASE("flyer total and side quotas restrict launches independently")
     COMBINIT::max_flyers_total = 300;
 }
 
-DOCTEST_TEST_CASE("missile shield bearing supports the full flyer slot domain") {
-    TEST_FIGHTER_RETARGETING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "missile shield bearing supports the full flyer slot domain") {
+    Reset_();
     const int16_t slots[] = {
         ORIGINAL_MAX_COMBAT_FLYERS - 1,
         ORIGINAL_MAX_COMBAT_FLYERS,
@@ -342,7 +344,7 @@ DOCTEST_TEST_CASE("missile shield bearing supports the full flyer slot domain") 
     };
 
     for (int16_t slot : slots) {
-        CMBTMIS::Kill_Missile(slot);
+        CMBTMIS::Kill_Missile(world, game::current_combat, slot);
         MOX::missile[slot].type = WEAPON_NUCLEAR_MISSILE;
         MOX::missile[slot].x = 100 + slot;
         MOX::missile[slot].y = 200 + slot;
@@ -352,7 +354,7 @@ DOCTEST_TEST_CASE("missile shield bearing supports the full flyer slot domain") 
         DOCTEST_CHECK(bearing_x == 100 + slot);
         DOCTEST_CHECK(bearing_y == 200 + slot);
 
-        CMBTMIS::Kill_Missile(slot);
+        CMBTMIS::Kill_Missile(world, game::current_combat, slot);
         DOCTEST_CHECK(MOX::missile[slot].type == WEAPON_NO_WEAPONS);
         MOX::missile[slot].type = WEAPON_NUCLEAR_MISSILE;
         MOX::missile[slot].x = 700;
@@ -362,11 +364,11 @@ DOCTEST_TEST_CASE("missile shield bearing supports the full flyer slot domain") 
         DOCTEST_CHECK(bearing_target == 3);
         DOCTEST_CHECK(bearing_x == 700);
         DOCTEST_CHECK(bearing_y == 900);
-        CMBTMIS::Kill_Missile(slot);
+        CMBTMIS::Kill_Missile(world, game::current_combat, slot);
     }
 }
 
-DOCTEST_TEST_CASE("fighter defense includes the fleet helmsman bonus") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "fighter defense includes the fleet helmsman bonus") {
     memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
     players = ::player_roster::Make_Roster();
 
@@ -377,12 +379,12 @@ DOCTEST_TEST_CASE("fighter defense includes the fleet helmsman bonus") {
     fleet_defensive_player = -1;
     fleet_defensive_mode = -1;
 
-    DOCTEST_CHECK(CMBTMIS::Missile_Dcv(WEAPON_INTERCEPTOR, game::owner_slot{3}) == 82);
+    DOCTEST_CHECK(CMBTMIS::Missile_Dcv(world, game::current_combat, WEAPON_INTERCEPTOR, game::owner_slot{3}) == 82);
     DOCTEST_CHECK(fleet_defensive_player == 3);
     DOCTEST_CHECK(fleet_defensive_mode == 0);
 }
 
-DOCTEST_TEST_CASE("flyer combat values preserve configured width") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "flyer combat values preserve configured width") {
     players = ::player_roster::Make_Roster();
     memset(TECHDATA::computers, 0, sizeof(TECHDATA::computers));
     memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
@@ -395,23 +397,23 @@ DOCTEST_TEST_CASE("flyer combat values preserve configured width") {
     best_warp_drive = 1;
 
     CMBTMIS::flyer_combat_modifier.fighters_offense_bonus = INT32_MAX;
-    DOCTEST_CHECK(CMBTMIS::Fighter_Ocv(game::owner_slot{0}) == INT32_MAX);
+    DOCTEST_CHECK(CMBTMIS::Fighter_Ocv(world, game::current_combat, game::owner_slot{0}) == INT32_MAX);
     CMBTMIS::flyer_combat_modifier.fighters_offense_bonus = INT32_MIN;
-    DOCTEST_CHECK(CMBTMIS::Fighter_Ocv(game::owner_slot{0}) == INT32_MIN);
+    DOCTEST_CHECK(CMBTMIS::Fighter_Ocv(world, game::current_combat, game::owner_slot{0}) == INT32_MIN);
 
     CMBTMIS::speed_base.nuclear_missile = 12;
     CMBTMIS::flyer_combat_modifier.nuclear_missile_defense_bonus = -128;
-    DOCTEST_CHECK(CMBTMIS::Missile_Dcv(WEAPON_NUCLEAR_MISSILE, game::owner_slot{0}) == -68);
+    DOCTEST_CHECK(CMBTMIS::Missile_Dcv(world, game::current_combat, WEAPON_NUCLEAR_MISSILE, game::owner_slot{0}) == -68);
 
     CMBTMIS::speed_base.nuclear_missile = UINT16_MAX;
     CMBTMIS::flyer_combat_modifier.nuclear_missile_defense_bonus = 127;
-    DOCTEST_CHECK(CMBTMIS::Missile_Dcv(WEAPON_NUCLEAR_MISSILE, game::owner_slot{0}) == 327802);
+    DOCTEST_CHECK(CMBTMIS::Missile_Dcv(world, game::current_combat, WEAPON_NUCLEAR_MISSILE, game::owner_slot{0}) == 327802);
 
     CMBTMIS::flyer_combat_modifier = original;
     CMBTMIS::speed_base = original_speed_base;
 }
 
-DOCTEST_TEST_CASE("missile speed table preserves classic flyer speeds") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "missile speed table preserves classic flyer speeds") {
     players = ::player_roster::Make_Roster();
     best_warp_drive = 1;
     COMBAT1::td_combat_speed_bonus = 4;
@@ -437,12 +439,12 @@ DOCTEST_TEST_CASE("missile speed table preserves classic flyer speeds") {
     };
 
     for (const s_speed_case& speed_case : cases) {
-        DOCTEST_CHECK(CMBTMIS::Missile_Speed(speed_case.weapon, 0, game::owner_slot{0}) ==
+        DOCTEST_CHECK(CMBTMIS::Missile_Speed(world, speed_case.weapon, 0, game::owner_slot{0}) ==
                       speed_case.expected);
     }
 }
 
-DOCTEST_TEST_CASE("missile speed uses configured base and bonus values") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "missile speed uses configured base and bonus values") {
     players = ::player_roster::Make_Roster();
     const CMBTMIS::s_missile_speed_base original_speed_base = CMBTMIS::speed_base;
     const uint8_t original_fast_bonus = CMBTMIS::speed_fast_bonus;
@@ -457,10 +459,10 @@ DOCTEST_TEST_CASE("missile speed uses configured base and bonus values") {
     best_warp_drive = 3;
     players[0].traits[TRAIT_TRANS_DIMENSIONAL] = 1;
 
-    DOCTEST_CHECK(CMBTMIS::Missile_Speed(WEAPON_NUCLEAR_MISSILE, 0, game::owner_slot{0}) == 19);
-    DOCTEST_CHECK(CMBTMIS::Missile_Speed(
+    DOCTEST_CHECK(CMBTMIS::Missile_Speed(world, WEAPON_NUCLEAR_MISSILE, 0, game::owner_slot{0}) == 19);
+    DOCTEST_CHECK(CMBTMIS::Missile_Speed(world,
                       WEAPON_NUCLEAR_MISSILE, WEAPON_MOD_FLAG_FAST, game::owner_slot{0}) == 26);
-    DOCTEST_CHECK(CMBTMIS::Missile_Speed(WEAPON_INTERCEPTOR, 0, game::owner_slot{0}) == 23);
+    DOCTEST_CHECK(CMBTMIS::Missile_Speed(world, WEAPON_INTERCEPTOR, 0, game::owner_slot{0}) == 23);
 
     CMBTMIS::speed_base = original_speed_base;
     CMBTMIS::speed_fast_bonus = original_fast_bonus;
@@ -469,7 +471,7 @@ DOCTEST_TEST_CASE("missile speed uses configured base and bonus values") {
     best_warp_drive = 1;
 }
 
-DOCTEST_TEST_CASE("fast missile movement bonus does not increase missile defense") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "fast missile movement bonus does not increase missile defense") {
     players = ::player_roster::Make_Roster();
     memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
     const CMBTMIS::s_missile_speed_base original_speed_base = CMBTMIS::speed_base;
@@ -482,16 +484,16 @@ DOCTEST_TEST_CASE("fast missile movement bonus does not increase missile defense
     CMBTMIS::speed_fast_bonus = 4;
     CMBTMIS::flyer_combat_modifier.nuclear_missile_defense_bonus = 0;
 
-    DOCTEST_CHECK(CMBTMIS::Missile_Speed(
+    DOCTEST_CHECK(CMBTMIS::Missile_Speed(world,
                       WEAPON_NUCLEAR_MISSILE, WEAPON_MOD_FLAG_FAST, game::owner_slot{0}) == 16);
-    DOCTEST_CHECK(CMBTMIS::Missile_Dcv(WEAPON_NUCLEAR_MISSILE, game::owner_slot{0}) == 60);
+    DOCTEST_CHECK(CMBTMIS::Missile_Dcv(world, game::current_combat, WEAPON_NUCLEAR_MISSILE, game::owner_slot{0}) == 60);
 
     CMBTMIS::speed_base = original_speed_base;
     CMBTMIS::speed_fast_bonus = original_fast_bonus;
     CMBTMIS::flyer_combat_modifier = original_combat_modifier;
 }
 
-DOCTEST_TEST_CASE("missile speed preserves uint16 bases and 32-bit bonus sums") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "missile speed preserves uint16 bases and 32-bit bonus sums") {
     players = ::player_roster::Make_Roster();
     const CMBTMIS::s_missile_speed_base original_speed_base = CMBTMIS::speed_base;
     const uint8_t original_fast_bonus = CMBTMIS::speed_fast_bonus;
@@ -501,8 +503,8 @@ DOCTEST_TEST_CASE("missile speed preserves uint16 bases and 32-bit bonus sums") 
     CMBTMIS::speed_base.plasma_torpedo = 32768;
     CMBTMIS::speed_base.nuclear_missile = 65535;
 
-    DOCTEST_CHECK(CMBTMIS::Missile_Speed(WEAPON_PLASMA_TORPEDO, 0, game::owner_slot{0}) == 32768);
-    DOCTEST_CHECK(CMBTMIS::Missile_Speed(WEAPON_NUCLEAR_MISSILE, 0, game::owner_slot{0}) == 65535);
+    DOCTEST_CHECK(CMBTMIS::Missile_Speed(world, WEAPON_PLASMA_TORPEDO, 0, game::owner_slot{0}) == 32768);
+    DOCTEST_CHECK(CMBTMIS::Missile_Speed(world, WEAPON_NUCLEAR_MISSILE, 0, game::owner_slot{0}) == 65535);
 
     CMBTMIS::speed_base.interceptor = 65535;
     CMBTMIS::speed_fast_bonus = 255;
@@ -510,7 +512,7 @@ DOCTEST_TEST_CASE("missile speed preserves uint16 bases and 32-bit bonus sums") 
     best_warp_drive = 3;
     players[0].traits[TRAIT_TRANS_DIMENSIONAL] = 1;
 
-    DOCTEST_CHECK(CMBTMIS::Missile_Speed(
+    DOCTEST_CHECK(CMBTMIS::Missile_Speed(world,
                       WEAPON_INTERCEPTOR, WEAPON_MOD_FLAG_FAST, game::owner_slot{0}) == 66049);
 
     CMBTMIS::speed_base = original_speed_base;
@@ -519,7 +521,7 @@ DOCTEST_TEST_CASE("missile speed preserves uint16 bases and 32-bit bonus sums") 
     best_warp_drive = 1;
 }
 
-DOCTEST_TEST_CASE("Plasma Torpedo dissipation preserves wide configured arithmetic") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "Plasma Torpedo dissipation preserves wide configured arithmetic") {
     const CMBTMIS::s_missile_speed_base original_speed_base = CMBTMIS::speed_base;
     const uint8_t original_dissipation = CMBTMIS::plasma_torpedo_dissipation;
 
@@ -542,12 +544,12 @@ DOCTEST_TEST_CASE("Plasma Torpedo dissipation preserves wide configured arithmet
 
     for (const s_dissipation_case& test_case : cases) {
         CMBTMIS::plasma_torpedo_dissipation = test_case.dissipation;
-        DOCTEST_CHECK(CMBTMIS::Plasma_Torpedo_Remaining_Damage(
+        DOCTEST_CHECK(CMBTMIS::Plasma_Torpedo_Remaining_Damage(world,
                           &missile, 180, false) == test_case.expected_damage);
     }
 
     CMBTMIS::plasma_torpedo_dissipation = 255;
-    DOCTEST_CHECK(CMBTMIS::Plasma_Torpedo_Remaining_Damage(
+    DOCTEST_CHECK(CMBTMIS::Plasma_Torpedo_Remaining_Damage(world,
                       &missile, 180, true) == -16678605);
 
     CMBTMIS::speed_base = original_speed_base;
@@ -566,7 +568,7 @@ DOCTEST_TEST_CASE("missile defense percentage rolls include their threshold") {
     DOCTEST_CHECK_FALSE(CMBTMIS::Missile_Defense_Roll_Succeeds(51, 50));
 }
 
-DOCTEST_TEST_CASE("missile hit points never fall to zero") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "missile hit points never fall to zero") {
     memset(TECHDATA::armor, 0, sizeof(TECHDATA::armor));
     TECHDATA::armor[ARMOR_NO_ARMOR].ships_bonus = -100;
 
@@ -578,31 +580,31 @@ DOCTEST_TEST_CASE("missile hit points never fall to zero") {
     };
 
     for (int16_t fighter_type : fighter_types) {
-        DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(fighter_type, 0, 0) == 1);
+        DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world, fighter_type, game::owner_slot{0}, 0) == 1);
     }
 
-    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(WEAPON_NO_WEAPONS, 0, 0) == 1);
-    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(WEAPON_NO_WEAPONS, 0, WEAPON_MOD_FLAG_HEAVILY_ARMORED) == 1);
-    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(WEAPON_NUCLEAR_MISSILE, 0, 0) == 4);
-    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(WEAPON_NUCLEAR_MISSILE, 0, WEAPON_MOD_FLAG_HEAVILY_ARMORED) == 8);
+    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world, WEAPON_NO_WEAPONS, game::owner_slot{0}, 0) == 1);
+    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world, WEAPON_NO_WEAPONS, game::owner_slot{0}, WEAPON_MOD_FLAG_HEAVILY_ARMORED) == 1);
+    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world, WEAPON_NUCLEAR_MISSILE, game::owner_slot{0}, 0) == 4);
+    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world, WEAPON_NUCLEAR_MISSILE, game::owner_slot{0}, WEAPON_MOD_FLAG_HEAVILY_ARMORED) == 8);
 }
 
-DOCTEST_TEST_CASE("flyer hit points use configured missile and fighter values") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "flyer hit points use configured missile and fighter values") {
     const CMBTMIS::s_flyer_hit_points original = CMBTMIS::flyer_hit_points;
     CMBTMIS::flyer_hit_points = { 9, 10, 11, 12, 8, 12, 16, 20 };
     TECHDATA::armor[ARMOR_NO_ARMOR].ships_bonus = 0;
 
-    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(WEAPON_NUCLEAR_MISSILE, 0, 0) == 9);
-    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(WEAPON_ZEON_MISSILE, 0, WEAPON_MOD_FLAG_HEAVILY_ARMORED) == 24);
-    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(WEAPON_INTERCEPTOR, 0, 0) == 4);
-    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(WEAPON_ASSAULT_SHUTTLE, 0, 0) == 6);
-    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(WEAPON_BOMBER, 0, 0) == 8);
-    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(WEAPON_HEAVY_FIGHTER, 0, 0) == 10);
+    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world, WEAPON_NUCLEAR_MISSILE, game::owner_slot{0}, 0) == 9);
+    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world, WEAPON_ZEON_MISSILE, game::owner_slot{0}, WEAPON_MOD_FLAG_HEAVILY_ARMORED) == 24);
+    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world, WEAPON_INTERCEPTOR, game::owner_slot{0}, 0) == 4);
+    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world, WEAPON_ASSAULT_SHUTTLE, game::owner_slot{0}, 0) == 6);
+    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world, WEAPON_BOMBER, game::owner_slot{0}, 0) == 8);
+    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world, WEAPON_HEAVY_FIGHTER, game::owner_slot{0}, 0) == 10);
 
     CMBTMIS::flyer_hit_points = original;
 }
 
-DOCTEST_TEST_CASE("fighter hit points preserve the unsigned byte domain") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "fighter hit points preserve the unsigned byte domain") {
     const CMBTMIS::s_flyer_hit_points original = CMBTMIS::flyer_hit_points;
     const int16_t original_armor_bonus =
         TECHDATA::armor[ARMOR_NO_ARMOR].ships_bonus;
@@ -622,20 +624,20 @@ DOCTEST_TEST_CASE("fighter hit points preserve the unsigned byte domain") {
 
     for (const s_hit_point_case& test_case : cases) {
         CMBTMIS::flyer_hit_points.interceptor = test_case.configured;
-        DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(
-                          WEAPON_INTERCEPTOR, 0, 0) == test_case.ordinary);
-        DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(
-                          WEAPON_INTERCEPTOR, 0,
+        DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world,
+                          WEAPON_INTERCEPTOR, game::owner_slot{0}, 0) == test_case.ordinary);
+        DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world,
+                          WEAPON_INTERCEPTOR, game::owner_slot{0},
                           WEAPON_MOD_FLAG_HEAVILY_ARMORED) ==
                       test_case.heavily_armored);
     }
 
     CMBTMIS::flyer_hit_points.interceptor = 255;
     TECHDATA::armor[ARMOR_NO_ARMOR].ships_bonus = INT16_MAX;
-    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(
-                      WEAPON_INTERCEPTOR, 0, 0) == 41905);
-    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(
-                      WEAPON_INTERCEPTOR, 0,
+    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world,
+                      WEAPON_INTERCEPTOR, game::owner_slot{0}, 0) == 41905);
+    DOCTEST_CHECK(CMBTMIS::Get_Missile_Hits(world,
+                      WEAPON_INTERCEPTOR, game::owner_slot{0},
                       WEAPON_MOD_FLAG_HEAVILY_ARMORED) == 83810);
 
     CMBTMIS::flyer_hit_points = original;
@@ -670,8 +672,8 @@ DOCTEST_TEST_CASE("ship movement excludes flyers targeting another missile") {
     DOCTEST_CHECK_FALSE(CMBTMIS::Missile_Targets_Ship(&missile, 4));
 }
 
-DOCTEST_TEST_CASE("returning fighters refill surviving bays in slot order") {
-    TEST_FIGHTER_RETARGETING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "returning fighters refill surviving bays in slot order") {
+    Reset_();
 
     s_combat_data* source = &MOX::combat_data[1];
     source->weapons[0].weapon_id = WEAPON_INTERCEPTOR;
@@ -704,7 +706,7 @@ DOCTEST_TEST_CASE("returning fighters refill surviving bays in slot order") {
     DOCTEST_CHECK(source->weapons[2].ammo == 0);
 }
 
-DOCTEST_TEST_CASE("returning fighter bays preserve unsigned byte counts") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "returning fighter bays preserve unsigned byte counts") {
     struct s_case {
         int16_t weapon_id;
         uint8_t count;
@@ -722,7 +724,7 @@ DOCTEST_TEST_CASE("returning fighter bays preserve unsigned byte counts") {
     };
 
     for (const s_case& test_case : cases) {
-        TEST_FIGHTER_RETARGETING::Reset_();
+        Reset_();
         s_combat_data* source = &MOX::combat_data[1];
         s_combat_weapon_slot* slot = &source->weapons[0];
         slot->weapon_id = test_case.weapon_id;
@@ -740,8 +742,8 @@ DOCTEST_TEST_CASE("returning fighter bays preserve unsigned byte counts") {
     }
 }
 
-DOCTEST_TEST_CASE("returning fighters cross the signed byte count boundary") {
-    TEST_FIGHTER_RETARGETING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "returning fighters cross the signed byte count boundary") {
+    Reset_();
 
     s_combat_data* source = &MOX::combat_data[1];
     s_combat_weapon_slot* slot = &source->weapons[0];
@@ -759,8 +761,8 @@ DOCTEST_TEST_CASE("returning fighters cross the signed byte count boundary") {
     DOCTEST_CHECK(slot->shots_left == 0);
 }
 
-DOCTEST_TEST_CASE("anti-missile fighter can retarget a ship sharing its missile target index") {
-    TEST_FIGHTER_RETARGETING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "anti-missile fighter can retarget a ship sharing its missile target index") {
+    Reset_();
 
     MOX::attacking_faction = factions::From_Legacy(0);
     MOX::defending_faction = factions::From_Legacy(1);
@@ -776,43 +778,43 @@ DOCTEST_TEST_CASE("anti-missile fighter can retarget a ship sharing its missile 
     MOX::missile[0].target_is_missile = 1;
     MOX::missile[0].is_active = 1;
 
-    TEST_FIGHTER_RETARGETING::Set_Range_(1, 5);
-    TEST_FIGHTER_RETARGETING::Set_Range_(2, 10);
+    Set_Range_(1, 5);
+    Set_Range_(2, 10);
 
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
 
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 1);
     DOCTEST_CHECK(MOX::missile[0].target_is_missile == 0);
 }
 
-DOCTEST_TEST_CASE("smarter fighters favor slower ships within the same contact-round band") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smarter fighters favor slower ships within the same contact-round band") {
+    Set_Up_Pursuit_();
     s_missile& fighter = MOX::missile[0];
     for (int16_t speed : {26, 27, 28}) {
         MOX::combat_data[2].current_speed = speed;
-        CMBTMIS::Retarget_Missile(0);
+        CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
         DOCTEST_CHECK(fighter.target_unit_idx == 3);
         DOCTEST_CHECK(fighter.target_is_missile == 0);
     }
 }
 
-DOCTEST_TEST_CASE("smarter fighters prioritize same-pass contact even with faster targets") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smarter fighters prioritize same-pass contact even with faster targets") {
+    Set_Up_Pursuit_();
     s_missile& fighter = MOX::missile[0];
     MOX::combat_data[2].current_speed = 30;
     fighter.travel_dist = 29;
     CMBTMIS::fighter_max_pursuit_turns = 0;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
 
     fighter.travel_dist = 28;
     CMBTMIS::fighter_max_pursuit_turns = 2;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 3);
 }
 
-DOCTEST_TEST_CASE("smarter fighter pursuit horizon is configurable including zero and uint16 max") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smarter fighter pursuit horizon is configurable including zero and uint16 max") {
+    Set_Up_Pursuit_();
     s_missile& fighter = MOX::missile[0];
     MOX::combat_total_ship_count = 3;
     MOX::combat_data[2].current_speed = 26;
@@ -820,75 +822,75 @@ DOCTEST_TEST_CASE("smarter fighter pursuit horizon is configurable including zer
     fighter.travel_dist = 8;
 
     CMBTMIS::fighter_max_pursuit_turns = 1;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 1);
 
     fighter.target_unit_idx = 2;
     CMBTMIS::fighter_max_pursuit_turns = 2;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
 
     CMBTMIS::fighter_max_pursuit_turns = 0;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 1);
 
     fighter.target_unit_idx = 2;
     CMBTMIS::fighter_max_pursuit_turns = UINT16_MAX;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
 }
 
-DOCTEST_TEST_CASE("smarter fighters can return or pursue when no worthwhile target exists") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smarter fighters can return or pursue when no worthwhile target exists") {
+    Set_Up_Pursuit_();
     s_missile& fighter = MOX::missile[0];
     MOX::combat_data[3].current_speed = 30;
     CMBTMIS::fighter_max_pursuit_turns = 0;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == fighter.source_unit_idx);
     DOCTEST_CHECK(fighter.fighter_count == 2);
 
     fighter.target_unit_idx = 2;
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_PURSUE;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
 
     MOX::combat_data[3].current_speed = 13;
     CMBTMIS::fighter_max_pursuit_turns = 3;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 3);
 
     MOX::combat_data[2].unit_status = 5;
     MOX::combat_data[3].unit_status = 5;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == fighter.source_unit_idx);
 }
 
-DOCTEST_TEST_CASE("smarter fighters prefer slower alternatives in the same pursuit band") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smarter fighters prefer slower alternatives in the same pursuit band") {
+    Set_Up_Pursuit_();
     MOX::combat_data[2].current_speed = 26;
     MOX::combat_data[3].x = 5;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 3);
 }
 
-DOCTEST_TEST_CASE("smarter fighter contact estimates include diagonal travel and strict impact radius") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smarter fighter contact estimates include diagonal travel and strict impact radius") {
+    Set_Up_Pursuit_();
     MOX::combat_total_ship_count = 3;
     MOX::combat_data[2].y = 2;
     CMBTMIS::fighter_max_pursuit_turns = 0;
     s_missile& fighter = MOX::missile[0];
     fighter.travel_dist = 31;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == fighter.source_unit_idx);
 
     fighter.target_unit_idx = 2;
     fighter.travel_dist = 32;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
 }
 
-DOCTEST_TEST_CASE("smarter fighter contact estimates preserve off-axis seeking rounding") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smarter fighter contact estimates preserve off-axis seeking rounding") {
+    Set_Up_Pursuit_();
     MOX::combat_total_ship_count = 3;
     MOX::combat_data[2].x = 1;
     MOX::combat_data[2].y = 1;
@@ -898,42 +900,42 @@ DOCTEST_TEST_CASE("smarter fighter contact estimates preserve off-axis seeking r
     fighter.y = 12;
     fighter.speed = 1;
     fighter.travel_dist = 2;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == fighter.source_unit_idx);
 
     fighter.target_unit_idx = 2;
     fighter.travel_dist = 3;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
 
     fighter.speed = 0;
     fighter.target_unit_idx = 2;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == fighter.source_unit_idx);
 }
 
-DOCTEST_TEST_CASE("smarter fighters attack fast ships that hold position or close distance") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smarter fighters attack fast ships that hold position or close distance") {
+    Set_Up_Pursuit_();
     MOX::combat_total_ship_count = 3;
     MOX::combat_data[2].current_speed = 40;
     s_missile& fighter = MOX::missile[0];
     fighter.speed = 13;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
 
     for (int round = 1; round <= 3; ++round) {
         MOX::combat_turn = round;
-        CMBTMIS::Reconsider_Fighter_Target(0);
+        CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
         DOCTEST_CHECK(fighter.target_unit_idx == 2);
     }
     MOX::combat_data[2].x = 1;
     ++MOX::combat_turn;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
 }
 
-DOCTEST_TEST_CASE("movable pursuit fallback always precedes reachable stationary defenses") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "movable pursuit fallback always precedes reachable stationary defenses") {
+    Set_Up_Pursuit_();
     MOX::combat_data[2].x = 100;
     MOX::combat_data[2].current_speed = 40;
     MOX::combat_data[3].ship_id = game::NO_SHIP;
@@ -941,243 +943,243 @@ DOCTEST_TEST_CASE("movable pursuit fallback always precedes reachable stationary
     MOX::combat_data[3].current_speed = 0;
     MOX::combat_data[3].x = 0;
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_PURSUE;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 2);
 
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_RETURN;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 3);
 
     MOX::combat_data[2].current_speed = 0;
     MOX::combat_data[2].x = 3;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 2);
 }
 
-DOCTEST_TEST_CASE("observed kiting penalizes a chase once per round and redirects to alternatives") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "observed kiting penalizes a chase once per round and redirects to alternatives") {
+    Set_Up_Pursuit_();
     MOX::combat_total_ship_count = 3;
     s_missile& fighter = MOX::missile[0];
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
 
     fighter.x += 20;
     ++MOX::combat_data[2].x;
     ++MOX::combat_turn;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
 
     fighter.x += 20;
     ++MOX::combat_data[2].x;
     ++MOX::combat_turn;
     MOX::combat_total_ship_count = 4;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 3);
 
     ++MOX::combat_turn;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 3);
 }
 
-DOCTEST_TEST_CASE("observed kiting uses return or pursue fallback but never defeats immediate contact") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "observed kiting uses return or pursue fallback but never defeats immediate contact") {
     for (auto fallback : {CMBTMIS::FIGHTER_PURSUIT_RETURN, CMBTMIS::FIGHTER_PURSUIT_PURSUE}) {
-        TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+        Set_Up_Pursuit_();
         CMBTMIS::fighter_pursuit_fallback = fallback;
         MOX::combat_total_ship_count = 3;
         s_missile& fighter = MOX::missile[0];
-        CMBTMIS::Reconsider_Fighter_Target(0);
+        CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
         for (int round = 1; round <= 2; ++round) {
             MOX::combat_turn = round;
             ++MOX::combat_data[2].x;
             fighter.x += 20;
-            CMBTMIS::Reconsider_Fighter_Target(0);
+            CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
         }
         DOCTEST_CHECK(fighter.target_unit_idx ==
             (fallback == CMBTMIS::FIGHTER_PURSUIT_RETURN ? 1 : 2));
         fighter.target_unit_idx = 2;
         fighter.travel_dist = 100;
         ++MOX::combat_turn;
-        CMBTMIS::Reconsider_Fighter_Target(0);
+        CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
         DOCTEST_CHECK(fighter.target_unit_idx == 2);
     }
 }
 
-DOCTEST_TEST_CASE("outward targets making progress remain eligible and crossing motion is not kiting") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "outward targets making progress remain eligible and crossing motion is not kiting") {
+    Set_Up_Pursuit_();
     MOX::combat_total_ship_count = 3;
     MOX::combat_data[2].x = 10;
     s_missile& fighter = MOX::missile[0];
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     for (int round = 1; round <= 2; ++round) {
         MOX::combat_turn = round;
         ++MOX::combat_data[2].x;
         fighter.x += 100;
-        CMBTMIS::Reconsider_Fighter_Target(0);
+        CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
         DOCTEST_CHECK(fighter.target_unit_idx == 2);
     }
 
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+    Set_Up_Pursuit_();
     MOX::combat_total_ship_count = 3;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     ++MOX::combat_turn;
     ++MOX::combat_data[2].y;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 2);
 }
 
-DOCTEST_TEST_CASE("smaller hulls break similar pursuit ties without displacing immediate attacks") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smaller hulls break similar pursuit ties without displacing immediate attacks") {
+    Set_Up_Pursuit_();
     MOX::combat_data[2].current_speed = 13;
     MOX::combat_data[2].x = 4;
     MOX::combat_data[3].x = 2;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 2);
 
     MOX::missile[0].travel_dist = 27;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 3);
 }
 
-DOCTEST_TEST_CASE("pursuit observations reset for a new battle") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "pursuit observations reset for a new battle") {
+    Set_Up_Pursuit_();
     MOX::combat_total_ship_count = 3;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     for (int round = 1; round <= 2; ++round) {
         MOX::combat_turn = round;
         ++MOX::combat_data[2].x;
         MOX::missile[0].x += 20;
-        CMBTMIS::Reconsider_Fighter_Target(0);
+        CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     }
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 1);
     CMBTMIS::Reset_Fighter_Pursuit_History(game::current_combat);
     MOX::combat_turn = 0;
     MOX::missile[0].target_unit_idx = 2;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 2);
 }
 
-DOCTEST_TEST_CASE("failed pursuit memory survives event-driven target changes") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "failed pursuit memory survives event-driven target changes") {
+    Set_Up_Pursuit_();
     MOX::combat_total_ship_count = 3;
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_PURSUE;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     for (int round = 1; round <= 2; ++round) {
         MOX::combat_turn = round;
         ++MOX::combat_data[2].x;
         MOX::missile[0].x += 20;
-        CMBTMIS::Reconsider_Fighter_Target(0);
+        CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     }
     MOX::combat_total_ship_count = 4;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 3);
     MOX::combat_data[3].unit_status = 5;
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_RETURN;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 1);
 }
 
-DOCTEST_TEST_CASE("destroyed sortie slots cannot transfer pursuit history to replacement fighters") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "destroyed sortie slots cannot transfer pursuit history to replacement fighters") {
+    Set_Up_Pursuit_();
     MOX::combat_total_ship_count = 3;
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_PURSUE;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     for (int round = 1; round <= 2; ++round) {
         MOX::combat_turn = round;
         ++MOX::combat_data[2].x;
         MOX::missile[0].x += 20;
-        CMBTMIS::Reconsider_Fighter_Target(0);
+        CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     }
     const s_missile replacement = MOX::missile[0];
-    CMBTMIS::Kill_Missile(0);
+    CMBTMIS::Kill_Missile(world, game::current_combat, 0);
     MOX::missile[0] = replacement;
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_RETURN;
     ++MOX::combat_turn;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 2);
 }
 
-DOCTEST_TEST_CASE("failed runner memory prevents alternating pursuit for three subsequent rounds") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "failed runner memory prevents alternating pursuit for three subsequent rounds") {
+    Set_Up_Pursuit_();
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_PURSUE;
     MOX::missile[0].speed = 13;
     MOX::combat_data[2].x = 3;
     MOX::combat_data[3].x = 20;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 2);
     for (int round = 1; round <= 4; ++round) {
         MOX::combat_turn = round;
         MOX::combat_data[2].x += 2;
         MOX::combat_data[3].x += 2;
         MOX::missile[0].x += 40;
-        CMBTMIS::Reconsider_Fighter_Target(0);
+        CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
         DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 3);
     }
     MOX::combat_turn = 5;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 2);
 }
 
-DOCTEST_TEST_CASE("pursue retains a legal poor assignment until a worthwhile alternative appears") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "pursue retains a legal poor assignment until a worthwhile alternative appears") {
+    Set_Up_Pursuit_();
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_PURSUE;
     CMBTMIS::fighter_max_pursuit_turns = 0;
     MOX::missile[0].target_unit_idx = 3;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 3);
 
     MOX::missile[0].travel_dist = 29;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 2);
 
     MOX::missile[0].travel_dist = 0;
     MOX::combat_data[2].unit_status = 5;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 3);
 }
 
-DOCTEST_TEST_CASE("failed-target cooldown does not prevent an immediate attack after switching") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "failed-target cooldown does not prevent an immediate attack after switching") {
+    Set_Up_Pursuit_();
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_PURSUE;
     MOX::combat_total_ship_count = 3;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     for (int round = 1; round <= 2; ++round) {
         MOX::combat_turn = round;
         ++MOX::combat_data[2].x;
         MOX::missile[0].x += 20;
-        CMBTMIS::Reconsider_Fighter_Target(0);
+        CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     }
     MOX::combat_total_ship_count = 4;
     MOX::combat_data[3].x = 20;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 3);
     MOX::missile[0].travel_dist = 100;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 2);
 }
 
-DOCTEST_TEST_CASE("failed-target cooldown clears when a retried chase starts closing") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "failed-target cooldown clears when a retried chase starts closing") {
+    Set_Up_Pursuit_();
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_PURSUE;
     MOX::combat_total_ship_count = 3;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     for (int round = 1; round <= 2; ++round) {
         MOX::combat_turn = round;
         ++MOX::combat_data[2].x;
         MOX::missile[0].x += 20;
-        CMBTMIS::Reconsider_Fighter_Target(0);
+        CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     }
     MOX::combat_turn = 3;
     ++MOX::combat_data[2].x;
     MOX::missile[0].x += 40;
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_RETURN;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 2);
 }
 
-DOCTEST_TEST_CASE("failed enemy fighter slot memory clears when the target slot is reused") {
-    TEST_FIGHTER_RETARGETING::Set_Up_Pursuit_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "failed enemy fighter slot memory clears when the target slot is reused") {
+    Set_Up_Pursuit_();
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_PURSUE;
     MOX::combat_data[2].unit_status = 5;
     MOX::combat_data[3].unit_status = 5;
@@ -1191,28 +1193,28 @@ DOCTEST_TEST_CASE("failed enemy fighter slot memory clears when the target slot 
     enemy.x = 60;
     MOX::missile[0].target_unit_idx = 1;
     MOX::missile[0].target_is_missile = 1;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     for (int round = 1; round <= 2; ++round) {
         MOX::combat_turn = round;
         enemy.x += 20;
         MOX::missile[0].x += 20;
-        CMBTMIS::Reconsider_Fighter_Target(0);
+        CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     }
     const s_missile replacement = enemy;
     CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_RETURN;
-    CMBTMIS::Kill_Missile(1);
+    CMBTMIS::Kill_Missile(world, game::current_combat, 1);
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 1);
     DOCTEST_CHECK(MOX::missile[0].target_is_missile == 0);
     enemy = replacement;
     MOX::missile[0].target_unit_idx = 1;
     MOX::missile[0].target_is_missile = 1;
     ++MOX::combat_turn;
-    CMBTMIS::Reconsider_Fighter_Target(0);
+    CMBTMIS::Reconsider_Fighter_Target(world, game::current_combat, 0);
     DOCTEST_CHECK(MOX::missile[0].target_is_missile == 1);
 }
 
-DOCTEST_TEST_CASE("disabled smarter targeting keeps classic nearest-ship selection") {
-    TEST_FIGHTER_RETARGETING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "disabled smarter targeting keeps classic nearest-ship selection") {
+    Reset_();
     MOX::attacking_faction = factions::From_Legacy(0);
     MOX::defending_faction = factions::From_Legacy(1);
     MOX::combat_total_ship_count = 4;
@@ -1227,16 +1229,16 @@ DOCTEST_TEST_CASE("disabled smarter targeting keeps classic nearest-ship selecti
     fighter.fighter_count = 2;
     fighter.speed = 10;
     MOX::combat_data[2].current_speed = 12;
-    TEST_FIGHTER_RETARGETING::Set_Range_(0, 20);
-    TEST_FIGHTER_RETARGETING::Set_Range_(2, 2);
-    TEST_FIGHTER_RETARGETING::Set_Range_(3, 5);
+    Set_Range_(0, 20);
+    Set_Range_(2, 2);
+    Set_Range_(3, 5);
 
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
 }
 
-DOCTEST_TEST_CASE("smarter fighter targeting chooses fighters but never missiles") {
-    TEST_FIGHTER_RETARGETING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smarter fighter targeting chooses fighters but never missiles") {
+    Reset_();
     CMBTMIS::smarter_fighter_retargeting = true;
     MOX::attacking_faction = factions::From_Legacy(0);
     MOX::defending_faction = factions::From_Legacy(1);
@@ -1265,38 +1267,38 @@ DOCTEST_TEST_CASE("smarter fighter targeting chooses fighters but never missiles
     MOX::missile[2].x = 5;
     MOX::combat_data[2].x = 2;
 
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
     DOCTEST_CHECK(fighter.target_is_missile == 1);
 
     MOX::combat_data[2].current_speed = 9;
     MOX::combat_data[2].x = 0;
     MOX::missile[2].x = 60;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
     DOCTEST_CHECK(fighter.target_is_missile == 0);
 
     MOX::combat_data[2].x = 1;
     MOX::missile[2].x = 5;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
     DOCTEST_CHECK(fighter.target_is_missile == 1);
 
     MOX::missile[2].target_is_missile = 1;
     MOX::missile[2].target_unit_idx = 0;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
     DOCTEST_CHECK(fighter.target_is_missile == 0);
 
     fighter.type = WEAPON_BOMBER;
     TECHDATA::weapons[WEAPON_BOMBER].type = WEAPON_TYPE_FIGHTER;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
     DOCTEST_CHECK(fighter.target_is_missile == 0);
 }
 
-DOCTEST_TEST_CASE("smarter fighter targeting leaves returning fighters alone and defers defenses") {
-    TEST_FIGHTER_RETARGETING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smarter fighter targeting leaves returning fighters alone and defers defenses") {
+    Reset_();
     CMBTMIS::smarter_fighter_retargeting = true;
     MOX::attacking_faction = factions::From_Legacy(0);
     MOX::defending_faction = factions::From_Legacy(1);
@@ -1317,101 +1319,101 @@ DOCTEST_TEST_CASE("smarter fighter targeting leaves returning fighters alone and
     MOX::combat_data[2].x = 2;
     MOX::combat_data[3].x = 5;
 
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 3);
     MOX::combat_data[3].unit_status = 5;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 2);
     MOX::combat_data[2].unit_status = 5;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 0);
     planet_has_defenses = false;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 1);
 
     MOX::combat_data[3].unit_status = 0;
     fighter.fighter_count = 2;
-    CMBTMIS::Retarget_Missile(0);
+    CMBTMIS::Retarget_Missile(world, game::current_combat, 0);
     DOCTEST_CHECK(fighter.target_unit_idx == 1);
 }
 
-DOCTEST_TEST_CASE("classic missile merging combines stacks from different rounds") {
-    TEST_MISSILE_MERGING::Set_Up_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "classic missile merging combines stacks from different rounds") {
+    Set_Up_Merge_();
 
-    CMBTMIS::Merge_Missile(1);
+    CMBTMIS::Merge_Missile(world, game::current_combat, 1, true);
 
     DOCTEST_CHECK((MOX::missile[0].quantity == 7));
     DOCTEST_CHECK(MOX::missile[1].type == WEAPON_NO_WEAPONS);
 }
 
-DOCTEST_TEST_CASE("missile merging preserves oversized groups and reserves MIRV expansion") {
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "missile merging preserves oversized groups and reserves MIRV expansion") {
     const uint16_t mods[] = {0, WEAPON_MOD_FLAG_MIRV};
     for (uint16_t mod : mods) {
-        TEST_MISSILE_MERGING::Set_Up_();
+        Set_Up_Merge_();
         const int16_t limit = mod == WEAPON_MOD_FLAG_MIRV ? INT16_MAX / 4 : INT16_MAX;
         MOX::missile[0].specials = mod;
         MOX::missile[1].specials = mod;
         MOX::missile[0].quantity = limit - 3;
         MOX::missile[1].quantity = 4;
 
-        CMBTMIS::Merge_Missile(1);
+        CMBTMIS::Merge_Missile(world, game::current_combat, 1, true);
 
         DOCTEST_CHECK((MOX::missile[0].quantity == limit - 3));
         DOCTEST_CHECK((MOX::missile[1].quantity == 4));
         DOCTEST_CHECK(MOX::missile[1].type == WEAPON_NUCLEAR_MISSILE);
 
         MOX::missile[1].quantity = 3;
-        CMBTMIS::Merge_Missile(1);
+        CMBTMIS::Merge_Missile(world, game::current_combat, 1, true);
         DOCTEST_CHECK((MOX::missile[0].quantity == limit));
         DOCTEST_CHECK(MOX::missile[1].type == WEAPON_NO_WEAPONS);
     }
 }
 
-DOCTEST_TEST_CASE("cross-round missile merging can be disabled") {
-    TEST_MISSILE_MERGING::Set_Up_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "cross-round missile merging can be disabled") {
+    Set_Up_Merge_();
     CMBTMIS::missile_cross_round_merge = false;
 
-    CMBTMIS::Merge_Missile(1);
+    CMBTMIS::Merge_Missile(world, game::current_combat, 1, true);
 
     DOCTEST_CHECK((MOX::missile[0].quantity == 3));
     DOCTEST_CHECK((MOX::missile[1].quantity == 4));
 }
 
-DOCTEST_TEST_CASE("same-round missile stacks still merge") {
-    TEST_MISSILE_MERGING::Set_Up_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "same-round missile stacks still merge") {
+    Set_Up_Merge_();
     CMBTMIS::missile_cross_round_merge = false;
     MOX::missile[1].fighter_count = MOX::missile[0].fighter_count;
 
-    CMBTMIS::Merge_Missile(1);
+    CMBTMIS::Merge_Missile(world, game::current_combat, 1, true);
 
     DOCTEST_CHECK((MOX::missile[0].quantity == 7));
     DOCTEST_CHECK(MOX::missile[1].type == WEAPON_NO_WEAPONS);
 }
 
-DOCTEST_TEST_CASE("missile stacks from different owners do not merge") {
-    TEST_MISSILE_MERGING::Set_Up_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "missile stacks from different owners do not merge") {
+    Set_Up_Merge_();
     MOX::missile[1].owner = factions::From_Legacy(2);
 
-    CMBTMIS::Merge_Missile(1);
+    CMBTMIS::Merge_Missile(world, game::current_combat, 1, true);
 
     DOCTEST_CHECK((MOX::missile[0].quantity == 3));
     DOCTEST_CHECK((MOX::missile[1].quantity == 4));
 }
 
-DOCTEST_TEST_CASE("dead missile stacks are not merged") {
-    TEST_MISSILE_MERGING::Set_Up_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "dead missile stacks are not merged") {
+    Set_Up_Merge_();
     MOX::missile[1].type = WEAPON_NO_WEAPONS;
 
-    CMBTMIS::Merge_Missile(1);
+    CMBTMIS::Merge_Missile(world, game::current_combat, 1, true);
 
     DOCTEST_CHECK((MOX::missile[0].quantity == 3));
 }
 
-DOCTEST_TEST_CASE("bombardment cleanup removes lingering missile stacks") {
-    TEST_MISSILE_MERGING::Set_Up_();
+DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "bombardment cleanup removes lingering missile stacks") {
+    Set_Up_Merge_();
     MOX::apply_damage_to_planet = 0;
 
-    CMBTMIS::Merge_Missile(1);
+    CMBTMIS::Merge_Missile(world, game::current_combat, 1, false);
 
     DOCTEST_CHECK((MOX::missile[0].quantity == 3));
     DOCTEST_CHECK(MOX::missile[1].type == WEAPON_NO_WEAPONS);

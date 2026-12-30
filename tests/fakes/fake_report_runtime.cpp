@@ -270,6 +270,9 @@ namespace GENDRAW {
         if (TEST_REPORT::on_confirmation) TEST_REPORT::on_confirmation();
         return TEST_REPORT::confirmation_result;
     }
+    int16_t Do_Confirmation_Box(game::s_game&, const char* text) {
+        return Do_Confirmation_Box(text);
+    }
 }
 
 namespace HACCESS {
@@ -337,7 +340,7 @@ namespace TECHDATA {
 }
 
 namespace TECH {
-    void __cdecl Tech_Select() {
+    void Tech_Select(game::s_game&) {
     }
 }
 
@@ -371,8 +374,8 @@ namespace struct_ {
 }
 
 namespace EVENTS {
-    bool __cdecl Check_For_Event_Message() { return TEST_REPORT::gnn_ready; }
-    void __cdecl Check_For_Event() { ++TEST_REPORT::gnn_calls; }
+    bool Check_For_Event_Message(const game::s_game_state&) { return TEST_REPORT::gnn_ready; }
+    void Check_For_Event(game::s_game&) { ++TEST_REPORT::gnn_calls; }
 }
 
 namespace RUSS {
@@ -402,7 +405,7 @@ namespace DIP_SCRN {
 }
 
 namespace ERIC {
-    void __cdecl Play_Antarans_Attack_Flic() { ++TEST_REPORT::movie_calls; }
+    void Play_Antarans_Attack_Flic(game::s_game&) { ++TEST_REPORT::movie_calls; }
 }
 
 namespace ANTAROOM {
@@ -421,13 +424,13 @@ namespace raceopt {
 }
 
 namespace SCIENCE {
-    void __cdecl Show_Off_Stolen_Tech(uint16_t tech, game::id_player player) {
+    void Show_Off_Stolen_Tech(game::s_game&, uint16_t tech, game::id_player player) {
         ++TEST_REPORT::science_calls;
         TEST_REPORT::science_kind = 1;
         TEST_REPORT::science_tech = tech;
         TEST_REPORT::science_source = legacy_world::Encode_Player_Slot(player);
     }
-    void __cdecl Show_Off_Artifact_Tech(uint16_t tech, game::id_planet planet) {
+    void Show_Off_Artifact_Tech(game::s_game&, uint16_t tech, game::id_planet planet) {
         ++TEST_REPORT::science_calls;
         TEST_REPORT::science_kind = 3;
         TEST_REPORT::science_tech = tech;

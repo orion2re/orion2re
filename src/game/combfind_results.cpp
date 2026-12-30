@@ -6,16 +6,16 @@ namespace COMBFIND {
             if (res->info.planet_destroyed_flag == 0) {
                 if (res->bomb.damage_occurred != 0) {
                     if (res->bomb.attacker.get().code == NONPLAYER_SHIP_TYPE_AMOEBA) {
-                        ERIC::Play_Amoeba_Flic();
+                        ERIC::Play_Amoeba_Flic(owner);
                     }
-                    COLBOMB::Colony_Bombing_Screen(&res->bomb);
+                    COLBOMB::Colony_Bombing_Screen(owner, &res->bomb);
                 }
             } else {
-                ERIC::Play_Planetary_Destruction_Flic();
+                ERIC::Play_Planetary_Destruction_Flic(owner);
                 messed_up_fleet_palette = 1;
             }
         } else {
-            TEXTBOX::Timed_Text_Box(
+            TEXTBOX::Timed_Text_Box(owner,
                 nullptr,
                 outpost_destroyed_msg,
                 confirm_battle_message_timeout);
@@ -35,7 +35,7 @@ namespace COMBFIND {
         }
 
         if (res->info.is_mind_controlled != 0) {
-            TEXTBOX::Timed_Text_Box(
+            TEXTBOX::Timed_Text_Box(owner,
                 nullptr,
                 colony_seized_by_mind_control_msg,
                 confirm_battle_message_timeout);

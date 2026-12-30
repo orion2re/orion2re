@@ -8,7 +8,7 @@ namespace lostship {
     /**
      * Removes ships that end the turn outside their allowed travel range.
      */
-    void Lose_Out_Of_Range_Ships(game::s_game_state& state);
+    void Lose_Out_Of_Range_Ships(game::s_game& owner);
 
     void Mark_Out_Of_Range_Ships(game::s_game_state& state, game::id_player player);
 } // namespace lostship

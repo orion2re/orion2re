@@ -28,7 +28,6 @@ namespace newtech {
      * Computes the best competitor field levels for the specified player.
      * @param player_id Player whose competition baseline is being prepared.
      */
-    s_competition_scores Competition_Tech_Scores(game::id_player player_id);
     s_competition_scores Competition_Tech_Scores(const game::s_game_state& state, game::id_player player_id);
 
     /**
@@ -36,8 +35,7 @@ namespace newtech {
      * @param player_id Player whose research priorities are being evaluated.
      * @param tech_app_idx Technology application index to score.
      */
-    int32_t __cdecl Calc_Tech_Value(game::id_player player_id, int16_t tech_app_idx);
-    int32_t Calc_Tech_Value(game::id_player player_id, int16_t tech_app_idx, const s_competition_scores& scores);
+    int32_t Calc_Tech_Value(const game::s_game_state& state, game::id_player player_id, int16_t tech_app_idx);
     int32_t Calc_Tech_Value(const game::s_game_state& state, game::id_player player_id, int16_t tech_app_idx, const s_competition_scores& scores);
 
     /**

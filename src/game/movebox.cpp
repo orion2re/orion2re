@@ -254,7 +254,7 @@ namespace MOVEBOX {
 
             if (can_see_info) {
                 const auto off_idx = leader_slots::Encode(star.officer_id[MOX::local_player.id]);
-                bool has_colony = HAROLD::Player_Has_Colony(MOX::local_player, scanned_star_idx);
+                bool has_colony = HAROLD::Player_Has_Colony(game::current_state, MOX::local_player, scanned_star_idx);
 
                 if (off_idx == -1 || !has_colony) {
                     strlcpy(buffer, star.name, sizeof(buffer));
@@ -355,11 +355,18 @@ namespace MOVEBOX {
         int16_t star_marker_mode,
         int16_t* out_x,
         int16_t* out_y) {
+        Get_Galaxy_Map_Star_XY(game::current_state, star_idx, base_x, base_y, map_width, map_height,
+            offset_x, offset_y, star_marker_mode, out_x, out_y);
+    }
+
+    void Get_Galaxy_Map_Star_XY(const game::s_game_state& world, int16_t star_idx,
+        int16_t base_x, int16_t base_y, int16_t map_width, int16_t map_height,
+        int16_t offset_x, int16_t offset_y, int16_t star_marker_mode, int16_t* out_x, int16_t* out_y) {
         const int32_t x_divisor = 506000 / static_cast<int32_t>(map_width) + 1;
         const int32_t y_divisor = 400000 / static_cast<int32_t>(map_height) + 1;
         const int32_t map_scale = static_cast<int32_t>(MOX::max_map_scale);
 
-        s_star_data* const star = &game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx));
+        const auto* star = &world.stars.at(game::Star_Key_At_Row(world, star_idx));
 
         const int32_t scaled_x = (static_cast<int32_t>(star->x) * 1000) / map_scale;
         const int32_t scaled_y = (static_cast<int32_t>(star->y) * 1000) / map_scale;
@@ -523,7 +530,7 @@ namespace MOVEBOX {
         graphics::Reset_Window();
     }
 
-    void __cdecl Draw_Moveable_Box(int16_t box_id) {
+    void Draw_Moveable_Box(game::s_game& owner, int16_t box_id) {
         const int32_t box_index = box_id;
         s_movable_box& box = MOX::moveable_box[box_index];
 
@@ -537,7 +544,7 @@ namespace MOVEBOX {
         }
 
         if (box.index == 0) {
-            SYS::Wrapper_For_Normal_System_Popup();
+            SYS::Wrapper_For_Normal_System_Popup(owner);
             return;
         }
 
@@ -564,14 +571,14 @@ namespace MOVEBOX {
             return;
         }
 
-        FLEETPOP::Draw_Fleet_Movement_Box();
+        FLEETPOP::Draw_Fleet_Movement_Box(owner);
     }
 
     int8_t __cdecl Box_Was_Open(int16_t box_index) {
         return MOX::saved_boxes[box_index].is_open;
     }
 
-    void __cdecl Restore_Boxes() {
+    void Restore_Boxes(game::s_game& owner) {
         for (int16_t box_index = 0; box_index < 5; ++box_index) {
             if (MOX::saved_boxes[box_index].field_id != -1000) {
                 const int8_t was_open = MOX::saved_boxes[box_index].is_open;
@@ -581,9 +588,9 @@ namespace MOVEBOX {
 
                 if (was_open != 0) {
                     if (box_index == 0) {
-                        if (const auto position = game::Star_Row(game::current_state, MOX::moveable_box[0].star_id.get()); position >= 0) SYS::Init_System_Display(position);
+                        if (const auto position = game::Star_Row(owner.world, MOX::moveable_box[0].star_id.get()); position >= 0) SYS::Init_System_Display(owner, position);
                     } else if (box_index == 2) {
-                        if (HACCESS::Get_Stack_Start_From_Saved_Ship_Array() == 0) {
+                        if (HACCESS::Get_Stack_Start_From_Saved_Ship_Array(owner.world) == 0) {
                             MOVEBOX::Vanish_Fleet_Movement_Box();
                         }
                     }

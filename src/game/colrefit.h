@@ -78,7 +78,7 @@ namespace COLREFIT {
      * @param selected_field_id Points to the activated field id.
      * @param hovered_field_id Points to the currently hovered field id.
      */
-    game::id_ship Evaluate_Input(game::s_game_state& world, int16_t* selected_field_id, int16_t* hovered_field_id);
+    game::id_ship Evaluate_Input(game::s_game& owner, int16_t* selected_field_id, int16_t* hovered_field_id);
 
     /** Loads the second-stage refit popup animations into the screen segment. */
     void __cdecl Load_Refit2_Ship_Anims();
@@ -101,7 +101,7 @@ namespace COLREFIT {
      * @param selected_field_id Points to the activated field id.
      * @param hovered_field_id Points to the currently hovered field id.
      */
-    int16_t Evaluate2_Input(game::s_game_state& world, game::id_ship key, int16_t* selected_field_id, int16_t* hovered_field_id);
+    int16_t Evaluate2_Input(game::s_game& owner, game::id_ship key, int16_t* selected_field_id, int16_t* hovered_field_id);
 
     /** Runs the first-stage colony refit popup and returns the chosen ship. */
     game::id_ship Colony_Refit_Popup(game::s_game& owner);

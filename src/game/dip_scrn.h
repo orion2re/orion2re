@@ -8,7 +8,7 @@ struct s_dipscrn_net_message;
 namespace diplomac { struct s_conversation; }
 
 namespace DIP_SCRN {
-    using t_system_demand_prompt = int16_t (*)(game::id_star, game::id_player, game::id_player);
+    using t_system_demand_prompt = int16_t (*)(game::s_game_state&, game::id_star, game::id_player, game::id_player);
     extern t_system_demand_prompt system_demand_prompt;
     bool Commit_System_Offer(game::s_game_state& world, game::id_star selected, game::id_player giver, game::id_player receiver);
     extern s_mouse_list diplomacy_hand_mouse;
@@ -96,7 +96,7 @@ namespace DIP_SCRN {
 
     extern s_help_box jim_help_list[15];
 
-    int16_t __cdecl Check_Better_Offer_Available(game::id_player player, game::id_player other);
+    int16_t Check_Better_Offer_Available(const game::s_game_state& world, game::id_player player, game::id_player other);
 
     void __cdecl Get_Human_Propose_Treaty_Message(int16_t treaty_type);
 
@@ -106,79 +106,79 @@ namespace DIP_SCRN {
     void Diplomacy_Fade_In(game::s_game& owner);
 
     void Get_Net_Diplomacy_Choices(game::s_game& owner);
-    void __cdecl Get_Main_Diplomacy_Choices(diplomac::s_conversation& conversation);
-    void __cdecl Get_Main_Repulsive_Diplomacy_Choices(game::id_player speaker, game::id_player listener, int8_t net_mode,
+    void Get_Main_Diplomacy_Choices(game::s_game& owner, diplomac::s_conversation& conversation);
+    void Get_Main_Repulsive_Diplomacy_Choices(game::s_game& owner, game::id_player speaker, game::id_player listener, int8_t net_mode,
         diplomac::s_conversation* conversation = nullptr);
-    void __cdecl Diplomacy_Display_Response();
+    void Diplomacy_Display_Response(game::s_game& owner);
 
-    void __cdecl Draw_Diplomacy_Synch_Mode();
+    void Draw_Diplomacy_Synch_Mode(game::s_game& owner);
 
-    void __cdecl Diplomacy_Set_Main_Options(game::id_player player, game::id_player target, uint8_t* options);
+    void Diplomacy_Set_Main_Options(const game::s_game_state& world, game::id_player player, game::id_player target, uint8_t* options);
 
-    void __cdecl Diplomacy_Propose_Treaty(game::id_player player, game::id_player target, diplomac::s_conversation* conversation = nullptr);
+    void Diplomacy_Propose_Treaty(game::s_game& owner, game::id_player player, game::id_player target, diplomac::s_conversation* conversation = nullptr);
 
-    int16_t __cdecl Diplomacy_Determine_Treaty_Proposal(game::id_player proposer, game::id_player target, int16_t treaty_type,
+    int16_t Diplomacy_Determine_Treaty_Proposal(game::s_game& owner, game::id_player proposer, game::id_player target, int16_t treaty_type,
         diplomac::s_conversation* conversation);
 
-    void __cdecl Diplomacy_Break_Treaty(game::id_player player, game::id_player target);
+    void Diplomacy_Break_Treaty(game::s_game& owner, game::id_player player, game::id_player target);
 
-    void __cdecl Diplomacy_Break_Treaty_Resolution(game::id_player sender, game::id_player target, int16_t treaty_type);
+    void Diplomacy_Break_Treaty_Resolution(game::s_game& owner, game::id_player sender, game::id_player target, int16_t treaty_type);
 
-    void __cdecl Diplomacy_Demand(game::id_player player, game::id_player ambassador);
+    void Diplomacy_Demand(game::s_game& owner, game::id_player player, game::id_player ambassador);
 
     extern int16_t demand_help_entry[11];
 
-    void Get_Human_Demand_Response(game::id_player player, game::id_player target, int16_t demand_type, int16_t demand_arg, int16_t* out_choice, game::id_star selected_system);
+    void Get_Human_Demand_Response(game::s_game& owner, game::id_player player, game::id_player target, int16_t demand_type, int16_t demand_arg, int16_t* out_choice, game::id_star selected_system);
 
-    void Diplomacy_Give_In_To_Demand(game::id_player asker, game::id_player giver, int16_t demand_type, int16_t demand_data, game::id_star selected_system);
+    void Diplomacy_Give_In_To_Demand(game::s_game_state& world, game::id_player asker, game::id_player giver, int16_t demand_type, int16_t demand_data, game::id_star selected_system);
 
-    void __cdecl Diplomacy_Offer_Gift(game::id_player player, game::id_player target, diplomac::s_conversation* conversation = nullptr);
+    void Diplomacy_Offer_Gift(game::s_game& owner, game::id_player player, game::id_player target, diplomac::s_conversation* conversation = nullptr);
 
-    void __cdecl Diplomacy_Exchange_Technology(game::id_player first, game::id_player second);
+    void Diplomacy_Exchange_Technology(game::s_game& owner, game::id_player first, game::id_player second);
 
-    int16_t __cdecl Diplomacy_Declare_War_Resolution(game::id_player sender, game::id_player target);
+    int16_t Diplomacy_Declare_War_Resolution(game::s_game& owner, game::id_player sender, game::id_player target);
 
-    int16_t __cdecl Diplomacy_Surrender(game::id_player sender, game::id_player target);
+    int16_t Diplomacy_Surrender(game::s_game& owner, game::id_player sender, game::id_player target);
 
     void __cdecl Get_Human_Surrender_Message(game::id_player player);
 
 
-    void Diplomacy_Mouse_Init(game::id_player ambassador);
+    void Diplomacy_Mouse_Init(game::s_game& owner, game::id_player ambassador);
 
-    void __cdecl Get_Diplomacy_Statement(int16_t statement_id, game::id_player speaker, game::id_player listener, char* out_text, size_t out_text_size);
+    void Get_Diplomacy_Statement(game::s_game_state& world, int16_t statement_id, game::id_player speaker, game::id_player listener, char* out_text, size_t out_text_size);
 
-    void __cdecl Setup_Back_Page();
+    void Setup_Back_Page(const game::s_game_state& world);
 
     void __cdecl Draw_Diplomacy_Fade_In_Screen();
 
-    void __cdecl Setup_Ambassador_Pic(int16_t is_animated);
+    void Setup_Ambassador_Pic(const game::s_game_state& world, int16_t is_animated);
 
     void Npc_Diplomacy_Screen(game::s_game& owner, game::id_player player, int8_t is_sneak_attack);
 
-    int16_t __cdecl Diplomacy_Generic_Exchange_Tech_List(game::id_player player, char* list_title, uint8_t* tech_ids, int16_t num_techs, int8_t mode);
+    int16_t Diplomacy_Generic_Exchange_Tech_List(game::s_game& owner, game::id_player player, char* list_title, uint8_t* tech_ids, int16_t num_techs, int8_t mode);
 
-    int16_t __cdecl Get_Non_Player_Proposals();
+    int16_t Get_Non_Player_Proposals(game::s_game& owner);
 
-    void __cdecl Accepted_Npc_Demand_Resolution(game::id_player player, game::id_player ambassador);
-    void __cdecl Npc_Give_Gift(game::id_player player, game::id_player target);
+    void Accepted_Npc_Demand_Resolution(game::s_game_state& world, game::id_player player, game::id_player ambassador);
+    void Npc_Give_Gift(game::s_game_state& world, game::id_player player, game::id_player target);
 
     void Show_Sneak_Attack_Message(game::s_game& owner, game::id_player attacker);
 
-    void __cdecl Setup_Diplomacy_Help(int16_t count, int16_t* help_ids);
+    void Setup_Diplomacy_Help(const game::s_game_state& world, int16_t count, int16_t* help_ids);
 
-    void __cdecl Send_Diplomacy_Handshake(game::id_player peer, game::id_player other);
-    void __cdecl Send_Repulsive_Diplomacy_Goodbye(game::id_player speaker, game::id_player listener);
-    void __cdecl Handle_Net_Diplomacy_Surrender(game::id_player speaker, game::id_player listener);
+    void Send_Diplomacy_Handshake(game::s_game& owner, game::id_player peer, game::id_player other);
+    void Send_Repulsive_Diplomacy_Goodbye(game::s_game& owner, game::id_player speaker, game::id_player listener);
+    void Handle_Net_Diplomacy_Surrender(game::s_game& owner, game::id_player speaker, game::id_player listener);
 
-    void __cdecl Diplomacy_Synch_Mode();
+    void Diplomacy_Synch_Mode(game::s_game& owner);
 
-    void __cdecl Diplomacy_Net_Switcheroo();
+    void Diplomacy_Net_Switcheroo(game::s_game& owner);
 
     void __cdecl Get_Human_Demand_Message(game::id_player player, int16_t demand_type, int16_t item_idx);
 
-    int16_t Get_Human_Demand_Choice(game::id_player player, game::id_player other, int16_t demand_type, game::id_star selected_system);
+    int16_t Get_Human_Demand_Choice(game::s_game& owner, game::id_player player, game::id_player other, int16_t demand_type, game::id_star selected_system);
 
-    void __cdecl Setup_Full_Screen_Diplomacy_Help(int16_t help_id);
+    void Setup_Full_Screen_Diplomacy_Help(const game::s_game_state& world, int16_t help_id);
 
     extern int16_t main_repulsive_diplomacy_help_entry[7];
     extern int16_t main_net_repulsive_diplomacy_help_entry[7];
@@ -188,37 +188,36 @@ namespace DIP_SCRN {
 
     void __cdecl Diplomacy_Receive_Message(uint32_t sender_net_id, uint16_t msg_code, uint32_t payload_len_or_unused, s_dipscrn_net_message* message);
 
-    void __cdecl Diplomacy_Main_Net_Chat(game::id_player peer);
+    void Diplomacy_Main_Net_Chat(game::s_game& owner, game::id_player peer);
 
-    void __cdecl Start_Net_Treaty();
 
-    void __cdecl Draw_Diplomacy_Listen_Mode();
+    void Draw_Diplomacy_Listen_Mode(game::s_game& owner);
 
-    void __cdecl Diplomacy_Chat(game::id_player peer);
+    void Diplomacy_Chat(game::s_game& owner, game::id_player peer);
 
-    int16_t __cdecl Check_Human_Treaty_Proposal(game::id_player player, game::id_player target, int16_t treaty_type);
+    int16_t Check_Human_Treaty_Proposal(game::s_game& owner, game::id_player player, game::id_player target, int16_t treaty_type);
 
-    int16_t __cdecl Get_Human_Treaty_Choice(game::id_player player_a, game::id_player player_b, int16_t treaty_type);
+    int16_t Get_Human_Treaty_Choice(game::s_game& owner, game::id_player player_a, game::id_player player_b, int16_t treaty_type);
 
     void __cdecl Get_Listen_Mode_Message(game::id_player peer);
 
-    void __cdecl Diplomacy_Listen_Mode(game::id_player peer, game::id_player other);
+    void Diplomacy_Listen_Mode(game::s_game& owner, game::id_player peer, game::id_player other);
 
-    int16_t __cdecl Diplomacy_Need_Better_Offer(int16_t type, int16_t tech_app, int16_t bc, int16_t star_idx, int16_t tribute);
+    int16_t Diplomacy_Need_Better_Offer(game::s_game& owner, int16_t type, int16_t tech_app, int16_t bc, int16_t star_idx, int16_t tribute);
 
-    int16_t __cdecl Diplomacy_Human_Need_Better_Offer(game::id_player player, game::id_player target);
+    int16_t Diplomacy_Human_Need_Better_Offer(game::s_game& owner, game::id_player player, game::id_player target);
 
     void __cdecl Get_Human_Form_Treaty_Message(int16_t treaty_type, int16_t msg_type);
 
     void __cdecl Get_Human_Declare_War_Message(game::id_player player);
 
-    void __cdecl Get_Diplomacy_Demand_Treaty_List(game::id_player first, game::id_player second, int16_t treaty_type, int16_t* out_count, game::id_player* out_list);
+    void Get_Diplomacy_Demand_Treaty_List(const game::s_game_state& world, game::id_player first, game::id_player second, int16_t treaty_type, int16_t* out_count, game::id_player* out_list);
 
-    void __cdecl Get_Diplomacy_Tech_List(game::id_player player_a, game::id_player player_b, int16_t* tech_count_ptr, uint8_t* tech_list_buffer);
+    void Get_Diplomacy_Tech_List(const game::s_game_state& world, game::id_player player_a, game::id_player player_b, int16_t* tech_count_ptr, uint8_t* tech_list_buffer);
 
-    int16_t __cdecl Diplomacy_Generic_List(int16_t item_count, char* list_strings, int8_t add_cancel, char* title);
+    int16_t Diplomacy_Generic_List(game::s_game& owner, int16_t item_count, char* list_strings, int8_t add_cancel, char* title);
 
-    int16_t __cdecl Diplomacy_Generic_System_List(int16_t star_idx, game::id_player giver, game::id_player receiver, int16_t mode_flag);
+    int16_t Diplomacy_Generic_System_List(game::s_game& owner, int16_t star_idx, game::id_player giver, game::id_player receiver, int16_t mode_flag);
 
     extern int16_t offer_help_entry[7];
     extern char* offer_diplomacy_list[7];
@@ -255,13 +254,13 @@ namespace DIP_SCRN {
     extern char* percent_tribute_treaty_buffer;
     extern char* you_were_framed_buffer;
 
-    void __cdecl Load_Diplomacy_Text_Messages();
+    void Load_Diplomacy_Text_Messages(game::s_game& owner);
 
-    bool __cdecl Check_Surrender_System(game::id_player player_a, game::id_player player_b);
+    bool Check_Surrender_System(const game::s_game_state& world, game::id_player player_a, game::id_player player_b);
 
     void __cdecl Get_Human_Offer_Gift_Message(game::id_player player, int16_t offer_type, int16_t value);
 
-    void Diplomacy_Load_New_Ambassador(game::id_player player);
+    void Diplomacy_Load_New_Ambassador(game::s_game& owner, game::id_player player);
 
     void __cdecl Get_Human_Tech_Exchange_First_Message(game::id_player first, game::id_player second, int16_t tech_id);
 
@@ -273,17 +272,17 @@ namespace DIP_SCRN {
 
     void __cdecl Get_Human_Break_Treaty_Message(game::id_player player, int16_t treaty_type);
 
-    void __cdecl Get_Human_Gift_Response(game::id_player sender, game::id_player target, int16_t gift_type, int16_t gift_arg);
+    void Get_Human_Gift_Response(game::s_game& owner, game::id_player sender, game::id_player target, int16_t gift_type, int16_t gift_arg);
 
-    int16_t __cdecl Diplomacy_System_Display(game::id_player giver, game::id_player receiver, int16_t display_mode);
+    int16_t Diplomacy_System_Display(game::s_game& owner, game::id_player giver, game::id_player receiver, int16_t display_mode);
 
-    void __cdecl Draw_Diplomacy_System_Display();
+    void Draw_Diplomacy_System_Display(game::s_game& owner);
 
     void __cdecl Draw_Diplomacy_System();
 
-    void __cdecl Draw_Diplomacy_System_Text(int16_t star_idx, game::id_planet selected_planet);
+    void Draw_Diplomacy_System_Text(const game::s_game_state& world, int16_t star_idx, game::id_planet selected_planet);
 
-    int16_t __cdecl Diplomacy_Offer_Money(game::id_player player, game::id_player target, int8_t do_transaction,
+    int16_t Diplomacy_Offer_Money(game::s_game& owner, game::id_player player, game::id_player target, int8_t do_transaction,
         diplomac::s_conversation* conversation = nullptr);
 
     void __cdecl Start_Diplomacy_Music(int16_t music_type);
@@ -291,5 +290,5 @@ namespace DIP_SCRN {
     game::owner_slot Diplomacy_System_Scan(const game::s_game_state& state, game::id_star star, game::id_player player,
         game::id_planet* capitol, int16_t* owned_count, game::id_planet* planet_ids);
 
-    void __cdecl Diplomacy_Generic_System_List_Draw();
+    void Diplomacy_Generic_System_List_Draw(game::s_game& owner);
 } // namespace DIP_SCRN

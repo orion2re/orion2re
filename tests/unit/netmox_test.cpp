@@ -1160,14 +1160,14 @@ DOCTEST_TEST_CASE("rejected snapshots preserve native state, peer session and ba
     const auto first_star = world.star_order.front();
     const auto* prior_star = &world.stars.at(first_star);
     const std::vector<uint8_t> baseline{1, 2, 3};
-    NETMOX::Store_Snapshot_Baseline(baseline);
+    NETMOX::Store_Snapshot_Baseline(game::current_game, baseline);
     std::vector<uint8_t> before(payload.size());
     before.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, before.data(), before.size()));
     for (const bool differential : {false, true}) {
         DOCTEST_CAPTURE(differential);
         std::vector<uint8_t> received(payload.size());
         const auto received_size = differential
-            ? NETMOX::Make_Difference_Buffer(baseline, payload.data(), size, received.data(), received.size())
+            ? NETMOX::Make_Difference_Buffer(game::current_game, baseline, payload.data(), size, received.data(), received.size())
             : static_cast<int32_t>(size);
         if (!differential) std::copy_n(payload.begin(), size, received.begin());
         TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(lua_payload);
@@ -1286,7 +1286,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     std::vector<uint8_t> base_payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
     const uint32_t base_payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, base_payload.data(), (uint32_t)base_payload.size());
 
-    NETMOX::Store_Snapshot_Baseline({base_payload.data(), base_payload_len});
+    NETMOX::Store_Snapshot_Baseline(game::current_game, {base_payload.data(), base_payload_len});
 
     game::current_state.stardate += 19;
     game::current_state.rules.galaxy_age = 3;
@@ -1350,7 +1350,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     const uint32_t next_payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, next_payload.data(), (uint32_t)next_payload.size());
 
     std::vector<uint8_t> diff_payload(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES - next_payload_len);
-    const int32_t diff_payload_len = NETMOX::Make_Difference_Buffer(
+    const int32_t diff_payload_len = NETMOX::Make_Difference_Buffer(game::current_game,
         NETMOX::network_session.snapshot_baseline,
         next_payload.data(),
         (int32_t)next_payload_len,
@@ -1415,12 +1415,12 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
 DOCTEST_TEST_CASE("snapshot baseline owns a copy of the latest snapshot") {
     Scoped_Netmox_Roundtrip_State_ scope;
     uint8_t source[] = {1, 2, 3};
-    NETMOX::Store_Snapshot_Baseline(source);
+    NETMOX::Store_Snapshot_Baseline(game::current_game, source);
     source[0] = 4;
     const auto& baseline = NETMOX::network_session.snapshot_baseline;
     DOCTEST_CHECK((baseline == std::vector<uint8_t>{1, 2, 3}));
 
-    NETMOX::Store_Snapshot_Baseline(std::span(source).first(1));
+    NETMOX::Store_Snapshot_Baseline(game::current_game, std::span(source).first(1));
     DOCTEST_CHECK((baseline == std::vector<uint8_t>{4}));
 }
 
@@ -1441,14 +1441,14 @@ DOCTEST_TEST_CASE("snapshot differences round trip growing and shrinking state")
                     }
                 }
                 std::vector<uint8_t> diff(next_size * 2 + 1);
-                const int diff_size = NETMOX::Make_Difference_Buffer(
+                const int diff_size = NETMOX::Make_Difference_Buffer(game::current_game,
                     baseline, next.data(), next_size, diff.data(), static_cast<int>(diff.size()));
                 DOCTEST_REQUIRE(diff_size > 0);
                 DOCTEST_REQUIRE(diff_size <= static_cast<int>(diff.size()));
                 DOCTEST_CHECK(diff[diff_size - 1] == 0xFF);
 
                 std::vector<uint8_t> decoded(next_size);
-                DOCTEST_REQUIRE(NETMOX::Decode_Difference_Buffer(baseline, decoded.data(), next_size, diff.data(), diff_size) == next_size);
+                DOCTEST_REQUIRE(NETMOX::Decode_Difference_Buffer(game::current_game, baseline, decoded.data(), next_size, diff.data(), diff_size) == next_size);
                 DOCTEST_CHECK(decoded == next);
                 DOCTEST_CHECK(baseline == std::vector<uint8_t>(base_size, 0x42));
             }
@@ -1462,7 +1462,7 @@ DOCTEST_TEST_CASE("snapshot difference decoder accepts legacy copy and literal r
     std::array<uint8_t, 6> decoded = {};
     const std::array<uint8_t, 6> expected = {1, 2, 7, 8, 5, 6};
 
-    DOCTEST_REQUIRE(NETMOX::Decode_Difference_Buffer(baseline, decoded.data(), static_cast<int>(decoded.size()), diff.data(), static_cast<int>(diff.size())) == static_cast<int>(expected.size()));
+    DOCTEST_REQUIRE(NETMOX::Decode_Difference_Buffer(game::current_game, baseline, decoded.data(), static_cast<int>(decoded.size()), diff.data(), static_cast<int>(diff.size())) == static_cast<int>(expected.size()));
     DOCTEST_CHECK(decoded == expected);
 }
 

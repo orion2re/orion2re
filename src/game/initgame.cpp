@@ -176,10 +176,10 @@ namespace INITGAME {
             if (generation_success != 0) {
                 video::Set_Page_Off();
                 graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
-                platform::Toggle_Pages_Stub();
+                platform::Toggle_Pages_Stub(owner);
                 MAPGEN::Enforce_Configured_Planet_Max(world, food_worlds);
                 MAPGEN::Set_Black_Hole_Visited_Flags(world);
-                HAROLD::Confirm_Planet_And_Star_Index_Link(HAROLD::s_after_home_world_gen);
+                HAROLD::Confirm_Planet_And_Star_Index_Link(owner.world, HAROLD::s_after_home_world_gen);
 
                 if (rules.starting_civilization_level ==
                     STARTING_CIVILIZATION_LEVEL_ADVANCED) {
@@ -197,7 +197,7 @@ namespace INITGAME {
                 MOX::star_fields_dim[4] = 21;
                 MOX::star_fields_dim[5] = 17;
 
-                HAROLD::Set_All_Visited_Flags();
+                HAROLD::Set_All_Visited_Flags(owner.world);
                 MAINSCR::Update_Star_Owners(world);
                 video::Set_Page_Off();
                 MAINSCR::Draw_Mini_Main_Screen(owner);
@@ -225,7 +225,7 @@ namespace INITGAME {
             exitm::Exit_With_Message(message.c_str());
         }
 
-        Bootstrap_Generated_World(world);
+        Bootstrap_Generated_World(owner);
 
         FILEDEF::Save_Game_Settings();
         RUSS::Mox_Update(owner);
@@ -243,7 +243,7 @@ namespace INITGAME {
         bool finalization_succeeded = false;
         if (MAPGEN::Finalize_Configured_New_Game(owner, &finalization_succeeded, generation.get())) {
             COLCALC::Compute_All_Star_Colony_Stuff();
-            COLCALC::All_Colony_Calculations();
+            COLCALC::All_Colony_Calculations(owner);
             MAINSCR::Update_Star_Owners(world);
         }
         if (!finalization_succeeded) return false;
@@ -261,36 +261,37 @@ namespace INITGAME {
         return true;
     }
 
-    void Bootstrap_Generated_World(game::s_game_state& state) {
+    void Bootstrap_Generated_World(game::s_game& owner) {
+        auto& state = owner.world;
         GEO::Initialize_Black_Hole_Blocks(state, 45);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         GEO::Initialize_Star_In_Nebula_Info(state);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
-        MOX2::Init_Map_Defaults();
+        MOX2::Init_Map_Defaults(state);
         KEN::Ken_Init();
         HAROLD::Harold_Init();
         ERIC::Eric_Init();
         BILL::Bill_Init(state);
         MAINSCR::Update_Star_Owners(state);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         if (MOX::game_type != 2 && MOX::game_type != 3) COLONIZE::Allocate_New_Colony_Slots(state);
-        RUSS::Mox_Update();
-        COLCALC::Twiddle_Initial_Homeworlds(state);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
+        COLCALC::Twiddle_Initial_Homeworlds(owner);
+        RUSS::Mox_Update(owner);
         if (MOX::game_type != 2 && MOX::game_type != 3) SHIPMOVE::Allocate_New_Ship_Slots();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         COLCALC::Compute_All_Star_Colony_Stuff(state);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         TRADE::Process_Trade_And_Research_Agreements(state);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         if (MOX::settings.auto_select_colony != 0) Set_Initial_Colony_Auto_Selects(state);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         REPORT::Initialize_Reports(state);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         COLCALC::Init_Surrenders(state);
-        RUSS::Mox_Update();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
+        RUSS::Mox_Update(owner);
     }
 
     game::id_colony __cdecl Init_Colony(game::s_game_state& state, game::id_colony colony_id, game::id_planet planet_id, game::id_player owner) {

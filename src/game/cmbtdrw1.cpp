@@ -564,7 +564,7 @@ namespace CMBTDRW1 {
             }
             RUSS::Mox_Update();
 
-            Draw_Reduced_Combat_Map();
+            Draw_Reduced_Combat_Map(game::current_state);
             MOX::last_ship_status = -2;
         }
     }
@@ -732,7 +732,7 @@ namespace CMBTDRW1 {
                     Draw_Special_Status_Display();
                 } else {
                     if (hovered_missile > -1) {
-                        Draw_Weapon_Status_Display(-1, hovered_missile);
+                        Draw_Weapon_Status_Display(game::current_state, -1, hovered_missile);
                         graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
                         fonts::Set_Font_Style_Shadow_Down(1, &MOX::combat_green);
                         fonts::Set_Outline_Color(0, 0);
@@ -740,11 +740,11 @@ namespace CMBTDRW1 {
                         char* weapon_name = TECHDATA::weapons[MOX::missile[hovered_missile].type].name;
                         BILL::Squeeze_Print_Centered(445, 365, weapon_name, 89);
 
-                        CMBTMIS::Draw_Missile_Status(401, 379, hovered_missile);
+                        CMBTMIS::Draw_Missile_Status(game::current_state, 401, 379, hovered_missile);
                         new_last_ship_status = -1;
                     } else {
                         if ((ptr_img == 12 || ptr_img == 1) && hov_ship != -1 && hov_ship < MOX::combat_total_ship_count) {
-                            Draw_Weapon_Status_Display(hov_ship, -1);
+                            Draw_Weapon_Status_Display(game::current_state, hov_ship, -1);
                             if (hov_ship != MOX::last_ship_status) {
                                 if (MOX::combat_data[hov_ship].unit_status == 0) {
                                     video::Set_Page_Back();
@@ -779,7 +779,7 @@ namespace CMBTDRW1 {
                         } else {
                             if (MOX::last_ship_status != 666 /* 0x29A */) {
                                 video::Set_Page_Back();
-                                Draw_Weapon_Status_Display(-1, -1);
+                                Draw_Weapon_Status_Display(game::current_state, -1, -1);
                                 graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
                                 graphics::Interlaced_Fill(401, 379, 488, 467, 0, 199);
                                 Draw_Internals_Display(401, 379);
@@ -796,7 +796,7 @@ namespace CMBTDRW1 {
                 if (MOX::last_ship_status != 666 /* 0x29A */) {
                     video::Set_Page_Back();
                     if (MOX::ship_status_display == 0) {
-                        Draw_Weapon_Status_Display(-1, -1);
+                        Draw_Weapon_Status_Display(game::current_state, -1, -1);
                     } else {
                         Draw_Special_Status_Display();
                     }
@@ -837,7 +837,7 @@ namespace CMBTDRW1 {
 
         if (MOX::cur_ship > 0 && MOX::cur_ship < MOX::combat_total_ship_count && MOX::dont_draw_ship != MOX::cur_ship) {
             if (MOX::combat_data[MOX::cur_ship].unit_status == 0) {
-                if (COMBAT1::Ship_Controlled_By_Computer(MOX::cur_ship) == 0) {
+                if (COMBAT1::Ship_Controlled_By_Computer(game::current_state, MOX::cur_ship) == 0) {
                     if (factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) == MOX::Legacy_Local_Player_Slot() || MOX::game_type == 1) {
                         int16_t frame = (MOX::ship_frame / 2) % 4;
                         int16_t draw_x;
@@ -876,7 +876,7 @@ namespace CMBTDRW1 {
 
     skip_cursor:
 
-        CMBTMIS::Draw_Missiles();
+        CMBTMIS::Draw_Missiles(game::current_state);
         video::Clip_Off();
         graphics::Reset_Window();
 
@@ -897,7 +897,7 @@ namespace CMBTDRW1 {
                 animate::Draw(500, 363, (s_animation_header*)MOX::msl_warning_on_seg);
                 animate::Draw(529, 407, (s_animation_header*)MOX::warning_missile_seg);
             } else {
-                Draw_Reduced_Combat_Map();
+                Draw_Reduced_Combat_Map(game::current_state);
                 Draw_Reduced_Map_Box();
             }
         } else {
@@ -1098,15 +1098,15 @@ namespace CMBTDRW1 {
     }
 
     void __cdecl Refresh_Combat_Screen_Full() {
-        COMBAT1::Add_Tactical_Combat_Fields();
-        COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
+        COMBAT1::Add_Tactical_Combat_Fields(game::current_state);
+        COMBAT1::Assign_Combat_Grids(game::current_state, MOX::cur_ship);
 
         if (MOX::super_fast_flag == 0) {
             video::Set_Page_Back();
             CMBTDRW1::Full_Draw_Combat_Screen();
 
             if (MOX::ship_status_display == 0) {
-                CMBTDRW1::Draw_Weapon_Status_Display(-1, -1);
+                CMBTDRW1::Draw_Weapon_Status_Display(game::current_state, -1, -1);
             } else {
                 CMBTDRW1::Draw_Special_Status_Display();
             }
@@ -1243,7 +1243,7 @@ namespace CMBTDRW1 {
 
         if (MOX::cur_ship >= 0 && MOX::cur_ship < MOX::combat_total_ship_count) {
             if (MOX::ship_status_display == 0) {
-                CMBTDRW1::Draw_Weapon_Status_Display(-1, -1);
+                CMBTDRW1::Draw_Weapon_Status_Display(game::current_state, -1, -1);
             } else {
                 CMBTDRW1::Draw_Special_Status_Display();
             }
@@ -1345,8 +1345,8 @@ namespace CMBTDRW1 {
             } while (current_y != target_y);
         }
 
-        COMBAT1::Add_Tactical_Combat_Fields();
-        COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
+        COMBAT1::Add_Tactical_Combat_Fields(game::current_state);
+        COMBAT1::Assign_Combat_Grids(game::current_state, MOX::cur_ship);
         fields::Enable_Draw_All_Fields();
         Refresh_Combat_Screen_Full();
     }
@@ -1361,7 +1361,7 @@ namespace CMBTDRW1 {
         CMBTDRW1::Full_Draw_Combat_Screen();
 
         if (MOX::ship_status_display == 0) {
-            CMBTDRW1::Draw_Weapon_Status_Display(-1, -1);
+            CMBTDRW1::Draw_Weapon_Status_Display(owner.world, -1, -1);
         } else {
             CMBTDRW1::Draw_Special_Status_Display();
         }
@@ -1374,8 +1374,8 @@ namespace CMBTDRW1 {
         memset(MOX::combat_grid, 0xff, sizeof(MOX::combat_grid));
 
         Detailed_View_Ship_Impl(owner, std::nullopt);
-        COMBAT1::Add_Tactical_Combat_Fields();
-        COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
+        COMBAT1::Add_Tactical_Combat_Fields(owner.world);
+        COMBAT1::Assign_Combat_Grids(owner.world, MOX::cur_ship);
         CMBTDRW1::Refresh_Combat_Screen_Full();
         fields::Assign_Auto_Function(CMBTDRW1::Draw_Main_Combat_Screen, 1);
     }
@@ -1457,7 +1457,7 @@ namespace CMBTDRW1 {
         fields::Clear_Fields();
         fields::Assign_Auto_Function(Draw_Main_Combat_Screen, 1);
         Refresh_Combat_Screen_Full();
-        COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
+        COMBAT1::Assign_Combat_Grids(game::current_state, MOX::cur_ship);
 
         *out_val = g_var;
 
@@ -1657,7 +1657,7 @@ namespace CMBTDRW1 {
             }
         }
 
-        CMBTMIS::Draw_Missiles();
+        CMBTMIS::Draw_Missiles(game::current_state);
         video::Clip_Off();
         graphics::Reset_Window();
 
@@ -1671,13 +1671,13 @@ namespace CMBTDRW1 {
             animate::Draw(500, 363, MOX::msl_warning_on_seg);
             animate::Draw(529, 407, MOX::warning_missile_seg);
         } else {
-            Draw_Reduced_Combat_Map();
+            Draw_Reduced_Combat_Map(game::current_state);
             Draw_Reduced_Map_Box();
         }
 
         if (MOX::last_ship_status != 666 /* 0x29a */) {
             if (MOX::ship_status_display == 0) {
-                Draw_Weapon_Status_Display(-1, -1);
+                Draw_Weapon_Status_Display(game::current_state, -1, -1);
             } else {
                 Draw_Special_Status_Display();
             }
@@ -2090,7 +2090,7 @@ namespace CMBTDRW1 {
         *y_out = (int16_t)(MOX::combat_data[combat_idx].y - MOX::cur_combat_y) * 20 + offset_y;
     }
 
-    void __cdecl Draw_Retreating_Ship(int16_t ship_idx) {
+    void Draw_Retreating_Ship(game::s_game& game_owner, int16_t ship_idx) {
         int8_t owner = factions::Legacy_Code(MOX::combat_data[ship_idx].owner);
         int16_t facing = (MOX::attacking_faction.code == owner) ? 8 : 0;
         int16_t x_offset = (MOX::attacking_faction.code == owner) ? 28 : 31;
@@ -2100,7 +2100,7 @@ namespace CMBTDRW1 {
         int16_t retreat_offset_x = 0;
         int16_t frame_step = 1;
 
-        COMBINIT::Snap_Center_Combat_Screen(MOX::combat_data[ship_idx].x, MOX::combat_data[ship_idx].y);
+        COMBINIT::Snap_Center_Combat_Screen(game_owner.world, MOX::combat_data[ship_idx].x, MOX::combat_data[ship_idx].y);
 
         int16_t ship_center_x;
         int16_t ship_center_y;
@@ -2110,10 +2110,10 @@ namespace CMBTDRW1 {
         int16_t base_y = MOX::combat_data[ship_idx].y * 20;
 
         if (MOX::combat_data[ship_idx].facing_dir != facing) {
-            CMBTMOV1::Rotate_Ship(ship_idx, facing, MOX::cur_combat_x * -20 + base_x, MOX::cur_combat_y * -20 + base_y);
+            CMBTMOV1::Rotate_Ship(game::current_game, ship_idx, facing, MOX::cur_combat_x * -20 + base_x, MOX::cur_combat_y * -20 + base_y);
         }
 
-        if (!COMBAT1::Validate_Retreating_Ship(ship_idx)) {
+        if (!COMBAT1::Validate_Retreating_Ship(game_owner.world, ship_idx)) {
             return;
         }
 
@@ -2222,7 +2222,7 @@ namespace CMBTDRW1 {
         }
 
         int16_t x_offset, y_offset;
-        Get_Draw_Ship_Offsets(ship_idx, &x_offset, &y_offset);
+        Get_Draw_Ship_Offsets(game::current_state, ship_idx, &x_offset, &y_offset);
 
         if (ship_idx == 0) {
             animate::Draw((MOX::combat_data[0].x - MOX::cur_combat_x) * 20 + x_offset,
@@ -2551,13 +2551,13 @@ namespace CMBTDRW1 {
         }
     }
 
-    void __cdecl Draw_Bombs(int16_t attacker_idx, int16_t target_idx, int16_t weapon_id, int16_t damage) {
+    void Draw_Bombs(game::s_game& owner, int16_t attacker_idx, int16_t target_idx, int16_t weapon_id, int16_t damage) {
         bool is_bio = (TECHDATA::weapons[weapon_id].natural_mods & WEAPON_NATURAL_FLAG_BIOLOGICAL) != 0;
         bool has_transporter = COMBINIT::Does_Combat_Ship_Have_Special(attacker_idx, SPECIAL_TRANSPORTERS) != 0;
         int16_t speed = (MOX::speedx2_flag != 0 || MOX::net_flag != 0) ? 12 : 6;
 
         if (Ship_Completely_On_Screen(attacker_idx) == 0) {
-            COMBINIT::Snap_Center_Combat_Screen(MOX::combat_data[attacker_idx].x, MOX::combat_data[attacker_idx].y);
+            COMBINIT::Snap_Center_Combat_Screen(owner.world, MOX::combat_data[attacker_idx].x, MOX::combat_data[attacker_idx].y);
         }
 
         int16_t target_x, target_y;
@@ -3477,7 +3477,7 @@ namespace CMBTDRW1 {
     void Remap_Draw_Ship_Status(const game::s_game_state& world, int16_t x, int16_t y) {
         const auto ship = world.ships.find(MOX::global_combat_data.ship_id);
         if (ship == world.ships.end()) return;
-        s_animation_header* ship_picture = KEN::Get_Ship_Picture_Seg(ship->second);
+        s_animation_header* ship_picture = KEN::Get_Ship_Picture_Seg(world, ship->second);
 
         bitmap::Draw_Picture_To_Bitmap(MOX::draw_ship_bitmap, ship_picture);
         bitmap::Create_Blank_Bitmap(0x62, 0x62, MOX::combat_bitmap);

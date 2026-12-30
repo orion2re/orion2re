@@ -4,9 +4,6 @@ namespace REPORT {
     extern uint8_t no_outpost_prompt;
     extern uint8_t initial_tech_prompt;
     extern bool sort_serious_turn_summary_first;
-    inline auto& done_player_reports = game::current_state.report_progress.done_player_reports;
-    inline auto& displayed_msgs = game::current_state.report_progress.displayed_msgs;
-    inline auto& displayed_gnn = game::current_state.report_progress.displayed_gnn;
 
     /** Resets per-client report display state for a new turn. */
     void Client_Initialize_Reports(game::s_game_state& state);
@@ -47,7 +44,7 @@ namespace REPORT {
      * @param player_idx Player whose messages are being checked.
      * @param show_summary Nonzero to open the summary screen immediately.
      */
-    int8_t Has_Msg(const game::s_game_state& state, game::id_player player_idx, int8_t show_summary);
+    int8_t Has_Msg(game::s_game_state& state, game::id_player player_idx, int8_t show_summary);
     /** Returns whether a message triggers a serious-only turn summary. */
     bool Is_Serious_Msg(const s_MSG& msg);
     /** Produces display indices, keeping queue order within each severity group. */
@@ -57,7 +54,7 @@ namespace REPORT {
      * @param unused_player_idx Unused caller-supplied player index.
      * @param show_notification Nonzero to execute the notification UI flow.
      */
-    int8_t Antarans(game::s_game_state& state, game::id_player unused_player_idx, int8_t show_notification);
+    int8_t Antarans(game::s_game& owner, game::id_player unused_player_idx, int8_t show_notification);
 
     /**
      * Processes pending colony or outpost placement prompts for a player.
@@ -82,7 +79,7 @@ namespace REPORT {
      * @param player_idx Player whose reports are being checked.
      * @param show_messages True to display queued report UI.
      */
-    int8_t Has_Report(game::s_game_state& state, game::id_player player_idx, bool show_messages);
+    int8_t Has_Report(game::s_game& owner, game::id_player player_idx, bool show_messages);
     bool Acknowledge_Report(game::s_game_state& world, int32_t date, int16_t slot, const s_report& displayed);
     bool Acknowledge_Discovery(game::s_game_state& world, int32_t date, game::id_star star,
         game::id_player player, int8_t displayed_special, bool clear_special);
@@ -118,17 +115,17 @@ namespace REPORT {
      * @param player_idx Player/bit index in the displayed-GNN mask.
      * @param mark_as_displayed True to mark the event as shown.
      */
-    int8_t __cdecl Has_GNN(game::id_player player_idx, bool mark_as_displayed);
+    int8_t Has_GNN(game::s_game& owner, game::id_player player_idx, bool mark_as_displayed);
     /**
      * Opens the initial tech selection flow when the player has no active field.
      * @param player_idx Player whose research state is being checked.
      * @param select_tech Nonzero to open tech selection immediately.
      */
-    int8_t Set_Initial_Tech(const game::s_game_state& state, game::id_player player_idx, int8_t select_tech);
+    int8_t Set_Initial_Tech(game::s_game& owner, game::id_player player_idx, int8_t select_tech);
     /** Checks for an officer-for-hire offer and optionally resolves it. */
     int8_t Has_Officer_For_Hire(game::s_game& owner, game::id_player player_idx, int8_t hire_flag);
     /** Checks for a research breakthrough and optionally opens tech selection. */
-    int8_t Has_Research_Breakthrough(game::s_game_state& state, game::id_player player_idx, int8_t do_select);
+    int8_t Has_Research_Breakthrough(game::s_game& owner, game::id_player player_idx, int8_t do_select);
     /** Checks whether the player must choose an evolutionary upgrade. */
     int8_t Has_Evolutionary_Upgrade(game::s_game& owner, game::id_player player_idx, int8_t do_setup);
     /** Returns whether a star currently holds a player-specific special. */

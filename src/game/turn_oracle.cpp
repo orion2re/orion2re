@@ -34,7 +34,7 @@ namespace turn_oracle {
         bool Load_Initial_(game::s_game& owner, std::string* error) {
             std::vector<uint8_t> bytes;
             if (!Read_File(Turn_Path(history_directory, 0), &bytes, error)) return false;
-            MOX2::Init_Map_Defaults();
+            MOX2::Init_Map_Defaults(owner.world);
             KEN::Ken_Init();
             HAROLD::Harold_Init();
             ERIC::Eric_Init();

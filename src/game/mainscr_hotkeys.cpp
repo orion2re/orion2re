@@ -32,7 +32,7 @@ namespace MAINSCR {
         config::s_cfg_diagnostic diagnostic;
         const bool network_game = MOX::game_type == 2 || MOX::game_type == 3;
         if (reload_all && network_game) {
-            HAROLD::User_Box(
+            HAROLD::User_Box(owner,
                 &MOX::draw_main_screen_to_back,
                 "You may not reload config in a multiplayer game.",
                 0);
@@ -40,13 +40,13 @@ namespace MAINSCR {
                            ? config::Reload_All_Active_Config_Groups(owner, &diagnostic)
                            : config::Reload_Active_Config_Groups(owner,
                                  network_game, &diagnostic))) {
-            HAROLD::User_Box(
+            HAROLD::User_Box(owner,
                 &MOX::draw_main_screen_to_back,
                 diagnostic.message.c_str(),
                 0);
         } else {
             if (reload_all) {
-                HAROLD::User_Box(
+                HAROLD::User_Box(owner,
                     &MOX::draw_main_screen_to_back, "config reloaded", 0);
             }
             MOX::draw_main_screen_to_back = 1;

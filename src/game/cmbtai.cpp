@@ -44,7 +44,7 @@ namespace CMBTAI {
         return total_enemy_ships - ships_in_stasis;
     }
 
-    void __cdecl Toggle_Auto_Combat_Flags() {
+    void Toggle_Auto_Combat_Flags(game::s_game& owner) {
         int16_t off_val = 0;
         int16_t on_val = 1;
         int16_t ship_owner = factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner);
@@ -56,14 +56,14 @@ namespace CMBTAI {
                 MOX::super_fast_flag = 0;
 
                 if (MOX::net_flag != 0) {
-                    NETMOX::Mox_Send_Message(game::current_state.players[MOX::defending_faction.code].network_player_id, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, &off_val, sizeof(off_val));
+                    NETMOX::Mox_Send_Message(owner, owner.world.players[MOX::defending_faction.code].network_player_id, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, &off_val, sizeof(off_val));
                 }
             } else {
                 MOX::auto_combat_flag[1] = 0;
                 MOX::super_fast_flag = 0;
 
                 if (MOX::net_flag != 0) {
-                    NETMOX::Mox_Send_Message(game::current_state.players[ship_owner].network_player_id, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, &on_val, sizeof(on_val));
+                    NETMOX::Mox_Send_Message(owner, owner.world.players[ship_owner].network_player_id, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, &on_val, sizeof(on_val));
                 }
             }
         } else {
@@ -73,20 +73,20 @@ namespace CMBTAI {
                 MOX::super_fast_flag = 0;
 
                 if (MOX::net_flag != 0) {
-                    NETMOX::Mox_Send_Message(game::current_state.players[MOX::attacking_faction.code].network_player_id, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, &on_val, sizeof(on_val));
+                    NETMOX::Mox_Send_Message(owner, owner.world.players[MOX::attacking_faction.code].network_player_id, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, &on_val, sizeof(on_val));
                 }
             } else {
                 MOX::auto_combat_flag[0] = 0;
                 MOX::super_fast_flag = 0;
 
                 if (MOX::net_flag != 0) {
-                    NETMOX::Mox_Send_Message(game::current_state.players[ship_owner].network_player_id, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, &off_val, sizeof(off_val));
+                    NETMOX::Mox_Send_Message(owner, owner.world.players[ship_owner].network_player_id, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, &off_val, sizeof(off_val));
                 }
             }
         }
     }
 
-    int8_t __cdecl Get_Player_Mode(game::owner_slot owner) {
+    int8_t Get_Player_Mode(const game::s_game_state& world, game::owner_slot owner) {
         const auto player_idx = owner.code;
         const auto opponent = owner == MOX::attacking_faction ? MOX::defending_faction : MOX::attacking_faction;
         int16_t player_missile_limit;
@@ -98,7 +98,7 @@ namespace CMBTAI {
         int16_t opponent_eff_beam;
         int16_t opponent_lr_beam;
 
-        if (Retreat_Check(owner) != 0) {
+        if (Retreat_Check(world, owner) != 0) {
             return (int8_t)0xFF;
         }
 
@@ -127,7 +127,7 @@ namespace CMBTAI {
         }
     }
 
-    void __cdecl Do_Auto_Ship_Turn(void) {
+    void Do_Auto_Ship_Turn(game::s_game& owner) {
         s_combat_data* ship = &MOX::combat_data[MOX::cur_ship];
         int8_t did_move = 0;
 
@@ -136,7 +136,7 @@ namespace CMBTAI {
         }
 
         if (!CMBTDRW1::Ship_Completely_On_Screen(MOX::cur_ship)) {
-            COMBINIT::Snap_Center_Combat_Screen(ship->x, ship->y);
+            COMBINIT::Snap_Center_Combat_Screen(owner.world, ship->x, ship->y);
         }
 
         if (((Is_Ship_Out_Of_Ammo(MOX::cur_ship) && ships_without_ammo_stay == 0) ||
@@ -149,20 +149,20 @@ namespace CMBTAI {
         }
 
         Ai_Stasis_Check(ship->owner);
-        COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
+        COMBAT1::Assign_Combat_Grids(owner.world, MOX::cur_ship);
 
         int16_t action_result = 0;
         do {
-            int16_t target_idx = Choose_Target(MOX::cur_ship);
+            int16_t target_idx = Choose_Target(owner.world, MOX::cur_ship);
             if (fields::Get_Input() == MOX::auto_button) {
-                Toggle_Auto_Combat_Flags();
+                Toggle_Auto_Combat_Flags(owner);
             }
 
             if (target_idx == -1) {
                 did_move = 0;
                 action_result = 0;
             } else {
-                action_result = Auto_Move_Ship(MOX::cur_ship, target_idx);
+                action_result = Auto_Move_Ship(owner, MOX::cur_ship, target_idx);
                 if (action_result == 0) {
                     MOX::missile_warning = 2;
                     did_move = 1 - did_move;
@@ -172,7 +172,7 @@ namespace CMBTAI {
             }
 
             if (fields::Get_Input() == MOX::auto_button) {
-                Toggle_Auto_Combat_Flags();
+                Toggle_Auto_Combat_Flags(owner);
             }
 
             if (ship->unit_status == 0 && ship->is_captured == 0) {
@@ -197,7 +197,7 @@ namespace CMBTAI {
 
                     if (!skip_fire) {
                         if (weapon_id == WEAPON_PULSAR || weapon_id == WEAPON_SPATIAL_COMPRESSOR) {
-                            if (!Safe_To_Fire_Sphere_Weapon(MOX::cur_ship)) {
+                            if (!Safe_To_Fire_Sphere_Weapon(owner.world, MOX::cur_ship)) {
                                 skip_fire = true;
                             }
                         }
@@ -211,16 +211,16 @@ namespace CMBTAI {
 
                     if (!skip_fire) {
                         ship->weapons[weapon_idx].active = 1;
-                        int16_t target_idx_inner = Get_Current_Target(MOX::cur_ship, last_target);
+                        int16_t target_idx_inner = Get_Current_Target(owner.world, MOX::cur_ship, last_target);
 
                         if (ship->target_type_flag == TARGET_TYPE_SHIP) {
                             if (target_idx_inner != -1) {
                                 last_target = target_idx_inner;
                             }
-                            int16_t boarding_type = Boarding_Action_Type(MOX::cur_ship, target_idx_inner);
+                            int16_t boarding_type = Boarding_Action_Type(owner.world, MOX::cur_ship, target_idx_inner);
                             if (boarding_type != 0) {
-                                Resolve_Ai_Boarding(MOX::cur_ship, target_idx_inner, boarding_type);
-                                target_idx_inner = Get_Current_Target(MOX::cur_ship, target_idx_inner);
+                                Resolve_Ai_Boarding(owner, MOX::cur_ship, target_idx_inner, boarding_type);
+                                target_idx_inner = Get_Current_Target(owner.world, MOX::cur_ship, target_idx_inner);
                             }
                         }
 
@@ -231,9 +231,9 @@ namespace CMBTAI {
                                     if (!(specials & 4) || Is_Ship_Targeted_By_Missile(MOX::cur_ship) == 0) {
                                         int16_t range;
                                         if (ship->target_type_flag == TARGET_TYPE_SHIP) {
-                                            range = Range_To_Ship(MOX::cur_ship, target_idx_inner);
+                                            range = Range_To_Ship(owner.world, game::current_combat, MOX::cur_ship, target_idx_inner);
                                         } else {
-                                            range = Range_To_Missile(MOX::cur_ship, target_idx_inner);
+                                            range = Range_To_Missile(owner.world, game::current_combat, MOX::cur_ship, target_idx_inner);
                                         }
                                         int32_t mod1 = 0;
                                         int32_t mod2 = 0;
@@ -247,13 +247,13 @@ namespace CMBTAI {
                                 if (ship->target_type_flag == TARGET_TYPE_MISSILE) {
                                     t_x = MOX::missile[target_idx_inner].x;
                                     t_y = MOX::missile[target_idx_inner].y;
-                                    action_result = CMBTFIRE::Fire_Ship(MOX::cur_ship, ship->x * 20, ship->y * 20, target_idx_inner, t_x, t_y, 1);
+                                    action_result = CMBTFIRE::Fire_Ship(owner, MOX::cur_ship, ship->x * 20, ship->y * 20, target_idx_inner, t_x, t_y, 1);
                                 } else {
                                     t_x = MOX::combat_data[target_idx_inner].x * 20;
                                     t_y = MOX::combat_data[target_idx_inner].y * 20;
-                                    action_result = CMBTFIRE::Fire_Ship(MOX::cur_ship, ship->x * 20, ship->y * 20, target_idx_inner, t_x, t_y, 0);
+                                    action_result = CMBTFIRE::Fire_Ship(owner, MOX::cur_ship, ship->x * 20, ship->y * 20, target_idx_inner, t_x, t_y, 0);
                                     if (factions::Legacy_Code(ship->owner) == 11 /* Crystal */) {
-                                        Crystal_Control(target_idx_inner);
+                                        Crystal_Control(owner, target_idx_inner);
                                     }
                                 }
                             }
@@ -288,29 +288,29 @@ namespace CMBTAI {
 
         if (COMBAT1::Combat_Ship_Is_Functional(MOX::cur_ship)) {
             for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-                int16_t boarding_type = Boarding_Action_Type(MOX::cur_ship, i);
+                int16_t boarding_type = Boarding_Action_Type(owner.world, MOX::cur_ship, i);
                 if (boarding_type != 0) {
-                    Resolve_Ai_Boarding(MOX::cur_ship, i, boarding_type);
+                    Resolve_Ai_Boarding(owner, MOX::cur_ship, i, boarding_type);
                 }
             }
         }
 
         if (fields::Get_Input() == MOX::auto_button) {
-            Toggle_Auto_Combat_Flags();
+            Toggle_Auto_Combat_Flags(owner);
         }
 
-        if (Ai_Self_Destruct_Check(MOX::cur_ship)) {
+        if (Ai_Self_Destruct_Check(owner.world, MOX::cur_ship)) {
             ship->drive_current_hits = 0;
             int8_t old_ftl = ship->ftl_type;
             ship->ftl_type = 1;
             int16_t dead_flag = CMBTFIRE::Is_Combat_Ship_Dead(MOX::cur_ship);
-            CMBTFIRE::Destroy_Ship(MOX::cur_ship, ship->x * 20, ship->y * 20, dead_flag);
+            CMBTFIRE::Destroy_Ship(owner, MOX::cur_ship, ship->x * 20, ship->y * 20, dead_flag);
             ship->ftl_type = old_ftl;
             MOX::ship_turn_order[MOX::cur_ptr] = -1;
         }
     }
 
-    int16_t __cdecl Retreat_Check(game::owner_slot owner) {
+    int16_t Retreat_Check(const game::s_game_state& world, game::owner_slot owner) {
         const auto player = factions::Player(owner);
         static const uint32_t kThreatSentinel = 3000000000u;
         static const int32_t kThreatPercentScale = 100;
@@ -322,7 +322,7 @@ namespace CMBTAI {
         int32_t ship_remaining_hits[MAX_COMBAT_SHIPS] = {};
 
         if (player != game::NO_PLAYER &&
-            (game::current_state.players[player.id].objectives != PLAYER_OBJECTIVE_HUMAN ||
+            (world.players[player.id].objectives != PLAYER_OBJECTIVE_HUMAN ||
                 human_fleet_auto_retreat != 0) &&
             MOX::ai_retreat_flag == 1) {
             if (COMBAT1::Enemy_Dissipator_Exists(owner) == 0) {
@@ -366,7 +366,7 @@ namespace CMBTAI {
                                 if (factions::Legacy_Code(MOX::combat_data[i].owner) != factions::Legacy_Code(MOX::combat_data[j].owner)) {
                                     int16_t total_expected_dmg = 0;
                                     for (int16_t slot = 0; slot < 8; ++slot) {
-                                        total_expected_dmg += CMBTAI::Expected_Weapon_Damage(i, slot, j, 0, 0);
+                                        total_expected_dmg += CMBTAI::Expected_Weapon_Damage(world, i, slot, j, 0, 0);
                                     }
 
                                     if (total_expected_dmg > ship_remaining_hits[j]) {
@@ -487,7 +487,7 @@ namespace CMBTAI {
  * @param ship_idx The index of the ship selecting a target.
  * @return The index of the best target ship, or -1 if no suitable target is found.
  */
-    int16_t __cdecl Select_Ship_To_Target(int16_t ship_idx) {
+    int16_t Select_Ship_To_Target(const game::s_game_state& world, int16_t ship_idx) {
         int16_t best_target_idx = -1;
         int32_t best_value = -5000;
 
@@ -498,7 +498,7 @@ namespace CMBTAI {
                     factions::Legacy_Code(MOX::combat_data[ship_idx].owner) != factions::Legacy_Code(MOX::combat_data[i].owner) &&
                     MOX::combat_data[i].special_status_flag != 4 &&
                     !CMBTMOV1::Ship_Is_In_Stasis(i)) {
-                    int32_t value = Target_Ship_Value(ship_idx, i, 0);
+                    int32_t value = Target_Ship_Value(world, ship_idx, i, 0);
                     if (value > best_value) {
                         best_value = value;
                         best_target_idx = i;
@@ -515,10 +515,10 @@ namespace CMBTAI {
  * @param ship_idx The index of the ship in the combat data array.
  * @return The index of the selected target ship, or 0 in specific edge cases where no ship is found.
  */
-    int16_t __cdecl Choose_Target(int16_t ship_idx) {
+    int16_t Choose_Target(const game::s_game_state& world, int16_t ship_idx) {
         MOX::combat_data[ship_idx].target_type_flag = TARGET_TYPE_SHIP;
 
-        int16_t target_idx = CMBTAI::Select_Ship_To_Target(ship_idx);
+        int16_t target_idx = CMBTAI::Select_Ship_To_Target(world, ship_idx);
 
         if (target_idx == -1) {
             // Special case: if no target is found, and the first ship in the combat list
@@ -533,7 +533,7 @@ namespace CMBTAI {
         return target_idx;
     }
 
-    int32_t __cdecl Target_Ship_Value(int16_t attacker_idx, int16_t target_idx, int16_t distance_flag) {
+    int32_t Target_Ship_Value(const game::s_game_state& world, int16_t attacker_idx, int16_t target_idx, int16_t distance_flag) {
         int16_t damage_dealt = 0;
         int16_t damage_received = 0;
 
@@ -547,21 +547,21 @@ namespace CMBTAI {
         if (distance_flag <= 0) {
             range = 0;
         } else {
-            range = CMBTAI::Range_To_Ship(attacker_idx, target_idx);
+            range = CMBTAI::Range_To_Ship(world, game::current_combat, attacker_idx, target_idx);
             if (range < 1) {
                 range = 1;
             }
         }
 
         for (int16_t w = 0; w < 8; ++w) {
-            int16_t expected_dmg = CMBTAI::Expected_Weapon_Damage(attacker_idx, w, target_idx, 0, range);
+            int16_t expected_dmg = CMBTAI::Expected_Weapon_Damage(world, attacker_idx, w, target_idx, 0, range);
             if (target_idx != 0 && TECHDATA::weapons[MOX::combat_data[attacker_idx].weapons[w].weapon_id].type == WEAPON_TYPE_FIGHTER) {
                 expected_dmg *= 2;
             }
             damage_dealt += expected_dmg;
 
             if (MOX::combat_data[target_idx].is_captured == 0) {
-                damage_received += CMBTAI::Expected_Weapon_Damage(target_idx, w, attacker_idx, 0, 0);
+                damage_received += CMBTAI::Expected_Weapon_Damage(world, target_idx, w, attacker_idx, 0, 0);
             }
         }
 
@@ -575,7 +575,7 @@ namespace CMBTAI {
         if (distance_flag != 0) {
             if (target_idx != 0) {
                 if (MOX::combat_data[target_idx].shield_current_hits > 0) {
-                    int16_t bearing = CMBTDRW1::Relative_Bearing(target_idx, attacker_idx);
+                    int16_t bearing = CMBTDRW1::Relative_Bearing(world, game::current_combat, target_idx, attacker_idx);
                     int16_t shield_idx = CMBTFIRE::Facing_Shield(bearing);
                     int16_t shield_hp = MOX::combat_data[target_idx].shield_arc_current[shield_idx];
 
@@ -605,7 +605,7 @@ namespace CMBTAI {
             value /= 2;
         }
 
-        if (CMBTAI::Missile_Overkill_Check(target_idx) == 1) {
+        if (CMBTAI::Missile_Overkill_Check(world, target_idx) == 1) {
             value -= 1000;
         }
 
@@ -620,7 +620,7 @@ namespace CMBTAI {
         return value;
     }
 
-    int8_t __cdecl Combat_Ship_Class(int16_t ship_idx, int16_t target_idx) {
+    int8_t Combat_Ship_Class(const game::s_game_state& world, int16_t ship_idx, int16_t target_idx) {
         int16_t dmg_short_range = 0;
         int16_t dmg_med_range = 0;
         int16_t dmg_long_range = 0;
@@ -634,9 +634,9 @@ namespace CMBTAI {
             int8_t weapon_type_class = TECHDATA::weapons[weapon_id].type;
             switch (weapon_type_class) {
                 case 0: {
-                    int16_t d1 = Expected_Weapon_Damage(ship_idx, slot, target_idx, 0, 1);
-                    int16_t d5 = Expected_Weapon_Damage(ship_idx, slot, target_idx, 0, 5);
-                    int16_t d12 = Expected_Weapon_Damage(ship_idx, slot, target_idx, 0, 12);
+                    int16_t d1 = Expected_Weapon_Damage(world, ship_idx, slot, target_idx, 0, 1);
+                    int16_t d5 = Expected_Weapon_Damage(world, ship_idx, slot, target_idx, 0, 5);
+                    int16_t d12 = Expected_Weapon_Damage(world, ship_idx, slot, target_idx, 0, 12);
 
                     if (d5 / 2 < d12) {
                         dmg_long_range += d12;
@@ -649,37 +649,37 @@ namespace CMBTAI {
                 }
                 case 1:
                     if (MOX::combat_turn == 1) {
-                        dmg_med_range += Expected_Weapon_Damage(ship_idx, slot, target_idx, 0, 5);
+                        dmg_med_range += Expected_Weapon_Damage(world, ship_idx, slot, target_idx, 0, 5);
                     } else {
-                        dmg_long_range += Expected_Weapon_Damage(ship_idx, slot, target_idx, 0, 12);
+                        dmg_long_range += Expected_Weapon_Damage(world, ship_idx, slot, target_idx, 0, 12);
                     }
                     break;
                 case 2:
                     if (weapon_id == WEAPON_PLASMA_TORPEDO || weapon_id == WEAPON_DRAGON_BREATH) {
-                        dmg_short_range += Expected_Weapon_Damage(ship_idx, slot, target_idx, 0, 1);
+                        dmg_short_range += Expected_Weapon_Damage(world, ship_idx, slot, target_idx, 0, 1);
                     } else if (weapon_id == WEAPON_PROTON_TORPEDO) {
-                        dmg_med_range += Expected_Weapon_Damage(ship_idx, slot, target_idx, 0, 5);
+                        dmg_med_range += Expected_Weapon_Damage(world, ship_idx, slot, target_idx, 0, 5);
                     } else {
-                        dmg_long_range += Expected_Weapon_Damage(ship_idx, slot, target_idx, 0, 12);
+                        dmg_long_range += Expected_Weapon_Damage(world, ship_idx, slot, target_idx, 0, 12);
                     }
                     break;
                 case 3:
                     if (target_idx == 0) {
-                        dmg_short_range += Expected_Weapon_Damage(ship_idx, slot, target_idx, 0, 0);
+                        dmg_short_range += Expected_Weapon_Damage(world, ship_idx, slot, target_idx, 0, 0);
                     }
                     break;
                 case 4:
-                    dmg_short_range += Expected_Weapon_Damage(ship_idx, slot, target_idx, 0, 1);
+                    dmg_short_range += Expected_Weapon_Damage(world, ship_idx, slot, target_idx, 0, 1);
                     break;
                 case 5:
                     if (weapon_id == WEAPON_PULSAR || weapon_id == WEAPON_PLASMA_FLUX || weapon_id == WEAPON_STASIS_FIELD ||
                         weapon_id == WEAPON_SPATIAL_COMPRESSOR || weapon_id == WEAPON_TRACTOR_BEAM) {
-                        dmg_short_range += Expected_Weapon_Damage(ship_idx, slot, target_idx, 0, 1);
+                        dmg_short_range += Expected_Weapon_Damage(world, ship_idx, slot, target_idx, 0, 1);
                     } else if (weapon_id == WEAPON_GYRO_DESTABILIZER || weapon_id == WEAPON_CAUSTIC_SLIME ||
                         weapon_id == WEAPON_BLACK_HOLE_GENERATOR || weapon_id == WEAPON_PLASMA_WEB) {
-                        dmg_med_range += Expected_Weapon_Damage(ship_idx, slot, target_idx, 0, 1);
+                        dmg_med_range += Expected_Weapon_Damage(world, ship_idx, slot, target_idx, 0, 1);
                     } else if (weapon_id == WEAPON_STELLAR_CONVERTER) {
-                        dmg_long_range += Expected_Weapon_Damage(ship_idx, slot, target_idx, 0, 12);
+                        dmg_long_range += Expected_Weapon_Damage(world, ship_idx, slot, target_idx, 0, 12);
                     }
                     break;
                 default:
@@ -719,12 +719,12 @@ namespace CMBTAI {
         return has_incoming;
     }
 
-    int16_t __cdecl Auto_Move_Ship(int16_t ship_idx, int16_t target_idx) {
+    int16_t Auto_Move_Ship(game::s_game& owner, int16_t ship_idx, int16_t target_idx) {
         int16_t moved = 0;
         int16_t num_possible_moves = 0;
         int16_t cur_ship_idx = MOX::cur_ship;
         s_combat_data* cur_ship = &MOX::combat_data[cur_ship_idx];
-        int8_t movement_tactic = Combat_Ship_Class(cur_ship_idx, target_idx);
+        int8_t movement_tactic = Combat_Ship_Class(owner.world, cur_ship_idx, target_idx);
 
         if (MOX::player_mode[factions::Legacy_Code(cur_ship->owner)] == -1) {
             movement_tactic = 2;
@@ -794,11 +794,11 @@ namespace CMBTAI {
             }
 
             if (num_possible_moves > 0) {
-                int rnd_idx = game_random::Random((int)num_possible_moves) - 1;
+                int rnd_idx = game_random::Random(owner.world, (int)num_possible_moves) - 1;
                 int16_t mx = move_x_coords[rnd_idx];
                 int16_t my = move_y_coords[rnd_idx];
                 int16_t move_cost = CMBTMOV1::Move_Cost(cur_ship_idx, mx, my);
-                int16_t movement_used = CMBTMOV1::Move_Ship(cur_ship_idx, mx, my, move_cost);
+                int16_t movement_used = CMBTMOV1::Move_Ship(owner, cur_ship_idx, mx, my, move_cost);
 
                 if (movement_used > 0) {
                     moved = 1;
@@ -821,7 +821,7 @@ namespace CMBTAI {
             final_target_x = MOX::missile[target_idx].x / 20;
         }
 
-        CMBTMOV1::Turn_To_Face(cur_ship_idx, final_target_x, final_target_y);
+        CMBTMOV1::Turn_To_Face(owner, cur_ship_idx, final_target_x, final_target_y);
         MOX::auto_msl_warning_off = 0;
 
         return moved;
@@ -930,14 +930,14 @@ namespace CMBTAI {
         return best_score;
     }
 
-    void __cdecl Crystal_Control(int16_t ship_idx) {
+    void Crystal_Control(game::s_game& owner, int16_t ship_idx) {
         char msg_buffer[80];
 
         if (ship_idx != 0) {
             s_combat_data* ship = &MOX::combat_data[ship_idx];
 
             if (ship->unit_status == 0 && ship->marine_count == 0) {
-                CMBTFIR2::Capture_Ship(ship_idx, (int16_t)ship->x * 20, (int16_t)ship->y * 20);
+                CMBTFIR2::Capture_Ship(owner, ship_idx, (int16_t)ship->x * 20, (int16_t)ship->y * 20);
 
                 ship->is_captured = 0;
 
@@ -958,7 +958,7 @@ namespace CMBTAI {
  * @param reference_target_idx Used as a target ship index filter/limit in human modes.
  * @return int16_t The index of the selected target.
  */
-    int16_t __cdecl Get_Current_Target(int16_t ship_idx, int16_t reference_target_idx) {
+    int16_t Get_Current_Target(const game::s_game_state& world, int16_t ship_idx, int16_t reference_target_idx) {
         int32_t missile_score;
         int32_t ship_score;
         int16_t missile_target;
@@ -969,8 +969,8 @@ namespace CMBTAI {
 
         if (MOX::player_mode[owner_idx] != 1 && MOX::player_mode[owner_idx] != 3) {
             // AI Logic: Prioritize targets based on weighted scores
-            missile_target = Get_Current_Missile_Target(ship_idx, &missile_score);
-            ship_target = Get_Current_Ship_Target(ship_idx, -1, &ship_score);
+            missile_target = Get_Current_Missile_Target(world, ship_idx, &missile_score);
+            ship_target = Get_Current_Ship_Target(world, ship_idx, -1, &ship_score);
 
             if (ship_score / 2 > missile_score) {
                 MOX::combat_data[ship_idx].target_type_flag = TARGET_TYPE_SHIP;
@@ -981,8 +981,8 @@ namespace CMBTAI {
             }
         } else {
             // Human/Manual Logic
-            ship_target = Get_Current_Ship_Target(ship_idx, reference_target_idx, &ship_score);
-            missile_target = Get_Current_Missile_Target(ship_idx, &missile_score);
+            ship_target = Get_Current_Ship_Target(world, ship_idx, reference_target_idx, &ship_score);
+            missile_target = Get_Current_Missile_Target(world, ship_idx, &missile_score);
 
             if (missile_score / 2 > ship_score) {
                 MOX::combat_data[ship_idx].target_type_flag = TARGET_TYPE_MISSILE;
@@ -998,7 +998,7 @@ namespace CMBTAI {
  * Finds the best target for the current ship based on distance, ship values, and weapon availability.
  * Returns the target ship index and updates out_value with the target's relative priority score.
  */
-    int16_t __cdecl Get_Current_Ship_Target(int16_t current_ship_idx, int16_t reference_target_idx, int32_t* out_value) {
+    int16_t Get_Current_Ship_Target(const game::s_game_state& world, int16_t current_ship_idx, int16_t reference_target_idx, int32_t* out_value) {
         int16_t best_target_idx = -1;
         int32_t best_value = -5000;
 
@@ -1015,7 +1015,7 @@ namespace CMBTAI {
                     s_combat_weapon_slot* weapon = &MOX::combat_data[current_ship_idx].weapons[weapon_idx];
 
                     if (weapon->weapon_id != 0) {
-                        int16_t bearing = CMBTDRW1::Relative_Bearing(current_ship_idx, target_idx);
+                        int16_t bearing = CMBTDRW1::Relative_Bearing(world, game::current_combat, current_ship_idx, target_idx);
                         int8_t arc_mask = CMBTDRW1::Get_Weapon_Arc(bearing);
 
                         int8_t weapon_type_class = TECHDATA::weapons[weapon->weapon_id].type;
@@ -1033,7 +1033,7 @@ namespace CMBTAI {
                                         }
                                     }
 
-                                    if (CMBTFIRE::Weapon_In_Range(weapon_idx, current_ship_idx, target_idx, 0, 0) != 0) {
+                                    if (CMBTFIRE::Weapon_In_Range(world, weapon_idx, current_ship_idx, target_idx, 0, 0) != 0) {
                                         weapon_found = true;
                                         break;
                                     }
@@ -1044,7 +1044,7 @@ namespace CMBTAI {
                 }
 
                 if (weapon_found) {
-                    int32_t value = CMBTAI::Target_Ship_Value(current_ship_idx, target_idx, 1);
+                    int32_t value = CMBTAI::Target_Ship_Value(world, current_ship_idx, target_idx, 1);
 
                     if (target_idx == reference_target_idx && value > 0) {
                         if (value <= 6000) {
@@ -1079,7 +1079,7 @@ namespace CMBTAI {
         return best_target_idx;
     }
 
-    int16_t __cdecl Missile_Overkill_Check(int16_t target_idx) {
+    int16_t Missile_Overkill_Check(const game::s_game_state& world, int16_t target_idx) {
         int64_t total_damage = 0;
         int16_t overkill = 0;
 
@@ -1090,7 +1090,7 @@ namespace CMBTAI {
                 missile->source_unit_idx != target_idx &&
                 missile->type > 0) {
                 const auto source_owner = MOX::combat_data[missile->source_unit_idx].owner;
-                total_damage += CMBTAI::Expected_Missile_Damage(
+                total_damage += CMBTAI::Expected_Missile_Damage(world,
                     target_idx,
                     missile->type,
                     missile->quantity,
@@ -1293,7 +1293,7 @@ namespace CMBTAI {
         int16_t range;
 
         if (missile_idx > -1) {
-            range = Range_To_Missile(ship_idx, missile_idx);
+            range = Range_To_Missile(game::current_state, game::current_combat, ship_idx, missile_idx);
         } else {
             range = 2;
         }
@@ -1308,13 +1308,13 @@ namespace CMBTAI {
         int16_t current_health = *remaining_pd_count;
 
         if (TECHDATA::weapons[msl_type].type != WEAPON_TYPE_TORPEDO) {
-            int64_t hit_chance = (CMBTMIS::Missile_Dcv(msl_type, factions::From_Legacy(target_player)) -
+            int64_t hit_chance = (CMBTMIS::Missile_Dcv(game::current_state, game::current_combat, msl_type, factions::From_Legacy(target_player)) -
                                      MOX::combat_data[ship_idx].tac_val_attack -
                                      MOX::ranged_to_hit_penalty[range]) +
                 40;
 
             if (hit_chance < 95) {
-                hit_chance = (CMBTMIS::Missile_Dcv(msl_type, factions::From_Legacy(target_player)) -
+                hit_chance = (CMBTMIS::Missile_Dcv(game::current_state, game::current_combat, msl_type, factions::From_Legacy(target_player)) -
                                  MOX::combat_data[ship_idx].tac_val_attack -
                                  MOX::ranged_to_hit_penalty[range]) +
                     40;
@@ -1330,7 +1330,7 @@ namespace CMBTAI {
             }
 
             int64_t avg_dmg_per_missile = ((100 - hit_chance) * base_dmg) / 100;
-            int64_t total_hits = CMBTMIS::Get_Missile_Hits(msl_type, 0, 0) * 10;
+            int64_t total_hits = CMBTMIS::Get_Missile_Hits(game::current_state, msl_type, factions::From_Legacy(0), 0) * 10;
             int64_t divisor;
 
             if (total_hits < avg_dmg_per_missile) {
@@ -1354,7 +1354,7 @@ namespace CMBTAI {
         return kills;
     }
 
-    int8_t __cdecl Ai_Self_Destruct_Check(int16_t ship_idx) {
+    int8_t Ai_Self_Destruct_Check(const game::s_game_state& world, int16_t ship_idx) {
         int8_t ret_val = 0;
         int16_t dist_friendly = 0; // BUG: Original code failed to initialize this variable due to a compiler offset bug
         int16_t dist_enemy = 0;
@@ -1393,7 +1393,7 @@ namespace CMBTAI {
             s_invasion_side_info attacker_info;
             s_invasion_side_info defender_info;
 
-            invasion::Get_Boarding_Info(
+            invasion::Get_Boarding_Info(world,
                 factions::From_Legacy(player_id), 5, attacker_bonus, ship->owner, 5, defender_bonus, &attacker_info, &defender_info);
 
             strength_attacker = attacker_info.unit_strengths[1];
@@ -1404,7 +1404,7 @@ namespace CMBTAI {
             for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
                 if (MOX::combat_data[i].unit_status == 0 && i != ship_idx) {
                     if (CMBTMOV1::Ship_Is_In_Stasis(i) == 0) {
-                        int16_t range = Range_To_Ship_Squares(ship_idx, i);
+                        int16_t range = Range_To_Ship_Squares(world, game::current_combat, ship_idx, i);
                         strength_attacker += CMBTFIR2::Crew_Boarding_Combat_Bonus(i);
 
                         if (factions::Legacy_Code(MOX::combat_data[i].owner) == factions::Legacy_Code(ship->owner)) {
@@ -1446,7 +1446,7 @@ namespace CMBTAI {
             int16_t type = MOX::missile[i].type;
             if (type > 0) {
                 if (TECHDATA::weapons[type].type != WEAPON_TYPE_TORPEDO) {
-                    int16_t range = Range_To_Missile(ship_idx, i);
+                    int16_t range = Range_To_Missile(world, game::current_combat, ship_idx, i);
                     if (range < 3) {
                         int16_t owner = CMBTMIS::Missile_Owner(i).code;
                         if (owner == factions::Legacy_Code(ship->owner)) {

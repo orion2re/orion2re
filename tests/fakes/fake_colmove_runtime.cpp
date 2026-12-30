@@ -1,8 +1,6 @@
 #include "pch.h"
-#include "../fixtures/colony_roster.h"
 
 namespace {
-    test_colonies::Slots<MAX_COLONIES> colonies;
     char help_message[] = "help";
     char planet_name[] = "Planet";
 }
@@ -16,7 +14,6 @@ namespace TEST_COLMOVE {
     std::vector<int16_t> transfer_delays;
 
     void Reset_() {
-        colonies.Reset();
         memset(&MOX::settings, 0, sizeof(MOX::settings));
         help_call_count = 0;
         settle_call_count = 0;
@@ -38,26 +35,6 @@ namespace COLONY {
 
     int16_t __cdecl Pop_To_Pop_State(const s_colony_pop&) {
         return 0;
-    }
-
-    int16_t __cdecl Sum_Colonists(
-            game::id_colony colony_idx,
-            int16_t job,
-            int16_t,
-            int16_t,
-            int16_t,
-            int16_t) {
-        int16_t count = 0;
-        const s_colony& colony = test_colonies::Record(colony_idx.id);
-
-        for (int16_t i = 0; i < colony.n_pops; ++i) {
-            const auto pop = colony.pop[i];
-            if (pop.assigned && pop.profession == job) {
-                ++count;
-            }
-        }
-
-        return count;
     }
 
     s_animation_header* C_Anims(const game::s_game_state&, int16_t) {
@@ -108,9 +85,9 @@ namespace GENDRAW {
         ++TEST_COLMOVE::help_call_count;
     }
 
-    int16_t __cdecl Do_Confirmation_Box(const char*) {
+    int16_t Do_Confirmation_Box(game::s_game& owner, const char*) {
         ++TEST_COLMOVE::confirmation_count;
-        if (TEST_COLMOVE::advance_date_on_confirmation) ++game::current_state.stardate;
+        if (TEST_COLMOVE::advance_date_on_confirmation) ++owner.world.stardate;
         return TEST_COLMOVE::accept_transfer;
     }
 }
@@ -128,6 +105,9 @@ namespace HAROLD {
 
 namespace COLCALC {
     void Recalculate_Colony_And_Player(game::s_game_state&, game::id_colony) {
+    }
+
+    void Recalculate_Colony_And_Player(game::s_game&, game::id_colony) {
     }
 }
 
@@ -168,6 +148,6 @@ namespace SETTLER {
 }
 
 namespace TEXTBOX {
-    void __cdecl Text_Box(const char*, const char*) {
+    void Text_Box(game::s_game&, const char*, const char*) {
     }
 }

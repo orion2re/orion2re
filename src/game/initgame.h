@@ -57,7 +57,7 @@ namespace INITGAME {
 
     // Initialize the native opening economy and fleets in a generated world with founded homeworlds.
     // Existing nebulas require their shared masks to be loaded.
-    void Bootstrap_Generated_World(game::s_game_state& state);
+    void Bootstrap_Generated_World(game::s_game& owner);
 
     /**
      * Initializes a colony record and links it to the given planet and owner.

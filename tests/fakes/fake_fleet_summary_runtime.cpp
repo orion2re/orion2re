@@ -171,7 +171,7 @@ namespace HAROLD {
         return "Scrap?";
     }
 
-    int16_t __cdecl User_Box(uint8_t*, const char*, int16_t kind) {
+    int16_t User_Box(game::s_game&, uint8_t*, const char*, int16_t kind) {
         if (kind == 1 && TEST_FLEET_SUMMARY::on_confirmation) TEST_FLEET_SUMMARY::on_confirmation();
         return 1;
     }
@@ -185,7 +185,7 @@ namespace OFFICER {
 }
 
 namespace SHIPMOVE {
-    bool Confirm_Officer_Change(game::id_leader, s_ship_data*, int8_t) { return true; }
+    bool Confirm_Officer_Change(game::s_game&, game::id_leader, s_ship_data*, int8_t) { return true; }
     void Recalculate_All_Moving_Fleets(game::s_game_state&) {}
 }
 

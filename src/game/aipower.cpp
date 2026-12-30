@@ -180,13 +180,13 @@ namespace AIPOWER {
         return (int16_t)scaled_strength;
     }
 
-    int16_t __cdecl Max_Ship_Hits(game::s_game_state* world, int16_t strategic_combat, game::id_ship ship_id) {
+    int16_t __cdecl Max_Ship_Hits(const game::s_game_state* world, int16_t strategic_combat, game::id_ship ship_id) {
         const auto ship_entry = world->ships.find(ship_id);
         const auto* ship = ship_entry == world->ships.end() ? nullptr : &ship_entry->second;
         return ship ? Max_Ship_Hits_For_Record(*world, strategic_combat, *ship) : 0;
     }
 
-    int16_t Max_Ship_Hits_For_Record(game::s_game_state& world, int16_t strategic_combat, const s_ship_data& ship) {
+    int16_t Max_Ship_Hits_For_Record(const game::s_game_state& world, int16_t strategic_combat, const s_ship_data& ship) {
         if (strategic_combat == 0) {
             return INITSHIP::Get_Ship_Structure(ship, false) + INITSHIP::Get_Ship_Armor_Hits(ship);
         }
@@ -207,7 +207,7 @@ namespace AIPOWER {
         return (uint16_t)AIPOWER::Ship_Strength_Vs_Shield(world, strategic_combat, attacker_idx, target, 0);
     }
 
-    int16_t __cdecl Current_Ship_Hits(game::s_game_state* world, int16_t strategic_combat, game::id_ship ship_id) {
+    int16_t __cdecl Current_Ship_Hits(const game::s_game_state* world, int16_t strategic_combat, game::id_ship ship_id) {
         const auto ship_entry = world->ships.find(ship_id);
         const auto* ship = ship_entry == world->ships.end() ? nullptr : &ship_entry->second;
         if (!ship) return 0;

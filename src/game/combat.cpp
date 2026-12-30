@@ -1,7 +1,6 @@
 #include "pch.h"
 #include "combat_fleets.h"
 
-using game::current_state;
 #include "legacy_ids.h"
 
 #include "lua/lua_game.h"
@@ -86,13 +85,14 @@ namespace COMBAT {
     static void QLoad_Antaran_Defense_Fleet(game::s_game_state& world, game::s_combat_context& battle);
     static void Resolve_Strat_Colony_Damage(game::s_game_state& world, game::s_combat_context& battle);
 
-    static int16_t Run_Strategic_Combat(game::s_game_state& world, game::s_combat_context& battle,
+    static int16_t Run_Strategic_Combat(game::s_game& owner, game::s_combat_context& battle,
         std::span<const game::id_ship> plr1_ships, std::span<const game::id_ship> plr2_ships,
         game::s_star_destination destination, game::id_colony colony_idx, const s_strategic_matchup& matchup,
         const s_strategic_report* report) {
+        auto& world = owner.world;
         const auto star_idx = matchup.row;
         const bool antares = destination.kind == game::e_star_destination::antares;
-        const bool live = &world == &current_state && &battle == &game::current_combat;
+        const bool runtime_battle = &battle == &game::current_combat;
         auto* const queue = battle.qcombat_data;
         battle.cmbt_colony_id = colony_idx;
         battle.combat_turn = 0;
@@ -130,7 +130,7 @@ namespace COMBAT {
 
         if (battle.defending_faction.code < MAX_PLAYERS && !antares) {
             if (HAROLD::Player_Has_Artemis_Net(&world.players[battle.defending_faction.code], &world.stars.at(destination.star_id.get()))) {
-                if (live ? CMBTFIR2::Apply_Combat_Artemis_Net(1) : CMBTFIR2::Apply_Strategic_Artemis_Net(world, battle)) {
+                if (runtime_battle ? CMBTFIR2::Apply_Combat_Artemis_Net(world, 1) : CMBTFIR2::Apply_Strategic_Artemis_Net(world, battle)) {
                     result = -1;
                     skip_combat = true;
                 }
@@ -178,7 +178,7 @@ namespace COMBAT {
                         if (target != -1) {
                             if (battle.combat_turn < 4 || queue[i].size > 5 || i == 0) {
                                 if (factions::Legacy_Code(queue[i].player) == 8) {
-                                    Beam_Attack(world, battle, i, target);
+                                    Beam_Attack(owner, battle, i, target);
                                 } else {
                                     Missile_Attack(world, battle, i, target);
                                 }
@@ -189,7 +189,7 @@ namespace COMBAT {
                             }
 
                             if (battle.combat_turn > 2 || i == 0) {
-                                Beam_Attack(world, battle, i, target);
+                                Beam_Attack(owner, battle, i, target);
                             }
                         }
                     }
@@ -285,7 +285,7 @@ namespace COMBAT {
         const auto defending_player = factions::Player(battle.defending_faction);
         if (attacking_player != game::NO_PLAYER && defending_player != game::NO_PLAYER) {
             const auto relations = [&](int16_t amount, int16_t reason, int16_t value) {
-                if (live) NETMOX::Russ_Change_Relations(world, amount, attacking_player, defending_player, reason, star_idx, value);
+                if (runtime_battle) NETMOX::Russ_Change_Relations(owner, amount, attacking_player, defending_player, reason, star_idx, value);
                 else diplomac::Change_Relations(world, amount, attacking_player, defending_player, reason, star_idx, value);
             };
             if (colony_idx != game::NO_COLONY) {
@@ -353,7 +353,7 @@ namespace COMBAT {
             if (fleet.empty()) return false;
             const auto ship = world.ships.find(fleet.front());
             if (ship == world.ships.end() || ship->second.d.ftl_type <= 0) return false;
-            if (live) NETMOX::Russ_Event_Monster_Update(world, monster, game::NO_PLANET, victor);
+            if (runtime_battle) NETMOX::Russ_Event_Monster_Update(owner, monster, game::NO_PLANET, victor);
             else EVENTS::Event_Monster_Update(world, monster, game::NO_PLANET, victor);
             return true;
         };
@@ -369,7 +369,7 @@ namespace COMBAT {
             }
         }
 
-        if (report) Build_End_Of_Combat_Message(report->summary, report->summary_size, report->details,
+        if (report) Build_End_Of_Combat_Message(world, report->summary, report->summary_size, report->details,
             report->details_size, star_idx, colony_defense_flags, result);
 
         if (colony_idx != game::NO_COLONY) {
@@ -389,9 +389,9 @@ namespace COMBAT {
         return result;
     }
 
-    int16_t Strategic_Combat(std::span<const game::id_ship> attackers, std::span<const game::id_ship> defenders,
+    int16_t Strategic_Combat(game::s_game& owner, std::span<const game::id_ship> attackers, std::span<const game::id_ship> defenders,
         game::s_star_destination destination, game::id_colony colony, char* summary, int32_t summary_size, char* details, int32_t details_size) {
-        auto& world = current_state;
+        auto& world = owner.world;
         auto& battle = game::current_combat;
         const auto matchup = Strategic_Matchup(world, attackers, defenders, destination, colony);
         if (!matchup) return 0;
@@ -401,13 +401,14 @@ namespace COMBAT {
         battle.qcombat_data = static_cast<s_qship*>(allocate::Allocate_First_Block_Aligned(MOX::screen_seg, kQCombatDataSize, alignof(s_qship)));
         struct_::Clear_Structure(battle.qcombat_data, kQCombatDataSize);
         const s_strategic_report report{summary, summary_size, details, details_size};
-        const auto result = Run_Strategic_Combat(world, battle, attackers, defenders, destination, colony, *matchup, &report);
+        const auto result = Run_Strategic_Combat(owner, battle, attackers, defenders, destination, colony, *matchup, &report);
         MOX2::Put_Auto_Function(&auto_fn);
         return result;
     }
 
-    int16_t Strategic_Combat(game::s_game_state& world, std::span<const game::id_ship> attackers,
+    int16_t Strategic_Combat(game::s_game& owner, std::span<const game::id_ship> attackers,
         std::span<const game::id_ship> defenders, game::s_star_destination destination, game::id_colony colony) {
+        auto& world = owner.world;
         const auto matchup = Strategic_Matchup(world, attackers, defenders, destination, colony);
         if (!matchup || matchup->attacker.code < 0 || matchup->attacker.code >= 15 ||
             matchup->defender.code < 0 || matchup->defender.code >= 15) return 0;
@@ -421,7 +422,7 @@ namespace COMBAT {
         std::vector<s_qship> queue(capacity);
         auto battle = std::make_unique<game::s_combat_context>();
         battle->qcombat_data = queue.data();
-        return Run_Strategic_Combat(world, *battle, attackers, defenders, destination, colony, *matchup, nullptr);
+        return Run_Strategic_Combat(owner, *battle, attackers, defenders, destination, colony, *matchup, nullptr);
     }
 
     static s_captain_bonuses Strategic_Captain_Bonuses(const game::s_game_state& world, std::span<const game::id_ship> keys) {
@@ -678,10 +679,6 @@ namespace COMBAT {
         }
     }
 
-    void Qload_Ships(std::span<const game::id_ship> keys, int16_t beam_defense_bonus, int16_t damage_bonus, int16_t base_ocv_bonus, int16_t) {
-        Qload_Ships(current_state, game::current_combat, keys, beam_defense_bonus, damage_bonus, base_ocv_bonus);
-    }
-
     static void QLoad_Combat_Antaran_Ship(game::s_game_state& world, s_qship& ship, int16_t size_idx) {
         int16_t missile_id;
         int16_t beam_id;
@@ -772,8 +769,8 @@ namespace COMBAT {
         battle.combat_defender_count++;
     }
 
-    void __cdecl Message_Box_Titled(char* summary, char* details) {
-        TEXTBOX::Do_Text_Box(summary, details, 0);
+    void Message_Box_Titled(game::s_game& owner, char* summary, char* details) {
+        TEXTBOX::Do_Text_Box(owner, summary, details, 0);
     }
 
     static void Resolve_Strat_Colony_Damage(game::s_game_state& world, game::s_combat_context& battle) {
@@ -807,10 +804,6 @@ namespace COMBAT {
      * Calculates total hits for a colony during combat based on population, 
      * military units, and non-satellite buildings.
      */
-    int16_t __cdecl Get_Colony_Hits() {
-        return Get_Colony_Hits(current_state.colonies.at(MOX::cmbt_colony_id));
-    }
-
     static int16_t Get_Colony_Hits(const s_colony& colony) {
 
         // Start hits count with population and military units (tanks/infantry)
@@ -866,7 +859,7 @@ namespace COMBAT {
         strlcpy(out_name, name, (size_t)out_name_size);
     }
 
-    void __cdecl Build_End_Of_Combat_Message(char* result_msg, int32_t result_msg_size, char* stats_msg, int32_t stats_msg_size, int16_t star_idx, int16_t colony_damage_flags, int16_t outcome_type) {
+    void Build_End_Of_Combat_Message(const game::s_game_state& world, char* result_msg, int32_t result_msg_size, char* stats_msg, int32_t stats_msg_size, int16_t star_idx, int16_t colony_damage_flags, int16_t outcome_type) {
         if (result_msg_size <= 0 || stats_msg_size <= 0) {
             return;
         }
@@ -929,20 +922,20 @@ namespace COMBAT {
         if (star_idx == game::ANTARES_POSITION) {
             location_name = string::s_Antares;
         } else if (MOX::cmbt_colony_id == game::NO_COLONY) {
-            location_name = game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).name;
+            location_name = world.stars.at(game::Star_Key_At_Row(world, star_idx)).name;
         } else {
-            location_name = HACCESS::Get_Planet_Name(game::current_state, game::current_state.colonies.at(MOX::cmbt_colony_id).planet_id);
+            location_name = HACCESS::Get_Planet_Name(world, world.colonies.at(MOX::cmbt_colony_id).planet_id);
         }
         strlcat(result_msg, location_name, result_capacity);
 
         if (MOX::attacking_faction.code < MAX_PLAYERS) {
-            strlcpy(attacker_race_name, game::current_state.players[MOX::attacking_faction.code].race_name, sizeof(attacker_race_name));
+            strlcpy(attacker_race_name, world.players[MOX::attacking_faction.code].race_name, sizeof(attacker_race_name));
         } else {
             Get_Non_Player_Name(MOX::attacking_faction, attacker_race_name, sizeof(attacker_race_name));
         }
 
         if (MOX::defending_faction.code < MAX_PLAYERS) {
-            strlcpy(defender_race_name, game::current_state.players[MOX::defending_faction.code].race_name, sizeof(defender_race_name));
+            strlcpy(defender_race_name, world.players[MOX::defending_faction.code].race_name, sizeof(defender_race_name));
         } else {
             Get_Non_Player_Name(MOX::defending_faction, defender_race_name, sizeof(defender_race_name));
         }
@@ -1091,8 +1084,9 @@ namespace COMBAT {
         strlcat(stats_msg, msg_buffer, stats_capacity);
     }
 
-    static int16_t Run_Strategic_Bombardment(game::s_game_state& world, game::s_combat_context& battle,
+    static int16_t Run_Strategic_Bombardment(game::s_game& owner, game::s_combat_context& battle,
         std::span<const game::id_ship> attackers, game::id_colony colony_id, game::owner_slot attacker) {
+        auto& world = owner.world;
         battle.cmbt_colony_id = colony_id;
         battle.combat_attacker_count = static_cast<int16_t>(attackers.size());
         battle.combat_defender_count = 0;
@@ -1110,7 +1104,7 @@ namespace COMBAT {
             if (battle.combat_total_ship_count > 1) {
                 do {
                     Missile_Attack(world, battle, ship_idx, 0);
-                    Beam_Attack(world, battle, ship_idx, 0);
+                    Beam_Attack(owner, battle, ship_idx, 0);
                     Strat_Bomb_Attack(world, battle, ship_idx);
 
                     if (battle.qcombat_data->structural_damage > 30000) {
@@ -1126,14 +1120,14 @@ namespace COMBAT {
         return battle.qcombat_data->structural_damage / 40;
     }
 
-    int16_t Strategic_Bombardment(std::span<const game::id_ship> attackers, game::id_colony colony_id) {
-        auto& world = current_state;
+    static int16_t Strategic_Bombardment(game::s_game& owner, std::span<const game::id_ship> attackers, game::id_colony colony_id) {
+        auto& world = owner.world;
         if (attackers.empty()) return 0;
         const auto lead = world.ships.find(attackers.front());
         if (lead == world.ships.end()) return 0;
         MOX::cmbt_colony_id = colony_id;
         MOX::qcombat_data = static_cast<s_qship*>(allocate::Allocate_First_Block_Aligned(MOX::screen_seg, kQCombatDataSize, alignof(s_qship)));
-        return Run_Strategic_Bombardment(world, game::current_combat, attackers, colony_id, lead->second.owner);
+        return Run_Strategic_Bombardment(owner, game::current_combat, attackers, colony_id, lead->second.owner);
     }
 
     static std::vector<game::id_ship> Collect_Bombardment_Fleet(const game::s_game_state& world, const s_combat_bomb_result& result) {
@@ -1157,7 +1151,8 @@ namespace COMBAT {
         result.is_bio_weapon = 0;
     }
 
-    void Strategic_Bombardment(game::s_game_state& world, s_combat_bomb_result& result) {
+    void Strategic_Bombardment(game::s_game& owner, s_combat_bomb_result& result) {
+        auto& world = owner.world;
         const auto colony_id = result.colony_id.get();
         const auto attackers = world.colonies.contains(colony_id) ? Collect_Bombardment_Fleet(world, result) : std::vector<game::id_ship>{};
         if (attackers.empty()) {
@@ -1169,16 +1164,16 @@ namespace COMBAT {
         std::vector<s_qship> queue(attackers.size() + 2);
         auto battle = std::make_unique<game::s_combat_context>();
         battle->qcombat_data = queue.data();
-        Set_Strategic_Hits(result, Run_Strategic_Bombardment(world, *battle, attackers, colony_id, result.attacker.get()));
+        Set_Strategic_Hits(result, Run_Strategic_Bombardment(owner, *battle, attackers, colony_id, result.attacker.get()));
     }
 
-    void __cdecl Bombardment(s_combat_bomb_result* result) {
+    void Bombardment(game::s_game& owner, s_combat_bomb_result* result) {
         struct_::Clear_Structure(&MOX::combat_bomb_result, sizeof(s_combat_bomb_result));
-        auto ships = Collect_Bombardment_Fleet(current_state, *result);
-        if (current_state.rules.strategic_combat_flag == 1) {
-            Set_Strategic_Hits(*result, Strategic_Bombardment(ships, result->colony_id.get()));
+        auto ships = Collect_Bombardment_Fleet(owner.world, *result);
+        if (owner.world.rules.strategic_combat_flag == 1) {
+            Set_Strategic_Hits(*result, Strategic_Bombardment(owner, ships, result->colony_id.get()));
         } else {
-            Tactical_Bombardment(ships, result);
+            Tactical_Bombardment(owner, ships, result);
         }
     }
 

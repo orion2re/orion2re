@@ -9,7 +9,7 @@ namespace CMBTMOV1 {
             return diff < 0 ? (diff < -8 ? -1 : 1) : (diff > 8 ? 1 : -1);
         }
 
-        int Advance_Live_Pursuers(int16_t unit, int16_t x, int16_t y, int16_t ship_step,
+        int Advance_Live_Pursuers(game::s_game& owner, int16_t unit, int16_t x, int16_t y, int16_t ship_step,
             int16_t (&hits)[MAX_COMBAT_FLYERS]) {
             const auto& combat = game::current_combat;
             const auto& ship = combat.combat_data[unit];
@@ -19,27 +19,27 @@ namespace CMBTMOV1 {
                 if (!CMBTMIS::Missile_Targets_Ship(&flyer, unit)) continue;
                 const int16_t speed = ship.current_speed == 0 ? 5 :
                     std::max<int16_t>(2, flyer.speed * ship_step / ship.current_speed);
-                if (CMBTMIS::Move_Missile(i, x, y, speed)) hits[count++] = i;
+                if (CMBTMIS::Move_Missile(owner, i, x, y, speed)) hits[count++] = i;
             }
             return count;
         }
 
-        void Resolve_Live_Pursuer_Hits(int16_t unit, int16_t x, int16_t y, std::span<const int16_t> hits) {
+        void Resolve_Live_Pursuer_Hits(game::s_game& owner, int16_t unit, int16_t x, int16_t y, std::span<const int16_t> hits) {
             auto& combat = game::current_combat;
             for (const auto i : hits) {
                 if (combat.combat_data[unit].unit_status != 0) break;
                 // An earlier impact can retarget the later flyers.
-                if (combat.missile[i].target_unit_idx == unit) CMBTMIS::Resolve_Missile(i, x, y);
+                if (combat.missile[i].target_unit_idx == unit) CMBTMIS::Resolve_Missile(owner, i, x, y);
             }
         }
     }
 
-    void __cdecl Rotate_Ship(int16_t ship_idx, int16_t target_facing, int16_t screen_x, int16_t screen_y) {
+    void Rotate_Ship(game::s_game& owner, int16_t ship_idx, int16_t target_facing, int16_t screen_x, int16_t screen_y) {
         int16_t center_x;
         int16_t center_y;
         auto& combat = game::current_combat;
         auto& ship = combat.combat_data[ship_idx];
-        COMBINIT::Ship_Center_Offsets(ship_idx, &center_x, &center_y);
+        COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, ship_idx, &center_x, &center_y);
 
         center_x += ship.x * 20;
         center_y += ship.y * 20;
@@ -55,7 +55,7 @@ namespace CMBTMOV1 {
             ship.facing_dir = static_cast<int8_t>(current);
             int16_t hits[MAX_COMBAT_FLYERS];
             const auto count = COMBINIT::Has_Operational_Combat_Special(ship, SPECIAL_INERTIAL_NULLIFIER) ? 0 :
-                Advance_Live_Pursuers(ship_idx, center_x, center_y, 5, hits);
+                Advance_Live_Pursuers(owner, ship_idx, center_x, center_y, 5, hits);
             if (MOX::super_fast_flag == 0 && CMBTDRW1::Ship_On_Screen(ship_idx) != 0) {
                 video::Set_Page_Off();
                 for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
@@ -76,24 +76,24 @@ namespace CMBTMOV1 {
                 for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
                     s_missile* missile = &MOX::missile[i];
                     if (CMBTMIS::Missile_Targets_Ship(missile, ship_idx)) {
-                        CMBTMIS::Draw_Missile(i, missile->x - MOX::cur_combat_x * 20, missile->y - MOX::cur_combat_y * 20, 0);
+                        CMBTMIS::Draw_Missile(owner.world, i, missile->x - MOX::cur_combat_x * 20, missile->y - MOX::cur_combat_y * 20, 0);
                     }
                 }
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(1);
             }
 
-            Resolve_Live_Pursuer_Hits(ship_idx, center_x, center_y, std::span(hits).first(count));
+            Resolve_Live_Pursuer_Hits(owner, ship_idx, center_x, center_y, std::span(hits).first(count));
             if (CMBTFIRE::Is_Combat_Ship_Dead(ship_idx) == 0) {
                 const int16_t x = ship.x * 20, y = ship.y * 20;
-                CMBTFIR2::Defensive_Fire_Check(ship_idx, x, y, x, y);
+                CMBTFIR2::Defensive_Fire_Check(owner, ship_idx, x, y, x, y);
             }
         }
 
         MOX::dont_draw_ship = saved_dont_draw;
     }
 
-    void __cdecl Wait_Until_Net_Opponent_Finished(int16_t show_wait_message) {
+    void Wait_Until_Net_Opponent_Finished(game::s_game& owner, int16_t show_wait_message) {
         int16_t opponent_idx;
         char message_buffer[80];
 
@@ -112,11 +112,11 @@ namespace CMBTMOV1 {
             (unsigned int)MOX::combat_done_waiting,
             (int)MOX::tactical_net_choice,
             (int)show_wait_message);
-        NETMOX::Mox_Send_Message(game::current_state.players[opponent_idx].network_player_id, TACTICAL_NET_PACKET_WAIT_FOR_OPPONENT, &opponent_idx, sizeof(opponent_idx));
+        NETMOX::Mox_Send_Message(owner, owner.world.players[opponent_idx].network_player_id, TACTICAL_NET_PACKET_WAIT_FOR_OPPONENT, &opponent_idx, sizeof(opponent_idx));
 
         while (MOX::combat_done_waiting == 0) {
             if (show_wait_message == 0) {
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
             } else {
                 timer::Mark_Time();
                 video::Set_Page_Off();
@@ -124,10 +124,10 @@ namespace CMBTMOV1 {
                 fonts::Set_Font_Style(3, &MOX::combat_green);
                 KEN::Ken_Get_Text_Message(55, message_buffer, sizeof(message_buffer));
                 fonts::Print(20, 8, message_buffer);
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(1);
             }
-            fields::Get_Input();
+            fields::Get_Input(owner);
         }
 
         MOX::combat_done_waiting -= 1;
@@ -142,7 +142,7 @@ namespace CMBTMOV1 {
             (int)MOX::tactical_net_choice);
     }
 
-    int16_t __cdecl Move_Ship(int16_t ship_idx, int16_t dest_x, int16_t dest_y, int16_t move_cost_unused) {
+    int16_t Move_Ship(game::s_game& owner, int16_t ship_idx, int16_t dest_x, int16_t dest_y, int16_t move_cost_unused) {
         (void)move_cost_unused;
         int16_t tractor_count = 0;
         int16_t test_move_result = 0;
@@ -181,14 +181,14 @@ namespace CMBTMOV1 {
             if (Teleporter_Destination_In_Range(
                     ship_idx, dest_x_px, dest_y_px)) {
                 CMBTFIR2::Set_Teleporter_Used(ship_idx);
-                Draw_Teleporting_Ship(ship_idx, dest_x, dest_y);
+                Draw_Teleporting_Ship(owner, ship_idx, dest_x, dest_y);
                 skip_normal_move = true;
             }
         }
 
         if (!skip_normal_move) {
             int16_t center_x, center_y;
-            COMBINIT::Ship_Center_Offsets(ship_idx, &center_x, &center_y);
+            COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, ship_idx, &center_x, &center_y);
 
             if (MOX::combat_grid[dest_x][dest_y] != 2000) {
                 return 0;
@@ -212,7 +212,7 @@ namespace CMBTMOV1 {
                 CMBTDRW1::Full_Draw_Combat_Screen();
 
                 if (MOX::ship_status_display == 0) {
-                    CMBTDRW1::Draw_Weapon_Status_Display(-1, -1);
+                    CMBTDRW1::Draw_Weapon_Status_Display(owner.world, -1, -1);
                 } else {
                     CMBTDRW1::Draw_Special_Status_Display();
                 }
@@ -234,7 +234,7 @@ namespace CMBTMOV1 {
             int16_t facing_dir = ship->facing_dir;
 
             if (MOX::msl_impact_warning_flag == 1 && MOX::auto_msl_warning_off == 0 && MOX::missile_warning != 2) {
-                test_move_result = Test_Move_Until_Impact(ship_idx, &dest_x_px, &dest_y_px, &facing_dir);
+                test_move_result = Test_Move_Until_Impact(owner, ship_idx, &dest_x_px, &dest_y_px, &facing_dir);
                 if (test_move_result == 1 || dest_x * 20 != dest_x_px || dest_y * 20 != dest_y_px) {
                     MOX::missile_warning = 1;
                 }
@@ -255,7 +255,7 @@ namespace CMBTMOV1 {
             }
 
             if (ship->facing_dir != facing_dir) {
-                Rotate_Ship(ship_idx, facing_dir, start_x_px - MOX::cur_combat_x * 20, start_y_px - MOX::cur_combat_y * 20);
+                Rotate_Ship(owner, ship_idx, facing_dir, start_x_px - MOX::cur_combat_x * 20, start_y_px - MOX::cur_combat_y * 20);
             }
 
             if (ship->unit_status == 0 && test_move_result == 0) {
@@ -271,7 +271,7 @@ namespace CMBTMOV1 {
                     ++step_count;
                     int16_t hits[MAX_COMBAT_FLYERS];
                     const int16_t impact_x = cur_x_px + center_x, impact_y = cur_y_px + center_y;
-                    const auto count = Advance_Live_Pursuers(ship_idx, impact_x, impact_y, step_pixels, hits);
+                    const auto count = Advance_Live_Pursuers(owner, ship_idx, impact_x, impact_y, step_pixels, hits);
                     const bool last_step = cur_x_px == dest_x_px && cur_y_px == dest_y_px;
                     if (MOX::super_fast_flag == 0 && (step_count % draw_interval == 0 || last_step)) {
                         graphics::Set_Window(0, 0, 639, 350);
@@ -292,11 +292,11 @@ namespace CMBTMOV1 {
                         for (int16_t m = 0; m < MAX_COMBAT_FLYERS; ++m) {
                             s_missile* msl = &MOX::missile[m];
                             if (CMBTMIS::Missile_Targets_Ship(msl, ship_idx)) {
-                                CMBTMIS::Draw_Missile(m, msl->x - MOX::cur_combat_x * 20, msl->y - MOX::cur_combat_y * 20, 0);
+                                CMBTMIS::Draw_Missile(owner.world, m, msl->x - MOX::cur_combat_x * 20, msl->y - MOX::cur_combat_y * 20, 0);
                             }
                         }
 
-                        RUSS::Mox_Sync_Update();
+                        RUSS::Mox_Sync_Update(owner);
                         MOX::ship_frame++;
                         if (MOX::ship_frame == 32000) {
                             MOX::ship_frame = 0;
@@ -306,9 +306,9 @@ namespace CMBTMOV1 {
                         video::Clip_Off();
                     }
 
-                    Resolve_Live_Pursuer_Hits(ship_idx, impact_x, impact_y, std::span(hits).first(count));
+                    Resolve_Live_Pursuer_Hits(owner, ship_idx, impact_x, impact_y, std::span(hits).first(count));
                     if (CMBTFIRE::Is_Combat_Ship_Dead(ship_idx) == 0 && ship->special_status_flag != 4 && (step_count - 1) % 3 == 0) {
-                        CMBTFIR2::Defensive_Fire_Check(ship_idx, cur_x_px, cur_y_px, dest_x_px, dest_y_px);
+                        CMBTFIR2::Defensive_Fire_Check(owner, ship_idx, cur_x_px, cur_y_px, dest_x_px, dest_y_px);
                     }
                 }
             }
@@ -331,9 +331,9 @@ namespace CMBTMOV1 {
                 int16_t t_ship_idx = tractor_ships[t];
                 int16_t target_ship_idx;
                 if (CMBTSPEC::Try_Get_Active_Tractor_Target(t_ship_idx, &target_ship_idx)) {
-                    if (CMBTAI::Range_To_Ship(t_ship_idx, target_ship_idx) > 4) {
+                    if (CMBTAI::Range_To_Ship(owner.world, game::current_combat, t_ship_idx, target_ship_idx) > 4) {
                         MOX::combat_data[t_ship_idx].special_cooldown = COMBAT_SHIP_NONE;
-                        COMBAT1::Recalculate_Combat_Ship(target_ship_idx);
+                        COMBAT1::Recalculate_Combat_Ship(owner.world, game::current_combat, target_ship_idx);
                     }
                 }
             }
@@ -343,7 +343,7 @@ namespace CMBTMOV1 {
         return move_cost;
     }
 
-    void __cdecl Turn_To_Face(int16_t ship_idx, int16_t target_x, int16_t target_y) {
+    void Turn_To_Face(game::s_game& owner, int16_t ship_idx, int16_t target_x, int16_t target_y) {
         if (MOX::combat_data[ship_idx].movement_left == 0) {
             return;
         }
@@ -362,7 +362,7 @@ namespace CMBTMOV1 {
             MOX::auto_msl_warning_off == 0 &&
             MOX::missile_warning != 2) {
             int16_t safe_facing = target_facing;
-            if (Rotate_Ship_Until_Impact(ship_idx, &safe_facing) != 0) {
+            if (Rotate_Ship_Until_Impact(owner, ship_idx, &safe_facing) != 0) {
                 MOX::missile_warning = 1;
                 target_facing = warning_already_active ? facing_dir : safe_facing;
             }
@@ -412,12 +412,12 @@ namespace CMBTMOV1 {
         int32_t dx = (MOX::combat_data[ship_idx].x - MOX::cur_combat_x) * 20;
         int32_t dy = (MOX::combat_data[ship_idx].y - MOX::cur_combat_y) * 20;
 
-        CMBTMOV1::Rotate_Ship(ship_idx, target_facing, (int16_t)dx, (int16_t)dy);
-        COMBAT1::Assign_Combat_Grids(ship_idx);
+        CMBTMOV1::Rotate_Ship(owner, ship_idx, target_facing, (int16_t)dx, (int16_t)dy);
+        COMBAT1::Assign_Combat_Grids(owner.world, ship_idx);
         CMBTDRW1::Refresh_Combat_Screen_Full();
     }
 
-    void __cdecl Draw_Teleporting_Ship(int16_t ship_idx, int16_t target_x, int16_t target_y) {
+    void Draw_Teleporting_Ship(game::s_game& owner, int16_t ship_idx, int16_t target_x, int16_t target_y) {
         int16_t off_x, off_y;
         int16_t ship_screen_x, ship_screen_y;
         int16_t target_screen_x, target_screen_y;
@@ -434,11 +434,11 @@ namespace CMBTMOV1 {
         }
 
         if (!CMBTMIS::On_Combat_Screen(target_x, target_y)) {
-            COMBINIT::Snap_Center_Combat_Screen(target_x, target_y);
+            COMBINIT::Snap_Center_Combat_Screen(owner.world, target_x, target_y);
         }
 
         MOX::dont_draw_ship = ship_idx;
-        CMBTDRW1::Get_Draw_Ship_Offsets(ship_idx, &off_x, &off_y);
+        CMBTDRW1::Get_Draw_Ship_Offsets(owner.world, ship_idx, &off_x, &off_y);
 
         ship_screen_x = (MOX::combat_data[ship_idx].x - MOX::cur_combat_x) * 20 + off_x;
         ship_screen_y = (MOX::combat_data[ship_idx].y - MOX::cur_combat_y) * 20 + off_y;
@@ -483,7 +483,7 @@ namespace CMBTMOV1 {
 
             video::Clip_Off();
             graphics::Reset_Window();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
 
             counter += step;
             vanish_out += step_10;

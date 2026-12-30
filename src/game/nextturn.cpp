@@ -23,7 +23,7 @@ namespace NEXTTURN {
         const auto& rules = world.rules;
         if (!Validate_Turn_Inputs(world, ai)) return false;
         if (MOX::game_type >= 0 && MOX::game_type <= 1) {
-            EVENTS::Clear_Deferred_Monster_Event_Target();
+            EVENTS::Clear_Deferred_Monster_Event_Target(world);
             fields::Assign_Auto_Function(SCORE::nullsub, 1);
         }
 
@@ -57,9 +57,9 @@ namespace NEXTTURN {
                     NETMOX::net.local_net_id != -1 &&
                         NETMOX::net.local_net_id ==
                             NETMOX::net.net_host_id);
-            COLCALC::Refresh_Colony_Economy(world);
+            COLCALC::Refresh_Colony_Economy(owner);
         }
-        COLCALC::Apply_All_Player_Changes(world, MOX::Tech_Grant_Context());
+        COLCALC::Apply_All_Player_Changes(owner);
         COLCALC::Apply_All_Colony_Changes(world, ai);
         COLCALC::Do_Surrenders(world, MOX::Tech_Grant_Context());
         AIDATA::Complete_Turn(&ai);
@@ -69,7 +69,7 @@ namespace NEXTTURN {
         SHIPMOVE::Unmark_Just_Built_AI_Ships(world);
         ERICNET::Do_All_Ships_XP_Check(world);
         EVENTS::Event_Twiddle(world, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
-        Reconcile_After_Events(world, MOX::local_player, MOX::game_type);
+        Reconcile_After_Events(owner, MOX::local_player, MOX::game_type);
         if (MOX::game_type == 0 && RUSS::all_ai_game == 0) council::Check_For_Council_Meeting(owner);
 
         Finalize_Turn(world);
@@ -80,15 +80,16 @@ namespace NEXTTURN {
         return true;
     }
 
-    void Reconcile_After_Events(game::s_game_state& world, game::id_player local_player, int game_type) {
-        lostship::Lose_Out_Of_Range_Ships(world);
+    void Reconcile_After_Events(game::s_game& owner, game::id_player local_player, int game_type) {
+        auto& world = owner.world;
+        lostship::Lose_Out_Of_Range_Ships(owner);
         COLCALC::Compute_Blockades(world);
         SETTLER::Move_Settlers(world);
-        COLCALC::Refresh_Colony_Economy(world);
+        COLCALC::Refresh_Colony_Economy(owner);
         ship_slots::Allocate_Reservations(world, local_player, game_type, world.stardate);
         OFFICER::Check_For_Officer_Level(world);
         OFFICER::Decrement_Officer_ETA(world);
-        invasion::Check_All_Rebellions(world);
+        invasion::Check_All_Rebellions(world, &game::current_combat.satellite_capture);
         INITSHIP::Repair_Ships_At_Colonies(world);
         COLONIZE::Allocate_New_Colony_Slots(world);
         CONTACT::Compute_Contacts(world);

@@ -9,10 +9,6 @@ namespace CMBTAI {
         return (distance_squares + 2) / 3;
     }
 
-    int16_t __cdecl Range_To_Ship_Squares(int16_t ship1_idx, int16_t ship2_idx) {
-        return Range_To_Ship_Squares(game::current_state, game::current_combat, ship1_idx, ship2_idx);
-    }
-
     int16_t Range_To_Ship_Squares(const game::s_game_state& world, const game::s_combat_context& combat,
         int16_t ship1_idx, int16_t ship2_idx) {
         int16_t w1, h1, w2, h2;
@@ -100,12 +96,8 @@ namespace CMBTAI {
         return special::Range(x1_adj, y1_adj, x2_adj, y2_adj);
     }
 
-    int16_t __cdecl Range_To_Ship(int16_t ship1_idx, int16_t ship2_idx) {
-        return (Range_To_Ship_Squares(ship1_idx, ship2_idx) + 2) / 3;
-    }
-
-    int16_t __cdecl Range_To_Missile(int16_t unit_idx, int16_t missile_idx) {
-        return Range_To_Missile(game::current_state, game::current_combat, unit_idx, missile_idx);
+    int16_t Range_To_Ship(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship1_idx, int16_t ship2_idx) {
+        return (Range_To_Ship_Squares(world, combat, ship1_idx, ship2_idx) + 2) / 3;
     }
 
     int16_t Range_To_Missile(const game::s_game_state& world, const game::s_combat_context& combat,

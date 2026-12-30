@@ -52,7 +52,7 @@ namespace DESBOX {
     void __cdecl Set_Up_Weapon_Display(int16_t weapon_index);
     void __cdecl Weapon_Replacement_Help(int16_t weapon_idx);
     int16_t __cdecl Weapon_Index(int16_t index);
-    void __cdecl Print_Weapon_Mod_Help_Description(int16_t mod_id);
+    void Print_Weapon_Mod_Help_Description(game::s_game& owner, int16_t mod_id);
     // Resolves replacement-list click/help hits and reports the matching row.
     // field_id: Scanned field id from fields::Scan_Input().
     // target_field: Input field id from fields::Get_Input().
@@ -66,9 +66,9 @@ namespace DESBOX {
     int __cdecl qsort_by_research_cost(const void* a, const void* b);
 
     // Runs the generic replacement dialog for shields or computers.
-    void __cdecl Generic_Replacement_Box();
+    void Generic_Replacement_Box(game::s_game& owner);
 
-    void __cdecl Draw_Darkened_Design_Screen();
+    void Draw_Darkened_Design_Screen(game::s_game& owner);
 
     // Populates the selectable special-system list and returns the count that can fit.
     int16_t __cdecl Special_System_Choices();
@@ -107,15 +107,15 @@ namespace DESBOX {
     // clear_btn_field: Field id for the clear button.
     // ok_btn_field: Field id for the accept button.
     // box_field: Field id for the dialog box background.
-    void __cdecl Draw_Generic_Replacement_Box_Help(int16_t input_field, int16_t clear_btn_field, int16_t ok_btn_field, int16_t box_field);
+    void Draw_Generic_Replacement_Box_Help(game::s_game& owner, int16_t input_field, int16_t clear_btn_field, int16_t ok_btn_field, int16_t box_field);
 
-    void __cdecl Redraw_Main_Design_Screen_To_Background();
+    void Redraw_Main_Design_Screen_To_Background(game::s_game& owner);
 
     // Runs the weapon replacement dialog for the active design slot.
-    void __cdecl Weapons_Replacement_Box();
+    void Weapons_Replacement_Box(game::s_game& owner);
 
     // Runs the special-system replacement dialog for the active design slot.
-    void __cdecl Special_Systems_Box();
+    void Special_Systems_Box(game::s_game& owner);
     int8_t __cdecl Application_Type(int16_t tech_app_id);
 
     void __cdecl Update_Weapon_Modification_Data();

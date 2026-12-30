@@ -26,7 +26,7 @@ namespace TEST_LUA_EVENT {
 
 namespace orion2re::lua::game {
 
-    void Ship_Destroyed(::game::s_game_state&, const s_ship_destroyed_event* event) {
+    void Ship_Destroyed(::game::s_game&, const s_ship_destroyed_event* event) {
         ++event_count;
         last_event = *event;
     }

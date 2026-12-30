@@ -39,7 +39,7 @@ namespace COLMOVE {
     // Applies the current cluster selection to a job change or transport destination.
     // @param colony_idx Destination colony index, or the source colony for job reassignment.
     // @param requested_job Target job id, or -1 to preserve the current job.
-    void Send_Cluster(game::s_game_state& world, game::id_colony colony_idx, int16_t requested_job);
+    void Send_Cluster(game::s_game& owner, game::id_colony colony_idx, int16_t requested_job);
 
     enum class e_population_order_stop { complete, invalid, native_locked, native_job, android_job,
         job_full, transfer_blocked, declined, changed };
@@ -53,7 +53,7 @@ namespace COLMOVE {
     // Process selected source rows (duplicates ignored) in colony order. A failed or declined
     // step leaves previous steps committed. Delayed/over-capacity transfers need explicit approval.
     // The caller owns view refresh and any subsequent economy recalculation.
-    s_population_order_result Apply_Population_Order(game::s_game_state& world,
+    s_population_order_result Apply_Population_Order(game::s_game& owner,
         game::id_colony source, game::id_colony destination, std::span<const int16_t> rows,
         int16_t requested_job, s_settler_settle_result& last_transfer);
 

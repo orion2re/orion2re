@@ -903,7 +903,7 @@ namespace platform {
     void __cdecl Update_Cursor_Image() {
     }
 
-    void __cdecl Toggle_Pages_Stub() {
+    void Toggle_Pages_Stub(game::s_game&) {
     }
 
     int Run_Main_Loop(game::s_game&, const char* command_line) {

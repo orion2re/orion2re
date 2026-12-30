@@ -117,7 +117,7 @@ namespace DESBOX {
         return valid_choice_count;
     }
 
-    void __cdecl Special_Systems_Box() {
+    void Special_Systems_Box(game::s_game& owner) {
         char msg42[120];
         char msg41[200];
         char msg42_base[200];
@@ -150,7 +150,7 @@ namespace DESBOX {
         MOX::scroll_bar->type = 2;
         MOX::scroll_bar->row_step = 1;
 
-        Draw_Darkened_Design_Screen();
+        Draw_Darkened_Design_Screen(owner);
         redraw_warning = 1;
         Special_System_Choices();
 
@@ -166,7 +166,7 @@ namespace DESBOX {
         done = 0;
 
         while (done == 0) {
-            input_field = fields::Get_Input();
+            input_field = fields::Get_Input(owner);
             scanned_field = fields::Scan_Input();
             field_item_scanned = -1;
 
@@ -238,10 +238,10 @@ namespace DESBOX {
                     } else if (input_field == -field) {
                         int16_t item_id = MOX::design_choice_items[item_idx];
                         if (item_id <= 0) {
-                            TEXTBOX::Draw_Help_Entry(691);
+                            TEXTBOX::Draw_Help_Entry(owner, 691);
                         } else {
                             EVANHELP::Get_Application_Description(desc, sizeof(desc), TECHDATA::specials[item_id].tech_app_id);
-                            TEXTBOX::Text_Box(TECHDATA::specials[item_id].name, desc);
+                            TEXTBOX::Text_Box(owner, TECHDATA::specials[item_id].name, desc);
                         }
                     }
 
@@ -264,9 +264,9 @@ namespace DESBOX {
             if (btn1 == input_field || btn2 == input_field) {
                 done = 1;
             } else if (input_field == -btn1) {
-                TEXTBOX::Draw_Help_Entry(689);
+                TEXTBOX::Draw_Help_Entry(owner, 689);
             } else if (input_field == -btn2) {
-                TEXTBOX::Draw_Help_Entry(687);
+                TEXTBOX::Draw_Help_Entry(owner, 687);
             }
 
             fields::Clear_Fields();
@@ -274,7 +274,7 @@ namespace DESBOX {
 
             if (done == 0) {
                 if (redraw_warning == 0 && redraw_bg != 0) {
-                    Redraw_Main_Design_Screen_To_Background();
+                    Redraw_Main_Design_Screen_To_Background(owner);
                     redraw_bg = 0;
                 }
 
@@ -285,7 +285,7 @@ namespace DESBOX {
                     if (redraw_warning != 0) {
                         redraw_warning = 0;
                     } else {
-                        RUSS::Mox_Sync_Update();
+                        RUSS::Mox_Sync_Update(owner);
                     }
                 }
             }
@@ -865,7 +865,7 @@ namespace DESBOX {
         *bg_field = fields::Add_Hidden_Field(0, 0, 639 /* 0x27f */, 479 /* 0x1df */, s__00551120, 41 /* 0x29 */);
     }
 
-    void __cdecl Draw_Generic_Replacement_Box_Help(int16_t input_field, int16_t clear_btn_field, int16_t ok_btn_field, int16_t box_field) {
+    void Draw_Generic_Replacement_Box_Help(game::s_game& owner, int16_t input_field, int16_t clear_btn_field, int16_t ok_btn_field, int16_t box_field) {
         int16_t help_id = -1;
 
         if (input_field + clear_btn_field == 0) {
@@ -889,7 +889,7 @@ namespace DESBOX {
         }
 
         if (help_id != -1) {
-            TEXTBOX::Draw_Help_Entry(help_id);
+            TEXTBOX::Draw_Help_Entry(owner, help_id);
             return;
         }
 
@@ -916,7 +916,7 @@ namespace DESBOX {
                 entry_id = 0x2b5;
             }
             if (entry_id != -1) {
-                TEXTBOX::Draw_Help_Entry(entry_id);
+                TEXTBOX::Draw_Help_Entry(owner, entry_id);
             }
             return;
         }
@@ -938,15 +938,15 @@ namespace DESBOX {
             strlcpy(title, name_ptr, sizeof(title));
 
             if (description[0] != '\0') {
-                TEXTBOX::Text_Box(title, description);
+                TEXTBOX::Text_Box(owner, title, description);
             }
         }
     }
 
-    void __cdecl Redraw_Main_Design_Screen_To_Background() {
+    void Redraw_Main_Design_Screen_To_Background(game::s_game& owner) {
         video::Set_Page_Off();
         graphics::Fill(0, 0, 639, 479, 0);
-        DESIGN::Draw_Design_Screen();
+        DESIGN::Draw_Design_Screen(owner);
         graphics::Reset_Window();
         video::Clip_Off();
         remap::Update_Glass_Remap_Colors();
@@ -1223,7 +1223,7 @@ namespace DESBOX {
         return valid_count;
     }
 
-    void __cdecl Generic_Replacement_Box() {
+    void Generic_Replacement_Box(game::s_game& owner) {
         uint8_t redraw_flag = 1;
         bool first_time = true;
         bool done = false;
@@ -1235,7 +1235,7 @@ namespace DESBOX {
         MOX::scroll_bar = (s_scroll_bar*)allocate::Allocate_Next_Block(MOX::global_data_seg, sizeof(*MOX::scroll_bar));
         memset(MOX::scroll_bar, 0, sizeof(*MOX::scroll_bar));
 
-        Draw_Darkened_Design_Screen();
+        Draw_Darkened_Design_Screen(owner);
         fields::Clear_Fields();
         fields::Deactivate_Help_List();
         fields::Assign_Auto_Function(Draw_Generic_Replacement_Box, 1);
@@ -1258,11 +1258,11 @@ namespace DESBOX {
         }
 
         while (true) {
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
             field_item_scanned = (uint16_t)fields::Scan_Input();
 
             if (input < 0) {
-                Draw_Generic_Replacement_Box_Help(input, clear_btn_field, ok_btn_field, box_field);
+                Draw_Generic_Replacement_Box_Help(owner, input, clear_btn_field, ok_btn_field, box_field);
             }
 
             if (input == clear_btn_field) {
@@ -1283,7 +1283,7 @@ namespace DESBOX {
             }
 
             if ((!done && !first_time && redraw_flag != 0) || MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-                Redraw_Main_Design_Screen_To_Background();
+                Redraw_Main_Design_Screen_To_Background(owner);
                 redraw_flag = 0;
                 MOX::FULL_DRAW_SCREEN_FLAG = 0;
             }
@@ -1298,7 +1298,7 @@ namespace DESBOX {
             if (first_time) {
                 first_time = false;
             } else {
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
         }
 
@@ -1313,7 +1313,7 @@ namespace DESBOX {
         allocate::Pop_Block(MOX::global_data_seg);
     }
 
-    void __cdecl Weapons_Replacement_Box() {
+    void Weapons_Replacement_Box(game::s_game& owner) {
         char front_arc_text[30];
         char rear_arc_text[30];
         char beam_arc_text[30];
@@ -1350,8 +1350,8 @@ namespace DESBOX {
         MOX::multi_colored_line_start = 0;
 
         video::Set_Page_Off();
-        DESIGN::Draw_Design_Screen();
-        RUSS::Mox_Sync_Update();
+        DESIGN::Draw_Design_Screen(owner);
+        RUSS::Mox_Sync_Update(owner);
         video::Copy_Off_To_Back();
 
         memset(MOX::design_choice_items, 0, sizeof(MOX::design_choice_items));
@@ -1398,13 +1398,13 @@ namespace DESBOX {
         while (true) {
             if (done_flag != 0) break;
 
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
             int16_t scan_input_val = fields::Scan_Input();
 
             if (input == background_field || input == cancel_btn_field) {
                 done_flag = 1;
             } else if (input + cancel_btn_field == 0) {
-                TEXTBOX::Draw_Help_Entry(0x2B0);
+                TEXTBOX::Draw_Help_Entry(owner, 0x2B0);
             }
 
             if (field_item_chosen > -1) {
@@ -1447,7 +1447,7 @@ namespace DESBOX {
 
             for (int16_t i = 1; i < WEAPON_MOD_COUNT; ++i) {
                 if (-MOX::weapon_mod_fields[i] == input) {
-                    Print_Weapon_Mod_Help_Description(i);
+                    Print_Weapon_Mod_Help_Description(owner, i);
                 } else if (MOX::weapon_mod_fields[i] == input && valid_mods[i] == 1) {
                     MOX::weapon_mod_field_status[i] = MOX::weapon_mod_field_status[i] == 1 ? 0 : 1;
                     if (i == 1 && MOX::weapon_mod_field_status[i] != 0) {
@@ -1496,10 +1496,10 @@ namespace DESBOX {
             } else if (scan_result == 1) {
                 int16_t weap_idx = Weapon_Index(scanned_idx);
                 if (weap_idx <= 0) {
-                    TEXTBOX::Draw_Help_Entry(0x2B2);
+                    TEXTBOX::Draw_Help_Entry(owner, 0x2B2);
                 } else {
                     EVANHELP::Get_Application_Description(tech_application_description, sizeof(tech_application_description), TECHDATA::weapons[weap_idx].tech_app_id);
-                    TEXTBOX::Text_Box(TECHDATA::weapons[weap_idx].name, tech_application_description);
+                    TEXTBOX::Text_Box(owner, TECHDATA::weapons[weap_idx].name, tech_application_description);
                 }
             }
 
@@ -1582,7 +1582,7 @@ namespace DESBOX {
             Add_Replacement_Weapon_Fields(&cancel_btn_field, &background_field);
 
             if (first_time_flag == 0 && redraw_flag != 0) {
-                Redraw_Main_Design_Screen_To_Background();
+                Redraw_Main_Design_Screen_To_Background(owner);
                 redraw_flag = 0;
             }
 
@@ -1592,7 +1592,7 @@ namespace DESBOX {
                 if (first_time_flag != 0) {
                     first_time_flag = 0;
                 } else {
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                 }
             }
         }
@@ -1925,7 +1925,7 @@ namespace DESBOX {
         Update_Weapon_Modification_Data();
     }
 
-    void __cdecl Print_Weapon_Mod_Help_Description(int16_t mod_id) {
+    void Print_Weapon_Mod_Help_Description(game::s_game& owner, int16_t mod_id) {
         char help_lbx_name[20];
         char desc_text[2664];
         char mod_text[1332];
@@ -1946,7 +1946,7 @@ namespace DESBOX {
         strlcpy(mod_text, mod_desc->body, sizeof(mod_text));
         strlcat(desc_text, mod_text, sizeof(desc_text));
 
-        TEXTBOX::Text_Box(mod_desc->title, desc_text);
+        TEXTBOX::Text_Box(owner, mod_desc->title, desc_text);
 
         allocate::Pop_Block(MOX::screen_seg);
     }
@@ -1999,9 +1999,9 @@ namespace DESBOX {
         JIM::Play_Streaming_Music(8, -1, 1);
     }
 
-    void __cdecl Draw_Darkened_Design_Screen() {
+    void Draw_Darkened_Design_Screen(game::s_game& owner) {
         video::Set_Page_Off();
-        DESIGN::Draw_Design_Screen();
+        DESIGN::Draw_Design_Screen(owner);
         RUSS::Mox_Sync_Update();
         video::Copy_Off_To_Back();
         graphics::Reset_Window();

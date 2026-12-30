@@ -18,7 +18,8 @@ namespace SCIENCE {
 
     void* science_mouse_bitmap;
 
-    void Show_Off_Captured_Tech_At_Planet(int16_t* captured_tech_ids, uint16_t tech_count, game::id_planet id) {
+    void Show_Off_Captured_Tech_At_Planet(game::s_game& owner, int16_t* captured_tech_ids, uint16_t tech_count, game::id_planet id) {
+        const auto& world = owner.world;
         char text_buffer[0x100];
 
         allocate::Push_Block(MOX::screen_seg);
@@ -27,12 +28,12 @@ namespace SCIENCE {
         file_ani::Set_File_Animation_Buffer(animation_buffer);
 
         JIM::Get_Text_Message("billtext.lbx", 3, text_buffer, sizeof(text_buffer));
-        const auto planet = game::current_state.planets.find(id);
-        const int16_t star = planet == game::current_state.planets.end() ? -1 : game::Star_Row(game::current_state, planet->second.star_id);
+        const auto planet = world.planets.find(id);
+        const int16_t star = planet == world.planets.end() ? -1 : game::Star_Row(world, planet->second.star_id);
         JIM::Decode_Text_Message(text_buffer, game::NO_PLAYER, star, -1, -1, game::NO_PLAYER, -1, TECH_FIELD_INVALID, sizeof(text_buffer), id);
 
         char* trooper_anim = BILL::Cache_Player_Trooper_Anim();
-        SCIENCE::Science_Room(trooper_anim, tech_count, captured_tech_ids, text_buffer);
+        SCIENCE::Science_Room(owner, trooper_anim, tech_count, captured_tech_ids, text_buffer);
 
         file_ani::Reset_File_Animation_Buffer();
         allocate::Pop_Block(MOX::screen_seg);
@@ -40,11 +41,11 @@ namespace SCIENCE {
         JIM::Play_Background_Music();
     }
 
-    void __cdecl Show_Off_Artifact_Tech(uint16_t tech_idx, game::id_planet planet_idx) {
+    void Show_Off_Artifact_Tech(game::s_game& owner, uint16_t tech_idx, game::id_planet planet_idx) {
         int16_t discovered_tech = (int16_t)tech_idx;
 
         if (finds_presented_by_scientist == 0) {
-            Show_Off_Captured_Tech_At_Planet(&discovered_tech, 1, planet_idx);
+            Show_Off_Captured_Tech_At_Planet(owner, &discovered_tech, 1, planet_idx);
             return;
         }
 
@@ -60,8 +61,8 @@ namespace SCIENCE {
             scientist_animation,
             sizeof(scientist_animation),
             "SR_R%x_SC.LBX",
-            (unsigned int)(uint8_t)game::current_state.players.at(MOX::local_player.id).race);
-        Science_Room(scientist_animation, 1, &discovered_tech, message_text);
+            (unsigned int)(uint8_t)owner.world.players.at(MOX::local_player.id).race);
+        Science_Room(owner, scientist_animation, 1, &discovered_tech, message_text);
         file_ani::Reset_File_Animation_Buffer();
         allocate::Pop_Block(MOX::screen_seg);
         COLONY::Reset_Mouse_Picture();
@@ -92,7 +93,7 @@ namespace SCIENCE {
         }
     }
 
-    void __cdecl Show_Off_Stolen_Tech(uint16_t tech_idx, game::id_player victim) {
+    void Show_Off_Stolen_Tech(game::s_game& owner, uint16_t tech_idx, game::id_player victim) {
         char message_text[0x100];
         int16_t discovered_tech = (int16_t)tech_idx;
         void* animation_block;
@@ -104,14 +105,14 @@ namespace SCIENCE {
         JIM::Get_Text_Message("billtext.lbx", 2, message_text, sizeof(message_text));
         JIM::Decode_Text_Tech_And_Other_Name(message_text, MOX::local_player, tech_idx, victim, sizeof(message_text));
         spy_anim = BILL::Cache_Player_Spy_Anim();
-        SCIENCE::Science_Room(spy_anim, 1, &discovered_tech, message_text);
+        SCIENCE::Science_Room(owner, spy_anim, 1, &discovered_tech, message_text);
         file_ani::Reset_File_Animation_Buffer();
         allocate::Pop_Block(MOX::screen_seg);
         COLONY::Reset_Mouse_Picture();
         JIM::Play_Background_Music();
     }
 
-    void __cdecl Science_Room(char* intro_animation_name, uint16_t discovery_count, int16_t* discovery_data, char* footer_text) {
+    void Science_Room(game::s_game& owner, char* intro_animation_name, uint16_t discovery_count, int16_t* discovery_data, char* footer_text) {
         MOX2::action_func_t saved_auto_function = nullptr;
         int16_t science_hot_key;
         uint16_t remaining_discoveries;
@@ -143,7 +144,7 @@ namespace SCIENCE {
             }
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         science_room_picture = (s_animation_header*)farload::Far_Reload_Next("SCIENCE.LBX", 0, MOX::screen_seg);
         SCIENCE::science_mouse_bitmap = allocate::Allocate_Next_Block(MOX::screen_seg, bitmap::Get_Bitmap_Size(0x1E, 0x1E));
@@ -214,7 +215,7 @@ namespace SCIENCE {
                 palette::Clear_Palette_Changes(0, 0xFF);
 
                 animate::Draw(0, 0, (s_animation_header*)buffer::Buffer_Reload("SCIENCE.LBX", 2, MOX::global_cache_seg));
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(1);
             } while (fade_amount > 0);
         }
@@ -234,7 +235,7 @@ namespace SCIENCE {
                 JIM::Play_Streaming_Music(0x75, -2, 1);
                 timer::Mark_Time();
 
-                const int16_t input_key = fields::Get_Input();
+                const int16_t input_key = fields::Get_Input(owner);
                 if (input_key == 0 && !first_entry) {
                     SCIENCE::Update_Science_Anims(true, true, true, true);
                 } else {
@@ -244,7 +245,7 @@ namespace SCIENCE {
                     }
 
                     SCIENCE::Update_Science_Anims(true, false, true, true);
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
 
                     file_ani::Open_Multi_File_Animation(animation_lbx_names[current_entry_index], 0, 0);
                     video::Set_Page_Off();
@@ -337,7 +338,7 @@ namespace SCIENCE {
                 FMTPARA::Print_Formatted_Paragraph(0x91, 0x1A4, 0x17C, footer_text, 2);
 
                 timer::Release_Time(1);
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
 
             if (should_close) {
@@ -375,13 +376,13 @@ namespace SCIENCE {
                         --frame;
 
                         timer::Release_Time(1);
-                        RUSS::Mox_Sync_Update();
+                        RUSS::Mox_Sync_Update(owner);
                         JIM::Play_Streaming_Music(0x75, -2, 1);
                     } while (frame >= 0);
                 }
 
                 SCIENCE::Update_Science_Anims(false, false, false, false);
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
         }
 
@@ -396,13 +397,13 @@ namespace SCIENCE {
     void __cdecl Draw_Science_Room() {
     }
 
-    void __cdecl Show_Off_Researched_Tech(game::id_player player) {
+    void Show_Off_Researched_Tech(game::s_game& owner, game::id_player player) {
         int16_t researched_tech_ids[4];
         char science_room_lbx[64];
         char decoded_text[256];
         uint16_t researched_tech_count = 0;
 
-        const auto& subject = game::current_state.players.at(player.id);
+        const auto& subject = owner.world.players.at(player.id);
 
         if (subject.current_research_field != 0) {
             const uint8_t research_field = (uint8_t)subject.current_research_field;
@@ -427,7 +428,7 @@ namespace SCIENCE {
                     "SR_R%x_SC.LBX",
                     (unsigned int)(uint8_t)subject.race);
 
-                SCIENCE::Science_Room(science_room_lbx, researched_tech_count, researched_tech_ids, decoded_text);
+                SCIENCE::Science_Room(owner, science_room_lbx, researched_tech_count, researched_tech_ids, decoded_text);
                 return;
             }
         }

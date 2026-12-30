@@ -1,7 +1,7 @@
 #include "pch.h"
 
 namespace CMBTAI {
-    int16_t __cdecl Boarding_Action_Type(int16_t attacker_idx, int16_t target_idx) {
+    int16_t Boarding_Action_Type(const game::s_game_state& world, int16_t attacker_idx, int16_t target_idx) {
         s_invasion_side_info attacker_invasion;
         s_invasion_side_info target_invasion;
         int16_t result = 0;
@@ -12,7 +12,7 @@ namespace CMBTAI {
             return 0;
         }
 
-        int16_t dist = Range_To_Ship_Squares(attacker_idx, target_idx);
+        int16_t dist = Range_To_Ship_Squares(world, game::current_combat, attacker_idx, target_idx);
         bool has_transporters = COMBINIT::Does_Combat_Ship_Have_Special(
                                     attacker_idx, SPECIAL_TRANSPORTERS) != 0;
         int16_t reach = has_transporters
@@ -22,14 +22,14 @@ namespace CMBTAI {
         if (factions::Legacy_Code(MOX::combat_data[target_idx].owner) > 8 ||
             attacker_owner > 8 ||
             !COMBAT1::Combat_Ship_Is_Functional(target_idx) ||
-            BOARDING::Filter_Boarding(game::current_state, game::current_combat, attacker_idx, target_idx) !=
+            BOARDING::Filter_Boarding(world, game::current_combat, attacker_idx, target_idx) !=
                 BOARDING::e_boarding_filter::allowed ||
             MOX::combat_data[target_idx].special_status_flag == 4 ||
             CMBTFIR2::Already_Boarded(attacker_idx) != 0 ||
             target_idx == 0 ||
             factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) == factions::Legacy_Code(MOX::combat_data[target_idx].owner) ||
             dist > reach ||
-            (!has_transporters && COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, target_idx) > 0) ||
+            (!has_transporters && COMBAT1::Calc_Current_Speed(world, game::current_combat, target_idx) > 0) ||
             MOX::combat_data[MOX::cur_ship].marine_count == 0) {
             can_board = false;
         } else if (has_transporters) {
@@ -37,7 +37,7 @@ namespace CMBTAI {
                 dist > BOARDING::board_range.normal ||
                 MOX::combat_data[target_idx].current_speed > 0;
             if (uses_transporters) {
-                int16_t bearing = CMBTDRW1::Relative_Bearing(target_idx, attacker_idx);
+                int16_t bearing = CMBTDRW1::Relative_Bearing(world, game::current_combat, target_idx, attacker_idx);
                 int16_t shield_idx = CMBTFIRE::Facing_Shield(bearing);
                 if (MOX::combat_data[target_idx].shield_arc_current[shield_idx] > 0 ||
                     COMBINIT::Does_Combat_Ship_Have_Special(
@@ -57,7 +57,7 @@ namespace CMBTAI {
                 if (attacker_owner == 8 /* Antarans */) {
                     result = 1;
                 } else {
-                    invasion::Get_Boarding_Info(factions::From_Legacy(attacker_owner), 1, 0, factions::From_Legacy(opp_player), 1, 0, &attacker_invasion, &target_invasion);
+                    invasion::Get_Boarding_Info(world, factions::From_Legacy(attacker_owner), 1, 0, factions::From_Legacy(opp_player), 1, 0, &attacker_invasion, &target_invasion);
 
                     int16_t attacker_total = CMBTFIR2::Crew_Boarding_Combat_Bonus(attacker_idx) +
                         CMBTFIR2::Get_Fleet_Commando_Bonus(factions::From_Legacy(attacker_owner)) +
@@ -72,7 +72,7 @@ namespace CMBTAI {
                         target_invasion.unit_strengths[1];
 
                     if (target_total - 20 < attacker_total) {
-                        if (game::current_state.players[attacker_owner].traits[TRAIT_TELEPATHIC] != 0) {
+                        if (world.players[attacker_owner].traits[TRAIT_TELEPATHIC] != 0) {
                             result = 2;
                         } else {
                             result = 1;
@@ -91,9 +91,9 @@ namespace CMBTAI {
         return result;
     }
 
-    void __cdecl Resolve_Ai_Boarding(int16_t attacker_idx, int16_t target_idx, int16_t action_type) {
+    void Resolve_Ai_Boarding(game::s_game& owner, int16_t attacker_idx, int16_t target_idx, int16_t action_type) {
         if (action_type != 0) {
-            int16_t dist = Range_To_Ship_Squares(attacker_idx, target_idx);
+            int16_t dist = Range_To_Ship_Squares(owner.world, game::current_combat, attacker_idx, target_idx);
             bool has_transporters = (COMBINIT::Does_Combat_Ship_Have_Special(attacker_idx, SPECIAL_TRANSPORTERS) == 1);
             const bool uses_transporters =
                 has_transporters &&
@@ -126,19 +126,19 @@ namespace CMBTAI {
 
             if (action_type == 1 /* RAID */) {
                 CMBTFIR2::Set_Boarded_Flag(attacker_idx);
-                CMBTFIR2::Resolve_Raid(attacker_idx, target_idx, &marines_to_send);
+                CMBTFIR2::Resolve_Raid(owner, attacker_idx, target_idx, &marines_to_send);
                 attacker->marine_count += (int8_t)marines_to_send;
             } else if (action_type == 2 /* CAPTURE */) {
                 CMBTFIR2::Set_Boarded_Flag(attacker_idx);
                 CMBTFIR2::Set_Capturing_Flag(target_idx);
                 s_combat_data* target = &MOX::combat_data[target_idx];
-                CMBTFIR2::Resolve_Capture(attacker_idx, target_idx, marines_to_send, target->x * 20, target->y * 20);
+                CMBTFIR2::Resolve_Capture(owner, attacker_idx, target_idx, marines_to_send, target->x * 20, target->y * 20);
             }
 
             MOX::board_flag = 0;
             if (MOX::net_flag != 0) {
                 NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-                CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+                CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
             }
         }
     }

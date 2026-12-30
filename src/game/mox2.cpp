@@ -18,9 +18,9 @@ namespace MOX2 {
     const char s_language_ini[13] = "language.ini";
     const char s_language_ini_write_mode[3] = "wt";
 
-    void Init_Map_Pictures_Default_(const game::s_game_state& world) {
+    void Init_Map_Pictures_Default_(game::s_game_state& world) {
         MAPGEN::Load_Nebula_Pictures(world);
-        Init_Map_Defaults();
+        Init_Map_Defaults(world);
     }
 
     void Set_Game_Random_Seed(game::s_game_state& world) {
@@ -80,7 +80,7 @@ namespace MOX2 {
                     MOX::previous_screen = SCREEN_GAME;
                     break;
                 case SCREEN_INFO:
-                    INFO::Info_Screen();
+                    INFO::Info_Screen(owner);
                     MOX::previous_screen = SCREEN_INFO;
                     break;
                 case SCREEN_MAIN_MENU:
@@ -159,7 +159,7 @@ namespace MOX2 {
                     MOX::previous_screen = SCREEN_QUEUE_POPUP;
                     break;
                 case SCREEN_DISTANCE_BETWEEN_STARS:
-                    MAINSCR2::Distance_Between_Stars_Screen();
+                    MAINSCR2::Distance_Between_Stars_Screen(owner);
                     MOX::previous_screen = SCREEN_DISTANCE_BETWEEN_STARS;
                     MOX::current_screen = MOX::return_screen;
                     break;
@@ -192,7 +192,7 @@ namespace MOX2 {
                     MOX::previous_screen = SCREEN_SCRAP_FREIGHTERS;
                     break;
                 case SCREEN_TECH_CHANGE:
-                    TECH::Tech_Change();
+                    TECH::Tech_Change(owner);
                     MOX::previous_screen = SCREEN_TECH_CHANGE;
                     break;
                 case SCREEN_NET_NEXT_TURN:
@@ -203,7 +203,7 @@ namespace MOX2 {
                     MOX::previous_screen = SCREEN_REPORTS;
                     break;
                 case SCREEN_TURN_SUMMARY:
-                    TURNSUM::Turn_Summary_Popup(owner.world);
+                    TURNSUM::Turn_Summary_Popup(owner);
                     MOX::previous_screen = SCREEN_TURN_SUMMARY;
                     break;
                 case SCREEN_LOAD_NET:
@@ -213,7 +213,7 @@ namespace MOX2 {
                     MOX::previous_screen = SCREEN_JOIN_NET;
                     break;
                 case SCREEN_SHOW_COMMAND_POINTS:
-                    MAINSCR2::Show_Command_Points_Screen();
+                    MAINSCR2::Show_Command_Points_Screen(owner);
                     MOX::previous_screen = SCREEN_SHOW_COMMAND_POINTS;
                     break;
                 default:
@@ -282,13 +282,13 @@ namespace MOX2 {
         }
     }
 
-    void __cdecl Init_Map_Defaults() {
+    void Init_Map_Defaults(game::s_game_state& world) {
         MOX::cur_map_x = 0;
         MOX::cur_map_y = 0;
         MOX::current_screen = SCREEN_REPORTS;
 
         KEN::Ken_Init2();
-        HAROLD::Harold_Defaults();
+        HAROLD::Harold_Defaults(world);
         ERIC::Eric_Defaults();
         BILL::Bill_Default();
 
@@ -360,7 +360,7 @@ namespace MOX2 {
         sound::Set_Audio_Buffer(MOX::sound_buffer);
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: font selected '%s'", font_file);
 
-        if (init::Init_Drivers(4, font_file) == 0) {
+        if (init::Init_Drivers(owner, 4, font_file) == 0) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "mox2: Init_Drivers returned failure");
             return;
         }
@@ -381,7 +381,7 @@ namespace MOX2 {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: data space allocated");
 
         if (MOX2::skip_intro == 0) {
-            JIM::Draw_Logos();
+            JIM::Draw_Logos(owner);
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: logos drawn");
         }
         fields::Assign_Update_Function(RUSS::Mox_Update);
@@ -538,10 +538,6 @@ namespace MOX2 {
 
     void __cdecl Put_Auto_Function(MOX2::action_func_t* function_slot) {
         fields::function = *function_slot;
-    }
-
-    void __cdecl Execute_Auto_Function(MOX2::action_func_t* function_entry) {
-        Execute_Auto_Function(game::current_game, *function_entry);
     }
 
     static void Append_Missing_Data_File_Hint_(std::string* message, const char* missing_file) {

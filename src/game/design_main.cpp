@@ -5,7 +5,7 @@ namespace DESIGN {
     /**
      * Draws the currently edited ship design, including derived combat, cost, and space statistics.
      */
-    void __cdecl Print_Current_Design() {
+    void Print_Current_Design(const game::s_game_state& world) {
         s_ship_design local_design;
         int16_t bonus_mis_evade, bonus_beam_def, bonus_beam_atk;
         s_colors style3_colors, style2_colors;
@@ -244,7 +244,7 @@ namespace DESIGN {
         video::Clip_Off();
         graphics::Reset_Window();
 
-        void* ship_pic = KEN::Get_Ship_Picture_Seg(factions::From_Player(MOX::local_player), MOX::design->picture_type);
+        void* ship_pic = KEN::Get_Ship_Picture_Seg(world, factions::From_Player(MOX::local_player), MOX::design->picture_type);
         int pic_w = animate::Get_Width((s_animation_header*)ship_pic);
         int pic_h = animate::Get_Height((s_animation_header*)ship_pic);
         animate::Draw(((0x36 - pic_w) / 2) + 0x27, ((0x3A - pic_h) / 2) + 0x3A, (s_animation_header*)ship_pic);
@@ -287,7 +287,7 @@ namespace DESIGN {
 
         if (MOX::first_design_screen_call == 0) {
             changed_design_name = 0;
-            KEN::Load_Player_Ship_Palette(factions::From_Player(MOX::local_player));
+            KEN::Load_Player_Ship_Palette(owner.world, factions::From_Player(MOX::local_player));
             graphics::Reset_Window();
             video::Clip_Off();
             MOX::design_size = MOX::design->ship_size;
@@ -298,7 +298,7 @@ namespace DESIGN {
             video::Set_Page_Off();
             printed_space_avail = MOX::design->hull_space - MOX::design->space_used;
             printed_cost = MOX::design->total_cost;
-            Draw_Design_Screen();
+            Draw_Design_Screen(owner);
             RUSS::Mox_Sync_Update(owner);
         } else {
             MOX::draw_design_screen_to_back = 1;
@@ -319,11 +319,11 @@ namespace DESIGN {
             ERIC::Fast_Fade_Out();
             fonts::Load_Palette(4, 0, 0xFF);
             palette::Set_Palette_Changes(0, 0xFF);
-            KEN::Load_Player_Ship_Palette(factions::From_Player(MOX::local_player));
+            KEN::Load_Player_Ship_Palette(owner.world, factions::From_Player(MOX::local_player));
             palette::Refresh_Palette();
             palstore::Darken_Palette(100);
             video::Set_Page_Off();
-            Draw_Design_Screen();
+            Draw_Design_Screen(owner);
             palette::Clear_Palette_Changes(0, 0xFF);
             RUSS::Mox_Sync_Update(owner);
             ERIC::Fast_Fade_In();
@@ -387,9 +387,9 @@ namespace DESIGN {
             }
 
             int16_t needs_refresh = 0;
-            Check_Generic_Replacement_Fields(input_field, &needs_refresh, &screen_exit_flag);
-            Check_Weapon_Fields(input_field, &needs_refresh, &screen_exit_flag);
-            Check_Special_System_Fields(input_field, &needs_refresh, &screen_exit_flag);
+            Check_Generic_Replacement_Fields(owner, input_field, &needs_refresh, &screen_exit_flag);
+            Check_Weapon_Fields(owner, input_field, &needs_refresh, &screen_exit_flag);
+            Check_Special_System_Fields(owner, input_field, &needs_refresh, &screen_exit_flag);
             Check_Plus_Minus_Buttons(input_field);
 
             bool size_selected = false;
@@ -473,11 +473,11 @@ namespace DESIGN {
                 video::Set_Page_Off();
                 printed_space_avail = MOX::design->hull_space - MOX::design->space_used;
                 printed_cost = MOX::design->total_cost;
-                Draw_Design_Screen();
+                Draw_Design_Screen(owner);
                 RUSS::Mox_Sync_Update(owner);
             } else if (screen_exit_flag == 99) {
                 video::Set_Page_Off();
-                Draw_Design_Screen();
+                Draw_Design_Screen(owner);
                 RUSS::Mox_Sync_Update(owner);
             }
 

@@ -32,27 +32,26 @@ namespace TEXTBOX {
 
     /* Waits for textbox dismissal input or for a timed delay to expire.
        ticks: Delay in ticks, or zero to wait for user input. */
-    void __cdecl Text_Box_Get_Input(uint16_t ticks);
 
     /* Displays a formatted textbox, waits for dismissal, and restores the screen.
        title: Optional title string, or nullptr for a body-only box.
        text: Formatted body text to render.
        input_ticks: Delay in ticks, or zero to wait for input. */
-    void __cdecl Do_Text_Box(const char* title, const char* text, uint16_t input_ticks);
+    void Do_Text_Box(game::s_game& owner, const char* title, const char* text, uint16_t input_ticks);
 
     /* Displays a standard textbox and waits for user input.
        title: Optional title string.
        text: Formatted body text to render. */
-    void __cdecl Text_Box(const char* title, const char* text);
+    void Text_Box(game::s_game& owner, const char* title, const char* text);
 
     /* Displays one or more chained help records for the given help entry id.
        help_id: Starting help record id. */
-    void __cdecl Draw_Help_Entry(int16_t help_id);
+    void Draw_Help_Entry(game::s_game& owner, int16_t help_id);
 
     /* Displays a textbox for a fixed duration.
        title: Optional title string.
        message: Formatted body text to render.
        duration: Delay in ticks before closing. */
-    void __cdecl Timed_Text_Box(const char* title, const char* message, uint16_t duration);
+    void Timed_Text_Box(game::s_game& owner, const char* title, const char* message, uint16_t duration);
 
 } // namespace TEXTBOX

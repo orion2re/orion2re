@@ -623,7 +623,7 @@ namespace debug_overlay {
         Enqueue(input);
     }
 
-    void Build_Game_Frame() {
+    void Build_Game_Frame(game::s_game& owner) {
         if (!Initialized() || !Enabled()) {
             SDL_SetAtomicInt(&g_visible, 0);
             return;
@@ -656,6 +656,7 @@ namespace debug_overlay {
 
         ImGui::NewFrame();
         const s_panel_context panel_context = {
+            owner,
             MOX::current_screen,
             MOX::previous_screen,
             MOX::local_player,
@@ -871,7 +872,7 @@ namespace debug_overlay {
         (void)focused;
     }
 
-    void Build_Game_Frame() {
+    void Build_Game_Frame(game::s_game&) {
     }
 
     void Publish_Game_Frame(uint32_t generation) {

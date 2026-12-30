@@ -969,7 +969,7 @@ namespace COLGCBT {
         for (int32_t j = 0; j < UNIT_COUNT; j++) {
             if (side_info->unit_counts[j] != 0) {
                 uint8_t race = (uint8_t)game::current_state.players[side_info->faction.get().code].race;
-                s_animation_header* anim = COLONY::Player_Troop_Anim(side_info->faction.get(), j, race);
+                s_animation_header* anim = COLONY::Player_Troop_Anim(game::current_state, side_info->faction.get(), j, race);
 
                 if (const auto player = factions::Player(g_attack_ptr->faction.get()); player != game::NO_PLAYER) {
                     COLONY::Set_Colony_Font_To_Player(1, player);

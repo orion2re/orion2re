@@ -6,7 +6,7 @@ namespace SMACK {
     int16_t smack_x;
     int16_t smack_y;
 
-    void __cdecl Smack_Fade(int16_t fade_mode) {
+    void Smack_Fade(game::s_game& owner, int16_t fade_mode) {
         int16_t fade_step;
         int16_t palette_level;
         int16_t fade_percent;
@@ -31,7 +31,7 @@ namespace SMACK {
             if (palette_level >= 0 && palette_level < 100) {
                 palstore::Darken_Palette((int)palette_level);
                 video::Submit_Palette();
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
             }
             palette_level = (int16_t)(palette_level + fade_step);
         } while (palette_level != 110 && palette_level != -10);
@@ -39,7 +39,7 @@ namespace SMACK {
         palette::Clear_Palette_Changes(0, 0xff);
     }
 
-    void __cdecl Play_Cinematic(const char* smacker_name, uint32_t play_flags, char use_fade) {
+    void Play_Cinematic(game::s_game& owner, const char* smacker_name, uint32_t play_flags, char use_fade) {
         int16_t exit_requested = 0;
         int32_t animation_width;
         int32_t animation_height;
@@ -51,7 +51,7 @@ namespace SMACK {
         sound::Fade_Stream_Down(0x19);
 
         if (use_fade == 1) {
-            SMACK::Smack_Fade(4);
+            SMACK::Smack_Fade(owner, 4);
             mouse::Set_Mouse_List(&SMACK::smack_mouse, 1);
         } else {
             MOX2::Get_Auto_Function(&SMACK::smack_auto_function);
@@ -87,14 +87,14 @@ namespace SMACK {
         if (use_fade == 1) {
             video::Set_Page_Off();
             graphics::Fill(0, 0, 0x27f, 0x1df, 0);
-            platform::Toggle_Pages_Stub();
+            platform::Toggle_Pages_Stub(owner);
             graphics::Fill(0, 0, 0x27f, 0x1df, 0);
             smckplay::Draw_Smacker_Animation();
             palette::Refresh_Palette();
             palstore::Darken_Palette(100);
-            platform::Toggle_Pages_Stub();
+            platform::Toggle_Pages_Stub(owner);
             ERIC::Set_Fade_Percent(100);
-            SMACK::Smack_Fade(3);
+            SMACK::Smack_Fade(owner, 3);
         }
 
         total_frames = smckplay::Get_Smacker_Animation_Total_Frames();
@@ -111,8 +111,8 @@ namespace SMACK {
 
             video::Set_Page_Off();
             smckplay::Draw_Smacker_Animation();
-            platform::Toggle_Pages_Stub();
-            RUSS::Mox_Update();
+            platform::Toggle_Pages_Stub(owner);
+            RUSS::Mox_Update(owner);
 
             current_frame = smckplay::Get_Smacker_Animation_Frame();
             if (total_frames - current_frame == 1) {
@@ -123,10 +123,10 @@ namespace SMACK {
         fields::Deactivate_Auto_Function();
 
         if (use_fade == 1) {
-            SMACK::Smack_Fade(4);
+            SMACK::Smack_Fade(owner, 4);
             video::Set_Page_Off();
             graphics::Fill(0, 0, 0x27f, 0x1df, 0);
-            platform::Toggle_Pages_Stub();
+            platform::Toggle_Pages_Stub(owner);
             ERIC::Set_Fade_Percent(0);
             ERIC::Fast_Fade_Out();
         }
@@ -139,7 +139,7 @@ namespace SMACK {
             video::Publish_Off_Page();
         }
         MOX::global_cache_seg = (void*)buffer::Allocate_Buffer_Space(MOX::global_cache_size);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         JIM::jim_current_stream = (uint16_t)-1;
         JIM::Play_Background_Music();
 

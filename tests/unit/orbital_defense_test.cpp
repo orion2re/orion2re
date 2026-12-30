@@ -140,7 +140,7 @@ DOCTEST_TEST_CASE("AI station orders cannot create doubled defenses in the attac
                 DOCTEST_CAPTURE(candidate);
                 DOCTEST_CAPTURE(large_ships);
                 TEST_ORBITAL_DEFENSE::Reset_(candidate + 6, large_ships);
-                if (existing >= 0) ERICNET::Add_Building(game::id_colony{0}, stations[existing]);
+                if (existing >= 0) ERICNET::Add_Building(game::current_state, game::id_colony{0}, stations[existing]);
 
                 aidudes::Assign_Empire_Building(TEST_ORBITAL_DEFENSE::State_(), TEST_ORBITAL_DEFENSE::World_(), MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, 35000, 0, legacy_world::Player_Id(0));
 
@@ -155,7 +155,7 @@ DOCTEST_TEST_CASE("AI station orders cannot create doubled defenses in the attac
                 }
                 // Complete the selected station using the same addition routine as production.
                 for (int16_t station : stations) {
-                    if (ordered == station) ERICNET::Add_Building(game::id_colony{0}, station);
+                    if (ordered == station) ERICNET::Add_Building(game::current_state, game::id_colony{0}, station);
                 }
                 const int expected_tier = eligible ? candidate : existing;
                 for (int tier = 0; tier < 3; ++tier) {
@@ -169,9 +169,9 @@ DOCTEST_TEST_CASE("AI station orders cannot create doubled defenses in the attac
 
 DOCTEST_TEST_CASE("attack popup text follows the selected colony without duplicating measurement output") {
     TEST_ORBITAL_DEFENSE::Reset_(7, true);
-    ERICNET::Add_Building(game::id_colony{0}, BUILDING_STAR_FORTRESS);
-    ERICNET::Add_Building(game::id_colony{0}, BUILDING_MISSILE_BASE);
-    ERICNET::Add_Building(game::id_colony{1}, BUILDING_BATTLESTATION);
+    ERICNET::Add_Building(game::current_state, game::id_colony{0}, BUILDING_STAR_FORTRESS);
+    ERICNET::Add_Building(game::current_state, game::id_colony{0}, BUILDING_MISSILE_BASE);
+    ERICNET::Add_Building(game::current_state, game::id_colony{1}, BUILDING_BATTLESTATION);
     Check_Popup(game::id_colony{0}, {"Star Fortress", "Missile Base"});
     Check_Popup(game::id_colony{1}, {"Battlestation"});
     Check_Popup(game::id_colony{0}, {"Star Fortress", "Missile Base"});

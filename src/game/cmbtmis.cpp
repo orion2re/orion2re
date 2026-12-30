@@ -98,10 +98,17 @@ namespace CMBTMIS {
         }
     }
 
+    static game::s_game_state& World_Of(game::s_game& owner) { return owner.world; }
+    static game::s_game_state& World_Of(game::s_game_state& world) { return world; }
+
     template<bool live>
-    static char Advance_Missile(game::s_game_state& world, game::s_combat_context& combat,
+    using missile_context = std::conditional_t<live, game::s_game, game::s_game_state>;
+
+    template<bool live>
+    static char Advance_Missile(missile_context<live>& context, game::s_combat_context& combat,
         const CMBTAI::s_flyer_loadout& loadout, int16_t missile_idx, int16_t target_x, int16_t target_y,
         int16_t move_dist, const CMBTFIR2::s_tactical_damage_environment& environment) {
+        auto& world = World_Of(context);
         auto* missile = &combat.missile[missile_idx];
         int16_t type = missile->type;
         char hit_flag = 0;
@@ -128,8 +135,8 @@ namespace CMBTMIS {
             for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
                 auto* other = &combat.missile[i];
                 if (other->type > WEAPON_NO_WEAPONS && other->target_is_missile == 1 && other->target_unit_idx == missile_idx) {
-                    if (Advance_Missile<live>(world, combat, loadout, i, missile->x, missile->y, dist, environment)) {
-                        if constexpr (live) Resolve_Missile(i, missile->x, missile->y);
+                    if (Advance_Missile<live>(context, combat, loadout, i, missile->x, missile->y, dist, environment)) {
+                        if constexpr (live) Resolve_Missile(context, i, missile->x, missile->y);
                         else Resolve_Supplied_Arrival(world, combat, loadout, i, missile->x, missile->y, environment);
                     }
                 }
@@ -200,8 +207,8 @@ namespace CMBTMIS {
         return hit_flag;
     }
 
-    char __cdecl Move_Missile(int16_t missile_idx, int16_t target_x, int16_t target_y, int16_t move_dist) {
-        return Advance_Missile<true>(game::current_state, game::current_combat,
+    char Move_Missile(game::s_game& owner, int16_t missile_idx, int16_t target_x, int16_t target_y, int16_t move_dist) {
+        return Advance_Missile<true>(owner, game::current_combat,
             {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type},
             missile_idx, target_x, target_y, move_dist, CMBTFIR2::Live_Damage_Environment());
     }
@@ -350,9 +357,10 @@ namespace CMBTMIS {
     }
 
     template<bool live>
-    static s_unit_impact_result Resolve_Unit_Impact(game::s_game_state& world, game::s_combat_context& combat,
+    static s_unit_impact_result Resolve_Unit_Impact(missile_context<live>& context, game::s_combat_context& combat,
         int16_t missile_idx, const CMBTAI::s_flyer_loadout& loadout, const s_unit_impact_site& site,
         const CMBTFIR2::s_tactical_damage_environment& environment) {
+        auto& world = World_Of(context);
         auto& missile = combat.missile[missile_idx];
         const int16_t target = missile.target_unit_idx;
         const int16_t type = missile.type;
@@ -369,10 +377,10 @@ namespace CMBTMIS {
             if (COMBINIT::Has_Operational_Combat_Special(unit, SPECIAL_LIGHTNING_FIELD)) {
                 Apply_Impact_Lightning(world, missile);
                 if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                    CMBTSPEC::Lightning_Field(target, missile_idx, site.x, site.y);
+                    CMBTSPEC::Lightning_Field(context, target, missile_idx, site.x, site.y);
                 }
             }
-            CMBTFIR2::Final_Fire(target, site.x, site.y, missile_idx, site.is_seeking);
+            CMBTFIR2::Final_Fire(context, target, site.x, site.y, missile_idx, site.is_seeking);
         } else {
             Defend_Supplied_Impact(world, combat, target, missile_idx, loadout, site, environment);
         }
@@ -456,12 +464,13 @@ namespace CMBTMIS {
         return {damage, death, true};
     }
 
-    int16_t __cdecl Resolve_Missile(
+    int16_t Resolve_Missile(game::s_game& owner,
         int16_t missile_idx,
         int16_t x,
         int16_t y,
         bool is_seeking) {
-        int16_t owner = Missile_Owner(missile_idx).code;
+        auto& world = owner.world;
+        int16_t missile_owner = Missile_Owner(missile_idx).code;
         MOX::missile_warning = 0;
 
         s_missile* missile = &MOX::missile[missile_idx];
@@ -476,7 +485,7 @@ namespace CMBTMIS {
         int16_t target_is_missile = missile->target_is_missile;
         const bool targets_missile = target_is_missile != 0;
 
-        if (Try_Land_Returning_Flyer(game::current_state, game::current_combat, missile_idx)) return 0;
+        if (Try_Land_Returning_Flyer(world, game::current_combat, missile_idx)) return 0;
 
         if (!Is_Missile_Target_Alive(missile_idx)) {
             return 0;
@@ -491,14 +500,14 @@ namespace CMBTMIS {
 
         if (!unit_ordnance && target_is_missile == 0) {
             if (COMBINIT::Does_Combat_Ship_Have_Special(target_unit_idx, SPECIAL_LIGHTNING_FIELD)) {
-                Apply_Impact_Lightning(game::current_state, *missile);
+                Apply_Impact_Lightning(world, *missile);
 
                 if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                    CMBTSPEC::Lightning_Field(target_unit_idx, missile_idx, x, y);
+                    CMBTSPEC::Lightning_Field(owner, target_unit_idx, missile_idx, x, y);
                 }
             }
 
-            CMBTFIR2::Final_Fire(
+            CMBTFIR2::Final_Fire(owner,
                 target_unit_idx, x, y, missile_idx, is_seeking);
 
             int16_t bearing = is_fighter
@@ -514,11 +523,11 @@ namespace CMBTMIS {
                 evade = MOX::combat_data[target_unit_idx].tac_val_evade;
             }
 
-            evade = Impact_Evade(game::current_state, owner, evade, type, specials);
+            evade = Impact_Evade(world, missile_owner, evade, type, specials);
         }
 
         if (!unit_ordnance && missile->quantity <= 0) {
-            Kill_Missile(missile_idx);
+            Kill_Missile(world, game::current_combat, missile_idx);
             return 0;
         }
 
@@ -531,8 +540,8 @@ namespace CMBTMIS {
 
         if (unit_ordnance) {
             s_unit_impact_site site{x, y, 0, 0, is_seeking};
-            COMBINIT::Ship_Center_Offsets(target_unit_idx, &site.target_offset_x, &site.target_offset_y);
-            const auto impact = Resolve_Unit_Impact<true>(game::current_state, game::current_combat, missile_idx,
+            COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_unit_idx, &site.target_offset_x, &site.target_offset_y);
+            const auto impact = Resolve_Unit_Impact<true>(owner, game::current_combat, missile_idx,
                 {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type}, site, CMBTFIR2::Live_Damage_Environment());
             if (!impact.reached_volley) return 0;
             shield_hit_dir = impact.shield_hit_dir;
@@ -541,32 +550,32 @@ namespace CMBTMIS {
         } else if (is_fighter) {
             missile->is_active = 0;
             if (type == WEAPON_ASSAULT_SHUTTLE) {
-                CMBTFIR2::Resolve_Capture(missile->source_unit_idx, target_unit_idx, missile->quantity, x, y);
+                CMBTFIR2::Resolve_Capture(owner, missile->source_unit_idx, target_unit_idx, missile->quantity, x, y);
                 missile->fighter_count = 0;
             } else {
                 const auto strike = CMBTFIRE::Fire_Live_Fighter_Strike(missile_idx, type, shield_idx, target_is_missile);
                 if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                    Fighter_Combat_SFX(missile_idx, x, y, strike.absorbed, strike.internal);
+                    Fighter_Combat_SFX(owner, missile_idx, x, y, strike.absorbed, strike.internal);
                 }
             }
         } else {
-            const auto damage = Prepare_Ordnance_Damage(game::current_state, *missile, target_unit_idx,
+            const auto damage = Prepare_Ordnance_Damage(world, *missile, target_unit_idx,
                 type, specials, MOX::ordnance_bonus);
-            const auto result = Apply_Ordnance_Volley<true>(game::current_state, game::current_combat, missile_idx,
+            const auto result = Apply_Ordnance_Volley<true>(world, game::current_combat, missile_idx,
                 {target_unit_idx, shield_idx, damage, evade, specials, weapon_flags}, CMBTFIR2::Live_Damage_Environment());
             dmg_accum = result.absorbed;
             sys_dmg_accum = result.internal;
-            Kill_Missile(missile_idx);
+            Kill_Missile(world, game::current_combat, missile_idx);
         }
 
         if (sys_dmg_accum + dmg_accum > 0) {
             if (target_is_missile == 0) {
                 if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
                     if (!CMBTDRW1::Ship_Completely_On_Screen(target_unit_idx)) {
-                        COMBINIT::Snap_Center_Combat_Screen(x / 20, y / 20);
+                        COMBINIT::Snap_Center_Combat_Screen(world, x / 20, y / 20);
                     }
                     int16_t offset_x, offset_y;
-                    COMBINIT::Ship_Center_Offsets(target_unit_idx, &offset_x, &offset_y);
+                    COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_unit_idx, &offset_x, &offset_y);
 
                     BEAMS::Add_Damage_Indicator_For_Ship(
                         (MOX::cur_combat_x * -20) - offset_x + x,
@@ -586,20 +595,20 @@ namespace CMBTMIS {
 
                             if (target_unit_idx == MOX::dont_draw_ship) {
                                 int16_t d_x, d_y;
-                                COMBINIT::Ship_Center_Offsets(target_unit_idx, &d_x, &d_y);
+                                COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_unit_idx, &d_x, &d_y);
                                 CMBTDRW1::Draw_Ship(target_unit_idx,
                                     (MOX::cur_combat_x * -20) - d_x + x,
                                     (MOX::cur_combat_y * -20) - d_y + y);
                             }
 
                             BEAMS::Draw_Damage_Message_Queue();
-                            RUSS::Mox_Sync_Update();
+                            RUSS::Mox_Sync_Update(owner);
                             timer::Release_Time(1);
                             video::Clip_Off();
                             graphics::Reset_Window();
                         }
                     } else {
-                        BEAMS::Draw_Shield_Hit_Once_Through(target_unit_idx, shield_hit_dir, MOX::cur_combat_x * -20 + x, MOX::cur_combat_y * -20 + y);
+                        BEAMS::Draw_Shield_Hit_Once_Through(owner, target_unit_idx, shield_hit_dir, MOX::cur_combat_x * -20 + x, MOX::cur_combat_y * -20 + y);
                     }
                 }
             }
@@ -609,13 +618,13 @@ namespace CMBTMIS {
             int16_t death_type = CMBTFIRE::Is_Combat_Ship_Dead(target_unit_idx);
             if (death_type != 0) {
                 int16_t off_x, off_y;
-                COMBINIT::Ship_Center_Offsets(target_unit_idx, &off_x, &off_y);
-                CMBTFIRE::Destroy_Ship(target_unit_idx, x - off_x, y - off_y, death_type);
+                COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_unit_idx, &off_x, &off_y);
+                CMBTFIRE::Destroy_Ship(owner, target_unit_idx, x - off_x, y - off_y, death_type);
             }
         }
 
         if (TECHDATA::weapons[type].type == WEAPON_TYPE_FIGHTER) {
-            Finish_Fighter_Sortie(game::current_state, game::current_combat, missile_idx, type);
+            Finish_Fighter_Sortie(world, game::current_combat, missile_idx, type);
         }
 
         return 0;
@@ -673,13 +682,13 @@ namespace CMBTMIS {
         return weakest_idx;
     }
 
-    void __cdecl Get_Multiple_Torpedo_Coords(int16_t missile_idx, int16_t group_size, int16_t* out_x, int16_t* out_y) {
+    void Get_Multiple_Torpedo_Coords(const game::s_game_state& world, int16_t missile_idx, int16_t group_size, int16_t* out_x, int16_t* out_y) {
         uint8_t facing_dir = (uint8_t)MOX::missile[missile_idx].facing_dir;
 
         memset(out_x, 0, sizeof(*out_x) * 4);
         memset(out_y, 0, sizeof(*out_y) * 4);
 
-        int32_t stardate_mod = game::current_state.stardate % 2;
+        int32_t stardate_mod = world.stardate % 2;
 
         if (group_size == 2) {
             if (stardate_mod == 1) {
@@ -713,7 +722,7 @@ namespace CMBTMIS {
         }
     }
 
-    void __cdecl Get_Multiple_Missile_Coords(int16_t missile_idx, int16_t quantity, int16_t* out_x, int16_t* out_y) {
+    void Get_Multiple_Missile_Coords(const game::s_game_state& world, int16_t missile_idx, int16_t quantity, int16_t* out_x, int16_t* out_y) {
         uint8_t dir = (uint8_t)MOX::missile[missile_idx].facing_dir;
 
         memset(out_x, 0, sizeof(*out_x) * 9);
@@ -732,7 +741,7 @@ namespace CMBTMIS {
                 break;
 
             case 3:
-                if ((game::current_state.stardate % 2) == 1) {
+                if ((world.stardate % 2) == 1) {
                     out_x[1] = CMBTMIS::missile_group_offset[dir][6];
                     out_y[1] = CMBTMIS::missile_group_offset[dir][7];
                     out_x[2] = CMBTMIS::missile_group_offset[dir][14];
@@ -813,7 +822,7 @@ namespace CMBTMIS {
         }
     }
 
-    void __cdecl Fighter_Combat_SFX(int16_t missile_idx, int16_t x, int16_t y, int16_t dmg, int16_t sys_dmg) {
+    void Fighter_Combat_SFX(game::s_game& owner, int16_t missile_idx, int16_t x, int16_t y, int16_t dmg, int16_t sys_dmg) {
         int16_t missile_type;
         int16_t target_unit_idx;
         int16_t target_x_scr, target_y_scr;
@@ -832,13 +841,13 @@ namespace CMBTMIS {
 
         if (missile->target_is_missile) {
             if (!Missile_On_Combat_Screen(target_unit_idx)) {
-                COMBINIT::Snap_Center_Combat_Screen(MOX::missile[target_unit_idx].x / 20, MOX::missile[target_unit_idx].y / 20);
+                COMBINIT::Snap_Center_Combat_Screen(owner.world, MOX::missile[target_unit_idx].x / 20, MOX::missile[target_unit_idx].y / 20);
             }
             target_x_scr = MOX::missile[target_unit_idx].x - MOX::cur_combat_x * 20;
             target_y_scr = MOX::missile[target_unit_idx].y - MOX::cur_combat_y * 20;
         } else {
             if (!CMBTDRW1::Ship_Completely_On_Screen(target_unit_idx)) {
-                COMBINIT::Snap_Center_Combat_Screen(MOX::combat_data[target_unit_idx].x, MOX::combat_data[target_unit_idx].y);
+                COMBINIT::Snap_Center_Combat_Screen(owner.world, MOX::combat_data[target_unit_idx].x, MOX::combat_data[target_unit_idx].y);
             }
             target_x_scr = x - MOX::cur_combat_x * 20;
             target_y_scr = y - MOX::cur_combat_y * 20;
@@ -851,7 +860,7 @@ namespace CMBTMIS {
         if (beam_count > 9) beam_count = 9;
         if (beam_count < 1) beam_count = 1;
 
-        CMBTMIS::Get_Multiple_Missile_Coords(missile_idx, beam_count, missile_x_offsets, missile_y_offsets);
+        CMBTMIS::Get_Multiple_Missile_Coords(owner.world, missile_idx, beam_count, missile_x_offsets, missile_y_offsets);
         shot_idx = 0;
 
         do {
@@ -862,7 +871,7 @@ namespace CMBTMIS {
             missile->type = missile_type;
 
             if (!missile->target_is_missile && missile->target_unit_idx == MOX::dont_draw_ship) {
-                COMBINIT::Ship_Center_Offsets(missile->target_unit_idx, &off_x, &off_y);
+                COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, missile->target_unit_idx, &off_x, &off_y);
                 graphics::Set_Window(0, 0, 639, 350);
                 video::Clip_On();
                 CMBTDRW1::Draw_Ship(missile->target_unit_idx, target_x_scr - off_x, target_y_scr - off_y);
@@ -875,11 +884,11 @@ namespace CMBTMIS {
                 beams[i * 2 + 1] = missile_y_offsets[i] + source_y_scr - 2;
             }
 
-            CMBTMIS::Draw_Fighter(missile_idx, source_x_scr, source_y_scr, 1);
-            int16_t owner = CMBTMIS::Missile_Owner(missile_idx).code;
-            drawing = BEAMS::Draw_Fighter_Beam(beams, beam_count, target_x_scr, target_y_scr, MOX::fighter_beam_type[owner], shot_idx);
+            CMBTMIS::Draw_Fighter(owner.world, missile_idx, source_x_scr, source_y_scr, 1);
+            int16_t side = CMBTMIS::Missile_Owner(missile_idx).code;
+            drawing = BEAMS::Draw_Fighter_Beam(beams, beam_count, target_x_scr, target_y_scr, MOX::fighter_beam_type[side], shot_idx);
 
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             timer::Release_Time(1);
             shot_idx++;
         } while (drawing);
@@ -888,7 +897,7 @@ namespace CMBTMIS {
             BEAMS::Add_Damage_Indicator_For_Missile(target_x_scr, target_y_scr, 1, dmg);
             BEAMS::Draw_Damage_Message_Queue_Until_Done();
         } else {
-            COMBINIT::Ship_Center_Offsets(target_unit_idx, &off_x, &off_y);
+            COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, target_unit_idx, &off_x, &off_y);
             BEAMS::Add_Damage_Indicator_For_Ship(target_x_scr - off_x, target_y_scr - off_y, target_unit_idx, 1, dmg, sys_dmg);
 
             while (!BEAMS::Done_Drawing_Damage_Message_Queue()) {
@@ -898,11 +907,11 @@ namespace CMBTMIS {
                 graphics::Set_Window(0, 0, 639, 350);
                 video::Clip_On();
                 if (target_unit_idx == MOX::dont_draw_ship) {
-                    COMBINIT::Ship_Center_Offsets(target_unit_idx, &off_x, &off_y);
+                    COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, target_unit_idx, &off_x, &off_y);
                     CMBTDRW1::Draw_Ship(target_unit_idx, target_x_scr - off_x, target_y_scr - off_y);
                 }
                 BEAMS::Draw_Damage_Message_Queue();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(1);
                 video::Clip_Off();
                 graphics::Reset_Window();
@@ -978,7 +987,7 @@ namespace CMBTMIS {
         return 1;
     }
 
-    void __cdecl Draw_Fighter(int16_t missile_idx, int16_t base_x, int16_t base_y, int16_t combat_view_type) {
+    void Draw_Fighter(const game::s_game_state& world, int16_t missile_idx, int16_t base_x, int16_t base_y, int16_t combat_view_type) {
         int16_t rand_x = 0;
         int16_t rand_y = 0;
         int16_t num_missiles;
@@ -999,7 +1008,7 @@ namespace CMBTMIS {
             num_missiles = 1;
         }
 
-        Get_Multiple_Missile_Coords(missile_idx, num_missiles, x_coords, y_coords);
+        Get_Multiple_Missile_Coords(world, missile_idx, num_missiles, x_coords, y_coords);
 
         if (combat_view_type == 1) {
             window_height = 479;
@@ -1040,7 +1049,7 @@ namespace CMBTMIS {
         graphics::Reset_Window();
     }
 
-    void __cdecl Draw_Missile(int16_t missile_idx, int16_t screen_x, int16_t screen_y, int16_t draw_fullscreen_view) {
+    void Draw_Missile(const game::s_game_state& world, int16_t missile_idx, int16_t screen_x, int16_t screen_y, int16_t draw_fullscreen_view) {
         if (MOX::missile[missile_idx].type > WEAPON_NO_WEAPONS) {
             if (Missile_On_Combat_Screen(missile_idx) != 0 || draw_fullscreen_view != 0) {
                 Missile_Owner(missile_idx).code;
@@ -1061,7 +1070,7 @@ namespace CMBTMIS {
                 if (final_target_idx != MOX::cur_ship || MOX::draw_active_missiles == 1) {
                     int16_t weapon_type = MOX::missile[missile_idx].type;
                     if (TECHDATA::weapons[weapon_type].type == WEAPON_TYPE_FIGHTER) {
-                        Draw_Fighter(missile_idx, screen_x, screen_y, draw_fullscreen_view);
+                        Draw_Fighter(world, missile_idx, screen_x, screen_y, draw_fullscreen_view);
                         return;
                     }
 
@@ -1070,7 +1079,7 @@ namespace CMBTMIS {
                     int16_t coords_y[10];
 
                     if (TECHDATA::weapons[weapon_type].type != WEAPON_TYPE_MISSILE && weapon_type != WEAPON_ANTI_MATTER_TORP) {
-                        Get_Multiple_Torpedo_Coords(missile_idx, count, coords_y, coords_x);
+                        Get_Multiple_Torpedo_Coords(world, missile_idx, count, coords_y, coords_x);
                         graphics::Set_Window(0, 0, 0x27f, (draw_fullscreen_view == 1) ? 0x1df : 0x15e);
                         video::Clip_On();
                         for (int32_t i = 0; i < count; ++i) {
@@ -1079,7 +1088,7 @@ namespace CMBTMIS {
                         video::Clip_Off();
                         graphics::Reset_Window();
                     } else {
-                        Get_Multiple_Missile_Coords(missile_idx, count, coords_y, coords_x);
+                        Get_Multiple_Missile_Coords(world, missile_idx, count, coords_y, coords_x);
                         graphics::Set_Window(0, 0, 0x27f, (draw_fullscreen_view == 1) ? 0x1df : 0x15e);
                         video::Clip_On();
                         for (int32_t i = 0; i < count; ++i) {
@@ -1093,26 +1102,27 @@ namespace CMBTMIS {
         }
     }
 
-    void __cdecl Fire_Missile(int16_t source_idx, int16_t target_idx, int16_t weapon_slot, int16_t is_anti_rocket) {
+    void Fire_Missile(game::s_game& owner, int16_t source_idx, int16_t target_idx, int16_t weapon_slot, int16_t is_anti_rocket) {
+        auto& world = owner.world;
         const auto missile_idx = Next_Missile_Id(game::current_combat, MOX::combat_data[source_idx].owner);
         if (missile_idx == -1) return;
         s_launch_geometry geometry{};
-        COMBINIT::Ship_Center_Offsets(source_idx, &geometry.source_x, &geometry.source_y);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, source_idx, &geometry.source_x, &geometry.source_y);
         geometry.source_x += MOX::combat_data[source_idx].x * 20;
         geometry.source_y += MOX::combat_data[source_idx].y * 20;
         if (is_anti_rocket == 0) {
-            COMBINIT::Ship_Center_Offsets(target_idx, &geometry.target_x, &geometry.target_y);
+            COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_idx, &geometry.target_x, &geometry.target_y);
             geometry.target_x += MOX::combat_data[target_idx].x * 20;
             geometry.target_y += MOX::combat_data[target_idx].y * 20;
         }
-        Initialize_Flyer_Launch(game::current_state, game::current_combat, missile_idx, source_idx, target_idx,
+        Initialize_Flyer_Launch(world, game::current_combat, missile_idx, source_idx, target_idx,
             weapon_slot, is_anti_rocket, MOX::combat_init != 0, geometry);
         if (MOX::apply_damage_to_planet == 1) {
-            CMBTSPEC::Missile_Launch_FX(missile_idx, geometry.target_x, geometry.target_y, is_anti_rocket);
+            CMBTSPEC::Missile_Launch_FX(owner, missile_idx, geometry.target_x, geometry.target_y, is_anti_rocket);
         } else {
-            Resolve_Missile(missile_idx, geometry.target_x, geometry.target_y);
+            Resolve_Missile(owner, missile_idx, geometry.target_x, geometry.target_y);
         }
-        Merge_Missile(missile_idx);
+        Merge_Missile(world, game::current_combat, missile_idx, MOX::apply_damage_to_planet != 0);
     }
 
     void Initialize_Flyer_Launch(const game::s_game_state& world, game::s_combat_context& combat,
@@ -1178,16 +1188,16 @@ namespace CMBTMIS {
         Merge_Missile(world, combat, index, true);
     }
 
-    void __cdecl Draw_Missiles(void) {
+    void Draw_Missiles(const game::s_game_state& world) {
         for (int16_t i = MAX_COMBAT_FLYERS - 1; i >= 0; --i) {
             int16_t screen_x = MOX::missile[i].x - (MOX::cur_combat_x * 20);
             int16_t screen_y = MOX::missile[i].y - (MOX::cur_combat_y * 20);
 
-            Draw_Missile(i, screen_x, screen_y, 0);
+            Draw_Missile(world, i, screen_x, screen_y, 0);
         }
     }
 
-    void __cdecl Draw_Missile_Status(int16_t x_off, int16_t y_off, int16_t missile_idx) {
+    void Draw_Missile_Status(const game::s_game_state& world, int16_t x_off, int16_t y_off, int16_t missile_idx) {
         char status_str[40];
         char msg_buf[80];
         s_animation_header* anim;
@@ -1198,7 +1208,7 @@ namespace CMBTMIS {
         anim = (s_animation_header*)buffer::Buffer_Reload("combat.lbx", 45, MOX::global_cache_seg);
         animate::Draw(401, 379, anim);
 
-        CMBTMIS::Draw_Missile(missile_idx, x_off + 44, y_off + 44, 1);
+        CMBTMIS::Draw_Missile(world, missile_idx, x_off + 44, y_off + 44, 1);
         fonts::Set_Font_Style(0, &MOX::combat_green);
 
         KEN::Ken_Get_Text_Message(52, msg_buf, 80);

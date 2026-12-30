@@ -101,7 +101,7 @@ namespace orion2re::lua {
         bool accepted,
         const std::string& diagnostic,
         uint32_t* size);
-    bool Process_Lua_Network_Setup_Offer(const ::game::s_game& owner,
+    bool Process_Lua_Network_Setup_Offer(::game::s_game& owner,
         const void* payload,
         uint32_t payload_size,
         e_lua_network_setup_kind expected_kind,
@@ -156,7 +156,7 @@ namespace orion2re::lua {
         std::string* diagnostic);
     bool Capture_Lua_Network_State(const ::game::s_game& owner,
         void* buffer, uint32_t capacity, uint32_t* size, std::string* diagnostic);
-    bool Prepare_Lua_Network_State(const ::game::s_game& owner,
+    bool Prepare_Lua_Network_State(::game::s_game& owner,
         const void* buffer,
         uint32_t size,
         uint32_t native_ship_count,

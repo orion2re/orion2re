@@ -170,15 +170,15 @@ namespace MOX {
 namespace CMBTMIS {
     int8_t missile_initiative;
 
-    void Reconsider_Fighter_Target(int16_t missile_idx) {
-        Retarget_Missile(missile_idx);
-    }
-
-    void __cdecl Retarget_Missile(int16_t) {
+    void Retarget_Missile(const game::s_game_state&, game::s_combat_context&, int16_t) {
         ++retarget_count;
     }
 
-    char __cdecl Move_Missile(int16_t missile_idx, int16_t, int16_t, int16_t) {
+    void Reconsider_Fighter_Target(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx) {
+        Retarget_Missile(world, combat, missile_idx);
+    }
+
+    char Move_Missile(game::s_game&, int16_t missile_idx, int16_t, int16_t, int16_t) {
         missile_data[missile_idx].travel_dist = 0;
         return 1;
     }
@@ -187,7 +187,7 @@ namespace CMBTMIS {
         return 0;
     }
 
-    int16_t __cdecl Resolve_Missile(int16_t, int16_t, int16_t, bool) {
+    int16_t Resolve_Missile(game::s_game&, int16_t, int16_t, int16_t, bool) {
         return 0;
     }
 
@@ -195,7 +195,7 @@ namespace CMBTMIS {
         return missile_data[missile_idx].owner.get();
     }
 
-    void __cdecl Kill_Missile(int16_t) {
+    void Kill_Missile(const game::s_game_state&, game::s_combat_context&, int16_t) {
     }
 } // namespace CMBTMIS
 
@@ -210,7 +210,7 @@ namespace CMBTDRW1 {
 } // namespace CMBTDRW1
 
 namespace RUSS {
-    void __cdecl Mox_Sync_Update() {
+    void Mox_Sync_Update(game::s_game&) {
     }
 } // namespace RUSS
 
@@ -218,6 +218,10 @@ namespace COMBINIT {
     void __cdecl Ship_Center_Offsets(int16_t, int16_t* out_x, int16_t* out_y) {
         *out_x = 0;
         *out_y = 0;
+    }
+
+    void Ship_Center_Offsets(const game::s_game_state&, const game::s_combat_context&, int16_t ship_idx, int16_t* out_x, int16_t* out_y) {
+        Ship_Center_Offsets(ship_idx, out_x, out_y);
     }
 
     int16_t __cdecl Calc_Combat_Shield_Max(int16_t) {
@@ -240,7 +244,7 @@ namespace COMBINIT {
 namespace CMBTFIRE {
     void Retarget_Missiles_Aimed_At(const game::s_game_state&, game::s_combat_context&, int16_t) {}
 
-    int16_t __cdecl Fire_Ship(
+    int16_t Fire_Ship(game::s_game&,
         int16_t, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t) {
         final_fire_count++;
         return 0;
@@ -267,13 +271,13 @@ namespace CMBTAI {
         return 1;
     }
 
-    bool __cdecl Safe_To_Fire_Sphere_Weapon(int16_t) {
+    bool Safe_To_Fire_Sphere_Weapon(const game::s_game_state&, int16_t) {
         return false;
     }
 } // namespace CMBTAI
 
 namespace CMBTSPEC {
-    void __cdecl Draw_Cloak(int16_t ship, int16_t mode) {
+    void Draw_Cloak(const game::s_game_state&, int16_t ship, int16_t mode) {
         cloak_draw_count++;
         TEST_COMBAT1::cloak_draws.push_back({ship, mode, MOX::combat_data[ship].special_status_flag});
     }

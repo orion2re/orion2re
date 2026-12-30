@@ -228,7 +228,7 @@ namespace TEST_COLONY_POP_GROWTH {
 } // namespace TEST_COLONY_POP_GROWTH
 
 namespace orion2re::lua::game {
-    std::int16_t Modify_Population_Growth(
+    std::int16_t Modify_Population_Growth(::game::s_game&,
         const s_population_growth_context* context, std::int64_t growth) {
         ++population_growth_calls;
         population_growth_context = *context;
@@ -335,6 +335,7 @@ namespace MSG_ {
 }
 
 namespace RUSS {
+    void __cdecl Mox_Update(game::s_game&) { Mox_Update(); }
     void __cdecl Assert_Settings() {
         ++TEST_COLONY_POP_GROWTH::services.settings_checks;
     }
@@ -492,6 +493,7 @@ namespace COLCALC {
     void Colony_BC_Production(const game::s_game_state&, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_BC_Production(id, c, out); }
     void Pass_Out_Imports(game::s_game_state&, game::id_player p, game::id_colony id) { Pass_Out_Imports(p, id); }
     void Pass_Out_Imports(game::s_game_state&, game::id_player p, game::id_colony id, int16_t) { Pass_Out_Imports(p, id); }
+    void Pass_Out_Imports(game::s_game&, game::s_game_state&, game::id_player p, game::id_colony id, int16_t) { Pass_Out_Imports(p, id); }
     void Update_Player_Stats(game::s_game_state&, s_player* player) { Update_Player_Stats(player); }
     void Update_Player_Stats(game::s_game_state&, s_player* player, int16_t) { Update_Player_Stats(player); }
     void __cdecl Twiddle_Initial_Homeworld(game::id_colony colony_id, s_colony*) {
@@ -501,8 +503,8 @@ namespace COLCALC {
         Twiddle_Initial_Homeworld(colony_id, &colony);
     }
 
-    void __cdecl Compute_Player_Maintenance(s_player* player, STRBUILD::s_builder* builder) {
-        TEST_COLONY_POP_GROWTH::services.maintenance_summary_player = (int16_t)(player - game::current_state.players.data());
+    void Compute_Player_Maintenance(game::s_game_state& world, s_player* player, STRBUILD::s_builder* builder) {
+        TEST_COLONY_POP_GROWTH::services.maintenance_summary_player = (int16_t)(player - world.players.data());
         STRBUILD::Cat(builder, "Maintenance detail");
     }
 
@@ -682,13 +684,13 @@ namespace invasion {
 }
 
 namespace maintain {
-    void Player_Maintenance(game::s_game_state&, game::id_player player) {
+    void Player_Maintenance(game::s_game&, game::id_player player) {
         TEST_COLONY_POP_GROWTH::services.maintenance.push_back(static_cast<int16_t>(player.id));
     }
 }
 
 namespace TEXTBOX {
-    void __cdecl Text_Box(const char* title, const char* text) {
+    void Text_Box(game::s_game&, const char* title, const char* text) {
         TEST_COLONY_POP_GROWTH::services.titles.emplace_back(title);
         TEST_COLONY_POP_GROWTH::services.texts.emplace_back(text);
     }

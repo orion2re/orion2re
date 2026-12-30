@@ -281,7 +281,7 @@ namespace COMBINIT {
         Ship_Center_Offsets(i, x, y);
     }
 
-    void __cdecl Snap_Center_Combat_Screen(int16_t, int16_t) {
+    void Snap_Center_Combat_Screen(const game::s_game_state&, int16_t, int16_t) {
     }
 }
 
@@ -316,7 +316,7 @@ namespace CMBTDRW1 {
         ++cloak_frame_count;
     }
 
-    void __cdecl Get_Draw_Ship_Offsets(int16_t, int16_t* x, int16_t* y) {
+    void Get_Draw_Ship_Offsets(const game::s_game_state&, int16_t, int16_t* x, int16_t* y) {
         *x = 0;
         *y = 0;
     }
@@ -438,23 +438,23 @@ namespace CMBTFIRE {
         return 0;
     }
 
-    void __cdecl Destroy_Ship(int16_t, int16_t, int16_t, int16_t) {
+    void Destroy_Ship(game::s_game&, int16_t, int16_t, int16_t, int16_t) {
     }
 }
 
 namespace CMBTMIS {
-    char __cdecl Move_Missile(int16_t, int16_t, int16_t, int16_t distance) {
+    char Move_Missile(game::s_game&, int16_t, int16_t, int16_t, int16_t distance) {
         ++missile_move_call_count;
         missile_move_distance = distance;
         return missile_move_result;
     }
 
-    int16_t __cdecl Resolve_Missile(int16_t, int16_t, int16_t, bool) {
+    int16_t Resolve_Missile(game::s_game&, int16_t, int16_t, int16_t, bool) {
         ++missile_resolve_call_count;
         return 0;
     }
 
-    void __cdecl Retarget_Missile(int16_t) {
+    void Retarget_Missile(const game::s_game_state&, game::s_combat_context&, int16_t) {
     }
 
     game::owner_slot __cdecl Missile_Owner(int16_t) {
@@ -469,10 +469,9 @@ namespace CMBTMIS {
         return Get_Missile_Hits(type, owner.code, flags);
     }
 
-    void __cdecl Kill_Missile(int16_t) {
+    void Kill_Missile(const game::s_game_state&, game::s_combat_context&, int16_t) {
     }
 
-    void Kill_Missile(const game::s_game_state&, game::s_combat_context&, int16_t index) { Kill_Missile(index); }
 }
 
 namespace game_random {
@@ -591,11 +590,11 @@ namespace ERIC {
 }
 
 namespace COMBAT1 {
-    void __cdecl Assign_Combat_Grids(int16_t ship) {
+    void Assign_Combat_Grids(const game::s_game_state&, int16_t ship) {
         ++TEST_CMBTSPEC::grid_calls;
         TEST_CMBTSPEC::grid_ship = ship;
     }
-    void Recalculate_Combat_Ship(int16_t ship, bool reset) {
+    void Recalculate_Combat_Ship(const game::s_game_state&, game::s_combat_context&, int16_t ship, bool reset) {
         ++TEST_CMBTSPEC::recalculate_calls;
         TEST_CMBTSPEC::recalculated_ship = ship;
         TEST_CMBTSPEC::reset_movement = reset;

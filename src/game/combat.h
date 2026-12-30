@@ -15,9 +15,9 @@ namespace COMBAT {
      * @param summary Output summary text buffer.
      * @param details Output details text buffer.
      */
-    int16_t Strategic_Combat(std::span<const game::id_ship> plr1_ships, std::span<const game::id_ship> plr2_ships, game::s_star_destination destination, game::id_colony colony_idx, char* summary, int32_t summary_size, char* details, int32_t details_size);
+    int16_t Strategic_Combat(game::s_game& owner, std::span<const game::id_ship> plr1_ships, std::span<const game::id_ship> plr2_ships, game::s_star_destination destination, game::id_colony colony_idx, char* summary, int32_t summary_size, char* details, int32_t details_size);
     // Resolve and settle a strategic fleet battle without binding the live combat queue.
-    int16_t Strategic_Combat(game::s_game_state& world, std::span<const game::id_ship> attackers,
+    int16_t Strategic_Combat(game::s_game& owner, std::span<const game::id_ship> attackers,
         std::span<const game::id_ship> defenders, game::s_star_destination destination, game::id_colony colony);
 
     /**
@@ -28,18 +28,15 @@ namespace COMBAT {
      * @param base_ocv_bonus Extra base OCV bonus to apply.
      * @param unused_lore_bonus Unused bonus slot retained to match current call sites.
      */
-    void Qload_Ships(std::span<const game::id_ship> keys, int16_t beam_defense_bonus, int16_t damage_bonus, int16_t base_ocv_bonus, int16_t unused_lore_bonus);
 
     /**
      * Return the colony's total strategic-defense hit pool.
      */
-    int16_t __cdecl Get_Colony_Hits();
 
     /**
      * Return a random active hostile target, falling back to colony defense slot 0 when applicable.
      * @param ship_idx Attacking queue index.
      */
-    int16_t __cdecl QGet_Target(int16_t ship_idx);
     int16_t QGet_Target(game::s_game_state& world, const game::s_combat_context& battle, int16_t ship_idx);
 
     /**
@@ -61,15 +58,13 @@ namespace COMBAT {
      * @param ship_idx Attacking queue index.
      * @param target_idx Target queue index.
      */
-    void __cdecl Beam_Attack(int16_t ship_idx, int16_t target_idx);
-    void Beam_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker, int16_t target);
+    void Beam_Attack(game::s_game& owner, game::s_combat_context& battle, int16_t attacker, int16_t target);
 
     /**
      * Resolve missile attacks from one strategic-combat ship against the current target.
      * @param attacker_idx Attacking queue index.
      * @param target_idx Target queue index.
      */
-    void __cdecl Missile_Attack(int16_t attacker_idx, int16_t target_idx);
     void Missile_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker, int16_t target);
 
     /**
@@ -77,14 +72,12 @@ namespace COMBAT {
      * @param attacker_idx Attacking queue index.
      * @param target_idx Target queue index.
      */
-    void __cdecl Strat_Special_Attack(int16_t attacker_idx, int16_t target_idx);
     void Strat_Special_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx, int16_t target_idx);
 
     /**
      * Apply one ship's bombing attack to colony defense slot 0.
      * @param attacker_idx Attacking queue index.
      */
-    void __cdecl Strat_Bomb_Attack(int16_t attacker_idx);
     void Strat_Bomb_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker);
 
     /**
@@ -95,14 +88,14 @@ namespace COMBAT {
      * @param colony_damage_flags Initial colony defense flags snapshot.
      * @param outcome_type Final combat outcome code.
      */
-    void __cdecl Build_End_Of_Combat_Message(char* result_msg, int32_t result_msg_size, char* stats_msg, int32_t stats_msg_size, int16_t star_idx, int16_t colony_damage_flags, int16_t outcome_type);
+    void Build_End_Of_Combat_Message(const game::s_game_state& world, char* result_msg, int32_t result_msg_size, char* stats_msg, int32_t stats_msg_size, int16_t star_idx, int16_t colony_damage_flags, int16_t outcome_type);
 
     /**
      * Display the supplied summary and details strings in a text box.
      * @param summary Text box title or summary string.
      * @param details Text box body string.
      */
-    void __cdecl Message_Box_Titled(char* summary, char* details);
+    void Message_Box_Titled(game::s_game& owner, char* summary, char* details);
 
     /**
      * Apply shield-adjusted damage to a strategic-combat entry and mark it destroyed when depleted.
@@ -133,25 +126,19 @@ namespace COMBAT {
      */
     void __cdecl Get_Non_Player_Name(game::owner_slot owner, char* out_name, int32_t out_name_size);
 
-    /**
-     * Resolve strategic colony bombardment and return remaining colony hit units.
-     * @param attackers Ordered attacker ship keys.
-     * @param colony_id Target colony index.
-     */
-    int16_t Strategic_Bombardment(std::span<const game::id_ship> attackers, game::id_colony colony_id);
     // Generate strategic hit counts using private combat scratch. Does not apply colony casualties.
-    void Strategic_Bombardment(game::s_game_state& world, s_combat_bomb_result& result);
+    void Strategic_Bombardment(game::s_game& owner, s_combat_bomb_result& result);
 
     /**
      * Run tactical bombardment and write the resulting bombardment state.
      * @param keys Attacker ship keys, sorted during bombardment setup.
      * @param bomb_result Output bombardment result structure.
      */
-    void Tactical_Bombardment(std::span<game::id_ship> keys, s_combat_bomb_result* bomb_result);
+    void Tactical_Bombardment(game::s_game& owner, std::span<game::id_ship> keys, s_combat_bomb_result* bomb_result);
 
     /**
      * Collect eligible attacker ships at the target colony and dispatch bombardment resolution.
      * @param bomb_result Input and output bombardment result structure.
      */
-    void __cdecl Bombardment(s_combat_bomb_result* bomb_result);
+    void Bombardment(game::s_game& owner, s_combat_bomb_result* bomb_result);
 } // namespace COMBAT

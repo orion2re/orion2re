@@ -103,7 +103,6 @@ namespace COMBAT1 {
 
     // Refreshes speed and, when configured, current-turn movement and combat bonuses.
     // tractor_applied: nonzero when this refresh immediately follows a new tractor link.
-    void Recalculate_Combat_Ship(int16_t ship_idx, bool tractor_applied = false);
     void Recalculate_Combat_Ship(const game::s_game_state& world, game::s_combat_context& combat,
         int16_t ship_idx, bool tractor_applied = false);
     void Recalculate_Combat_Movement(const game::s_game_state& world, game::s_combat_context& combat,
@@ -122,12 +121,10 @@ namespace COMBAT1 {
 
     // Resets and refreshes per-turn combat state for one ship.
     // ship_idx: combat ship index to initialize.
-    void __cdecl Init_Ship_For_Start_Of_Turn(int16_t ship_idx);
     void Init_Ship_For_Start_Of_Turn(const game::s_game_state& world, game::s_combat_context& combat, int16_t ship_idx);
 
     // Compares two ship indices by tactical initiative for qsort.
     // p1/p2: pointers to int16_t ship indices.
-    int __cdecl qsort_ship_initiative(const void* p1, const void* p2);
 
     // Computes the initiative score used for combat turn ordering.
     // ship_idx: combat ship index to score.
@@ -138,33 +135,33 @@ namespace COMBAT1 {
 
     // Selects the next strict-mode ship without updating combat presentation.
     // action: disposition of the previously selected ship.
-    int16_t Select_Next_Strict_Ship(COMBAT_SHIP_ACTION action);
-    int16_t Select_Next_Classic_Ship(COMBAT_SHIP_ACTION action);
+    int16_t Select_Next_Strict_Ship(const game::s_game_state& world, COMBAT_SHIP_ACTION action);
+    int16_t Select_Next_Classic_Ship(const game::s_game_state& world, COMBAT_SHIP_ACTION action);
     bool Combat_Side_Wait_Is_Available();
     int16_t Add_Combat_Side_Wait_Field();
     bool Consume_Combat_Side_Wait_Input(int16_t* input_value);
-    int16_t Select_After_Combat_Side_Wait();
+    int16_t Select_After_Combat_Side_Wait(const game::s_game_state& world);
 
     extern uint16_t start_of_turn;
 
     // Advances to the next eligible unit in the combat turn-order list.
     // unused_player_idx: reserved caller context, currently unused.
-    int16_t __cdecl Next_Ship(int16_t unused_player_idx);
+    int16_t Next_Ship(game::s_game& owner, int16_t unused_player_idx);
 
-    int16_t __cdecl Ship_Controlled_By_Computer(int16_t ship_idx);
+    int16_t Ship_Controlled_By_Computer(const game::s_game_state& world, int16_t ship_idx);
 
     // Sends one encoded tactical-combat message to the remote player.
     // player_idx: destination player index; message_code/arg1/arg2/arg3: encoded payload values.
-    int32_t __cdecl Send_Tactical_Combat_Message(game::id_player player, int16_t message_code, int16_t arg1, int16_t arg2, int16_t arg3);
-    int32_t Send_Combat_Side_Wait_Message(game::id_player player);
+    int32_t Send_Tactical_Combat_Message(game::s_game& owner, game::id_player player, int16_t message_code, int16_t arg1, int16_t arg2, int16_t arg3);
+    int32_t Send_Combat_Side_Wait_Message(game::s_game& owner, game::id_player player);
 
-    void __cdecl Add_Tactical_Combat_Fields(void);
+    void Add_Tactical_Combat_Fields(const game::s_game_state& world);
 
     void __cdecl Add_Missile_Fields(void);
 
     // Rebuilds occupancy and move overlays for the combat grid.
     // active_ship_idx: ship whose movement overlay should be refreshed.
-    void __cdecl Assign_Combat_Grids(int16_t active_ship_idx);
+    void Assign_Combat_Grids(const game::s_game_state& world, int16_t active_ship_idx);
     void Rebuild_Combat_Occupancy(const game::s_game_state& world, game::s_combat_context& combat,
         int16_t active_ship_idx, bool populate, bool expand_active);
 
@@ -182,20 +179,20 @@ namespace COMBAT1 {
 
     // Validates and resolves a boarding attempt against the selected target.
     // attacker_idx/defender_idx: combat ship indices.
-    void Initiate_Boarding_Action(const game::s_game_state& world, int16_t attacker_idx, int16_t defender_idx);
+    void Initiate_Boarding_Action(game::s_game& owner, int16_t attacker_idx, int16_t defender_idx);
 
     // Advances and resolves seeking missiles for the current combat pass.
     // player_idx: player whose pass is being processed.
-    void __cdecl Seeking_Missiles(game::owner_slot owner, bool time_warp_only);
+    void Seeking_Missiles(game::s_game& owner, game::owner_slot side, bool time_warp_only);
 
     // Runs one tactical-combat turn pass.
     // active_player_id: side being processed; time_warp_only: nonzero limits work to the special-gated pass.
     void Do_Combat_Turn(game::s_game& owner, game::owner_slot active_owner, int16_t time_warp_only);
     // Restores an eligible ordinary cloak after its configured firing delay.
     // ship_idx: combat ship index whose ordinary cloak state should be maintained.
-    void Update_Ordinary_Cloak(int16_t ship_idx);
+    void Update_Ordinary_Cloak(const game::s_game_state& world, int16_t ship_idx);
     // Applies end-of-round phasing-cloak timer countdown and reversion for all combat ships.
-    void Update_Phasing_Cloak_Timers(game::s_combat_context& combat, bool time_warp_only);
+    void Update_Phasing_Cloak_Timers(const game::s_game_state& world, game::s_combat_context& combat, bool time_warp_only);
     int16_t __cdecl Check_For_Winner();
     int16_t Calc_Current_Speed(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx);
     int16_t Get_Number_Of_Ships_In_Stasis(const game::s_combat_context& combat, int16_t source_ship_idx);
@@ -203,14 +200,12 @@ namespace COMBAT1 {
     // Cancels a blocked retreat only if the ship is due to retreat in this pass.
     bool Prepare_Pending_Retreat(game::s_combat_context& combat, int16_t ship_idx, game::owner_slot active_owner,
         bool initiative, bool time_warp_only);
-    void Process_Live_Retreats(game::owner_slot active_owner, bool time_warp_only);
+    void Process_Live_Retreats(game::s_game& owner, game::owner_slot active_owner, bool time_warp_only);
 
-    bool Validate_Retreating_Ship(int16_t ship_idx);
-    void __cdecl Retreat_Ship(int16_t ship_idx);
+    bool Validate_Retreating_Ship(const game::s_game_state& world, int16_t ship_idx);
 
-    void __cdecl Remove_Continuing_Effect_Specials(int16_t source_idx);
+    void Remove_Continuing_Effect_Specials(const game::s_game_state& world, int16_t source_idx);
     void Clear_Continuing_Effect_Links(game::s_combat_context& combat, int16_t source_idx);
-    void Refresh_After_Continuing_Effect_Removal();
     void Refresh_After_Continuing_Effect_Removal(const game::s_game_state& world, game::s_combat_context& combat,
         int16_t (&ordnance)[15]);
     void Complete_Tactical_Retreat(const game::s_game_state& world, game::s_combat_context& combat,

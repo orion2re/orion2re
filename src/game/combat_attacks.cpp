@@ -39,10 +39,6 @@ namespace COMBAT {
         return -1;
     }
 
-    int16_t __cdecl QGet_Target(int16_t ship_idx) {
-        return QGet_Target(game::current_state, game::current_combat, ship_idx);
-    }
-
     void __cdecl Stellar_Converter_Attack(int16_t target_idx) {
         Stellar_Converter_Attack(game::current_combat, target_idx);
     }
@@ -85,11 +81,8 @@ namespace COMBAT {
         return target_idx;
     }
 
-    void __cdecl Beam_Attack(int16_t attacker_idx, int16_t target_idx) {
-        Beam_Attack(game::current_state, game::current_combat, attacker_idx, target_idx);
-    }
-
-    void Beam_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx, int16_t target_idx) {
+    void Beam_Attack(game::s_game& owner, game::s_combat_context& battle, int16_t attacker_idx, int16_t target_idx) {
+        auto& world = owner.world;
         s_qship* qships = battle.qcombat_data;
         int16_t beam_weapon_id = qships[attacker_idx].beam_weapon_id;
         int16_t beam_weapon_count = TECHDATA::hull_data[qships[attacker_idx].size].strat_beam;
@@ -125,7 +118,7 @@ namespace COMBAT {
                     context.weapon_id = beam_weapon_id;
                     context.beam_ordinal = static_cast<std::uint16_t>(i + 1);
                     context.beam_count = static_cast<std::uint16_t>(beam_weapon_count);
-                    final_damage = orion2re::lua::game::Modify_Combat_Beam_Damage(&context, final_damage);
+                    final_damage = orion2re::lua::game::Modify_Combat_Beam_Damage(owner, &context, final_damage);
 
                     Apply_Damage_To_Qship(qships[target_idx], (int16_t)final_damage);
 
@@ -139,10 +132,6 @@ namespace COMBAT {
                 }
             }
         }
-    }
-
-    void __cdecl Missile_Attack(int16_t attacker_idx, int16_t target_idx) {
-        Missile_Attack(game::current_state, game::current_combat, attacker_idx, target_idx);
     }
 
     void Missile_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx, int16_t target_idx) {
@@ -195,10 +184,6 @@ namespace COMBAT {
         }
     }
 
-    void __cdecl Strat_Special_Attack(int16_t attacker_idx, int16_t target_idx) {
-        Strat_Special_Attack(game::current_state, game::current_combat, attacker_idx, target_idx);
-    }
-
     void Strat_Special_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx, int16_t target_idx) {
         s_qship* attacker = &battle.qcombat_data[attacker_idx];
         int16_t weapon_id = attacker->special_weapon_id;
@@ -227,10 +212,6 @@ namespace COMBAT {
                 count--;
             }
         }
-    }
-
-    void __cdecl Strat_Bomb_Attack(int16_t attacker_idx) {
-        Strat_Bomb_Attack(game::current_state, game::current_combat, attacker_idx);
     }
 
     void Strat_Bomb_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx) {
@@ -295,9 +276,10 @@ namespace COMBAT {
         }
     }
 
-    void Tactical_Bombardment(std::span<game::id_ship> keys, s_combat_bomb_result* bomb_result) {
+    void Tactical_Bombardment(game::s_game& owner, std::span<game::id_ship> keys, s_combat_bomb_result* bomb_result) {
+        auto& world = owner.world;
         const auto colony_id = bomb_result->colony_id.get();
-        if (!game::current_state.colonies.contains(colony_id)) return;
+        if (!world.colonies.contains(colony_id)) return;
         MOX::cmbt_colony_id = colony_id;
         MOX::apply_damage_to_planet = 0;
         MOX::combat_total_ship_count = 1;
@@ -312,7 +294,7 @@ namespace COMBAT {
         struct_::Clear_Structure(MOX::missile, sizeof(s_missile) * MAX_COMBAT_FLYERS);
 
         MOX::attacking_faction = bomb_result->attacker.get();
-        MOX::defending_faction = factions::From_Player(game::current_state.colonies.at(MOX::cmbt_colony_id).owner);
+        MOX::defending_faction = factions::From_Player(world.colonies.at(MOX::cmbt_colony_id).owner);
 
         if ((uint16_t)MOX::attacking_faction.code <= MAX_PLAYERS) {
             const int16_t attacker = MOX::attacking_faction.code;
@@ -320,7 +302,6 @@ namespace COMBAT {
             MOX::fighter_bomb_type[attacker] = INITSHIP::Best_Bomb_Weapon(factions::From_Legacy(attacker));
         }
 
-        auto& world = game::current_state;
         game::Sort_Combat_Ship_Keys(world, keys);
 
         int16_t loaded_ships = 0;
@@ -329,7 +310,7 @@ namespace COMBAT {
             const auto ship_entry = world.ships.find(key);
             const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (ship && factions::Legacy_Code(ship->owner) == MOX::attacking_faction.code && ship->status == 0 && ship->d.ship_type == SHIP_TYPE_COMBAT) {
-                COMBINIT::Load_Combat_Ship(*ship, key, MOX::combat_total_ship_count);
+                COMBINIT::Load_Combat_Ship(world, *ship, key, MOX::combat_data[MOX::combat_total_ship_count], MOX::in_nebula_flag != 0);
                 MOX::combat_data[MOX::combat_total_ship_count].x = 0;
                 MOX::combat_data[MOX::combat_total_ship_count].y = 0;
                 MOX::combat_total_ship_count++;
@@ -372,7 +353,7 @@ namespace COMBAT {
 
             if (MOX::combat_total_ship_count > 1) {
                 for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-                    CMBTFIRE::Fire_Ship(i, 0, 0, 0, 0, 0, 0);
+                    CMBTFIRE::Fire_Ship(owner, i, 0, 0, 0, 0, 0, 0);
                 }
             }
 

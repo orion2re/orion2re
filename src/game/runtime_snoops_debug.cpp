@@ -149,22 +149,22 @@ namespace RUNTIME_SNOOPS_DEBUG {
             }
         }
 
-        const char* Player_Name_(int16_t player, char* buffer, size_t buffer_size) {
+        const char* Player_Name_(const game::s_game_state& world, int16_t player, char* buffer, size_t buffer_size) {
             const int16_t player_count = std::clamp<int16_t>(
-                game::current_state.player_count, 0, MAX_PLAYERS);
+                world.player_count, 0, MAX_PLAYERS);
             if (player >= 0 && player < player_count) {
                 snprintf(buffer, buffer_size, "%d: %.20s (%.15s)", (int)player,
-                    game::current_state.players[player].name, game::current_state.players[player].race_name);
+                    world.players[player].name, world.players[player].race_name);
             } else {
                 snprintf(buffer, buffer_size, "%d: invalid/unassigned", (int)player);
             }
             return buffer;
         }
 
-        const char* Star_Name_(int16_t star, char* buffer, size_t buffer_size) {
-            if (star >= 0 && star < std::ssize(game::current_state.stars)) {
+        const char* Star_Name_(const game::s_game_state& world, int16_t star, char* buffer, size_t buffer_size) {
+            if (star >= 0 && star < std::ssize(world.stars)) {
                 snprintf(buffer, buffer_size, "%d: %.15s", (int)star,
-                    game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star)).name);
+                    world.stars.at(game::Star_Key_At_Row(world, star)).name);
             } else {
                 snprintf(buffer, buffer_size, "%d: invalid", (int)star);
             }
@@ -187,18 +187,18 @@ namespace RUNTIME_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Player_Mask_(const char* label, game::player_bitmap mask) {
+        void Draw_Player_Mask_(const game::s_game_state& world, const char* label, game::player_bitmap mask) {
             char names[256] = {};
             size_t used = 0;
             const int16_t player_count = std::clamp<int16_t>(
-                game::current_state.player_count, 0, MAX_PLAYERS);
+                world.player_count, 0, MAX_PLAYERS);
             for (int16_t player = 0; player < player_count; ++player) {
                 if (!mask.test_slot(player)) {
                     continue;
                 }
                 const int result = snprintf(names + used, sizeof(names) - used,
                     "%s%d:%.20s", used == 0 ? "" : ", ", (int)player,
-                    game::current_state.players.data() != nullptr ? game::current_state.players[player].name : "?");
+                    world.players.data() != nullptr ? world.players[player].name : "?");
                 if (result < 0 || (size_t)result >= sizeof(names) - used) {
                     break;
                 }
@@ -220,13 +220,14 @@ namespace RUNTIME_SNOOPS_DEBUG {
             }, report.payload);
         }
 
-        void Draw_Reports_() {
+        void Draw_Reports_(const game::s_game_state& world) {
             const int16_t report_count = std::clamp<int16_t>(
-                game::current_state.report_count, 0, MAX_REPORTS);
+                world.report_count, 0, MAX_REPORTS);
             ImGui::Text("Stored reports: %d / %d", (int)report_count, MAX_REPORTS);
-            ImGui::Text("Done player reports: %u", (unsigned)REPORT::done_player_reports.To_Byte());
-            ImGui::Text("Displayed messages: %u", (unsigned)REPORT::displayed_msgs.To_Byte());
-            ImGui::Text("Displayed GNN: %u", (unsigned)REPORT::displayed_gnn.To_Byte());
+            const auto& progress = world.report_progress;
+            ImGui::Text("Done player reports: %u", (unsigned)progress.done_player_reports.To_Byte());
+            ImGui::Text("Displayed messages: %u", (unsigned)progress.displayed_msgs.To_Byte());
+            ImGui::Text("Displayed GNN: %u", (unsigned)progress.displayed_gnn.To_Byte());
             ImGui::Text("No outpost prompt: %u", (unsigned)REPORT::no_outpost_prompt);
             ImGui::Text("Initial tech prompt: %u", (unsigned)REPORT::initial_tech_prompt);
 
@@ -234,14 +235,14 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 char player_label[64];
                 char header[96];
                 snprintf(header, sizeof(header), "%s - interesting: %u",
-                    Player_Name_(player, player_label, sizeof(player_label)),
-                    (unsigned)game::current_state.report_progress.something_interesting_happened[player]);
+                    Player_Name_(world, player, player_label, sizeof(player_label)),
+                    (unsigned)progress.something_interesting_happened[player]);
                 if (!ImGui::CollapsingHeader(header)) {
                     continue;
                 }
                 bool found = false;
                 for (int16_t index = 0; index < report_count; ++index) {
-                    const auto& report = game::current_state.reports[index];
+                    const auto& report = world.reports[index];
                     if (report.recipient != legacy_world::Decode_Player_Slot(player)) {
                         continue;
                     }
@@ -264,7 +265,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
 
             if (ImGui::CollapsingHeader("Consumed, unassigned, or invalid reports")) {
                 for (int16_t index = 0; index < report_count; ++index) {
-                    const auto& report = game::current_state.reports[index];
+                    const auto& report = world.reports[index];
                     if (report.recipient.id < MAX_PLAYERS) {
                         continue;
                     }
@@ -281,7 +282,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Message_Payload_(const s_MSG& message) {
+        void Draw_Message_Payload_(const game::s_game_state& world, const s_MSG& message) {
             char name_a[64];
             char name_b[64];
             switch (message.msg_type) {
@@ -340,8 +341,8 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 case MSG_TYPE_DECLARE_ALLIANCE:
                 case MSG_TYPE_DECLARE_WAR:
                     ImGui::Text("Players: %s and %s",
-                        Player_Name_(legacy_world::Encode_Player_Slot(message.u.players.player_a.get()), name_a, sizeof(name_a)),
-                        Player_Name_(legacy_world::Encode_Player_Slot(message.u.players.player_b.get()), name_b, sizeof(name_b)));
+                        Player_Name_(world, legacy_world::Encode_Player_Slot(message.u.players.player_a.get()), name_a, sizeof(name_a)),
+                        Player_Name_(world, legacy_world::Encode_Player_Slot(message.u.players.player_b.get()), name_b, sizeof(name_b)));
                     break;
                 case MSG_TYPE_FINANCIAL:
                     ImGui::Text("Treasury: %d BC, surplus: %d BC", (int)message.u.financial.treasury_bc,
@@ -349,14 +350,14 @@ namespace RUNTIME_SNOOPS_DEBUG {
                     break;
                 case MSG_TYPE_LOST_SHIP:
                     ImGui::Text("Star: %d, ship: %d, leader: %d, fate: %d",
-                        game::Destination_Row(game::current_state, message.u.lost_ship.destination),
+                        game::Destination_Row(world, message.u.lost_ship.destination),
                         (int)message.u.lost_ship.ship_idx,
                         (int)message.u.lost_ship.leader_idx,
                         (int)message.u.lost_ship.fate);
                     break;
                 case MSG_TYPE_SCRAP_SHIP:
                     ImGui::Text("Location: %d, BC: %d, ship: %d",
-                        game::Destination_Row(game::current_state, message.u.scrap_ship.destination), (int)message.u.scrap_ship.refund_bc,
+                        game::Destination_Row(world, message.u.scrap_ship.destination), (int)message.u.scrap_ship.refund_bc,
                         (int)message.u.scrap_ship.ship_idx);
                     break;
                 case MSG_TYPE_LOST_COLONY:
@@ -369,7 +370,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 case MSG_TYPE_HYPERSPACE_BEAST:
                     ImGui::Text("Ship: %d, star: %d, officer: %d, leader status: %d, victim is recipient: %d",
                         (int)message.u.hyperspace_beast.ship_idx,
-                        game::Destination_Row(game::current_state, message.u.hyperspace_beast.destination),
+                        game::Destination_Row(world, message.u.hyperspace_beast.destination),
                         (int)message.u.hyperspace_beast.officer_idx,
                         (int)message.u.hyperspace_beast.leader_status,
                         (int)message.u.hyperspace_beast.victim_is_recipient);
@@ -385,13 +386,13 @@ namespace RUNTIME_SNOOPS_DEBUG {
                     break;
                 case MSG_TYPE_ARTEMIS_LEADER:
                     ImGui::Text("Star: %d, leader: %d, fate: %d",
-                        game::Destination_Row(game::current_state, message.u.artemis_leader.destination),
+                        game::Destination_Row(world, message.u.artemis_leader.destination),
                         (int)message.u.artemis_leader.leader_idx,
                         (int)message.u.artemis_leader.fate);
                     break;
                 case MSG_TYPE_FAILED_RETREAT:
                     ImGui::Text("Star: %d, reason: %d, ships lost: %d, leaders: %d",
-                        game::Destination_Row(game::current_state, message.u.retreat.destination),
+                        game::Destination_Row(world, message.u.retreat.destination),
                         (int)message.u.retreat.reason,
                         (int)message.u.retreat.ships_lost,
                         (int)message.u.retreat.leader_count);
@@ -418,7 +419,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                     break;
                 case MSG_TYPE_ARTIFACTS:
                     ImGui::Text("Star: %d, technologies: %d, %d",
-                        game::Destination_Row(game::current_state, message.u.artifacts.destination),
+                        game::Destination_Row(world, message.u.artifacts.destination),
                         (int)message.u.artifacts.discovered_tech_apps[0],
                         (int)message.u.artifacts.discovered_tech_apps[1]);
                     break;
@@ -430,17 +431,17 @@ namespace RUNTIME_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Messages_() {
+        void Draw_Messages_(const game::s_game_state& world) {
             ImGui::Checkbox("Show unused allocated slots", &g_show_empty_message_slots);
             for (int16_t player = 0; player < MAX_PLAYERS; ++player) {
-                const int32_t first = game::current_state.first_message[player];
-                const int32_t capacity = std::min<int32_t>(game::current_state.message_capacity[player],
+                const int32_t first = world.first_message[player];
+                const int32_t capacity = std::min<int32_t>(world.message_capacity[player],
                     first < MAX_MESSAGES ? MAX_MESSAGES - first : 0);
-                const int32_t used = std::min<int32_t>(game::current_state.message_count[player], capacity);
+                const int32_t used = std::min<int32_t>(world.message_count[player], capacity);
                 char player_name[64];
                 char header[128];
                 snprintf(header, sizeof(header), "%s - %d / %d messages, first slot %d",
-                    Player_Name_(player, player_name, sizeof(player_name)), (int)used,
+                    Player_Name_(world, player, player_name, sizeof(player_name)), (int)used,
                     (int)capacity, (int)first);
                 if (!ImGui::CollapsingHeader(header)) {
                     continue;
@@ -452,7 +453,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 const int32_t shown = g_show_empty_message_slots ? capacity : used;
                 for (int32_t offset = 0; offset < shown; ++offset) {
                     const int32_t index = first + offset;
-                    const auto message = game::current_state.messages[index].View();
+                    const auto message = world.messages[index].View();
                     ImGui::PushID(index);
                     char label[128];
                     snprintf(label, sizeof(label), "Slot %d%s: %s, priority %u",
@@ -462,7 +463,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                         ImGui::Text("Type: %d - %s", (int)message.msg_type,
                             Message_Type_Name_(message.msg_type));
                         ImGui::Text("Priority: %u", (unsigned)message.priority);
-                        Draw_Message_Payload_(message);
+                        Draw_Message_Payload_(world, message);
                         if (ImGui::TreeNode("Raw record")) {
                             Draw_Hex_(&message, sizeof(message));
                             ImGui::TreePop();
@@ -477,14 +478,14 @@ namespace RUNTIME_SNOOPS_DEBUG {
             }
         }
 
-        bool Nebula_Assets_Ready_() {
+        bool Nebula_Assets_Ready_(const game::s_game_state& world) {
             const int16_t count = std::clamp<int16_t>(
-                game::current_state.geometry.nebula_count, 0, MAX_NEBULAS);
+                world.geometry.nebula_count, 0, MAX_NEBULAS);
             if (count == 0) {
                 return false;
             }
             for (int16_t index = 0; index < count; ++index) {
-                const uint8_t type = (uint8_t)game::current_state.geometry.nebulas[index].type % 12;
+                const uint8_t type = (uint8_t)world.geometry.nebulas[index].type % 12;
                 if (MOX::nebula_pict_seg[type][3] == nullptr) {
                     return false;
                 }
@@ -492,13 +493,13 @@ namespace RUNTIME_SNOOPS_DEBUG {
             return true;
         }
 
-        bool Point_In_Nebula_Safe_(int16_t x, int16_t y, int16_t nebula_index) {
+        bool Point_In_Nebula_Safe_(const game::s_game_state& world, int16_t x, int16_t y, int16_t nebula_index) {
             const int16_t count = std::clamp<int16_t>(
-                game::current_state.geometry.nebula_count, 0, MAX_NEBULAS);
+                world.geometry.nebula_count, 0, MAX_NEBULAS);
             if (nebula_index < 0 || nebula_index >= count) {
                 return false;
             }
-            const s_nebula& nebula = game::current_state.geometry.nebulas[nebula_index];
+            const s_nebula& nebula = world.geometry.nebulas[nebula_index];
             if (x < nebula.x || y < nebula.y) {
                 return false;
             }
@@ -519,12 +520,12 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 pixels[relative_y * animation->width + relative_x] > 5;
         }
 
-        void Draw_Nebulas_() {
+        void Draw_Nebulas_(const game::s_game_state& world) {
             const int16_t count = std::clamp<int16_t>(
-                game::current_state.geometry.nebula_count, 0, MAX_NEBULAS);
+                world.geometry.nebula_count, 0, MAX_NEBULAS);
             ImGui::Text("Nebulas: %d / %d", (int)count, MAX_NEBULAS);
             ImGui::Text("Geometry assets: %s",
-                Nebula_Assets_Ready_() ? "ready" : "not fully loaded");
+                Nebula_Assets_Ready_(world) ? "ready" : "not fully loaded");
 
             if (count != 0) {
                 if (ImGui::BeginTable("nebula_list", 5,
@@ -536,7 +537,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                     ImGui::TableSetupColumn("Mask");
                     ImGui::TableHeadersRow();
                     for (int16_t index = 0; index < count; ++index) {
-                        const s_nebula& nebula = game::current_state.geometry.nebulas[index];
+                        const s_nebula& nebula = world.geometry.nebulas[index];
                         ImGui::TableNextRow();
                         ImGui::TableSetColumnIndex(0);
                         ImGui::Text("%d", (int)index);
@@ -562,34 +563,34 @@ namespace RUNTIME_SNOOPS_DEBUG {
             g_nebula_index = std::clamp<int16_t>(g_nebula_index, 0,
                 std::max<int16_t>(count - 1, 0));
             const int16_t star_count = std::clamp<int16_t>(
-                std::ssize(game::current_state.stars), 0, MAX_STARS);
+                std::ssize(world.stars), 0, MAX_STARS);
             g_nebula_star = std::clamp<int16_t>(g_nebula_star, 0,
                 std::max<int16_t>(star_count - 1, 0));
             int16_t matching_nebula = -1;
             for (int16_t index = 0; index < count; ++index) {
-                if (Point_In_Nebula_Safe_(g_nebula_x, g_nebula_y, index)) {
+                if (Point_In_Nebula_Safe_(world, g_nebula_x, g_nebula_y, index)) {
                     matching_nebula = index;
                     break;
                 }
             }
             ImGui::Text("Point in selected nebula: %s",
-                Point_In_Nebula_Safe_(g_nebula_x, g_nebula_y, g_nebula_index)
+                Point_In_Nebula_Safe_(world, g_nebula_x, g_nebula_y, g_nebula_index)
                     ? "yes" : "no");
             ImGui::Text("Point in any nebula: %s",
                 matching_nebula >= 0 ? "yes" : "no");
             ImGui::Text("First matching nebula: %d", (int)matching_nebula);
             if (star_count > 0) {
-                const s_star_data& star = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, g_nebula_star));
+                const s_star_data& star = world.stars.at(game::Star_Key_At_Row(world, g_nebula_star));
                 int16_t star_nebula = -1;
                 for (int16_t index = 0; index < count; ++index) {
-                    if (Point_In_Nebula_Safe_(star.x, star.y, index)) {
+                    if (Point_In_Nebula_Safe_(world, star.x, star.y, index)) {
                         star_nebula = index;
                         break;
                     }
                 }
                 char star_name[64];
                 ImGui::Text("Star: %s at (%d, %d)",
-                    Star_Name_(g_nebula_star, star_name, sizeof(star_name)),
+                    Star_Name_(world, g_nebula_star, star_name, sizeof(star_name)),
                     (int)star.x, (int)star.y);
                 ImGui::Text("Calculated nebula: %d; cached flag: %u",
                     (int)star_nebula, (unsigned)star.in_nebula);
@@ -606,15 +607,15 @@ namespace RUNTIME_SNOOPS_DEBUG {
             return "Client";
         }
 
-        const char* Traffic_Peer_Name_(uint32_t network_id, char* buffer,
+        const char* Traffic_Peer_Name_(const game::s_game_state& world, uint32_t network_id, char* buffer,
             size_t buffer_size) {
             const int16_t player_count = std::clamp<int16_t>(
-                game::current_state.player_count, 0, MAX_PLAYERS);
-            if (game::current_state.players.data() != nullptr) {
+                world.player_count, 0, MAX_PLAYERS);
+            if (world.players.data() != nullptr) {
                 for (int16_t player = 0; player < player_count; ++player) {
-                    if ((uint32_t)game::current_state.players[player].network_player_id == network_id) {
+                    if ((uint32_t)world.players[player].network_player_id == network_id) {
                         snprintf(buffer, buffer_size, "%u: %.20s (player %d)",
-                            (unsigned)network_id, game::current_state.players[player].name,
+                            (unsigned)network_id, world.players[player].name,
                             (int)player);
                         return buffer;
                     }
@@ -629,7 +630,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                                      : 100.0 * (double)compressed / (double)uncompressed;
         }
 
-        void Draw_Traffic_Stats_() {
+        void Draw_Traffic_Stats_(const game::s_game_state& world) {
             netadapter::s_traffic_stats stats;
             if (netcode::Net_Get_Traffic_Stats(&stats) == 0) {
                 ImGui::TextUnformatted("Traffic statistics are unavailable for this backend.");
@@ -670,7 +671,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 }
                 for (const netadapter::s_peer_traffic_stats& peer : stats.peers) {
                     char peer_name[96];
-                    if (ImGui::TreeNode(Traffic_Peer_Name_(
+                    if (ImGui::TreeNode(Traffic_Peer_Name_(world,
                             peer.network_id, peer_name, sizeof(peer_name)))) {
                         ImGui::Text("Sent: %llu bytes in %llu packets; average %.3f kbps; recent %.3f kbps",
                             (unsigned long long)peer.sent.payload_bytes,
@@ -720,21 +721,21 @@ namespace RUNTIME_SNOOPS_DEBUG {
             ImGui::TextUnformatted("Latency: unavailable. Game packets have no acknowledgement or ping/pong correlation, so no reliable RTT is reported.");
         }
 
-        void Draw_Network_Player_(const s_network& network, int16_t player) {
+        void Draw_Network_Player_(const game::s_game_state& world, const s_network& network, int16_t player) {
             const s_net_player_info& info = network.player_net_info[player];
             char player_name[64];
             char label[128];
             const int16_t mapped_players = std::clamp<int16_t>(
-                game::current_state.player_count, 0, MAX_PLAYERS);
+                world.player_count, 0, MAX_PLAYERS);
             if (player < mapped_players) {
-                const int16_t network_id = game::current_state.players.data() != nullptr
-                    ? game::current_state.players[player].network_player_id
+                const int16_t network_id = world.players.data() != nullptr
+                    ? world.players[player].network_player_id
                     : -1;
                 const auto ids = NETMOX::Diagnostic_Network_Ids(network);
                 const bool local = ids.Is_Local(network_id);
                 const bool host = ids.Is_Host(network_id);
                 snprintf(label, sizeof(label), "%s%s%s - %s (0x%02X)",
-                    Player_Name_(player, player_name, sizeof(player_name)),
+                    Player_Name_(world, player, player_name, sizeof(player_name)),
                     local ? " [local]" : "",
                     host ? " [host]" : "",
                     Player_State_Name_(info.player_state), (unsigned)(uint8_t)info.player_state);
@@ -746,7 +747,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
             if (ImGui::TreeNode(label)) {
                 if (player < mapped_players) {
                     ImGui::Text("Strategic network player ID: %d",
-                        (int)game::current_state.players[player].network_player_id);
+                        (int)world.players[player].network_player_id);
                 }
                 ImGui::Text("Connected flag: %d",
                     player < MAX_PLAYERS ? (int)network.player_connected_flags[player] : -1);
@@ -785,7 +786,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
             ImGui::PopID();
         }
 
-        void Draw_Network_() {
+        void Draw_Network_(const game::s_game_state& world) {
             const s_network& network = NETMOX::net;
             ImGui::TextUnformatted("Live read-only view. This panel never pumps the network adapter.");
             ImGui::Text("Role: %s", Network_Role_(network));
@@ -833,7 +834,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
             }
 
             if (ImGui::CollapsingHeader("Traffic, rates, and compression", ImGuiTreeNodeFlags_DefaultOpen)) {
-                Draw_Traffic_Stats_();
+                Draw_Traffic_Stats_(world);
             }
 
             if (ImGui::CollapsingHeader("Host election")) {
@@ -844,7 +845,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
 
             if (ImGui::CollapsingHeader("Combat synchronization")) {
                 ImGui::Text("Star: %d; planet: %s; defender: %d; target player: %d",
-                    game::Destination_Row(game::current_state, network.combat_destination), Planet_Id_Label_(network.combat_planet_id.get()).c_str(),
+                    game::Destination_Row(world, network.combat_destination), Planet_Id_Label_(network.combat_planet_id.get()).c_str(),
                     network.combat_defender_id.get().code, network.combat_target_player_id.get().code);
                 ImGui::Text("Type: %u; attacker: %d; result: %d; battle results: %p",
                     (unsigned)network.combat_type, network.combat_attacker_id.get().code,
@@ -862,17 +863,17 @@ namespace RUNTIME_SNOOPS_DEBUG {
                     (int)network.diplomacy_handshake_state);
                 ImGui::Text("Human diplomat wait flag: %d",
                     (int)network.human_diplomat_wait_flag);
-                Draw_Player_Mask_("AI diplomacy done", network.ai_diplomacy_done_mask);
-                Draw_Player_Mask_("AI diplomacy active", network.ai_diplomacy_active_mask);
-                Draw_Player_Mask_("AI diplomacy cancel", network.ai_diplomacy_cancel_mask);
-                Draw_Player_Mask_("Human diplomacy ignored", network.human_diplomacy_ignored_mask);
-                Draw_Player_Mask_("Players active", network.players_active_mask);
-                Draw_Player_Mask_("Human diplomacy requests", network.human_diplomacy_request_mask);
+                Draw_Player_Mask_(world, "AI diplomacy done", network.ai_diplomacy_done_mask);
+                Draw_Player_Mask_(world, "AI diplomacy active", network.ai_diplomacy_active_mask);
+                Draw_Player_Mask_(world, "AI diplomacy cancel", network.ai_diplomacy_cancel_mask);
+                Draw_Player_Mask_(world, "Human diplomacy ignored", network.human_diplomacy_ignored_mask);
+                Draw_Player_Mask_(world, "Players active", network.players_active_mask);
+                Draw_Player_Mask_(world, "Human diplomacy requests", network.human_diplomacy_request_mask);
             }
 
             if (ImGui::CollapsingHeader("Player network slots", ImGuiTreeNodeFlags_DefaultOpen)) {
                 for (int16_t player = 0; player < 15; ++player) {
-                    Draw_Network_Player_(network, player);
+                    Draw_Network_Player_(world, network, player);
                 }
             }
 
@@ -893,23 +894,23 @@ namespace RUNTIME_SNOOPS_DEBUG {
         }
 
         void Draw_(const debug_overlay::s_panel_context& context) {
-            (void)context;
+            const auto& world = context.owner.world;
             ImGui::TextUnformatted("Game records are read-only; checker inputs affect only this pane.");
             if (ImGui::BeginTabBar("runtime_snoop_tabs")) {
                 if (ImGui::BeginTabItem("Reports")) {
-                    Draw_Reports_();
+                    Draw_Reports_(world);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Messages")) {
-                    Draw_Messages_();
+                    Draw_Messages_(world);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Nebulas")) {
-                    Draw_Nebulas_();
+                    Draw_Nebulas_(world);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Network")) {
-                    Draw_Network_();
+                    Draw_Network_(world);
                     ImGui::EndTabItem();
                 }
                 ImGui::EndTabBar();

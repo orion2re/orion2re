@@ -16,7 +16,6 @@
 #include "lua/lua_mod_runtime.h"
 #include "lua/lua_game_traits.h"
 
-using game::current_state;
 
 extern "C" {
 #include <lauxlib.h>
@@ -539,8 +538,9 @@ namespace orion2re::lua::game {
         int Player_Has_Trait_Method_(lua_State* lua_state) {
             const s_player_proxy* proxy = Check_Player_(lua_state, 1);
             const char* trait_id = luaL_checkstring(lua_state, 2);
+            const auto* traits = Runtime_Published_Traits(lua_state);
             const bool lua_defined = Find_Race_Trait_Prototype(
-                Get_Active_Game_Traits(::game::current_game), trait_id, nullptr);
+                traits, trait_id, nullptr);
             bool builtin = false;
             internal::s_invalid_builtin_trait_value invalid_value;
             const internal::e_player_builtin_trait_result builtin_result =
@@ -570,7 +570,7 @@ namespace orion2re::lua::game {
             }
             lua_pushboolean(lua_state,
                 builtin ||
-                    (lua_defined && Has_Player_Race_Trait_Assignment(Get_Active_Game_Traits(::game::current_game), proxy->player_id, trait_id)));
+                    (lua_defined && Has_Player_Race_Trait_Assignment(traits, proxy->player_id, trait_id)));
             return 1;
         }
 
@@ -855,12 +855,6 @@ namespace orion2re::lua::game {
             }
             *has_trait = native_value == identity.selected_value;
             return e_player_builtin_trait_result::valid;
-        }
-
-        e_player_builtin_trait_result Read_Player_Builtin_Trait(::game::id_player player_id,
-            const char* trait_id, const config::s_generated_enum* metadata, bool* has_trait,
-            s_invalid_builtin_trait_value* invalid_value) {
-            return Read_Player_Builtin_Trait(current_state, player_id, trait_id, metadata, has_trait, invalid_value);
         }
 
         void Create_Player_Metatables(lua_State* lua_state) {

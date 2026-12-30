@@ -20,12 +20,12 @@ namespace CMBTFIR2 {
         return CMBTDRW1::Board_Popup(0, boarding_strength, message_buffer, boarding_choice_out);
     }
 
-    void __cdecl Select_Raid_Internal(int16_t ship_idx, int16_t* raid_type, int16_t* component_idx) {
+    void Select_Raid_Internal(game::s_game_state& world, int16_t ship_idx, int16_t* raid_type, int16_t* component_idx) {
         uint16_t weights[20];
         int32_t total_space;
         int16_t choice;
 
-        game_random::Random(100);
+        game_random::Random(world, 100);
         *raid_type = -1;
 
         total_space = CMBTFIR2::Total_Internal_Space(ship_idx);
@@ -53,7 +53,8 @@ namespace CMBTFIR2 {
             }
         }
 
-        choice = RUSS::Get_Weighted_Choice_Short(weights, 19);
+        const auto selected = RUSS::Choose_Weighted_Index_U16(world, weights, 19);
+        choice = selected ? static_cast<int16_t>(*selected) : -1;
 
         if (choice == 0) {
             *raid_type = 5 /* RAID_DRIVE */;
@@ -122,28 +123,29 @@ namespace CMBTFIR2 {
         return found_special_id;
     }
 
-    void __cdecl Capture_Ship(int16_t ship_idx, int16_t x, int16_t y) {
+    void Capture_Ship(game::s_game& owner, int16_t ship_idx, int16_t x, int16_t y) {
+        auto& world = owner.world;
         int16_t new_owner;
         s_combat_data* combat_ship = &MOX::combat_data[ship_idx];
 
         if (combat_ship->officer_id != game::NO_LEADER) {
-            OFFICER::Kill_Officer(combat_ship->officer_id);
+            OFFICER::Kill_Officer(world, combat_ship->officer_id);
             combat_ship->officer_id = game::NO_LEADER;
         }
 
-        if (const auto strategic_entry = game::current_state.ships.find(combat_ship->ship_id); strategic_entry != game::current_state.ships.end()) {
+        if (const auto strategic_entry = world.ships.find(combat_ship->ship_id); strategic_entry != world.ships.end()) {
             const auto* strategic = &strategic_entry->second;
             const auto officer_idx = strategic->officer_id;
             if (officer_idx != game::NO_LEADER) {
-                OFFICER::Move_Officer_To_Pool(officer_idx);
+                OFFICER::Move_Officer_To_Pool(world, officer_idx);
             }
         }
 
         CMBTFIR2::Clear_Capturing_Flag(ship_idx);
 
         if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_QUANTUM_DETONATOR)) {
-            if (game_random::Random(10) < quantum_detonator.explode_chance) {
-                CMBTFIRE::Destroy_Ship(ship_idx, x, y, 4);
+            if (game_random::Random(world, 10) < quantum_detonator.explode_chance) {
+                CMBTFIRE::Destroy_Ship(owner, ship_idx, x, y, 4);
                 return;
             }
         }
@@ -156,10 +158,10 @@ namespace CMBTFIR2 {
 
         combat_ship->owner = factions::From_Legacy((int8_t)new_owner);
 
-        CMBTFIRE::Retarget_Missiles_Aimed_At(ship_idx);
-        COMBAT1::Remove_Continuing_Effect_Specials(ship_idx);
+        CMBTFIRE::Retarget_Missiles_Aimed_At(world, game::current_combat, ship_idx);
+        COMBAT1::Remove_Continuing_Effect_Specials(world, ship_idx);
 
-        if (new_owner >= MAX_PLAYERS || !game::current_state.players[new_owner].traits[TRAIT_TELEPATHIC]) {
+        if (new_owner >= MAX_PLAYERS || !world.players[new_owner].traits[TRAIT_TELEPATHIC]) {
             combat_ship->is_captured = 1;
         } else if (BOARDING::telepathic_multiple_capture != 0) {
             combat_ship->is_captured = 0;
@@ -174,7 +176,8 @@ namespace CMBTFIR2 {
             ship_idx);
         struct_::Clear_Bit_Field(&combat_ship->combat_status_flags, 2);
     }
-    void __cdecl Resolve_Raid(int16_t attacker_idx, int16_t target_idx, int16_t* raiders) {
+    void Resolve_Raid(game::s_game& owner, int16_t attacker_idx, int16_t target_idx, int16_t* raiders) {
+        auto& world = owner.world;
         int16_t total_damage = 0;
 
         s_combat_data* target = &MOX::combat_data[target_idx];
@@ -206,7 +209,7 @@ namespace CMBTFIR2 {
         s_invasion_side_info side2;
         ;
 
-        invasion::Get_Boarding_Info(
+        invasion::Get_Boarding_Info(world,
             factions::From_Legacy(attacker_owner),
             *raiders,
             attacker_commando_bonus + attacker_boarding_bonus,
@@ -223,8 +226,8 @@ namespace CMBTFIR2 {
         int16_t j = 0;
         if (*raiders > 0) {
             do {
-                int16_t diff = (int16_t)(attacker_strength + invasion::Roll_Ground_Combat_Bonus(game::current_state, roll_caps.attacker));
-                diff -= (int16_t)(target_strength + invasion::Roll_Ground_Combat_Bonus(game::current_state, roll_caps.defender));
+                int16_t diff = (int16_t)(attacker_strength + invasion::Roll_Ground_Combat_Bonus(world, roll_caps.attacker));
+                diff -= (int16_t)(target_strength + invasion::Roll_Ground_Combat_Bonus(world, roll_caps.defender));
 
                 if (diff > BOARDING::boarding.raid_component_damage_margin) {
                     int16_t hits = BOARDING::boarding.raid_items_per_marine;
@@ -235,7 +238,7 @@ namespace CMBTFIR2 {
                         int16_t raid_target = BOARDING::boarding.raid_damage_per_marine;
                         int16_t subsystem;
                         int16_t status = -1;
-                        Select_Raid_Internal(target_idx, &status, &subsystem);
+                        Select_Raid_Internal(world, target_idx, &status, &subsystem);
                         if (status != -1) {
                             switch (status) {
                                 case 2: raid_results[1]++; break;
@@ -303,7 +306,7 @@ namespace CMBTFIR2 {
         } else {
             int16_t is_dead = CMBTFIRE::Is_Combat_Ship_Dead(target_idx);
             if (is_dead > 0) {
-                CMBTFIRE::Destroy_Ship(target_idx, target->x * 20, target->y * 20, is_dead);
+                CMBTFIRE::Destroy_Ship(owner, target_idx, target->x * 20, target->y * 20, is_dead);
             }
 
             if (raid_results[0] > 0) {
@@ -406,18 +409,18 @@ namespace CMBTFIR2 {
 
         bool show_timed_box = BOARDING::boarding.auto_close_results != 0;
         if (BOARDING::boarding.auto_close_results == 0 &&
-            is_auto == 0 && target_owner < MAX_PLAYERS && game::current_state.players[target_owner].objectives == PLAYER_OBJECTIVE_HUMAN) {
+            is_auto == 0 && target_owner < MAX_PLAYERS && world.players[target_owner].objectives == PLAYER_OBJECTIVE_HUMAN) {
             show_timed_box = false;
         } else if (BOARDING::boarding.auto_close_results == 0 &&
-            MOX::auto_combat == 0 && attacker_owner < MAX_PLAYERS && game::current_state.players[attacker_owner].objectives == PLAYER_OBJECTIVE_HUMAN) {
+            MOX::auto_combat == 0 && attacker_owner < MAX_PLAYERS && world.players[attacker_owner].objectives == PLAYER_OBJECTIVE_HUMAN) {
             show_timed_box = false;
         }
 
         if (MOX::super_fast_flag == 0) {
             if (show_timed_box) {
-                TEXTBOX::Timed_Text_Box(title_str, body_str.c_str(), 54);
+                TEXTBOX::Timed_Text_Box(owner, title_str, body_str.c_str(), 54);
             } else {
-                TEXTBOX::Text_Box(title_str, body_str.c_str());
+                TEXTBOX::Text_Box(owner, title_str, body_str.c_str());
             }
         }
 
@@ -429,7 +432,8 @@ namespace CMBTFIR2 {
         CMBTDRW1::Refresh_Combat_Screen_Full();
     }
 
-    void __cdecl Resolve_Capture(int16_t attacker_idx, int16_t defender_idx, int16_t attacker_marines, int16_t target_x, int16_t target_y) {
+    void Resolve_Capture(game::s_game& owner, int16_t attacker_idx, int16_t defender_idx, int16_t attacker_marines, int16_t target_x, int16_t target_y) {
+        auto& world = owner.world;
         s_combat_data* attacker = &MOX::combat_data[attacker_idx];
         s_combat_data* defender = &MOX::combat_data[defender_idx];
 
@@ -453,7 +457,7 @@ namespace CMBTFIR2 {
         s_invasion_side_info side1;
         s_invasion_side_info side2;
 
-        invasion::Get_Boarding_Info(
+        invasion::Get_Boarding_Info(world,
             attacker->owner,
             attacker_marines,
             attacker_commando_bonus + attacker_boarding_bonus,
@@ -465,7 +469,7 @@ namespace CMBTFIR2 {
 
         if (defender_marines_start > 0) {
             while (attacker_marines > 0) {
-                invasion::Ground_Combat_Round(game::current_state, &side1, &side2, BOARDING::boarding.capture_roll_random_bonus);
+                invasion::Ground_Combat_Round(world, &side1, &side2, BOARDING::boarding.capture_roll_random_bonus);
                 if (side1.round_killed_unit_type > -1) {
                     attacker_marines--;
                 }
@@ -519,10 +523,10 @@ namespace CMBTFIR2 {
         int16_t auto_combat_flag = (factions::Legacy_Code(defender->owner) == MOX::attacking_faction.code) ? MOX::auto_combat_flag[0] : MOX::auto_combat_flag[1];
 
         if (BOARDING::boarding.auto_close_results == 0 &&
-            auto_combat_flag == 0 && factions::Legacy_Code(defender->owner) < MAX_PLAYERS && game::current_state.players.at(factions::Player(defender->owner).id).objectives == PLAYER_OBJECTIVE_HUMAN) {
+            auto_combat_flag == 0 && factions::Legacy_Code(defender->owner) < MAX_PLAYERS && world.players.at(factions::Player(defender->owner).id).objectives == PLAYER_OBJECTIVE_HUMAN) {
             is_timed = false;
         } else if (BOARDING::boarding.auto_close_results == 0 &&
-            MOX::auto_combat == 0 && factions::Legacy_Code(attacker->owner) < MAX_PLAYERS && game::current_state.players.at(factions::Player(attacker->owner).id).objectives == PLAYER_OBJECTIVE_HUMAN) {
+            MOX::auto_combat == 0 && factions::Legacy_Code(attacker->owner) < MAX_PLAYERS && world.players.at(factions::Player(attacker->owner).id).objectives == PLAYER_OBJECTIVE_HUMAN) {
             is_timed = false;
         }
 
@@ -532,7 +536,7 @@ namespace CMBTFIR2 {
                 attacker_marines - defender_marines_current;
             defender->marine_count = (int8_t)BOARDING::Captured_Marine_Count(
                 *defender, captured_marines);
-            Capture_Ship(defender_idx, target_x, target_y);
+            Capture_Ship(owner, defender_idx, target_x, target_y);
             result_msg_id = (defender->unit_status == 0) ? 0x32 : 0x31;
         } else {
             defender->marine_count = (int8_t)defender_marines_current;
@@ -546,9 +550,9 @@ namespace CMBTFIR2 {
 
         if (MOX::super_fast_flag == 0) {
             if (!is_timed) {
-                TEXTBOX::Text_Box(header_buf, msg_buf);
+                TEXTBOX::Text_Box(owner, header_buf, msg_buf);
             } else {
-                TEXTBOX::Timed_Text_Box(header_buf, msg_buf, 54);
+                TEXTBOX::Timed_Text_Box(owner, header_buf, msg_buf, 54);
             }
         }
 

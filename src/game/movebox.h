@@ -23,7 +23,7 @@ namespace MOVEBOX {
     void __cdecl Save_And_Remove_Boxes();
 
     /* Restores movable boxes that were previously saved and removed. */
-    void __cdecl Restore_Boxes();
+    void Restore_Boxes(game::s_game& owner);
 
     /* Moves the specified movable box to the top of the z-order. */
     void __cdecl Move_Box_To_Top(int16_t box_id);
@@ -35,7 +35,7 @@ namespace MOVEBOX {
     void __cdecl Move_Moveable_Box(int16_t moveable_box_idx, int16_t mouse_button_state);
 
     /* Draws the specified movable box. */
-    void __cdecl Draw_Moveable_Box(int16_t box_id);
+    void Draw_Moveable_Box(game::s_game& owner, int16_t box_id);
 
     /* Highlights the scanned star on the fleet screen galaxy map. */
     void __cdecl Box_Fleet_Screen_Scanned_Star();
@@ -76,6 +76,9 @@ namespace MOVEBOX {
         int16_t star_marker_mode,
         int16_t* out_x,
         int16_t* out_y);
+    void Get_Galaxy_Map_Star_XY(const game::s_game_state& world, int16_t star_idx,
+        int16_t base_x, int16_t base_y, int16_t map_width, int16_t map_height,
+        int16_t offset_x, int16_t offset_y, int16_t star_marker_mode, int16_t* out_x, int16_t* out_y);
 
     /* Converts a ship icon index into on-screen galaxy-map coordinates.
      * out_x/out_y: Receives the computed screen-space position.

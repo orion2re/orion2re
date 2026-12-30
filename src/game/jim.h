@@ -21,7 +21,7 @@ namespace JIM {
     void __cdecl Logo_Fadeout();
 
     // Plays the logo sequence and optionally the intro cinematic.
-    void __cdecl Draw_Logos(void);
+    void Draw_Logos(game::s_game& owner);
 
     // Starts a random looping background stream if one is not already active.
     void Play_Background_Music();

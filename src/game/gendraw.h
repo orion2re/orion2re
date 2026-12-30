@@ -2,14 +2,14 @@
 
 namespace GENDRAW {
     void __cdecl Message_Box(const char* text);
+    void Message_Box(game::s_game& owner, const char* text);
 
     void __cdecl Help(const char* message);
 
-    int16_t __cdecl Confirmation_Box(const char* text);
-
-    int16_t __cdecl Do_Confirmation_Box(const char* msg);
+    int16_t Do_Confirmation_Box(game::s_game& owner, const char* msg);
 
     void __cdecl Warning_Box(const char* message);
+    void Warning_Box(game::s_game& owner, const char* message);
 
     extern s_colors message_text_colors;
     extern uint8_t warning_box;
@@ -32,8 +32,6 @@ namespace GENDRAW {
 
     void __cdecl Draw_Confirm_Box();
 
-    void __cdecl Message_Box_Startup();
-
     void __cdecl _Print_1_Or_More_Formatted_Lines_Centered(int16_t x, int16_t y, int16_t width, const char* text, s_animation_header* bitmap);
 
     void __cdecl Do_Print_1_Or_More_Formatted_Lines_Centered(int16_t x, int16_t y, int16_t width, const char* text);
@@ -42,7 +40,5 @@ namespace GENDRAW {
 
     void __cdecl Message_Box_Cleanup();
 
-    void __cdecl Message_Box_Exploding(const char* text);
-
-    void __cdecl Message_Box_Exploding_Star(const char* text, int16_t star_idx);
+    void Message_Box_Exploding_Star(game::s_game& owner, const char* text, int16_t star_idx);
 } // namespace GENDRAW

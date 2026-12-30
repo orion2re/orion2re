@@ -53,19 +53,19 @@ namespace NETMOX {
         constexpr uint16_t O2GD_VERSION = 1;
         constexpr uint16_t O2GD_HEADER_SIZE = 20;
 
-        std::span<const uint8_t> Read_Snapshot_Baseline() {
-            RUSS::Mox_Update();
+        std::span<const uint8_t> Read_Snapshot_Baseline(game::s_game& owner) {
+            RUSS::Mox_Update(owner);
             if (network_session.snapshot_baseline.empty()) {
                 exitm::Exit_With_message2(net_snapshot_cache_error);
             }
             return network_session.snapshot_baseline;
         }
 
-        void Service_Before_Snapshot_Baseline_Store() {
+        void Service_Before_Snapshot_Baseline_Store(game::s_game& owner) {
             // Preserve the update cadence of the former cache open/write path.
-            RUSS::Mox_Update();
-            RUSS::Mox_Update();
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
+            RUSS::Mox_Update(owner);
+            RUSS::Mox_Update(owner);
         }
 
         std::optional<game::s_star_destination> Read_Combat_Destination(const game::s_game_state& world, NETPROTO::Packet_Reader_& reader) {
@@ -447,8 +447,9 @@ namespace NETMOX {
         in_receive_message = 0;
     }
 
-    void Russ_Change_Relations(game::s_game_state& world, int16_t change, game::id_player attacker, game::id_player defender,
+    void Russ_Change_Relations(game::s_game& owner, int16_t change, game::id_player attacker, game::id_player defender,
         int16_t reason, int16_t star_idx, int16_t incident_value) {
+        auto& world = owner.world;
         if (attacker.id >= MAX_PLAYERS || defender.id >= MAX_PLAYERS) return;
         if (MOX::game_type != 2 && MOX::game_type != 3) {
             diplomac::Change_Relations(world, change, attacker, defender, reason, star_idx, incident_value);
@@ -461,7 +462,7 @@ namespace NETMOX {
             writer.Write_Int16(reason);
             SERIAL::Write_Star_Destination(writer, game::Destination_At_Row(world, star_idx));
             writer.Write_Int16(incident_value);
-            Mox_Send_Message(net.local_net_id, NET_PACKET_CHANGE_RELATIONS, bytes, writer.Length());
+            Mox_Send_Message(owner, net.local_net_id, NET_PACKET_CHANGE_RELATIONS, bytes, writer.Length());
         }
     }
 
@@ -490,10 +491,6 @@ namespace NETMOX {
     }
 
     static void Update(game::s_game& owner);
-
-    int32_t __cdecl Mox_Send_Message(int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len) {
-        return Mox_Send_Message(game::current_game, recipient_net_id, msg_type, packet, packet_len);
-    }
 
     int32_t Mox_Send_Message(game::s_game& owner, int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len) {
         uint8_t dummy_packet;
@@ -653,10 +650,10 @@ namespace NETMOX {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "netdbg: %s", buffer);
     }
 
-    void Russ_Event_Monster_Update(game::s_game_state& world, game::owner_slot monster, game::id_planet target_planet_id, game::owner_slot victor) {
+    void Russ_Event_Monster_Update(game::s_game& owner, game::owner_slot monster, game::id_planet target_planet_id, game::owner_slot victor) {
         if (MOX::game_type != 2 /* GAME_TYPE_NETWORK_HOST */ &&
             MOX::game_type != 3 /* GAME_TYPE_NETWORK_CLIENT */) {
-            EVENTS::Event_Monster_Update(world, monster, target_planet_id, victor);
+            EVENTS::Event_Monster_Update(owner.world, monster, target_planet_id, victor);
             return;
         }
 
@@ -665,7 +662,7 @@ namespace NETMOX {
         writer.Write_Int32(monster.code);
         writer.Write_Uint32(target_planet_id.id);
         writer.Write_Int32(victor.code);
-        NETMOX::Mox_Send_Message(net.local_net_id, NET_PACKET_MONSTER_UPDATE, msg, sizeof(msg));
+        NETMOX::Mox_Send_Message(owner, net.local_net_id, NET_PACKET_MONSTER_UPDATE, msg, sizeof(msg));
     }
 
     void Send_Pick_Your_Position(game::s_game& owner, int16_t network_player_id) {
@@ -691,8 +688,9 @@ namespace NETMOX {
         allocate::Pop_Block(MOX::screen_seg);
     }
 
-    static uint32_t Encode_Native_Game_Data_Snapshot(const game::s_game_state& state,
+    static uint32_t Encode_Native_Game_Data_Snapshot(game::s_game& owner,
         int16_t host_id, const game_origin::s_origin& origin, void* buffer, uint32_t len) {
+        const auto& state = owner.world;
         Scoped_Net_Update_Suspension_ suspend_net_updates;
         NETPROTO::Packet_Writer_ writer(buffer, len, "invalid broadcast game data payload");
 
@@ -709,7 +707,7 @@ namespace NETMOX {
         writer.Write_Int8(rules.starting_civilization_level);
         writer.Write_Uint8(rules.xenons_exist);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         writer.Write_Uint32(state.random_seed);
 
@@ -738,7 +736,7 @@ namespace NETMOX {
             SERIAL::Write_Ship_Packet(writer, ship_slots::At(state, i));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         SERIAL::Write_Leader_State(state, writer);
 
@@ -776,16 +774,16 @@ namespace NETMOX {
         game_origin::Write(&writer, &origin);
         SERIAL::Write_Creation_Allowances(writer, state.creation_budget);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         return writer.Length();
     }
 
-    static uint32_t Encode_Snapshot(const game::s_game& owner, int16_t host_id,
+    static uint32_t Encode_Snapshot(game::s_game& owner, int16_t host_id,
         const game_origin::s_origin& origin, bool lua_enabled, bool use_queued_load, void* buffer, uint32_t len) {
         Scoped_Net_Update_Suspension_ suspend_net_updates;
         if (!lua_enabled) {
-            return Encode_Native_Game_Data_Snapshot(owner.world, host_id, origin, buffer, len);
+            return Encode_Native_Game_Data_Snapshot(owner, host_id, origin, buffer, len);
         }
         if (buffer == nullptr || len <= O2GD_HEADER_SIZE) {
             exitm::Exit_With_Message("Lua-enabled game data buffer too small");
@@ -793,7 +791,7 @@ namespace NETMOX {
         std::string diagnostic;
         uint8_t* bytes = static_cast<uint8_t*>(buffer);
         const uint32_t native_size = Encode_Native_Game_Data_Snapshot(
-            owner.world, host_id, origin, bytes + O2GD_HEADER_SIZE, len - O2GD_HEADER_SIZE);
+            owner, host_id, origin, bytes + O2GD_HEADER_SIZE, len - O2GD_HEADER_SIZE);
         uint32_t lua_state_size = 0;
         uint32_t flags = 0;
         const bool captured = use_queued_load ? orion2re::lua::Capture_Lua_Network_Payload(owner,
@@ -824,12 +822,12 @@ namespace NETMOX {
         return static_cast<uint32_t>(total);
     }
 
-    uint32_t Encode_Broadcast_Game_Data_Snapshot(const game::s_game& owner,
+    uint32_t Encode_Broadcast_Game_Data_Snapshot(game::s_game& owner,
         int16_t host_id, const game_origin::s_origin& origin, bool lua_enabled, void* buffer, uint32_t len) {
         return Encode_Snapshot(owner, host_id, origin, lua_enabled, false, buffer, len);
     }
 
-    uint32_t Encode_Broadcast_Game_Data_Snapshot(const game::s_game& owner, void* buffer, uint32_t len) {
+    uint32_t Encode_Broadcast_Game_Data_Snapshot(game::s_game& owner, void* buffer, uint32_t len) {
         return Encode_Snapshot(owner, net.host_election_id, game_origin::state,
             orion2re::lua::Network_Lua_Enabled(owner), true, buffer, len);
     }
@@ -851,21 +849,21 @@ namespace NETMOX {
             (unsigned int)net.sync_state);
 
         if (use_diff != 0) {
-            Store_Snapshot_Baseline({block, block_size});
+            Store_Snapshot_Baseline(owner, {block, block_size});
             send_ptr = block;
             send_size = block_size;
         } else {
-            const auto baseline = Read_Snapshot_Baseline();
+            const auto baseline = Read_Snapshot_Baseline(owner);
             Net_Debug_Log("Broadcast_Game_Data_Differential_: baseline_bytes=%u snapshot_bytes=%u",
                 (unsigned int)baseline.size(),
                 (unsigned int)block_size);
             send_ptr = block + block_size;
-            send_size = Make_Difference_Buffer(baseline, block, block_size, send_ptr, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES - block_size);
+            send_size = Make_Difference_Buffer(owner, baseline, block, block_size, send_ptr, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES - block_size);
 
-            Store_Snapshot_Baseline({block, block_size});
+            Store_Snapshot_Baseline(owner, {block, block_size});
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         if (send_size > 0) {
             Net_Debug_Log(
@@ -879,7 +877,7 @@ namespace NETMOX {
     }
 
     static int16_t Decode_Native_Game_Data_Snapshot(
-        game::s_game_state& state, const void* buf, size_t size,
+        game::s_game& owner, game::s_game_state& state, const void* buf, size_t size,
         game::id_player local_player, int8_t& connected_players, game_origin::s_origin& origin) {
         Net_Debug_Log(
             "Decode_Native_Game_Data_Snapshot_: player=%d stardate_before=%u size=%u",
@@ -887,7 +885,7 @@ namespace NETMOX {
             (unsigned int)state.stardate,
             (unsigned int)size);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         NETPROTO::Packet_Reader_ reader(buf, (uint32_t)size, "invalid broadcast game data payload");
 
@@ -908,7 +906,7 @@ namespace NETMOX {
 
         state.random_seed = reader.Read_Uint32();
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         state.player_count = reader.Read_Int16();
 
@@ -944,7 +942,7 @@ namespace NETMOX {
         reader.Require(SERIAL::STAR_BYTES);
         SERIAL::Read_Star_Payload(reader, state.antares_destination);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         {
             if (!SERIAL::Read_Planet_Block(state, reader, SERIAL::KEYED_STATE_VERSION)) {
@@ -1013,7 +1011,7 @@ namespace NETMOX {
         reader.Read_Bytes(state.message_count, state.player_count);
 
         for (auto& entry : state.messages) SERIAL::Read_Message(&reader, &entry, SERIAL::KEYED_STATE_VERSION, &state);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         if (!SERIAL::Read_Council(reader, state.council)) {
             exitm::Exit_With_Message("invalid broadcast council progression");
@@ -1071,7 +1069,7 @@ namespace NETMOX {
         state.creation_budget = creation;
         game::Import_Leader_Ship_Assignments(state);
         for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Import_Event_Ship_Target(state, state.events.records[i], i);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         Net_Debug_Log(
             "Decode_Broadcast_Game_Data_Differential_: player=%d stardate_after=%u final_size=%u num_players=%d num_stars=%d num_ships=%d",
@@ -1093,7 +1091,7 @@ namespace NETMOX {
         size_t full_size = size;
         if (flag == 0) {
             full = received + size;
-            const int decoded = Decode_Difference_Buffer(Read_Snapshot_Baseline(),
+            const int decoded = Decode_Difference_Buffer(owner, Read_Snapshot_Baseline(owner),
                 full,
                 static_cast<int>(NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES - size),
                 received,
@@ -1142,7 +1140,7 @@ namespace NETMOX {
         auto candidate = std::make_unique<game::s_game_state>(world);
         auto origin = game_origin::state;
         int8_t connected_players = 0;
-        const auto host_election_id = Decode_Native_Game_Data_Snapshot(*candidate, native, native_size,
+        const auto host_election_id = Decode_Native_Game_Data_Snapshot(owner, *candidate, native, native_size,
             game::current_session.local_player, connected_players, origin);
 
         std::vector<uint8_t> baseline;
@@ -1174,9 +1172,9 @@ namespace NETMOX {
         orion2re::lua::Commit_Lua_Network_State(world, &transaction);
         if (committed_config) CONFIG_REFRESH::Refresh_After_Config_Reload();
 
-        Service_Before_Snapshot_Baseline_Store();
+        Service_Before_Snapshot_Baseline_Store(owner);
         network_session.snapshot_baseline = std::move(baseline);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         return 1;
     }
 
@@ -1206,7 +1204,7 @@ namespace NETMOX {
             current_player_idx = -1;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         NETMOX::next_update_player_counter++;
 
@@ -1464,7 +1462,7 @@ namespace NETMOX {
             return;
         }
         Clear_Leader_Deassignments();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         int32_t packet_size = (int32_t)writer.Length();
         net.sync_state = NET_SYNC_STATE_COMBAT_READY;
@@ -1565,7 +1563,7 @@ namespace NETMOX {
         return coordinator != game::NO_PLAYER && world.players[coordinator.id].network_player_id == sender_network_id;
     }
 
-    int Decode_Difference_Buffer(std::span<const uint8_t> baseline, uint8_t* out_buffer, int max_out_len, const uint8_t* diff_buffer, int diff_len) {
+    int Decode_Difference_Buffer(game::s_game& owner, std::span<const uint8_t> baseline, uint8_t* out_buffer, int max_out_len, const uint8_t* diff_buffer, int diff_len) {
         if (baseline.empty() || out_buffer == nullptr ||
             diff_buffer == nullptr || max_out_len < 0 || diff_len <= 0) {
             exitm::Exit_With_Message("invalid network snapshot difference");
@@ -1602,13 +1600,13 @@ namespace NETMOX {
                 position += count;
             }
             out_size += count;
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
         exitm::Exit_With_Message("invalid network snapshot difference");
         return 0;
     }
 
-    int32_t Make_Difference_Buffer(std::span<const uint8_t> baseline, const uint8_t* buffer, int32_t buffer_size, uint8_t* diff_buffer, int32_t diff_buffer_max_size) {
+    int32_t Make_Difference_Buffer(game::s_game& owner, std::span<const uint8_t> baseline, const uint8_t* buffer, int32_t buffer_size, uint8_t* diff_buffer, int32_t diff_buffer_max_size) {
         if (baseline.empty() || buffer == nullptr ||
             diff_buffer == nullptr || buffer_size < 0 || diff_buffer_max_size <= 0) {
             exitm::Exit_With_Message("invalid network snapshot difference buffers");
@@ -1644,7 +1642,7 @@ namespace NETMOX {
             position += count;
             update_bytes += count;
             if (update_bytes >= 256) {
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
                 update_bytes = 0;
             }
         }
@@ -1653,14 +1651,14 @@ namespace NETMOX {
         return out_size;
     }
 
-    void Store_Snapshot_Baseline(std::span<const uint8_t> snapshot) {
-        Service_Before_Snapshot_Baseline_Store();
+    void Store_Snapshot_Baseline(game::s_game& owner, std::span<const uint8_t> snapshot) {
+        Service_Before_Snapshot_Baseline_Store(owner);
         try {
             network_session.snapshot_baseline.assign(snapshot.begin(), snapshot.end());
         } catch (const std::bad_alloc&) {
             exitm::Exit_With_message2(net_snapshot_cache_error);
         }
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
     }
 
     void Net_Request_Human_Diplomacy(game::s_game& owner, game::id_player player) {

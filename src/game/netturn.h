@@ -19,7 +19,7 @@ namespace NETTURN {
     void Host_Next_Turn(game::s_game& owner);
 
     /** Returns on Yes; saves and unwinds to the main menu on No. */
-    void Confirm_Player_Drop(const game::s_game& owner, game::id_player player);
+    void Confirm_Player_Drop(game::s_game& owner, game::id_player player);
 
     /** Runs the client-side order submission and waits for host results. */
     void Client_Next_Turn(game::s_game& owner);

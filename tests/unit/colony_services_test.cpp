@@ -10,9 +10,9 @@
 DOCTEST_TEST_CASE("colony summaries pass the selected entity and complete text to the dialog") {
     using namespace TEST_COLONY_POP_GROWTH;
     Reset_Services_();
-    COLCALC::Show_Command_Points(game::id_player{1});
-    COLCALC::Show_Industry_Production(game::id_colony{0});
-    COLCALC::Show_Research_Production(game::id_colony{0});
+    COLCALC::Show_Command_Points(game::current_game, game::id_player{1});
+    COLCALC::Show_Industry_Production(game::current_game, game::id_colony{0});
+    COLCALC::Show_Research_Production(game::current_game, game::id_colony{0});
     DOCTEST_CHECK(services.maintenance_summary_player == 1);
     DOCTEST_CHECK(services.industry_summary_colony == 0);
     DOCTEST_CHECK(services.research_summary_colony == 0);
@@ -30,7 +30,7 @@ DOCTEST_TEST_CASE("advanced homeworld initialization updates contacts ranges and
     game::current_state.players[0].home_planet_id = game::id_planet{0};
     game::current_state.players[0].command_points = 2;
     game::current_state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
-    COLCALC::Twiddle_Initial_Homeworlds();
+    COLCALC::Twiddle_Initial_Homeworlds(game::current_game);
     DOCTEST_CHECK(services.contact_updates == 1);
     DOCTEST_CHECK(services.range_updates == 1);
     DOCTEST_CHECK(services.settings_checks == 2);
@@ -58,7 +58,7 @@ DOCTEST_TEST_CASE("player turn accounting skips eliminated players and reports s
     game::current_state.players[0].research_produced = 3;
     game::current_state.players[0].surplus_food = -1;
     game::current_state.players[1].eliminated = 1;
-    COLCALC::Apply_All_Player_Changes();
+    COLCALC::Apply_All_Player_Changes(game::current_game);
     DOCTEST_CHECK((services.maintenance == std::vector<int16_t>{0}));
     DOCTEST_CHECK((services.stats == std::vector<int16_t>{0}));
     DOCTEST_CHECK((game::current_state.players[0].bc == 35));

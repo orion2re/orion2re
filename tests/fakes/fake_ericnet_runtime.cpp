@@ -1,19 +1,6 @@
 #include "pch.h"
 #include "../fixtures/ship_rows.h"
-#include "../fixtures/star_roster.h"
 #include "../fixtures/colony_roster.h"
-#include "../fixtures/planet_roster.h"
-
-namespace {
-    test_colonies::Slots<2> colonies;
-
-    test_stars::Slots<1> stars;
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        return rows;
-    }();
-    auto& players = game::current_state.players;
-}
 
 namespace test::fakes {
     int16_t instructor_bonuses[MAX_LEADERS][2];
@@ -45,12 +32,6 @@ namespace OFFICER {
     int32_t Officer_Skill_Bonus(const game::s_game_state& state, game::id_leader leader, int16_t skill_idx) {
         return Officer_Has_Special_Skill(state, leader, skill_idx)
             ? test::fakes::instructor_bonuses[leader.id][skill_idx - 0x16] : 0;
-    }
-}
-
-namespace HACCESS {
-    game::owner_slot __cdecl Ship_Owner(int16_t ship_idx) {
-        return test_ships::Rows(game::current_state)[ship_idx].owner;
     }
 }
 
@@ -94,8 +75,9 @@ namespace INITGAME {
                               game::id_player player) {
         if (colony_id == game::NO_COLONY) colony_id = game::id_colony{state.next_colony_id};
         const auto colony_idx = colony_id.id;
-        test_colonies::Record(colony_idx).planet_id = planet_id;
-        test_colonies::Record(colony_idx).owner = player;
+        auto& colony = test_colonies::Record(colony_idx, state);
+        colony.planet_id = planet_id;
+        colony.owner = player;
         state.planets.at(planet_id).colony_id = colony_id;
         return colony_id;
     }

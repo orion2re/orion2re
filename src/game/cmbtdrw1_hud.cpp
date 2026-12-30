@@ -55,7 +55,7 @@ namespace CMBTDRW1 {
         }
     }
 
-    void __cdecl Draw_Reduced_Combat_Map() {
+    void Draw_Reduced_Combat_Map(const game::s_game_state& world) {
         int16_t x_pos, y_pos;
         int8_t planet_size;
 
@@ -63,7 +63,7 @@ namespace CMBTDRW1 {
             y_pos = Reduced_Map_Y(MOX::combat_data[0].y);
             x_pos = (MOX::combat_data[0].x * 3) / 2 + 500 /* 0x1f4 */;
 
-            planet_size = game::current_state.planets.at(game::current_state.colonies.at(MOX::cmbt_colony_id).planet_id).size;
+            planet_size = world.planets.at(world.colonies.at(MOX::cmbt_colony_id).planet_id).size;
 
             if (planet_size == 0) {
                 Draw_Blip4(x_pos, y_pos, 0x60, 0);
@@ -222,7 +222,7 @@ namespace CMBTDRW1 {
         graphics::Dot(x + 3, y + 4, base + 4);
         graphics::Dot(x + 4, y + 4, base + 1);
     }
-    void __cdecl Draw_Weapon_Status_Display(int16_t target_ship_idx, int16_t target_missile_idx) {
+    void Draw_Weapon_Status_Display(const game::s_game_state& world, int16_t target_ship_idx, int16_t target_missile_idx) {
         s_colors color_b0 = {{0x53, 0x56, 0x56, 0x56, 0x56, 0x56, 0x56, 0x56}};
         s_colors color_b8 = {{0x50, 0x53, 0x53, 0x53, 0x53, 0x53, 0x53, 0x53}};
         s_colors color_a8 = {{0xdf, 0xdc, 0xdc, 0xdc, 0xdc, 0xdc, 0xdc, 0xdc}};
@@ -243,7 +243,7 @@ namespace CMBTDRW1 {
 
             if (w_id != 0) {
                 uint8_t arc = MOX::combat_data[MOX::cur_ship].weapons[weapon_slot_idx].arc;
-                short is_ai = COMBAT1::Ship_Controlled_By_Computer(MOX::cur_ship);
+                short is_ai = COMBAT1::Ship_Controlled_By_Computer(world, MOX::cur_ship);
                 short display_color_mode = 0;
 
                 if (is_ai == 0) {
@@ -251,11 +251,11 @@ namespace CMBTDRW1 {
                         display_color_mode = MOX::combat_data[MOX::cur_ship].weapons[weapon_slot_idx].active == 0 ? 2 : 3;
                     } else if (target_missile_idx < 0) {
                         if (target_ship_idx != -1) {
-                            short rel_bearing = Relative_Bearing(MOX::cur_ship, target_ship_idx);
+                            short rel_bearing = Relative_Bearing(world, game::current_combat, MOX::cur_ship, target_ship_idx);
                             uint8_t required_arc = Get_Weapon_Arc(rel_bearing);
 
                             if ((arc & required_arc) != 0 &&
-                                CMBTFIRE::Weapon_In_Range(weapon_slot_idx, MOX::cur_ship, target_ship_idx, 0, 0) != 0 &&
+                                CMBTFIRE::Weapon_In_Range(world, weapon_slot_idx, MOX::cur_ship, target_ship_idx, 0, 0) != 0 &&
                                 CMBTFIRE::Target_Is_Legal_For_Weapon(
                                     MOX::combat_data[MOX::cur_ship].weapons[weapon_slot_idx].weapon_id,
                                     MOX::combat_data[MOX::cur_ship].weapons[weapon_slot_idx].specials,
@@ -273,7 +273,7 @@ namespace CMBTDRW1 {
                         uint8_t required_arc = Get_Weapon_Arc(rel_bearing);
 
                         if ((arc & required_arc) == 0 ||
-                            CMBTFIRE::Weapon_In_Range(weapon_slot_idx, MOX::cur_ship, target_missile_idx, 1, 0) == 0 ||
+                            CMBTFIRE::Weapon_In_Range(world, weapon_slot_idx, MOX::cur_ship, target_missile_idx, 1, 0) == 0 ||
                             CMBTFIRE::Target_Is_Legal_For_Weapon(
                                 MOX::combat_data[MOX::cur_ship].weapons[weapon_slot_idx].weapon_id,
                                 MOX::combat_data[MOX::cur_ship].weapons[weapon_slot_idx].specials,

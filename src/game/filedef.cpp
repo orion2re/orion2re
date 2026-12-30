@@ -228,11 +228,11 @@ namespace FILEDEF {
             world.geometry.nebula_count = 0;
         }
 
-        MOX2::Init_Map_Defaults();
-        game_random::Set_Random_Seed(random_seed);
-        RUSS::Mox_Update();
+        MOX2::Init_Map_Defaults(owner.world);
+        world.random_seed = random_seed;
+        RUSS::Mox_Update(owner);
         BILL::Cache_Player_Scientist_Anim();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         if (world.geometry.nebula_count != 0) {
             MAPGEN::Load_Nebula_Pictures(world);
@@ -240,12 +240,12 @@ namespace FILEDEF {
 
         MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
         if (MOVEBOX::Moveable_Box_Selected(2)) {
-            FLEETPOP::Reload_Fleet_Box_Data();
+            FLEETPOP::Reload_Fleet_Box_Data(world);
         }
 
         COLCALC::No_Op1();
-        MOX::Apply_Save_Settings(&saved_settings);
-        HAROLD::Confirm_Planet_And_Star_Index_Link("loading a game");
+        MOX::Apply_Save_Settings(world, &saved_settings);
+        HAROLD::Confirm_Planet_And_Star_Index_Link(world, "loading a game");
         RUSS::Assert_Settings();
         MAINSCR::Update_Star_Owners(world);
         RUSS::Assert_Settings();

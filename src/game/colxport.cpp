@@ -256,7 +256,7 @@ namespace COLXPORT {
         int16_t y_pos = entry_idx * 38 + 54;
         BILL::Squeeze_Print_Paragraph(15, y_pos, 130, 28, planet_name, 0);
 
-        COLXPORT::Draw_Info_Pop_For(entry_idx);
+        COLXPORT::Draw_Info_Pop_For(world, entry_idx);
     }
 
     void __cdecl Clear_List_Col_Array() {
@@ -287,12 +287,12 @@ namespace COLXPORT {
         }
     }
 
-    void __cdecl Draw_Info_Pop_For(int16_t entry_index) {
+    void Draw_Info_Pop_For(const game::s_game_state& world, int16_t entry_index) {
         const int32_t index = (int32_t)entry_index;
         int16_t y = (int16_t)(entry_index * 0x26);
         y = (int16_t)(y + 0x36);
 
-        COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(
+        COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(world,
             COLXPORT::list_col[index],
             -1,
             0,

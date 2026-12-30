@@ -27,7 +27,7 @@ namespace CMBTDRW1 {
     void __cdecl Draw_Ship_Status(int16_t x, int16_t y, int16_t ship_idx);
     void __cdecl Draw_Grey_Damage_Bars(int16_t x, int16_t y, int16_t ship_idx);
     void __cdecl Draw_Crew_Level_Stars(int16_t ship_idx, int16_t x, int16_t y);
-    void __cdecl Draw_Reduced_Combat_Map();
+    void Draw_Reduced_Combat_Map(const game::s_game_state& world);
     void __cdecl Draw_Current_Ship_Blip();
 
     void __cdecl Draw_Reduced_Map_Box();
@@ -48,7 +48,7 @@ namespace CMBTDRW1 {
     void __cdecl Draw_Shield_Arcs();
 
     /** Draws the current weapon list, highlighting legality against the hovered ship or missile target. */
-    void __cdecl Draw_Weapon_Status_Display(int16_t target_ship_idx, int16_t target_missile_idx);
+    void Draw_Weapon_Status_Display(const game::s_game_state& world, int16_t target_ship_idx, int16_t target_missile_idx);
 
     void __cdecl Draw_Special_Status_Display();
 
@@ -72,7 +72,6 @@ namespace CMBTDRW1 {
     int16_t Relative_Bearing_From_Center(const s_combat_data& ship, int16_t offset_x, int16_t offset_y,
         int16_t target_x, int16_t target_y);
 
-    int16_t __cdecl Relative_Bearing(int16_t ship_a_idx, int16_t ship_b_idx);
     int16_t Relative_Bearing(const game::s_game_state& world, const game::s_combat_context& combat,
         int16_t ship_a_idx, int16_t ship_b_idx);
 
@@ -81,11 +80,11 @@ namespace CMBTDRW1 {
     /** Draws a combat ship or planet sprite at the supplied screen position. */
     void __cdecl Draw_Ship(int16_t ship_idx, int16_t draw_x, int16_t draw_y);
 
-    void __cdecl Get_Draw_Ship_Offsets(int16_t ship_idx, int16_t* out_x, int16_t* out_y);
+    void Get_Draw_Ship_Offsets(const game::s_game_state& world, int16_t ship_idx, int16_t* out_x, int16_t* out_y);
 
     void __cdecl Draw_Ship_To_Bitmap(int16_t ship_idx, int16_t layer, int16_t plasma_mode, int16_t plasma_progress);
 
-    void __cdecl Draw_Retreating_Ship(int16_t ship_idx);
+    void Draw_Retreating_Ship(game::s_game& owner, int16_t ship_idx);
 
     void __cdecl Get_Ship_Center_Draw_XY(int16_t combat_idx, int16_t* x_out, int16_t* y_out);
 
@@ -98,7 +97,7 @@ namespace CMBTDRW1 {
     /** Applies the animated plasma darkening mask to a ship bitmap for the requested effect mode. */
     void __cdecl Plasma_Darken(s_animation_header* bitmap, int16_t progress, int16_t mode);
 
-    void __cdecl Draw_Bombs(int16_t attacker_idx, int16_t target_idx, int16_t weapon_id, int16_t damage);
+    void Draw_Bombs(game::s_game& owner, int16_t attacker_idx, int16_t target_idx, int16_t weapon_id, int16_t damage);
 
     int32_t Ship_View_FTL_Speed(s_combat_data& ship);
     void __cdecl Combat_Draw_View_Ship(game::s_game& owner);

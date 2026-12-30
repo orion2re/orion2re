@@ -408,19 +408,19 @@ namespace SHIPS {
         return nullptr;
     }
 
-    bool __cdecl Enemy_Ship_Heading_Toward_Our_Colony(int16_t node_idx) {
+    bool Enemy_Ship_Heading_Toward_Our_Colony(const game::s_game_state& world, int16_t node_idx) {
         bool result = false;
         int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
 
-        if (HACCESS::Ship_Owner(ship_idx) != factions::From_Player(MOX::local_player)) {
-            s_ship_data* ship = &ship_slots::At(game::current_state, ship_idx);
+        if (HACCESS::Ship_Owner(world, ship_idx) != factions::From_Player(MOX::local_player)) {
+            const s_ship_data* ship = &ship_slots::At(world, ship_idx);
 
             if (ship->status != 0) {
-                int16_t star_idx = game::Ship_Target_Row(game::current_state, ship->position);
+                int16_t star_idx = game::Ship_Target_Row(world, ship->position);
 
-                if (HAROLD::Player_Has_Colony(MOX::local_player, star_idx)) {
+                if (HAROLD::Player_Has_Colony(world, MOX::local_player, star_idx)) {
                     result = true;
-                } else if (HAROLD::Star_Has_Outpost(star_idx)) {
+                } else if (HAROLD::Star_Has_Outpost(world, star_idx)) {
                     result = true;
                 }
             }
@@ -429,46 +429,46 @@ namespace SHIPS {
         return result;
     }
 
-    void __cdecl Do_Ship_Destination_Lines() {
+    void Do_Ship_Destination_Lines(const game::s_game_state& world) {
         for (int16_t i = MOX::ship_icon_count - 1; i >= 0; --i) {
             int16_t ship_id = HACCESS::Ship_Icon_Ship_Id(i);
             int16_t node_idx = MOX::ship_icon[i].node_idx;
-            int16_t owner = HACCESS::Ship_Owner(ship_id).code;
+            int16_t owner = HACCESS::Ship_Owner(world, ship_id).code;
             bool is_not_player_ship = (owner != MOX::Legacy_Local_Player_Slot());
 
             bool is_player_ship_moving = false;
             if (owner == MOX::Legacy_Local_Player_Slot()) {
-                int16_t abs_loc = game::Ship_Target_Row(game::current_state, ship_slots::At(game::current_state, ship_id).position);
+                int16_t abs_loc = game::Ship_Target_Row(world, ship_slots::At(world, ship_id).position);
                 if (abs_loc != game::ANTARES_POSITION) {
                     is_player_ship_moving = true;
                 }
             }
 
             bool show_enemy_move = false;
-            if (is_not_player_ship && ship_slots::At(game::current_state, ship_id).status != 0) {
+            if (is_not_player_ship && ship_slots::At(world, ship_id).status != 0) {
                 if (MOX::settings.enemy_moves != 0 ||
-                    Enemy_Ship_Heading_Toward_Our_Colony(node_idx)) {
+                    Enemy_Ship_Heading_Toward_Our_Colony(world, node_idx)) {
                     show_enemy_move = true;
                 }
             }
 
             bool is_selected = false;
             if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
-                if (HACCESS::Node_Ptr_From_Ship_Stack(MOX::fleet_box_ship_stack) == node_idx) {
+                if (HACCESS::Node_Ptr_From_Ship_Stack(world, MOX::fleet_box_ship_stack) == node_idx) {
                     is_selected = true;
                 }
             }
 
             if (is_player_ship_moving || show_enemy_move || is_selected) {
-                const auto& position = ship_slots::At(game::current_state, ship_id).position;
+                const auto& position = ship_slots::At(world, ship_id).position;
                 if (position.kind == game::e_ship_location::in_flight || position.kind == game::e_ship_location::in_wormhole) {
-                    const auto abs_loc = game::Ship_Target_Row(game::current_state, position);
+                    const auto abs_loc = game::Ship_Target_Row(world, position);
                     if (abs_loc >= 0 && abs_loc != game::ANTARES_POSITION) {
                         int16_t star_x, star_y;
                         int16_t ship_x, ship_y;
 
-                        MAINSCR::Get_Star_Draw_Coords(abs_loc, &star_x, &star_y);
-                        SHIPS::Get_Ship_Icon_Coords(game::current_state, i, &ship_x, &ship_y);
+                        MAINSCR::Get_Star_Draw_Coords(world, abs_loc, &star_x, &star_y);
+                        SHIPS::Get_Ship_Icon_Coords(world, i, &ship_x, &ship_y);
 
                         s_colors* colors;
                         if (show_enemy_move || is_not_player_ship) {
@@ -758,16 +758,16 @@ namespace SHIPS {
         }
     }
 
-    int16_t Deploy_Ships_To_Attack_Antares(std::span<const game::id_ship> keys) {
+    int16_t Deploy_Ships_To_Attack_Antares(game::s_game_state& world, std::span<const game::id_ship> keys) {
         for (const auto key : keys) {
-            const auto ship_entry = game::current_state.ships.find(key);
-            auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
-            if (!ship || !HACCESS::Player_Can_Order_Ship(MOX::local_player, ship)) return 0;
+            const auto ship_entry = world.ships.find(key);
+            auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
+            if (!ship || !HACCESS::Player_Can_Order_Ship(world, MOX::local_player, ship)) return 0;
         }
         const game::s_star_destination target{game::e_star_destination::antares, game::NO_STAR};
         s_ship_move_info move_info{};
-        if (SHIPMOVE::Evaluate_Fleet_Move(game::current_state, keys, target, &move_info) != SHIPMOVE::e_fleet_evaluation::can_move) return 0;
-        return SHIPMOVE::Order_Fleet_Move(game::current_state, keys, target, &move_info) ? static_cast<int16_t>(keys.size()) : 0;
+        if (SHIPMOVE::Evaluate_Fleet_Move(world, keys, target, &move_info) != SHIPMOVE::e_fleet_evaluation::can_move) return 0;
+        return SHIPMOVE::Order_Fleet_Move(world, keys, target, &move_info) ? static_cast<int16_t>(keys.size()) : 0;
     }
 
 } // namespace SHIPS

@@ -81,13 +81,13 @@ namespace COMBINIT {
         return -1;
     }
 
-    int8_t __cdecl Ship_Can_Deploy_At(int16_t x, int16_t y, int16_t ship_idx) {
+    int8_t Ship_Can_Deploy_At(const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx) {
         int8_t result = 1;
         int16_t size_threshold = 0;
 
         if (MOX::cmbt_colony_id != game::NO_COLONY) {
-            const auto planet_idx = game::current_state.colonies.at(MOX::cmbt_colony_id).planet_id;
-            int8_t planet_size = game::current_state.planets.at(planet_idx).size;
+            const auto planet_idx = world.colonies.at(MOX::cmbt_colony_id).planet_id;
+            int8_t planet_size = world.planets.at(planet_idx).size;
 
             switch (planet_size) {
                 case PLANET_SIZE_TINY:
@@ -129,7 +129,7 @@ namespace COMBINIT {
         return result;
     }
 
-    void __cdecl Deploy_Ships() {
+    void Deploy_Ships(const game::s_game_state& world) {
         int16_t stationary_ship_idx = -1;
         int16_t defender_deploy_x;
         int16_t attacker_deploy_x;
@@ -242,7 +242,7 @@ namespace COMBINIT {
                             &x,
                             &y,
                             &deployed_down);
-                    } while (!Ship_Can_Deploy_At(
+                    } while (!Ship_Can_Deploy_At(world,
                         x, y, stationary_ship_idx));
 
                     ship->x = x;
@@ -254,7 +254,7 @@ namespace COMBINIT {
         }
     }
 
-    void __cdecl Snap_Center_Combat_Screen(int16_t target_x, int16_t target_y) {
+    void Snap_Center_Combat_Screen(const game::s_game_state& world, int16_t target_x, int16_t target_y) {
         int16_t new_combat_x;
         int16_t new_combat_y;
         int16_t delta_x;
@@ -325,12 +325,12 @@ namespace COMBINIT {
         MOX::cur_combat_x = new_combat_x;
         MOX::cur_combat_y = new_combat_y;
 
-        COMBAT1::Add_Tactical_Combat_Fields();
-        COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
+        COMBAT1::Add_Tactical_Combat_Fields(world);
+        COMBAT1::Assign_Combat_Grids(world, MOX::cur_ship);
         CMBTDRW1::Refresh_Combat_Screen_Full();
     }
 
-    void __cdecl Scroll_Combat_Screen() {
+    void Scroll_Combat_Screen(game::s_game& owner) {
         uint32_t scroll_timer = 0;
         int16_t next_combat_x;
         int16_t next_combat_y;
@@ -347,8 +347,8 @@ namespace COMBINIT {
                 mouse::Pointer_X() <= 0x27B /* 635 */ &&
                 mouse::Pointer_Y() >= 5 &&
                 mouse::Pointer_Y() <= 0x1DB /* 475 */) {
-                COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
-                COMBAT1::Add_Tactical_Combat_Fields();
+                COMBAT1::Assign_Combat_Grids(owner.world, MOX::cur_ship);
+                COMBAT1::Add_Tactical_Combat_Fields(owner.world);
                 CMBTDRW1::Refresh_Combat_Screen_Full();
                 MOX::last_ship_status = -1;
                 return;
@@ -450,7 +450,7 @@ namespace COMBINIT {
 
             video::Set_Page_Off();
             CMBTDRW1::Scroll_Draw_Combat_Screen();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
         }
     }
 } // namespace COMBINIT

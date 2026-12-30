@@ -49,12 +49,12 @@ namespace TEST_REPORT {
 DOCTEST_TEST_CASE("GNN probes do not consume a notification and display happens once per player") {
     TEST_REPORT::Reset_();
     TEST_REPORT::gnn_ready = true;
-    DOCTEST_CHECK(REPORT::Has_GNN(game::id_player{0}, false) == 7);
+    DOCTEST_CHECK(REPORT::Has_GNN(game::current_game, game::id_player{0}, false) == 7);
     DOCTEST_CHECK(TEST_REPORT::gnn_calls == 0);
-    DOCTEST_CHECK(REPORT::Has_GNN(game::id_player{0}, true) == 7);
+    DOCTEST_CHECK(REPORT::Has_GNN(game::current_game, game::id_player{0}, true) == 7);
     DOCTEST_CHECK(TEST_REPORT::gnn_calls == 1);
-    DOCTEST_CHECK(REPORT::Has_GNN(game::id_player{0}, true) == 0);
-    DOCTEST_CHECK(REPORT::Has_GNN(game::id_player{1}, true) == 7);
+    DOCTEST_CHECK(REPORT::Has_GNN(game::current_game, game::id_player{0}, true) == 0);
+    DOCTEST_CHECK(REPORT::Has_GNN(game::current_game, game::id_player{1}, true) == 7);
     DOCTEST_CHECK(TEST_REPORT::gnn_calls == 2);
 }
 
@@ -88,11 +88,11 @@ DOCTEST_TEST_CASE("Antaran notifications choose a movie or a targeted room only 
     TEST_REPORT::Reset_();
     game::current_state.stardate = 35001;
     game::current_state.antarans.invasion_stardate = 35000;
-    DOCTEST_CHECK(REPORT::Antarans(game::current_state, game::id_player{0}, 0) == 6);
+    DOCTEST_CHECK(REPORT::Antarans(game::current_game, game::id_player{0}, 0) == 6);
     DOCTEST_CHECK(TEST_REPORT::movie_calls == 0);
-    DOCTEST_CHECK(REPORT::Antarans(game::current_state, game::id_player{0}, 1) == 1);
+    DOCTEST_CHECK(REPORT::Antarans(game::current_game, game::id_player{0}, 1) == 1);
     DOCTEST_CHECK(TEST_REPORT::movie_calls == 1);
-    DOCTEST_CHECK(REPORT::Antarans(game::current_state, game::id_player{0}, 1) == 0);
+    DOCTEST_CHECK(REPORT::Antarans(game::current_game, game::id_player{0}, 1) == 0);
     TEST_REPORT::Reset_();
     game::current_state.stardate = 35001;
     game::current_state.antarans.invasion_stardate = 35000;
@@ -103,7 +103,7 @@ DOCTEST_TEST_CASE("Antaran notifications choose a movie or a targeted room only 
     test_stars::Record(0).has_colony = game::player_bitmap::From_Byte(1);
     const uint32_t seed = game_random::Get_Random_Seed();
     game_random::Set_Random_Seed(650);
-    DOCTEST_CHECK(REPORT::Antarans(game::current_state, game::id_player{0}, 1) == 6);
+    DOCTEST_CHECK(REPORT::Antarans(game::current_game, game::id_player{0}, 1) == 6);
     DOCTEST_CHECK(TEST_REPORT::room_calls == 1);
     DOCTEST_CHECK(TEST_REPORT::room_message == 0);
     DOCTEST_CHECK(TEST_REPORT::movie_calls == 0);
@@ -135,16 +135,16 @@ DOCTEST_TEST_CASE("technology reports dispatch their payload before being consum
     auto& state = game::current_state;
     REPORT::Add_Report(state, Make_Report(game::id_player{0},
         s_report_steal{game::NO_PLAYER, game::id_player{1}, TECH_APP_NUCLEAR_DRIVE}));
-    DOCTEST_CHECK(REPORT::Has_Report(game::current_state, game::id_player{0}, false) == 1);
+    DOCTEST_CHECK(REPORT::Has_Report(game::current_game, game::id_player{0}, false) == 1);
     DOCTEST_CHECK(TEST_REPORT::science_calls == 0);
-    DOCTEST_CHECK(REPORT::Has_Report(game::current_state, game::id_player{0}, true) == 2);
+    DOCTEST_CHECK(REPORT::Has_Report(game::current_game, game::id_player{0}, true) == 2);
     DOCTEST_CHECK(TEST_REPORT::science_kind == 1);
     DOCTEST_CHECK(TEST_REPORT::science_tech == TECH_APP_NUCLEAR_DRIVE);
     DOCTEST_CHECK(TEST_REPORT::science_source == 1);
     DOCTEST_CHECK(state.reports[0].recipient == game::NO_PLAYER);
     REPORT::Add_Report(state, Make_Report(game::id_player{0},
         s_report_artifacts{game::id_planet{4}, TECH_APP_NUCLEAR_BOMB}));
-    DOCTEST_CHECK(REPORT::Has_Report(game::current_state, game::id_player{0}, true) == 2);
+    DOCTEST_CHECK(REPORT::Has_Report(game::current_game, game::id_player{0}, true) == 2);
     DOCTEST_CHECK(TEST_REPORT::science_kind == 3);
     DOCTEST_CHECK(TEST_REPORT::science_tech == TECH_APP_NUCLEAR_BOMB);
     DOCTEST_CHECK(TEST_REPORT::science_source == 4);
@@ -160,7 +160,7 @@ DOCTEST_TEST_CASE("ordinary spy reports format their message before consumption"
     auto& state = game::current_state;
     REPORT::Add_Report(state, Make_Report(game::id_player{0},
         s_report_enemy_steal{game::id_player{1}, TECH_APP_NUCLEAR_DRIVE}));
-    DOCTEST_CHECK(REPORT::Has_Report(game::current_state, game::id_player{0}, true) == 1);
+    DOCTEST_CHECK(REPORT::Has_Report(game::current_game, game::id_player{0}, true) == 1);
     DOCTEST_CHECK(TEST_REPORT::message == "Bulrathi from Nuclear drive");
     DOCTEST_CHECK(state.reports[0].recipient == game::NO_PLAYER);
     TEST_REPORT::Reset_();
@@ -289,10 +289,10 @@ DOCTEST_TEST_CASE("initial research prompt can be suppressed") {
     game::current_state.players[0].tech_fields[TECH_FIELD_STARTING_TECH] = 3;
 
     REPORT::initial_tech_prompt = 1;
-    DOCTEST_CHECK(REPORT::Set_Initial_Tech(game::current_state, game::id_player{0}, 0) == 2);
+    DOCTEST_CHECK(REPORT::Set_Initial_Tech(game::current_game, game::id_player{0}, 0) == 2);
 
     REPORT::initial_tech_prompt = 0;
-    DOCTEST_CHECK(REPORT::Set_Initial_Tech(game::current_state, game::id_player{0}, 0) == 0);
+    DOCTEST_CHECK(REPORT::Set_Initial_Tech(game::current_game, game::id_player{0}, 0) == 0);
 
     REPORT::initial_tech_prompt = 1;
 }
@@ -361,7 +361,7 @@ DOCTEST_TEST_CASE("summary sorting config does not change serious-only triggers"
     MOX::settings.end_of_turn_summary = 1;
     MOX::settings.only_show_serious_turn_summary_reports = 1;
     REPORT::sort_serious_turn_summary_first = true;
-    REPORT::displayed_msgs.reset();
+    game::current_state.report_progress.displayed_msgs.reset();
     DOCTEST_CHECK(REPORT::Has_Msg(game::current_state, game::id_player{0}, 0) == 0);
 
     game::current_state.messages[0] = s_message(s_MSG{.msg_type = MSG_TYPE_LOST_ATTACKING_SPY});

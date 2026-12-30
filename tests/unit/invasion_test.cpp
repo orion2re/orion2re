@@ -54,13 +54,13 @@ DOCTEST_TEST_CASE("transport unloading consumes only enough ships to meet the in
     }
     const game::id_ship ships[] = {stale, first, second};
     test_ships::Rows(state).Swap_Rows(0, 1);
-    DOCTEST_CHECK(invasion::Unload_Transports(*Colony_(), ships) == 1);
+    DOCTEST_CHECK(invasion::Unload_Transports(state, *Colony_(), ships) == 1);
     DOCTEST_CHECK((killed_ships == std::vector<int16_t>{1}));
     DOCTEST_CHECK((Colony_()->military[0] == 7));
     DOCTEST_CHECK((Ship_(0)->status == 0));
     DOCTEST_CHECK(stats_updates == 1);
     DOCTEST_CHECK(stats_player == 0);
-    DOCTEST_CHECK(invasion::Unload_Transports(*Colony_(), ships) == 0);
+    DOCTEST_CHECK(invasion::Unload_Transports(state, *Colony_(), ships) == 0);
     DOCTEST_CHECK(killed_ships.size() == 1);
     DOCTEST_CHECK(stats_updates == 2);
 }
@@ -82,7 +82,7 @@ DOCTEST_TEST_CASE("unopposed invasion saves its seed and refreshes icons after c
     test_ships::Rows(state).Swap_Rows(0, 1);
     state.random_seed = random_seed;
     s_battle_results_info results = {};
-    DOCTEST_REQUIRE(invasion::Invade(game::id_player{1}, ships, game::id_colony{0}, &results));
+    DOCTEST_REQUIRE(invasion::Invade(state, game::id_player{1}, ships, game::id_colony{0}, results, nullptr));
     DOCTEST_CHECK((results.ground_defense_strength == (int32_t)random_seed));
     DOCTEST_CHECK(results.attacker_invasion.faction.get() == game::owner_slot{1});
     DOCTEST_CHECK(results.defender_invasion.faction.get() == game::owner_slot{0});
@@ -113,7 +113,7 @@ DOCTEST_TEST_CASE("planetary invasion and its AI prediction use the same asymmet
             DOCTEST_CHECK_FALSE(aibomb::AI_Invasion_Will_Succeed(state, game::id_player{1}, ships, game::id_colony{0}, 0));
         } else {
             s_battle_results_info results = {};
-            DOCTEST_REQUIRE(invasion::Invade(game::id_player{1}, ships, game::id_colony{0}, &results));
+            DOCTEST_REQUIRE(invasion::Invade(state, game::id_player{1}, ships, game::id_colony{0}, results, nullptr));
             DOCTEST_CHECK(Colony_()->owner == game::id_player{0});
         }
 
@@ -131,7 +131,7 @@ DOCTEST_TEST_CASE("a contested rebellion keeps the classic rolls when invasion c
     Colony_()->military[0] = 1;
     invasion::settings.roll_random_bonus = {0, 0};
 
-    invasion::Check_Rebellion(game::id_colony{0}, Colony_());
+    invasion::Check_Rebellion(game::current_state, game::id_colony{0}, Colony_());
 
     DOCTEST_CHECK((Random_Bounds_() == std::vector<uint32_t>{1000, 1, 100, 100}));
     Reset_();
@@ -142,7 +142,7 @@ DOCTEST_TEST_CASE("rebellion weights and reports preserve both participants") {
     Reset_();
     Colony_()->n_pops = 2;
     Colony_()->pop[0] = Colony_()->pop[1] = SERIAL::Decode_Colony_Pop(1 | 0x400);
-    invasion::Check_Rebellion(game::id_colony{0}, Colony_());
+    invasion::Check_Rebellion(game::current_state, game::id_colony{0}, Colony_());
     DOCTEST_CHECK(rebel_choices == 1);
     DOCTEST_CHECK((rebel_weights[0] == 0));
     DOCTEST_CHECK((rebel_weights[1] == 2));
@@ -159,7 +159,7 @@ DOCTEST_TEST_CASE("rebellion weights and reports preserve both participants") {
     Colony_()->n_pops = 1;
     Colony_()->pop[0] = SERIAL::Decode_Colony_Pop(1 | 0x400);
     Colony_()->occupation_policy = 4;
-    invasion::Check_Rebellion(game::id_colony{0}, Colony_());
+    invasion::Check_Rebellion(game::current_state, game::id_colony{0}, Colony_());
     DOCTEST_CHECK(rebel_choices == 0);
     DOCTEST_CHECK(messages.empty());
 }
@@ -306,7 +306,7 @@ DOCTEST_TEST_CASE("colony ground combat info preserves the resolved Commando off
 
     invasion::ground_commando_defender_x5 = 0;
     s_invasion_side_info side = {};
-    invasion::Compute_Colony_Ground_Combat_Info(game::id_colony{70000}, colony, &side, false);
+    invasion::Compute_Colony_Ground_Combat_Info(game::current_state, game::id_colony{70000}, colony, &side, false);
     DOCTEST_CHECK(side.colony_id.get() == game::id_colony{70000});
 
     DOCTEST_CHECK(side.combat_modifiers.officer_bonus == 4);
@@ -372,24 +372,24 @@ DOCTEST_TEST_CASE("defending ground Commando setting selects the configured mult
     test_ground_commando_runtime::Set_Officer_Level_(1);
 
     invasion::ground_commando_defender_x5 = 0;
-    invasion::Compute_Colony_Officer_Bonus(&colony, &bonuses);
+    invasion::Compute_Colony_Officer_Bonus(game::current_state, &colony, &bonuses);
     DOCTEST_CHECK(bonuses.officer_bonus == 4);
 
     bonuses = {};
     invasion::ground_commando_defender_x5 = 1;
-    invasion::Compute_Colony_Officer_Bonus(&colony, &bonuses);
+    invasion::Compute_Colony_Officer_Bonus(game::current_state, &colony, &bonuses);
     DOCTEST_CHECK(bonuses.officer_bonus == 10);
 
     bonuses = {};
     leader->general_skills = LEADER_GENERAL_SKILL_COMMANDO2;
     test_ground_commando_runtime::Set_Officer_Level_(2);
     invasion::ground_commando_defender_x5 = 0;
-    invasion::Compute_Colony_Officer_Bonus(&colony, &bonuses);
+    invasion::Compute_Colony_Officer_Bonus(game::current_state, &colony, &bonuses);
     DOCTEST_CHECK(bonuses.officer_bonus == 9);
 
     bonuses = {};
     invasion::ground_commando_defender_x5 = 1;
-    invasion::Compute_Colony_Officer_Bonus(&colony, &bonuses);
+    invasion::Compute_Colony_Officer_Bonus(game::current_state, &colony, &bonuses);
     DOCTEST_CHECK(bonuses.officer_bonus == 22);
 }
 
@@ -415,24 +415,24 @@ DOCTEST_TEST_CASE("attacking ground Commando setting selects the configured mult
     test_ground_commando_runtime::Set_Officer_Level_(1);
 
     invasion::ground_commando_attacker_x2 = 0;
-    invasion::Compute_Attacker_Officer_Bonus(keys, &bonuses);
+    invasion::Compute_Attacker_Officer_Bonus(game::current_state, keys, &bonuses);
     DOCTEST_CHECK(bonuses.officer_bonus == 10);
 
     bonuses = {};
     invasion::ground_commando_attacker_x2 = 1;
-    invasion::Compute_Attacker_Officer_Bonus(keys, &bonuses);
+    invasion::Compute_Attacker_Officer_Bonus(game::current_state, keys, &bonuses);
     DOCTEST_CHECK(bonuses.officer_bonus == 4);
 
     bonuses = {};
     leader->general_skills = LEADER_GENERAL_SKILL_COMMANDO2;
     test_ground_commando_runtime::Set_Officer_Level_(2);
     invasion::ground_commando_attacker_x2 = 0;
-    invasion::Compute_Attacker_Officer_Bonus(keys, &bonuses);
+    invasion::Compute_Attacker_Officer_Bonus(game::current_state, keys, &bonuses);
     DOCTEST_CHECK(bonuses.officer_bonus == 23);
 
     bonuses = {};
     invasion::ground_commando_attacker_x2 = 1;
-    invasion::Compute_Attacker_Officer_Bonus(keys, &bonuses);
+    invasion::Compute_Attacker_Officer_Bonus(game::current_state, keys, &bonuses);
     DOCTEST_CHECK(bonuses.officer_bonus == 9);
 }
 
@@ -471,7 +471,7 @@ DOCTEST_TEST_CASE("attacking ground Commando ties select the last listed officer
 
     invasion::ground_commando_attacker_x2 = 0;
     test_ships::Rows(state).Swap_Rows(0, 1);
-    invasion::Compute_Attacker_Officer_Bonus(keys, &bonuses);
+    invasion::Compute_Attacker_Officer_Bonus(game::current_state, keys, &bonuses);
 
     DOCTEST_CHECK(bonuses.officer_bonus == 10);
     DOCTEST_CHECK(bonuses.officer_id.get() == game::id_leader{1});
@@ -515,7 +515,7 @@ DOCTEST_TEST_CASE("undefended ground combat preserves all invading infantry") {
     invasion::Compute_Ground_Combat_Info(&attacker, &bonuses, nullptr);
     invasion::Compute_Ground_Combat_Info(&defender, &bonuses, nullptr);
     DOCTEST_REQUIRE(defender.current_troop_type_idx == UNIT_COUNT);
-    invasion::Resolve_Ground_Combat(&attacker, &defender, invasion::settings.roll_random_bonus);
+    invasion::Resolve_Ground_Combat(game::current_state, &attacker, &defender, invasion::settings.roll_random_bonus);
 
     DOCTEST_CHECK(attacker.current_troop_type_idx == 1);
     DOCTEST_CHECK(attacker.unit_counts[1] == 33);
@@ -537,7 +537,7 @@ DOCTEST_TEST_CASE("ground combat stops after the last defending unit is killed")
     invasion::Compute_Ground_Combat_Info(&attacker, &bonuses, nullptr);
     invasion::Compute_Ground_Combat_Info(&defender, &bonuses, nullptr);
     attacker.unit_strengths[1] = 100;
-    invasion::Resolve_Ground_Combat(&attacker, &defender, invasion::settings.roll_random_bonus);
+    invasion::Resolve_Ground_Combat(game::current_state, &attacker, &defender, invasion::settings.roll_random_bonus);
 
     DOCTEST_CHECK(attacker.unit_counts[1] == 33);
     DOCTEST_CHECK(defender.current_troop_type_idx == UNIT_COUNT);
@@ -643,11 +643,11 @@ DOCTEST_TEST_CASE("rebel display uses colony modifiers only when requested") {
     invasion::troop.type.rebels = -20;
 
     s_invasion_side_info classic = {};
-    invasion::Compute_Colony_Ground_Combat_Info(game::id_colony{0}, colony, &classic, false);
+    invasion::Compute_Colony_Ground_Combat_Info(game::current_state, game::id_colony{0}, colony, &classic, false);
     DOCTEST_CHECK(classic.unit_strengths[3] == -22);
 
     s_invasion_side_info displayed = {};
-    invasion::Compute_Colony_Ground_Combat_Info(game::id_colony{0}, colony, &displayed, true);
+    invasion::Compute_Colony_Ground_Combat_Info(game::current_state, game::id_colony{0}, colony, &displayed, true);
     DOCTEST_CHECK(displayed.unit_strengths[3] == -2);
 
     TECHDATA::armor[0].troops_bonus = saved_armor_bonus;
@@ -659,17 +659,17 @@ DOCTEST_TEST_CASE("rebel display selects the dedicated race animation") {
     test_ground_commando_runtime::Reset_();
     constexpr int16_t race = 4;
 
-    DOCTEST_CHECK(COLONY::Player_Troop_Anim(game::owner_slot{0}, 3, race) != nullptr);
+    DOCTEST_CHECK(COLONY::Player_Troop_Anim(game::current_state, game::owner_slot{0}, 3, race) != nullptr);
     DOCTEST_CHECK(test_ground_commando_runtime::Last_Buffer_Entry_() ==
         race * 13);
 
-    DOCTEST_CHECK(COLONY::Player_Troop_Anim(game::owner_slot{0}, 1, race) != nullptr);
+    DOCTEST_CHECK(COLONY::Player_Troop_Anim(game::current_state, game::owner_slot{0}, 1, race) != nullptr);
     DOCTEST_CHECK(test_ground_commando_runtime::Last_Buffer_Entry_() ==
         race * 13 + 7);
 
     game::current_state.players[0].tech_applications[TECH_APP_POWERED_ARMOR] =
         TECH_RESEARCH_STATUS_RESEARCHED;
-    DOCTEST_CHECK(COLONY::Player_Troop_Anim(game::owner_slot{0}, 1, race) != nullptr);
+    DOCTEST_CHECK(COLONY::Player_Troop_Anim(game::current_state, game::owner_slot{0}, 1, race) != nullptr);
     DOCTEST_CHECK(test_ground_commando_runtime::Last_Buffer_Entry_() ==
         race * 13 + 8);
 }
@@ -724,7 +724,7 @@ DOCTEST_TEST_CASE("AI invasion technology weights preserve unsigned configuratio
                 static_cast<uint32_t>(test_case.expected_chance));
             s_battle_results_info results = {};
 
-            invasion::Change_Colony_Ownership(game::id_colony{0}, colony, game::id_player{1}, &results);
+            invasion::Change_Colony_Ownership(game::current_state, game::id_colony{0}, colony, game::id_player{1}, &results, nullptr);
 
             DOCTEST_CHECK(test_ground_commando_runtime::Random_Call_Count_() ==
                 1);
@@ -746,7 +746,7 @@ DOCTEST_TEST_CASE("captured residents keep their population group and get the ap
     colony.pop[2] = {.group = POP::RACE_ANDROID, .assigned = true, .original_owner = old_owner};
     colony.pop[3] = {.group = POP::RACE_NATIVE, .assigned = true, .original_owner = old_owner};
 
-    invasion::Change_Pop_Ownership(game::id_colony{0}, new_owner);
+    invasion::Change_Pop_Ownership(game::current_state, game::id_colony{0}, new_owner);
 
     DOCTEST_CHECK(colony.owner == new_owner);
     DOCTEST_REQUIRE(colony.n_pops == 4);
@@ -833,7 +833,7 @@ DOCTEST_TEST_CASE("population enforcement accepts the physical colony capacity")
         colony->pop[i] = {};
     }
 
-    invasion::Enforce_Population_Limits_At_Colony(colony);
+    invasion::Enforce_Population_Limits_At_Colony(game::current_state, *colony);
 
     DOCTEST_CHECK(colony->n_pops == MAX_COLONY_POPULATION);
 }

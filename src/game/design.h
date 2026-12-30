@@ -79,11 +79,11 @@ namespace DESIGN {
 
     void Design_Screen(game::s_game& owner);
 
-    void __cdecl Draw_Design_Screen();
+    void Draw_Design_Screen(game::s_game& owner);
 
     void __cdecl Draw_Down_Buttons();
 
-    void __cdecl Print_Current_Design();
+    void Print_Current_Design(const game::s_game_state& world);
 
     void __cdecl Check_For_Auto_Repeat();
 
@@ -101,11 +101,11 @@ namespace DESIGN {
 
     void __cdecl Update_Player_Design(game::id_player player, int16_t design_idx);
 
-    void __cdecl Check_Generic_Replacement_Fields(int16_t clicked_field, int16_t* refresh_needed, int16_t* out_status);
+    void Check_Generic_Replacement_Fields(game::s_game& owner, int16_t clicked_field, int16_t* refresh_needed, int16_t* out_status);
 
-    void __cdecl Check_Weapon_Fields(int16_t clicked_field, /* unused */ int16_t* refresh, int16_t* out_status);
+    void Check_Weapon_Fields(game::s_game& owner, int16_t clicked_field, /* unused */ int16_t* refresh, int16_t* out_status);
 
-    void __cdecl Check_Special_System_Fields(int16_t clicked_field_id, int16_t* unused, int16_t* out_status);
+    void Check_Special_System_Fields(game::s_game& owner, int16_t clicked_field_id, int16_t* unused, int16_t* out_status);
 
     void __cdecl Check_Plus_Minus_Buttons(int16_t field);
 

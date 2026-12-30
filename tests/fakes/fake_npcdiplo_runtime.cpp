@@ -1,16 +1,15 @@
 #include "pch.h"
 
 namespace {
-    auto& players = game::current_state.players;
     bool player_may_get_tech;
     int32_t tech_values[TECH_APP_COUNT];
 }
 
 namespace TEST_NPCDIPLO {
-    void Reset_() {
-        game::current_state.stardate = 35000;
-        players = ::player_roster::Make_Roster();
-        game::current_state.player_count = 2;
+    void Reset_(game::s_game_state& world) {
+        world.stardate = 35000;
+        world.players = ::player_roster::Make_Roster();
+        world.player_count = 2;
         player_may_get_tech = true;
         memset(tech_values, 0, sizeof(tech_values));
     }
@@ -30,7 +29,6 @@ namespace TEST_NPCDIPLO {
 
 namespace MOX {
 
-    [[maybe_unused]] const bool initial_player_count = [] { game::current_state.player_count = 2; return true; }();
     s_settings settings = {};
 }
 

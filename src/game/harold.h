@@ -1,7 +1,6 @@
 #pragma once
 
 namespace HAROLD {
-    uint32_t __cdecl Is_Colony_Star(int16_t star_idx);
     uint32_t Is_Colony_Star(const game::s_game_state& state, int16_t star_idx);
 
     int16_t __cdecl Get_Scaled_Value(int16_t value);
@@ -23,12 +22,10 @@ namespace HAROLD {
     void __cdecl Set_Wormhole_Id(int16_t star_idx, uint8_t* star_bitmap);
     void Set_Wormhole_Id(game::s_game_state& state, int16_t star_idx, const uint8_t* star_bitmap);
 
-    int16_t __cdecl N_Food_Planets_In_System(int16_t system_index);
     int16_t N_Food_Planets_In_System(const game::s_game_state& state, int16_t system_index);
 
     bool __cdecl Star_Is_Orion(int16_t star_idx);
 
-    bool __cdecl Star_Is_Outpost_Star(int16_t star_idx);
     bool Star_Is_Outpost_Star(const game::s_game_state& world, int16_t star_idx);
 
     bool __cdecl Habitable_Spectral_Class(int16_t star_idx);
@@ -41,11 +38,11 @@ namespace HAROLD {
     void __cdecl Set_Sound_Volume_To_Settings();
 
     /** Verifies that planet/star orbit links are internally consistent. */
-    void __cdecl Confirm_Planet_And_Star_Index_Link(const char* unused_context);
+    void Confirm_Planet_And_Star_Index_Link(const game::s_game_state& world, const char* unused_context);
 
     int8_t Planet_Number(const game::s_game_state& state, game::id_planet id);
 
-    void __cdecl Set_All_Visited_Flags();
+    void Set_All_Visited_Flags(game::s_game_state& world);
 
     void __cdecl Init_Moving_Boxes();
 
@@ -74,11 +71,11 @@ namespace HAROLD {
 
     void __cdecl Load_Language_Fonts();
 
-    void __cdecl Set_Language_Race_Names();
+    void Set_Language_Race_Names(game::s_game_state& world);
 
     uint8_t* __cdecl Harold_Init();
 
-    void __cdecl Harold_Defaults();
+    void Harold_Defaults(game::s_game_state& world);
 
     /** Applies the player's palette-derived colors to the active font style. */
     void __cdecl Set_Player_Font_Style(game::owner_slot owner, bool apply_selected_color_offset);
@@ -106,21 +103,20 @@ namespace HAROLD {
     int16_t __cdecl Map_Scale_Star_Size_To_Zoom_Level(int16_t star_idx);
     int16_t Map_Scale_Star_Size_To_Zoom_Level(const game::s_game_state& world, int16_t star_idx);
 
-    int16_t __cdecl Galaxy_Size_From_N_Stars();
+    int16_t Galaxy_Size_From_N_Stars(const game::s_game_state& world);
 
     void __cdecl Restore_Mouse_List();
 
     int8_t __cdecl Was_Mouse_List_Saved();
 
-    bool __cdecl Player_Sighted_Monster(game::id_player player, int16_t star_id);
+    bool Player_Sighted_Monster(const game::s_game_state& world, game::id_player player, int16_t star_id);
 
     void __cdecl Load_Leader_Titles();
 
     void __cdecl Load_H_Strings();
 
-    int16_t __cdecl User_Box(uint8_t* refresh_flag, const char* message, int16_t type);
+    int16_t User_Box(game::s_game& owner, uint8_t* refresh_flag, const char* message, int16_t type);
 
-    int16_t __cdecl Get_N_Remaining_Humans();
     int16_t Get_N_Remaining_Humans(const game::s_game_state& world);
 
     /** Returns the visible owner with the most colonies in the system for the viewing player. */
@@ -133,7 +129,7 @@ namespace HAROLD {
     int16_t __cdecl XY_To_Star_Id(int16_t x, int16_t y);
     int16_t XY_To_Star_Id(const game::s_game_state& state, int16_t x, int16_t y);
 
-    int16_t N_Turns_To_Star(game::id_ship ship, game::s_star_destination destination);
+    int16_t N_Turns_To_Star(game::s_game_state& world, game::id_ship ship, game::s_star_destination destination);
 
     bool __cdecl Player_Is_Omniscient(game::id_player player);
     bool Player_Is_Omniscient(const game::s_game_state& world, game::id_player player);
@@ -155,23 +151,23 @@ namespace HAROLD {
 
     bool __cdecl Player_Has_Jumpgate(game::id_player player, int16_t star_idx);
 
-    bool __cdecl Player_Has_Colony(game::id_player player, int16_t star_idx);
+    bool Player_Has_Colony(const game::s_game_state& world, game::id_player player, int16_t star_idx);
 
     /** Returns whether any planet in the system currently hosts an outpost. */
-    bool __cdecl Star_Has_Outpost(int16_t star_idx);
+    bool Star_Has_Outpost(const game::s_game_state& world, int16_t star_idx);
 
-    int8_t __cdecl Planet_Has_Outpost(game::id_planet planet_idx);
+    int8_t Planet_Has_Outpost(const game::s_game_state& world, game::id_planet planet_idx);
 
     bool __cdecl Player_Has_Visited(game::id_player player, int16_t star_idx);
     bool Player_Has_Visited(const game::s_game_state& state, game::id_player player, int16_t star_idx);
 
-    bool __cdecl Star_Has_Artemis_Net(s_star_data* star);
+    bool __cdecl Star_Has_Artemis_Net(const s_star_data* star);
 
-    bool __cdecl Player_Has_Artemis_Net(s_player* player, s_star_data* star);
+    bool __cdecl Player_Has_Artemis_Net(const s_player* player, const s_star_data* star);
 
-    bool __cdecl Player_Has_Dimensional_Portal(s_player* player, s_star_data* star);
+    bool __cdecl Player_Has_Dimensional_Portal(const s_player* player, const s_star_data* star);
 
-    bool __cdecl Star_Has_Dimensional_Portal(s_star_data* star);
+    bool __cdecl Star_Has_Dimensional_Portal(const s_star_data* star);
 
     int16_t __cdecl Planet_Type(int16_t star_idx, int16_t star_planet);
 
@@ -187,9 +183,9 @@ namespace HAROLD {
     extern const char s___s__00556ae4[];
     extern const char s_in_next_turn[];
 
-    bool __cdecl Star_Guarded_By_Monster(int16_t location_idx, int16_t* monster_owner);
+    bool Star_Guarded_By_Monster(const game::s_game_state& world, int16_t location_idx, int16_t* monster_owner);
 
-    int16_t First_Monster_Orbiting_Star(game::id_star star_id);
+    int16_t First_Monster_Orbiting_Star(const game::s_game_state& world, game::id_star star_id);
 
     void __cdecl Write_Language_Setting_File();
 } // namespace HAROLD

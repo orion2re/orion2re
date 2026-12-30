@@ -17,10 +17,6 @@ namespace COMBAT1 {
         return speed;
     }
 
-    void Recalculate_Combat_Ship(int16_t ship_idx, bool tractor_applied) {
-        Recalculate_Combat_Ship(game::current_state, game::current_combat, ship_idx, tractor_applied);
-    }
-
     void Recalculate_Combat_Ship(const game::s_game_state& world, game::s_combat_context& combat,
         int16_t ship_idx, bool tractor_applied) {
         if (ship_idx < 0 || ship_idx >= combat.combat_total_ship_count) return;
@@ -52,7 +48,7 @@ namespace COMBAT1 {
         }
     }
 
-    void Update_Ordinary_Cloak(int16_t ship_idx) {
+    void Update_Ordinary_Cloak(const game::s_game_state& world, int16_t ship_idx) {
         const int8_t recloak_state = recloak_next_turn != 0 ? 2 : 3;
         if (MOX::combat_data[ship_idx].special_status_flag != recloak_state) {
             return;
@@ -70,11 +66,11 @@ namespace COMBAT1 {
             return;
         }
 
-        CMBTSPEC::Draw_Cloak(ship_idx, 1);
+        CMBTSPEC::Draw_Cloak(world, ship_idx, 1);
         MOX::combat_data[ship_idx].special_status_flag = 1;
     }
 
-    void Update_Phasing_Cloak_Timers(game::s_combat_context& combat, bool time_warp_only) {
+    void Update_Phasing_Cloak_Timers(const game::s_game_state& world, game::s_combat_context& combat, bool time_warp_only) {
         for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
             auto* ship = &combat.combat_data[i];
             if (!Combat_Ship_Participates_In_Pass(*ship, time_warp_only) || ship->special_status_flag != 4 ||
@@ -87,15 +83,11 @@ namespace COMBAT1 {
             }
 
             if (ship->special_status_timer == 0) {
-                CMBTSPEC::Draw_Cloak(i, 5);
-                CMBTSPEC::Draw_Cloak(i, 1);
+                CMBTSPEC::Draw_Cloak(world, i, 5);
+                CMBTSPEC::Draw_Cloak(world, i, 1);
                 ship->special_status_flag = 1;
             }
         }
-    }
-
-    void __cdecl Init_Ship_For_Start_Of_Turn(int16_t ship_idx) {
-        Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, ship_idx);
     }
 
     void Init_Ship_For_Start_Of_Turn(const game::s_game_state& world, game::s_combat_context& combat, int16_t ship_idx) {
@@ -199,9 +191,9 @@ namespace COMBAT1 {
             (int8_t)CMBTFIR2::Max_Defensive_Fire_Range(world, combat, ship_idx);
     }
 
-    void __cdecl Remove_Continuing_Effect_Specials(int16_t source_idx) {
+    void Remove_Continuing_Effect_Specials(const game::s_game_state& world, int16_t source_idx) {
         Clear_Continuing_Effect_Links(game::current_combat, source_idx);
-        Refresh_After_Continuing_Effect_Removal();
+        Refresh_After_Continuing_Effect_Removal(world, game::current_combat, MOX::ordnance_bonus);
     }
 
     void Clear_Continuing_Effect_Links(game::s_combat_context& combat, int16_t source_idx) {
@@ -224,10 +216,6 @@ namespace COMBAT1 {
                 ship.special_cooldown = COMBAT_SHIP_NONE;
             }
         }
-    }
-
-    void Refresh_After_Continuing_Effect_Removal() {
-        Refresh_After_Continuing_Effect_Removal(game::current_state, game::current_combat, MOX::ordnance_bonus);
     }
 
     void Refresh_After_Continuing_Effect_Removal(const game::s_game_state& world, game::s_combat_context& combat,

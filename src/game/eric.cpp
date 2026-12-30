@@ -180,19 +180,19 @@ namespace ERIC {
         return "\0332";
     }
 
-    void __cdecl Play_Dimensional_Portal_Flic() {
-        Do_Cinematic_Popup_Setup();
-        SMACK::Play_Cinematic(COLONY::DIMTVFIN_LBX, 0, 0);
-        Do_Cinematic_Popup_Cleanup();
+    void Play_Dimensional_Portal_Flic(game::s_game& owner) {
+        Do_Cinematic_Popup_Setup(owner);
+        SMACK::Play_Cinematic(owner, COLONY::DIMTVFIN_LBX, 0, 0);
+        Do_Cinematic_Popup_Cleanup(owner);
     }
 
-    void __cdecl Play_Planetary_Destruction_Flic() {
-        Do_Cinematic_Popup_Setup();
-        SMACK::Play_Cinematic(COLONY::PLNTDFIN_LBX, 0, 0);
-        Do_Cinematic_Popup_Cleanup();
+    void Play_Planetary_Destruction_Flic(game::s_game& owner) {
+        Do_Cinematic_Popup_Setup(owner);
+        SMACK::Play_Cinematic(owner, COLONY::PLNTDFIN_LBX, 0, 0);
+        Do_Cinematic_Popup_Cleanup(owner);
     }
 
-    void __cdecl Do_Cinematic_Popup_Cleanup() {
+    void Do_Cinematic_Popup_Cleanup(game::s_game& owner) {
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         fields::Deactivate_Auto_Function();
         allocate::Pop_Block(MOX::screen_seg);
@@ -207,7 +207,7 @@ namespace ERIC {
         video::Set_Page_Off();
         MOX::FULL_DRAW_SCREEN_FLAG = 1;
         MOX::dont_draw_main_screen_to_back = 0;
-        MAINSCR::Draw_Mini_Main_Screen();
+        MAINSCR::Draw_Mini_Main_Screen(owner);
         palette::Refresh_Palette();
         video::Publish_Off_Page();
         MOX2::Put_Auto_Function(&ERIC::cinematic_saved_autofunction);
@@ -233,30 +233,30 @@ namespace ERIC {
         palette::Cycle_Palette_Color(0xff, 0x13, 0x10, 0x09, 0x20, 0x28, 0x15, cycle_delay);
     }
 
-    void __cdecl Play_Loose_Flic() {
+    void Play_Loose_Flic(game::s_game& owner) {
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0x16B), 0, 1);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0x16B), 0, 1);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
     }
 
-    void __cdecl Play_Normal_Win_Flic() {
+    void Play_Normal_Win_Flic(game::s_game& owner) {
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0x136), 0x400, 1);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0x136), 0x400, 1);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
     }
 
-    void __cdecl Play_All_Flics() {
+    void Play_All_Flics(game::s_game& owner) {
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0xb7), 0x400, 1);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0xb7), 0x400, 1);
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0x136), 0, 1);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0x136), 0, 1);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
     }
 
-    void __cdecl Play_Take_Orion_Flic() {
-        Do_Cinematic_Popup_Setup();
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0x194), 0, 0);
-        Do_Cinematic_Popup_Cleanup();
+    void Play_Take_Orion_Flic(game::s_game& owner) {
+        Do_Cinematic_Popup_Setup(owner);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0x194), 0, 0);
+        Do_Cinematic_Popup_Cleanup(owner);
     }
 
     void __cdecl Set_Refresh_Mode(int16_t mode) {
@@ -269,7 +269,7 @@ namespace ERIC {
         }
     }
 
-    void __cdecl Do_Cinematic_Popup_Setup() {
+    void Do_Cinematic_Popup_Setup(game::s_game& owner) {
         MOX2::Get_Auto_Function(&cinematic_saved_autofunction);
         fields::Deactivate_Auto_Function();
 
@@ -285,32 +285,32 @@ namespace ERIC {
         }
 
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        Cinematic_Autofunction();
+        Cinematic_Autofunction(owner);
         fields::Assign_Auto_Function(Cinematic_Autofunction, 1);
         allocate::Push_Block(MOX::screen_seg);
         video::Copy_Off_To_Back();
     }
 
-    void __cdecl Play_Antarans_Attack_Flic() {
-        Do_Cinematic_Popup_Setup();
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0xAE), 0, 0);
-        Do_Cinematic_Popup_Cleanup();
+    void Play_Antarans_Attack_Flic(game::s_game& owner) {
+        Do_Cinematic_Popup_Setup(owner);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0xAE), 0, 0);
+        Do_Cinematic_Popup_Cleanup(owner);
     }
 
-    void __cdecl Play_Diplomatic_Win_Flic() {
+    void Play_Diplomatic_Win_Flic(game::s_game& owner) {
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0x22C), 0, 1);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0x22C), 0, 1);
 
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0x136), 0, 1);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0x136), 0, 1);
 
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
     }
 
-    void __cdecl Play_Amoeba_Flic() {
-        Do_Cinematic_Popup_Setup();
-        SMACK::Play_Cinematic(COLONY::AMEBAFIN_LBX, 0, 0);
-        Do_Cinematic_Popup_Cleanup();
+    void Play_Amoeba_Flic(game::s_game& owner) {
+        Do_Cinematic_Popup_Setup(owner);
+        SMACK::Play_Cinematic(owner, COLONY::AMEBAFIN_LBX, 0, 0);
+        Do_Cinematic_Popup_Cleanup(owner);
     }
 
     static int8_t Player_Has_Ship_Size_Or_Larger_At_Star(const game::s_game_state& state, game::id_player player_key,
@@ -379,25 +379,25 @@ namespace ERIC {
         hacky_need_to_fade_to_colony_palette_flag = flag;
     }
 
-    game::id_colony __cdecl Player_Capitol_World(game::id_player player_key) {
+    game::id_colony Player_Capitol_World(game::s_game_state& world, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             if (roster_colony.buildings[BUILDING_CAPITOL] != 0 && legacy_world::Encode_Player_Slot(roster_colony.owner) == player_idx) {
                 return roster_id;
             }
         }
-        return Pick_Random_Colony(player_key);
+        return Pick_Random_Colony(world, player_key);
     }
 
-    game::id_colony __cdecl Pick_Random_Colony(game::id_player owner_key) {
+    game::id_colony Pick_Random_Colony(game::s_game_state& world, game::id_player owner_key) {
         int owner_idx = legacy_world::Encode_Player_Slot(owner_key);
         int16_t count = 0;
         game::id_colony chosen_colony = game::NO_COLONY;
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             if (legacy_world::Encode_Player_Slot(roster_colony.owner) == owner_idx) {
                 count++;
-                if (game_random::Random(count) == 1) {
+                if (game_random::Random(world, count) == 1) {
                     chosen_colony = roster_id;
                 }
             }
@@ -406,7 +406,7 @@ namespace ERIC {
         return chosen_colony;
     }
 
-    void __cdecl Cinematic_Autofunction() {
+    void __cdecl Cinematic_Autofunction(game::s_game& owner) {
         video::Set_Page_Off();
 
         s_animation_header* anim = (s_animation_header*)farload::Far_Reload_Next(
@@ -422,7 +422,7 @@ namespace ERIC {
         MOX::FULL_DRAW_SCREEN_FLAG = 1;
         MOX::dont_draw_main_screen_to_back = 1;
 
-        MAINSCR::Draw_Mini_Main_Screen();
+        MAINSCR::Draw_Mini_Main_Screen(owner);
 
         anim = (s_animation_header*)farload::Far_Reload_Next(
             COLONY::MAINPUPS_LBX, 0x53, MOX::screen_seg);

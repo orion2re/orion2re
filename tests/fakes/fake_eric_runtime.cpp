@@ -311,7 +311,7 @@ namespace mouse {
 } // namespace mouse
 
 namespace MAINSCR {
-    void Draw_Mini_Main_Screen() {
+    void __cdecl Draw_Mini_Main_Screen(game::s_game&) {
         test_eric_runtime::redraw_ready = test_eric_runtime::off_selected &&
             test_eric_runtime::block_popped && test_eric_runtime::auto_function == MOX2::action_func_t{nullptr} &&
             MOX::FULL_DRAW_SCREEN_FLAG != 0 && MOX::dont_draw_main_screen_to_back == 0;
@@ -408,7 +408,7 @@ namespace BILL {
 }
 
 namespace SMACK {
-    void __cdecl Play_Cinematic(const char* name, uint32_t flags, char fade) {
+    void Play_Cinematic(game::s_game&, const char* name, uint32_t flags, char fade) {
         ++test_eric_runtime::movie_count;
         test_eric_runtime::movie_name = name;
         test_eric_runtime::movie_flags = flags;

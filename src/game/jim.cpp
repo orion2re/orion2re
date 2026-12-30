@@ -16,7 +16,7 @@ namespace JIM {
         return vfs::Resolve_Read_Path_No_Zip("simtex.lbx", resolved_path, sizeof(resolved_path)) != 0;
     }
 
-    void __cdecl Draw_Logos(void) {
+    void Draw_Logos(game::s_game& owner) {
         fields::Deactivate_Auto_Function();
         mouse::Set_Mouse_List(&logo_mouse_list, 1);
         darken_palette_value = 0;
@@ -39,13 +39,13 @@ namespace JIM {
             palstore::Darken_Palette(100);
             mouse::Set_Mouse_List(&logo_mouse_list, 1);
             palette::Clear_Palette_Changes(0, 0xFF);
-            platform::Toggle_Pages_Stub();
+            platform::Toggle_Pages_Stub(owner);
 
             int16_t total_frames = file_ani::Get_File_Animation_Total_Frames();
             file_ani::Draw_File_Animation();
             video::Copy_Off_To_Back();
-            RUSS::Mox_Update();
-            platform::Toggle_Pages_Stub();
+            RUSS::Mox_Update(owner);
+            platform::Toggle_Pages_Stub(owner);
             darken_palette_value = 0;
 
             skip_requested = palstore::Slow_Fade_In();
@@ -79,13 +79,13 @@ namespace JIM {
                     file_ani::Draw_File_Animation();
                 }
 
-                platform::Toggle_Pages_Stub();
-                RUSS::Mox_Update();
+                platform::Toggle_Pages_Stub(owner);
+                RUSS::Mox_Update(owner);
                 timer::Release_Time(1);
             }
         } else {
             // Play Simtex cinematic if Simtex logo is present
-            SMACK::Play_Cinematic("simtex.lbx", 0, 0);
+            SMACK::Play_Cinematic(owner, "simtex.lbx", 0, 0);
             sound::Stop_Stream();
             jim_current_stream = -1;
         }
@@ -100,10 +100,10 @@ namespace JIM {
             int16_t total_frames = file_ani::Get_File_Animation_Total_Frames();
             file_ani::Draw_File_Animation();
             video::Copy_Off_To_Back();
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             int16_t end_delay_counter = 5;
-            platform::Toggle_Pages_Stub();
+            platform::Toggle_Pages_Stub(owner);
 
             user_interrupted = false;
             ERIC::Fast_Fade_In();
@@ -133,8 +133,8 @@ namespace JIM {
                     file_ani::Draw_File_Animation_Stencil();
                 }
 
-                platform::Toggle_Pages_Stub();
-                RUSS::Mox_Update();
+                platform::Toggle_Pages_Stub(owner);
+                RUSS::Mox_Update(owner);
                 timer::Release_Time(1);
             }
         }
@@ -142,14 +142,14 @@ namespace JIM {
         allocate::Pop_Block(MOX::global_screen_seg);
         file_ani::Reset_File_Animation_Buffer();
         Logo_Fadeout();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         video::Set_Page_Off();
         graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
         video::Copy_Off_To_Back();
 
         if (skip_requested == 0) {
-            SMACK::Play_Cinematic("intro.lbx", 0, 1);
+            SMACK::Play_Cinematic(owner, "intro.lbx", 0, 1);
         }
     }
 
@@ -279,14 +279,14 @@ namespace JIM {
                         src_ptr = temp_buf;
                         break;
                     case 0x83:
-                        strlcpy(temp_buf, TECH::Technology_Applications_Name(tech_app1_id, first), sizeof(temp_buf));
+                        strlcpy(temp_buf, TECH::Technology_Applications_Name(game::current_state, tech_app1_id, first), sizeof(temp_buf));
                         src_ptr = temp_buf;
                         break;
                     case 0x84:
                         if (second.id < MAX_PLAYERS) src_ptr = game::current_state.players[second.id].name;
                         break;
                     case 0x85:
-                        strlcpy(temp_buf, TECH::Technology_Applications_Name(tech_app2_id, second), sizeof(temp_buf));
+                        strlcpy(temp_buf, TECH::Technology_Applications_Name(game::current_state, tech_app2_id, second), sizeof(temp_buf));
                         src_ptr = temp_buf;
                         break;
                     case 0x86:

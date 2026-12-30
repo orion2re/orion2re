@@ -53,8 +53,7 @@ DOCTEST_TEST_CASE("galaxy size classification uses configured classic star count
         MAPGEN::star_count_by_galaxy_size[4],
         MAPGEN::star_count_by_galaxy_size[5],
     };
-    const int16_t previous_num_stars = std::ssize(game::current_state.stars);
-    const auto previous_galaxy_size = game::current_state.rules.galaxy_size;
+    game::s_game_state world;
     MAPGEN::star_count_by_galaxy_size[GALAXY_SIZE_SMALL] = 4;
     MAPGEN::star_count_by_galaxy_size[GALAXY_SIZE_MEDIUM] = 8;
     MAPGEN::star_count_by_galaxy_size[GALAXY_SIZE_LARGE] = 16;
@@ -74,21 +73,19 @@ DOCTEST_TEST_CASE("galaxy size classification uses configured classic star count
         {72, GALAXY_SIZE_HUGE},
     };
     for (const s_classification_case& test_case : cases) {
-        test_stars::Resize(test_case.star_count);
-        DOCTEST_CHECK(HAROLD::Galaxy_Size_From_N_Stars() == test_case.expected_size);
+        test_stars::Resize(test_case.star_count, world);
+        DOCTEST_CHECK(HAROLD::Galaxy_Size_From_N_Stars(world) == test_case.expected_size);
     }
 
-    test_stars::Resize(73);
-    game::current_state.rules.galaxy_size = GALAXY_SIZE_MAXIMUM;
-    DOCTEST_CHECK(HAROLD::Galaxy_Size_From_N_Stars() == GALAXY_SIZE_MAXIMUM);
-    game::current_state.rules.galaxy_size = GALAXY_SIZE_CLUSTER;
-    DOCTEST_CHECK(HAROLD::Galaxy_Size_From_N_Stars() == GALAXY_SIZE_CLUSTER);
+    test_stars::Resize(73, world);
+    world.rules.galaxy_size = GALAXY_SIZE_MAXIMUM;
+    DOCTEST_CHECK(HAROLD::Galaxy_Size_From_N_Stars(world) == GALAXY_SIZE_MAXIMUM);
+    world.rules.galaxy_size = GALAXY_SIZE_CLUSTER;
+    DOCTEST_CHECK(HAROLD::Galaxy_Size_From_N_Stars(world) == GALAXY_SIZE_CLUSTER);
 
     for (int size = 0; size < GALAXY_SIZE_COUNT; ++size) {
         MAPGEN::star_count_by_galaxy_size[size] = previous_star_count[size];
     }
-    test_stars::Resize(previous_num_stars);
-    game::current_state.rules.galaxy_size = previous_galaxy_size;
 }
 
 DOCTEST_TEST_CASE("maximum zoom halves each visible map dimension by default") {
@@ -123,13 +120,9 @@ DOCTEST_TEST_CASE("maximum zoom can preserve the three wider classic zoom scales
 }
 
 DOCTEST_TEST_CASE("extended zoom changes star coordinates without shrinking the classic artwork") {
-    auto& world = game::current_state;
-    auto previous_stars = std::exchange(world.stars, {});
-    auto previous_order = std::exchange(world.star_order, {});
-    const auto previous_next_id = std::exchange(world.next_star_id, 0);
-    const auto previous_sorted = std::exchange(world.star_order_sorted, true);
-    test_stars::Resize(99);
-    auto& test_star = test_stars::Record(0);
+    game::s_game_state world;
+    test_stars::Resize(99, world);
+    auto& test_star = test_stars::Record(0, world);
     test_star.x = 360;
     test_star.y = 180;
     uint16_t dimensions[] = {33, 29, 25, 23, 21, 17};
@@ -158,14 +151,14 @@ DOCTEST_TEST_CASE("extended zoom changes star coordinates without shrinking the 
         DOCTEST_CHECK(HAROLD::Map_Scale_To_Zoom_Level() == test_case.artwork_level);
 
         int16_t x = 0, y = 0;
-        MAINSCR::Get_Star_Draw_Coords(0, &x, &y);
+        MAINSCR::Get_Star_Draw_Coords(world, 0, &x, &y);
         DOCTEST_CHECK(x == test_case.x);
         DOCTEST_CHECK(y == test_case.y);
 
         for (int8_t size = 0; size < 3; ++size) {
             DOCTEST_CAPTURE(size);
             test_star.size = size;
-            DOCTEST_CHECK(HAROLD::Map_Scale_Star_Size_To_Zoom_Level(0) == test_case.dimensions[size]);
+            DOCTEST_CHECK(HAROLD::Map_Scale_Star_Size_To_Zoom_Level(world, 0) == test_case.dimensions[size]);
         }
     }
 
@@ -173,10 +166,6 @@ DOCTEST_TEST_CASE("extended zoom changes star coordinates without shrinking the 
     MOX::max_zoom_count = previous_zoom_count;
     MOX::cur_map_y = previous_map_y;
     MOX::cur_map_x = previous_map_x;
-    world.stars = std::move(previous_stars);
-    world.star_order = std::move(previous_order);
-    world.next_star_id = previous_next_id;
-    world.star_order_sorted = previous_sorted;
     std::swap(dimensions, MOX::star_fields_dim);
 }
 

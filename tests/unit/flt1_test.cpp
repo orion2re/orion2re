@@ -41,7 +41,7 @@ DOCTEST_TEST_CASE("scrap confirmation follows a reordered ship but rejects its r
     DOCTEST_SUBCASE("reordered selection") {
         TEST_FLEET_SUMMARY::on_confirmation = [] { test_ships::Rows(game::current_state).Swap_Rows(0, 1); };
         const game::id_ship keys[] = {key};
-        DOCTEST_CHECK(FLT1::Scrap_Ships(game::current_state, game::id_player{0}, keys, true));
+        DOCTEST_CHECK(FLT1::Scrap_Ships(game::current_game, game::id_player{0}, keys, true));
         DOCTEST_CHECK((game::current_state.players[0].bc == 50));
         DOCTEST_CHECK((test_ships::Rows(state)[0].status == 0));
         DOCTEST_CHECK((test_ships::Rows(state)[1].status == 5));
@@ -51,7 +51,7 @@ DOCTEST_TEST_CASE("scrap confirmation follows a reordered ship but rejects its r
             test_ships::Rows(game::current_state).Set_Key_At_Row(0, game::id_ship{90002});
         };
         const game::id_ship keys[] = {key, other};
-        DOCTEST_CHECK_FALSE(FLT1::Scrap_Ships(game::current_state, game::id_player{0}, keys, true));
+        DOCTEST_CHECK_FALSE(FLT1::Scrap_Ships(game::current_game, game::id_player{0}, keys, true));
         DOCTEST_CHECK((game::current_state.players[0].bc == 0));
         DOCTEST_CHECK((test_ships::Rows(state)[0].status == 0));
         DOCTEST_CHECK((test_ships::Rows(state)[1].status == 0));

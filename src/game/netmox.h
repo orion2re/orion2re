@@ -90,7 +90,7 @@ namespace NETMOX {
 
     game::player_bitmap Humans_Requesting_Diplomacy();
 
-    void Russ_Change_Relations(game::s_game_state& world, int16_t change, game::id_player attacker, game::id_player defender,
+    void Russ_Change_Relations(game::s_game& owner, int16_t change, game::id_player attacker, game::id_player defender,
         int16_t reason, int16_t star_idx, int16_t incident_value);
 
     constexpr uint16_t NET_MSG_PLAYER_DISCONNECTED = 0x45;
@@ -102,7 +102,7 @@ namespace NETMOX {
     void Handle_Network_Player_Disconnected(game::s_game& owner, game::id_player player);
     bool Is_Disconnect_Recovery_Host(const game::s_game_state& world, game::id_player dropped_player, int32_t sender_network_id);
 
-    void Russ_Event_Monster_Update(game::s_game_state& world, game::owner_slot monster, game::id_planet target, game::owner_slot victor = game::NO_OWNER);
+    void Russ_Event_Monster_Update(game::s_game& owner, game::owner_slot monster, game::id_planet target, game::owner_slot victor = game::NO_OWNER);
 
     game::id_player Net_Id_To_Player_Id(const game::s_game_state& world, int32_t network_id);
 
@@ -136,7 +136,6 @@ namespace NETMOX {
 
     void __cdecl Clear_Leader_Deassignments();
 
-    int32_t __cdecl Mox_Send_Message(int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len);
     int32_t Mox_Send_Message(game::s_game& owner, int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len);
 
     bool Decode_Game_Orders(game::s_game_state& world, const void* data, uint32_t len, game::id_player expected_player);
@@ -151,20 +150,20 @@ namespace NETMOX {
     bool Apply_Game_Orders(game::s_game_state& world, game::id_player sender,
         const void* data, uint32_t len, std::string* diagnostic);
 
-    uint32_t Encode_Broadcast_Game_Data_Snapshot(const game::s_game& owner, void* buffer, uint32_t len);
+    uint32_t Encode_Broadcast_Game_Data_Snapshot(game::s_game& owner, void* buffer, uint32_t len);
     /** Captures the supplied owner without consuming the live session's queued Lua load state. */
-    uint32_t Encode_Broadcast_Game_Data_Snapshot(const game::s_game& owner,
+    uint32_t Encode_Broadcast_Game_Data_Snapshot(game::s_game& owner,
         int16_t host_id, const game_origin::s_origin& origin, bool lua_enabled, void* buffer, uint32_t len);
 
     void Broadcast_Game_Data_Differential(game::s_game& owner, uint8_t use_diff);
 
     int8_t Decode_Broadcast_Game_Data_Differential(game::s_game& owner, void* buffer, size_t size, uint8_t flag);
 
-    int Decode_Difference_Buffer(std::span<const uint8_t> baseline, uint8_t* out_buffer, int max_out_len, const uint8_t* diff_buffer, int diff_len);
+    int Decode_Difference_Buffer(game::s_game& owner, std::span<const uint8_t> baseline, uint8_t* out_buffer, int max_out_len, const uint8_t* diff_buffer, int diff_len);
 
-    int32_t Make_Difference_Buffer(std::span<const uint8_t> baseline, const uint8_t* buffer, int32_t buffer_size, uint8_t* diff_buffer, int32_t diff_buffer_max_size);
+    int32_t Make_Difference_Buffer(game::s_game& owner, std::span<const uint8_t> baseline, const uint8_t* buffer, int32_t buffer_size, uint8_t* diff_buffer, int32_t diff_buffer_max_size);
 
-    void Store_Snapshot_Baseline(std::span<const uint8_t> snapshot);
+    void Store_Snapshot_Baseline(game::s_game& owner, std::span<const uint8_t> snapshot);
 
     void Send_Game_Orders(game::s_game& owner);
 

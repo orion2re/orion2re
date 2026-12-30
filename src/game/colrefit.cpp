@@ -113,7 +113,7 @@ namespace COLREFIT {
 
             Draw_Refit_Popup(owner);
 
-            popup_result = Evaluate_Input(owner.world, &selected_field_id, &hovered_field_id);
+            popup_result = Evaluate_Input(owner, &selected_field_id, &hovered_field_id);
 
             RUSS::Mox_Sync_Update(owner);
         } while (esc == 0);
@@ -173,7 +173,7 @@ namespace COLREFIT {
             selected_field_id = ::fields::Get_Input(owner);
             hovered_field_id = ::fields::Scan_Input();
             Draw_Refit2_Popup(owner);
-            popup_result = Evaluate2_Input(world, key, &selected_field_id, &hovered_field_id);
+            popup_result = Evaluate2_Input(owner, key, &selected_field_id, &hovered_field_id);
             RUSS::Mox_Sync_Update(owner);
         } while (esc == 0);
 
@@ -194,7 +194,8 @@ namespace COLREFIT {
         return popup_result;
     }
 
-    game::id_ship Evaluate_Input(game::s_game_state& world, int16_t* selected_field_id, int16_t* hovered_field_id) {
+    game::id_ship Evaluate_Input(game::s_game& owner, int16_t* selected_field_id, int16_t* hovered_field_id) {
+        auto& world = owner.world;
         char text[500];
 
         COLREFIT::scanned_ship_index = -1;
@@ -221,7 +222,7 @@ namespace COLREFIT {
                                 char* format_str = ESTRINGS::E_Strings(0x212);
                                 snprintf(text, sizeof(text), format_str, leader_name);
 
-                                const bool move_officer = GENDRAW::Do_Confirmation_Box(text) != 0;
+                                const bool move_officer = GENDRAW::Do_Confirmation_Box(owner, text) != 0;
                                 ship = Find_Refit_Ship(world, key);
                                 COLREFIT::esc = 1;
                                 if (!ship || ship->officer_id != officer || factions::Legacy_Code(ship->d.previous_owner) != MOX::Legacy_Local_Player_Slot()) {
@@ -434,7 +435,7 @@ namespace COLREFIT {
         int16_t y_offset = (slot_idx / 5) * 61;
         int16_t x_offset = (slot_idx % 5) * 60;
 
-        COLONY::Remap_Draw_Ship_Centered(x_offset + 188, y_offset + 77, *ship);
+        COLONY::Remap_Draw_Ship_Centered(world, x_offset + 188, y_offset + 77, *ship);
 
         const auto colony = world.colonies.find(COLONY::screen_colony_id);
         if (colony == world.colonies.end() || !COLCALC::Colony_Can_Build_Product(world, &colony->second, game::Queued_Ship_Product(key))) {
@@ -532,7 +533,8 @@ namespace COLREFIT {
         fonts::Print_Centered(320, 20, buffer);
     }
 
-    int16_t Evaluate2_Input(game::s_game_state& world, game::id_ship key, int16_t* selected_field_id, int16_t* hovered_field_id) {
+    int16_t Evaluate2_Input(game::s_game& owner, game::id_ship key, int16_t* selected_field_id, int16_t* hovered_field_id) {
+        auto& world = owner.world;
         char buffer[500];
 
         scanned_ship_d_index = -1;
@@ -567,7 +569,7 @@ namespace COLREFIT {
                     ESTRINGS::E_Strings(0x324),
                     ship,
                     &world.players.at(MOX::local_player.id).ship_designs[design_idx]);
-                TEXTBOX::Text_Box(ESTRINGS::E_Strings(0x325), buffer);
+                TEXTBOX::Text_Box(owner, ESTRINGS::E_Strings(0x325), buffer);
             }
         }
 
@@ -579,16 +581,16 @@ namespace COLREFIT {
             return -2;
         }
         if (*selected_field_id + fields[11] == 0) {
-            TEXTBOX::Text_Box(ESTRINGS::E_Strings(0x326), ESTRINGS::E_Strings(0x327));
+            TEXTBOX::Text_Box(owner, ESTRINGS::E_Strings(0x326), ESTRINGS::E_Strings(0x327));
         }
         if (*selected_field_id == fields[3]) {
             esc = 1;
         }
         if (*selected_field_id + fields[0] == 0) {
-            TEXTBOX::Text_Box(ESTRINGS::E_Strings(0x328), ESTRINGS::E_Strings(0x329));
+            TEXTBOX::Text_Box(owner, ESTRINGS::E_Strings(0x328), ESTRINGS::E_Strings(0x329));
         }
         if (*selected_field_id + fields[3] == 0) {
-            TEXTBOX::Text_Box(ESTRINGS::E_Strings(0x32a), ESTRINGS::E_Strings(0x32b));
+            TEXTBOX::Text_Box(owner, ESTRINGS::E_Strings(0x32a), ESTRINGS::E_Strings(0x32b));
         }
         if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
             COLONY::full_draw = 1;

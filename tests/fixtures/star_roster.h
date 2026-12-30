@@ -23,15 +23,14 @@ namespace test_stars {
         return Record(key, state) = star;
     }
 
-    inline void Resize(uint32_t count) {
-        auto& state = game::current_state;
+    inline void Resize(uint32_t count, game::s_game_state& state = game::current_state) {
         while (state.star_order.size() > count) {
             state.stars.erase(state.star_order.back());
             state.star_order.pop_back();
         }
         while (state.star_order.size() < count) {
             const game::id_star key{static_cast<uint32_t>(state.star_order.size())};
-            Record(state.stars.contains(key) ? state.next_star_id : key.id);
+            Record(state.stars.contains(key) ? state.next_star_id : key.id, state);
         }
     }
 

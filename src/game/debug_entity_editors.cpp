@@ -13,8 +13,7 @@ namespace debug_game_editors {
         }
     }
 
-    game::id_ship Store_Ship_Edit(game::id_ship key, s_ship_data merged) {
-        auto& state = game::current_state;
+    game::id_ship Store_Ship_Edit(game::s_game_state& state, game::id_ship key, s_ship_data merged) {
         const auto entry = state.ships.find(key);
         const auto slot = game::Ship_Slot(state, key);
         if (entry == state.ships.end() || slot < 0) return game::NO_SHIP;
@@ -96,14 +95,14 @@ namespace debug_game_editors {
         bool g_convert_outpost_requested = false;
         game::id_colony g_pending_outpost_colony = game::NO_COLONY;
 
-        void Load_Colony_(game::id_colony index);
+        void Load_Colony_(const game::s_game_state& world, game::id_colony index);
 
-        bool Valid_Ship_(game::id_ship ship) {
-            return ship != game::NO_SHIP && game::current_state.ships.contains(ship);
+        bool Valid_Ship_(const game::s_game_state& world, game::id_ship ship) {
+            return ship != game::NO_SHIP && world.ships.contains(ship);
         }
 
-        bool Valid_Colony_(game::id_colony index) {
-            return game::current_state.colonies.contains(index);
+        bool Valid_Colony_(const game::s_game_state& world, game::id_colony index) {
+            return world.colonies.contains(index);
         }
 
         void Request_Redraw_() {
@@ -113,29 +112,29 @@ namespace debug_game_editors {
             video::Set_Refresh_Stencil();
         }
 
-        void Refresh_Ship_State_() {
-            const int16_t player_count = std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
+        void Refresh_Ship_State_(game::s_game_state& world) {
+            const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             for (int16_t player = 0; player < player_count; ++player) {
-                game::current_state.players[player].total_ships = 0;
+                world.players[player].total_ships = 0;
             }
-            const int16_t ship_count = std::clamp<int16_t>(static_cast<int16_t>(game::current_state.ship_slots.size()), 0, MAX_SHIPS);
+            const int16_t ship_count = std::clamp<int16_t>(static_cast<int16_t>(world.ship_slots.size()), 0, MAX_SHIPS);
             for (int16_t ship_index = 0; ship_index < ship_count; ++ship_index) {
-                if (game::current_state.ship_slots[ship_index] == game::NO_SHIP) continue;
-                const s_ship_data& ship = ship_slots::At(game::current_state, ship_index);
+                if (world.ship_slots[ship_index] == game::NO_SHIP) continue;
+                const s_ship_data& ship = ship_slots::At(world, ship_index);
                 if (factions::Legacy_Code(ship.owner) >= 0 && factions::Legacy_Code(ship.owner) < player_count && ship.status < 5 &&
                     ship.d.ship_type == SHIP_TYPE_COMBAT &&
                     ship.d.size >= 0 && ship.d.size < SHIP_SIZE_COUNT) {
-                    game::current_state.players.at(factions::Player(ship.owner).id).total_ships += (1 << ship.d.size);
+                    world.players.at(factions::Player(ship.owner).id).total_ships += (1 << ship.d.size);
                 }
             }
-            SHIPS::Build_Ship_Icons(game::current_state);
+            SHIPS::Build_Ship_Icons(world);
             Request_Redraw_();
         }
 
-        void Refresh_Colony_State_() {
-            COLCALC::Compute_All_Star_Colony_Stuff();
-            COLCALC::All_Colony_Calculations();
-            MAINSCR::Update_Star_Owners(game::current_state);
+        void Refresh_Colony_State_(game::s_game& owner) {
+            COLCALC::Compute_All_Star_Colony_Stuff(owner.world);
+            COLCALC::All_Colony_Calculations(owner);
+            MAINSCR::Update_Star_Owners(owner.world);
             Request_Redraw_();
         }
 
@@ -164,12 +163,12 @@ namespace debug_game_editors {
             return ImGui::InputScalar(label, ImGuiDataType_S32, value, &step, nullptr, "%d");
         }
 
-        bool Ship_Owner_(int8_t* owner) {
+        bool Ship_Owner_(const game::s_game_state& world, int8_t* owner) {
             char preview[32];
-            const int16_t player_count = std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
+            const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             if ((*owner >= 0 && *owner < player_count) ||
                 (*owner >= MAX_PLAYERS && *owner <= NONPLAYER_SHIP_TYPE_HYDRA)) {
-                HACCESS::Race_Name(factions::From_Legacy(*owner), preview, sizeof(preview));
+                HACCESS::Race_Name(world, factions::From_Legacy(*owner), preview, sizeof(preview));
             } else {
                 strlcpy(preview, "Invalid", sizeof(preview));
             }
@@ -180,7 +179,7 @@ namespace debug_game_editors {
                         continue;
                     }
                     char name[32];
-                    HACCESS::Race_Name(factions::From_Legacy(index), name, sizeof(name));
+                    HACCESS::Race_Name(world, factions::From_Legacy(index), name, sizeof(name));
                     ImGui::PushID((int32_t)index);
                     if (ImGui::Selectable(name, *owner == index)) {
                         *owner = (int8_t)index;
@@ -193,7 +192,7 @@ namespace debug_game_editors {
             return changed;
         }
 
-        const char* Population_Race_Name_(int8_t race, char* buffer, size_t buffer_size) {
+        const char* Population_Race_Name_(const game::s_game_state& world, int8_t race, char* buffer, size_t buffer_size) {
             if (race == POP::RACE_ANDROID) {
                 return "Android";
             }
@@ -201,21 +200,21 @@ namespace debug_game_editors {
                 return "Native";
             }
             if (race >= 0 && race < MAX_PLAYERS) {
-                snprintf(buffer, buffer_size, "%d: %s", (int)race, game::current_state.players[race].race_name);
+                snprintf(buffer, buffer_size, "%d: %s", (int)race, world.players[race].race_name);
                 return buffer;
             }
             snprintf(buffer, buffer_size, "Race %d", (int)race);
             return buffer;
         }
 
-        bool Population_Race_(const char* label, int8_t* race) {
+        bool Population_Race_(const game::s_game_state& world, const char* label, int8_t* race) {
             char preview_buffer[32];
-            const char* preview = Population_Race_Name_(*race, preview_buffer, sizeof(preview_buffer));
+            const char* preview = Population_Race_Name_(world, *race, preview_buffer, sizeof(preview_buffer));
             bool changed = false;
             if (ImGui::BeginCombo(label, preview)) {
                 for (int8_t candidate = 0; candidate <= POP::RACE_NATIVE; ++candidate) {
                     char name_buffer[32];
-                    const char* name = Population_Race_Name_(
+                    const char* name = Population_Race_Name_(world,
                         candidate, name_buffer, sizeof(name_buffer));
                     ImGui::PushID((int32_t)candidate);
                     if (ImGui::Selectable(name, *race == candidate)) {
@@ -367,13 +366,13 @@ namespace debug_game_editors {
             return arc == 0 || arc == 1 || arc == 2 || arc == 4 || arc == 8 || arc == 0x0f || arc == 0x10;
         }
 
-        bool Validate_Ship_(const s_ship_data& ship) {
-            const int16_t player_count = std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
-            const int16_t star_count = std::clamp<int16_t>(std::ssize(game::current_state.stars), 0, MAX_STARS);
+        bool Validate_Ship_(const game::s_game_state& world, const s_ship_data& ship) {
+            const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
+            const int16_t star_count = std::clamp<int16_t>(std::ssize(world.stars), 0, MAX_STARS);
             const bool owner_valid = (factions::Legacy_Code(ship.owner) >= 0 && factions::Legacy_Code(ship.owner) < player_count) ||
                 (factions::Legacy_Code(ship.owner) >= MAX_PLAYERS && factions::Legacy_Code(ship.owner) <= NONPLAYER_SHIP_TYPE_HYDRA);
             bool location_valid = true;
-            const auto destination = game::Ship_Target_Row(game::current_state, ship.position, star_count);
+            const auto destination = game::Ship_Target_Row(world, ship.position, star_count);
             if (ship.status == 0) {
                 location_valid = ship.position.kind == game::e_ship_location::at_star && destination >= 0;
             } else if (ship.status == 1) {
@@ -383,7 +382,7 @@ namespace debug_game_editors {
                 location_valid = ship.position.kind == game::e_ship_location::in_wormhole && destination >= 0;
             }
             if (ship.position.target == game::e_ship_target::star)
-                location_valid &= game::current_state.stars.contains(ship.position.star_id);
+                location_valid &= world.stars.contains(ship.position.star_id);
             bool weapons_valid = true;
             for (const s_ship_weapons& weapon : ship.d.ship_weapon) {
                 weapons_valid = weapons_valid && weapon.type >= 0 && weapon.type < WEAPON_COUNT &&
@@ -391,7 +390,7 @@ namespace debug_game_editors {
                     weapon.current_count <= weapon.count && Valid_Weapon_Arc_(weapon.firing_arc);
             }
             const auto jump_gate = ship.prior_jump_gate_destination;
-            const bool jump_gate_valid = jump_gate == game::NO_STAR || game::current_state.stars.contains(jump_gate);
+            const bool jump_gate_valid = jump_gate == game::NO_STAR || world.stars.contains(jump_gate);
             return ship.d.name[sizeof(ship.d.name) - 1] == '\0' &&
                 ship.d.size >= 0 && ship.d.size < SHIP_SIZE_COUNT &&
                 ship.d.ship_type >= 0 && ship.d.ship_type < SHIP_TYPE_COUNT &&
@@ -407,10 +406,10 @@ namespace debug_game_editors {
                 location_valid && jump_gate_valid;
         }
 
-        bool Validate_Colony_(const s_colony& colony) {
-            const int16_t player_count = std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
+        bool Validate_Colony_(const game::s_game_state& world, const s_colony& colony) {
+            const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             return legacy_world::Encode_Player_Slot(colony.owner) >= 0 && legacy_world::Encode_Player_Slot(colony.owner) < player_count &&
-                colony.planet_id != game::NO_PLANET && game::current_state.planets.contains(colony.planet_id) &&
+                colony.planet_id != game::NO_PLANET && world.planets.contains(colony.planet_id) &&
                 (legacy_world::Encode_Player_Slot(colony.allocated_to) == -1 ||
                     (legacy_world::Encode_Player_Slot(colony.allocated_to) >= 0 && legacy_world::Encode_Player_Slot(colony.allocated_to) < player_count)) &&
                 colony.outpost_flag <= 1 && colony.n_pops <= MAX_COLONY_POPULATION &&
@@ -428,10 +427,10 @@ namespace debug_game_editors {
                 }();
         }
 
-        void Draw_Ship_Form_(s_ship_data& ship) {
+        void Draw_Ship_Form_(const game::s_game_state& world, s_ship_data& ship) {
             ImGui::InputText("Name", ship.d.name, sizeof(ship.d.name));
             auto owner = static_cast<int8_t>(ship.owner.code);
-            if (Ship_Owner_(&owner)) ship.owner = game::owner_slot{owner};
+            if (Ship_Owner_(world, &owner)) ship.owner = game::owner_slot{owner};
             debug_game_widgets::Enum("Size", &ship.d.size, k_ship_sizes, SHIP_SIZE_COUNT);
             debug_game_widgets::Enum("Type", &ship.d.ship_type, k_ship_types, SHIP_TYPE_COUNT);
             debug_game_widgets::Enum("Status", &ship.status, k_ship_statuses, (int16_t)(sizeof(k_ship_statuses) / sizeof(k_ship_statuses[0])));
@@ -445,7 +444,7 @@ namespace debug_game_editors {
             const auto target = static_cast<game::e_ship_target>(destination);
             if (target == game::e_ship_target::star) {
                 auto key = position.star_id;
-                debug_game_widgets::Star_Reference(game::current_state, "Destination", &key);
+                debug_game_widgets::Star_Reference(world, "Destination", &key);
                 ship.position.Set(key == game::NO_STAR ? game::NO_SHIP_LOCATION
                     : game::s_ship_location{static_cast<game::e_ship_location>(kind), key});
             } else if (target == game::e_ship_target::antares) {
@@ -457,7 +456,7 @@ namespace debug_game_editors {
             Input_S16_("Y", &ship.y);
             Input_U8_("Turns left", &ship.turns_left);
             Input_U8_("Travelling speed", &ship.travelling_speed);
-            debug_game_widgets::Officer_Reference("Officer", &ship.officer_id);
+            debug_game_widgets::Officer_Reference(world, "Officer", &ship.officer_id);
 
             if (ImGui::CollapsingHeader("Design")) {
                 Input_S8_("Shield", &ship.d.shield_type);
@@ -518,18 +517,19 @@ namespace debug_game_editors {
                 Input_S8_("Mission", &ship.mission);
                 Input_S8_("Just built", &ship.just_built);
                 auto redirect = ship.prior_jump_gate_destination;
-                if (debug_game_widgets::Star_Reference(game::current_state, "Prior jump-gate destination", &redirect)) {
+                if (debug_game_widgets::Star_Reference(world, "Prior jump-gate destination", &redirect)) {
                     ship.prior_jump_gate_destination = redirect;
                 }
                 Input_S32_("Prior jump-gate stardate", &ship.prior_jump_gate_stardate);
             }
         }
 
-        void Draw_Colony_Form_(s_colony& colony) {
+        void Draw_Colony_Form_(game::s_game& owner, s_colony& colony) {
+            auto& world = owner.world;
             char race_name[32];
-            const int16_t player_count = std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
+            const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             if (legacy_world::Encode_Player_Slot(colony.owner) >= 0 && legacy_world::Encode_Player_Slot(colony.owner) < player_count) {
-                HACCESS::Race_Name(factions::From_Player(colony.owner), race_name, sizeof(race_name));
+                HACCESS::Race_Name(world, factions::From_Player(colony.owner), race_name, sizeof(race_name));
             } else {
                 strlcpy(race_name, "Invalid owner", sizeof(race_name));
             }
@@ -538,14 +538,14 @@ namespace debug_game_editors {
             ImGui::TextUnformatted("Owner and planet are read-only relationship fields.");
             ImGui::BeginDisabled();
             auto planet_field = colony.planet_id;
-            if (debug_game_widgets::Planet_Reference("Planet", &planet_field, false)) {
+            if (debug_game_widgets::Planet_Reference(world, "Planet", &planet_field, false)) {
                 colony.planet_id = planet_field;
             }
             ImGui::EndDisabled();
             if (ImGui::Button("Open planet")) {
-                Open_Planet(colony.planet_id);
+                Open_Planet(world, colony.planet_id);
             }
-            debug_game_widgets::Player_Reference("Allocated to", &colony.allocated_to);
+            debug_game_widgets::Player_Reference(world, "Allocated to", &colony.allocated_to);
             ImGui::Text("Legacy officer slot: %d (not an assignment)", (int)colony.legacy_officer_slot);
             ImGui::Text("Effective officer: %d (calculated)", leader_slots::Encode(COLCALC::Colony_Officer(&colony)));
             ImGui::Text("Outpost: %s", colony.outpost_flag != 0 ? "yes" : "no");
@@ -618,7 +618,7 @@ namespace debug_game_editors {
             if (ImGui::CollapsingHeader("Population records")) {
                 ImGui::TextUnformatted("Add, remove, or edit population units. Calculated growth is read-only.");
                 ImGui::BeginDisabled(colony.outpost_flag != 0);
-                Population_Race_("New population race", &g_new_population_race);
+                Population_Race_(world, "New population race", &g_new_population_race);
                 debug_game_widgets::Enum(
                     "New population job",
                     &g_new_population_job,
@@ -630,7 +630,7 @@ namespace debug_game_editors {
                         .profession = static_cast<uint8_t>(g_new_population_job),
                     };
                     g_colony_operation_status = SETTLER::Add_Settler_To_Colony(
-                                                    game::current_state, settler, &colony) != 0
+                                                    world, settler, &colony) != 0
                         ? "Population added to draft."
                         : "The colony has no room for that population.";
                 }
@@ -644,7 +644,7 @@ namespace debug_game_editors {
                         sizeof(label),
                         "%d: %s, %s",
                         index,
-                        Population_Race_Name_(
+                        Population_Race_Name_(world,
                             (int8_t)population->group,
                             race_buffer,
                             sizeof(race_buffer)),
@@ -654,7 +654,7 @@ namespace debug_game_editors {
                     bool remove = false;
                     if (ImGui::TreeNode(label)) {
                         int8_t race = (int8_t)population->group;
-                        if (Population_Race_("Race", &race)) {
+                        if (Population_Race_(world, "Race", &race)) {
                             population->group = static_cast<uint8_t>(race);
                         }
                         int8_t job = (int8_t)population->profession;
@@ -663,7 +663,7 @@ namespace debug_game_editors {
                             population->profession = static_cast<POP::e_prof>(job);
                         }
                         int8_t original_owner = static_cast<int8_t>(population->original_owner.id);
-                        if (debug_game_widgets::Player_Reference(
+                        if (debug_game_widgets::Player_Reference(world,
                                 "Original owner", &original_owner, false)) {
                             population->original_owner = game::id_player{static_cast<uint32_t>(original_owner)};
                         }
@@ -717,9 +717,9 @@ namespace debug_game_editors {
                         ImGui::SameLine();
                         ImGui::BeginDisabled(Dirty_(g_colony_editor));
                         if (ImGui::SmallButton("Remove")) {
-                            COLBLDG::Delete_From_Colony_Queue(game::current_state, g_colony_editor.index, (int16_t)index);
-                            Refresh_Colony_State_();
-                            Load_Colony_(g_colony_editor.index);
+                            COLBLDG::Delete_From_Colony_Queue(world, g_colony_editor.index, (int16_t)index);
+                            Refresh_Colony_State_(owner);
+                            Load_Colony_(world, g_colony_editor.index);
                             g_colony_operation_status = "Queue item removed.";
                         }
                         ImGui::EndDisabled();
@@ -728,40 +728,40 @@ namespace debug_game_editors {
                 }
                 ImGui::BeginDisabled(Dirty_(g_colony_editor));
                 if (ImGui::Button("Clear queue")) {
-                    COLBLDG::Clear_Colony_Queue(game::current_state, g_colony_editor.index);
-                    Refresh_Colony_State_();
-                    Load_Colony_(g_colony_editor.index);
+                    COLBLDG::Clear_Colony_Queue(world, g_colony_editor.index);
+                    Refresh_Colony_State_(owner);
+                    Load_Colony_(world, g_colony_editor.index);
                     g_colony_operation_status = "Production queue cleared.";
                 }
                 ImGui::SameLine();
-                const s_colony& live_colony = game::current_state.colonies.at(g_colony_editor.index);
+                const s_colony& live_colony = world.colonies.at(g_colony_editor.index);
                 const bool can_buy = live_colony.bought_outright == 0 &&
                     live_colony.producing[0] != COLONY_PRODUCTION_NONE &&
                     !BUILD_QUEUE::Colony_Production_Is_Continuous_Project(
                         live_colony.producing[0]) &&
                     COLCALC::Colony_Cost_To_Buy_Producing_Product(
-                        &game::current_state.colonies.at(g_colony_editor.index)) > 0 &&
+                        &world.colonies.at(g_colony_editor.index)) > 0 &&
                     !COLCALC::Colony_Is_Blockaded(
-                        &game::current_state.colonies.at(g_colony_editor.index)) &&
-                    COLCALC::Colony_Can_Afford_To_Buy_Product(
+                        &world.colonies.at(g_colony_editor.index)) &&
+                    COLCALC::Colony_Can_Afford_To_Buy_Product(world,
                         g_colony_editor.index);
                 ImGui::BeginDisabled(!can_buy);
                 if (ImGui::Button("Buy current product")) {
                     COLCALC::Colony_Buy_Outright(g_colony_editor.index);
                     g_colony_operation_status = "Current product bought outright.";
-                    Refresh_Colony_State_();
-                    Load_Colony_(g_colony_editor.index);
+                    Refresh_Colony_State_(owner);
+                    Load_Colony_(world, g_colony_editor.index);
                 }
                 ImGui::EndDisabled();
                 ImGui::SameLine();
                 ImGui::BeginDisabled(live_colony.bought_outright == 0);
                 if (ImGui::Button("Unbuy current product")) {
                     BUILD_QUEUE::Unbuy_Product(
-                        game::current_state,
-                        &game::current_state.colonies.at(g_colony_editor.index));
+                        world,
+                        &world.colonies.at(g_colony_editor.index));
                     g_colony_operation_status = "Current product purchase refunded.";
-                    Refresh_Colony_State_();
-                    Load_Colony_(g_colony_editor.index);
+                    Refresh_Colony_State_(owner);
+                    Load_Colony_(world, g_colony_editor.index);
                 }
                 ImGui::EndDisabled();
                 Input_S16_("Autobuild preset", &g_autobuild_preset);
@@ -771,13 +771,13 @@ namespace debug_game_editors {
                     g_autobuild_preset >= BUILD_QUEUE::PRESET_COUNT);
                 if (ImGui::Button("Apply preset")) {
                     g_colony_operation_status = BUILD_QUEUE::Apply_Preset_To_Colony(
-                                                    game::current_state,
+                                                    world,
                                                     g_colony_editor.index,
                                                     g_autobuild_preset)
                         ? "Autobuild preset applied."
                         : "Autobuild preset could not be applied.";
-                    Refresh_Colony_State_();
-                    Load_Colony_(g_colony_editor.index);
+                    Refresh_Colony_State_(owner);
+                    Load_Colony_(world, g_colony_editor.index);
                 }
                 ImGui::EndDisabled();
                 ImGui::EndDisabled();
@@ -821,7 +821,7 @@ namespace debug_game_editors {
                     const bool one_shot = One_Shot_Building_((int16_t)index);
                     const bool addition_available = present ||
                         COLCALC::Colony_Can_Build_Product(
-                            &game::current_state.colonies.at(g_colony_editor.index),
+                            world, &world.colonies.at(g_colony_editor.index),
                             (int16_t)index) == 1;
                     const char* name = TECHDATA::buildings[index].name;
                     char label[96];
@@ -839,19 +839,19 @@ namespace debug_game_editors {
                     } else if (ImGui::Checkbox(label, &present)) {
                         if (present) {
                             ERICNET::Add_Building(
-                                g_colony_editor.index, (int16_t)index);
+                                world, g_colony_editor.index, (int16_t)index);
                         } else {
-                            ERICNET::Remove_Building(game::current_state, g_colony_editor.index, (int16_t)index);
+                            ERICNET::Remove_Building(world, g_colony_editor.index, (int16_t)index);
                         }
                         apply = true;
                     }
                     if (apply) {
                         if (one_shot) {
                             ERICNET::Add_Building(
-                                g_colony_editor.index, (int16_t)index);
+                                world, g_colony_editor.index, (int16_t)index);
                         }
-                        Refresh_Colony_State_();
-                        Load_Colony_(g_colony_editor.index);
+                        Refresh_Colony_State_(owner);
+                        Load_Colony_(world, g_colony_editor.index);
                         g_colony_operation_status = one_shot
                             ? "Building effect applied."
                             : "Building state updated.";
@@ -872,7 +872,8 @@ namespace debug_game_editors {
         }
 
         template <typename T, typename Key = int16_t>
-        void Draw_Discard_Popup_(const char* popup_id, s_editor_state<T, Key>* editor, void (*load_pending)(Key)) {
+        void Draw_Discard_Popup_(const game::s_game_state& world, const char* popup_id,
+            s_editor_state<T, Key>* editor, void (*load_pending)(const game::s_game_state&, Key)) {
             const auto no_selection = [] {
                 if constexpr (std::is_same_v<Key, game::id_colony>) return game::NO_COLONY;
                 else if constexpr (std::is_same_v<Key, game::id_ship>) return game::NO_SHIP;
@@ -888,7 +889,7 @@ namespace debug_game_editors {
                     const auto next = editor->pending_index;
                     ImGui::CloseCurrentPopup();
                     if (next != no_selection) {
-                        load_pending(next);
+                        load_pending(world, next);
                     } else {
                         editor->open = false;
                     }
@@ -903,30 +904,30 @@ namespace debug_game_editors {
             }
         }
 
-        void Load_Ship_(game::id_ship index) {
-            if (!Valid_Ship_(index)) {
+        void Load_Ship_(const game::s_game_state& world, game::id_ship index) {
+            if (!Valid_Ship_(world, index)) {
                 g_ship_editor.open = false;
                 return;
             }
             g_ship_editor.index = index;
             g_ship_editor.pending_index = game::NO_SHIP;
-            g_ship_editor.baseline = game::current_state.ships.at(index);
+            g_ship_editor.baseline = world.ships.at(index);
             g_ship_editor.draft = g_ship_editor.baseline;
             g_ship_editor.open = true;
             g_ship_editor.focus_requested = true;
         }
 
-        void Load_Colony_(game::id_colony index) {
+        void Load_Colony_(const game::s_game_state& world, game::id_colony index) {
             g_colony_editor.index = index;
             g_colony_editor.pending_index = game::NO_COLONY;
-            g_colony_editor.baseline = game::current_state.colonies.at(index);
+            g_colony_editor.baseline = world.colonies.at(index);
             g_colony_editor.draft = g_colony_editor.baseline;
             g_colony_editor.open = true;
             g_colony_editor.focus_requested = true;
         }
 
-        void Draw_Ship_Editor_() {
-            if (!g_ship_editor.open || !Valid_Ship_(g_ship_editor.index)) {
+        void Draw_Ship_Editor_(game::s_game_state& world) {
+            if (!g_ship_editor.open || !Valid_Ship_(world, g_ship_editor.index)) {
                 g_ship_editor.open = false;
                 return;
             }
@@ -939,33 +940,32 @@ namespace debug_game_editors {
             snprintf(title, sizeof(title), "Ship Editor [%u]", g_ship_editor.index.id);
             bool open = true;
             if (ImGui::Begin(title, &open)) {
-                Draw_Ship_Form_(g_ship_editor.draft);
+                Draw_Ship_Form_(world, g_ship_editor.draft);
                 ImGui::Separator();
                 const bool dirty = Dirty_(g_ship_editor);
-                const bool valid = Validate_Ship_(g_ship_editor.draft);
+                const bool valid = Validate_Ship_(world, g_ship_editor.draft);
                 s_ship_data merged;
-                auto& state = game::current_state;
-                const auto& live = state.ships.at(g_ship_editor.index);
+                const auto& live = world.ships.at(g_ship_editor.index);
                 const bool mergeable = Merge_Ship_(g_ship_editor.baseline, g_ship_editor.draft, live, &merged);
                 ImGui::BeginDisabled(!dirty || !valid || !mergeable);
                 if (ImGui::Button("Save")) {
                     merged.d.speed = static_cast<uint8_t>(
-                        INITSHIP::Get_FTL_Speed(merged.owner, merged.d.ftl_type));
+                        INITSHIP::Get_FTL_Speed(world, merged.owner, merged.d.ftl_type));
                     const auto player = factions::Player(merged.owner);
                     if (merged.d.ship_type == SHIP_TYPE_COMBAT && player != game::NO_PLAYER) {
-                        merged.d.cost = DESIGN::Calculate_Design(
+                        merged.d.cost = DESIGN::Calculate_Design(world,
                             player, &merged.d, &merged.d.combat_speed);
                     } else if (merged.d.ship_type != SHIP_TYPE_COMBAT && player != game::NO_PLAYER) {
-                        merged.d.cost = (int16_t)COLCALC::Ship_Type_Cost_For_Player(
+                        merged.d.cost = (int16_t)COLCALC::Ship_Type_Cost_For_Player(world,
                             merged.d.ship_type, player);
                         merged.d.combat_speed =
                             TECHDATA::drives[merged.d.ftl_type].combat_speed_min[merged.d.size];
                     }
-                    if (const auto key = Store_Ship_Edit(g_ship_editor.index, merged); key != game::NO_SHIP) {
+                    if (const auto key = Store_Ship_Edit(world, g_ship_editor.index, merged); key != game::NO_SHIP) {
                         g_ship_editor.index = key;
-                        g_ship_editor.baseline = state.ships.at(key);
+                        g_ship_editor.baseline = world.ships.at(key);
                         g_ship_editor.draft = g_ship_editor.baseline;
-                        Refresh_Ship_State_();
+                        Refresh_Ship_State_(world);
                     }
                 }
                 ImGui::EndDisabled();
@@ -981,7 +981,7 @@ namespace debug_game_editors {
                 ImGui::SameLine();
                 ImGui::TextUnformatted(!mergeable ? "Conflict with live game state" : (!valid ? "Invalid values" : (dirty ? "Unsaved changes" : "No changes")));
                 if (!mergeable && ImGui::Button("Reload live data")) {
-                    Load_Ship_(g_ship_editor.index);
+                    Load_Ship_(world, g_ship_editor.index);
                 }
             }
             ImGui::End();
@@ -991,11 +991,12 @@ namespace debug_game_editors {
                 open = true;
             }
             g_ship_editor.open = open;
-            Draw_Discard_Popup_("Discard ship changes?", &g_ship_editor, Load_Ship_);
+            Draw_Discard_Popup_(world, "Discard ship changes?", &g_ship_editor, Load_Ship_);
         }
 
-        void Draw_Colony_Editor_() {
-            if (!g_colony_editor.open || !Valid_Colony_(g_colony_editor.index)) {
+        void Draw_Colony_Editor_(game::s_game& owner) {
+            auto& world = owner.world;
+            if (!g_colony_editor.open || !Valid_Colony_(world, g_colony_editor.index)) {
                 g_colony_editor.open = false;
                 return;
             }
@@ -1008,17 +1009,17 @@ namespace debug_game_editors {
             snprintf(title, sizeof(title), "Colony Editor [%u]", g_colony_editor.index.id);
             bool open = true;
             if (ImGui::Begin(title, &open)) {
-                Draw_Colony_Form_(g_colony_editor.draft);
+                Draw_Colony_Form_(owner, g_colony_editor.draft);
                 ImGui::Separator();
                 const bool dirty = Dirty_(g_colony_editor);
-                const bool valid = Validate_Colony_(g_colony_editor.draft);
+                const bool valid = Validate_Colony_(world, g_colony_editor.draft);
                 s_colony merged;
-                const bool mergeable = Merge_Colony_(g_colony_editor.baseline, g_colony_editor.draft, game::current_state.colonies.at(g_colony_editor.index), &merged);
+                const bool mergeable = Merge_Colony_(g_colony_editor.baseline, g_colony_editor.draft, world.colonies.at(g_colony_editor.index), &merged);
                 ImGui::BeginDisabled(!dirty || !valid || !mergeable);
                 if (ImGui::Button("Save")) {
-                    game::current_state.colonies.at(g_colony_editor.index) = merged;
-                    Refresh_Colony_State_();
-                    g_colony_editor.baseline = game::current_state.colonies.at(g_colony_editor.index);
+                    world.colonies.at(g_colony_editor.index) = merged;
+                    Refresh_Colony_State_(owner);
+                    g_colony_editor.baseline = world.colonies.at(g_colony_editor.index);
                     g_colony_editor.draft = g_colony_editor.baseline;
                 }
                 ImGui::EndDisabled();
@@ -1034,7 +1035,7 @@ namespace debug_game_editors {
                 ImGui::SameLine();
                 ImGui::TextUnformatted(!mergeable ? "Conflict with live game state" : (!valid ? "Invalid values" : (dirty ? "Unsaved changes" : "No changes")));
                 if (!mergeable && ImGui::Button("Reload live data")) {
-                    Load_Colony_(g_colony_editor.index);
+                    Load_Colony_(world, g_colony_editor.index);
                 }
             }
             ImGui::End();
@@ -1044,7 +1045,7 @@ namespace debug_game_editors {
                 open = true;
             }
             g_colony_editor.open = open;
-            Draw_Discard_Popup_("Discard colony changes?", &g_colony_editor, Load_Colony_);
+            Draw_Discard_Popup_(world, "Discard colony changes?", &g_colony_editor, Load_Colony_);
             if (g_convert_outpost_requested) {
                 ImGui::OpenPopup("Convert outpost to colony?");
                 g_convert_outpost_requested = false;
@@ -1054,22 +1055,21 @@ namespace debug_game_editors {
                     nullptr,
                     ImGuiWindowFlags_AlwaysAutoResize)) {
                 ImGui::TextUnformatted("This reinitializes the outpost as a new colony.");
-                const bool can_convert = Valid_Colony_(g_pending_outpost_colony) &&
-                    game::current_state.colonies.at(g_pending_outpost_colony).outpost_flag != 0 &&
-                    game::current_state.colonies.at(g_pending_outpost_colony).planet_id != game::NO_PLANET &&
-                    game::current_state.planets.contains(game::current_state.colonies.at(g_pending_outpost_colony).planet_id) &&
-                    game::current_state.planets.at(game::current_state.colonies.at(g_pending_outpost_colony).planet_id).colony_id ==
+                const bool can_convert = Valid_Colony_(world, g_pending_outpost_colony) &&
+                    world.colonies.at(g_pending_outpost_colony).outpost_flag != 0 &&
+                    world.colonies.at(g_pending_outpost_colony).planet_id != game::NO_PLANET &&
+                    world.planets.contains(world.colonies.at(g_pending_outpost_colony).planet_id) &&
+                    world.planets.at(world.colonies.at(g_pending_outpost_colony).planet_id).colony_id ==
                         g_pending_outpost_colony &&
                     MOX::game_type != 2 && MOX::game_type != 3;
                 ImGui::BeginDisabled(!can_convert);
                 if (ImGui::Button("Convert")) {
                     const game::id_colony colony_index = g_pending_outpost_colony;
-                    const auto planet_index = game::current_state.colonies.at(colony_index).planet_id;
-                    const int8_t owner = legacy_world::Encode_Player_Slot(game::current_state.colonies.at(colony_index).owner);
-                    COLONIZE::Found_Settlement(game::current_state, game::current_state.colonies.at(colony_index).planet_id,
-                        legacy_world::Decode_Player_Slot(owner), false);
-                    Refresh_Colony_State_();
-                    Load_Colony_(colony_index);
+                    const auto planet_index = world.colonies.at(colony_index).planet_id;
+                    const int8_t faction = legacy_world::Encode_Player_Slot(world.colonies.at(colony_index).owner);
+                    COLONIZE::Found_Settlement(world, planet_index, legacy_world::Decode_Player_Slot(faction), false);
+                    Refresh_Colony_State_(owner);
+                    Load_Colony_(world, colony_index);
                     g_colony_operation_status = "Outpost converted to a colony.";
                     g_pending_outpost_colony = game::NO_COLONY;
                     ImGui::CloseCurrentPopup();
@@ -1085,17 +1085,16 @@ namespace debug_game_editors {
         }
 
         void Draw_(const debug_overlay::s_panel_context& context) {
-            (void)context;
-            Draw_Ship_Editor_();
-            Draw_Colony_Editor_();
+            Draw_Ship_Editor_(context.owner.world);
+            Draw_Colony_Editor_(context.owner);
         }
 
         debug_overlay::s_screen_panel_registration g_registration(
             debug_overlay::k_all_screens, Draw_);
     } // namespace
 
-    void Open_Ship(game::id_ship ship_index) {
-        if (!Valid_Ship_(ship_index)) {
+    void Open_Ship(const game::s_game_state& world, game::id_ship ship_index) {
+        if (!Valid_Ship_(world, ship_index)) {
             return;
         }
         if (g_ship_editor.open && g_ship_editor.index == ship_index) {
@@ -1107,11 +1106,11 @@ namespace debug_game_editors {
             g_ship_editor.discard_requested = true;
             return;
         }
-        Load_Ship_(ship_index);
+        Load_Ship_(world, ship_index);
     }
 
-    void Open_Colony(game::id_colony colony_index) {
-        if (!Valid_Colony_(colony_index)) {
+    void Open_Colony(const game::s_game_state& world, game::id_colony colony_index) {
+        if (!Valid_Colony_(world, colony_index)) {
             return;
         }
         if (g_colony_editor.open && g_colony_editor.index == colony_index) {
@@ -1123,16 +1122,16 @@ namespace debug_game_editors {
             g_colony_editor.discard_requested = true;
             return;
         }
-        Load_Colony_(colony_index);
+        Load_Colony_(world, colony_index);
     }
 } // namespace debug_game_editors
 #else
 namespace debug_game_editors {
-    void Open_Ship(game::id_ship ship_index) {
+    void Open_Ship(const game::s_game_state&, game::id_ship ship_index) {
         (void)ship_index;
     }
 
-    void Open_Colony(game::id_colony colony_index) {
+    void Open_Colony(const game::s_game_state&, game::id_colony colony_index) {
         (void)colony_index;
     }
 } // namespace debug_game_editors

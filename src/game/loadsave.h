@@ -14,7 +14,7 @@ namespace LOADSAVE {
 
     int16_t Game_Popup_User_Box(game::s_game& owner, const char* message, int16_t type);
 
-    void __cdecl Reload_Language_Strings();
+    void Reload_Language_Strings(game::s_game_state& world);
 
     extern uint8_t draw_game_popup_to_back;
     extern uint8_t dont_draw_darkened_buttons;
@@ -85,7 +85,7 @@ namespace LOADSAVE {
 
     void Auto_Save_Last_Saved_Game(game::s_game& owner, int16_t* flag);
 
-    void Auto_Load_Last_Saved_Game(const game::s_game& owner, int16_t* flag);
+    void Auto_Load_Last_Saved_Game(game::s_game& owner, int16_t* flag);
 
     /** Populates each 25-byte save-slot date record from the save-file timestamps. */
     void __cdecl Get_Save_Game_Date_Strings(char* output_buffer);

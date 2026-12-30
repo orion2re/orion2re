@@ -18,10 +18,10 @@ namespace TURNSUM {
     /**
      * Updates the turn summary popup selection state and redraws the visible list text.
      */
-    void __cdecl Draw_Turn_Summary_Popup();
+    void __cdecl Draw_Turn_Summary_Popup(game::s_game& owner);
 
     /**
      * Opens the turn summary popup, handles paging and message selection, and restores the caller's screen state.
      */
-    void Turn_Summary_Popup(const game::s_game_state& world);
+    void Turn_Summary_Popup(game::s_game& owner);
 } // namespace TURNSUM

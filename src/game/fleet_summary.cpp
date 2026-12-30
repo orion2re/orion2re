@@ -95,16 +95,17 @@ namespace FLT1 {
         return message;
     }
 
-    bool Scrap_Ships(game::s_game_state& world, game::id_player player, std::span<const game::id_ship> keys, bool interactive) {
+    bool Scrap_Ships(game::s_game& owner, game::id_player player, std::span<const game::id_ship> keys, bool interactive) {
+        auto& world = owner.world;
         const auto plan = ship_scrap::Prepare(world, player, keys);
         if (!plan) return false;
         const auto& selection = plan->ships;
         const auto unchanged = [&] { return ship_scrap::Is_Current(world, *plan); };
         const auto confirm = [&](const char* message) {
-            if (HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, message, 1) != 0) return unchanged();
+            if (HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, message, 1) != 0) return unchanged();
             char cancelled[200];
             strlcpy(cancelled, HAROLD::H_Message(127), sizeof(cancelled));
-            HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, cancelled, 3);
+            HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, cancelled, 3);
             return false;
         };
 
@@ -127,7 +128,7 @@ namespace FLT1 {
         }
         for (const auto& ship : selection) {
             if (ship.officer_id == game::NO_LEADER) continue;
-            if (!SHIPMOVE::Confirm_Officer_Change(ship.officer_id, nullptr, 0) || !unchanged()) return false;
+            if (!SHIPMOVE::Confirm_Officer_Change(owner, ship.officer_id, nullptr, 0) || !unchanged()) return false;
         }
 
         if (interactive && plan->quoted_refund > 0) {
@@ -142,7 +143,7 @@ namespace FLT1 {
         std::vector<std::string> recovered;
         for (const auto& salvage : result->salvaged) recovered.push_back(Salvage_Message(salvage));
         // Display-only notices can process network updates. Do not hold ship records across them.
-        for (const auto& message : recovered) HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, message.c_str(), 2);
+        for (const auto& message : recovered) HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, message.c_str(), 2);
         return true;
     }
 } // namespace FLT1

@@ -160,7 +160,7 @@ namespace namestar {
         int16_t target_x;
         int16_t target_y;
         int16_t target_w;
-        MAINSCR::Get_Star_Name_Info(star_idx, &target_x, &target_y, &target_w);
+        MAINSCR::Get_Star_Name_Info(world, star_idx, &target_x, &target_y, &target_w);
 
         int16_t font_h = fonts::Get_Font_Height() + 2;
 
@@ -175,7 +175,7 @@ namespace namestar {
                 int16_t i_x;
                 int16_t i_y;
                 int16_t i_w;
-                MAINSCR::Get_Star_Name_Info(i, &i_x, &i_y, &i_w);
+                MAINSCR::Get_Star_Name_Info(world, i, &i_x, &i_y, &i_w);
 
                 int32_t y_diff = (int32_t)i_y - (int32_t)target_y;
                 if (abs(y_diff) < font_h) {

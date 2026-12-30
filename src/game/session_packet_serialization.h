@@ -44,9 +44,9 @@ namespace NETPROTO {
         return {reader.Read_Uint8(), reader.Read_Uint8(), reader.Read_Int16(), reader.Read_Int16(), reader.Read_Int16()};
     }
 
-    inline void Send_Diplomacy_Message(int16_t recipient, const s_dipscrn_net_message& message) {
+    inline void Send_Diplomacy_Message(game::s_game& owner, int16_t recipient, const s_dipscrn_net_message& message) {
         auto bytes = Encode_Diplomacy_Message(message);
-        NETMOX::Mox_Send_Message(recipient, DIP_NET_PACKET_MESSAGE, bytes.data(), bytes.size());
+        NETMOX::Mox_Send_Message(owner, recipient, DIP_NET_PACKET_MESSAGE, bytes.data(), bytes.size());
     }
 
     inline auto Encode_Tactical_Action(const s_net_tactical_combat_message& message) {

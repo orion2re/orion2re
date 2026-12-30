@@ -84,11 +84,11 @@ namespace game_random {
 }
 
 namespace GENDRAW {
-    int16_t __cdecl Confirmation_Box(const char*) { return 1; }
+    int16_t Do_Confirmation_Box(game::s_game&, const char*) { return 1; }
 }
 
 namespace CMBTFIR2 {
-    void __cdecl Save_Artemis_Random_Seed() {}
+    void Save_Artemis_Random_Seed(uint32_t) {}
 } // namespace CMBTFIR2
 
 namespace MULTPLAY {
@@ -140,7 +140,7 @@ namespace ERICNET {
 } // namespace ERICNET
 
 namespace ERIC {
-    void __cdecl Play_Loose_Flic() {}
+    void Play_Loose_Flic(game::s_game&) {}
 } // namespace ERIC
 
 namespace RUSS {

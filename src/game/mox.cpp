@@ -843,12 +843,12 @@ namespace MOX {
 
     s_fleet_movement_icon fleet_movement_icon[MAX_SHIPS];
 
-    void __cdecl Apply_Save_Settings(s_settings* settings) {
+    void Apply_Save_Settings(game::s_game_state& world, s_settings* settings) {
         auto rules = Read_Rules(*settings);
         // The saved setup preference is separate from the loaded game's player count.
         rules.number_of_players = (int8_t)INITGAME::Normalize_New_Game_Player_Count(
-            settings->number_of_players, game::current_state.player_count);
-        game::current_state.rules = rules;
+            settings->number_of_players, world.player_count);
+        world.rules = rules;
         Write_Rules(MOX::settings, rules);
     }
 } // namespace MOX

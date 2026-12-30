@@ -649,9 +649,9 @@ namespace {
         MOX::fleet_icon_button_count = 421;
         game::current_state.geometry.nebula_count = MAX_NEBULAS;
         game::current_state.report_count = MAX_REPORTS;
-        REPORT::done_player_reports = game::player_bitmap::From_Byte(0xA5);
-        REPORT::displayed_msgs = game::player_bitmap::From_Byte(0x5A);
-        REPORT::displayed_gnn = game::player_bitmap::From_Byte(0xC3);
+        game::current_state.report_progress.done_player_reports = game::player_bitmap::From_Byte(0xA5);
+        game::current_state.report_progress.displayed_msgs = game::player_bitmap::From_Byte(0x5A);
+        game::current_state.report_progress.displayed_gnn = game::player_bitmap::From_Byte(0xC3);
         game::current_state.council = {game::e_council_phase::other_nominee_won, 1777};
         game::current_session.save_load_ui_lock_code = 0xBEEF;
         game::current_state.events.last_event_stardate = 0x12345678;
@@ -688,9 +688,9 @@ namespace {
         MOX::star_bg_index = 0;
         MOX::fleet_icon_button_count = 0;
         game::current_state.geometry = {};
-        REPORT::done_player_reports.reset();
-        REPORT::displayed_msgs.reset();
-        REPORT::displayed_gnn.reset();
+        game::current_state.report_progress.done_player_reports.reset();
+        game::current_state.report_progress.displayed_msgs.reset();
+        game::current_state.report_progress.displayed_gnn.reset();
         game::current_session.save_load_ui_lock_code = 0;
         MOX::cur_map_scale = 0;
         MOX::cur_map_x = 0;
@@ -2727,9 +2727,9 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         DOCTEST_CHECK(MOX::fleet_icon_button_count == 421);
         DOCTEST_CHECK(game::current_state.geometry.nebula_count == (format == 0 ? MAX_NEBULAS : ORIGINAL_MAX_NEBULAS));
         DOCTEST_CHECK(game::current_state.report_count == MAX_REPORTS);
-        DOCTEST_CHECK(REPORT::done_player_reports.To_Byte() == 0xA5);
-        DOCTEST_CHECK(REPORT::displayed_msgs.To_Byte() == 0x5A);
-        DOCTEST_CHECK(REPORT::displayed_gnn.To_Byte() == 0xC3);
+        DOCTEST_CHECK(game::current_state.report_progress.done_player_reports.To_Byte() == 0xA5);
+        DOCTEST_CHECK(game::current_state.report_progress.displayed_msgs.To_Byte() == 0x5A);
+        DOCTEST_CHECK(game::current_state.report_progress.displayed_gnn.To_Byte() == 0xC3);
         DOCTEST_CHECK(game::current_state.council.phase == game::e_council_phase::other_nominee_won);
         DOCTEST_CHECK(game::current_state.council.next_meeting_turn == 1777);
         DOCTEST_CHECK(game::current_session.save_load_ui_lock_code == 0xBEEF);

@@ -117,7 +117,7 @@ namespace SHIPS {
     void __cdecl Print_Eta_On_Ship_Icon(int16_t node_idx, int16_t style_toggle, int16_t x_offset, int16_t y_offset);
 
     /** Draws ship destination lines for visible relevant fleets. */
-    void __cdecl Do_Ship_Destination_Lines();
+    void Do_Ship_Destination_Lines(const game::s_game_state& world);
 
     /**
      * Cycles overlapping ship icons that are within the supplied distance threshold.
@@ -163,8 +163,8 @@ namespace SHIPS {
      * Checks whether an enemy ship stack is moving toward one of the player's colonies or outposts.
      * @param node_idx Ship-node index for the stack being inspected.
      */
-    bool __cdecl Enemy_Ship_Heading_Toward_Our_Colony(int16_t node_idx);
+    bool Enemy_Ship_Heading_Toward_Our_Colony(const game::s_game_state& world, int16_t node_idx);
 
     /** Sends the confirmed ships to Antares in their original stack order. */
-    int16_t Deploy_Ships_To_Attack_Antares(std::span<const game::id_ship> keys);
+    int16_t Deploy_Ships_To_Attack_Antares(game::s_game_state& world, std::span<const game::id_ship> keys);
 } // namespace SHIPS

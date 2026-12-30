@@ -167,7 +167,7 @@ namespace CMBTAI {
             target_idx == 0, target_idx == 0 && CMBTFIRE::Does_Combat_Planet_Have_Defenses() != 0,
             MOX::in_nebula_flag != 0, {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type});
     }
-    int32_t __cdecl Expected_Beam_Bomb_Damage(int16_t ship_idx, int16_t weapon_slot_idx, int16_t target_idx, int16_t count, int16_t distance, int16_t target_type_flag) {
+    int32_t Expected_Beam_Bomb_Damage(const game::s_game_state& world, int16_t ship_idx, int16_t weapon_slot_idx, int16_t target_idx, int16_t count, int16_t distance, int16_t target_type_flag) {
         int32_t range_penalty = 0;
         int32_t damage_bonus_pct = 0;
         int64_t attack_defense_delta;
@@ -211,7 +211,8 @@ namespace CMBTAI {
             } else {
                 int16_t source_unit_idx = MOX::missile[target_idx].source_unit_idx;
                 int16_t owner = factions::Legacy_Code(MOX::combat_data[source_unit_idx].owner);
-                attack_defense_delta -= CMBTMIS::Missile_Dcv(MOX::missile[target_idx].type, factions::From_Legacy(owner));
+                attack_defense_delta -= CMBTMIS::Missile_Dcv(world, game::current_combat,
+                    MOX::missile[target_idx].type, factions::From_Legacy(owner));
             }
         } else {
             damage_bonus_pct = 100;
@@ -271,7 +272,7 @@ namespace CMBTAI {
         return count * actual_dmg;
     }
 
-    int16_t __cdecl Expected_Weapon_Damage(int16_t source_idx, int16_t weapon_slot, int16_t target_idx, int16_t target_type, int16_t range, bool use_actual_range) {
+    int16_t Expected_Weapon_Damage(const game::s_game_state& world, int16_t source_idx, int16_t weapon_slot, int16_t target_idx, int16_t target_type, int16_t range, bool use_actual_range) {
         int32_t expected_damage = 0;
 
         int16_t weapon_id = MOX::combat_data[source_idx].weapons[weapon_slot].weapon_id;
@@ -284,7 +285,7 @@ namespace CMBTAI {
             } else {
                 short bearing;
                 if (target_type == TARGET_TYPE_SHIP) {
-                    bearing = CMBTDRW1::Relative_Bearing(source_idx, target_idx);
+                    bearing = CMBTDRW1::Relative_Bearing(world, game::current_combat, source_idx, target_idx);
                 } else {
                     bearing = CMBTDRW1::Relative_Bearing_XY(source_idx, MOX::missile[target_idx].x, MOX::missile[target_idx].y);
                 }
@@ -306,7 +307,7 @@ namespace CMBTAI {
                             }
                         }
 
-                        if (can_fire && CMBTFIRE::Weapon_In_Range(weapon_slot, source_idx, target_idx, target_type, use_actual_range ? 0 : range)) {
+                        if (can_fire && CMBTFIRE::Weapon_In_Range(world, weapon_slot, source_idx, target_idx, target_type, use_actual_range ? 0 : range)) {
                             count = MOX::combat_data[source_idx].weapons[weapon_slot].shots_left;
                         }
                     }
@@ -317,9 +318,9 @@ namespace CMBTAI {
                 uint8_t weapon_type_class = TECHDATA::weapons[weapon_id].type;
 
                 if (weapon_type_class == WEAPON_TYPE_MISSILE || weapon_type_class == WEAPON_TYPE_FIGHTER || weapon_type_class == WEAPON_TYPE_TORPEDO) {
-                    expected_damage = Expected_Missile_Damage(target_idx, weapon_id, count, specials, MOX::combat_data[source_idx].owner);
+                    expected_damage = Expected_Missile_Damage(world, target_idx, weapon_id, count, specials, MOX::combat_data[source_idx].owner);
                 } else if (weapon_type_class == WEAPON_TYPE_BEAM || weapon_type_class == WEAPON_TYPE_BOMB) {
-                    expected_damage = Expected_Beam_Bomb_Damage(source_idx, weapon_slot, target_idx, count, range, target_type);
+                    expected_damage = Expected_Beam_Bomb_Damage(world, source_idx, weapon_slot, target_idx, count, range, target_type);
                 } else if (weapon_type_class == WEAPON_TYPE_SPECIAL) {
                     int16_t min_dam = TECHDATA::weapons[weapon_id].min_damage;
                     int16_t max_dam = TECHDATA::weapons[weapon_id].max_damage;
@@ -340,8 +341,8 @@ namespace CMBTAI {
                         case WEAPON_ANTI_MISSILE_ROCKET:
                             if (target_type != TARGET_TYPE_SHIP) {
                                 s_missile* m = &MOX::missile[target_idx];
-                                int hits = (int16_t)CMBTMIS::Get_Missile_Hits(
-                                    m->type, m->owner.get().code, m->specials);
+                                int hits = (int16_t)CMBTMIS::Get_Missile_Hits(world,
+                                    m->type, factions::From_Legacy(m->owner.get().code), m->specials);
                                 expected_damage = hits * (((8 - range) * count * 5 + 25) * 2 / 100);
                             }
                             break;
@@ -393,7 +394,7 @@ namespace CMBTAI {
         return (int16_t)expected_damage;
     }
 
-    int16_t __cdecl Expected_Missile_Damage(int16_t target_ship_idx, int16_t weapon_id, int16_t weapon_count, uint16_t weapon_specials, game::owner_slot attacking_owner) {
+    int16_t Expected_Missile_Damage(const game::s_game_state& world, int16_t target_ship_idx, int16_t weapon_id, int16_t weapon_count, uint16_t weapon_specials, game::owner_slot attacking_owner) {
         const auto attacker_player_idx = attacking_owner.code;
         if (attacker_player_idx < 0 || attacker_player_idx >= std::ssize(MOX::ordnance_bonus)) return 0;
         int16_t shield_reduction = 0;
@@ -454,7 +455,7 @@ namespace CMBTAI {
 
             int16_t evade = MOX::combat_data[target_ship_idx].tac_val_evade;
             if (attacker_player_idx < MAX_PLAYERS) {
-                s_player* attacker = &game::current_state.players[attacker_player_idx];
+                const s_player* attacker = &world.players[attacker_player_idx];
                 if (attacker->tech_applications[TECH_APP_SENSORS] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     evade -= CMBTMIS::missile_defense.sensors;
                 } else if (attacker->tech_applications[TECH_APP_NEUTRON_SCANNER] == TECH_RESEARCH_STATUS_RESEARCHED) {

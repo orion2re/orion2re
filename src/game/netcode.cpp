@@ -71,7 +71,7 @@ namespace netcode {
             return false;
         }
 
-        void Handle_Admission_Offer(const game::s_game& owner, const netadapter::s_game_packet& packet) {
+        void Handle_Admission_Offer(game::s_game& owner, const netadapter::s_game_packet& packet) {
             if (admission_host || admission_state != ADMISSION_WAITING ||
                 packet.sender_network_id !=
                     netadapter::Session_Owner_Network_Id(&router_adapter)) {

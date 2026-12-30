@@ -21,7 +21,7 @@ namespace MULTPLAY {
     void Hotseat_Select_Player(game::s_game& owner);
 
     /* Shows the opponent-ready warning box and returns the user's response. */
-    int16_t __cdecl Warning_Box_Has_Opponent_Pressed();
+    int16_t Warning_Box_Has_Opponent_Pressed(game::s_game& owner);
 
     /* Fills valid_types_out with multiplayer-compatible save types and returns whether any valid slots exist. */
     int8_t __cdecl Get_Valid_MP_Save_Games(int8_t* valid_types_out);
@@ -179,7 +179,7 @@ namespace MULTPLAY {
     void __cdecl Set_Multi_Player_Game_Type();
 
     /* Restores the saved hotseat map boxes and zoom state for the current player. */
-    void Restore_Hotseat_Map_Info(const game::s_game_state& world);
+    void Restore_Hotseat_Map_Info(game::s_game_state& world);
 
     /* Clears the screen during the fade-in callback. */
     void __cdecl Fade_In_Function();

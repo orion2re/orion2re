@@ -1,11 +1,6 @@
 #include "pch.h"
 
 namespace CMBTMIS {
-    int64_t Plasma_Torpedo_Remaining_Damage(
-        const s_missile* missile, int64_t base_damage, bool resolving_impact) {
-        return Plasma_Torpedo_Remaining_Damage(game::current_state, missile, base_damage, resolving_impact);
-    }
-
     int64_t Plasma_Torpedo_Remaining_Damage(const game::s_game_state& world,
         const s_missile* missile, int64_t base_damage, bool resolving_impact) {
         int64_t speed = Missile_Speed(world,
@@ -17,10 +12,6 @@ namespace CMBTMIS {
 
         int64_t dissipation = (distance / 20) * plasma_torpedo_dissipation;
         return base_damage - dissipation;
-    }
-
-    int32_t __cdecl Missile_Speed(int16_t type, uint16_t flags, game::owner_slot owner) {
-        return Missile_Speed(game::current_state, type, flags, owner);
     }
 
     int32_t Missile_Speed(const game::s_game_state& world, int16_t type, uint16_t flags, game::owner_slot owner) {
@@ -109,10 +100,6 @@ namespace CMBTMIS {
         return missile_speed;
     }
 
-    int64_t __cdecl Fighter_Ocv(game::owner_slot owner) {
-        return Fighter_Ocv(game::current_state, game::current_combat, owner);
-    }
-
     int64_t Fighter_Ocv(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner) {
         int64_t ocv;
         int16_t best_computer_idx;
@@ -132,10 +119,6 @@ namespace CMBTMIS {
         pilot_bonus = CMBTFIR2::Get_Fleet_Pilot_Bonus(world, combat, owner);
 
         return ocv + pilot_bonus + flyer_combat_modifier.fighters_offense_bonus;
-    }
-
-    int32_t __cdecl Get_Missile_Hits(int16_t missile_id, int16_t ship_idx, uint16_t flags) {
-        return Get_Missile_Hits(game::current_state, missile_id, factions::From_Legacy(ship_idx), flags);
     }
 
     int32_t Get_Missile_Hits(const game::s_game_state& world, int16_t missile_id, game::owner_slot owner, uint16_t flags) {
@@ -208,10 +191,6 @@ namespace CMBTMIS {
         }
 
         return hits;
-    }
-
-    int64_t __cdecl Missile_Dcv(int16_t weapon_idx, game::owner_slot owner) {
-        return Missile_Dcv(game::current_state, game::current_combat, weapon_idx, owner);
     }
 
     int64_t Missile_Dcv(const game::s_game_state& world, const game::s_combat_context& combat, int16_t weapon_idx, game::owner_slot owner) {

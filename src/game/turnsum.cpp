@@ -45,12 +45,12 @@ namespace {
      * @param y Top edge of the entry.
      * @param msg_idx Message table index to render.
      */
-    void __cdecl Draw_Turn_Summary_Popup_App(int16_t x, int16_t y, uint8_t msg_idx) {
+    void Draw_Turn_Summary_Popup_App(const game::s_game_state& world, int16_t x, int16_t y, uint8_t msg_idx) {
         if (msg_idx <= 0xFA) {
             char buffer[256];
 
             fonts::Set_Font_LF(10);
-            MSG_::sprintf_msg(buffer, sizeof(buffer), &game::current_state.messages[msg_idx]);
+            MSG_::sprintf_msg(buffer, sizeof(buffer), &world.messages[msg_idx]);
             fonts::Print(x, y, "^");
             FMTPARA::Print_Formatted_Paragraph(x + 13, y, 320, buffer, 0);
         }
@@ -90,7 +90,7 @@ namespace TURNSUM {
 
     s_list_item* g_selected_msg_p;
 
-    void __cdecl Draw_Turn_Summary_Popup() {
+    void __cdecl Draw_Turn_Summary_Popup(game::s_game& owner) {
         g_turn_sum_header.group_colors[0] = &turn_sum_high_color;
 
         int16_t input_field = fields::Scan_Input();
@@ -100,12 +100,13 @@ namespace TURNSUM {
         }
 
         g_selected_msg_p = LIST::Get_Selected_List_Entry(&g_turn_sum_header);
-        LIST::Display_List_Text(&g_turn_sum_header, g_selected_msg_p);
+        LIST::Display_List_Text(owner.world, &g_turn_sum_header, g_selected_msg_p);
 
         g_turn_sum_header.group_colors[0] = &turn_sum_normal_color;
     }
 
-    void Turn_Summary_Popup(const game::s_game_state& world) {
+    void Turn_Summary_Popup(game::s_game& owner) {
+        const auto& world = owner.world;
         int16_t num_msgs;
         MOX2::action_func_t auto_func;
         s_list_item list_items[100];
@@ -156,7 +157,7 @@ namespace TURNSUM {
             }
             g_selected_msg_p = LIST::Select_And_Page_By_Head_ID(&g_turn_sum_header, g_turn_message_ix);
 
-            MAINSCR::Draw_Mini_Main_Screen();
+            MAINSCR::Draw_Mini_Main_Screen(owner);
             BILLHELP::Turn_Summary_Popup_Help();
 
             while (true) {
@@ -169,18 +170,18 @@ namespace TURNSUM {
                 int16_t field_hidden_bg = fields::Add_Hidden_Field(0, 0, 0x27F, 0x1DF, "\x1B", 0);
 
                 animate::Draw(0x54, 0x33, popup_background_anim);
-                LIST::Display_List_Page(&g_turn_sum_header);
+                LIST::Display_List_Page(world, &g_turn_sum_header);
                 LIST::Set_List_Up_Down_Field_Drawing(&g_turn_sum_header, field_btn_up, field_btn_down);
 
                 video::Copy_Off_To_Back();
                 palette::Clear_Palette_Changes(0, 0xFF);
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 ERIC::Fast_Fade_In();
 
                 bool full_draw_requested = false;
 
                 while (true) {
-                    int16_t input_field = fields::Get_Input();
+                    int16_t input_field = fields::Get_Input(owner);
 
                     if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
                         full_draw_requested = true;
@@ -209,8 +210,8 @@ namespace TURNSUM {
                             }
                         } else if (input_field == 0) {
                             timer::Mark_Time();
-                            TURNSUM::Draw_Turn_Summary_Popup();
-                            RUSS::Mox_Sync_Update();
+                            TURNSUM::Draw_Turn_Summary_Popup(owner);
+                            RUSS::Mox_Sync_Update(owner);
                             timer::Release_Time(2);
                         }
                     }

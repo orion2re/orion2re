@@ -1635,8 +1635,7 @@ namespace INITSHIP {
         Complete_Configured_Design(design, "Avenger", antaran, 500, 8, design->ftl_type == DRIVE_NO_DRIVE ? Best_Warp_Drive(state, antaran) : design->ftl_type, 2);
     }
 
-    void __cdecl Update_Ship_Names_To_New_Language(void) {
-        auto& state = game::current_state;
+    void Update_Ship_Names_To_New_Language(game::s_game_state& state) {
         ship_slots::Visit_Records(state, [](s_ship_data& ship) {
             if (ship.d.ship_type != SHIP_TYPE_COMBAT) {
                 const char* localized_name = MOX::ship_type_names[ship.d.ship_type][(uint8_t)MOX::settings.language];

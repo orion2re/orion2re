@@ -187,9 +187,9 @@ namespace OFFICER {
 
     void Fade_Into_Leaders_Screen(game::s_game& owner);
 
-    void __cdecl Already_Hired_Message(int16_t officer_id);
+    void Already_Hired_Message(game::s_game& owner, int16_t officer_id);
 
-    void __cdecl Not_Enough_BCs_Message(int16_t leader_idx, int32_t cost);
+    void Not_Enough_BCs_Message(game::s_game& owner, int16_t leader_idx, int32_t cost);
 
     uint8_t Ask_For_Hire(game::s_game& owner, int16_t leader_idx);
 
@@ -238,16 +238,15 @@ namespace OFFICER {
      */
     uint32_t __cdecl Scan_Offscrn_Big_Icon_Fields(int16_t current_field_id, int16_t scanned_field_id, int16_t* out_current_icon_idx, int16_t* out_scanned_icon_idx);
 
-    int16_t __cdecl Officer_Screen_User_Box(const char* message, int16_t type);
+    int16_t Officer_Screen_User_Box(game::s_game& owner, const char* message, int16_t type);
 
     void __cdecl Dismiss_Officer(int16_t leader_idx);
 
-    void Assign_Captain(game::id_leader officer, game::id_ship key);
-    void Assign_Governor(game::id_leader officer, game::id_star key);
+    void Assign_Captain(game::s_game& owner, game::id_leader officer, game::id_ship key);
+    void Assign_Governor(game::s_game& owner, game::id_leader officer, game::id_star key);
 
-    int8_t Get_Ship_Leader_ETA(game::s_game_state& state, const s_player& player, game::id_leader leader, const s_ship_data& ship);
-
-    int8_t __cdecl Get_Star_Leader_ETA(const game::s_game_state& state, game::id_player player, game::id_leader leader, int16_t star_slot);
+    int8_t Get_Ship_Leader_ETA(const game::s_game_state& state, const s_player& player, game::id_leader leader,
+        const s_ship_data& ship, const s_prev_leader_data* previous);
 
     void __cdecl Assign_Leader_To_Ship(game::s_game_state& state, game::id_leader leader, s_ship_data* ship, int8_t eta);
 
@@ -263,7 +262,7 @@ namespace OFFICER {
 
     extern char* officer_skill_name_string[27];
 
-    void __cdecl Text_Box_With_Refresh(const char* title, const char* body);
+    void Text_Box_With_Refresh(game::s_game& owner, const char* title, const char* body);
 
     /**
      * Select the localized LBX file name for officer skill text.
@@ -272,9 +271,9 @@ namespace OFFICER {
      */
     void __cdecl Get_Skill_Description_LBX_Name(char* lbx_name, uint32_t lbx_name_size);
 
-    void __cdecl Print_Officer_Skill_Help(int16_t skill_id, int16_t bonus, int16_t leader_idx);
+    void Print_Officer_Skill_Help(game::s_game& owner, int16_t skill_id, int16_t bonus, int16_t leader_idx);
 
-    void __cdecl Find_Selected_Leader(int16_t leader_idx);
+    void Find_Selected_Leader(game::s_game& owner, int16_t leader_idx);
 
     void Give_Player_Loknar_Special(game::id_player player_idx, int16_t combat_star, int16_t* techs, int16_t* num_techs);
     void Give_Player_Loknar_Special(game::s_game_state& state, game::id_player player, int16_t combat_star,
@@ -284,7 +283,7 @@ namespace OFFICER {
 
     void __cdecl Get_Random_Antaran_Tech(game::id_player player_idx, int16_t count, int16_t* tech_list, int16_t* num_techs);
 
-    void __cdecl Rescued_Loknar_Popup(int16_t* tech_app_ids, int16_t tech_app_count);
+    void Rescued_Loknar_Popup(game::s_game& owner, int16_t* tech_app_ids, int16_t tech_app_count);
 
     void __cdecl Make_Loknar_Message(char* output, uint32_t output_size, const int16_t* tech_app_ids, int16_t tech_app_count);
 
@@ -300,10 +299,10 @@ namespace OFFICER {
     bool Player_Can_Hire_More_Officers(const game::s_game_state& state, game::id_player player);
 
     void __cdecl Deselect_Offpop_Icons();
-    void __cdecl Move_Officer_To_Limbo(int16_t officer_idx);
+    void Move_Officer_To_Limbo(game::s_game& owner, int16_t officer_idx);
     void Change_Screen_Type(game::s_game& owner, int8_t* out_flag);
 
-    void __cdecl Wrapper_For_Offscrn_System_Popup(int16_t system_id);
+    void Wrapper_For_Offscrn_System_Popup(game::s_game& owner, int16_t system_id);
 
     void __cdecl Print_Galmap_Scanned_Ship(int16_t icon_idx);
 
@@ -364,25 +363,20 @@ namespace OFFICER {
     int8_t __cdecl Leader_Available_For_Hire(int16_t leader_idx);
 
 
-    int32_t __cdecl Calculate_Officer_Cost(game::id_player player, game::id_leader leader);
-    inline int32_t Calculate_Officer_Cost(game::id_player player, int16_t catalog_slot) {
-        return Calculate_Officer_Cost(player, leader_slots::Decode(catalog_slot));
-    }
 
-    bool __cdecl Marooned_Hero_At_Star_Can_Join(game::id_star star, game::id_leader* hero, game::id_player player);
     bool Marooned_Hero_At_Star_Can_Join(game::s_game_state& state, game::id_star star, game::id_leader* hero, game::id_player player, const game::s_tech_grant_context& context);
 
     void Ai_Assign_Leader_To_Star(game::s_game_state& world, game::id_player player, game::id_leader leader, s_star_data& star);
 
     void __cdecl Wrapper_For_Offscrn_Help_Fields();
 
-    void __cdecl Add_Display_Popup_Fields(int16_t system_id);
+    void Add_Display_Popup_Fields(const game::s_game_state& world, int16_t system_id);
 
     bool __cdecl Officer_Is_Female(int16_t officer_idx);
 
     void __cdecl Get_Italian_The(int16_t leader_idx, char* dest, uint32_t dest_size);
 
-    void __cdecl Wrapper_For_Officer_Popup_Help_Fields(int16_t field_x, int16_t officer_idx);
+    void Wrapper_For_Officer_Popup_Help_Fields(game::s_game& owner, int16_t field_x, int16_t officer_idx);
 
     void __cdecl Wrapper_For_Colony_Officer_Popup_Data(int16_t x, int16_t y, int16_t officer_idx);
 

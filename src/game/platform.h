@@ -107,7 +107,7 @@ namespace platform {
     void Destroy_Main_Window();
     void __cdecl Prepare_Exit();
     void __cdecl Update_Cursor_Image();
-    void __cdecl Toggle_Pages_Stub();
+    void Toggle_Pages_Stub(game::s_game& owner);
     int Run_Main_Loop(game::s_game& owner, const char* command_line);
     void __cdecl Copy_Dwords(uint32_t* destination, const uint32_t* source, uint32_t dword_count);
 } // namespace platform

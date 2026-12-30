@@ -61,7 +61,7 @@ namespace HACCESS {
         return game::NO_OWNER;
     }
 
-    int16_t __cdecl Ship_Stack_From_Saved_Array() {
+    int16_t Ship_Stack_From_Saved_Array(const game::s_game_state& world) {
         int16_t best_owner_match_idx = -1;
         int16_t stack_index = -1;
         bool found = false;
@@ -70,12 +70,12 @@ namespace HACCESS {
             return -1;
         }
 
-        for (int16_t i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
-            if (game::current_state.ship_slots[i] == ::game::NO_SHIP) continue;
+        for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
+            if (world.ship_slots[i] == ::game::NO_SHIP) continue;
             // Status >= 3 typically indicates the ship is inactive/destroyed
-            const auto key = game::Ship_Key_At_Slot(game::current_state, i);
-            if (ship_slots::At(game::current_state, i).status < 3 && MOX::fleet_box_ship_ids.contains(key)) {
-                const auto target_owner = Ship_Owner(i);
+            const auto key = game::Ship_Key_At_Slot(world, i);
+            if (ship_slots::At(world, i).status < 3 && MOX::fleet_box_ship_ids.contains(key)) {
+                const auto target_owner = Ship_Owner(world, i);
 
                 for (int16_t j = 0; j < (int16_t)MOX::ship_stack_count; ++j) {
                     if (found) break;
@@ -84,7 +84,7 @@ namespace HACCESS {
                     int16_t stack_ship_idx = MOX::ship_node[node_idx].ship_idx;
 
                     if (best_owner_match_idx == -1) {
-                        if (Ship_Owner(stack_ship_idx) == target_owner) {
+                        if (Ship_Owner(world, stack_ship_idx) == target_owner) {
                             best_owner_match_idx = j;
                         }
                     }
@@ -105,7 +105,7 @@ namespace HACCESS {
         return stack_index;
     }
 
-    int16_t __cdecl Node_Ptr_From_Ship_Stack(int16_t index) {
+    int16_t Node_Ptr_From_Ship_Stack(const game::s_game_state& world, int16_t index) {
         if (MOX::ship_stack_count == 0) {
             return 0;
         }
@@ -116,7 +116,7 @@ namespace HACCESS {
         }
 
         if (MOX::ship_stack_count == index) {
-            return Ship_Stack_From_Saved_Array();
+            return Ship_Stack_From_Saved_Array(world);
         }
 
         return MOX::ship_stack_start[index];
@@ -205,10 +205,6 @@ namespace HACCESS {
         }
 
         return found_icon_idx;
-    }
-
-    game::owner_slot __cdecl Ship_Icon_Owner(int16_t icon_idx) {
-        return Ship_Icon_Owner(game::current_state, icon_idx);
     }
 
     game::owner_slot Ship_Icon_Owner(const game::s_game_state& world, int16_t icon_idx) {
@@ -353,15 +349,19 @@ namespace HACCESS {
         return game::current_state.players.at(player.id).ship_designs[design_idx].picture_num;
     }
 
-    game::id_ship Fleet_Movement_Ship_Key(int16_t icon_idx) {
+    game::id_ship Fleet_Movement_Ship_Key(const game::s_game_state& world, int16_t icon_idx) {
         if (icon_idx < 0 || icon_idx >= MOX::fleet_box.count || icon_idx >= std::ssize(MOX::fleet_movement_icon)) return game::NO_SHIP;
         const auto node = MOX::fleet_movement_icon[icon_idx].ship_node_idx;
         if (node < 0 || node >= std::ssize(MOX::ship_node)) return game::NO_SHIP;
-        return game::Ship_Key_At_Slot(game::current_state, MOX::ship_node[node].ship_idx);
+        return game::Ship_Key_At_Slot(world, MOX::ship_node[node].ship_idx);
     }
 
     game::owner_slot __cdecl Ship_Stack_Owner(int16_t stack_idx) {
         return HACCESS::Ship_Owner(MOX::ship_node[stack_idx].ship_idx);
+    }
+
+    game::owner_slot Ship_Stack_Owner(const game::s_game_state& world, int16_t stack_idx) {
+        return HACCESS::Ship_Owner(world, MOX::ship_node[stack_idx].ship_idx);
     }
 
     /**
@@ -425,8 +425,8 @@ namespace HACCESS {
         return result_index;
     }
 
-    int16_t Ship_Stack_From_Ship_Key(game::id_ship ship) {
-        const auto row = game::Ship_Slot(game::current_state, ship);
+    int16_t Ship_Stack_From_Ship_Key(const game::s_game_state& world, game::id_ship ship) {
+        const auto row = game::Ship_Slot(world, ship);
         if (row < 0) return -1;
         for (int16_t stack = 0; stack < MOX::ship_stack_count && stack < std::ssize(MOX::ship_stack_start); ++stack) {
             int16_t node = MOX::ship_stack_start[stack];
@@ -469,7 +469,7 @@ namespace HACCESS {
         return n_colonies;
     }
 
-    int8_t __cdecl Get_Stack_Start_From_Saved_Ship_Array() {
+    int8_t Get_Stack_Start_From_Saved_Ship_Array(const game::s_game_state& world) {
         MOX::fleet_box_ship_stack = -1;
         int16_t stack_idx = 0;
         bool found = false;
@@ -480,7 +480,7 @@ namespace HACCESS {
 
             do {
                 // Check if ship from this stack is in the saved ship collection
-                const auto key = game::Ship_Key_At_Slot(game::current_state, MOX::ship_node[node_idx].ship_idx);
+                const auto key = game::Ship_Key_At_Slot(world, MOX::ship_node[node_idx].ship_idx);
                 if (MOX::fleet_box_ship_ids.contains(key)) {
                     MOX::fleet_box_ship_stack = stack_idx;
                     found = true;
@@ -505,31 +505,35 @@ namespace HACCESS {
         return 0;
     }
 
-    int16_t __cdecl Ship_Stack_X(int16_t stack_idx) {
+    int16_t Ship_Stack_X(const game::s_game_state& world, int16_t stack_idx) {
         int16_t ship_idx = MOX::ship_node[stack_idx].ship_idx;
-        return ship_slots::At(game::current_state, ship_idx).x;
+        return ship_slots::At(world, ship_idx).x;
     }
 
-    int16_t __cdecl Ship_Stack_Y(int16_t node_idx) {
+    int16_t Ship_Stack_Y(const game::s_game_state& world, int16_t node_idx) {
         int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
-        return ship_slots::At(game::current_state, ship_idx).y;
+        return ship_slots::At(world, ship_idx).y;
     }
 
     bool Player_Can_Order_Ship(game::id_player player, const s_ship_data* ship) {
-        return ship && player.id < MAX_PLAYERS && factions::Player(ship->owner) == player &&
-            SHIPMOVE::Can_Order_Ship(game::current_state, *ship);
+        return Player_Can_Order_Ship(game::current_state, player, ship);
     }
 
-    game::id_star Nearest_Friendly_Star(game::id_ship ship, game::id_player player) {
+    bool Player_Can_Order_Ship(const game::s_game_state& world, game::id_player player, const s_ship_data* ship) {
+        return ship && player.id < MAX_PLAYERS && factions::Player(ship->owner) == player &&
+            SHIPMOVE::Can_Order_Ship(world, *ship);
+    }
+
+    game::id_star Nearest_Friendly_Star(game::s_game_state& world, game::id_ship ship, game::id_player player) {
         auto best_star = game::NO_STAR;
         uint8_t min_turns = 0xff;
         if (player.id >= MAX_PLAYERS) return best_star;
         const game::id_ship keys[] = {ship};
-        for (const auto star_id : game::current_state.star_order) {
-            const auto& star = game::current_state.stars.at(star_id);
+        for (const auto star_id : world.star_order) {
+            const auto& star = world.stars.at(star_id);
             if (!game::Has_Player_Colony(star, player.id) || (star.blockaded.test(player))) continue;
             s_ship_move_info move_info{};
-            SHIPMOVE::Evaluate_Fleet_Move(game::current_state, keys, {game::e_star_destination::star, star_id}, &move_info);
+            SHIPMOVE::Evaluate_Fleet_Move(world, keys, {game::e_star_destination::star, star_id}, &move_info);
             if (move_info.moving && move_info.turns_left < min_turns) {
                 min_turns = move_info.turns_left;
                 best_star = star_id;
@@ -539,31 +543,31 @@ namespace HACCESS {
         return best_star;
     }
 
-    static const s_ship_data* Find_Selected_Owned_Ship(const s_ship_node& node, int16_t ship_type_filter) {
+    static const s_ship_data* Find_Selected_Owned_Ship(const game::s_game_state& world, const s_ship_node& node, int16_t ship_type_filter) {
         if (!node.selected) return nullptr;
-        const auto* ship = game::Find_Legacy_Ship_At_Row(game::current_state, node.ship_idx);
+        const auto* ship = game::Find_Legacy_Ship_At_Row(world, node.ship_idx);
         return ship && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot() &&
             (ship_type_filter == 0xFF || ship->d.ship_type == ship_type_filter) ? ship : nullptr;
     }
 
-    std::vector<game::id_ship> Selected_Fleet_Ship_Keys(int16_t ship_type_filter) {
+    std::vector<game::id_ship> Selected_Fleet_Ship_Keys(const game::s_game_state& world, int16_t ship_type_filter) {
         std::vector<game::id_ship> keys;
         for (const auto& node : MOX::ship_node) {
-            if (const auto* ship = Find_Selected_Owned_Ship(node, ship_type_filter); ship && ship->id != game::NO_SHIP) {
+            if (const auto* ship = Find_Selected_Owned_Ship(world, node, ship_type_filter); ship && ship->id != game::NO_SHIP) {
                 keys.push_back(ship->id);
             }
         }
         return keys;
     }
 
-    std::vector<game::id_ship> Selected_Stack_Ship_Keys(int16_t stack) {
+    std::vector<game::id_ship> Selected_Stack_Ship_Keys(const game::s_game_state& world, int16_t stack) {
         if (stack < 0 || stack >= MOX::ship_stack_count || stack >= std::ssize(MOX::ship_stack_start)) return {};
         std::vector<game::id_ship> keys;
         auto node_idx = MOX::ship_stack_start[stack];
         for (int visited = 0; node_idx != -1; ++visited) {
             if (node_idx < 0 || node_idx >= std::ssize(MOX::ship_node) || visited >= std::ssize(MOX::ship_node)) return {};
             const auto& node = MOX::ship_node[node_idx];
-            if (const auto* ship = Find_Selected_Owned_Ship(node, 0xFF); ship && ship->id != game::NO_SHIP) keys.push_back(ship->id);
+            if (const auto* ship = Find_Selected_Owned_Ship(world, node, 0xFF); ship && ship->id != game::NO_SHIP) keys.push_back(ship->id);
             node_idx = node.next_node;
         }
         return keys;
@@ -628,14 +632,14 @@ namespace HACCESS {
         return 0;
     }
 
-    bool __cdecl Enemy_Ship_Going_To_My_Colony() {
-        const auto& stars = game::current_state.stars;
+    bool Enemy_Ship_Going_To_My_Colony(const game::s_game_state& world) {
+        const auto& stars = world.stars;
         for (int16_t i = 0; i < MOX::ship_stack_count; ++i) {
             const auto node_idx = MOX::ship_stack_start[i];
             const auto ship_idx = MOX::ship_node[node_idx].ship_idx;
-            if (HACCESS::Ship_Owner(ship_idx) == factions::From_Player(MOX::local_player)) continue;
+            if (HACCESS::Ship_Owner(world, ship_idx) == factions::From_Player(MOX::local_player)) continue;
 
-            const auto& position = ship_slots::At(game::current_state, ship_idx).position;
+            const auto& position = ship_slots::At(world, ship_idx).position;
             if (position.target != game::e_ship_target::star) continue;
             const auto star = stars.find(position.star_id);
             if (star != stars.end() && star->second.has_colony.test(MOX::local_player)) return true;
@@ -644,6 +648,10 @@ namespace HACCESS {
     }
 
     void __cdecl Race_Name(game::owner_slot owner, char* race_name_out, uint32_t race_name_out_size) {
+        Race_Name(game::current_state, owner, race_name_out, race_name_out_size);
+    }
+
+    void Race_Name(const game::s_game_state& world, game::owner_slot owner, char* race_name_out, uint32_t race_name_out_size) {
         if (race_name_out == nullptr || race_name_out_size == 0) {
             return;
         }
@@ -651,7 +659,7 @@ namespace HACCESS {
         strlcpy(race_name_out, "Human", race_name_out_size);
 
         if (const auto player = factions::Player(owner); player != game::NO_PLAYER) {
-            strlcpy(race_name_out, game::current_state.players[player.id].race_name, race_name_out_size);
+            strlcpy(race_name_out, world.players[player.id].race_name, race_name_out_size);
         } else if (owner.code >= MAX_PLAYERS && owner.code < 15) {
             strlcpy(race_name_out, MOX::race_names[owner.code + 5], race_name_out_size);
         }
@@ -701,15 +709,15 @@ namespace HACCESS {
         MOX::fleet_selected_ships.clear();
     }
 
-    void __cdecl Set_Hotseat_Fleet_Box_To_Last_Stack(game::id_player player) {
+    void Set_Hotseat_Fleet_Box_To_Last_Stack(game::s_game_state& world, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
         const auto key = MAINSCR::hotseat_fleet_box[player.id].stack_ship_id.get();
 
-        MAINSCR::Update_Ship_Icons_In_Between_Turns(game::current_state);
+        MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
 
-        if (const auto* ship = [&] { const auto entry = game::current_state.ships.find(key); return entry == game::current_state.ships.end() ? nullptr : &entry->second; }();
+        if (const auto* ship = [&] { const auto entry = world.ships.find(key); return entry == world.ships.end() ? nullptr : &entry->second; }();
             ship && ship->owner == factions::From_Player(player) && ship->status < 3) {
-            MOX::fleet_box_ship_stack = HACCESS::Ship_Stack_From_Ship_Key(key);
+            MOX::fleet_box_ship_stack = HACCESS::Ship_Stack_From_Ship_Key(world, key);
         } else {
             MOX::fleet_box_ship_stack = -1;
         }
@@ -733,12 +741,12 @@ namespace HACCESS {
         }
     }
 
-    void __cdecl Save_Hotseat_Fleet_Box_Ship(game::id_player player) {
+    void Save_Hotseat_Fleet_Box_Ship(const game::s_game_state& world, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
         if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
             const int32_t ship_node_idx = MOX::fleet_movement_icon[0].ship_node_idx;
             MAINSCR::hotseat_fleet_box[player.id].stack_ship_id =
-                game::Ship_Key_At_Slot(game::current_state, MOX::ship_node[ship_node_idx].ship_idx);
+                game::Ship_Key_At_Slot(world, MOX::ship_node[ship_node_idx].ship_idx);
             return;
         }
 

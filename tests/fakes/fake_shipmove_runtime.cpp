@@ -4,7 +4,7 @@
 #include <memory>
 #include "game/legacy_ship_location_codec.h"
 namespace COMBFIND {
-    void Process_Retreating_Ships(game::s_game_state&) {}
+    void Process_Retreating_Ships(game::s_game&) {}
 }
 #include "../fixtures/star_roster.h"
 #include "../fixtures/colony_roster.h"
@@ -234,7 +234,7 @@ namespace OFFICER {
 } // namespace OFFICER
 
 namespace GENDRAW {
-    int16_t __cdecl Confirmation_Box(const char* message) {
+    int16_t Do_Confirmation_Box(game::s_game&, const char* message) {
         TEST_SHIPMOVE::confirmation_messages.emplace_back(message);
         if (TEST_SHIPMOVE::on_confirmation) TEST_SHIPMOVE::on_confirmation();
         return TEST_SHIPMOVE::confirmation_messages.size() != TEST_SHIPMOVE::decline_confirmation;

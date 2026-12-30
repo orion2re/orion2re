@@ -65,7 +65,7 @@ namespace NETSTART {
         fields::Deactivate_Auto_Function();
         MAPGEN::Init_Main_Screen(world, world.rules.galaxy_size);
         HAROLD::Harold_Init();
-        MOX2::Init_Map_Defaults();
+        MOX2::Init_Map_Defaults(world);
         MAINSCR2::main_screen_fade_in_flag = 1;
         MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
 

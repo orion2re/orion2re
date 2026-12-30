@@ -103,7 +103,7 @@ namespace COLDRAW {
         video::Clip_Off();
     }
 
-    static int16_t Draw_Colony_Pop_Fields(
+    static int16_t Draw_Colony_Pop_Fields(const game::s_game_state& world,
         const s_colony& colony, bool highlight, int16_t job_filter, int16_t mode, int16_t left_x, int16_t top_y, int16_t right_x, uint8_t show_farm_shadows, int16_t* pop_index_by_slot, int16_t* last_slot_idx_ptr, int16_t* scroll_value_ptr, int16_t* scroll_field_id_ptr) {
         const uint8_t colony_n_pops = colony.n_pops;
         const uint8_t max_farms = colony.max_farms;
@@ -122,7 +122,7 @@ namespace COLDRAW {
         int16_t pop_draw_index = 0;
 
         if (mode != 2) {
-            Draw_Colony_Pop_Fields(colony, highlight, job_filter, 2, left_x, top_y, right_x, show_farm_shadows, pop_index_by_slot, last_slot_idx_ptr, scroll_value_ptr, scroll_field_id_ptr);
+            Draw_Colony_Pop_Fields(world, colony, highlight, job_filter, 2, left_x, top_y, right_x, show_farm_shadows, pop_index_by_slot, last_slot_idx_ptr, scroll_value_ptr, scroll_field_id_ptr);
         }
 
         int16_t start_idx;
@@ -163,12 +163,12 @@ namespace COLDRAW {
                                                         COLONY::Set_Colony_Font_To(2);
                                                         if (pop_idx == COLONY::scanned_pop && highlight) {
                                                             if (ERIC::Global_Cycler(30, 2) != 0) {
-                                                                COLONY::Draw_Pop_Dark((30 - COLONY::step_squish) * pop_draw_index + left_x, top_y, colony, pop_idx);
+                                                                COLONY::Draw_Pop_Dark(world, (30 - COLONY::step_squish) * pop_draw_index + left_x, top_y, colony, pop_idx);
                                                                 break;
                                                             }
                                                         }
                                                         {
-                                                            s_animation_header* anim = COLONY::Colony_Pop_Anim(game::current_state, colony, pop_idx);
+                                                            s_animation_header* anim = COLONY::Colony_Pop_Anim(world, colony, pop_idx);
                                                             animate::Draw((30 - COLONY::step_squish) * pop_draw_index + left_x, top_y, anim);
                                                         }
                                                         break;
@@ -262,10 +262,10 @@ namespace COLDRAW {
         return -1;
     }
 
-    int16_t __cdecl Do_Colony_Info_Pop_Stuff_For_Pop(
+    int16_t Do_Colony_Info_Pop_Stuff_For_Pop(const game::s_game_state& world,
         game::id_colony colony_idx, int16_t job_filter, int16_t mode, int16_t left_x, int16_t top_y, int16_t right_x, uint8_t show_farm_shadows, int16_t* pop_index_by_slot, int16_t* last_slot_idx_ptr, int16_t* scroll_value_ptr, int16_t* scroll_field_id_ptr) {
-        const auto& colony = game::current_state.colonies.at(colony_idx);
-        return Draw_Colony_Pop_Fields(colony, COLONY::g_colony_n == colony_idx, job_filter, mode, left_x, top_y, right_x,
+        const auto& colony = world.colonies.at(colony_idx);
+        return Draw_Colony_Pop_Fields(world, colony, COLONY::g_colony_n == colony_idx, job_filter, mode, left_x, top_y, right_x,
             show_farm_shadows, pop_index_by_slot, last_slot_idx_ptr, scroll_value_ptr, scroll_field_id_ptr);
     }
 

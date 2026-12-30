@@ -1,6 +1,5 @@
 #include "pch.h"
 
-using game::current_state;
 
 namespace FLT1 {
 
@@ -45,7 +44,7 @@ namespace FLT1 {
         scroll_bar->thumb_center_y = scroll_bar->track_len_px - (scroll_height / 2);
     }
 
-    void __cdecl Draw_Fltscrn_Big_Ship_Icons(int16_t screen_id) {
+    void Draw_Fltscrn_Big_Ship_Icons(const game::s_game_state& world, int16_t screen_id) {
         int16_t damage_width;
         int16_t damage_y_off;
         int16_t damage_x_off;
@@ -71,14 +70,14 @@ namespace FLT1 {
             }
 
             const auto ship_id = MOX::fltscrn_big_icon[index_global].ship_key.get();
-            const auto ship = current_state.ships.find(ship_id);
-            if (ship == current_state.ships.end()) {
+            const auto ship = world.ships.find(ship_id);
+            if (ship == world.ships.end()) {
                 ++index_global;
                 if (++index >= MOX::big_icon_display_rows * MOX::big_icon_display_columns) break;
                 continue;
             }
 
-            s_animation_header* pic_seg = KEN::Get_Ship_Picture_Seg(ship->second);
+            s_animation_header* pic_seg = KEN::Get_Ship_Picture_Seg(world, ship->second);
             int16_t width = animate::Get_Width(pic_seg);
             int16_t height = animate::Get_Height(pic_seg);
 
@@ -108,11 +107,11 @@ namespace FLT1 {
                 animate::Draw(draw_x, draw_y, MOX::selected_box_seg);
             }
 
-            pic_seg = KEN::Get_Ship_Picture_Seg(ship->second);
+            pic_seg = KEN::Get_Ship_Picture_Seg(world, ship->second);
             animate::Draw(x + half_w_diff + 1, y + half_h_diff + 2, pic_seg);
 
             if (ship->second.d.ship_type == SHIP_TYPE_COMBAT) {
-                FLEETPOP::Draw_Damage_Bars(x, y, damage_width, damage_y_off, damage_x_off, ship_id);
+                FLEETPOP::Draw_Damage_Bars(world, x, y, damage_width, damage_y_off, damage_x_off, ship_id);
             }
 
             index++;
@@ -124,7 +123,7 @@ namespace FLT1 {
         }
     }
 
-    void __cdecl Draw_Fltscrn_Ship_Destination_Lines(int16_t screen_id) {
+    void Draw_Fltscrn_Ship_Destination_Lines(const game::s_game_state& world, int16_t screen_id) {
         bool draw_dest = false;
         int16_t icon_idx = -1;
         int16_t view_x1, view_y1, view_x2, view_y2;
@@ -136,8 +135,8 @@ namespace FLT1 {
 
         if (screen_id == SCREEN_FLEET) {
             if (relocate_button_mode != 1 && MOX::small_ship_stack_ptr > -1) {
-                if (First_Selected_Ship() != game::NO_SHIP) {
-                    if (game::current_state.stars.contains(MOX::galaxy_map_scanned_star)) {
+                if (First_Selected_Ship(world) != game::NO_SHIP) {
+                    if (world.stars.contains(MOX::galaxy_map_scanned_star)) {
                         icon_idx = F_Ship_Icon_From_Node_Ptr(MOX::ship_stack_start[MOX::small_ship_stack_ptr]);
                         if (icon_idx > -1) {
                             draw_dest = true;
@@ -157,14 +156,14 @@ namespace FLT1 {
         }
 
         if (draw_dest) {
-            if (MOX::g_ship_move_info.moving == 0 || game::current_state.stars.at(MOX::galaxy_map_scanned_star).spectral_class == STAR_CLASS_BLACK_HOLE) {
+            if (MOX::g_ship_move_info.moving == 0 || world.stars.at(MOX::galaxy_map_scanned_star).spectral_class == STAR_CLASS_BLACK_HOLE) {
                 temp_color = local_red;
             } else {
                 temp_color = local_green;
             }
 
-            MOVEBOX::Get_Galaxy_Map_Star_XY(
-                game::Star_Row(current_state, MOX::galaxy_map_scanned_star),
+            MOVEBOX::Get_Galaxy_Map_Star_XY(world,
+                game::Star_Row(world, MOX::galaxy_map_scanned_star),
                 view_x1,
                 view_y1,
                 view_x2,
@@ -183,17 +182,17 @@ namespace FLT1 {
             for (int16_t i = 0; i < MOX::ship_icon_count; ++i) {
                 draw_dest = false;
                 int16_t ship_id = HACCESS::Ship_Icon_Ship_Id(i);
-                const auto owner = HACCESS::Ship_Owner(ship_id);
+                const auto owner = HACCESS::Ship_Owner(world, ship_id);
 
                 if (owner == factions::From_Player(MOX::local_player)) {
-                    const auto& position = ship_slots::At(game::current_state, ship_id).position;
-                    int16_t abs_loc = game::Ship_Target_Row(current_state, position);
+                    const auto& position = ship_slots::At(world, ship_id).position;
+                    int16_t abs_loc = game::Ship_Target_Row(world, position);
                     if (abs_loc != game::ANTARES_POSITION && abs_loc >= 0 && position.kind != game::e_ship_location::at_star) {
                         draw_dest = true;
                         temp_color = local_green;
                     }
                 } else {
-                    if (SHIPS::Enemy_Ship_Heading_Toward_Our_Colony(MOX::ship_icon[i].node_idx)) {
+                    if (SHIPS::Enemy_Ship_Heading_Toward_Our_Colony(world, MOX::ship_icon[i].node_idx)) {
                         draw_dest = true;
                         temp_color = local_red;
                     }
@@ -201,9 +200,9 @@ namespace FLT1 {
 
                 if (draw_dest) {
                     int16_t actual_star_id;
-                    actual_star_id = game::Ship_Target_Row(current_state, ship_slots::At(game::current_state, ship_id).position);
+                    actual_star_id = game::Ship_Target_Row(world, ship_slots::At(world, ship_id).position);
 
-                    MOVEBOX::Get_Galaxy_Map_Star_XY(
+                    MOVEBOX::Get_Galaxy_Map_Star_XY(world,
                         actual_star_id,
                         view_x1,
                         view_y1,
@@ -222,19 +221,19 @@ namespace FLT1 {
         }
     }
 
-    void __cdecl Draw_Fltscrn_Small_Ship_Icons() {
+    void Draw_Fltscrn_Small_Ship_Icons(const game::s_game_state& world) {
         for (int16_t i = MOX::ship_icon_count - 1; i >= 0; --i) {
             s_animation_header* anim;
             int16_t node_idx = MOX::ship_icon[i].node_idx;
-            const auto owner = HACCESS::Ship_Stack_Owner(node_idx).code;
+            const auto owner = HACCESS::Ship_Stack_Owner(world, node_idx).code;
 
             if (owner < MAX_PLAYERS) {
-                uint8_t color = game::current_state.players[owner].color;
+                uint8_t color = world.players[owner].color;
                 animate::Reset_Animation_Frame(MOX::fltscrn_small_ship_icon_seg[color]);
                 anim = MOX::fltscrn_small_ship_icon_seg[color];
             } else {
                 int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
-                int8_t ship_owner = factions::Legacy_Code(ship_slots::At(game::current_state, ship_idx).owner);
+                int8_t ship_owner = factions::Legacy_Code(ship_slots::At(world, ship_idx).owner);
                 animate::Reset_Animation_Frame(MOX::fltscrn_monster_ship_icon[ship_owner - MAX_PLAYERS]);
                 anim = MOX::fltscrn_monster_ship_icon[ship_owner - MAX_PLAYERS];
             }
@@ -243,17 +242,17 @@ namespace FLT1 {
         }
     }
 
-    void __cdecl Draw_Flashing_Small_Ship_Icon(void) {
+    void Draw_Flashing_Small_Ship_Icon(const game::s_game_state& world) {
         int16_t node_idx;
         int16_t owner_idx;
         int16_t icon_idx;
         s_animation_header* flashing_anim;
 
         node_idx = MOX::ship_stack_start[MOX::small_ship_stack_ptr];
-        owner_idx = HACCESS::Ship_Owner(MOX::ship_node[node_idx].ship_idx).code;
+        owner_idx = HACCESS::Ship_Owner(world, MOX::ship_node[node_idx].ship_idx).code;
 
         if (owner_idx < MAX_PLAYERS) {
-            uint8_t color_idx = (uint8_t)game::current_state.players[owner_idx].color;
+            uint8_t color_idx = (uint8_t)world.players[owner_idx].color;
             flashing_anim = MOX::fltscrn_flashing_ship_pict_seg[color_idx];
         } else {
             flashing_anim = MOX::fltscrn_flashing_monster_ship_icon[owner_idx - MAX_PLAYERS];
@@ -266,18 +265,18 @@ namespace FLT1 {
         }
     }
 
-    game::id_ship First_Selected_Ship() {
+    game::id_ship First_Selected_Ship(const game::s_game_state& world) {
         for (int i = 0; i < MOX::n_fltscrn_big_icons; ++i) {
             const auto& icon = MOX::fltscrn_big_icon[i];
             if (!icon.selected) continue;
-            const auto ship_entry = current_state.ships.find(icon.ship_key.get());
-            const auto* ship = ship_entry == current_state.ships.end() ? nullptr : &ship_entry->second;
+            const auto ship_entry = world.ships.find(icon.ship_key.get());
+            const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (ship) return icon.ship_key.get();
         }
         return game::NO_SHIP;
     }
 
-    void __cdecl Set_Small_Ship_Stack_Pointer(bool check_box) {
+    void Set_Small_Ship_Stack_Pointer(const game::s_game_state& world, bool check_box) {
         MOX::small_ship_stack_ptr = -1;
         MOX::fltscrn_stack_owner = game::NO_OWNER;
 
@@ -285,7 +284,7 @@ namespace FLT1 {
             MOX::small_ship_stack_ptr = MOX::fleet_box_ship_stack;
         } else {
             for (int16_t i = 0; i < MOX::ship_icon_count; ++i) {
-                const auto owner_player = HACCESS::Ship_Stack_Owner(MOX::ship_icon[i].node_idx);
+                const auto owner_player = HACCESS::Ship_Stack_Owner(world, MOX::ship_icon[i].node_idx);
                 if (owner_player == factions::From_Player(MOX::local_player)) {
                     int16_t stack_idx = HACCESS::Ship_Stack_From_Ship_Icon(i);
                     if (stack_idx > -1) {
@@ -297,7 +296,7 @@ namespace FLT1 {
         }
 
         if (MOX::small_ship_stack_ptr > -1) {
-            FLT2::Set_Fleet_Screen_Stack_Owner();
+            FLT2::Set_Fleet_Screen_Stack_Owner(world);
             MOX::old_fltscrn_stack_owner = MOX::fltscrn_stack_owner;
         }
 
@@ -319,12 +318,12 @@ namespace FLT1 {
         allocate::Get_Remaining_Block_Space((void*)(uintptr_t)MOX::screen_seg);
     }
 
-    void __cdecl Draw_Fleet_Screen() {
+    void __cdecl Draw_Fleet_Screen(game::s_game& owner) {
         if (MOX::draw_fleet_screen_to_back != 0 || MOX::FULL_DRAW_SCREEN_FLAG != 0) {
             graphics::Reset_Window();
             graphics::Fill(0, 0, 639, 479, 0);
             animate::Draw(0, 0, MOX::fleet_background_seg);
-            FLT1::Draw_Fltscrn_Small_Ship_Icons();
+            FLT1::Draw_Fltscrn_Small_Ship_Icons(owner.world);
             video::Copy_Off_To_Back();
 
             if (MOX::draw_fleet_screen_to_back != 0) {
@@ -335,20 +334,20 @@ namespace FLT1 {
             }
         }
 
-        if (game::Star_Row(current_state, MOX::galaxy_map_scanned_star) >= 0) {
-            FLT2::Print_Fltscrn_Scanned_Star_Name();
+        if (game::Star_Row(owner.world, MOX::galaxy_map_scanned_star) >= 0) {
+            FLT2::Print_Fltscrn_Scanned_Star_Name(owner);
         }
 
         if (MOX::scanned_big_ship > -1 && MOX::scanned_big_ship < MOX::n_fltscrn_big_icons && MOX::current_screen == SCREEN_FLEET) {
             graphics::Set_Window(15, 282, 320, 465);
             video::Clip_On();
-            FLT2::Print_Scanned_Ship_Data(MOX::fltscrn_big_icon[MOX::scanned_big_ship].ship_key.get());
+            FLT2::Print_Scanned_Ship_Data(owner.world, MOX::fltscrn_big_icon[MOX::scanned_big_ship].ship_key.get());
             video::Clip_Off();
             graphics::Reset_Window();
         }
 
-        FLT1::Draw_Fltscrn_Relocation_Lines(SCREEN_FLEET);
-        FLT1::Draw_Fltscrn_Ship_Destination_Lines(SCREEN_FLEET);
+        FLT1::Draw_Fltscrn_Relocation_Lines(owner.world, SCREEN_FLEET);
+        FLT1::Draw_Fltscrn_Ship_Destination_Lines(owner.world, SCREEN_FLEET);
         MOVEBOX::Draw_Galaxy_Map_Box(nullptr, nullptr, 15, 52, 305, 182, 0, 0, 0, 0, 1, -1);
 
         if (FLT1::relocate_button_mode != 1) {
@@ -382,7 +381,7 @@ namespace FLT1 {
         }
 
         if (MOX::small_ship_stack_ptr > -1) {
-            FLT1::Draw_Flashing_Small_Ship_Icon();
+            FLT1::Draw_Flashing_Small_Ship_Icon(owner.world);
         }
 
         if (MOX::n_fltscrn_big_icons > 0) {
@@ -392,7 +391,7 @@ namespace FLT1 {
         }
 
         if (MOX::fltscrn_stack_owner != game::NO_OWNER && MOX::skip_draw_ships == 0 && MOX::small_ship_stack_ptr > -1) {
-            FLT1::Draw_Fltscrn_Big_Ship_Icons(SCREEN_FLEET);
+            FLT1::Draw_Fltscrn_Big_Ship_Icons(owner.world, SCREEN_FLEET);
         } else {
             MOX::skip_draw_ships = 0;
         }
@@ -453,8 +452,8 @@ namespace FLT1 {
         MOX::big_icon_x_offset = 0x15B;
         MOX::big_icon_y_offset = 0x35;
 
-        Reload_Fleet_Screen();
-        fields::Assign_Auto_Function((void (*)())Draw_Fleet_Screen, 1);
+        Reload_Fleet_Screen(world);
+        fields::Assign_Auto_Function(Draw_Fleet_Screen, 1);
         MOX::icon_overlay_x = -1;
         MOX::icon_overlay_y = -1;
         MOX::drawing_officer_popup = 0;
@@ -467,8 +466,8 @@ namespace FLT1 {
         MOX::scanned_small_ship = -1;
         MOX::scanned_big_ship = -1;
 
-        FLT::Set_Fltscrn_Small_Ship_Icon_XYs(15, 52, 305, 182);
-        FLT2::Set_Initial_Stack_Pointer();
+        FLT::Set_Fltscrn_Small_Ship_Icon_XYs(owner.world, 15, 52, 305, 182);
+        FLT2::Set_Initial_Stack_Pointer(world);
 
         MOX::old_small_ship_stack_ptr = -1;
         MOX::global_var = 0;
@@ -480,7 +479,7 @@ namespace FLT1 {
         int16_t btn_relocate, btn_scrap, btn_close, btn_scroll_up, btn_scroll_down;
         int16_t btn_next_ship, btn_prev_ship, btn_add_officers, btn_all_ships, btn_scroll_field;
 
-        Add_Fleet_Screen_Fields(&btn_relocate, &btn_scrap, &btn_close, &btn_scroll_up, &btn_scroll_down, &btn_next_ship, &btn_prev_ship, &btn_add_officers, &btn_all_ships, &btn_scroll_field);
+        Add_Fleet_Screen_Fields(world, &btn_relocate, &btn_scrap, &btn_close, &btn_scroll_up, &btn_scroll_down, &btn_next_ship, &btn_prev_ship, &btn_add_officers, &btn_all_ships, &btn_scroll_field);
 
         Initialize_Scroll_Bar(MOX::scroll_bar);
         EVANHELP::Set_Fleet_Screen_Help_List(MOX::n_fltscrn_big_icons_added);
@@ -496,11 +495,11 @@ namespace FLT1 {
 
         if (MOX::n_fltscrn_big_icons > 0) {
             const auto ship = world.ships.find(MOX::fltscrn_big_icon[0].ship_key.get());
-            if (ship != world.ships.end()) KEN::Load_Player_Ship_Palette(ship->second.owner);
+            if (ship != world.ships.end()) KEN::Load_Player_Ship_Palette(world, ship->second.owner);
         }
         palstore::Darken_Palette(100);
         video::Set_Page_Off();
-        Draw_Fleet_Screen();
+        Draw_Fleet_Screen(owner);
 
         animate::Set_Animation_Frame((s_animation_header*)multi_button_support_seg, 1);
         animate::Draw(0x1A9, 0x1B3, (s_animation_header*)multi_button_support_seg);
@@ -529,7 +528,7 @@ namespace FLT1 {
                 HACCESS::Clear_All_Star_Relocations(MOX::local_player);
                 char msg_buf_76[200];
                 strlcpy(msg_buf_76, HAROLD::H_Message(0x76), sizeof(msg_buf_76));
-                HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, msg_buf_76, 0);
+                HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, msg_buf_76, 0);
             } else if (input == (int16_t)0xFC13) {
                 if (merging_relocations == 0) {
                     relocate_button_mode = 2;
@@ -558,29 +557,29 @@ namespace FLT1 {
                 }
             }
 
-            int16_t ret_map = MAINSCR::Scan_Galaxy_Map_Fields(scan_val.full, input, &scanned_star_id, &clicked_star_id);
+            int16_t ret_map = MAINSCR::Scan_Galaxy_Map_Fields(world, scan_val.full, input, &scanned_star_id, &clicked_star_id);
             if (scanned_star_id >= 0) {
                 MOX::galaxy_map_scanned_star = game::Star_Key_At_Row(world, scanned_star_id);
                 MOX::scanned_small_ship = -1;
             }
 
             if (ret_map == 1 && relocate_button_mode == 1) {
-                Cancel_Star_Relocation(game::Star_Key_At_Slot(world, clicked_star_id));
+                Cancel_Star_Relocation(owner, game::Star_Key_At_Slot(world, clicked_star_id));
             } else if (ret_map == 0) {
                 if (merging_relocations == 0) {
                     if (relocate_button_mode == 1) {
-                        Star_Relocation(relocation_source, clicked_star_id);
+                        Star_Relocation(owner, relocation_source, clicked_star_id);
                     } else if (world.stars.at(game::Star_Key_At_Row(world, clicked_star_id)).spectral_class == STAR_CLASS_BLACK_HOLE) {
                         char msg_buf_78[80];
                         strlcpy(msg_buf_78, HAROLD::H_Message(0x78), sizeof(msg_buf_78));
-                        HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, msg_buf_78, 3);
+                        HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, msg_buf_78, 3);
                     } else {
-                        if (const auto first_ship_entry = world.ships.find(First_Selected_Ship()); first_ship_entry != world.ships.end()) {
+                        if (const auto first_ship_entry = world.ships.find(First_Selected_Ship(world)); first_ship_entry != world.ships.end()) {
                             auto* first_ship = &first_ship_entry->second;
                             if (HACCESS::Player_Can_Order_Ship(MOX::local_player, first_ship)) {
-                                FLT2::Fltscrn_Move_Ships(world, clicked_star_id);
+                                FLT2::Fltscrn_Move_Ships(owner, clicked_star_id);
                             } else {
-                                Cant_Order_Ship_Message(first_ship);
+                                Cant_Order_Ship_Message(owner, first_ship);
                             }
                         }
                     }
@@ -589,7 +588,7 @@ namespace FLT1 {
                     mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
                     relocate_button_mode = 0;
                     HACCESS::Set_All_Star_Relocations(world, game::Star_Key_At_Slot(world, clicked_star_id), MOX::local_player);
-                    MAINSCR::Show_Relocation_Confirmation(clicked_star_id, HESTR_077_ALL_SHIPS_WILL_BE_RELO, &MOX::draw_fleet_screen_to_back);
+                    MAINSCR::Show_Relocation_Confirmation(owner, clicked_star_id, HESTR_077_ALL_SHIPS_WILL_BE_RELO, &MOX::draw_fleet_screen_to_back);
                     relocation_source = game::NO_STAR;
                 }
             }
@@ -600,7 +599,7 @@ namespace FLT1 {
                 MOX::scroll_bar->thumb_center_y = MOX::scroll_bar->track_len_px;
                 if (MOX::old_small_ship_stack_ptr != MOX::small_ship_stack_ptr) {
                     if (MOX::old_small_ship_stack_ptr == -1 || MOX::small_ship_stack_ptr == -1 ||
-                        HACCESS::Ship_Stack_Owner(MOX::ship_stack_start[MOX::old_small_ship_stack_ptr]) != HACCESS::Ship_Stack_Owner(MOX::ship_stack_start[MOX::small_ship_stack_ptr])) {
+                        HACCESS::Ship_Stack_Owner(world, MOX::ship_stack_start[MOX::old_small_ship_stack_ptr]) != HACCESS::Ship_Stack_Owner(world, MOX::ship_stack_start[MOX::small_ship_stack_ptr])) {
                         MOX::skip_draw_ships = 1;
                     }
                     MOX::scanned_big_ship = -1;
@@ -631,7 +630,7 @@ namespace FLT1 {
                     const auto& icon = MOX::fltscrn_big_icon[i];
                     if (icon.selected) selected.push_back(icon.ship_key.get());
                 }
-                const bool scrapped = Scrap_Ships(world, MOX::local_player, selected, true);
+                const bool scrapped = Scrap_Ships(owner, MOX::local_player, selected, true);
                 scan_val.full = (scan_val.full & 0xFFFFFF00) | scrapped;
 
                 int16_t selected_count = N_Fltscrn_Ships_Selected();
@@ -642,8 +641,8 @@ namespace FLT1 {
                     MOX::n_fltscrn_big_icons = 0;
                     MOX::galaxy_map_scanned_star = game::NO_STAR;
                     SHIPS::Build_Ship_Icons(world);
-                    FLT::Set_Fltscrn_Small_Ship_Icon_XYs(15, 52, 305, 182);
-                    Set_Small_Ship_Stack_Pointer(0);
+                    FLT::Set_Fltscrn_Small_Ship_Icon_XYs(owner.world, 15, 52, 305, 182);
+                    Set_Small_Ship_Stack_Pointer(world, 0);
                 }
                 MOX::scanned_big_ship = -1;
             }
@@ -652,7 +651,7 @@ namespace FLT1 {
                 if (MOX::add_officers_button == 0) {
                     char msg_buf_79[200];
                     strlcpy(msg_buf_79, HAROLD::H_Message(0x79), sizeof(msg_buf_79));
-                    HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, msg_buf_79, 0);
+                    HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, msg_buf_79, 0);
                 } else {
                     MOX::current_screen = SCREEN_OFFICERS;
                     MOX::return_screen = SCREEN_FLEET;
@@ -680,7 +679,7 @@ namespace FLT1 {
 
             if (input == btn_next_ship || input == (int16_t)0xFC16) {
                 int16_t old_ptr = MOX::small_ship_stack_ptr;
-                Next_Ship_Icon();
+                Next_Ship_Icon(world);
                 if (old_ptr != MOX::small_ship_stack_ptr) {
                     reinit_scroll = true;
                     MOX::scroll_bar->thumb_center_y = -1;
@@ -692,7 +691,7 @@ namespace FLT1 {
 
             if (input == btn_prev_ship || input == (int16_t)0xFC17) {
                 int16_t old_ptr = MOX::small_ship_stack_ptr;
-                Previous_Ship_Icon();
+                Previous_Ship_Icon(world);
                 if (old_ptr != MOX::small_ship_stack_ptr) {
                     MOX::scanned_big_ship = -1;
                     MOX::scroll_bar->thumb_center_y = -1;
@@ -714,8 +713,8 @@ namespace FLT1 {
                 }
 
                 if (MOX::small_ship_stack_ptr >= 0 && MOX::small_ship_stack_ptr < MOX::ship_stack_count) {
-                    if (FLT2::Fltscrn_Ships_To_Be_Displayed(MOX::ship_stack_start[MOX::small_ship_stack_ptr]) == 0) {
-                        Next_Ship_Icon();
+                    if (FLT2::Fltscrn_Ships_To_Be_Displayed(world, MOX::ship_stack_start[MOX::small_ship_stack_ptr]) == 0) {
+                        Next_Ship_Icon(world);
                     }
                 }
 
@@ -728,7 +727,7 @@ namespace FLT1 {
             }
 
             fields::Clear_Fields();
-            Add_Fleet_Screen_Fields(&btn_relocate, &btn_scrap, &btn_close, &btn_scroll_up, &btn_scroll_down, &btn_next_ship, &btn_prev_ship, &btn_add_officers, &btn_all_ships, &btn_scroll_field);
+            Add_Fleet_Screen_Fields(world, &btn_relocate, &btn_scrap, &btn_close, &btn_scroll_up, &btn_scroll_down, &btn_next_ship, &btn_prev_ship, &btn_add_officers, &btn_all_ships, &btn_scroll_field);
 
             if (reinit_scroll) {
                 Initialize_Scroll_Bar(MOX::scroll_bar);
@@ -738,18 +737,18 @@ namespace FLT1 {
             EVANHELP::Set_Fleet_Screen_Help_List(MOX::n_fltscrn_big_icons_added);
 
             if (MOX::fix_palette != 0) {
-                FLT2::Fix_Palette(HACCESS::Ship_Owner(MOX::ship_node[MOX::ship_stack_start[MOX::small_ship_stack_ptr]].ship_idx));
+                FLT2::Fix_Palette(owner, HACCESS::Ship_Owner(MOX::ship_node[MOX::ship_stack_start[MOX::small_ship_stack_ptr]].ship_idx));
             }
 
             if (exit_flag == 0) {
                 if (MOX::small_ship_stack_ptr >= 0) {
-                    MOX::n_big_icons_selected = Count_Selected_Ships();
+                    MOX::n_big_icons_selected = Count_Selected_Ships(world);
                 }
                 if (redraw_skip) {
                     redraw_skip = false;
                 } else {
                     video::Set_Page_Off();
-                    Draw_Fleet_Screen();
+                    Draw_Fleet_Screen(owner);
                     RUSS::Mox_Sync_Update(owner);
                 }
             }
@@ -814,38 +813,40 @@ namespace FLT1 {
         return result;
     }
 
-    void Cancel_Star_Relocation(game::id_star key) {
+    void Cancel_Star_Relocation(game::s_game& owner, game::id_star key) {
+        auto& world = owner.world;
         char message[100];
         const char* format;
-        const auto star = current_state.stars.find(key);
-        if (star == current_state.stars.end()) return;
+        const auto star = world.stars.find(key);
+        if (star == world.stars.end()) return;
 
         format = HAROLD::H_Message(137);
 
         snprintf(message, sizeof(message), format, star->second.name);
 
-        HACCESS::Clear_Star_Relocation(current_state, key, MOX::local_player);
+        HACCESS::Clear_Star_Relocation(world, key, MOX::local_player);
 
-        HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, message, 3);
+        HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, message, 3);
     }
 
-    void Star_Relocation(game::id_star& source, int16_t star_idx) {
-        const auto clicked = game::Star_Key_At_Slot(current_state, star_idx);
+    void Star_Relocation(game::s_game& owner, game::id_star& source, int16_t star_idx) {
+        auto& world = owner.world;
+        const auto clicked = game::Star_Key_At_Slot(world, star_idx);
         if (clicked == game::NO_STAR) return;
-        if (!current_state.stars.contains(source)) source = game::NO_STAR;
+        if (!world.stars.contains(source)) source = game::NO_STAR;
         if (source == game::NO_STAR) {
-            if (Okay_To_Set_Relocate_Star2(star_idx)) {
+            if (Okay_To_Set_Relocate_Star2(owner, star_idx)) {
                 source = clicked;
                 mouse::Set_Mouse_List(mouse_list_to, 4);
             }
         } else {
-            if (Okay_To_Set_Relocate_To_Star(game::Star_Row(current_state, source), star_idx)) {
+            if (Okay_To_Set_Relocate_To_Star(owner, game::Star_Row(world, source), star_idx)) {
                 mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
                 if (clicked == source) {
-                    Cancel_Star_Relocation(source);
+                    Cancel_Star_Relocation(owner, source);
                 } else {
-                    HACCESS::Set_Relocation(current_state, source, MOX::local_player, clicked);
+                    HACCESS::Set_Relocation(world, source, MOX::local_player, clicked);
                 }
 
                 mouse::Set_Mouse_List(mouse_list_from, 4);
@@ -854,14 +855,14 @@ namespace FLT1 {
         }
     }
 
-    void __cdecl Cant_Order_Ship_Message(const s_ship_data* ship) {
+    void Cant_Order_Ship_Message(game::s_game& owner, const s_ship_data* ship) {
         char buffer[80];
         const char* format;
 
         format = HAROLD::H_Message(0x75 /* HESTR_075_S_CANNOT_RECEIVE_ORDER */);
         snprintf(buffer, sizeof(buffer), format, ship->d.name);
 
-        HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, buffer, 0);
+        HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, buffer, 0);
 
         fleet_screen_bad_ship_id = -1;
     }
@@ -880,13 +881,13 @@ namespace FLT1 {
         return selected_count;
     }
 
-    void __cdecl Next_Ship_Icon() {
+    void Next_Ship_Icon(const game::s_game_state& world) {
         if (MOX::ship_stack_count <= 0) {
             return;
         }
 
         int16_t initial_ptr = MOX::small_ship_stack_ptr;
-        const auto original_owner = HACCESS::Ship_Stack_Owner(MOX::ship_stack_start[initial_ptr]);
+        const auto original_owner = HACCESS::Ship_Stack_Owner(world, MOX::ship_stack_start[initial_ptr]);
         const auto local_owner = factions::From_Player(MOX::local_player);
         int16_t current_ptr = initial_ptr;
         bool done = false;
@@ -898,17 +899,17 @@ namespace FLT1 {
             }
 
             int16_t current_ship_stack = MOX::ship_stack_start[current_ptr];
-            auto current_owner = HACCESS::Ship_Stack_Owner(current_ship_stack);
+            auto current_owner = HACCESS::Ship_Stack_Owner(world, current_ship_stack);
 
             if (current_owner == local_owner && original_owner == local_owner) {
-                if (FLT2::Fltscrn_Ships_To_Be_Displayed(current_ship_stack) > 0) {
+                if (FLT2::Fltscrn_Ships_To_Be_Displayed(world, current_ship_stack) > 0) {
                     MOX::small_ship_stack_ptr = current_ptr;
                     done = true;
                 }
             } else {
-                current_owner = HACCESS::Ship_Stack_Owner(current_ship_stack);
+                current_owner = HACCESS::Ship_Stack_Owner(world, current_ship_stack);
                 if (current_owner != local_owner && original_owner != local_owner) {
-                    if (FLT2::Fltscrn_Ships_To_Be_Displayed(current_ship_stack) > 0) {
+                    if (FLT2::Fltscrn_Ships_To_Be_Displayed(world, current_ship_stack) > 0) {
                         MOX::small_ship_stack_ptr = current_ptr;
                         done = true;
                     }
@@ -923,13 +924,13 @@ namespace FLT1 {
         Restore_Current_Fleet_Summary();
     }
 
-    void __cdecl Previous_Ship_Icon() {
+    void Previous_Ship_Icon(const game::s_game_state& world) {
         if (MOX::ship_stack_count <= 0) {
             return;
         }
 
         int16_t initial_ptr = MOX::small_ship_stack_ptr;
-        const auto initial_owner = HACCESS::Ship_Stack_Owner(MOX::ship_stack_start[initial_ptr]);
+        const auto initial_owner = HACCESS::Ship_Stack_Owner(world, MOX::ship_stack_start[initial_ptr]);
         const auto local_owner = factions::From_Player(MOX::local_player);
         int16_t current_ptr = initial_ptr;
         bool found = false;
@@ -941,7 +942,7 @@ namespace FLT1 {
             }
 
             int16_t ship_idx = MOX::ship_stack_start[current_ptr];
-            auto owner = HACCESS::Ship_Stack_Owner(ship_idx);
+            auto owner = HACCESS::Ship_Stack_Owner(world, ship_idx);
 
             bool is_match = false;
             if (owner == local_owner) {
@@ -950,14 +951,14 @@ namespace FLT1 {
                 }
             } else {
                 // Redundant call preserved from original binary behavior
-                owner = HACCESS::Ship_Stack_Owner(ship_idx);
+                owner = HACCESS::Ship_Stack_Owner(world, ship_idx);
                 if (owner != local_owner && local_owner != initial_owner) {
                     is_match = true;
                 }
             }
 
             if (is_match) {
-                if (FLT2::Fltscrn_Ships_To_Be_Displayed(ship_idx) > 0) {
+                if (FLT2::Fltscrn_Ships_To_Be_Displayed(world, ship_idx) > 0) {
                     MOX::small_ship_stack_ptr = current_ptr;
                     found = true;
                 }
@@ -972,13 +973,13 @@ namespace FLT1 {
         Restore_Current_Fleet_Summary();
     }
 
-    int16_t Count_Selected_Ships() {
+    int16_t Count_Selected_Ships(const game::s_game_state& world) {
         int16_t selected_count = 0;
         for (int i = 0; i < MOX::n_fltscrn_big_icons; ++i) {
             const auto& icon = MOX::fltscrn_big_icon[i];
             if (!icon.selected) continue;
-            const auto ship_entry = current_state.ships.find(icon.ship_key.get());
-            const auto* ship = ship_entry == current_state.ships.end() ? nullptr : &ship_entry->second;
+            const auto ship_entry = world.ships.find(icon.ship_key.get());
+            const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (ship && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot()) ++selected_count;
         }
         return selected_count;
@@ -1000,7 +1001,7 @@ namespace FLT1 {
      * Searches the ship icon array for a record matching the provided node index.
      * Returns the index of the first match found, or -1 if no match exists.
      */
-    void __cdecl Reload_Fleet_Screen(void) {
+    void Reload_Fleet_Screen(const game::s_game_state& world) {
         int16_t matching_officer_count = 0;
 
         MAINSCR::Allocate_First_Screen_Seg(5);
@@ -1029,9 +1030,9 @@ namespace FLT1 {
         FLT1::Allocate_Fltscrn_Next_Screen_Seg();
 
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
-            auto* leader = &current_state.leaders.at(i);
+            const auto* leader = &world.leaders.at(i);
             if (leader->employer == MOX::local_player && leader->status == 1 && leader->type == LEADER_TYPE_SHIP) {
-                MOX::temp_officers_pict[matching_officer_count] = (s_animation_header*)FLT1::Load_Fltscrn_Officer_Picture(i, MOX::screen_seg, 0);
+                MOX::temp_officers_pict[matching_officer_count] = (s_animation_header*)FLT1::Load_Fltscrn_Officer_Picture(world, i, MOX::screen_seg, 0);
                 MOX::officer_id_list[matching_officer_count] = i;
                 matching_officer_count++;
             }
@@ -1041,8 +1042,8 @@ namespace FLT1 {
         FLT1::Load_Galaxy_Stars();
     }
 
-    void* __cdecl Load_Fltscrn_Officer_Picture(int16_t leader_idx, void* buffer, uint8_t reload_flag) {
-        int16_t entry_num = (int16_t)current_state.leaders.at(leader_idx).pict_num + 0x2d;
+    void* Load_Fltscrn_Officer_Picture(const game::s_game_state& world, int16_t leader_idx, void* buffer, uint8_t reload_flag) {
+        int16_t entry_num = (int16_t)world.leaders.at(leader_idx).pict_num + 0x2d;
 
         if (reload_flag != 0) {
             return farload::Far_Reload("FLEET.LBX", entry_num, buffer);
@@ -1051,7 +1052,7 @@ namespace FLT1 {
         }
     }
 
-    void __cdecl Add_Fleet_Screen_Fields(int16_t* relocate_fleet_field_id, int16_t* scrap_button_field_id, int16_t* fleet_return_button_field_id, int16_t* up_scroll_button_field_id, int16_t* down_scroll_button_field_id, int16_t* next_fleet_button_field_id, int16_t* prev_fleet_button_field_id, int16_t* officers_button_field_id, int16_t* all_button_field_id, int16_t* scroll_field_id) {
+    void Add_Fleet_Screen_Fields(const game::s_game_state& world, int16_t* relocate_fleet_field_id, int16_t* scrap_button_field_id, int16_t* fleet_return_button_field_id, int16_t* up_scroll_button_field_id, int16_t* down_scroll_button_field_id, int16_t* next_fleet_button_field_id, int16_t* prev_fleet_button_field_id, int16_t* officers_button_field_id, int16_t* all_button_field_id, int16_t* scroll_field_id) {
         int16_t temp_field_id;
 
         if (MOX::n_big_icons_selected > 0 && factions::From_Player(MOX::local_player) == MOX::fltscrn_stack_owner && FLT1::relocate_button_mode != 1) {
@@ -1098,7 +1099,7 @@ namespace FLT1 {
             *relocate_fleet_field_id = fields::Add_Hidden_Field(441, 380, w + 441, h + 380, "R", 41);
         }
 
-        bool has_officer = FLT1::At_Least_One_Officer(MOX::local_player);
+        bool has_officer = FLT1::At_Least_One_Officer(world, MOX::local_player);
         if (has_officer) {
             *officers_button_field_id = fields::Add_Button_Field(342, 430, "", MOX::officers_button_seg, "L", 40);
             MOX::add_officers_button = 1;
@@ -1109,10 +1110,10 @@ namespace FLT1 {
             MOX::add_officers_button = 0;
         }
 
-        FLT2::Add_Fltscrn_Small_Icon_Fields();
+        FLT2::Add_Fltscrn_Small_Icon_Fields(world);
 
         if (MOX::small_ship_stack_ptr > -1) {
-            FLT2::Fleet_Screen_Big_Icon_Fields(scroll_field_id, 605, 86, 14, 234);
+            FLT2::Fleet_Screen_Big_Icon_Fields(world, scroll_field_id, 605, 86, 14, 234);
             MOX::scroll_bar->total_rows = MOX::n_fltscrn_rows;
         }
 
@@ -1170,11 +1171,11 @@ namespace FLT1 {
      *
      * @return true if at least one active officer is found, false otherwise.
      */
-    bool __cdecl At_Least_One_Officer(game::id_player player) {
+    bool At_Least_One_Officer(const game::s_game_state& world, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return false;
 
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
-            const auto& leader = current_state.leaders.at(i);
+            const auto& leader = world.leaders.at(i);
             if (leader.employer == player && leader.status >= 0) {
                 return true;
             }
@@ -1194,7 +1195,7 @@ namespace FLT1 {
         }
     }
 
-    void __cdecl Draw_Fltscrn_Relocation_Lines(int16_t screen_id) {
+    void Draw_Fltscrn_Relocation_Lines(const game::s_game_state& world, int16_t screen_id) {
         s_colors colors;
         int16_t map_left;
         int16_t view_y;
@@ -1224,13 +1225,13 @@ namespace FLT1 {
             zoom = 169 /* 0xA9 */;
         }
 
-        for (int16_t star_idx = 0; star_idx < std::ssize(current_state.stars); ++star_idx) {
-            const auto destination = HACCESS::Relocation(current_state, game::Star_Key_At_Slot(current_state, star_idx), MOX::local_player);
-            const auto relocation_target_idx = game::Star_Row(current_state, destination);
+        for (int16_t star_idx = 0; star_idx < std::ssize(world.stars); ++star_idx) {
+            const auto destination = HACCESS::Relocation(world, game::Star_Key_At_Slot(world, star_idx), MOX::local_player);
+            const auto relocation_target_idx = game::Star_Row(world, destination);
             if (relocation_target_idx >= 0) {
 
-                MOVEBOX::Get_Galaxy_Map_Star_XY(star_idx, view_y, map_left, view_x, zoom, 0, 0, 1, &x1, &y1);
-                MOVEBOX::Get_Galaxy_Map_Star_XY(relocation_target_idx, view_y, map_left, view_x, zoom, 0, 0, 1, &x2, &y2);
+                MOVEBOX::Get_Galaxy_Map_Star_XY(world, star_idx, view_y, map_left, view_x, zoom, 0, 0, 1, &x1, &y1);
+                MOVEBOX::Get_Galaxy_Map_Star_XY(world, relocation_target_idx, view_y, map_left, view_x, zoom, 0, 0, 1, &x2, &y2);
 
                 SHIPS::Draw_Ship_Destination_Line(x2 + 3, y2 + 3, x1, y1, &colors);
             }
@@ -1238,10 +1239,10 @@ namespace FLT1 {
     }
 
     /** Validates a relocation-source selection and restores the source cursor set. */
-    uint8_t __cdecl Okay_To_Set_Relocate_Star2(int16_t star_idx) {
+    uint8_t Okay_To_Set_Relocate_Star2(game::s_game& owner, int16_t star_idx) {
         uint8_t result;
 
-        result = FLT1::Okay_To_Set_Relocate_Star(star_idx, 0);
+        result = FLT1::Okay_To_Set_Relocate_Star(owner, star_idx, 0);
         mouse::Set_Mouse_List(FLT1::mouse_list_from, 4);
 
         return result;
@@ -1263,28 +1264,30 @@ namespace FLT1 {
         }
     }
 
-    uint8_t __cdecl Okay_To_Set_Relocate_To_Star(int16_t src_star_idx, int16_t dst_star_idx) {
+    uint8_t Okay_To_Set_Relocate_To_Star(game::s_game& owner, int16_t src_star_idx, int16_t dst_star_idx) {
+        auto& world = owner.world;
         uint8_t result;
         char message[100];
         const char* fmt;
 
-        result = FLT1::Okay_To_Set_Relocate_Star(dst_star_idx, 1);
+        result = FLT1::Okay_To_Set_Relocate_Star(owner, dst_star_idx, 1);
         mouse::Set_Mouse_List(FLT1::mouse_list_to, 4);
 
         if (result != 0) {
-            if (struct_::Test_Bit_Field(game::current_state.stars.at(game::Star_Key_At_Row(current_state, src_star_idx)).black_hole_blocks, dst_star_idx) != 0) {
+            if (struct_::Test_Bit_Field(world.stars.at(game::Star_Key_At_Row(world, src_star_idx)).black_hole_blocks, dst_star_idx) != 0) {
                 fmt = HAROLD::H_Message(0x82 /* 130 */);
-                snprintf(message, sizeof(message), fmt, game::current_state.stars.at(game::Star_Key_At_Row(current_state, src_star_idx)).name, game::current_state.stars.at(game::Star_Key_At_Row(current_state, dst_star_idx)).name);
+                snprintf(message, sizeof(message), fmt, world.stars.at(game::Star_Key_At_Row(world, src_star_idx)).name, world.stars.at(game::Star_Key_At_Row(world, dst_star_idx)).name);
 
                 result = 0;
-                HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, message, 3);
+                HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, message, 3);
             }
         }
 
         return result;
     }
 
-    bool __cdecl Okay_To_Set_Relocate_Star(int16_t star_idx, uint8_t prompt_flag) {
+    bool Okay_To_Set_Relocate_Star(game::s_game& owner, int16_t star_idx, uint8_t prompt_flag) {
+        auto& world = owner.world;
         int16_t guarded_by_race = 0;
         char msg_buf[80];
         char race_name_buf[20];
@@ -1293,7 +1296,7 @@ namespace FLT1 {
         msg_buf[0] = '\0';
         bool ok_to_relocate = true;
 
-        s_star_data* star = &game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx));
+        const auto* star = &world.stars.at(game::Star_Key_At_Row(world, star_idx));
 
         if (star->spectral_class == STAR_CLASS_BLACK_HOLE) {
             ok_to_relocate = false;
@@ -1303,19 +1306,19 @@ namespace FLT1 {
                 strlcpy(msg_buf, HAROLD::H_Message(0x83), sizeof(msg_buf));
             }
         } else {
-            if (HAROLD::Player_Has_Visited(MOX::local_player, star_idx)) {
-                if (HAROLD::Star_Guarded_By_Monster(star_idx, &guarded_by_race)) {
-                    HACCESS::Race_Name(factions::From_Legacy(guarded_by_race), race_name_buf, sizeof(race_name_buf));
+            if (HAROLD::Player_Has_Visited(world, MOX::local_player, star_idx)) {
+                if (HAROLD::Star_Guarded_By_Monster(world, star_idx, &guarded_by_race)) {
+                    HACCESS::Race_Name(world, factions::From_Legacy(guarded_by_race), race_name_buf, sizeof(race_name_buf));
                     mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
                     if (prompt_flag != 0) {
                         snprintf(sprintf_buf, sizeof(sprintf_buf), HAROLD::H_Message(0x87), star->name, race_name_buf);
-                        ok_to_relocate = (bool)HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, sprintf_buf, 1);
+                        ok_to_relocate = (bool)HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, sprintf_buf, 1);
                     } else {
                         ok_to_relocate = false;
                     }
                 } else {
-                    if (prompt_flag == 0 && !HACCESS::Player_Has_Colony_In_System(current_state, MOX::local_player, game::Star_Key_At_Slot(current_state, star_idx))) {
+                    if (prompt_flag == 0 && !HACCESS::Player_Has_Colony_In_System(world, MOX::local_player, game::Star_Key_At_Slot(world, star_idx))) {
                         snprintf(msg_buf, sizeof(msg_buf), HAROLD::H_Message(0x88), star->name);
                         ok_to_relocate = false;
                     }
@@ -1331,7 +1334,7 @@ namespace FLT1 {
         }
 
         if (!ok_to_relocate && msg_buf[0] != '\0') {
-            HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, msg_buf, 3);
+            HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, msg_buf, 3);
         }
 
         return ok_to_relocate;

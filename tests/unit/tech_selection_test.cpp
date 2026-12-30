@@ -47,10 +47,10 @@ TEST_CASE("technology selection rejects an invalid application index") {
 }
 
 TEST_CASE("technology help lists selectable hyper-advanced applications for an Uncreative empire") {
-    test::s_saved_value saved_player(game::current_state.players[0]);
+    game::s_game_state world;
     test::s_saved_value saved_local(MOX::local_player);
     MOX::local_player = game::id_player{0};
-    auto& player = game::current_state.players[0];
+    auto& player = world.players[0];
     for (int16_t group = 1; group <= 8; ++group) {
         CAPTURE(group);
         player = {};
@@ -74,7 +74,7 @@ TEST_CASE("technology help lists selectable hyper-advanced applications for an U
             int16_t& app_slot = TECHDATA::technology_fields[field].tech[0];
             const int16_t saved_app = app_slot;
             app_slot = app;
-            TECH::Get_Group_List(&list, group);
+            TECH::Get_Group_List(world, &list, group);
             app_slot = saved_app;
             MOX::hyper_field_title = saved_title;
         };

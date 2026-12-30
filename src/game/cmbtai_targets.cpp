@@ -1,7 +1,7 @@
 #include "pch.h"
 
 namespace CMBTAI {
-    bool __cdecl Safe_To_Fire_Sphere_Weapon(int16_t source_ship_idx) {
+    bool Safe_To_Fire_Sphere_Weapon(const game::s_game_state& world, int16_t source_ship_idx) {
         int32_t friendly_ship_score = 0;
         int32_t enemy_ship_score = 0;
         int32_t friendly_fighter_qty = 0;
@@ -14,7 +14,7 @@ namespace CMBTAI {
             for (int16_t target_ship_idx = 1; target_ship_idx < MOX::combat_total_ship_count; ++target_ship_idx) {
                 if (MOX::combat_data[target_ship_idx].unit_status == 0 && target_ship_idx != source_ship_idx) {
                     if (!CMBTMOV1::Ship_Is_In_Stasis(target_ship_idx)) {
-                        int16_t distance = Range_To_Ship(source_ship_idx, target_ship_idx);
+                        int16_t distance = (Range_To_Ship_Squares(world, game::current_combat, source_ship_idx, target_ship_idx) + 2) / 3;
                         if (factions::Legacy_Code(MOX::combat_data[source_ship_idx].owner) == factions::Legacy_Code(MOX::combat_data[target_ship_idx].owner)) {
                             if (distance < 2) {
                                 friendly_ship_score += 2;
@@ -37,7 +37,7 @@ namespace CMBTAI {
             int16_t weapon_type = MOX::missile[missile_idx].type;
             if (weapon_type > 0) {
                 if (TECHDATA::weapons[weapon_type].type != WEAPON_TYPE_TORPEDO) {
-                    int16_t distance = Range_To_Missile(source_ship_idx, missile_idx);
+                    int16_t distance = Range_To_Missile(world, game::current_combat, source_ship_idx, missile_idx);
                     if (distance < 3) {
                         int16_t missile_owner = CMBTMIS::Missile_Owner(missile_idx).code;
                         int16_t quantity = MOX::missile[missile_idx].quantity;
@@ -163,7 +163,7 @@ namespace CMBTAI {
         return found;
     }
 
-    int16_t __cdecl Get_Current_Missile_Target(int16_t unit_idx, int32_t* value_out) {
+    int16_t Get_Current_Missile_Target(const game::s_game_state& world, int16_t unit_idx, int32_t* value_out) {
         int32_t best_value = -5000;
         int16_t best_missile_idx = -1;
 
@@ -173,14 +173,14 @@ namespace CMBTAI {
             s_missile* missile = &MOX::missile[i];
 
             if (missile->type > 0 && missile->quantity > 0) {
-                if (CMBTAI::Range_To_Missile(unit_idx, i) >= 30) {
+                if (CMBTAI::Range_To_Missile(world, game::current_combat, unit_idx, i) >= 30) {
                     continue;
                 }
                 if (CMBTMIS::Missile_Owner(i).code != factions::Legacy_Code(MOX::combat_data[unit_idx].owner)) {
                     if (CMBTAI::Will_Missile_Do_Damage(unit_idx, i)) {
                         int8_t weapon_type_class = TECHDATA::weapons[missile->type].type;
                         if (weapon_type_class == WEAPON_TYPE_MISSILE || weapon_type_class == WEAPON_TYPE_FIGHTER) {
-                            int32_t current_value = CMBTAI::Target_Missile_Value(unit_idx, i, 1);
+                            int32_t current_value = CMBTAI::Target_Missile_Value(world, unit_idx, i, 1);
                             if (best_value < current_value) {
                                 best_missile_idx = i;
                                 best_value = current_value;
@@ -253,12 +253,12 @@ namespace CMBTAI {
         return slot.count;
     }
 
-    int32_t __cdecl Target_Missile_Value(int16_t unit_idx, int32_t missile_idx, int16_t range_sensitive) {
+    int32_t Target_Missile_Value(const game::s_game_state& world, int16_t unit_idx, int32_t missile_idx, int16_t range_sensitive) {
         int16_t range;
         int16_t m_idx = (int16_t)missile_idx;
 
         if (range_sensitive > 0) {
-            range = Range_To_Missile(unit_idx, m_idx);
+            range = Range_To_Missile(world, game::current_combat, unit_idx, m_idx);
             if (range < 1) {
                 range = 1;
             }
@@ -269,13 +269,13 @@ namespace CMBTAI {
         int16_t total_expected_pd_damage = 0;
         for (int16_t weapon_idx = 0; weapon_idx < 8; ++weapon_idx) {
             // Use the firing geometry for live targets, not the rounded distance used to estimate damage.
-            total_expected_pd_damage += Expected_Weapon_Damage(unit_idx, weapon_idx, m_idx, TARGET_TYPE_MISSILE, range, range_sensitive > 0);
+            total_expected_pd_damage += Expected_Weapon_Damage(world, unit_idx, weapon_idx, m_idx, TARGET_TYPE_MISSILE, range, range_sensitive > 0);
         }
 
         s_missile* missile = &MOX::missile[m_idx];
-        int16_t hits_to_kill = (int16_t)CMBTMIS::Get_Missile_Hits(
+        int16_t hits_to_kill = (int16_t)CMBTMIS::Get_Missile_Hits(world,
             missile->type,
-            missile->owner.get().code,
+            factions::From_Legacy(missile->owner.get().code),
             missile->specials);
 
         int16_t effective_missile_hits = total_expected_pd_damage / hits_to_kill;

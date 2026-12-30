@@ -482,7 +482,7 @@ namespace TEST_COMBINIT {
             const s_combat_data* ship = &combat_data[i];
             if (!COMBINIT::Is_Combat_Satellite(ship) &&
                 factions::Legacy_Code(ship->owner) != MOX::attacking_faction.code &&
-                COMBINIT::Ship_Can_Deploy_At(
+                COMBINIT::Ship_Can_Deploy_At(game::current_state,
                     ship->x, ship->y, stationary_ship_idx) == 0) {
                 return false;
             }
@@ -530,7 +530,7 @@ namespace COMBAT1 {
         return 0;
     }
 
-    void Update_Phasing_Cloak_Timers(game::s_combat_context&, bool warp) {
+    void Update_Phasing_Cloak_Timers(const game::s_game_state&, game::s_combat_context&, bool warp) {
         Trace_Round(warp ? "maintain warp" : "finish " + std::to_string(MOX::combat_turn));
     }
 
@@ -543,10 +543,10 @@ namespace COMBAT1 {
         return round_winner;
     }
 
-    void __cdecl Assign_Combat_Grids(int16_t) {
+    void Assign_Combat_Grids(const game::s_game_state&, int16_t) {
     }
 
-    void __cdecl Add_Tactical_Combat_Fields() {
+    void Add_Tactical_Combat_Fields(const game::s_game_state&) {
     }
 }
 
@@ -580,6 +580,7 @@ namespace RUSS {
     void __cdecl Mox_Update(game::s_game&) { Mox_Update(); }
     void __cdecl Mox_Sync_Update() {
     }
+    void Mox_Sync_Update(game::s_game&) { Mox_Sync_Update(); }
 }
 
 namespace INITSHIP {
@@ -617,7 +618,7 @@ namespace CMBTMOV1 {
 }
 
 namespace CMBTFIRE {
-    void __cdecl Destroy_Ship(int16_t ship_idx, int16_t, int16_t, int16_t) {
+    void Destroy_Ship(game::s_game&, int16_t ship_idx, int16_t, int16_t, int16_t) {
         Trace_Round("collapse " + std::to_string(ship_idx));
         destroyed[ship_idx] = true;
         destroyed_with_black_hole_state[ship_idx] =
@@ -664,7 +665,7 @@ namespace CMBTAI {
 }
 
 namespace COMBINIT {
-    void __cdecl Plasma_Web_Damage(game::owner_slot owner, bool warp) {
+    void Plasma_Web_Damage(game::s_game&, game::owner_slot owner, bool warp) {
         Trace_Round(std::string(warp ? "plasma warp " : "plasma ") + std::to_string(owner.code));
     }
 }
@@ -697,7 +698,7 @@ namespace OFFICER {
 
 namespace NETMOX {
     void Russ_Change_Relations(
-        game::s_game_state&, int16_t, game::id_player, game::id_player, int16_t, int16_t, int16_t) {
+        game::s_game&, int16_t, game::id_player, game::id_player, int16_t, int16_t, int16_t) {
     }
 }
 

@@ -1,6 +1,5 @@
 #include "pch.h"
 #include "../fixtures/ship_rows.h"
-#include "../fixtures/planet_roster.h"
 
 #include "doctest/doctest.h"
 #include "game/combfind.h"
@@ -13,7 +12,6 @@ namespace {
     int random_call_count;
 
     void Reset_() {
-        test_planets::Reset(0);
         COMBFIND::monsters_stay = false;
         COMBFIND::monsters_stay_chance = 2;
         random_result = 1;
@@ -90,56 +88,60 @@ DOCTEST_TEST_CASE("combat fleets preserve side order and ignore reused rows") {
 
 DOCTEST_TEST_CASE("one-shot discovery cleanup preserves Ancient Artifacts") {
     Reset_();
+    game::s_game_state state;
 
     s_star_data star = {};
     for (auto& link : star.orbit_planet_ids) link = game::NO_PLANET;
     star.orbit_planet_ids[0] = game::id_planet{0};
+    auto& planet = state.planets[star.orbit_planet_ids[0]];
 
     for (int marker = 50; marker < 90; ++marker) {
         star.system_special = static_cast<int8_t>(marker);
-        test_planets::Record(0).planet_special = SYSTEM_SPECIAL_ANCIENT_ARTIFACTS;
-        COMBFIND::Reset_One_Shot_System_Special(&star);
+        planet.planet_special = SYSTEM_SPECIAL_ANCIENT_ARTIFACTS;
+        COMBFIND::Reset_One_Shot_System_Special(state, star);
         DOCTEST_CHECK(star.system_special == SYSTEM_SPECIAL_NO_SPECIAL);
         DOCTEST_CHECK(
-            test_planets::Record(0).planet_special == SYSTEM_SPECIAL_NO_SPECIAL);
+            planet.planet_special == SYSTEM_SPECIAL_NO_SPECIAL);
     }
 
     for (int marker = 90; marker < 100; ++marker) {
         star.system_special = static_cast<int8_t>(marker);
-        test_planets::Record(0).planet_special = SYSTEM_SPECIAL_ANCIENT_ARTIFACTS;
-        COMBFIND::Reset_One_Shot_System_Special(&star);
+        planet.planet_special = SYSTEM_SPECIAL_ANCIENT_ARTIFACTS;
+        COMBFIND::Reset_One_Shot_System_Special(state, star);
         DOCTEST_CHECK(star.system_special == SYSTEM_SPECIAL_NO_SPECIAL);
         DOCTEST_CHECK(
-            test_planets::Record(0).planet_special == SYSTEM_SPECIAL_ANCIENT_ARTIFACTS);
+            planet.planet_special == SYSTEM_SPECIAL_ANCIENT_ARTIFACTS);
     }
 }
 
 DOCTEST_TEST_CASE("forced stay retains every wandering monster") {
     Reset_();
+    game::s_game_state state;
     COMBFIND::monsters_stay = true;
 
-    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(
+    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(state,
         NONPLAYER_SHIP_TYPE_CRYSTAL));
-    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(
+    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(state,
         NONPLAYER_SHIP_TYPE_DRAGON));
-    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(
+    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(state,
         NONPLAYER_SHIP_TYPE_HYDRA));
-    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(
+    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(state,
         NONPLAYER_SHIP_TYPE_AMOEBA, true));
     DOCTEST_CHECK(random_call_count == 0);
 }
 
 DOCTEST_TEST_CASE("wandering monster retirement uses one configured roll") {
     Reset_();
+    game::s_game_state state;
     COMBFIND::monsters_stay_chance = 7;
 
-    DOCTEST_CHECK(COMBFIND::Wandering_Monster_Retires(
+    DOCTEST_CHECK(COMBFIND::Wandering_Monster_Retires(state,
         NONPLAYER_SHIP_TYPE_CRYSTAL));
     DOCTEST_CHECK(random_call_count == 1);
     DOCTEST_CHECK(last_random_bound == 7);
 
     random_result = 2;
-    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(
+    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(state,
         NONPLAYER_SHIP_TYPE_DRAGON));
     DOCTEST_CHECK(random_call_count == 2);
     DOCTEST_CHECK(last_random_bound == 7);
@@ -147,6 +149,7 @@ DOCTEST_TEST_CASE("wandering monster retirement uses one configured roll") {
 
 DOCTEST_TEST_CASE("zero retirement bound deterministically retires eligible monsters") {
     Reset_();
+    game::s_game_state state;
     COMBFIND::monsters_stay_chance = 0;
 
     const int8_t eligible_monsters[] = {
@@ -155,7 +158,7 @@ DOCTEST_TEST_CASE("zero retirement bound deterministically retires eligible mons
         NONPLAYER_SHIP_TYPE_HYDRA,
     };
     for (int8_t monster_type : eligible_monsters) {
-        DOCTEST_CHECK(COMBFIND::Wandering_Monster_Retires(monster_type));
+        DOCTEST_CHECK(COMBFIND::Wandering_Monster_Retires(state, monster_type));
     }
     DOCTEST_CHECK(random_call_count == 3);
     DOCTEST_CHECK(last_random_bound == 0);
@@ -163,18 +166,20 @@ DOCTEST_TEST_CASE("zero retirement bound deterministically retires eligible mons
 
 DOCTEST_TEST_CASE("Eels and non-toxicizing Amoebae stay") {
     Reset_();
+    game::s_game_state state;
 
-    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(
+    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(state,
         NONPLAYER_SHIP_TYPE_EEL));
-    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(
+    DOCTEST_CHECK_FALSE(COMBFIND::Wandering_Monster_Retires(state,
         NONPLAYER_SHIP_TYPE_AMOEBA));
     DOCTEST_CHECK(random_call_count == 0);
 }
 
 DOCTEST_TEST_CASE("toxicizing Amoebae retire under the default policy") {
     Reset_();
+    game::s_game_state state;
 
-    DOCTEST_CHECK(COMBFIND::Wandering_Monster_Retires(
+    DOCTEST_CHECK(COMBFIND::Wandering_Monster_Retires(state,
         NONPLAYER_SHIP_TYPE_AMOEBA, true));
     DOCTEST_CHECK(random_call_count == 0);
 }

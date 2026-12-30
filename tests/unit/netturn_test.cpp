@@ -277,7 +277,7 @@ namespace {
                 TEST_LUA_NETWORK::Set_Queued_Load_State_(lua_enabled);
                 std::vector<uint8_t> initial(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
                 const uint32_t initial_size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, initial.data(), initial.size());
-                NETMOX::Store_Snapshot_Baseline({initial.data(), initial_size});
+                NETMOX::Store_Snapshot_Baseline(game::current_game, {initial.data(), initial_size});
                 netcode::g_net_send_hook = Route_Turn_Packet_;
                 MULTPLAY::g_chat_box_input_loop_hook = Drive_Turn_Waits_;
                 TEST_NETTURN_SYNC::combat_hook = early_snapshot ? Deliver_Turn_Snapshot_ : nullptr;
@@ -308,7 +308,7 @@ namespace {
                     NETMOX::net.net_host_id = 4;
                     game::current_state.stardate = previous_date;
                     turn_chat_calls = 0;
-                    NETMOX::Store_Snapshot_Baseline(baseline);
+                    NETMOX::Store_Snapshot_Baseline(game::current_game, baseline);
                     NETTURN::Net_Next_Turn(game::current_game);
                     DOCTEST_CHECK((game::current_state.stardate == previous_date + 1));
                     DOCTEST_CHECK((NETMOX::net.host_election_id == 1));

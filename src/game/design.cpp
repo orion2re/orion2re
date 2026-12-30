@@ -746,10 +746,10 @@ namespace DESIGN {
         return Cost_Given_M_Level(total_modified_cost * static_cast<int32_t>(count), tech_level);
     }
 
-    void __cdecl Draw_Design_Screen() {
+    void Draw_Design_Screen(game::s_game& owner) {
         animate::Draw(0, 0, MOX::design_screen_seg);
         Draw_Down_Buttons();
-        Print_Current_Design();
+        Print_Current_Design(owner.world);
         Check_For_Auto_Repeat();
         JIM::Play_Streaming_Music(8, -1, 1);
     }
@@ -871,7 +871,7 @@ namespace DESIGN {
      * @param refresh_needed Set when the design screen should recalculate and redraw.
      * @param out_status Set to 99 when a replacement sub-screen takes over.
      */
-    void __cdecl Check_Generic_Replacement_Fields(int16_t clicked_field, int16_t* refresh_needed, int16_t* out_status) {
+    void Check_Generic_Replacement_Fields(game::s_game& owner, int16_t clicked_field, int16_t* refresh_needed, int16_t* out_status) {
         if (design_computer_replacement_field == clicked_field) {
             if (N_Replacements_For_Generic_Item(TECH_APPLICATION_TYPE_COMPUTER) == 0) {
                 const char* msg = HAROLD::H_Message(HESTR_050_YOU_MAY_NOT_UPGRADE_TH);
@@ -880,7 +880,7 @@ namespace DESIGN {
                 MOX::design_screen_replacement_item = MOX::design->computer_type;
                 MOX::design_screen_replacement_type = TECH_APPLICATION_TYPE_COMPUTER;
                 printed_cost -= MOX::design->computer_cost;
-                DESBOX::Generic_Replacement_Box();
+                DESBOX::Generic_Replacement_Box(owner);
                 MOX::design->show_help = 1;
                 MOX::current_screen = SCREEN_DESIGN;
                 *refresh_needed = 1;
@@ -900,7 +900,7 @@ namespace DESIGN {
                 MOX::design_screen_replacement_type = TECH_APPLICATION_TYPE_SHIELD;
                 printed_cost -= MOX::design->shield_cost;
                 printed_space_avail += MOX::design->shield_space;
-                DESBOX::Generic_Replacement_Box();
+                DESBOX::Generic_Replacement_Box(owner);
                 MOX::design->show_help = 1;
                 MOX::current_screen = SCREEN_DESIGN;
                 *refresh_needed = 1;
@@ -918,7 +918,7 @@ namespace DESIGN {
      * @param clicked_field Field identifier that was activated.
      * @param out_status Set to 99 when a replacement sub-screen takes over.
      */
-    void __cdecl Check_Weapon_Fields(int16_t clicked_field, int16_t* /* refresh */, int16_t* out_status) {
+    void Check_Weapon_Fields(game::s_game& owner, int16_t clicked_field, int16_t* /* refresh */, int16_t* out_status) {
         char description_buffer[1332];
 
         for (int16_t i = 0; i < 8; ++i) {
@@ -948,7 +948,7 @@ namespace DESIGN {
                 MOX::design_screen_replacement_slot = design_weapon_index;
 
                 fields::Deactivate_Help_List();
-                DESBOX::Weapons_Replacement_Box();
+                DESBOX::Weapons_Replacement_Box(owner);
 
                 MOX::design->show_help = 1;
                 MOX::current_screen = SCREEN_DESIGN;
@@ -958,7 +958,7 @@ namespace DESIGN {
                 int16_t weapon_type = MOX::design->weapon_type[i];
                 if (weapon_type > 0) {
                     EVANHELP::Get_Application_Description(description_buffer, sizeof(description_buffer), TECHDATA::weapons[weapon_type].tech_app_id);
-                    TEXTBOX::Text_Box(TECHDATA::weapons[weapon_type].name, description_buffer);
+                    TEXTBOX::Text_Box(owner, TECHDATA::weapons[weapon_type].name, description_buffer);
                 }
             }
         }
@@ -970,7 +970,7 @@ namespace DESIGN {
      * @param clicked_field_id Field identifier that was activated.
      * @param out_status Set to 99 when a replacement sub-screen takes over.
      */
-    void __cdecl Check_Special_System_Fields(int16_t clicked_field_id, int16_t* /* unused */, int16_t* out_status) {
+    void Check_Special_System_Fields(game::s_game& owner, int16_t clicked_field_id, int16_t* /* unused */, int16_t* out_status) {
         char description_buffer[1332];
 
         for (int16_t i = 0; i < 8; ++i) {
@@ -997,7 +997,7 @@ namespace DESIGN {
                 MOX::design_screen_replacement_slot = slot_idx;
 
                 fields::Deactivate_Help_List();
-                DESBOX::Special_Systems_Box();
+                DESBOX::Special_Systems_Box(owner);
 
                 MOX::current_screen = SCREEN_DESIGN;
                 MOX::design->show_help = 1;
@@ -1008,7 +1008,7 @@ namespace DESIGN {
                     EVANHELP::Get_Application_Description(description_buffer, sizeof(description_buffer), TECHDATA::specials[special_id].tech_app_id);
 
                     const char* title = TECHDATA::specials[special_id].name;
-                    TEXTBOX::Text_Box(title, description_buffer);
+                    TEXTBOX::Text_Box(owner, title, description_buffer);
                 }
             }
         }

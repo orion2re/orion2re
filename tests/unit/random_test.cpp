@@ -79,14 +79,15 @@ DOCTEST_TEST_CASE("typed ship ID shuffling keeps the legacy permutation and RNG 
     game_random::Set_Random_Seed(42);
     RUSS::Shuffle_Sint(old_ids, 6);
     const uint32_t legacy_seed = game_random::Get_Random_Seed();
-    game_random::Set_Random_Seed(42);
-    game_random::Shuffle<game::id_ship>(game::current_state, ids);
+    game::s_game_state world;
+    world.random_seed = 42;
+    game_random::Shuffle<game::id_ship>(world, ids);
     for (uint32_t i = 0; i < 6; ++i) {
         DOCTEST_CHECK(ids[i] == Ship_Id(expected[i]));
         DOCTEST_CHECK(ids[i] == Ship_Id(old_ids[i]));
     }
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == legacy_seed);
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == 2219150180u);
+    DOCTEST_CHECK(world.random_seed == legacy_seed);
+    DOCTEST_CHECK(world.random_seed == 2219150180u);
 }
 
 DOCTEST_TEST_CASE("weighted choice helpers and legacy calls share the global RNG stream") {
@@ -121,8 +122,9 @@ DOCTEST_TEST_CASE("typed star ID shuffling keeps the legacy permutation and RNG 
     game_random::Set_Random_Seed(42);
     RUSS::Shuffle_Sint(indices, 6);
     const uint32_t legacy_seed = game_random::Get_Random_Seed();
-    game_random::Set_Random_Seed(42);
-    game_random::Shuffle<game::id_star>(game::current_state, ids);
+    game::s_game_state world;
+    world.random_seed = 42;
+    game_random::Shuffle<game::id_star>(world, ids);
     for (size_t i = 0; i < std::size(ids); ++i) DOCTEST_CHECK(ids[i] == Star_Id(indices[i]));
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == legacy_seed);
+    DOCTEST_CHECK(world.random_seed == legacy_seed);
 }

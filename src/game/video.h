@@ -144,7 +144,7 @@ namespace video {
     void __cdecl Clear_Scan_List();
 
     // Presents the pending frame and updates refresh bookkeeping.
-    void __cdecl Toggle_Pages();
+    void Toggle_Pages(game::s_game& owner);
 
     // Saves the current refresh flag into the legacy backup global.
     void __cdecl Save_Refresh();
@@ -156,10 +156,10 @@ namespace video {
     void __cdecl Restore_Refresh();
 
     // Clears the display state and releases the active DirectDraw palette.
-    void __cdecl Clear_Display_And_Release_Palette();
+    void Clear_Display_And_Release_Palette(game::s_game& owner);
 
     // Performs a page toggle when the current frame count is odd.
-    void __cdecl Toggle_Pages_On_Odd_Frame();
+    void Toggle_Pages_On_Odd_Frame(game::s_game& owner);
 
     // Allocates the refresh and stencil scan lists.
     // unused: Unused legacy argument preserved for call compatibility.

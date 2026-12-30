@@ -40,7 +40,7 @@ namespace CMBTMOV1 {
         return MOX::combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
     }
 
-    static int16_t Probe_Live_Rotation(int16_t ship_idx, int16_t sx, int16_t sy, int16_t* target_facing) {
+    static int16_t Probe_Live_Rotation(game::s_game& owner, int16_t ship_idx, int16_t sx, int16_t sy, int16_t* target_facing) {
         auto& combat = game::current_combat;
         const auto* ship = &combat.combat_data[ship_idx];
         if (COMBINIT::Has_Operational_Combat_Special(*ship, SPECIAL_INERTIAL_NULLIFIER)) return 0;
@@ -78,7 +78,7 @@ namespace CMBTMOV1 {
                         }
 
                         saved.Save(i);
-                        if (CMBTMIS::Move_Missile(i, sx, sy, move_speed)) {
+                        if (CMBTMIS::Move_Missile(owner, i, sx, sy, move_speed)) {
                             if (CMBTAI::Will_Missile_Do_Damage(ship_idx, i) && missile->is_active == 1) {
                                 impact_detected = 1;
                             }
@@ -100,16 +100,16 @@ namespace CMBTMOV1 {
         return impact_detected;
     }
 
-    int16_t __cdecl Rotate_Ship_Until_Impact(int16_t ship_idx, int16_t* target_facing) {
+    int16_t Rotate_Ship_Until_Impact(game::s_game& owner, int16_t ship_idx, int16_t* target_facing) {
         if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_INERTIAL_NULLIFIER)) return 0;
         int16_t x, y;
-        COMBINIT::Ship_Center_Offsets(ship_idx, &x, &y);
-        return Probe_Live_Rotation(ship_idx, x, y, target_facing);
+        COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, ship_idx, &x, &y);
+        return Probe_Live_Rotation(owner, ship_idx, x, y, target_facing);
     }
 
-    int16_t __cdecl Test_Move_Until_Impact(int16_t ship_idx, int16_t* dest_x, int16_t* dest_y, int16_t* dest_facing) {
+    int16_t Test_Move_Until_Impact(game::s_game& owner, int16_t ship_idx, int16_t* dest_x, int16_t* dest_y, int16_t* dest_facing) {
         int16_t center_x, center_y;
-        COMBINIT::Ship_Center_Offsets(ship_idx, &center_x, &center_y);
+        COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, ship_idx, &center_x, &center_y);
         auto& combat = game::current_combat;
         const int16_t grid_ship_idx = combat.cur_ship;
         int16_t impact_flag = 0;
@@ -134,7 +134,7 @@ namespace CMBTMOV1 {
         int16_t facing = Get_Facing(start_x, start_y, target_x_val, target_y_val);
 
         if (ship->facing_dir != facing) {
-            time_spent = Probe_Live_Rotation(ship_idx, center_x, center_y, &facing);
+            time_spent = Probe_Live_Rotation(owner, ship_idx, center_x, center_y, &facing);
             impact_flag = time_spent;
         }
 
@@ -170,7 +170,7 @@ namespace CMBTMOV1 {
                         }
 
                         saved.Save(i);
-                        if (CMBTMIS::Move_Missile(i, current_x + center_x, current_y + center_y, missile_speed)) {
+                        if (CMBTMIS::Move_Missile(owner, i, current_x + center_x, current_y + center_y, missile_speed)) {
                             if (CMBTAI::Will_Missile_Do_Damage(ship_idx, i)) {
                                 if (missile->is_active == 1) {
                                     impact_flag = 1;

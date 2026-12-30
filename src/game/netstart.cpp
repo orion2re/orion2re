@@ -155,7 +155,7 @@ namespace NETSTART {
         fields::Deactivate_Auto_Function();
         MAPGEN::Init_Main_Screen(world, MOX::settings.galaxy_size);
         HAROLD::Harold_Init();
-        MOX2::Init_Map_Defaults();
+        MOX2::Init_Map_Defaults(owner.world);
         MAINSCR2::main_screen_fade_in_flag = 1;
         MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
 
@@ -348,7 +348,7 @@ namespace NETSTART {
 
                 if (input != 0) {
                     if (netcode::Net_Get_Users(owner, nullptr) == 1) {
-                        input = GENDRAW::Confirmation_Box(really_start_with_only_1_msg);
+                        input = GENDRAW::Do_Confirmation_Box(owner, really_start_with_only_1_msg);
                     }
                     if (input != 0) {
                         break;
@@ -540,7 +540,7 @@ namespace NETSTART {
 
         MAPGEN::Init_Main_Screen(owner.world, MOX::settings.galaxy_size);
         HAROLD::Harold_Init();
-        MOX2::Init_Map_Defaults();
+        MOX2::Init_Map_Defaults(owner.world);
 
         MAINSCR2::main_screen_fade_in_flag = 1;
         MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
@@ -564,7 +564,7 @@ namespace NETSTART {
     int8_t Request_Race(game::s_game& owner, uint8_t race_idx) {
         auto& world = owner.world;
         while (NETMOX::net.race_selection_changed != 0) {
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
 
         world.players.at(MOX::local_player.id).race = 14;
@@ -699,7 +699,7 @@ namespace NETSTART {
                     if (netcode::Net_Get_Users(owner, nullptr) == connected_count) {
                         if (fields::Get_Input(owner) == MOX::mp_screen->field_id_begin) {
                             if (NETMOX::net.num_connected_players > connected_count) {
-                                payload.begin_state = (int16_t)(uint8_t)GENDRAW::Confirmation_Box(really_begin_game_with_unused_slots_msg);
+                                payload.begin_state = (int16_t)(uint8_t)GENDRAW::Do_Confirmation_Box(owner, really_begin_game_with_unused_slots_msg);
                             } else {
                                 payload.begin_state = 1;
                             }
@@ -739,7 +739,7 @@ namespace NETSTART {
 
         if (world.player_count > 0) {
             for (int32_t i = 0; i < world.player_count; i++) {
-                COLCALC::Do_Player_Colony_Calculations(world, world.players[i].id);
+                COLCALC::Do_Player_Colony_Calculations(owner, world.players[i].id);
             }
         }
 
@@ -797,7 +797,7 @@ namespace NETSTART {
         MAPGEN::Init_Main_Screen(owner.world, MOX::settings.galaxy_size);
         HAROLD::Harold_Init();
         MAINSCR2::main_screen_fade_in_flag = 1;
-        MOX2::Init_Map_Defaults();
+        MOX2::Init_Map_Defaults(owner.world);
         MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
 
         return 1;

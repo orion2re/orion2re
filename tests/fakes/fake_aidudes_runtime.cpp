@@ -228,8 +228,8 @@ namespace COLCALC {
         return 0;
     }
 
-    void Do_Player_Colony_Post_Production(game::s_game_state& state, game::id_player) {
-        status_during_recalculation = test_ships::Rows(state)[0].status;
+    void Do_Player_Colony_Post_Production(game::s_game& owner, game::id_player) {
+        status_during_recalculation = test_ships::Rows(owner.world)[0].status;
     }
 } // namespace COLCALC
 

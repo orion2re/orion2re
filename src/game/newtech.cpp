@@ -68,10 +68,6 @@ namespace newtech {
         for (size_t i = 0; i < scores.size(); ++i) scores[i] = Get_Competition_Tech_Values(world, groups[i], player_id, context);
     }
 
-    s_competition_scores Competition_Tech_Scores(game::id_player player_id) {
-        return Competition_Tech_Scores(game::current_state, player_id);
-    }
-
     s_competition_scores Competition_Tech_Scores(const game::s_game_state& state, game::id_player player_id) {
         s_competition_scores scores;
         Compute_Competition_Tech_Values(state, player_id, scores.categories, Installed_Research_Context());
@@ -445,13 +441,9 @@ namespace newtech {
         }
     }
 
-    int32_t __cdecl Calc_Tech_Value(game::id_player player_id, int16_t tech_app_idx) {
-        if (!player_roster::Find(game::current_state, player_id)) return 0;
-        return Calc_Tech_Value(player_id, tech_app_idx, Competition_Tech_Scores(player_id));
-    }
-
-    int32_t Calc_Tech_Value(game::id_player player_id, int16_t tech_app_idx, const s_competition_scores& scores) {
-        return Calc_Tech_Value(game::current_state, player_id, tech_app_idx, scores);
+    int32_t Calc_Tech_Value(const game::s_game_state& state, game::id_player player_id, int16_t tech_app_idx) {
+        if (!player_roster::Find(state, player_id)) return 0;
+        return Calc_Tech_Value(state, player_id, tech_app_idx, Competition_Tech_Scores(state, player_id));
     }
 
     int32_t Calc_Tech_Value(const game::s_game_state& state, game::id_player player_id, int16_t tech_app_idx, const s_competition_scores& scores) {

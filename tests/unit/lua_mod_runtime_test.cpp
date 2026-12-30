@@ -502,7 +502,7 @@ TEST_CASE("Lua galaxy candidate handles expire after publication and rejection")
             "game.initialized",
             nullptr,
             nullptr,
-            &result));
+            &result, nullptr, &game::current_state));
 
         TEST_LUA_GAME::Reset_();
         orion2re::lua::Reset_Mod_Runtimes(::game::current_game);
@@ -2378,26 +2378,26 @@ TEST_CASE("population growth rules use package order and immutable context") {
     context.total_population = 4;
     context.population_limit = 10;
     context.climate = PLANET_CLIMATE_GAIA;
-    CHECK(orion2re::lua::game::Modify_Population_Growth(
+    CHECK(orion2re::lua::game::Modify_Population_Growth(::game::current_game,
               &context, 5) == 16);
     context.total_population = 11;
     context.population_limit = 10;
-    CHECK(orion2re::lua::game::Modify_Population_Growth(
+    CHECK(orion2re::lua::game::Modify_Population_Growth(::game::current_game,
               &context, 5) == 16);
 
     MOX::game_type = 2;
-    CHECK(orion2re::lua::game::Modify_Population_Growth(
+    CHECK(orion2re::lua::game::Modify_Population_Growth(::game::current_game,
               &context, 5) == 5);
     {
         orion2re::lua::game::s_authoritative_population_growth_scope scope(
             true);
-        CHECK(orion2re::lua::game::Modify_Population_Growth(
+        CHECK(orion2re::lua::game::Modify_Population_Growth(::game::current_game,
                   &context, 5) == 16);
     }
-    CHECK(orion2re::lua::game::Modify_Population_Growth(
+    CHECK(orion2re::lua::game::Modify_Population_Growth(::game::current_game,
               &context, 5) == 5);
     MOX::game_type = 3;
-    CHECK(orion2re::lua::game::Modify_Population_Growth(
+    CHECK(orion2re::lua::game::Modify_Population_Growth(::game::current_game,
               &context, 5) == 5);
     MOX::game_type = prior_game_type;
     orion2re::lua::Reset_Mod_Runtimes(::game::current_game);
@@ -2548,14 +2548,14 @@ TEST_CASE("combat beam damage rules use package order and immutable context") {
     context.weapon_id = 7;
     context.beam_ordinal = 1;
     context.beam_count = 3;
-    CHECK(orion2re::lua::game::Modify_Combat_Beam_Damage(
+    CHECK(orion2re::lua::game::Modify_Combat_Beam_Damage(::game::current_game,
               &context, 5) == 16);
 
     MOX::game_type = 2;
-    CHECK(orion2re::lua::game::Modify_Combat_Beam_Damage(
+    CHECK(orion2re::lua::game::Modify_Combat_Beam_Damage(::game::current_game,
               &context, 5) == 5);
     MOX::game_type = 3;
-    CHECK(orion2re::lua::game::Modify_Combat_Beam_Damage(
+    CHECK(orion2re::lua::game::Modify_Combat_Beam_Damage(::game::current_game,
               &context, 5) == 5);
     MOX::game_type = prior_game_type;
     orion2re::lua::Reset_Mod_Runtimes(::game::current_game);

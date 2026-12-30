@@ -355,7 +355,7 @@ namespace NETMOX {
     void __cdecl Net_Debug_Log(const char*, ...) {
     }
 
-    int32_t __cdecl Mox_Send_Message(int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len) {
+    int32_t Mox_Send_Message(game::s_game&, int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len) {
         DOCTEST_REQUIRE(packet_len == sizeof(sent_tactical_message));
         sent_net_id = recipient_net_id;
         sent_packet_type = msg_type;
@@ -427,15 +427,15 @@ namespace CMBTMIS {
         return MOX::missile[missile_idx].owner.get();
     }
 
-    int32_t __cdecl Get_Missile_Hits(int16_t, int16_t, uint16_t) {
+    int32_t Get_Missile_Hits(const game::s_game_state&, int16_t, game::owner_slot, uint16_t) {
         return 1;
     }
 
-    int64_t __cdecl Missile_Dcv(int16_t, game::owner_slot) {
+    int64_t Missile_Dcv(const game::s_game_state&, const game::s_combat_context&, int16_t, game::owner_slot) {
         return 0;
     }
 
-    char __cdecl Move_Missile(int16_t missile_idx, int16_t, int16_t, int16_t) {
+    char Move_Missile(game::s_game&, int16_t missile_idx, int16_t, int16_t, int16_t) {
         s_missile* missile = &MOX::missile[missile_idx];
         missile->x -= 2;
         missile->y -= 1;
@@ -510,7 +510,7 @@ namespace CMBTFIRE {
         return sub_space_teleporter_enabled;
     }
 
-    int16_t __cdecl Weapon_In_Range(int16_t, int16_t, int16_t, int16_t, int16_t) {
+    int16_t Weapon_In_Range(const game::s_game_state&, int16_t, int16_t, int16_t, int16_t, int16_t) {
         return weapon_in_range;
     }
 
@@ -847,7 +847,7 @@ DOCTEST_TEST_CASE("weapon HUD colors the count separately from the label") {
         printed_count_color = 0;
         printed_label_color = 0;
 
-        CMBTDRW1::Draw_Weapon_Status_Display(test_case.target, -1);
+        CMBTDRW1::Draw_Weapon_Status_Display(game::current_state, test_case.target, -1);
 
         DOCTEST_CHECK(printed_count_color == test_case.count_color);
         DOCTEST_CHECK(printed_label_color == test_case.label_color);
@@ -862,7 +862,7 @@ DOCTEST_TEST_CASE("weapon status is empty without a selected ship") {
     for (int16_t cur_ship : {-1, 1}) {
         MOX::cur_ship = cur_ship;
         font_style_selected = false;
-        CMBTDRW1::Draw_Weapon_Status_Display(-1, -1);
+        CMBTDRW1::Draw_Weapon_Status_Display(game::current_state, -1, -1);
         DOCTEST_CHECK_FALSE(font_style_selected);
     }
 }
@@ -890,7 +890,7 @@ DOCTEST_TEST_CASE("tactical planets use size-specific draw offsets") {
 
         int16_t x = -1;
         int16_t y = -1;
-        CMBTDRW1::Get_Draw_Ship_Offsets(0, &x, &y);
+        CMBTDRW1::Get_Draw_Ship_Offsets(game::current_state, 0, &x, &y);
 
         DOCTEST_CHECK(x == test_case.x);
         DOCTEST_CHECK(y == test_case.y);
@@ -899,7 +899,7 @@ DOCTEST_TEST_CASE("tactical planets use size-specific draw offsets") {
     MOX::cmbt_colony_id = game::NO_COLONY;
     int16_t x = -1;
     int16_t y = -1;
-    CMBTDRW1::Get_Draw_Ship_Offsets(0, &x, &y);
+    CMBTDRW1::Get_Draw_Ship_Offsets(game::current_state, 0, &x, &y);
 
     DOCTEST_CHECK(x == 7);
     DOCTEST_CHECK(y == 7);
@@ -1037,7 +1037,7 @@ DOCTEST_TEST_CASE("current ship minimap pulse matches static blips on classic an
             for (int8_t size = 0; size < SHIP_SIZE_COUNT; ++size) {
                 MOX::combat_data[1].size_class = size;
                 drawn_positions.clear();
-                CMBTDRW1::Draw_Reduced_Combat_Map();
+                CMBTDRW1::Draw_Reduced_Combat_Map(game::current_state);
                 DOCTEST_REQUIRE_FALSE(drawn_positions.empty());
                 const s_draw_position static_position = drawn_positions.front();
                 DOCTEST_CHECK(static_position.x == 560);
@@ -1077,7 +1077,7 @@ DOCTEST_TEST_CASE("current planet minimap pulse matches static planet markers") 
         for (int8_t size = PLANET_SIZE_TINY; size < PLANET_SIZE_COUNT; ++size) {
             test_planets::Record(0).size = size;
             drawn_positions.clear();
-            CMBTDRW1::Draw_Reduced_Combat_Map();
+            CMBTDRW1::Draw_Reduced_Combat_Map(game::current_state);
             DOCTEST_REQUIRE_FALSE(drawn_positions.empty());
             const s_draw_position static_position = drawn_positions.front();
             DOCTEST_CHECK(static_position.x == 560 + (size == PLANET_SIZE_TINY ? 0 : size - 7));
@@ -1106,7 +1106,7 @@ DOCTEST_TEST_CASE("high-slot flyers use the expanded minimap scale") {
     missile->y = (MAX_COMBAT_GRID_HEIGHT - 1) * 20 + 8;
 
     drawn_positions.clear();
-    CMBTDRW1::Draw_Reduced_Combat_Map();
+    CMBTDRW1::Draw_Reduced_Combat_Map(game::current_state);
     DOCTEST_REQUIRE(drawn_positions.size() == 1);
     DOCTEST_CHECK(drawn_positions.front().x == 560);
     DOCTEST_CHECK(drawn_positions.front().y == 465);
@@ -1150,26 +1150,26 @@ DOCTEST_TEST_CASE("interactive immobilization never makes movement negative") {
 DOCTEST_TEST_CASE("strict combat sequencing reverses the waited ship order") {
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 1);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 2);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 3);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 3);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 2);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_DONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 1);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_DONE) == 1);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_DONE) == 1);
 }
 
 DOCTEST_TEST_CASE("ship selection clears a lingering missile warning") {
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
     MOX::missile_warning = 1;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::missile_warning == 0);
 
@@ -1177,7 +1177,7 @@ DOCTEST_TEST_CASE("ship selection clears a lingering missile warning") {
     TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
     MOX::missile_warning = 1;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::missile_warning == 0);
 }
@@ -1189,15 +1189,15 @@ DOCTEST_TEST_CASE("initiative turn order retains stasis ships for later release"
     DOCTEST_CHECK(COMBAT1::Combat_Ship_Participates_In_Turn_Order(3, false));
     DOCTEST_CHECK_FALSE(COMBAT1::Combat_Ship_Participates_In_Pass(3, false));
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_DONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 2);
 
     MOX::combat_data[3].stasis_source_idx = COMBAT_SHIP_NONE;
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_DONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 3);
 }
@@ -1232,7 +1232,7 @@ DOCTEST_TEST_CASE("turn-order stasis retention follows initiative and Time Warp 
 
 DOCTEST_TEST_CASE("strict owner-change advance preserves a capture-restored slot") {
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 1);
 
@@ -1241,7 +1241,7 @@ DOCTEST_TEST_CASE("strict owner-change advance preserves a capture-restored slot
         MOX::ship_turn_order, MAX_COMBAT_SHIPS, MOX::cur_ship);
     MOX::combat_data[MOX::cur_ship].owner = factions::From_Legacy(1);
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 1);
     DOCTEST_CHECK(MOX::ship_turn_order[MOX::cur_ptr] == 1);
@@ -1273,9 +1273,9 @@ DOCTEST_TEST_CASE("strict combat wait cost saturates at remaining movement") {
     COMBAT1::wait_movement_cost = UINT16_MAX;
     MOX::combat_data[1].movement_left = 3;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
     DOCTEST_CHECK((MOX::combat_data[1].movement_left == 0));
 }
 
@@ -1283,13 +1283,13 @@ DOCTEST_TEST_CASE("strict combat wait charges each ship only once") {
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
     COMBAT1::wait_movement_cost = 4;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
     DOCTEST_CHECK((MOX::combat_data[1].movement_left == 6));
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 3);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
     DOCTEST_CHECK((MOX::combat_data[3].movement_left == 6));
 }
 
@@ -1299,12 +1299,12 @@ DOCTEST_TEST_CASE("strict automatic wait cost is deferred until the wait stage")
     game::current_state.players[MOX::combat_data[1].owner.code].objectives =
         PLAYER_OBJECTIVE_MILITARIST;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_AUTOMATIC) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_AUTOMATIC) == 0);
     DOCTEST_CHECK((MOX::combat_data[1].movement_left == 10));
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_DONE) == 0);
     DOCTEST_CHECK((MOX::combat_data[1].movement_left == 6));
 }
 
@@ -1313,14 +1313,14 @@ DOCTEST_TEST_CASE("strict sequencing includes ships restored during the wait sta
     MOX::ship_turn_order[2] = -10;
     COMBAT1::Reset_Strict_Combat_Sequence(game::current_combat);
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 2);
 
     COMBAT1::Restore_Captured_Ship_To_Turn_Order(
         MOX::ship_turn_order, MAX_COMBAT_SHIPS, 3);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_DONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 3);
 }
 
@@ -1330,7 +1330,7 @@ DOCTEST_TEST_CASE("classic selection skips retreating and already-done ships") {
     MOX::combat_data[1].is_retreating = 1;
     CMBTFIR2::Set_Combat_Ship_Done(2);
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 3);
 }
 
@@ -1338,7 +1338,7 @@ DOCTEST_TEST_CASE("strict combat sequencing skips side-ended ships") {
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
     MOX::side_end_of_turn[0] = 1;
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 2);
     DOCTEST_CHECK(CMBTFIR2::Combat_Ship_Done(1) == 1);
     DOCTEST_CHECK(CMBTFIR2::Combat_Ship_Done(3) == 1);
@@ -1348,9 +1348,9 @@ DOCTEST_TEST_CASE("strict side wait moves every remaining friendly ship to the w
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
     COMBAT1::wait_movement_cost = 4;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 2);
     DOCTEST_CHECK((MOX::combat_data[1].movement_left == 6));
@@ -1362,17 +1362,17 @@ DOCTEST_TEST_CASE("strict side wait records stasis ships before functional selec
     COMBAT1::wait_movement_cost = 4;
     MOX::combat_data[3].stasis_source_idx = 1;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 2);
     DOCTEST_CHECK((MOX::combat_data[3].movement_left == 6));
     DOCTEST_CHECK(MOX::ship_turn_order[2] == -1);
 
     MOX::combat_data[3].stasis_source_idx = COMBAT_SHIP_NONE;
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_DONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 3);
     DOCTEST_CHECK((MOX::combat_data[3].movement_left == 6));
@@ -1384,16 +1384,16 @@ DOCTEST_TEST_CASE("strict side-waited stasis ships remain in the wait stage") {
     COMBAT1::wait_movement_cost = 4;
     MOX::combat_data[3].stasis_source_idx = 1;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_DONE) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 1);
 
     MOX::combat_data[3].stasis_source_idx = COMBAT_SHIP_NONE;
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_DONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 3);
     DOCTEST_CHECK((MOX::combat_data[3].movement_left == 6));
@@ -1403,15 +1403,15 @@ DOCTEST_TEST_CASE("strict side wait in the wait stage is a safe no-op") {
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
     COMBAT1::wait_movement_cost = 4;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 3);
     const int16_t movement = MOX::combat_data[3].movement_left;
     const int16_t pointer = MOX::cur_ptr;
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                       COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 3);
     DOCTEST_CHECK(MOX::cur_ptr == pointer);
@@ -1421,10 +1421,10 @@ DOCTEST_TEST_CASE("strict side wait in the wait stage is a safe no-op") {
 DOCTEST_TEST_CASE("strict exhaustion clears cursors and writes the queue sentinel") {
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_DONE) == 1);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_DONE) == 1);
     DOCTEST_CHECK(MOX::cur_ship == -1);
     DOCTEST_CHECK(MOX::cur_ptr == -1);
     DOCTEST_CHECK(MOX::ship_turn_order[0] == -10);
@@ -1435,13 +1435,13 @@ DOCTEST_TEST_CASE("classic side wait yields to the opponent and dual waits resum
     COMBAT1::ship_initiative = 1;
     COMBAT1::Reset_Combat_Side_Waits();
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 2);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
     DOCTEST_CHECK(factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) ==
         MOX::attacking_faction.code);
@@ -1451,7 +1451,7 @@ DOCTEST_TEST_CASE("classic initial selection starts at the first eligible ship")
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
     TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::cur_ptr == 0);
     DOCTEST_CHECK(MOX::cur_ship == 1);
 }
@@ -1460,13 +1460,13 @@ DOCTEST_TEST_CASE("classic done visits each queue entry once and terminates") {
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
     TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_DONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 2);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_DONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 3);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_DONE) == 1);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_DONE) == 1);
     DOCTEST_CHECK(MOX::ship_turn_order[0] == -1);
     DOCTEST_CHECK(MOX::ship_turn_order[1] == -1);
     DOCTEST_CHECK(MOX::ship_turn_order[2] == -1);
@@ -1478,14 +1478,14 @@ DOCTEST_TEST_CASE("classic wait advances without consuming the current queue slo
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
     TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 2);
     DOCTEST_CHECK(MOX::ship_turn_order[0] == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_DONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 3);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_DONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 1);
 }
 
@@ -1496,7 +1496,7 @@ DOCTEST_TEST_CASE("classic automatic advances once after caller consumes the shi
     MOX::cur_ship = 1;
     MOX::ship_turn_order[0] = -1;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_AUTOMATIC) == 0);
     DOCTEST_CHECK(MOX::cur_ptr == 1);
     DOCTEST_CHECK(MOX::cur_ship == 2);
@@ -1508,7 +1508,7 @@ DOCTEST_TEST_CASE("classic selection skips invalid and side-ended queue entries"
     MOX::combat_data[1].is_captured = 1;
     MOX::side_end_of_turn[1] = 1;
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 3);
 }
 
@@ -1524,7 +1524,7 @@ DOCTEST_TEST_CASE("classic selection skips an undefended planet") {
     MOX::ship_turn_order[4] = -10;
     planet_defenses = 0;
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 1);
 }
 
@@ -1533,9 +1533,9 @@ DOCTEST_TEST_CASE("classic side wait is ignored when the opponent is absent") {
     TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
     MOX::ship_turn_order[1] = -1;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(game::current_state,
                       COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 1);
 }
@@ -1544,14 +1544,14 @@ DOCTEST_TEST_CASE("classic side wait resets between tactical turns") {
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
     TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
     DOCTEST_REQUIRE(MOX::cur_ship == 2);
     COMBAT1::Reset_Combat_Side_Waits();
     MOX::cur_ptr = -1;
     MOX::cur_ship = -1;
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 1);
 }
 
@@ -1562,7 +1562,7 @@ DOCTEST_TEST_CASE("side wait has no effect when initiative is disabled") {
     MOX::cur_ptr = 1;
     MOX::cur_ship = 2;
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(game::current_state,
                       COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
     DOCTEST_CHECK(MOX::cur_ptr == 1);
     DOCTEST_CHECK(MOX::cur_ship == 2);
@@ -1602,16 +1602,16 @@ DOCTEST_TEST_CASE("combat side wait field is absent when initiative is disabled"
 
     DOCTEST_CHECK_FALSE(COMBAT1::Combat_Side_Wait_Is_Available());
     DOCTEST_CHECK(COMBAT1::Add_Combat_Side_Wait_Field() == -100);
-    DOCTEST_CHECK(COMBAT1::Select_After_Combat_Side_Wait() == 0);
+    DOCTEST_CHECK(COMBAT1::Select_After_Combat_Side_Wait(game::current_state) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 1);
 }
 
 DOCTEST_TEST_CASE("combat side wait field is absent during the strict wait stage") {
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state, COMBAT_SHIP_ACTION_WAIT) == 0);
 
     DOCTEST_CHECK_FALSE(COMBAT1::Combat_Side_Wait_Is_Available());
     DOCTEST_CHECK(COMBAT1::Add_Combat_Side_Wait_Field() == -100);
@@ -1623,9 +1623,11 @@ DOCTEST_TEST_CASE("combat side wait message has value 10017 and zero arguments")
     memset(&sent_tactical_message, 0xff, sizeof(sent_tactical_message));
     MOX::cur_combat_x = 12;
     MOX::cur_combat_y = 34;
-    game::current_state.players[1].network_player_id = 9;
+    game::s_game owner;
+    owner.world.players[1].network_player_id = 9;
+    owner.world.random_seed = 0x12345678;
 
-    DOCTEST_CHECK(COMBAT1::Send_Combat_Side_Wait_Message(game::id_player{1}) == 1);
+    DOCTEST_CHECK(COMBAT1::Send_Combat_Side_Wait_Message(owner, game::id_player{1}) == 1);
     DOCTEST_CHECK(sent_message_count == 1);
     DOCTEST_CHECK(sent_net_id == 9);
     DOCTEST_CHECK(sent_packet_type == TACTICAL_NET_PACKET_ACTION);
@@ -1650,15 +1652,15 @@ DOCTEST_TEST_CASE("strict initiative comparator uses complete attack values and 
     int16_t first = 1;
     int16_t second = 2;
     int16_t third = 3;
-    DOCTEST_CHECK(COMBAT1::qsort_ship_initiative(&first, &second) < 0);
-    DOCTEST_CHECK(COMBAT1::qsort_ship_initiative(&second, &third) < 0);
-    DOCTEST_CHECK(COMBAT1::qsort_ship_initiative(&first, &third) < 0);
+    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(game::current_state, game::current_combat, first, second) < 0);
+    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(game::current_state, game::current_combat, second, third) < 0);
+    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(game::current_state, game::current_combat, first, third) < 0);
 
     MOX::combat_data[1].tac_val_attack = 10;
     MOX::combat_data[2].tac_val_attack = 10;
     MOX::combat_data[1].crew_quality = CREW_QUALITY_REGULAR;
     MOX::combat_data[2].crew_quality = CREW_QUALITY_ELITE;
-    DOCTEST_CHECK(COMBAT1::qsort_ship_initiative(&first, &second) > 0);
+    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(game::current_state, game::current_combat, first, second) > 0);
 }
 
 DOCTEST_TEST_CASE("strict initiative compares Antaran owner 8 by crew quality") {
@@ -1672,7 +1674,7 @@ DOCTEST_TEST_CASE("strict initiative compares Antaran owner 8 by crew quality") 
     MOX::combat_data[2].crew_quality = CREW_QUALITY_ELITE;
     MOX::combat_data[3].unit_status = 5;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(game::current_state,
                         COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::cur_ship == 2);
 }
@@ -1695,9 +1697,9 @@ DOCTEST_TEST_CASE("initiative follows ship key for experience and roster order f
     int16_t first = 1, second = 2;
 
     test_ships::Rows(state).Swap_Rows(0, 1);
-    DOCTEST_CHECK(COMBAT1::qsort_ship_initiative(&first, &second) < 0);
+    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(state, game::current_combat, first, second) < 0);
     test_ships::Rows(state)[0].crew_experience = 80;
-    DOCTEST_CHECK(COMBAT1::qsort_ship_initiative(&first, &second) > 0);
+    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(state, game::current_combat, first, second) > 0);
 }
 
 DOCTEST_TEST_CASE("sphere safety scoring handles thousands of flyer groups") {
@@ -1713,11 +1715,11 @@ DOCTEST_TEST_CASE("sphere safety scoring handles thousands of flyer groups") {
         MOX::missile[i].quantity = 396;
         MOX::missile[i].owner = factions::From_Legacy(0);
     }
-    DOCTEST_CHECK_FALSE(CMBTAI::Safe_To_Fire_Sphere_Weapon(0));
+    DOCTEST_CHECK_FALSE(CMBTAI::Safe_To_Fire_Sphere_Weapon(game::current_state, 0));
     for (int16_t i = 0; i < MAX_COMBAT_FLYERS_PER_SIDE; ++i) {
         MOX::missile[i].owner = factions::From_Legacy(1);
     }
-    DOCTEST_CHECK(CMBTAI::Safe_To_Fire_Sphere_Weapon(0));
+    DOCTEST_CHECK(CMBTAI::Safe_To_Fire_Sphere_Weapon(game::current_state, 0));
     memset(missiles, 0, sizeof(missiles));
 }
 
@@ -1811,13 +1813,13 @@ DOCTEST_TEST_CASE("retreat validation preserves rotation-time capture state") {
     s_combat_data* ship = &MOX::combat_data[0];
     ship->is_retreating = 1;
 
-    DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(0));
+    DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(game::current_state, 0));
 
     ship->owner = factions::From_Legacy(1);
     ship->is_captured = 1;
     ship->is_retreating = 0;
 
-    DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(0));
+    DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(game::current_state, 0));
     DOCTEST_CHECK(factions::Legacy_Code(ship->owner) == 1);
     DOCTEST_CHECK(ship->is_captured == 1);
     DOCTEST_CHECK(ship->unit_status == 0);
@@ -1831,11 +1833,11 @@ DOCTEST_TEST_CASE("retreat validation rejects rotation-time immobilization") {
     ship->is_retreating = 1;
     ship->movement_left = 3;
 
-    DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(0));
+    DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(game::current_state, 0));
 
     ship->drive_current_hits = 0;
 
-    DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(0));
+    DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(game::current_state, 0));
     DOCTEST_CHECK(ship->unit_status == 0);
     DOCTEST_CHECK(ship->is_retreating == 0);
     DOCTEST_CHECK((ship->movement_left == 0));
@@ -1847,13 +1849,13 @@ DOCTEST_TEST_CASE("retreat validation rejects telepathic capture without a captu
     s_combat_data* ship = &MOX::combat_data[0];
     ship->is_retreating = 1;
 
-    DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(0));
+    DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(game::current_state, 0));
 
     ship->owner = factions::From_Legacy(1);
     ship->is_captured = 0;
     ship->is_retreating = 0;
 
-    DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(0));
+    DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(game::current_state, 0));
     DOCTEST_CHECK(factions::Legacy_Code(ship->owner) == 1);
     DOCTEST_CHECK(ship->is_captured == 0);
     DOCTEST_CHECK(ship->unit_status == 0);
@@ -1920,8 +1922,8 @@ DOCTEST_TEST_CASE("ship range exposes tactical squares without changing legacy r
     MOX::combat_data[1].x = 16;
     MOX::combat_data[1].y = 10;
 
-    DOCTEST_CHECK(CMBTAI::Range_To_Ship_Squares(0, 1) == 6);
-    DOCTEST_CHECK(CMBTAI::Range_To_Ship(0, 1) == 2);
+    DOCTEST_CHECK(CMBTAI::Range_To_Ship_Squares(game::current_state, game::current_combat, 0, 1) == 6);
+    DOCTEST_CHECK(CMBTAI::Range_To_Ship(game::current_state, game::current_combat, 0, 1) == 2);
 }
 
 DOCTEST_TEST_CASE("ship to point range measures pixels before scaling") {
@@ -1968,11 +1970,11 @@ DOCTEST_TEST_CASE("missile target selection excludes range thirty") {
     MOX::ordnance_bonus[0] = 100;
 
     int32_t value = 0;
-    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(1, &value) == 0);
+    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(game::current_state, 1, &value) == 0);
     DOCTEST_CHECK(value > -5000);
 
     missile->x = 1760;
-    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(1, &value) == -1);
+    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(game::current_state, 1, &value) == -1);
     DOCTEST_CHECK(value == -20000);
 
     weapon_in_range = false;
@@ -2087,7 +2089,7 @@ DOCTEST_TEST_CASE("simulated rotation restores missile bearing") {
     TEST_MISSILE_BEARING::Reset_();
 
     int16_t target_facing = 1;
-    CMBTMOV1::Rotate_Ship_Until_Impact(0, &target_facing);
+    CMBTMOV1::Rotate_Ship_Until_Impact(game::current_game, 0, &target_facing);
 
     DOCTEST_CHECK((MOX::missile[0].x == 100));
     DOCTEST_CHECK((MOX::missile[0].y == 50));
@@ -2138,11 +2140,11 @@ DOCTEST_TEST_CASE("Hard Shields stop inherent Shield Piercing in expected damage
     MOX::ordnance_bonus[10] = 100;
     has_hard_shields = true;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(game::current_state,
                       1, WEAPON_NUCLEAR_MISSILE, 1, 0, game::owner_slot{10}) == 0);
 
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].natural_mods = 0;
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(game::current_state,
                       1,
                       WEAPON_NUCLEAR_MISSILE,
                       1,
@@ -2160,12 +2162,12 @@ DOCTEST_TEST_CASE("armor-bypassing beams have no expected planetary damage") {
     TECHDATA::weapons[WEAPON_LASER_CANNON].min_damage = 10;
     TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = 10;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Beam_Bomb_Damage(
+    DOCTEST_CHECK(CMBTAI::Expected_Beam_Bomb_Damage(game::current_state,
                       0, 0, 0, 1, 1, TARGET_TYPE_SHIP) > 0);
 
     TECHDATA::weapons[WEAPON_LASER_CANNON].natural_mods =
         WEAPON_NATURAL_FLAG_IGNORES_ARMOR_STRUCTURE;
-    DOCTEST_CHECK(CMBTAI::Expected_Beam_Bomb_Damage(
+    DOCTEST_CHECK(CMBTAI::Expected_Beam_Bomb_Damage(game::current_state,
                       0, 0, 0, 1, 1, TARGET_TYPE_SHIP) == 0);
 }
 
@@ -2178,7 +2180,7 @@ DOCTEST_TEST_CASE("expected beam damage retains configured unsigned words") {
     TECHDATA::weapons[WEAPON_LASER_CANNON].min_damage = UINT16_MAX;
     TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = UINT16_MAX;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Beam_Bomb_Damage(
+    DOCTEST_CHECK(CMBTAI::Expected_Beam_Bomb_Damage(game::current_state,
                       0, 0, 1, 1, 1, TARGET_TYPE_SHIP) == UINT16_MAX);
 }
 
@@ -2268,7 +2270,7 @@ DOCTEST_TEST_CASE("fighter expected damage retains the 1.50 absorber exception")
     MOX::ordnance_bonus[0] = 100;
     has_energy_absorber = true;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(game::current_state,
                       1, WEAPON_BOMBER, 1, 0, game::owner_slot{0}) == 40);
 }
 
@@ -2282,7 +2284,7 @@ DOCTEST_TEST_CASE("fighter expected damage retains the 1.50 Shield Piercing exce
     MOX::fighter_bomb_type[0] = WEAPON_NUCLEAR_BOMB;
     MOX::ordnance_bonus[0] = 100;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(game::current_state,
                       1,
                       WEAPON_BOMBER,
                       1,
@@ -2297,7 +2299,7 @@ DOCTEST_TEST_CASE("1.50 expected damage keeps Enveloping against planets") {
     MOX::ordnance_bonus[10] = 100;
     CMBTFIRE::planet_non_enveloping = 1;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(game::current_state,
                       0,
                       WEAPON_NUCLEAR_MISSILE,
                       1,
@@ -2313,7 +2315,7 @@ DOCTEST_TEST_CASE("cloak prediction applies the configured missile miss percenta
     MOX::ordnance_bonus[10] = 100;
     CMBTMIS::missile_defense.cloaking_device_missile_miss_percent = 30;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(game::current_state,
                       1, WEAPON_NUCLEAR_MISSILE, 1, 0, game::owner_slot{10}) == 70);
 }
 
@@ -2329,7 +2331,7 @@ DOCTEST_TEST_CASE("1.50 special expected damage retains negative estimates") {
     MOX::combat_data[1].shield_type = 0;
     MOX::combat_data[1].shield_current_hits = 1;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Weapon_Damage(
+    DOCTEST_CHECK(CMBTAI::Expected_Weapon_Damage(game::current_state,
                       0, 0, 1, TARGET_TYPE_SHIP, 0) == -20);
 }
 
@@ -2360,7 +2362,7 @@ DOCTEST_TEST_CASE("expected missile damage applies absorber before MIRV") {
     MOX::combat_data[1].tac_val_evade = 0;
     MOX::ordnance_bonus[10] = 100;
     has_energy_absorber = true;
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(game::current_state,
                       1,
                       WEAPON_NUCLEAR_MISSILE,
                       1,
@@ -2396,7 +2398,7 @@ DOCTEST_TEST_CASE("simulated movement restores missile bearing") {
     int16_t destination_x = 40;
     int16_t destination_y = 0;
     int16_t destination_facing = 0;
-    CMBTMOV1::Test_Move_Until_Impact(
+    CMBTMOV1::Test_Move_Until_Impact(game::current_game,
         0, &destination_x, &destination_y, &destination_facing);
 
     DOCTEST_CHECK((MOX::missile[0].x == 100));
@@ -2421,7 +2423,7 @@ DOCTEST_TEST_CASE("simulated movement steps do not depend on the animation speed
         int16_t destination_x = 40;
         int16_t destination_y = 0;
         int16_t destination_facing = 0;
-        CMBTMOV1::Test_Move_Until_Impact(
+        CMBTMOV1::Test_Move_Until_Impact(game::current_game,
             0, &destination_x, &destination_y, &destination_facing);
 
         DOCTEST_CHECK(last_interpolation_step == 2);

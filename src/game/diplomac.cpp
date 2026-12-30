@@ -258,9 +258,6 @@ namespace diplomac {
     };
 
     static void Clear_Last_Threat_Turn(game::s_game_state& state, game::id_player player, game::id_player target);
-    static void Set_Demands(game::s_game_state& state, game::id_player player, game::id_player target, const s_demand_draft& draft);
-    static int16_t Get_Demands(game::s_game_state& state, game::id_player player, game::id_player target,
-        int16_t severity, int16_t tribute, int16_t tech, int16_t gold, int16_t system, s_demand_draft& draft);
 
     static int16_t Sneak_Attack_Evaluations(game::s_game_state& state, game::id_player player_key, game::id_player target_key,
         int16_t* out_eval_threshold, int16_t* out_message_id, s_demand_draft& draft) {
@@ -597,10 +594,6 @@ namespace diplomac {
         }
     }
 
-    void Init_Diplomatic_Relations() {
-        Init_Diplomatic_Relations(game::current_state);
-    }
-
     void Init_Diplomatic_Relations(game::s_game_state& state) {
         for (int16_t i = 0; i < state.player_count; ++i) {
             auto& player = state.players[i];
@@ -880,10 +873,6 @@ namespace diplomac {
         return (int16_t)(uint8_t)state.players[player_idx].personality;
     }
 
-    int16_t __cdecl Get_Player_Diplomacy_Personality(game::id_player player, game::id_player target) {
-        return Get_Player_Diplomacy_Personality(game::current_state, player, target);
-    }
-
     /**
      * @brief Calculates a weighted count of players at war with the specified player.
      * 
@@ -920,10 +909,6 @@ namespace diplomac {
         return war_count;
     }
 
-    int16_t __cdecl Get_War_Count(game::id_player player, game::id_player exclude) {
-        return Get_War_Count(game::current_state, player, exclude);
-    }
-
     static void Sneak_Attack_Or_Declare_War(game::s_game_state& state, game::id_player attacker_key, game::id_player target_key, int8_t message_idx) {
         int attacker_idx = legacy_world::Encode_Player_Slot(attacker_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
@@ -950,10 +935,6 @@ namespace diplomac {
             Declare_War(state, target_key, attacker_key);
             attacker.diplomacy_message[target_idx] = message_idx + 56;
         }
-    }
-
-    void __cdecl Sneak_Attack_Or_Declare_War(game::id_player attacker, game::id_player target, int8_t message) {
-        Sneak_Attack_Or_Declare_War(game::current_state, attacker, target, message);
     }
 
     void Determine_First_Contacts(game::s_game_state& state) {
@@ -1098,10 +1079,6 @@ namespace diplomac {
         }
     }
 
-    void __cdecl Start_Tribute_Treaty(game::id_player player_key, game::id_player target_key, int16_t amount) {
-        Start_Tribute_Treaty(game::current_state, player_key, target_key, amount);
-    }
-
     void Start_Tribute_Treaty(game::s_game_state& state, game::id_player player_key, game::id_player target_key, int16_t amount) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
@@ -1120,10 +1097,6 @@ namespace diplomac {
         // Update peace duration for target_idx based on personality
         int16_t personality2 = Get_Player_Diplomacy_Personality(state, target_key, player_key);
         target.peace_duration[player_idx] += (int8_t)(personality_peace_duration[personality2] * 2);
-    }
-
-    void __cdecl Start_Treaty(game::id_player p1_key, game::id_player p2_key, int16_t treaty_type) {
-        Start_Treaty(game::current_state, p1_key, p2_key, treaty_type);
     }
 
     void Start_Treaty(game::s_game_state& state, game::id_player p1_key, game::id_player p2_key, int16_t treaty_type) {
@@ -1230,10 +1203,6 @@ namespace diplomac {
         }
     }
 
-    void __cdecl Declare_War(game::id_player player, game::id_player target) {
-        Declare_War(game::current_state, player, target);
-    }
-
     int Fleet_Strength_Comparison(const game::s_game_state& state, game::id_player player_idx_1_key, game::id_player player_idx_2_key) {
         int player_idx_1 = legacy_world::Encode_Player_Slot(player_idx_1_key);
         int player_idx_2 = legacy_world::Encode_Player_Slot(player_idx_2_key);
@@ -1259,10 +1228,6 @@ namespace diplomac {
         return (int)result;
     }
 
-    int __cdecl Fleet_Strength_Comparison(game::id_player player, game::id_player target) {
-        return Fleet_Strength_Comparison(game::current_state, player, target);
-    }
-
     /**
      * Compares the total research strength between two players and returns a relative score.
      * Calculated as: (100 * player1_research) / (player2_research + 1) + 1
@@ -1277,10 +1242,6 @@ namespace diplomac {
 
         // DIV instruction in assembly performs unsigned division.
         return (int)(scaled_research1 / divisor) + 1;
-    }
-
-    int __cdecl Tech_Strength_Comparison(game::id_player player, game::id_player target) {
-        return Tech_Strength_Comparison(game::current_state, player, target);
     }
 
     /**
@@ -1301,10 +1262,6 @@ namespace diplomac {
         // Division by zero is avoided by the +1 in the denominator.
         // The return value is the quotient + 1.
         return (int)((maint_1 * 100) / (maint_2 + 1) + 1);
-    }
-
-    int __cdecl Maintenance_Strength_Comparison(game::id_player player, game::id_player target) {
-        return Maintenance_Strength_Comparison(game::current_state, player, target);
     }
 
     static void Reward_Check(game::s_game_state& state, game::id_player p_a_key, game::id_player p_b_key, int16_t system) {
@@ -1334,10 +1291,6 @@ namespace diplomac {
                 }
             }
         }
-    }
-
-    void __cdecl Change_Relations(int16_t amount, game::id_player p_a_key, game::id_player p_b_key, int16_t incident, int16_t system, int16_t value) {
-        Change_Relations(game::current_state, amount, p_a_key, p_b_key, incident, system, value);
     }
 
     void Change_Relations(game::s_game_state& state, int16_t amount,
@@ -1502,10 +1455,6 @@ namespace diplomac {
         }
     }
 
-    void __cdecl Break_Treaties(game::id_player p1_key, game::id_player p2_key) {
-        Break_Treaties(game::current_state, p1_key, p2_key);
-    }
-
     void Break_Treaties(game::s_game_state& state, game::id_player p1_key, game::id_player p2_key) {
         auto* p1 = player_roster::Find(state, p1_key);
         auto* p2 = player_roster::Find(state, p2_key);
@@ -1608,10 +1557,6 @@ namespace diplomac {
         p2->peace_modifier[p1_idx] = -200;
     }
 
-    void __cdecl Break_Trade(game::id_player p1_key, game::id_player p2_key) {
-        Break_Trade(game::current_state, p1_key, p2_key);
-    }
-
     void Break_Trade(game::s_game_state& state, game::id_player p1_key, game::id_player p2_key) {
         auto* plr1 = player_roster::Find(state, p1_key);
         auto* plr2 = player_roster::Find(state, p2_key);
@@ -1677,10 +1622,6 @@ namespace diplomac {
         }
     }
 
-    void __cdecl Limit_Treaty_Modifiers() {
-        Limit_Treaty_Modifiers(game::current_state);
-    }
-
     static void Limit_Treaty_Modifiers(game::s_game_state& state) {
         for (int i = 0; i < (int)state.player_count; ++i) {
             for (int j = 0; j < (int)state.player_count; ++j) {
@@ -1702,10 +1643,6 @@ namespace diplomac {
     /**
      * Chooses a positive diplomacy message and any follow-up demand for the current incident.
      */
-    void __cdecl Determine_Good_Message(game::id_player player_key, game::id_player other_player_key) {
-        Determine_Good_Message(game::current_state, player_key, other_player_key);
-    }
-
     static void Determine_Good_Message(game::s_game_state& state, game::id_player player_key, game::id_player other_player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int other_player_idx = legacy_world::Encode_Player_Slot(other_player_key);
@@ -1774,10 +1711,6 @@ namespace diplomac {
             default:
                 break;
         }
-    }
-
-    void __cdecl Determine_Bad_Message(game::id_player current_player_key, game::id_player target_player_key) {
-        Determine_Bad_Message(game::current_state, current_player_key, target_player_key);
     }
 
     static void Determine_Bad_Message(game::s_game_state& state, game::id_player current_player_key, game::id_player target_player_key) {
@@ -1881,10 +1814,6 @@ namespace diplomac {
         }
     }
 
-    void __cdecl Peace_Proposal(game::id_player player_key, game::id_player target_key, int16_t) {
-        Peace_Proposal(game::current_state, player_key, target_key);
-    }
-
     static void Peace_Proposal(game::s_game_state& state, game::id_player player_key, game::id_player target_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
@@ -1956,10 +1885,6 @@ namespace diplomac {
         plr->time_since_last_attack[target_idx] = 0;
     }
 
-    void __cdecl Declare_Peace(game::id_player p1_key, game::id_player p2_key) {
-        Declare_Peace(game::current_state, p1_key, p2_key);
-    }
-
     void Declare_Peace(game::s_game_state& state, game::id_player p1_key, game::id_player p2_key) {
         int p1 = legacy_world::Encode_Player_Slot(p1_key);
         int p2 = legacy_world::Encode_Player_Slot(p2_key);
@@ -1994,10 +1919,6 @@ namespace diplomac {
     /**
      * Tries to queue a diplomacy message asking another player to attack a third party.
      */
-    void __cdecl Required_Alliances(game::id_player player_key, game::id_player other_player_key) {
-        Required_Alliances(game::current_state, player_key, other_player_key);
-    }
-
     static void Required_Alliances(game::s_game_state& state, game::id_player player_key, game::id_player other_player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int other_player_idx = legacy_world::Encode_Player_Slot(other_player_key);
@@ -2027,10 +1948,6 @@ namespace diplomac {
                 }
             }
         }
-    }
-
-    void __cdecl Unprovoked_Good_Messages(game::id_player player_key, game::id_player target_key) {
-        Unprovoked_Good_Messages(game::current_state, player_key, target_key);
     }
 
     static void Unprovoked_Good_Messages(game::s_game_state& state, game::id_player player_key, game::id_player target_key) {
@@ -2151,10 +2068,6 @@ namespace diplomac {
         npcdiplo::Clear_Last_Proposal_Turn(state, player_key, target_key);
     }
 
-    void __cdecl NPC_Required_Alliances(game::id_player p1_key, game::id_player p2_key) {
-        NPC_Required_Alliances(game::current_state, p1_key, p2_key);
-    }
-
     static void NPC_Required_Alliances(game::s_game_state& state, game::id_player p1_key, game::id_player p2_key) {
         int p1_idx = legacy_world::Encode_Player_Slot(p1_key);
         int p2_idx = legacy_world::Encode_Player_Slot(p2_key);
@@ -2194,11 +2107,7 @@ namespace diplomac {
     /**
      * Stores the drafted terms in both players' proposal records.
      */
-    void __cdecl Set_Demands(game::id_player p1_key, game::id_player p2_key, const s_demand_draft& draft) {
-        Set_Demands(game::current_state, p1_key, p2_key, draft);
-    }
-
-    static void Set_Demands(game::s_game_state& state, game::id_player p1_key, game::id_player p2_key, const s_demand_draft& draft) {
+    void Set_Demands(game::s_game_state& state, game::id_player p1_key, game::id_player p2_key, const s_demand_draft& draft) {
         int p1 = legacy_world::Encode_Player_Slot(p1_key);
         int p2 = legacy_world::Encode_Player_Slot(p2_key);
         s_player* players = state.players.data();
@@ -2379,10 +2288,6 @@ namespace diplomac {
         }
     }
 
-    void __cdecl Adjust_Diplomat_Modifiers(game::id_player player_key, game::id_player target_key) {
-        Adjust_Diplomat_Modifiers(game::current_state, player_key, target_key);
-    }
-
     void Adjust_Diplomat_Modifiers(game::s_game_state& state, game::id_player player_key, game::id_player target_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
@@ -2406,10 +2311,6 @@ namespace diplomac {
      * Compares ship war losses between two players relative to target player's losses from allies.
      * Returns a score between -300 and 300 representing relative conflict intensity.
      */
-    int16_t __cdecl Total_War_Loss_Comparison(game::id_player attacker_key, game::id_player target_key) {
-        return Total_War_Loss_Comparison(game::current_state, attacker_key, target_key);
-    }
-
     static int16_t Total_War_Loss_Comparison(const game::s_game_state& state, game::id_player attacker_key, game::id_player target_key) {
         int attacker_idx = legacy_world::Encode_Player_Slot(attacker_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
@@ -2451,10 +2352,6 @@ namespace diplomac {
         }
 
         return (int16_t)result;
-    }
-
-    void __cdecl Break_Research(game::id_player player1_key, game::id_player player2_key) {
-        Break_Research(game::current_state, player1_key, player2_key);
     }
 
     void Break_Research(game::s_game_state& state, game::id_player player1_key, game::id_player player2_key) {
@@ -2522,10 +2419,6 @@ namespace diplomac {
                 }
             }
         }
-    }
-
-    void __cdecl Break_Tribute(game::id_player p1_key, game::id_player p2_key) {
-        Break_Tribute(game::current_state, p1_key, p2_key);
     }
 
     void Break_Tribute(game::s_game_state& state, game::id_player p1_key, game::id_player p2_key) {
@@ -2658,34 +2551,34 @@ namespace diplomac {
         }
     }
 
-    void __cdecl Get_Break_Treaty_Message(game::id_player victim_key, game::id_player actor_key, int16_t* msg_id) {
+    void Get_Break_Treaty_Message(game::s_game_state& world, game::id_player victim_key, game::id_player actor_key, int16_t* msg_id) {
         int victim_idx = legacy_world::Encode_Player_Slot(victim_key);
         int actor_idx = legacy_world::Encode_Player_Slot(actor_key);
-        int16_t war_count = diplomac::Get_War_Count(actor_key, victim_key);
-        int16_t fleet_comp = diplomac::Fleet_Comparison(actor_key, victim_key);
+        int16_t war_count = diplomac::Get_War_Count(world, actor_key, victim_key);
+        int16_t fleet_comp = diplomac::Fleet_Comparison(world, actor_key, victim_key);
 
-        int16_t random_score = (int16_t)game_random::Random(200);
+        int16_t random_score = (int16_t)game_random::Random(world, 200);
         int16_t treaty_break_score = random_score + (war_count * -50) - fleet_comp;
 
-        int16_t personality_idx = (uint8_t)game::current_state.players[actor_idx].personality;
+        int16_t personality_idx = (uint8_t)world.players[actor_idx].personality;
         int16_t war_chance = diplodef::personality_break_treaty_war[personality_idx];
-        int16_t war_roll = (int16_t)game_random::Random(100);
+        int16_t war_roll = (int16_t)game_random::Random(world, 100);
 
         if (war_roll <= war_chance && treaty_break_score > 100) {
-            diplomac::Declare_War(victim_key, actor_key);
+            diplomac::Declare_War(world, victim_key, actor_key);
             *msg_id = 155 /* 0x9b */;
         }
 
         *msg_id = 154 /* 0x9a */;
-        if (game::current_state.players[actor_idx].personality != PLAYER_PERSONALITY_HONORABLE) {
+        if (world.players[actor_idx].personality != PLAYER_PERSONALITY_HONORABLE) {
             *msg_id = 153 /* 0x99 */;
         }
 
-        game::current_state.players[victim_idx].dishonored_flag[actor_idx] = 1;
-        game::current_state.players[actor_idx].dishonored_flag[victim_idx] = 1;
+        world.players[victim_idx].dishonored_flag[actor_idx] = 1;
+        world.players[actor_idx].dishonored_flag[victim_idx] = 1;
     }
 
-    void __cdecl Get_Break_Trade_Message(game::id_player other_player_key, game::id_player this_player_key, int16_t* out_message_id) {
+    void Get_Break_Trade_Message(game::s_game_state& world, game::id_player other_player_key, game::id_player this_player_key, int16_t* out_message_id) {
         int other_player_idx = legacy_world::Encode_Player_Slot(other_player_key);
         int this_player_idx = legacy_world::Encode_Player_Slot(this_player_key);
         int16_t war_count;
@@ -2695,21 +2588,21 @@ namespace diplomac {
         int32_t rand_val_100;
         int16_t break_score;
 
-        war_count = Get_War_Count(this_player_key, other_player_key);
-        fleet_strength_diff = Fleet_Comparison(this_player_key, other_player_key);
-        rand_val_200 = game_random::Random(200);
+        war_count = Get_War_Count(world, this_player_key, other_player_key);
+        fleet_strength_diff = Fleet_Comparison(world, this_player_key, other_player_key);
+        rand_val_200 = game_random::Random(world, 200);
 
         // Calculate break score using fleet strength, active wars and randomness
         break_score = (int16_t)(war_count * -50 - (int16_t)fleet_strength_diff + (int16_t)rand_val_200);
 
-        personality_threshold = diplodef::personality_break_treaty_war[(uint8_t)game::current_state.players[this_player_idx].personality];
-        rand_val_100 = game_random::Random(100);
+        personality_threshold = diplodef::personality_break_treaty_war[(uint8_t)world.players[this_player_idx].personality];
+        rand_val_100 = game_random::Random(world, 100);
 
         // If personality and fleet/war conditions are met, break trade/treaty
         if (rand_val_100 <= personality_threshold && break_score > 100) {
-            int8_t treaty = game::current_state.players[this_player_idx].treaty[other_player_idx];
+            int8_t treaty = world.players[this_player_idx].treaty[other_player_idx];
             if (treaty == 1 || treaty == 2) {
-                Break_Treaties(other_player_key, this_player_key);
+                Break_Treaties(world, other_player_key, this_player_key);
 
                 *out_message_id = 157 /* 0x9d */;
                 return;
@@ -2719,7 +2612,7 @@ namespace diplomac {
         *out_message_id = 156 /* 0x9c */;
     }
 
-    void __cdecl Get_Break_Tribute_Treaty_Message(game::id_player other_player_key, game::id_player acting_player_key, int16_t* out_msg_id) {
+    void Get_Break_Tribute_Treaty_Message(game::s_game_state& world, game::id_player other_player_key, game::id_player acting_player_key, int16_t* out_msg_id) {
         int other_player_idx = legacy_world::Encode_Player_Slot(other_player_key);
         int acting_player_idx = legacy_world::Encode_Player_Slot(acting_player_key);
         int16_t war_count;
@@ -2730,25 +2623,25 @@ namespace diplomac {
         int16_t random_150;
         uint8_t personality;
 
-        war_count = Get_War_Count(acting_player_key, other_player_key);
-        fleet_comp = Fleet_Comparison(acting_player_key, other_player_key);
-        random_200 = (int16_t)game_random::Random(200);
+        war_count = Get_War_Count(world, acting_player_key, other_player_key);
+        fleet_comp = Fleet_Comparison(world, acting_player_key, other_player_key);
+        random_200 = (int16_t)game_random::Random(world, 200);
 
         // Score calculation: (war_count * -50) - fleet_comparison + random(200)
         score = (war_count * -50) - fleet_comp + random_200;
 
-        personality = (uint8_t)game::current_state.players[acting_player_idx].personality;
+        personality = (uint8_t)world.players[acting_player_idx].personality;
         personality_threshold = diplodef::personality_break_treaty_war[personality];
-        random_150 = (int16_t)game_random::Random(150);
+        random_150 = (int16_t)game_random::Random(world, 150);
 
         if (personality_threshold >= random_150 && score > 75) {
-            Declare_War(other_player_key, acting_player_key);
+            Declare_War(world, other_player_key, acting_player_key);
             *out_msg_id = 173 /* 0xAD MSG_WAR_BREAK_TRIBUTE */;
         }
 
         // Note: The following logic checks the acting player's personality and sets the message ID,
         // effectively overwriting the value 173 (MSG_WAR_BREAK_TRIBUTE) if war was declared.
-        if (game::current_state.players[acting_player_idx].personality == PLAYER_PERSONALITY_HONORABLE) {
+        if (world.players[acting_player_idx].personality == PLAYER_PERSONALITY_HONORABLE) {
             *out_msg_id = 172 /* 0xAC MSG_PERSONALITY_BREAK_TRIBUTE_AGGRESSIVE */;
         } else {
             *out_msg_id = personality == PLAYER_PERSONALITY_HONORABLE ? 172 : 171;
@@ -2760,25 +2653,25 @@ namespace diplomac {
      * Note: This function always sets out_msg_id to 0x9E due to the flow
      * in the original compiled code, making the 0x9F branch effectively dead code.
      */
-    void __cdecl Get_Break_Research_Message(game::id_player other_player_key, game::id_player this_player_key, int16_t* out_msg_id) {
+    void Get_Break_Research_Message(game::s_game_state& world, game::id_player other_player_key, game::id_player this_player_key, int16_t* out_msg_id) {
         int other_player_idx = legacy_world::Encode_Player_Slot(other_player_key);
         int this_player_idx = legacy_world::Encode_Player_Slot(this_player_key);
-        int16_t war_count = Get_War_Count(this_player_key, other_player_key);
-        int16_t fleet_diff = Fleet_Comparison(this_player_key, other_player_key);
-        int16_t rand_bonus = (int16_t)game_random::Random(200);
+        int16_t war_count = Get_War_Count(world, this_player_key, other_player_key);
+        int16_t fleet_diff = Fleet_Comparison(world, this_player_key, other_player_key);
+        int16_t rand_bonus = (int16_t)game_random::Random(world, 200);
 
         // Calculate diplomatic score based on state and military comparison
         int16_t break_score = (int16_t)(war_count * -50 - fleet_diff + rand_bonus);
 
-        uint8_t personality = (uint8_t)game::current_state.players[this_player_idx].personality;
+        uint8_t personality = (uint8_t)world.players[this_player_idx].personality;
         int16_t personality_limit = diplodef::personality_break_treaty_war[personality];
-        int16_t personality_roll = (int16_t)game_random::Random(100);
+        int16_t personality_roll = (int16_t)game_random::Random(world, 100);
 
         if (personality_limit >= personality_roll && break_score > 100) {
-            int8_t treaty_type = game::current_state.players[this_player_idx].treaty[other_player_idx];
+            int8_t treaty_type = world.players[this_player_idx].treaty[other_player_idx];
 
             if (treaty_type == 1 || treaty_type == 2) {
-                Break_Treaties(other_player_key, this_player_key);
+                Break_Treaties(world, other_player_key, this_player_key);
                 // This value is immediately overwritten by 0x9E below
                 *out_msg_id = 159 /* 0x9f */;
                 return;
@@ -2788,46 +2681,46 @@ namespace diplomac {
         *out_msg_id = 158 /* 0x9e */;
     }
 
-    void __cdecl Start_Trade_Treaty(game::id_player player_key, game::id_player target_player_key) {
+    void Start_Trade_Treaty(game::s_game_state& world, game::id_player player_key, game::id_player target_player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_player_idx = legacy_world::Encode_Player_Slot(target_player_key);
         int16_t personality;
         int8_t bonus;
 
-        personality = Get_Player_Diplomacy_Personality(player_key, target_player_key);
+        personality = Get_Player_Diplomacy_Personality(world, player_key, target_player_key);
         bonus = (int8_t)personality_peace_duration[personality];
-        game::current_state.players[player_idx].peace_duration[target_player_idx] += bonus;
+        world.players[player_idx].peace_duration[target_player_idx] += bonus;
 
-        personality = Get_Player_Diplomacy_Personality(target_player_key, player_key);
+        personality = Get_Player_Diplomacy_Personality(world, target_player_key, player_key);
         bonus = (int8_t)personality_peace_duration[personality];
-        game::current_state.players[target_player_idx].peace_duration[player_idx] += bonus;
+        world.players[target_player_idx].peace_duration[player_idx] += bonus;
 
-        TRADE::Start_Trade_Agreement(game::current_state, &game::current_state.players[player_idx], target_player_key);
+        TRADE::Start_Trade_Agreement(world, &world.players[player_idx], target_player_key);
     }
 
-    void __cdecl Start_Research_Treaty(game::id_player player_key, game::id_player other_key) {
+    void Start_Research_Treaty(game::s_game_state& world, game::id_player player_key, game::id_player other_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int other_idx = legacy_world::Encode_Player_Slot(other_key);
         int16_t personality_a;
         int16_t personality_b;
 
-        personality_a = Get_Player_Diplomacy_Personality(player_key, other_key);
-        game::current_state.players[player_idx].peace_duration[other_idx] += (int8_t)personality_peace_duration[personality_a];
+        personality_a = Get_Player_Diplomacy_Personality(world, player_key, other_key);
+        world.players[player_idx].peace_duration[other_idx] += (int8_t)personality_peace_duration[personality_a];
 
-        personality_b = Get_Player_Diplomacy_Personality(other_key, player_key);
-        game::current_state.players[other_idx].peace_duration[player_idx] += (int8_t)personality_peace_duration[personality_b];
+        personality_b = Get_Player_Diplomacy_Personality(world, other_key, player_key);
+        world.players[other_idx].peace_duration[player_idx] += (int8_t)personality_peace_duration[personality_b];
 
-        TRADE::Start_Research_Agreement(game::current_state, &game::current_state.players[player_idx], other_key);
+        TRADE::Start_Research_Agreement(world, &world.players[player_idx], other_key);
     }
 
-    int16_t __cdecl Find_Worst_Modifier(game::id_player player_key, game::id_player target_key) {
+    int16_t Find_Worst_Modifier(const game::s_game_state& world, game::id_player player_key, game::id_player target_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
-        if (game::current_state.council.phase == game::e_council_phase::other_nominee_won) {
+        if (world.council.phase == game::e_council_phase::other_nominee_won) {
             return 0;
         }
 
-        s_player* plr = &game::current_state.players[player_idx];
+        const s_player* plr = &world.players[player_idx];
         int16_t worst = plr->treaty_modifier[target_idx];
 
         if (plr->trade_modifier[target_idx] < worst) {
@@ -2845,15 +2738,15 @@ namespace diplomac {
         return worst;
     }
 
-    void __cdecl Get_Declare_War_Message(game::id_player player_a_key, game::id_player player_b_key, int16_t* msg_id) {
+    void Get_Declare_War_Message(const game::s_game_state& world, game::id_player player_a_key, game::id_player player_b_key, int16_t* msg_id) {
         int player_a_idx = legacy_world::Encode_Player_Slot(player_a_key);
         int player_b_idx = legacy_world::Encode_Player_Slot(player_b_key);
         // If the player declaring war (player_b_idx) has an honorable personality (4),
         // we check if a treaty is being broken dishonorably.
-        if (game::current_state.players[player_b_idx].personality == PLAYER_PERSONALITY_HONORABLE) {
-            if (game::current_state.players[player_a_idx].dishonored_flag[player_b_idx] == 0 &&
-                (game::current_state.players[player_b_idx].treaty[player_a_idx] == 1 ||
-                    game::current_state.players[player_b_idx].treaty[player_a_idx] == 2)) {
+        if (world.players[player_b_idx].personality == PLAYER_PERSONALITY_HONORABLE) {
+            if (world.players[player_a_idx].dishonored_flag[player_b_idx] == 0 &&
+                (world.players[player_b_idx].treaty[player_a_idx] == 1 ||
+                    world.players[player_b_idx].treaty[player_a_idx] == 2)) {
                 *msg_id = 0x42; // Special message for breaking a treaty
                 return;
             }
@@ -2862,11 +2755,11 @@ namespace diplomac {
         *msg_id = 0xa0; // Standard war declaration message
     }
 
-    int __cdecl Fleet_Comparison(game::id_player player_key, game::id_player opponent_key) {
+    int Fleet_Comparison(const game::s_game_state& world, game::id_player player_key, game::id_player opponent_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int opponent_idx = legacy_world::Encode_Player_Slot(opponent_key);
-        int32_t strength_a = game::current_state.players[player_idx].total_ship_strength[opponent_idx];
-        int32_t strength_b = game::current_state.players[opponent_idx].total_ship_strength[player_idx];
+        int32_t strength_a = world.players[player_idx].total_ship_strength[opponent_idx];
+        int32_t strength_b = world.players[opponent_idx].total_ship_strength[player_idx];
 
         int32_t numer = (strength_a * 4 + 4) * 25;
         int32_t ratio = numer / (strength_b + 1);
@@ -2886,12 +2779,12 @@ namespace diplomac {
         return ratio;
     }
 
-    void __cdecl Get_Gift_Response(game::id_player plr_a_key, game::id_player plr_b_key, int16_t gift_type, int16_t gift_data, int16_t* response_code, s_conversation* conversation) {
+    void Get_Gift_Response(game::s_game_state& world, game::id_player plr_a_key, game::id_player plr_b_key, int16_t gift_type, int16_t gift_data, int16_t* response_code, s_conversation* conversation) {
         int plr_a = legacy_world::Encode_Player_Slot(plr_a_key);
         int plr_b = legacy_world::Encode_Player_Slot(plr_b_key);
         int32_t gift_value = 0;
 
-        game::current_state.players[plr_b].last_gift[plr_a] = (int8_t)gift_type;
+        world.players[plr_b].last_gift[plr_a] = (int8_t)gift_type;
         if (conversation && gift_type >= 1 && gift_type <= 4) {
             *conversation = {plr_a_key, plr_b_key};
         }
@@ -2900,7 +2793,7 @@ namespace diplomac {
             case 1: /* BC gift */
             {
                 *response_code = 163 /* STR_DIP_GIFT_RESPONSE_BC_163 */;
-                int32_t maintenance = game::current_state.players[plr_a].total_maintenance;
+                int32_t maintenance = world.players[plr_a].total_maintenance;
                 if (maintenance < 10) {
                     maintenance = 10;
                 }
@@ -2923,7 +2816,7 @@ namespace diplomac {
                 // Loop through known technologies to find highest AI group value
                 for (int i = 0; i < 204; ++i) {
                     // If player A has learned this application
-                    if (game::current_state.players[plr_a].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                    if (world.players[plr_a].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                         int16_t field_id = TECHDATA::technology_applications[i].tech_field_id;
                         uint8_t ai_group = TECHDATA::technology_fields[field_id].ai_tier;
                         if (ai_group > max_ai_group) {
@@ -2940,7 +2833,7 @@ namespace diplomac {
             case 4: /* Star system gift */
             {
                 *response_code = 164 /* STR_DIP_GIFT_RESPONSE_SYSTEM_164 */;
-                int16_t population = COLCALC::Get_System_Population(plr_a_key, gift_data);
+                int16_t population = COLCALC::Get_System_Population(world, plr_a_key, gift_data);
                 gift_value = (population / 2) + 1;
             } break;
 
@@ -2950,56 +2843,56 @@ namespace diplomac {
 
         if (gift_value != 0) {
             // Soften previous rejection severity based on gift value
-            game::current_state.players[plr_a].last_diplomacy_proposal_turn[plr_b] /= (int16_t)gift_value;
-            game::current_state.players[plr_b].last_diplomacy_proposal_turn[plr_a] /= (int16_t)gift_value;
+            world.players[plr_a].last_diplomacy_proposal_turn[plr_b] /= (int16_t)gift_value;
+            world.players[plr_b].last_diplomacy_proposal_turn[plr_a] /= (int16_t)gift_value;
         }
 
         // Update relations
-        int32_t relation_bonus = (game_random::Random(4) + 4) * gift_value;
-        int32_t current_relations = game::current_state.players[plr_a].relations[plr_b];
+        int32_t relation_bonus = (game_random::Random(world, 4) + 4) * gift_value;
+        int32_t current_relations = world.players[plr_a].relations[plr_b];
 
         if (current_relations + relation_bonus > 100) {
-            game::current_state.players[plr_a].relations[plr_b] = 100;
+            world.players[plr_a].relations[plr_b] = 100;
         } else {
-            game::current_state.players[plr_a].relations[plr_b] = (int8_t)(current_relations + relation_bonus);
+            world.players[plr_a].relations[plr_b] = (int8_t)(current_relations + relation_bonus);
         }
 
         // Safety cap for relations
-        if (game::current_state.players[plr_a].relations[plr_b] > 100) {
-            game::current_state.players[plr_a].relations[plr_b] = 100;
+        if (world.players[plr_a].relations[plr_b] > 100) {
+            world.players[plr_a].relations[plr_b] = 100;
         }
 
         // Update base relations
-        int32_t current_base = game::current_state.players[plr_a].base_relations[plr_b];
+        int32_t current_base = world.players[plr_a].base_relations[plr_b];
         if (current_base + gift_value > 100) {
-            game::current_state.players[plr_a].base_relations[plr_b] = 100;
+            world.players[plr_a].base_relations[plr_b] = 100;
         } else {
-            game::current_state.players[plr_a].base_relations[plr_b] = (int8_t)(current_base + gift_value);
+            world.players[plr_a].base_relations[plr_b] = (int8_t)(current_base + gift_value);
         }
 
         // Safety cap for base relations
-        if (game::current_state.players[plr_a].base_relations[plr_b] > 100) {
-            game::current_state.players[plr_a].base_relations[plr_b] = 100;
+        if (world.players[plr_a].base_relations[plr_b] > 100) {
+            world.players[plr_a].base_relations[plr_b] = 100;
         }
 
         // Sync mirrored relations
-        game::current_state.players[plr_b].base_relations[plr_a] = game::current_state.players[plr_a].base_relations[plr_b];
-        game::current_state.players[plr_b].relations[plr_a] = game::current_state.players[plr_a].relations[plr_b];
+        world.players[plr_b].base_relations[plr_a] = world.players[plr_a].base_relations[plr_b];
+        world.players[plr_b].relations[plr_a] = world.players[plr_a].relations[plr_b];
     }
 
-    void __cdecl Get_Demand_Response(game::id_player player_a_key, game::id_player player_b_key, int16_t demand_type, int16_t demand_value, int16_t* accepted, int16_t* response_code,
+    void Get_Demand_Response(game::s_game_state& world, game::id_player player_a_key, game::id_player player_b_key, int16_t demand_type, int16_t demand_value, int16_t* accepted, int16_t* response_code,
         const newtech::s_competition_scores* competition) {
         int player_a = legacy_world::Encode_Player_Slot(player_a_key);
         int player_b = legacy_world::Encode_Player_Slot(player_b_key);
-        int32_t tech_comp = Tech_Comparison(player_a_key, player_b_key);
-        int32_t fleet_comp = Fleet_Comparison(player_a_key, player_b_key);
-        int32_t pop_comp = Population_Comparison(player_a_key, player_b_key);
-        int16_t worst_mod = Find_Worst_Modifier(player_a_key, player_b_key);
-        int32_t rnd = game_random::Random(200);
+        int32_t tech_comp = Tech_Comparison(world, player_a_key, player_b_key);
+        int32_t fleet_comp = Fleet_Comparison(world, player_a_key, player_b_key);
+        int32_t pop_comp = Population_Comparison(world, player_a_key, player_b_key);
+        int16_t worst_mod = Find_Worst_Modifier(world, player_a_key, player_b_key);
+        int32_t rnd = game_random::Random(world, 200);
 
         int16_t pers_mod;
-        if (game::current_state.players[player_b].personality != PLAYER_PERSONALITY_HONORABLE || game::current_state.players[player_a].dishonored_flag[player_b] != 1) {
-            pers_mod = diplodef::personality_relation_modifiers[game::current_state.players[player_b].personality];
+        if (world.players[player_b].personality != PLAYER_PERSONALITY_HONORABLE || world.players[player_a].dishonored_flag[player_b] != 1) {
+            pers_mod = diplodef::personality_relation_modifiers[world.players[player_b].personality];
         } else {
             pers_mod = diplodef::personality_relation_modifiers[PLAYER_PERSONALITY_DISHONORED];
         }
@@ -3008,34 +2901,34 @@ namespace diplomac {
 
         switch (demand_type) {
             case 0: {
-                if (game::current_state.players[player_b].treaty[demand_value] == 1) {
+                if (world.players[player_b].treaty[demand_value] == 1) {
                     modifier -= 75;
-                } else if (game::current_state.players[player_b].treaty[demand_value] == 2) {
+                } else if (world.players[player_b].treaty[demand_value] == 2) {
                     modifier -= 150;
                 } else {
                     modifier -= 25;
                 }
 
-                int8_t rel = game::current_state.players[player_b].relations[demand_value];
+                int8_t rel = world.players[player_b].relations[demand_value];
                 modifier -= rel / 2;
 
-                int32_t tgt_fleet = Fleet_Comparison(player_b_key, legacy_world::Decode_Player_Slot(demand_value));
+                int32_t tgt_fleet = Fleet_Comparison(world, player_b_key, legacy_world::Decode_Player_Slot(demand_value));
                 modifier -= tgt_fleet / 4;
 
-                if (game::current_state.players[demand_value].objectives != PLAYER_OBJECTIVE_HUMAN) {
+                if (world.players[demand_value].objectives != PLAYER_OBJECTIVE_HUMAN) {
                     modifier -= 25;
                 }
                 break;
             }
             case 1: {
-                modifier -= (diplodef::personality_relation_modifiers[game::current_state.players[demand_value].personality] + 80);
-                if (game::current_state.players[demand_value].objectives == PLAYER_OBJECTIVE_HUMAN) {
+                modifier -= (diplodef::personality_relation_modifiers[world.players[demand_value].personality] + 80);
+                if (world.players[demand_value].objectives == PLAYER_OBJECTIVE_HUMAN) {
                     modifier = 0;
                 }
                 break;
             }
             case 2: {
-                modifier -= game::current_state.players[player_b].relations[demand_value] * 2;
+                modifier -= world.players[player_b].relations[demand_value] * 2;
                 break;
             }
             case 3:
@@ -3049,15 +2942,15 @@ namespace diplomac {
                 break;
             }
             case 6: {
-                uint32_t tech_val = competition ? newtech::Calc_Tech_Value(player_a_key, demand_value, *competition)
-                                                : newtech::Calc_Tech_Value(player_a_key, demand_value);
-                int32_t max_tech_val = aitech::Get_Max_Technology_Value(game::current_state, player_a_key);
+                uint32_t tech_val = competition ? newtech::Calc_Tech_Value(world, player_a_key, demand_value, *competition)
+                                                : newtech::Calc_Tech_Value(world, player_a_key, demand_value);
+                int32_t max_tech_val = aitech::Get_Max_Technology_Value(world, player_a_key);
                 modifier -= (int16_t)((tech_val * 100) / max_tech_val);
                 break;
             }
             case 7: {
-                int16_t sys_pop = COLCALC::Get_System_Population(player_b_key, demand_value);
-                int32_t val = (sys_pop * 1000) / game::current_state.players[player_b].total_pop;
+                int16_t sys_pop = COLCALC::Get_System_Population(world, player_b_key, demand_value);
+                int32_t val = (sys_pop * 1000) / world.players[player_b].total_pop;
                 if (val > 300) {
                     val = 300;
                 }
@@ -3066,36 +2959,36 @@ namespace diplomac {
             }
         }
 
-        Adjust_Diplomat_Modifiers(player_a_key, player_b_key);
-        Adjust_Diplomat_Modifiers(player_a_key, player_b_key);
-        Adjust_Diplomat_Modifiers(player_a_key, player_b_key);
-        Adjust_Diplomat_Modifiers(player_a_key, player_b_key);
-        Adjust_Diplomat_Modifiers(player_a_key, player_b_key);
+        Adjust_Diplomat_Modifiers(world, player_a_key, player_b_key);
+        Adjust_Diplomat_Modifiers(world, player_a_key, player_b_key);
+        Adjust_Diplomat_Modifiers(world, player_a_key, player_b_key);
+        Adjust_Diplomat_Modifiers(world, player_a_key, player_b_key);
+        Adjust_Diplomat_Modifiers(world, player_a_key, player_b_key);
 
-        int8_t treaty = game::current_state.players[player_a].treaty[player_b];
+        int8_t treaty = world.players[player_a].treaty[player_b];
         if (treaty == 1 || treaty == 2) {
-            if (modifier < -100 || Get_Player_Diplomacy_Personality(player_b_key, player_a_key) == PLAYER_PERSONALITY_DISHONORED) {
+            if (modifier < -100 || Get_Player_Diplomacy_Personality(world, player_b_key, player_a_key) == PLAYER_PERSONALITY_DISHONORED) {
                 *response_code = 0xA5;
-                Declare_War(player_a_key, player_b_key);
+                Declare_War(world, player_a_key, player_b_key);
                 *accepted = 0;
             } else if (modifier < -50) {
-                game::current_state.players[player_a].threats[player_b]++;
-                game::current_state.players[player_b].threats[player_a]++;
+                world.players[player_a].threats[player_b]++;
+                world.players[player_b].threats[player_a]++;
                 *response_code = 0xA6;
-                Break_Treaties(player_a_key, player_b_key);
-                Break_Research(player_a_key, player_b_key);
-                Break_Trade(player_a_key, player_b_key);
+                Break_Treaties(world, player_a_key, player_b_key);
+                Break_Research(world, player_a_key, player_b_key);
+                Break_Trade(world, player_a_key, player_b_key);
                 *accepted = 0;
             } else if (modifier < -25) {
-                game::current_state.players[player_a].threats[player_b]++;
-                game::current_state.players[player_b].threats[player_a]++;
+                world.players[player_a].threats[player_b]++;
+                world.players[player_b].threats[player_a]++;
 
-                int32_t base_rel = game::current_state.players[player_a].base_relations[player_b] - 10;
+                int32_t base_rel = world.players[player_a].base_relations[player_b] - 10;
                 if (base_rel < -100) {
                     base_rel = -100;
                 }
-                game::current_state.players[player_a].base_relations[player_b] = (int8_t)base_rel;
-                game::current_state.players[player_b].base_relations[player_a] = (int8_t)base_rel;
+                world.players[player_a].base_relations[player_b] = (int8_t)base_rel;
+                world.players[player_b].base_relations[player_a] = (int8_t)base_rel;
 
                 *response_code = 0xA7;
                 *accepted = 0;
@@ -3107,20 +3000,20 @@ namespace diplomac {
                 *accepted = 1;
             }
         } else {
-            if (modifier < -150 || Get_Player_Diplomacy_Personality(player_b_key, player_a_key) == PLAYER_PERSONALITY_DISHONORED) {
+            if (modifier < -150 || Get_Player_Diplomacy_Personality(world, player_b_key, player_a_key) == PLAYER_PERSONALITY_DISHONORED) {
                 *response_code = 0xA5;
-                Declare_War(player_a_key, player_b_key);
+                Declare_War(world, player_a_key, player_b_key);
                 *accepted = 0;
             } else if (modifier < -75) {
-                game::current_state.players[player_a].threats[player_b]++;
-                game::current_state.players[player_b].threats[player_a]++;
+                world.players[player_a].threats[player_b]++;
+                world.players[player_b].threats[player_a]++;
 
-                int32_t base_rel = game::current_state.players[player_a].base_relations[player_b] - 10;
+                int32_t base_rel = world.players[player_a].base_relations[player_b] - 10;
                 if (base_rel < -100) {
                     base_rel = -100;
                 }
-                game::current_state.players[player_a].base_relations[player_b] = (int8_t)base_rel;
-                game::current_state.players[player_b].base_relations[player_a] = (int8_t)base_rel;
+                world.players[player_a].base_relations[player_b] = (int8_t)base_rel;
+                world.players[player_b].base_relations[player_a] = (int8_t)base_rel;
 
                 *response_code = 0xA7;
                 *accepted = 0;
@@ -3134,17 +3027,13 @@ namespace diplomac {
         }
 
         if (*accepted == 1 && demand_type == 5) {
-            int32_t rnd1 = game_random::Random(50);
-            int32_t rnd2 = game_random::Random(50);
-            game::current_state.players[player_b].stop_spying_duration[player_a] = (int8_t)(rnd1 + rnd2 + 10);
+            int32_t rnd1 = game_random::Random(world, 50);
+            int32_t rnd2 = game_random::Random(world, 50);
+            world.players[player_b].stop_spying_duration[player_a] = (int8_t)(rnd1 + rnd2 + 10);
         }
     }
 
-    int16_t __cdecl Get_Demands(game::id_player player_key, game::id_player target_key, int16_t severity, int16_t demands_tribute, int16_t demands_tech, int16_t demands_gold, int16_t demands_system, s_demand_draft& draft) {
-        return Get_Demands(game::current_state, player_key, target_key, severity, demands_tribute, demands_tech, demands_gold, demands_system, draft);
-    }
-
-    static int16_t Get_Demands(game::s_game_state& state, game::id_player player_key, game::id_player target_key,
+    int16_t Get_Demands(game::s_game_state& state, game::id_player player_key, game::id_player target_key,
         int16_t severity, int16_t demands_tribute, int16_t demands_tech, int16_t demands_gold, int16_t demands_system, s_demand_draft& draft) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
@@ -3532,19 +3421,19 @@ namespace diplomac {
         return result;
     }
 
-    int32_t __cdecl Tech_Comparison(game::id_player player_1_key, game::id_player player_2_key) {
+    int32_t Tech_Comparison(const game::s_game_state& world, game::id_player player_1_key, game::id_player player_2_key) {
         int player_1 = legacy_world::Encode_Player_Slot(player_1_key);
         int player_2 = legacy_world::Encode_Player_Slot(player_2_key);
-        int16_t initial_tech = (int16_t)aitech::Get_Max_Technology_Value(game::current_state, player_1_key);
+        int16_t initial_tech = (int16_t)aitech::Get_Max_Technology_Value(world, player_1_key);
         if (initial_tech == 0) {
             return 300;
         }
 
-        int32_t tech_2 = aitech::Get_Max_Technology_Value(game::current_state, player_2_key);
-        int32_t tech_1 = aitech::Get_Max_Technology_Value(game::current_state, player_1_key);
+        int32_t tech_2 = aitech::Get_Max_Technology_Value(world, player_2_key);
+        int32_t tech_1 = aitech::Get_Max_Technology_Value(world, player_1_key);
         int32_t diff = tech_2 - tech_1;
 
-        int32_t tech_1_divisor = aitech::Get_Max_Technology_Value(game::current_state, player_1_key);
+        int32_t tech_1_divisor = aitech::Get_Max_Technology_Value(world, player_1_key);
         int32_t result = (diff * 100) / tech_1_divisor;
 
         if (result > 300) {
@@ -3558,15 +3447,15 @@ namespace diplomac {
         return result;
     }
 
-    int32_t __cdecl Population_Comparison(game::id_player player_idx1_key, game::id_player player_idx2_key) {
+    int32_t Population_Comparison(game::s_game_state& world, game::id_player player_idx1_key, game::id_player player_idx2_key) {
         int player_idx1 = legacy_world::Encode_Player_Slot(player_idx1_key);
         int player_idx2 = legacy_world::Encode_Player_Slot(player_idx2_key);
-        int32_t pop1 = game::current_state.players[player_idx1].total_pop;
+        int32_t pop1 = world.players[player_idx1].total_pop;
         if (pop1 == 0) {
             return 300;
         }
 
-        int32_t pop2 = game::current_state.players[player_idx2].total_pop;
+        int32_t pop2 = world.players[player_idx2].total_pop;
         int32_t diff_percent = ((pop1 - pop2) * 100) / pop1;
 
         if (diff_percent > 300) {
@@ -3582,10 +3471,10 @@ namespace diplomac {
         }
 
         if (diff_percent < 0) {
-            return -(int32_t)game_random::Random((uint32_t)(-diff_percent));
+            return -(int32_t)game_random::Random(world, (uint32_t)(-diff_percent));
         }
 
-        return (int32_t)game_random::Random((uint32_t)diff_percent);
+        return (int32_t)game_random::Random(world, (uint32_t)diff_percent);
     }
 
     static int16_t Diplomacy_Test(game::s_game_state& world, game::id_player evaluator_key, game::id_player proposer_key, int16_t difficulty_mod, int16_t treaty_type) {

@@ -83,7 +83,7 @@ namespace council {
     void __cdecl Control_Main_Council_Screen();
 
     /* Prompts the human player to cast a council vote. */
-    void Council_Player_Vote(game::s_game_state& world);
+    void Council_Player_Vote(game::s_game& owner);
 
     /* Applies the result of a single council vote and updates diplomacy and state.
        vote_choice: Vote selection code for abstaining or choosing one of the nominees.
@@ -100,13 +100,13 @@ namespace council {
     void Get_Council_Message(const game::s_game_state& world);
 
     /* Resolves all AI and player council votes for the current meeting. */
-    void Council_Votes(game::s_game_state& world);
+    void Council_Votes(game::s_game& owner);
 
     /* Evaluates the final vote totals and advances to the result state. */
     void Council_Finished_Voting(game::s_game_state& world);
 
     /* Prompts the player to accept or reject the council ruling when applicable. */
-    void Council_Accept_Ruling(game::s_game_state& world);
+    void Council_Accept_Ruling(game::s_game& owner);
 
     /* Plays the post-election winner-reaction sequence for the remaining council members. */
     void Council_Player_Voted_Winner(game::s_game_state& world);

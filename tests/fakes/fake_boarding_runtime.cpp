@@ -330,10 +330,12 @@ namespace OFFICER {
     void __cdecl Kill_Officer(game::id_leader officer) {
         killed_officer = leader_slots::Encode(officer);
     }
+    void Kill_Officer(game::s_game_state&, game::id_leader officer) { Kill_Officer(officer); }
 
     void __cdecl Move_Officer_To_Pool(game::id_leader officer) {
         pooled_officer = leader_slots::Encode(officer);
     }
+    void Move_Officer_To_Pool(game::s_game_state&, game::id_leader officer) { Move_Officer_To_Pool(officer); }
 
     int16_t __cdecl Owned_Officer_Level(game::id_leader) {
         return 0;
@@ -370,7 +372,7 @@ namespace COMBINIT {
 namespace CMBTFIRE {
     void Retarget_Missiles_Aimed_At(const game::s_game_state&, game::s_combat_context&, int16_t) {}
 
-    void __cdecl Destroy_Ship(int16_t, int16_t, int16_t, int16_t) {
+    void Destroy_Ship(game::s_game&, int16_t, int16_t, int16_t, int16_t) {
     }
 
     void __cdecl Retarget_Missiles_Aimed_At(int16_t) {
@@ -406,7 +408,7 @@ namespace game_random {
 }
 
 namespace invasion {
-    void __cdecl Get_Boarding_Info(
+    void Get_Boarding_Info(const game::s_game_state&,
         game::owner_slot,
         int16_t,
         int16_t attacker_bonus,
@@ -521,13 +523,13 @@ namespace CMBTMOV1 {
         return MOX::combat_data[ship_idx].stasis_source_idx != COMBAT_SHIP_NONE;
     }
 
-    void __cdecl Wait_Until_Net_Opponent_Finished(int16_t) {
+    void Wait_Until_Net_Opponent_Finished(game::s_game&, int16_t) {
         network_wait_count++;
     }
 }
 
 namespace CMBTSPEC {
-    void __cdecl Draw_Cloak(int16_t, int16_t) {
+    void Draw_Cloak(const game::s_game_state&, int16_t, int16_t) {
     }
 }
 
@@ -547,7 +549,8 @@ namespace NETMOX {
     void __cdecl Net_Debug_Log(const char*, ...) {
     }
 
-    int32_t __cdecl Mox_Send_Message(
+    int32_t Mox_Send_Message(
+        game::s_game&,
         int16_t,
         uint16_t message_type,
         void* message,
@@ -573,12 +576,12 @@ namespace special {
 }
 
 namespace TEXTBOX {
-    void __cdecl Text_Box(const char*, const char* message) {
+    void Text_Box(game::s_game&, const char*, const char* message) {
         last_result_was_timed = false;
         last_raid_message = message;
     }
 
-    void __cdecl Timed_Text_Box(const char*, const char* message, uint16_t) {
+    void Timed_Text_Box(game::s_game&, const char*, const char* message, uint16_t) {
         last_result_was_timed = true;
         last_raid_message = message;
     }

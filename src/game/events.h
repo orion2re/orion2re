@@ -66,10 +66,9 @@ namespace EVENTS {
 
     extern s_event_duration duration;
 
-    game::id_player __cdecl Get_Antaran_Victim();
     game::id_player Get_Antaran_Victim(game::s_game_state& state);
     void Init_Events(game::s_game_state& state, uint32_t stardate);
-    int32_t __cdecl Event_Get_Fleet_Strength(game::id_player player_idx);
+    int32_t Event_Get_Fleet_Strength(const game::s_game_state& world, game::id_player player_idx);
 
     int16_t Event_Check_Comet(const game::s_game_state& state, game::id_colony colony_id);
 
@@ -89,57 +88,45 @@ namespace EVENTS {
     int16_t Colony_Has_Event(const game::s_game_state& state, game::id_colony colony_id);
 
     /** Clears a monster target retained for all players in a hotseat report pass. */
-    void __cdecl Clear_Deferred_Monster_Event_Target();
-
-    bool __cdecl Player_Has_Bad_Event(game::id_player player_idx);
-
-    void __cdecl Determine_Event();
+    void Clear_Deferred_Monster_Event_Target(game::s_game_state& world);
     void Determine_Event(game::s_game_state& state, uint8_t forced_event = 0);
 
 
     void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,
         const SHIPS::s_nonplayer_placement& placement);
 
-    void __cdecl Update_Lucky_Players_Events();
-
-    game::id_player __cdecl Determine_Lucky_Players_Events();
+    game::id_player Determine_Lucky_Players_Events(game::s_game_state& state);
 
     /** Calculates a Donation event award for the given elapsed game turn. */
     int16_t __cdecl Donation_Amount(int32_t game_turn);
 
     /** Calculates a Pirate Raid loss from the selected player's treasury. */
-    int16_t __cdecl Pirate_Raid_Amount(int32_t bc);
+    int16_t Pirate_Raid_Amount(game::s_game_state& state, int32_t bc);
 
     /** Calculates the total research required to prevent a Supernova. */
-    int16_t __cdecl Supernova_Research_Requirement(int16_t star_idx,
+    int16_t Supernova_Research_Requirement(const game::s_game_state& state, int16_t star_idx,
         int16_t turn_count);
 
-    game::id_colony __cdecl Get_Event_Climate_Change_Colony(game::id_player player_idx);
+    game::id_colony Get_Event_Climate_Change_Colony(game::s_game_state& state, game::id_player player_idx);
 
-    game::id_player __cdecl Pick_Random_Player_In_Contact(game::id_player player);
+    game::id_player Pick_Random_Player_In_Contact(game::s_game_state& state, game::id_player player);
 
-    game::id_ship __cdecl Pick_Random_Ship(game::id_player player);
+    game::id_ship Pick_Random_Ship(game::s_game_state& state, game::id_player player);
 
-    game::id_colony __cdecl Get_Event_Industrial_Accident_Colony(game::id_player player_idx);
+    game::id_colony Get_Event_Industrial_Accident_Colony(game::s_game_state& state, game::id_player player_idx);
 
-    game::id_colony __cdecl Get_Event_Mineral_Depletion_Colony(game::id_player player_idx);
-    game::id_colony __cdecl Get_Event_Mineral_Deposit_Colony(game::id_player player_idx);
+    game::id_colony Get_Event_Mineral_Depletion_Colony(game::s_game_state& state, game::id_player player_idx);
+    game::id_colony Get_Event_Mineral_Deposit_Colony(game::s_game_state& state, game::id_player player_idx);
 
-    game::id_colony __cdecl Pick_Random_Colony_No_Capitol(game::id_player player_idx);
+    game::id_colony Pick_Random_Colony_No_Capitol(game::s_game_state& state, game::id_player player_idx);
 
-    game::id_colony __cdecl Pick_Random_Colony_No_Outpost(game::id_player player_idx);
+    game::id_colony Pick_Random_Colony_No_Outpost(game::s_game_state& state, game::id_player player_idx);
 
-    int16_t __cdecl Pick_Random_Star(game::id_player player_idx);
+    int16_t Pick_Random_Star(game::s_game_state& state, game::id_player player_idx);
 
-    int16_t __cdecl Star_Has_Event(int16_t star_idx);
+    int16_t Event_Pirate_Activity_Strength(const game::s_game_state& state, int16_t star_idx);
 
-    int16_t __cdecl Event_Pirate_Activity_Strength(int16_t star_idx);
-
-    int16_t __cdecl Pick_Completely_Random_Star();
-
-    void __cdecl Event_Check_Planet_Warning();
-
-    void __cdecl Event_Check_General_Status();
+    int16_t Pick_Completely_Random_Star(game::s_game_state& state);
 
     extern uint8_t event_status_flag;
 
@@ -147,22 +134,19 @@ namespace EVENTS {
 
     extern char event_message[300];
 
-    int16_t __cdecl Colony_Research_Points(game::id_colony colony_id);
+    int16_t Colony_Research_Points(const game::s_game_state& state, game::id_colony colony_id);
 
-
-    game::id_player __cdecl Get_Event_Victim(int8_t type);
 
     void Event_Orion_Discovered(game::s_game_state& state, game::id_player player_idx);
-    void __cdecl Event_Race_Eliminated(game::id_player player_idx);
     void Event_Race_Eliminated(game::s_game_state& state, game::id_player player);
     int16_t Event_Check_Warp_Beast(const game::s_game_state& state);
 
     void Kill_All_Events_At_Colony(game::s_game_state& state, game::id_colony colony_id);
 
-    bool __cdecl Check_For_Event_Message();
+    bool Check_For_Event_Message(const game::s_game_state& world);
 
     /** Advances event processing and queues any reportable events for display. */
-    void __cdecl Check_For_Event();
+    void Check_For_Event(game::s_game& owner);
 
     /** Initializes the event-report screen state, music, and drawing hooks. */
     void __cdecl Start_Main_Event();
@@ -193,7 +177,7 @@ namespace EVENTS {
         int16_t second_tech_app = 0;
     };
 
-    void __cdecl Get_Event_Message(
+    void Get_Event_Message(const game::s_game_state& world,
         int16_t event_type,
         int16_t event_subtype,
         const s_gnn_template_inputs& text,
@@ -201,7 +185,7 @@ namespace EVENTS {
         uint32_t out_str_size);
 
     /** Runs the event-report input loop until the player dismisses the screen. */
-    void __cdecl Drive_Event_Screen();
+    void Drive_Event_Screen(game::s_game& owner);
 
     /** Loads the event illustration for the specified event. */
     void __cdecl Load_Event_Picture(int16_t event_id);
@@ -221,10 +205,10 @@ namespace EVENTS {
     };
     std::optional<s_event_report> Prepare_Event_Report(game::s_game_state& world, int16_t event_id);
     bool Acknowledge_Event_Report(game::s_game_state& world, const s_event_ack& acknowledgment);
-    void __cdecl Setup_Next_Event(int16_t event_id);
+    void Setup_Next_Event(game::s_game& owner, int16_t event_id);
 
     /** Reinitializes the event table after a full cleanup checkpoint. */
-    void __cdecl Reset_Events();
+    void Reset_Events(game::s_game_state& world);
 
     /**
      * Updates monster-event state after a monster move or resolution step.
