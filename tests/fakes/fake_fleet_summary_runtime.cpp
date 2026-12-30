@@ -11,7 +11,6 @@ namespace {
     uint32_t s_random_percentage;
     int16_t s_granted_techs[SCRAP_TECH_ACQUIRED_CAPACITY];
     int16_t s_grant_count;
-    auto& s_players = game::current_state.players;
 }
 
 namespace MOX {
@@ -47,7 +46,7 @@ namespace string {
 }
 
 namespace TEST_FLEET_SUMMARY {
-    void (*on_confirmation)() = nullptr;
+    void (*on_confirmation)(game::s_game&) = nullptr;
 
     void Reset_Scroll_Draw_() {
         s_window_left = 0;
@@ -57,8 +56,8 @@ namespace TEST_FLEET_SUMMARY {
         s_animation_x = 0;
     }
 
-    void Reset_Tech_Plunder_() {
-        s_players = ::player_roster::Make_Roster();
+    void Reset_Tech_Plunder_(game::s_game_state& world) {
+        world.players = ::player_roster::Make_Roster();
         memset(MOX::temp_string, 0, sizeof(MOX::temp_string));
         memset(TECHDATA::armor, 0, sizeof(TECHDATA::armor));
         memset(TECHDATA::fuel, 0, sizeof(TECHDATA::fuel));
@@ -169,8 +168,8 @@ namespace HAROLD {
         return "Scrap?";
     }
 
-    int16_t User_Box(game::s_game&, uint8_t*, const char*, int16_t kind) {
-        if (kind == 1 && TEST_FLEET_SUMMARY::on_confirmation) TEST_FLEET_SUMMARY::on_confirmation();
+    int16_t User_Box(game::s_game& owner, uint8_t*, const char*, int16_t kind) {
+        if (kind == 1 && TEST_FLEET_SUMMARY::on_confirmation) TEST_FLEET_SUMMARY::on_confirmation(owner);
         return 1;
     }
 }
