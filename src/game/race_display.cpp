@@ -24,7 +24,7 @@ namespace RACESEL {
     char last_race_name[15];
     uint8_t race_flag[14];
 
-    void __cdecl Message_Build(int16_t* message_count, int16_t split_at_count, char* output_text, uint32_t output_text_size) {
+    void Message_Build(game::s_game& owner, int16_t* message_count, int16_t split_at_count, char* output_text, uint32_t output_text_size) {
         int16_t next_count = static_cast<int16_t>(*message_count + 1);
         *message_count = next_count;
 
@@ -32,7 +32,7 @@ namespace RACESEL {
             if (next_count > 1) {
                 char separator_text[80];
 
-                KEN::Ken_Get_Text_Message(0x68, separator_text, sizeof(separator_text));
+                KEN::Ken_Get_Text_Message(owner, 0x68, separator_text, sizeof(separator_text));
                 strlcat(output_text, separator_text, output_text_size);
             }
         } else if (next_count > 1) {
@@ -40,7 +40,7 @@ namespace RACESEL {
         }
     }
 
-    void __cdecl Draw_Race_Selection_Screen(void) {
+    void Draw_Race_Selection_Screen(game::s_game& owner) {
         s_colors shadow_colors = {{0x78, 0x7c, 0x7c, 0x7c, 0x7c, 0x7c, 0x7c, 0x7c}};
         int16_t line_index = 0;
         int16_t total_lines = 0;
@@ -72,7 +72,7 @@ namespace RACESEL {
             animate::Draw(0x36, 0x3f, animation);
         } else {
             fonts::Set_Font_Style_Shadow_Down(4, &shadow_colors);
-            KEN::Ken_Get_Text_Message(0x48, text_message, sizeof(text_message));
+            KEN::Ken_Get_Text_Message(owner, 0x48, text_message, sizeof(text_message));
             BILL::_Print_Paragraph(0x3c, 0xaf, 0x118, text_message, 2);
         }
 
@@ -104,7 +104,7 @@ namespace RACESEL {
 
             for (int16_t ability_id = TRAIT_POP_GROWTH_BONUS; ability_id < TRAIT_LOW_G_WORLD; ++ability_id) {
                 if (race_specials[ability_id] != 0) {
-                    RACESEL::Message_Build(&line_index, total_lines, paragraph, sizeof(paragraph));
+                    RACESEL::Message_Build(owner, &line_index, total_lines, paragraph, sizeof(paragraph));
                     strlcat(paragraph, MOX::special_ability_names[ability_id], sizeof(paragraph));
 
                     const int32_t special_level = static_cast<int8_t>(race_specials[ability_id]);
@@ -125,7 +125,7 @@ namespace RACESEL {
 
             for (int16_t ability_id = TRAIT_LOW_G_WORLD; ability_id < TRAIT_COUNT; ++ability_id) {
                 if (race_specials[ability_id] != 0) {
-                    RACESEL::Message_Build(&line_index, total_lines, paragraph, sizeof(paragraph));
+                    RACESEL::Message_Build(owner, &line_index, total_lines, paragraph, sizeof(paragraph));
                     const int name_id = ability_id == TRAIT_RICH_HOME_WORLD &&
                             (int8_t)race_specials[ability_id] < 0
                         ? TRAIT_COUNT
@@ -134,7 +134,7 @@ namespace RACESEL {
                 }
             }
 
-            RACESEL::Message_Build(&line_index, total_lines, paragraph, sizeof(paragraph));
+            RACESEL::Message_Build(owner, &line_index, total_lines, paragraph, sizeof(paragraph));
             strlcat(paragraph, MOX::government_labels[static_cast<int8_t>(race_specials[0])], sizeof(paragraph));
 
             fonts::Set_Font_Style_Shadow_Down(2, &shadow_colors);

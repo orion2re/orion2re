@@ -76,7 +76,8 @@ DOCTEST_TEST_CASE("race selection digest retains every configured trait") {
     RACESEL::race_specials[STOCK_RACE_ALKARI] =
         reinterpret_cast<uint8_t*>(&configured_race);
 
-    RACESEL::Draw_Race_Selection_Screen();
+    game::s_game owner;
+    RACESEL::Draw_Race_Selection_Screen(owner);
 
     const char* paragraph = TEST_RACESEL_DIGEST::Captured_Paragraph_();
     DOCTEST_CHECK(std::strlen(paragraph) > 200);
@@ -90,22 +91,23 @@ DOCTEST_TEST_CASE("race selection digest retains every configured trait") {
 }
 
 DOCTEST_TEST_CASE("race digest separators distinguish the first middle and last traits") {
+    game::s_game owner;
     TEST_RACESEL_DIGEST::Reset_();
     char output[64] = {};
     int16_t count = 0;
-    RACESEL::Message_Build(&count, 3, output, sizeof(output));
+    RACESEL::Message_Build(owner, &count, 3, output, sizeof(output));
     DOCTEST_CHECK(count == 1);
     DOCTEST_CHECK(output[0] == '\0');
     strcpy(output, "First");
-    RACESEL::Message_Build(&count, 3, output, sizeof(output));
+    RACESEL::Message_Build(owner, &count, 3, output, sizeof(output));
     DOCTEST_CHECK(strcmp(output, "First, ") == 0);
     strcat(output, "Second");
-    RACESEL::Message_Build(&count, 3, output, sizeof(output));
+    RACESEL::Message_Build(owner, &count, 3, output, sizeof(output));
     DOCTEST_CHECK(count == 3);
     DOCTEST_CHECK(strcmp(output, "First, Second, and ") == 0);
 
     char tiny[1] = {};
     count = 1;
-    RACESEL::Message_Build(&count, 2, tiny, sizeof(tiny));
+    RACESEL::Message_Build(owner, &count, 2, tiny, sizeof(tiny));
     DOCTEST_CHECK(tiny[0] == '\0');
 }

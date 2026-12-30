@@ -94,10 +94,10 @@ namespace council {
     void Reload_Main_Council_Screen(game::s_game& owner);
 
     /* Loads the localized council vote-count text snippets. */
-    void __cdecl Load_Council_Text_Messages();
+    void Load_Council_Text_Messages(game::s_game& owner);
 
     /* Refreshes the current council message text for the active council state. */
-    void Get_Council_Message(const game::s_game_state& world);
+    void Get_Council_Message(game::s_game& owner);
 
     /* Resolves all AI and player council votes for the current meeting. */
     void Council_Votes(game::s_game& owner);

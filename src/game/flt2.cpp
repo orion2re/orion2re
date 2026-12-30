@@ -505,7 +505,8 @@ namespace FLT2 {
         fonts::Print(169 - (str_w / 2), ((23 - h) / 2) + 248, status_text);
     }
 
-    void Print_Scanned_Ship_Data(game::s_game_state& world, game::id_ship key) {
+    void Print_Scanned_Ship_Data(game::s_game& owner, game::id_ship key) {
+        auto& world = owner.world;
         const auto record_entry = world.ships.find(key);
         const auto* record = record_entry == world.ships.end() ? nullptr : &record_entry->second;
         if (!record) return;
@@ -686,7 +687,7 @@ namespace FLT2 {
                 no_weapons = true;
             } else {
                 char arc_str[20];
-                DESIGN::Weapon_Arc_String(ship.d.ship_weapon[i].firing_arc, arc_str, sizeof(arc_str));
+                DESIGN::Weapon_Arc_String(owner, ship.d.ship_weapon[i].firing_arc, arc_str, sizeof(arc_str));
                 int16_t wep_type = ship.d.ship_weapon[i].type;
                 int8_t count = ship.d.ship_weapon[i].count;
 

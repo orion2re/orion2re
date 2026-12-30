@@ -77,7 +77,7 @@ namespace DESIGN {
 
     void __cdecl Draw_Down_Buttons();
 
-    void Print_Current_Design(const game::s_game_state& world);
+    void Print_Current_Design(game::s_game& owner);
 
     void Check_For_Auto_Repeat(const game::s_game_state& world);
 
@@ -124,7 +124,7 @@ namespace DESIGN {
 
     void __cdecl Weapon_Mod_String(int16_t mod_mask, char* out_buffer, int32_t out_buffer_size);
 
-    void __cdecl Weapon_Arc_String(uint16_t arc_flags, char* dest_str, int32_t dest_str_size);
+    void Weapon_Arc_String(game::s_game& owner, uint16_t arc_flags, char* dest_str, int32_t dest_str_size);
 
     int16_t __cdecl Weapon_Needs_Racks(int16_t weapon_idx);
 

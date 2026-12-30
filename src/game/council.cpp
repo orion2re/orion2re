@@ -126,7 +126,7 @@ namespace council {
         fields::Assign_Auto_Function(council::Draw_Main_Council_Screen, 2);
 
         while (council::council_state != 0x63 /* 'c' */) {
-            council::Get_Council_Message(world);
+            council::Get_Council_Message(owner);
             council::Control_Main_Council_Screen(owner);
             council::Next_Council_State();
             if (council::council_state == 2) {
@@ -231,22 +231,22 @@ namespace council {
             list_items[i][0] = '\0';
         }
 
-        JIM::Get_Text_Message("jimtext.lbx", 23 /* COUNCIL_VOTE_CAST_INFO */, title_msg, sizeof(title_msg));
+        JIM::Get_Text_Message(owner, "jimtext.lbx", 23 /* COUNCIL_VOTE_CAST_INFO */, title_msg, sizeof(title_msg));
         JIM::Decode_Text_Stat(owner.world, title_msg, council::council_vote_cast, sizeof(title_msg));
 
         if (MOX::local_player == council::council_nominee_[0]) {
-            JIM::Get_Text_Message("jimtext.lbx", 24 /* ME */, list_items[0], sizeof(list_items[0]));
+            JIM::Get_Text_Message(owner, "jimtext.lbx", 24 /* ME */, list_items[0], sizeof(list_items[0]));
         } else {
             snprintf(list_items[0], sizeof(list_items[0]), "  %s", world.players.at(council::council_nominee_[0].id).name);
         }
 
         if (MOX::local_player == council::council_nominee_[1]) {
-            JIM::Get_Text_Message("jimtext.lbx", 24 /* ME */, list_items[1], sizeof(list_items[1]));
+            JIM::Get_Text_Message(owner, "jimtext.lbx", 24 /* ME */, list_items[1], sizeof(list_items[1]));
         } else {
             snprintf(list_items[1], sizeof(list_items[1]), "  %s", world.players.at(council::council_nominee_[1].id).name);
         }
 
-        JIM::Get_Text_Message("jimtext.lbx", 25 /* ABSTAIN */, list_items[2], sizeof(list_items[2]));
+        JIM::Get_Text_Message(owner, "jimtext.lbx", 25 /* ABSTAIN */, list_items[2], sizeof(list_items[2]));
 
         active_mask[0] = 1;
         active_mask[1] = 1;
@@ -310,7 +310,7 @@ namespace council {
         }
 
         Record_Ballot(world, player, vote_choice, council_vote_cast, council_nominee_, council_nominee_vote_total);
-        council::Get_Council_Message(world);
+        council::Get_Council_Message(owner);
         council::Control_Main_Council_Screen(owner);
     }
 
@@ -481,47 +481,48 @@ namespace council {
         video::Copy_Off_To_Back();
         RUSS::Mox_Update(owner);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
-        Load_Council_Text_Messages();
+        Load_Council_Text_Messages(owner);
         RUSS::Mox_Update(owner);
         council_voter = game::NO_PLAYER;
     }
 
-    void Get_Council_Message(const game::s_game_state& world) {
+    void Get_Council_Message(game::s_game& owner) {
+        const auto& world = owner.world;
         char temp_buffer[80];
 
         switch (council_state) {
             case 0:
-                JIM::Get_Text_Message("jimtext.lbx", 15, council_message, 200);
+                JIM::Get_Text_Message(owner, "jimtext.lbx", 15, council_message, 200);
                 break;
 
             case 1:
-                JIM::Get_Text_Message("jimtext.lbx", 16, council_message, 200);
+                JIM::Get_Text_Message(owner, "jimtext.lbx", 16, council_message, 200);
                 JIM::Decode_Text_Name_And_Name(world, council_message, council_nominee_[0], council_nominee_[1], 200);
                 break;
 
             case 2:
-                JIM::Get_Text_Message("jimtext.lbx", 17, council_message, 200);
+                JIM::Get_Text_Message(owner, "jimtext.lbx", 17, council_message, 200);
                 JIM::Decode_Text_Name_And_Stat(world, council_message, council_nominee_[council_vote_for], council_vote_cast, 200);
                 break;
 
             case 3:
-                JIM::Get_Text_Message("jimtext.lbx", 18, council_message, 200);
+                JIM::Get_Text_Message(owner, "jimtext.lbx", 18, council_message, 200);
                 JIM::Decode_Text_Name_And_Stat(world, council_message, council_voter, council_vote_cast, 200);
                 break;
 
             case 4:
-                JIM::Get_Text_Message("jimtext.lbx", 19, council_message, 200);
+                JIM::Get_Text_Message(owner, "jimtext.lbx", 19, council_message, 200);
                 JIM::Decode_Text_Race(world, council_message, council_nominee_[council_vote_for], 200);
                 break;
 
             case 5:
-                JIM::Get_Text_Message("jimtext.lbx", 20, council_message, 200);
+                JIM::Get_Text_Message(owner, "jimtext.lbx", 20, council_message, 200);
                 break;
 
             case 6:
-                JIM::Get_Text_Message("jimtext.lbx", 21, council_message, 200);
+                JIM::Get_Text_Message(owner, "jimtext.lbx", 21, council_message, 200);
                 if (world.council.phase == game::e_council_phase::local_nominee_won) {
-                    JIM::Get_Text_Message("jimtext.lbx", 22, temp_buffer, sizeof(temp_buffer));
+                    JIM::Get_Text_Message(owner, "jimtext.lbx", 22, temp_buffer, sizeof(temp_buffer));
                     JIM::Decode_Text_Race(world, temp_buffer, winning_player, sizeof(temp_buffer));
                     strlcat(council_message, temp_buffer, 210);
                 }
@@ -555,7 +556,7 @@ namespace council {
             council::council_state = 5;
         }
 
-        council::Get_Council_Message(world);
+        council::Get_Council_Message(owner);
         council::Control_Main_Council_Screen(owner);
         council::Next_Council_State();
     }
@@ -603,9 +604,9 @@ namespace council {
             fonts::Set_Font_Highlight_Colors(&council::council_highlight_colors);
             fonts::Set_Font_LF(4);
 
-            JIM::Get_Text_Message("jimtext.lbx", 0x1A, choice_labels[0], sizeof(choice_labels[0]));
-            JIM::Get_Text_Message("jimtext.lbx", 0x1B, choice_labels[1], sizeof(choice_labels[1]));
-            JIM::Get_Text_Message("jimtext.lbx", 0x1C, prompt_text, sizeof(prompt_text));
+            JIM::Get_Text_Message(owner, "jimtext.lbx", 0x1A, choice_labels[0], sizeof(choice_labels[0]));
+            JIM::Get_Text_Message(owner, "jimtext.lbx", 0x1B, choice_labels[1], sizeof(choice_labels[1]));
+            JIM::Get_Text_Message(owner, "jimtext.lbx", 0x1C, prompt_text, sizeof(prompt_text));
 
             choice_labels[2][0] = '\0';
             list_metadata[0] = 0;
@@ -632,7 +633,7 @@ namespace council {
                 council::council_state = 6;
                 council::winning_player = Rejection_Leader(MOX::local_player, council_nominee_, council_vote_for);
 
-                council::Get_Council_Message(world);
+                council::Get_Council_Message(owner);
                 council::Control_Main_Council_Screen(owner);
                 council::Next_Council_State();
 
@@ -663,11 +664,11 @@ namespace council {
         }
     }
 
-    void __cdecl Load_Council_Text_Messages() {
-        JIM::Get_Text_Message(DIP_SCRN::s_jimtext_lbx_00552360, 11, council_no_votes_message, 30);
-        JIM::Get_Text_Message(DIP_SCRN::s_jimtext_lbx_00552360, 12, council_vote_message, 30);
-        JIM::Get_Text_Message(DIP_SCRN::s_jimtext_lbx_00552360, 13, council_votes_message, 30);
-        JIM::Get_Text_Message(DIP_SCRN::s_jimtext_lbx_00552360, 14, council_votes_total_message, 30);
+    void Load_Council_Text_Messages(game::s_game& owner) {
+        JIM::Get_Text_Message(owner, DIP_SCRN::s_jimtext_lbx_00552360, 11, council_no_votes_message, 30);
+        JIM::Get_Text_Message(owner, DIP_SCRN::s_jimtext_lbx_00552360, 12, council_vote_message, 30);
+        JIM::Get_Text_Message(owner, DIP_SCRN::s_jimtext_lbx_00552360, 13, council_votes_message, 30);
+        JIM::Get_Text_Message(owner, DIP_SCRN::s_jimtext_lbx_00552360, 14, council_votes_total_message, 30);
     }
 
     bool Vote_Check(game::s_game_state& state, game::id_player candidate, game::id_player voter, game::id_player opponent) {

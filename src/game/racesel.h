@@ -119,9 +119,9 @@ namespace RACESEL {
      * @param output_text Destination string being built in place.
      * @param output_text_size Size of output_text in bytes.
      */
-    void __cdecl Message_Build(int16_t* message_count, int16_t split_at_count, char* output_text, uint32_t output_text_size);
+    void Message_Build(game::s_game& owner, int16_t* message_count, int16_t split_at_count, char* output_text, uint32_t output_text_size);
     /**
      * Draws the currently highlighted race portrait, availability state, and summary text.
      */
-    void __cdecl Draw_Race_Selection_Screen();
+    void Draw_Race_Selection_Screen(game::s_game& owner);
 } // namespace RACESEL

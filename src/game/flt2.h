@@ -81,7 +81,7 @@ namespace FLT2 {
 
     /// Prints the detailed text panel for a scanned ship.
     /// @param ship_idx Ship index to describe.
-    void Print_Scanned_Ship_Data(game::s_game_state& world, game::id_ship key);
+    void Print_Scanned_Ship_Data(game::s_game& owner, game::id_ship key);
 
     /// Counts the ships in a stack that pass the current fleet-screen filter.
     /// @param ship_stack_head_node_idx First node in the ship stack to inspect.

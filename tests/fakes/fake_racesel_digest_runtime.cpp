@@ -119,7 +119,7 @@ namespace fonts {
 }
 
 namespace KEN {
-    void __cdecl Ken_Get_Text_Message(int32_t message_id, char* buffer, int16_t buffer_size) {
+    void Ken_Get_Text_Message(game::s_game&, int32_t message_id, char* buffer, int16_t buffer_size) {
         const char* message = message_id == 0x68 ? ", and " : "";
         strlcpy(buffer, message, buffer_size);
     }

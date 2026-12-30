@@ -223,7 +223,7 @@ namespace TECH {
                 g_scrn_x + 0xBD, g_scrn_y + 0x1C4, "", tech_select_lbx_images[8], "\x1B", '(');
             world.players.at(MOX::local_player.id).current_research_field = 0;
             Init_Entry_Positions(entries);
-            extra_fields_cnt = Init_Entry_Data(world, entries, world.players.at(MOX::local_player.id).research_accumulated);
+            extra_fields_cnt = Init_Entry_Data(owner, entries, world.players.at(MOX::local_player.id).research_accumulated);
             world.players.at(MOX::local_player.id).current_research_field = static_cast<char>(saved_current_field);
         } else {
             accept_btn_id = -1;
@@ -231,7 +231,7 @@ namespace TECH {
             if (static_cast<uint8_t>(world.players.at(MOX::local_player.id).current_research_field) >= TECH_FIELD_BIOLOGY) {
                 world.players.at(MOX::local_player.id).current_research_field = 0;
             }
-            extra_fields_cnt = Init_Entry_Data(world, entries, 0);
+            extra_fields_cnt = Init_Entry_Data(owner, entries, 0);
         }
 
         g_first_tech_field = fields::Get_Field_Counter();
@@ -515,9 +515,10 @@ namespace TECH {
         return result;
     }
 
-    int16_t Init_Entry_Data(const game::s_game_state& world, s_list_item_research* entries, int32_t research_cost_offset) {
+    int16_t Init_Entry_Data(game::s_game& owner, s_list_item_research* entries, int32_t research_cost_offset) {
+        const auto& world = owner.world;
         char no_available_app_text[80];
-        JIM::Get_Text_Message("billtext.lbx", 62, no_available_app_text, sizeof(no_available_app_text));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 62, no_available_app_text, sizeof(no_available_app_text));
         int16_t valid_count = 0;
 
         s_list_item_research* item = entries;
@@ -730,7 +731,7 @@ namespace TECH {
         s_help_record* loaded_data = (s_help_record*)farload::Far_Reload_Data(lbx_name, 0, out_buffer, app_idx, 1, sizeof(s_help_record));
 
         int32_t cost = New_Get_Tech_Cost(owner.world, app_idx, 1, MOX::local_player);
-        JIM::Get_Text_Message("billtext.lbx", 0x3D, text_buffer, sizeof(text_buffer));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x3D, text_buffer, sizeof(text_buffer));
 
         snprintf(cost_str, sizeof(cost_str), "%i", cost);
         strlcat(text_buffer, cost_str, sizeof(text_buffer));
@@ -797,21 +798,21 @@ namespace TECH {
         int16_t input;
 
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x3F, msg_buf, sizeof(msg_buf));
-        JIM::Get_Text_Message("billtext.lbx", 0x40, tech_group_names[0], sizeof(tech_group_names[0]));
-        JIM::Get_Text_Message("billtext.lbx", 0x41, tech_group_names[1], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x3F, msg_buf, sizeof(msg_buf));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x40, tech_group_names[0], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x41, tech_group_names[1], sizeof(tech_group_names[0]));
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x42, tech_group_names[2], sizeof(tech_group_names[0]));
-        JIM::Get_Text_Message("billtext.lbx", 0x43, tech_group_names[3], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x42, tech_group_names[2], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x43, tech_group_names[3], sizeof(tech_group_names[0]));
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x44, tech_group_names[4], sizeof(tech_group_names[0]));
-        JIM::Get_Text_Message("billtext.lbx", 0x45, tech_group_names[5], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x44, tech_group_names[4], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x45, tech_group_names[5], sizeof(tech_group_names[0]));
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x46, tech_group_names[6], sizeof(tech_group_names[0]));
-        JIM::Get_Text_Message("billtext.lbx", 0x47, tech_group_names[7], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x46, tech_group_names[6], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x47, tech_group_names[7], sizeof(tech_group_names[0]));
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x48, tech_group_names[8], sizeof(tech_group_names[0]));
-        JIM::Get_Text_Message("billtext.lbx", 0x49, tech_group_names[9], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x48, tech_group_names[8], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x49, tech_group_names[9], sizeof(tech_group_names[0]));
         RUSS::Mox_Update(owner);
 
         MOX2::Get_Auto_Function(auto_funcs);

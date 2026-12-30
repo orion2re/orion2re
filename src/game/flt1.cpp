@@ -341,7 +341,7 @@ namespace FLT1 {
         if (MOX::scanned_big_ship > -1 && MOX::scanned_big_ship < MOX::n_fltscrn_big_icons && MOX::current_screen == SCREEN_FLEET) {
             graphics::Set_Window(15, 282, 320, 465);
             video::Clip_On();
-            FLT2::Print_Scanned_Ship_Data(owner.world, MOX::fltscrn_big_icon[MOX::scanned_big_ship].ship_key.get());
+            FLT2::Print_Scanned_Ship_Data(owner, MOX::fltscrn_big_icon[MOX::scanned_big_ship].ship_key.get());
             video::Clip_Off();
             graphics::Reset_Window();
         }

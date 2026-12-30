@@ -5,7 +5,8 @@ namespace DESIGN {
     /**
      * Draws the currently edited ship design, including derived combat, cost, and space statistics.
      */
-    void Print_Current_Design(const game::s_game_state& world) {
+    void Print_Current_Design(game::s_game& owner) {
+        const auto& world = owner.world;
         s_ship_design local_design;
         int16_t bonus_mis_evade, bonus_beam_def, bonus_beam_atk;
         s_colors style3_colors, style2_colors;
@@ -125,7 +126,7 @@ namespace DESIGN {
 
             if (MOX::design->weapon_type[slot] != WEAPON_NO_WEAPONS) {
                 Weapon_Mod_String(MOX::design->weapon_specials[i], mod_str, sizeof(mod_str));
-                Weapon_Arc_String(MOX::design->weapon_firing_arc[i], arc_str, sizeof(arc_str));
+                Weapon_Arc_String(owner, MOX::design->weapon_firing_arc[i], arc_str, sizeof(arc_str));
 
                 const char* base_name = (MOX::design->weapon_count[slot] < 2) ? TECHDATA::weapons[MOX::design->weapon_type[slot]].name : TECHDATA::weapons[MOX::design->weapon_type[slot]].name_plural;
 

@@ -207,7 +207,7 @@ namespace RACESEL {
         fields::Assign_Auto_Function(Draw_Race_Selection_Screen, 2);
         old_race = 0;
         video::Set_Page_Off();
-        Draw_Race_Selection_Screen();
+        Draw_Race_Selection_Screen(owner);
         palstore::Darken_Palette(100);
         palette::Clear_Palette_Changes(0, 0xFF);
         RUSS::Mox_Sync_Update(owner);
@@ -290,7 +290,7 @@ namespace RACESEL {
                                     field_ids[j] = fields::Add_Radio_Button_Field((j / 7) * 126 + 351, (j % 7) * 48 + 90, "", race_button[j], &race_button_status[j], "", 40);
                                 }
                                 video::Set_Page_Off();
-                                Draw_Race_Selection_Screen();
+                                Draw_Race_Selection_Screen(owner);
                                 RUSS::Mox_Sync_Update(owner);
                                 fields::Assign_Auto_Function(Draw_Race_Selection_Screen, 2);
                             }
@@ -427,7 +427,7 @@ namespace RACESEL {
             }
 
             video::Set_Page_Off();
-            Draw_Race_Selection_Screen();
+            Draw_Race_Selection_Screen(owner);
             RUSS::Mox_Sync_Update(owner);
         }
 

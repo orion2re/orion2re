@@ -725,7 +725,7 @@ namespace DESIGN {
     void Draw_Design_Screen(game::s_game& owner) {
         animate::Draw(0, 0, MOX::design_screen_seg);
         Draw_Down_Buttons();
-        Print_Current_Design(owner.world);
+        Print_Current_Design(owner);
         Check_For_Auto_Repeat(owner.world);
         JIM::Play_Streaming_Music(8, -1, 1);
     }
@@ -1448,7 +1448,7 @@ namespace DESIGN {
         return result_id;
     }
 
-    void __cdecl Weapon_Arc_String(uint16_t arc_flags, char* dest_str, int32_t dest_str_size) {
+    void Weapon_Arc_String(game::s_game& owner, uint16_t arc_flags, char* dest_str, int32_t dest_str_size) {
         if (dest_str_size <= 0) {
             return;
         }
@@ -1458,25 +1458,25 @@ namespace DESIGN {
         dest_str[0] = '\0';
 
         if (arc_flags & WEAPON_FIRING_ARC_FORWARD) {
-            KEN::Ken_Get_Text_Message(3, buffer, 6);
+            KEN::Ken_Get_Text_Message(owner, 3, buffer, 6);
             strlcat(dest_str, buffer, destination_size);
             return;
         }
 
         if (arc_flags & WEAPON_FIRING_ARC_FORWARD_EXTENDED) {
-            KEN::Ken_Get_Text_Message(4, buffer, 6);
+            KEN::Ken_Get_Text_Message(owner, 4, buffer, 6);
             strlcat(dest_str, buffer, destination_size);
             return;
         }
 
         if (arc_flags & WEAPON_FIRING_ARC_BACK_EXTENDED) {
-            KEN::Ken_Get_Text_Message(6, buffer, 6);
+            KEN::Ken_Get_Text_Message(owner, 6, buffer, 6);
             strlcat(dest_str, buffer, destination_size);
             return;
         }
 
         if (arc_flags & WEAPON_FIRING_ARC_REAR) {
-            KEN::Ken_Get_Text_Message(5, buffer, 6);
+            KEN::Ken_Get_Text_Message(owner, 5, buffer, 6);
             strlcat(dest_str, buffer, destination_size);
             return;
         }

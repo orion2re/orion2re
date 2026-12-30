@@ -84,7 +84,7 @@ namespace TECH {
      * @param entries Destination array of eight research entries.
      * @param research_cost_offset Research already accumulated toward the displayed field.
      */
-    int16_t Init_Entry_Data(const game::s_game_state& world, s_list_item_research* entries, int32_t research_cost_offset);
+    int16_t Init_Entry_Data(game::s_game& owner, s_list_item_research* entries, int32_t research_cost_offset);
     /** Creates the per-entry radio-button fields for selectable research entries. */
     void __cdecl Setup_Entry_Buttons(s_list_item_research* entries, s_animation_header** images);
     /** Draws the main technology selection screen state. */
