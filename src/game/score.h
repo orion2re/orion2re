@@ -84,7 +84,7 @@ namespace SCORE {
     void __cdecl Load_Hall_Of_Fame_Screen();
 
     /** Initializes hall-of-fame fields, colors, and sorted entry state. */
-    void __cdecl Init_Hall_Of_Fame_Screen();
+    void Init_Hall_Of_Fame_Screen(game::s_game& owner);
 
     /** Compares two {score,index} pairs in descending order for qsort. */
     int __cdecl qsort_hof_scores_descending(const void* a, const void* b);

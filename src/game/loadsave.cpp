@@ -1082,8 +1082,8 @@ namespace LOADSAVE {
         }
     }
 
-    void __cdecl Load_Game_Popup_Pictures() {
-        RUSS::Mox_Update();
+    void Load_Game_Popup_Pictures(game::s_game& owner) {
+        RUSS::Mox_Update(owner);
 
         game_anims->pictures[0] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 0, MOX::screen_seg);
         game_anims->pictures[1] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 1, MOX::screen_seg);
@@ -1092,7 +1092,7 @@ namespace LOADSAVE {
         game_anims->pictures[4] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 4, MOX::screen_seg);
         game_anims->pictures[5] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 5, MOX::screen_seg);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         game_anims->pictures[6] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 6, MOX::screen_seg);
         game_anims->pictures[7] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 7, MOX::screen_seg);
@@ -1100,7 +1100,7 @@ namespace LOADSAVE {
         game_anims->pictures[9] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 9, MOX::screen_seg);
         game_anims->pictures[10] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 10, MOX::screen_seg);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         game_anims->pictures[11] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 11, MOX::screen_seg);
         game_anims->pictures[12] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 12, MOX::screen_seg);
@@ -1109,7 +1109,7 @@ namespace LOADSAVE {
         game_anims->pictures[15] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 15, MOX::screen_seg);
         game_anims->pictures[16] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 16, MOX::screen_seg);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         game_anims->pictures[17] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 17, MOX::screen_seg);
         game_anims->pictures[18] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 18, MOX::screen_seg);
@@ -1117,7 +1117,7 @@ namespace LOADSAVE {
         game_anims->pictures[23] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 27, MOX::screen_seg);
         game_anims->pictures[24] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 28, MOX::screen_seg);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         s_animation_header* first_pic = game_anims->pictures[0];
         int16_t h = animate::Get_Height(first_pic) + 1;
@@ -1446,7 +1446,7 @@ namespace LOADSAVE {
 
         Allocate_Data_Space_For_Game_Popup();
         Restore_Main_Screen(owner);
-        Load_Game_Popup_Pictures();
+        Load_Game_Popup_Pictures(owner);
         allocate::Get_Remaining_Block_Space(MOX::screen_seg);
 
         memset(game_popup_fields, 0xFF, sizeof(*game_popup_fields));

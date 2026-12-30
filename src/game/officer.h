@@ -149,7 +149,7 @@ namespace OFFICER {
 
     s_animation_header* Load_Darkened_Officer_Picture(const game::s_game_state& world, game::id_player player_num, int16_t officer_id, void* buffer, uint8_t load_now);
 
-    void __cdecl Load_Officer_Skill_Name_Descriptions();
+    void Load_Officer_Skill_Name_Descriptions(game::s_game& owner);
 
     void __cdecl Reload_Offscrn_Small_Ship_Icons();
 

@@ -8,7 +8,7 @@ namespace LOADER {
     /** Releases the independently owned picture arena at shutdown. */
     void Free_Pictures();
     /** Loads shared UI picture resources and initializes the main screen backing animation buffer. */
-    void __cdecl Load_Pictures();
+    void Load_Pictures(game::s_game& owner);
     /** Loads the localized special-ability name strings and indexes them into the global pointer table. */
     void __cdecl Load_Player_Special_Names();
 } // namespace LOADER

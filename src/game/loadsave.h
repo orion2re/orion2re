@@ -106,7 +106,7 @@ namespace LOADSAVE {
 
     void __cdecl Set_Sound_For_Game_Popup(char play_sound_effect);
 
-    void __cdecl Load_Game_Popup_Pictures();
+    void Load_Game_Popup_Pictures(game::s_game& owner);
 
     void __cdecl Set_Current_Game_Option_Flags();
 

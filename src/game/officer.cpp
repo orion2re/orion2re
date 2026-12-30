@@ -2274,7 +2274,7 @@ namespace OFFICER {
         MOX::temp_officers_pict = (s_animation_header**)allocate::Allocate_Next_Block(MOX::screen_seg, 0x30);
 
         Get_Officer_Pictures(world);
-        Load_Officer_Skill_Name_Descriptions();
+        Load_Officer_Skill_Name_Descriptions(owner);
         Load_Officer_Skill_Icons(MOX::screen_seg);
         Reload_Offscrn_Small_Ship_Icons();
         Load_Fleet_Galaxy_Stars();
@@ -2694,7 +2694,7 @@ namespace OFFICER {
         allocate::Get_Remaining_Block_Space(MOX::screen_seg);
     }
 
-    void __cdecl Load_Officer_Skill_Name_Descriptions() {
+    void Load_Officer_Skill_Name_Descriptions(game::s_game& owner) {
         char lbx_name[20];
 
         Get_Skill_Description_LBX_Name(lbx_name, sizeof(lbx_name));
@@ -2705,7 +2705,7 @@ namespace OFFICER {
             string_overrides::Apply_String(lbx_name, i + 1, officer_skill_name_string[i], 0x26);
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int16_t i = 0; i < 27; ++i) {
             officer_skill_description_string[i] = (char*)farload::Far_Reload_Next_Data(
@@ -3942,7 +3942,7 @@ namespace OFFICER {
         }
 
         allocate::Push_Block(MOX::screen_seg);
-        OFFICER::Load_Officer_Skill_Name_Descriptions();
+        OFFICER::Load_Officer_Skill_Name_Descriptions(owner);
 
         const int16_t skill_bonus =
             static_cast<int16_t>(OFFICER::Officer_Skill_Bonus(owner.world, officer_idx, skill_id));

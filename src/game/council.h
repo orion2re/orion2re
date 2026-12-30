@@ -59,7 +59,7 @@ namespace council {
     void Get_Player_Voted_Winner_Message(game::s_game_state& world);
 
     /* Draws the post-election winner-reaction screen. */
-    void __cdecl Draw_Council_Player_Voted_Winner();
+    void Draw_Council_Player_Voted_Winner(game::s_game& owner);
 
     extern s_mouse_list council_blank_mouse;
 
@@ -91,7 +91,7 @@ namespace council {
     void Council_Vote_Result(game::s_game& owner, int8_t vote_choice, game::id_player player);
 
     /* Rebuilds council assets, nominees, voter ordering, and localized text for the screen. */
-    void Reload_Main_Council_Screen(const game::s_game_state& world);
+    void Reload_Main_Council_Screen(game::s_game& owner);
 
     /* Loads the localized council vote-count text snippets. */
     void __cdecl Load_Council_Text_Messages();

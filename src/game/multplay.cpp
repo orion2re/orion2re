@@ -177,8 +177,8 @@ namespace MULTPLAY {
         }
     }
 
-    void __cdecl Load_MP_Setup_Pictures() {
-        RUSS::Mox_Update();
+    void Load_MP_Setup_Pictures(game::s_game& owner) {
+        RUSS::Mox_Update(owner);
 
         MOX::mp_screen = &MULTPLAY::g_mp_screen;
         memset(&MULTPLAY::g_mp_screen, 0, sizeof(s_mp_screen));
@@ -225,7 +225,7 @@ namespace MULTPLAY {
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
 
         fields::Clear_Fields();
-        Load_MP_Setup_Pictures();
+        Load_MP_Setup_Pictures(owner);
         ERIC::Fast_Fade_Out();
 
         fonts::Load_Palette(0xB /* LBX_PALETTE_ENTRY */, 0, 0xFF);
@@ -281,7 +281,7 @@ namespace MULTPLAY {
                         fields::Clear_Fields();
                         int16_t result = Load_Multi_Player_Game_Screen(owner);
                         if (result <= -1 || result >= 10) {
-                            Load_MP_Setup_Pictures();
+                            Load_MP_Setup_Pictures(owner);
                             MOX::current_screen = SCREEN_MULTI_PLAYER;
                         } else if (MOX::game_type == 1) {
                             MOX::current_screen = SCREEN_HOTSEAT_SELECT_PLAYER;
@@ -481,7 +481,7 @@ namespace MULTPLAY {
         MOX2::Get_Auto_Function(&auto_func_state);
         fields::Clear_Fields();
         fields::Set_Field_Outline_Color(0xF0);
-        MULTPLAY::Load_Load_MP_Game_Screen();
+        MULTPLAY::Load_Load_MP_Game_Screen(owner);
         fields::Assign_Auto_Function(MULTPLAY::Draw_Load_MP_Game_Screen, 1);
 
         MOX::mp_screen->subscreen_mode = 2;
@@ -546,12 +546,12 @@ namespace MULTPLAY {
         return result;
     }
 
-    void __cdecl Load_Load_MP_Game_Screen(void) {
+    void Load_Load_MP_Game_Screen(game::s_game& owner) {
         int16_t lbx_index;
         int16_t width;
         int16_t height;
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::mp_screen = &MULTPLAY::g_mp_screen;
         memset(&MULTPLAY::g_mp_screen, 0, sizeof(s_mp_screen));
@@ -927,7 +927,7 @@ namespace MULTPLAY {
         video::Copy_Back_To_Off();
         RUSS::Mox_Sync_Update(owner);
         fields::Assign_Auto_Function(Draw_Choose_Multi_Net_Game_Screen, 1);
-        Load_Choose_Multi_Net_Game_Screen();
+        Load_Choose_Multi_Net_Game_Screen(owner);
         MOX::mp_screen->subscreen_mode = 4;
 
         do {
@@ -1165,11 +1165,11 @@ namespace MULTPLAY {
         MOX::mp_screen->field_id_cancel = cancel_btn_id;
     }
 
-    void __cdecl Load_Choose_Multi_Net_Game_Screen(void) {
+    void Load_Choose_Multi_Net_Game_Screen(game::s_game& owner) {
         int16_t width;
         int16_t height;
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::mp_screen = &MULTPLAY::g_mp_screen;
 
@@ -1204,7 +1204,7 @@ namespace MULTPLAY {
         MOX2::Get_Auto_Function(&saved_auto_func);
 
         if (should_load != 0) {
-            Load_Choose_Net_Plyrs_Screen(world);
+            Load_Choose_Net_Plyrs_Screen(owner);
         }
 
         MOX::mp_screen->num_remaining_humans = HAROLD::Get_N_Remaining_Humans(world);
@@ -1486,8 +1486,9 @@ namespace MULTPLAY {
         }
     }
 
-    void Load_Choose_Net_Plyrs_Screen(const game::s_game_state& world) {
-        RUSS::Mox_Update();
+    void Load_Choose_Net_Plyrs_Screen(game::s_game& owner) {
+        const auto& world = owner.world;
+        RUSS::Mox_Update(owner);
 
         MOX::mp_screen = &MULTPLAY::g_mp_screen;
         memset(MOX::mp_screen, 0, sizeof(s_mp_screen));

@@ -81,7 +81,7 @@ namespace DESIGN {
 
     void Check_For_Auto_Repeat(const game::s_game_state& world);
 
-    void __cdecl Load_Design_Screen_Pictures();
+    void Load_Design_Screen_Pictures(game::s_game& owner);
 
     void __cdecl Get_Tech_Description_Lbx_Name(char* buffer, int32_t buffer_size);
 

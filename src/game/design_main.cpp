@@ -302,7 +302,7 @@ namespace DESIGN {
             RUSS::Mox_Sync_Update(owner);
         } else {
             MOX::draw_design_screen_to_back = 1;
-            Load_Design_Screen_Pictures();
+            Load_Design_Screen_Pictures(owner);
             Build_Initial_Design_Template(owner.world, MOX::local_player, design_idx);
             MOX::original_cost = Total_Design_Cost(owner.world);
             if (MOX::refit_ship != 0) {
@@ -507,15 +507,15 @@ namespace DESIGN {
     /**
      * Loads the design-screen artwork and related tech-description text resources.
      */
-    void __cdecl Load_Design_Screen_Pictures() {
-        RUSS::Mox_Update();
+    void Load_Design_Screen_Pictures(game::s_game& owner) {
+        RUSS::Mox_Update(owner);
         MOX::design_screen_seg = (s_animation_header*)farload::Far_Reload("DESIGN.LBX", 0, MOX::screen_seg);
         MOX::design_icon_lf_arrow_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", 1, MOX::screen_seg);
         MOX::design_icon_rt_arrow_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", 2, MOX::screen_seg);
         MOX::clear_design_button_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", 3, MOX::screen_seg);
         MOX::cancel_design_button_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", 4, MOX::screen_seg);
         MOX::build_design_button_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", 5, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int i = 0; i < SHIP_SIZE_COUNT; ++i) {
             MOX::design_size_button_seg[i] = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", 6 + i, MOX::screen_seg);
@@ -526,7 +526,7 @@ namespace DESIGN {
 
         int idx = 12;
         dark_build_design_button_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::plus_button_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
         MOX::minus_button_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
@@ -545,13 +545,13 @@ namespace DESIGN {
         MOX::special_filter_button_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
         MOX::weapons_cancel_button_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
         MOX::weapons_accept_button_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::weapons_top_box_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
         MOX::weapons_mid_box_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
         MOX::weapons_bot_box_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
         MOX::weapons_selected_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::weapons_rack_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
 
@@ -561,7 +561,7 @@ namespace DESIGN {
         for (int i = 0; i < 5; ++i) {
             MOX::weapons_arc_text_seg[i] = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
         }
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         for (int i = 0; i < 5; ++i) {
             MOX::weapons_rack_text_seg[i] = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
         }
@@ -570,7 +570,7 @@ namespace DESIGN {
         for (int i = 0; i < 18; ++i) {
             MOX::weapons_special_seg[i] = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
         }
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::system_repl_scroll_bar_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
         MOX::system_repl_box_top_seg = (s_animation_header*)farload::Far_Reload_Next("DESIGN.LBX", idx++, MOX::screen_seg);
@@ -588,12 +588,12 @@ namespace DESIGN {
         for (int i = 0; i < 39; ++i) {
             MOX::special_desc_string[i] = (char*)farload::Far_Reload_Next_Data(tech_lbx, 1, MOX::global_data_seg, i, 1, 100);
             string_overrides::Apply_String(tech_lbx, i + 1, MOX::special_desc_string[i], 100);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
         for (int i = 0; i < 40; ++i) {
             MOX::weapon_notes_string[i] = (char*)farload::Far_Reload_Next_Data(tech_lbx, 3, MOX::global_data_seg, i, 1, 100);
             string_overrides::Apply_String(tech_lbx, 39 + i + 1, MOX::weapon_notes_string[i], 100);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
     }
 

@@ -298,7 +298,7 @@ namespace SCORE {
         SCORE::Read_HOF_File();
         fields::Assign_Auto_Function(SCORE::Draw_Hall_Of_Fame_Screen, 1);
         SCORE::Load_Hall_Of_Fame_Screen();
-        SCORE::Init_Hall_Of_Fame_Screen();
+        SCORE::Init_Hall_Of_Fame_Screen(owner);
 
         SCORE::hi->current_input_state = -1000;
 
@@ -318,7 +318,7 @@ namespace SCORE {
                 SCORE::Create_Default_HOF_File(owner.world);
                 SCORE::hi->timer_ticks = 0;
                 SCORE::entry_to_flash = -1;
-                SCORE::Init_Hall_Of_Fame_Screen();
+                SCORE::Init_Hall_Of_Fame_Screen(owner);
             }
 
             for (int16_t i = 0; i < 10; ++i) {
@@ -510,7 +510,7 @@ namespace SCORE {
         return SCORE::hi->score_final;
     }
 
-    void __cdecl Init_Hall_Of_Fame_Screen() {
+    void Init_Hall_Of_Fame_Screen(game::s_game& owner) {
         fields::Clear_Fields();
 
         hi->highlighted_entry_idx = -2;
@@ -541,7 +541,7 @@ namespace SCORE {
         ERIC::Fast_Fade_Out();
         video::Set_Page_Off();
         graphics::Fill(0, 0, 639, 479, 0);
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
 
         fonts::Load_Palette(12, 0, 255);
         palette::Set_Palette_Changes(0, 255);
@@ -560,7 +560,7 @@ namespace SCORE {
         palette::Clear_Palette_Changes(0, 255);
         ERIC::Fast_Fade_In();
         video::Copy_Off_To_Back();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         fields::Enable_Draw_All_Fields();
 
         animate::Draw_Palette(hi->background_anim);

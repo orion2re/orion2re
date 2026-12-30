@@ -430,7 +430,7 @@ namespace MOX2 {
 
         fonts::Print(5, 10, loading_buffer);
         RUSS::Mox_Sync_Update(owner);
-        LOADER::Load_Pictures();
+        LOADER::Load_Pictures(owner);
         strings::Load_Strings();
         CONFIG_REFRESH::Resources_Loaded();
         RUSS::Mox_Update(owner);

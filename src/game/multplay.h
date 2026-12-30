@@ -30,7 +30,7 @@ namespace MULTPLAY {
     void __cdecl Draw_MP_Setup_Screen();
 
     /* Loads the shared multiplayer setup art and resets screen state. */
-    void __cdecl Load_MP_Setup_Pictures();
+    void Load_MP_Setup_Pictures(game::s_game& owner);
 
     /* Adds the main multiplayer setup fields. */
     void __cdecl Add_MP_Setup_Screen_Fields();
@@ -44,7 +44,7 @@ namespace MULTPLAY {
     /* Runs the multiplayer load-game screen and returns the selected slot or -1. */
     int16_t Load_Multi_Player_Game_Screen(game::s_game& owner);
     /* Loads the multiplayer load-game screen assets. */
-    void __cdecl Load_Load_MP_Game_Screen();
+    void Load_Load_MP_Game_Screen(game::s_game& owner);
     /* Draws the multiplayer load-game screen. */
     void __cdecl Draw_Load_MP_Game_Screen();
 
@@ -142,7 +142,7 @@ namespace MULTPLAY {
     void __cdecl Draw_Choose_Multi_Net_Game_Screen(game::s_game& owner);
 
     /* Loads the network game selection screen assets. */
-    void __cdecl Load_Choose_Multi_Net_Game_Screen();
+    void Load_Choose_Multi_Net_Game_Screen(game::s_game& owner);
 
     extern const char s__00551100[1];
     extern const char s__00551120[2];
@@ -158,7 +158,7 @@ namespace MULTPLAY {
     int16_t Choose_Multi_Network_Game_Screen(game::s_game& owner);
 
     /* Loads the network player selection screen assets. */
-    void Load_Choose_Net_Plyrs_Screen(const game::s_game_state& world);
+    void Load_Choose_Net_Plyrs_Screen(game::s_game& owner);
 
     /* Adds the selectable fields for the network player list. */
     void Add_Choose_Net_Plyrs_Fields(const game::s_game_state& world);
