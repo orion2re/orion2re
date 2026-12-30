@@ -285,13 +285,13 @@ namespace COLCALC {
     void __cdecl Player_Gets_Tech_App(s_player*, int16_t) {
     }
 
-    void Player_Gets_Tech_App(game::s_game_state&, s_player*, int16_t, const game::s_tech_grant_context&) {
+    void Player_Gets_Tech_App(game::s_game&, s_player*, int16_t, const game::s_tech_grant_context&) {
     }
 
     void __cdecl Give_Player_Field(s_player*, int, char) {
     }
 
-    void Give_Player_Field(game::s_game_state&, s_player*, int, char, const game::s_tech_grant_context&) {
+    void Give_Player_Field(game::s_game&, s_player*, int, char, const game::s_tech_grant_context&) {
     }
 
     void __cdecl Resolve_Research_Completion(s_player*, bool, int64_t) {

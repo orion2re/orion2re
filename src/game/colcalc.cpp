@@ -1938,7 +1938,7 @@ namespace COLCALC {
 
                 Update_Player_Stats(state, plr);
                 // Live tactical design work may reset the combat coordinate during an earlier grant.
-                Check_For_Research_Breakthrough(state, plr,
+                Check_For_Research_Breakthrough(owner, plr,
                     supplied_grant ? *supplied_grant : MOX::Tech_Grant_Context());
                 Compute_Player_Total_Known_Tech_Cost(plr);
 
@@ -2101,7 +2101,7 @@ namespace COLCALC {
             if (surrender_plr->tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                 if (Player_May_Get_Tech_App(receiver_plr, (int16_t)i,
                         state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
-                    Player_Gets_Tech_App(state, receiver_plr, (int16_t)i, tech_grant);
+                    Player_Gets_Tech_App(owner, receiver_plr, (int16_t)i, tech_grant);
                 }
             }
         }
@@ -2595,7 +2595,8 @@ namespace COLCALC {
         star.surrender_to[old_owner] = game::star_surrender_order::None();
     }
 
-    void Give_Player_Field(game::s_game_state& state, s_player* player, int field_id, char get_all_flag, const game::s_tech_grant_context& context) {
+    void Give_Player_Field(game::s_game& owner, s_player* player, int field_id, char get_all_flag, const game::s_tech_grant_context& context) {
+        auto& state = owner.world;
         if (player == nullptr || field_id < 0 || field_id >= TECH_FIELD_COUNT) return;
         if (field_id < 75 /* HYPER_ADVANCED_THRESHOLD */) {
             Advance_Player_Field(player, field_id, false);
@@ -2626,13 +2627,13 @@ namespace COLCALC {
                 for (int i = 0; i < 4; ++i) {
                     int16_t tech_id = techs[i];
                     if (tech_id > 0 && player->tech_applications[tech_id] == TECH_RESEARCH_STATUS_AVAILABLE) {
-                        Player_Gets_Tech_App(state, player, (int16_t)tech_id, context);
+                        Player_Gets_Tech_App(owner, player, (int16_t)tech_id, context);
                     }
                 }
             } else {
                 // Non-Creative: only get the specific technology they were researching
                 uint16_t tech_id = static_cast<uint16_t>(static_cast<uint8_t>(player->current_research_application));
-                Player_Gets_Tech_App(state, player, (int16_t)tech_id, context);
+                Player_Gets_Tech_App(owner, player, (int16_t)tech_id, context);
             }
 
             if (DESIGN::rebuild_ship_designs_after_field[field_id]) {

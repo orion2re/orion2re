@@ -1983,8 +1983,9 @@ namespace OFFICER {
 
     static int16_t Advanced_Government_Type(const s_player& player);
 
-    static void Give_Leader_Specials_To_Player_Impl(game::s_game_state& state,
+    static void Give_Leader_Specials_To_Player_Impl(game::s_game& owner,
         int16_t leader_idx, game::id_player player, int16_t* granted_tech_apps, int16_t* granted_tech_app_count, const game::s_tech_grant_context& context) {
+        auto& state = owner.world;
         if (player.id >= MAX_PLAYERS) return;
         auto& recipient = state.players[player.id];
         const auto& leader = state.leaders.at(leader_idx);
@@ -1994,7 +1995,7 @@ namespace OFFICER {
 
             if (COLCALC::Player_May_Get_Tech_App(&recipient, tech_app,
                     state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
-                COLCALC::Player_Gets_Tech_App(state, &recipient, tech_app, context);
+                COLCALC::Player_Gets_Tech_App(owner, &recipient, tech_app, context);
                 if (granted_tech_apps != nullptr && granted_tech_app_count != nullptr) {
                     granted_tech_apps[*granted_tech_app_count] = tech_app;
                     ++(*granted_tech_app_count);
@@ -2006,7 +2007,7 @@ namespace OFFICER {
                 if (tech_app != 0) {
                     if (COLCALC::Player_May_Get_Tech_App(&recipient, tech_app,
                             state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
-                        COLCALC::Player_Gets_Tech_App(state, &recipient, tech_app, context);
+                        COLCALC::Player_Gets_Tech_App(owner, &recipient, tech_app, context);
                         if (granted_tech_apps != nullptr && granted_tech_app_count != nullptr) {
                             granted_tech_apps[*granted_tech_app_count] = tech_app;
                             ++(*granted_tech_app_count);
@@ -2059,7 +2060,7 @@ namespace OFFICER {
         target.status = (is_instant == 0) ? 4 : 0;
 
         if (is_instant != 0) {
-            Give_Leader_Specials_To_Player_Impl(state, leader_slots::Encode(officer), player_key, nullptr, nullptr, context);
+            Give_Leader_Specials_To_Player_Impl(owner, leader_slots::Encode(officer), player_key, nullptr, nullptr, context);
         }
 
         if (target.type == LEADER_TYPE_COLONY) {
@@ -3196,11 +3197,12 @@ namespace OFFICER {
         }
     }
 
-    static void Get_Random_Antaran_Tech(game::s_game_state& state, game::id_player player, int16_t count,
+    static void Get_Random_Antaran_Tech(game::s_game& owner, game::id_player player, int16_t count,
         int16_t* tech_list, int16_t* num_techs);
 
-    void Give_Player_Loknar_Special(game::s_game_state& state, game::id_player player_key, int16_t combat_star,
+    void Give_Player_Loknar_Special(game::s_game& owner, game::id_player player_key, int16_t combat_star,
         int16_t* techs, int16_t* num_techs) {
+        auto& state = owner.world;
         auto& player = state.players.at(player_key.id);
         // Battle-result outputs can point into packed storage.
         int16_t granted_techs[7];
@@ -3236,7 +3238,7 @@ namespace OFFICER {
                 leader.employer = player_key;
                 leader.status = 1;
                 if (loknar_gives_no_tech == 0) {
-                    Give_Leader_Specials_To_Player_Impl(state,
+                    Give_Leader_Specials_To_Player_Impl(owner,
                         0x41, player_key, loknar_techs, &num_loknar_techs, MOX::Tech_Grant_Context());
                 }
             }
@@ -3244,12 +3246,12 @@ namespace OFFICER {
 
         if (COLCALC::Player_May_Get_Tech_App(&player, orion_reward_technology.application,
                 state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
-            COLCALC::Player_Gets_Tech_App(state, &player, orion_reward_technology.application,
+            COLCALC::Player_Gets_Tech_App(owner, &player, orion_reward_technology.application,
                 MOX::Tech_Grant_Context());
             granted_techs[granted_tech_count++] = orion_reward_technology.application;
         }
 
-        Get_Random_Antaran_Tech(state, player_key, 3, granted_techs, &granted_tech_count);
+        Get_Random_Antaran_Tech(owner, player_key, 3, granted_techs, &granted_tech_count);
 
         for (int16_t i = 0; i < num_loknar_techs; ++i) {
             granted_techs[granted_tech_count++] = loknar_techs[i];
@@ -3293,8 +3295,9 @@ namespace OFFICER {
     static void Get_Available_Antaran_Tech(const game::s_game_state& state, game::id_player player,
         int16_t* available_techs, int16_t* available_count);
 
-    static void Get_Random_Antaran_Tech(game::s_game_state& state, game::id_player player_key, int16_t count,
+    static void Get_Random_Antaran_Tech(game::s_game& owner, game::id_player player_key, int16_t count,
         int16_t* tech_list, int16_t* num_techs) {
+        auto& state = owner.world;
         int16_t available_techs[TECH_APP_COUNT];
         int16_t available_count = 0;
 
@@ -3310,7 +3313,7 @@ namespace OFFICER {
             int32_t rnd = (int32_t)game_random::Random(state, (uint32_t)available_count);
             int16_t tech_id = available_techs[rnd - 1];
 
-            COLCALC::Player_Gets_Tech_App(state, &state.players[player_key.id], tech_id,
+            COLCALC::Player_Gets_Tech_App(owner, &state.players[player_key.id], tech_id,
                 MOX::Tech_Grant_Context());
 
             available_count--;

@@ -491,7 +491,7 @@ namespace COLCALC {
         STRBUILD::Cat(builder, "Maintenance detail");
     }
 
-    void Player_Gets_Tech_App(game::s_game_state&, s_player* player, int16_t tech_app_id, const game::s_tech_grant_context&) {
+    void Player_Gets_Tech_App(game::s_game&, s_player* player, int16_t tech_app_id, const game::s_tech_grant_context&) {
         player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
     }
 

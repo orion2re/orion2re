@@ -1144,7 +1144,7 @@ DOCTEST_TEST_CASE("completed fields use independent ship-design rebuild policies
         DESIGN::rebuild_ship_designs_after_field[TECH_FIELD_PHYSICS] = false;
         DESIGN::rebuild_ship_designs_after_field[TECH_FIELD_COLD_FUSION] = true;
 
-        COLCALC::Give_Player_Field(game::current_state, player, test_case.field_id, 0, MOX::Tech_Grant_Context());
+        COLCALC::Give_Player_Field(game::current_game, player, test_case.field_id, 0, MOX::Tech_Grant_Context());
 
         DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Init_Ship_Designs_Calls_() ==
             static_cast<int>(test_case.rebuild));

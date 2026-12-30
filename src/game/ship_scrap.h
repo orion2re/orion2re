@@ -39,6 +39,6 @@ namespace ship_scrap {
     std::optional<s_result> Apply(game::s_game& owner, const s_plan& plan,
         e_recovery recovery, const game::s_tech_grant_context& context);
 
-    std::optional<s_salvage> Recover_Technology(game::s_game_state& world, const s_ship_data& ship,
+    std::optional<s_salvage> Recover_Technology(game::s_game& owner, const s_ship_data& ship,
         game::id_player player, const game::s_tech_grant_context& context);
 }

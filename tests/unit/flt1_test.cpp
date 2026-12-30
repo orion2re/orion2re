@@ -122,7 +122,7 @@ DOCTEST_TEST_CASE("scrap plunder includes shields and skips absent components") 
     ship.d.shield_type = SHIELD_CLASS_I_SHIELD;
     TECHDATA::shields[SHIELD_CLASS_I_SHIELD].tech_app_id = TECH_APP_CLASS_I_SHIELD;
 
-    ship_scrap::Recover_Technology(game::current_state, ship, game::id_player{0}, MOX::Tech_Grant_Context());
+    ship_scrap::Recover_Technology(game::current_game, ship, game::id_player{0}, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(TEST_FLEET_SUMMARY::Candidate_Count_() == 1);
     DOCTEST_CHECK(TEST_FLEET_SUMMARY::Grant_Count_() == 1);
@@ -137,7 +137,7 @@ DOCTEST_TEST_CASE("scrap plunder inspects all eight weapon slots") {
         ship.d.ship_weapon[slot].type = WEAPON_MASS_DRIVER;
         TECHDATA::weapons[WEAPON_MASS_DRIVER].tech_app_id = TECH_APP_MASS_DRIVER;
 
-        ship_scrap::Recover_Technology(game::current_state, ship, game::id_player{0}, MOX::Tech_Grant_Context());
+        ship_scrap::Recover_Technology(game::current_game, ship, game::id_player{0}, MOX::Tech_Grant_Context());
 
         DOCTEST_INFO("weapon slot: " << slot);
         DOCTEST_CHECK(TEST_FLEET_SUMMARY::Candidate_Count_() == 1);
@@ -155,7 +155,7 @@ DOCTEST_TEST_CASE("scrap plunder grants duplicate applications once") {
     ship.d.ship_weapon[1].type = WEAPON_MASS_DRIVER;
     TECHDATA::weapons[WEAPON_MASS_DRIVER].tech_app_id = TECH_APP_MASS_DRIVER;
 
-    ship_scrap::Recover_Technology(game::current_state, ship, game::id_player{0}, MOX::Tech_Grant_Context());
+    ship_scrap::Recover_Technology(game::current_game, ship, game::id_player{0}, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(TEST_FLEET_SUMMARY::Candidate_Count_() == 2);
     DOCTEST_CHECK(TEST_FLEET_SUMMARY::Grant_Count_() == 1);
@@ -190,7 +190,7 @@ DOCTEST_TEST_CASE("scrap plunder stores every accepted candidate safely") {
         TECHDATA::specials[special].tech_app_id = special + 13;
     }
 
-    ship_scrap::Recover_Technology(game::current_state, ship, game::id_player{0}, MOX::Tech_Grant_Context());
+    ship_scrap::Recover_Technology(game::current_game, ship, game::id_player{0}, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(TEST_FLEET_SUMMARY::Candidate_Count_() == SCRAP_TECH_CANDIDATE_CAPACITY);
     DOCTEST_CHECK(TEST_FLEET_SUMMARY::Grant_Count_() == SCRAP_TECH_ACQUIRED_CAPACITY);

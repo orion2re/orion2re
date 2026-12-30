@@ -7,10 +7,11 @@
 #include "ship_ids.h"
 
 namespace DIP_SCRN {
-    static bool Grant_Offered_Tech(game::s_game_state& world, game::id_player recipient, int16_t tech,
+    static bool Grant_Offered_Tech(game::s_game& owner, game::id_player recipient, int16_t tech,
         const game::s_tech_grant_context& context) {
+        auto& world = owner.world;
         if (!player_orders::Has_Player(world, recipient) || tech <= 0 || tech >= TECH_APP_COUNT) return false;
-        COLCALC::Player_Gets_Tech_App(world, &world.players[recipient.id], tech, context);
+        COLCALC::Player_Gets_Tech_App(owner, &world.players[recipient.id], tech, context);
         return true;
     }
 
@@ -396,7 +397,7 @@ namespace DIP_SCRN {
                 } else {
                     uint8_t tech_app = differential_tech_ids[tech_idx];
                     old_response_message = -1;
-                    if (!Grant_Offered_Tech(world, target, tech_app, MOX::Tech_Grant_Context())) break;
+                    if (!Grant_Offered_Tech(owner, target, tech_app, MOX::Tech_Grant_Context())) break;
 
                     if (world.players[target_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
                         diplomac::Get_Gift_Response(world, player, target, 3, tech_app, &response_message, conversation);
@@ -804,7 +805,7 @@ namespace DIP_SCRN {
             case 3:
                 return player_orders::Set_Tribute(world, proposer, recipient, tribute) ? 1 : 0;
             case 4:
-                return Grant_Offered_Tech(world, recipient, tech_app, MOX::Tech_Grant_Context()) ? 1 : 0;
+                return Grant_Offered_Tech(owner, recipient, tech_app, MOX::Tech_Grant_Context()) ? 1 : 0;
             default:
                 return 1;
         }
@@ -1240,7 +1241,7 @@ namespace DIP_SCRN {
                     break;
                 case 0x60:
                 case 0x6b:
-                    Npc_Give_Gift(owner.world, current_ambassador, MOX::local_player);
+                    Npc_Give_Gift(owner, current_ambassador, MOX::local_player);
                     break;
             }
         } else {
@@ -1264,18 +1265,18 @@ namespace DIP_SCRN {
                         response_message = 0x26;
                         Diplomacy_Display_Response(owner);
                         Accepted_Npc_Demand_Resolution(owner.world, MOX::local_player, current_ambassador);
-                        Npc_Give_Gift(owner.world, MOX::local_player, current_ambassador);
+                        Npc_Give_Gift(owner, MOX::local_player, current_ambassador);
                         break;
                     case 0x53:
                         diplomac::Declare_Peace(world, MOX::local_player, current_ambassador);
                         break;
                     case 0x54:
-                        Npc_Give_Gift(owner.world, MOX::local_player, current_ambassador);
+                        Npc_Give_Gift(owner, MOX::local_player, current_ambassador);
                         diplomac::Declare_Peace(world, MOX::local_player, current_ambassador);
                         Accepted_Npc_Demand_Resolution(owner.world, MOX::local_player, current_ambassador);
                         break;
                     case 0x55:
-                        Npc_Give_Gift(owner.world, current_ambassador, MOX::local_player);
+                        Npc_Give_Gift(owner, current_ambassador, MOX::local_player);
                         diplomac::Declare_Peace(world, MOX::local_player, current_ambassador);
                         break;
                     case 0x56:
@@ -1299,7 +1300,7 @@ namespace DIP_SCRN {
                         diplomac::Declare_War(world, MOX::local_player, world.players.at(current_ambassador.id).diplomacy_proposal_war_player[MOX::Legacy_Local_Player_Slot()]);
                         break;
                     case 0x67:
-                        Npc_Give_Gift(owner.world, current_ambassador, MOX::local_player);
+                        Npc_Give_Gift(owner, current_ambassador, MOX::local_player);
                         diplomac::Declare_War(world, MOX::local_player, world.players.at(current_ambassador.id).diplomacy_proposal_war_player[MOX::Legacy_Local_Player_Slot()]);
                         break;
                     case 0x68:
@@ -1310,7 +1311,7 @@ namespace DIP_SCRN {
                         response_message = 0x26;
                         Diplomacy_Display_Response(owner);
                         Accepted_Npc_Demand_Resolution(owner.world, MOX::local_player, current_ambassador);
-                        Npc_Give_Gift(owner.world, MOX::local_player, current_ambassador);
+                        Npc_Give_Gift(owner, MOX::local_player, current_ambassador);
                         break;
                 }
             } else {
@@ -1736,7 +1737,7 @@ namespace DIP_SCRN {
                 const auto context = MOX::Tech_Grant_Context();
                 if (player_orders::Has_Player(world, local) && player_orders::Has_Player(world, other)) {
                     const int16_t offered = world.players[other.id].diplomacy_proposal_exchange_tech[local.id];
-                    if (Grant_Offered_Tech(world, local, tech_list[result], context)) Grant_Offered_Tech(world, other, offered, context);
+                    if (Grant_Offered_Tech(owner, local, tech_list[result], context)) Grant_Offered_Tech(owner, other, offered, context);
                 }
             }
         } else if (response_message == 0x7d) {
@@ -2082,7 +2083,8 @@ namespace DIP_SCRN {
         }
     }
 
-    void Npc_Give_Gift(game::s_game_state& world, game::id_player player, game::id_player target) {
+    void Npc_Give_Gift(game::s_game& owner, game::id_player player, game::id_player target) {
+        auto& world = owner.world;
         if (!player_orders::Has_Player(world, player) || !player_orders::Has_Player(world, target) || player == target) return;
         const auto player_idx = player.id;
         const auto target_idx = target.id;
@@ -2096,7 +2098,7 @@ namespace DIP_SCRN {
         }
 
         if (world.players[player_idx].diplomacy_proposal_tech_bribe1[target_idx] != 0) {
-            Grant_Offered_Tech(world, target, world.players[player_idx].diplomacy_proposal_tech_bribe1[target_idx], MOX::Tech_Grant_Context());
+            Grant_Offered_Tech(owner, target, world.players[player_idx].diplomacy_proposal_tech_bribe1[target_idx], MOX::Tech_Grant_Context());
             return;
         }
 

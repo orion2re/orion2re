@@ -355,9 +355,9 @@ namespace EVENTS {
             switch (i) {
                 case EVENT_DERELICT: {
                     auto* player = &state.players[legacy_world::Encode_Player_Slot(event_data[i].player)];
-                    COLCALC::Player_Gets_Tech_App(state, player, event_data[i].target_id, tech_grant);
+                    COLCALC::Player_Gets_Tech_App(owner, player, event_data[i].target_id, tech_grant);
                     if (event_data[i].amount != 0) {
-                        COLCALC::Player_Gets_Tech_App(state, player, event_data[i].amount, tech_grant);
+                        COLCALC::Player_Gets_Tech_App(owner, player, event_data[i].amount, tech_grant);
                     }
                     event_data[i].status = 5;
                     break;
@@ -563,7 +563,7 @@ namespace EVENTS {
                     s_player* player = &state.players[legacy_world::Encode_Player_Slot(event_data[i].player)];
                     int8_t field = player->current_research_field;
                     event_data[i].target_id = (int16_t)field;
-                    COLCALC::Give_Player_Field(state, player, (int)field, 1, tech_grant);
+                    COLCALC::Give_Player_Field(owner, player, (int)field, 1, tech_grant);
                     bool keep_points = COLCALC::keep_research_on_breakthrough != 0 &&
                         player->research_breakthrough != 0;
                     COLCALC::Resolve_Research_Completion(player, keep_points, 0);

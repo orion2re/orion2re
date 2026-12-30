@@ -507,9 +507,10 @@ namespace invasion {
         state.players[new_owner_idx].captured_population += (uint8_t)colony->n_pops;
     }
 
-    void Change_Colony_Ownership(game::s_game_state& state, game::id_colony colony_id,
+    void Change_Colony_Ownership(game::s_game& owner, game::id_colony colony_id,
         s_colony* colony, game::id_player new_owner, s_battle_results_info* results,
         const game::s_tech_grant_context* tech_grant, game::s_satellite_capture_state* satellites) {
+        auto& state = owner.world;
         if (new_owner.id >= MAX_PLAYERS || colony->owner.id >= MAX_PLAYERS) return;
         const auto old_owner_idx = colony->owner.id;
         const auto new_owner_idx = new_owner.id;
@@ -523,7 +524,7 @@ namespace invasion {
                     state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0);
             };
             const auto grant = [&](int16_t app) {
-                COLCALC::Player_Gets_Tech_App(state, &recipient, app,
+                COLCALC::Player_Gets_Tech_App(owner, &recipient, app,
                     tech_grant ? *tech_grant : MOX::Tech_Grant_Context());
             };
             int16_t captured_techs[4] = {0};
@@ -803,9 +804,10 @@ namespace invasion {
         Compute_Ground_Combat_Info(defender_side, &defender_side->combat_modifiers, &attacker_side->combat_modifiers);
     }
 
-    bool Invade(game::s_game_state& world, game::id_player attacker, std::span<const game::id_ship> keys,
+    bool Invade(game::s_game& owner, game::id_player attacker, std::span<const game::id_ship> keys,
         game::id_colony colony_id, s_battle_results_info& results, const game::s_tech_grant_context* tech_grant,
         game::s_satellite_capture_state* satellites) {
+        auto& world = owner.world;
         if (attacker.id >= MAX_PLAYERS) return false;
         s_invasion_side_info local_attacker;
         s_invasion_side_info local_defender;
@@ -826,7 +828,7 @@ namespace invasion {
         Resolve_Ground_Combat(world, &local_attacker, &local_defender, settings.roll_random_bonus);
 
         if ((uint8_t)local_attacker.current_troop_type_idx < 4) {
-            Change_Colony_Ownership(world, colony_id, colony, attacker, &results, tech_grant, satellites);
+            Change_Colony_Ownership(owner, colony_id, colony, attacker, &results, tech_grant, satellites);
             Resolve_Invasion_Troops(world, local_attacker, keys);
         } else {
             colony->military[1] = local_defender.unit_counts[0];

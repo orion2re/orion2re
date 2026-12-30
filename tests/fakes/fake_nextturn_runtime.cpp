@@ -190,7 +190,7 @@ namespace diplomac {
 }
 
 namespace npcdiplo {
-    void NPC_Diplomacy(game::s_game_state&) {}
+    void NPC_Diplomacy(game::s_game&) {}
 }
 
 namespace aileader {
@@ -249,7 +249,7 @@ namespace ship_slots {
 }
 
 namespace spy {
-    void Resolve_Spies(game::s_game_state&, const AIDATA::s_player_assessment*, const game::s_tech_grant_context&) {}
+    void Resolve_Spies(game::s_game&, const AIDATA::s_player_assessment*, const game::s_tech_grant_context&) {}
 }
 
 namespace COMBFIND {

@@ -36,7 +36,7 @@ namespace NEXTTURN {
         RUSS::Mox_Update(owner);
         if (!AIDATA::Compute_AI_Data(&ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate)) return false;
         diplomac::Prepare_Turn_Diplomacy(world, ai);
-        npcdiplo::NPC_Diplomacy(world);
+        npcdiplo::NPC_Diplomacy(owner);
         diplomac::Diplomacy_Growth(world, ai);
         aileader::Do_AI_Leaders(&ai, owner, MOX::Tech_Grant_Context(), true);
         aidudes::Run_Colony_AI(owner, ai, MOX::cur_combat_x, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
@@ -50,7 +50,7 @@ namespace NEXTTURN {
         TRADE::Process_Trade_And_Research_Agreements(world);
         SHIPMOVE::Move_All_Ships_Toward_Stars(world, MOX::game_type >= 2 && MOX::game_type <= 3);
         MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
-        spy::Resolve_Spies(world, ai.players.data(), MOX::Tech_Grant_Context());
+        spy::Resolve_Spies(owner, ai.players.data(), MOX::Tech_Grant_Context());
         {
             orion2re::lua::game::s_authoritative_population_growth_scope
                 population_growth_scope(

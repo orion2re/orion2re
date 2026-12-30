@@ -563,7 +563,8 @@ namespace COLCALC {
         plr->surplus_bc = plr->bc_produced - static_cast<int16_t>(plr->total_maintenance);
     }
 
-    void Player_Gets_Tech_App(game::s_game_state& state, s_player* plr, int16_t tech_app_id, const game::s_tech_grant_context& context) {
+    void Player_Gets_Tech_App(game::s_game& owner, s_player* plr, int16_t tech_app_id, const game::s_tech_grant_context& context) {
+        auto& state = owner.world;
         if (plr == nullptr || tech_app_id < 0 || tech_app_id >= TECH_APP_COUNT) return;
         plr->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
         plr->got_new_app = 1;
@@ -572,7 +573,7 @@ namespace COLCALC {
             case TECH_APP_BATTLEOIDS:
                 if (Player_May_Get_Tech_App(plr, TECH_APP_ARMOR_BARRACKS,
                         state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
-                    Player_Gets_Tech_App(state, plr, TECH_APP_ARMOR_BARRACKS, context);
+                    Player_Gets_Tech_App(owner, plr, TECH_APP_ARMOR_BARRACKS, context);
                 }
                 break;
             case TECH_APP_CONFEDERATION:
@@ -599,7 +600,7 @@ namespace COLCALC {
                 break;
         }
 
-        Do_Player_Colony_Calculations(state, plr->id, state.rules.game_difficulty);
+        Do_Player_Colony_Calculations(owner, plr->id);
 
         const int16_t research_field = plr->current_research_field;
         if (static_cast<uint8_t>(plr->current_research_application) == static_cast<uint16_t>(tech_app_id) &&

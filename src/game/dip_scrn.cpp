@@ -1142,8 +1142,8 @@ namespace DIP_SCRN {
 
                 if (accepted == 1) {
                     diplomac::Change_Relations(world, 12, first, second, 0, 0, 0);
-                    COLCALC::Player_Gets_Tech_App(world, &world.players[player_1], tech_1, MOX::Tech_Grant_Context());
-                    COLCALC::Player_Gets_Tech_App(world, &world.players[player_2], tech_2, MOX::Tech_Grant_Context());
+                    COLCALC::Player_Gets_Tech_App(owner, &world.players[player_1], tech_1, MOX::Tech_Grant_Context());
+                    COLCALC::Player_Gets_Tech_App(owner, &world.players[player_2], tech_2, MOX::Tech_Grant_Context());
 
                     if (world.players[player_2].objectives != PLAYER_OBJECTIVE_HUMAN) {
                         npcdiplo::Get_Exchange_Tech_List(owner.world, first, second, &exchange_tech_count, target_tech_list, exchange_tech_list);
@@ -1274,7 +1274,7 @@ namespace DIP_SCRN {
                         JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 9, list_title, 40);
                         confirm = Diplomacy_Generic_List(owner, 1, (char*)list_items, 1, list_title);
                         if (confirm != -1) {
-                            COLCALC::Player_Gets_Tech_App(world, &world.players[target_player_idx], tech_app_id, MOX::Tech_Grant_Context());
+                            COLCALC::Player_Gets_Tech_App(owner, &world.players[target_player_idx], tech_app_id, MOX::Tech_Grant_Context());
                             result = 1;
                         }
                         Diplomacy_Load_New_Ambassador(owner, target);
@@ -1300,7 +1300,7 @@ namespace DIP_SCRN {
 
                         result = net_diplomacy_message.arg2;
                         if (result == 1) {
-                            COLCALC::Player_Gets_Tech_App(world, &world.players[target_player_idx], tech_app_id, MOX::Tech_Grant_Context());
+                            COLCALC::Player_Gets_Tech_App(owner, &world.players[target_player_idx], tech_app_id, MOX::Tech_Grant_Context());
                         }
                     }
                 }
@@ -1461,7 +1461,7 @@ namespace DIP_SCRN {
                 }
                     diplomac::Adjust_Diplomat_Modifiers(world, player, ambassador);
                 if (response == 1) {
-                    Diplomacy_Give_In_To_Demand(world, player, ambassador, 0, treaty_val, game::NO_STAR);
+                    Diplomacy_Give_In_To_Demand(owner, player, ambassador, 0, treaty_val, game::NO_STAR);
                     return;
                 }
                 break;
@@ -1486,7 +1486,7 @@ namespace DIP_SCRN {
                 }
                     diplomac::Adjust_Diplomat_Modifiers(world, player, ambassador);
                 if (response == 1) {
-                    Diplomacy_Give_In_To_Demand(world, player, ambassador, 1, treaty_val, game::NO_STAR);
+                    Diplomacy_Give_In_To_Demand(owner, player, ambassador, 1, treaty_val, game::NO_STAR);
                     return;
                 }
                 break;
@@ -1511,7 +1511,7 @@ namespace DIP_SCRN {
                 }
                     diplomac::Adjust_Diplomat_Modifiers(world, player, ambassador);
                 if (response == 1) {
-                    Diplomacy_Give_In_To_Demand(world, player, ambassador, 2, treaty_val, game::NO_STAR);
+                    Diplomacy_Give_In_To_Demand(owner, player, ambassador, 2, treaty_val, game::NO_STAR);
                     return;
                 }
                 break;
@@ -1526,7 +1526,7 @@ namespace DIP_SCRN {
                 }
                     diplomac::Adjust_Diplomat_Modifiers(world, player, ambassador);
                 if (response == 1) {
-                    Diplomacy_Give_In_To_Demand(world, player, ambassador, 3, 0, game::NO_STAR);
+                    Diplomacy_Give_In_To_Demand(owner, player, ambassador, 3, 0, game::NO_STAR);
                     return;
                 }
                 break;
@@ -1541,7 +1541,7 @@ namespace DIP_SCRN {
                 }
                     diplomac::Adjust_Diplomat_Modifiers(world, player, ambassador);
                 if (response == 1) {
-                    Diplomacy_Give_In_To_Demand(world, player, ambassador, 4, 0, game::NO_STAR);
+                    Diplomacy_Give_In_To_Demand(owner, player, ambassador, 4, 0, game::NO_STAR);
                     return;
                 }
                 break;
@@ -1571,7 +1571,7 @@ namespace DIP_SCRN {
                 }
                     diplomac::Adjust_Diplomat_Modifiers(world, player, ambassador);
                 if (response == 1) {
-                    Diplomacy_Give_In_To_Demand(world, player, ambassador, 6, tech_val, game::NO_STAR);
+                    Diplomacy_Give_In_To_Demand(owner, player, ambassador, 6, tech_val, game::NO_STAR);
                     return;
                 }
                 break;
@@ -1591,7 +1591,7 @@ namespace DIP_SCRN {
                 }
                     diplomac::Adjust_Diplomat_Modifiers(world, player, ambassador);
                 if (response == 1) {
-                    Diplomacy_Give_In_To_Demand(world, player, ambassador, 7, selection_sys, selected_system);
+                    Diplomacy_Give_In_To_Demand(owner, player, ambassador, 7, selection_sys, selected_system);
                     return;
                 }
                 break;
@@ -1606,7 +1606,7 @@ namespace DIP_SCRN {
                 }
                     diplomac::Adjust_Diplomat_Modifiers(world, player, ambassador);
                 if (response == 1) {
-                    Diplomacy_Give_In_To_Demand(world, player, ambassador, 8, 0, game::NO_STAR);
+                    Diplomacy_Give_In_To_Demand(owner, player, ambassador, 8, 0, game::NO_STAR);
                 }
                 return;
             }
@@ -1805,7 +1805,7 @@ namespace DIP_SCRN {
                                         diplomac::Start_Tribute_Treaty(world, talker_ambassador, listen_ambassador, net_diplomacy_message.arg2);
                                         break;
                                     case 3:
-                                        COLCALC::Player_Gets_Tech_App(world, &world.players.at(listen_ambassador.id), net_diplomacy_message.arg2, MOX::Tech_Grant_Context());
+                                        COLCALC::Player_Gets_Tech_App(owner, &world.players.at(listen_ambassador.id), net_diplomacy_message.arg2, MOX::Tech_Grant_Context());
                                         break;
                                     case 4:
                                         Commit_System_Offer(world, gift_star, talker_ambassador, listen_ambassador);
@@ -1824,7 +1824,7 @@ namespace DIP_SCRN {
                                 }
                                 response_message = 0xA8;
                                 if (demand_choice == 1) {
-                                    Diplomacy_Give_In_To_Demand(world, talker_ambassador, listen_ambassador, type, argument, selected);
+                                    Diplomacy_Give_In_To_Demand(owner, talker_ambassador, listen_ambassador, type, argument, selected);
                                     response_message = 0xA9;
                                 }
                                 old_response_message = response_message;
@@ -1869,7 +1869,7 @@ namespace DIP_SCRN {
                                     Get_Listen_Mode_Message(owner, talker_ambassador);
                                     list_choice = 0;
                                 } else {
-                                    COLCALC::Player_Gets_Tech_App(world, &world.players.at(listen_ambassador.id), net_diplomacy_message.arg1, MOX::Tech_Grant_Context());
+                                    COLCALC::Player_Gets_Tech_App(owner, &world.players.at(listen_ambassador.id), net_diplomacy_message.arg1, MOX::Tech_Grant_Context());
                                     Start_Net_Treaty(owner);
                                     list_choice = 1;
                                 }
@@ -1909,8 +1909,8 @@ namespace DIP_SCRN {
                                 if (net_diplomacy_message.arg1 == -1) {
                                     Get_Human_Tech_Exchange_Decline_Message(owner);
                                 } else {
-                                    COLCALC::Player_Gets_Tech_App(world, &world.players.at(talker_ambassador.id), net_diplomacy_tech_offered, MOX::Tech_Grant_Context());
-                                    COLCALC::Player_Gets_Tech_App(world, &world.players.at(listen_ambassador.id), net_diplomacy_message.arg2, MOX::Tech_Grant_Context());
+                                    COLCALC::Player_Gets_Tech_App(owner, &world.players.at(talker_ambassador.id), net_diplomacy_tech_offered, MOX::Tech_Grant_Context());
+                                    COLCALC::Player_Gets_Tech_App(owner, &world.players.at(listen_ambassador.id), net_diplomacy_message.arg2, MOX::Tech_Grant_Context());
                                     Get_Human_Tech_Exchange_Accept_Message(owner);
                                 }
                                 response_message = 0;
@@ -2159,7 +2159,8 @@ namespace DIP_SCRN {
         return "a";
     }
 
-    void Diplomacy_Give_In_To_Demand(game::s_game_state& world, game::id_player asker, game::id_player giver, int16_t demand_type, int16_t demand_data, game::id_star selected_system) {
+    void Diplomacy_Give_In_To_Demand(game::s_game& owner, game::id_player asker, game::id_player giver, int16_t demand_type, int16_t demand_data, game::id_star selected_system) {
+        auto& world = owner.world;
         const auto asking_player_idx = asker.id;
         const auto giving_player_idx = giver.id;
         switch (demand_type) {
@@ -2184,7 +2185,7 @@ namespace DIP_SCRN {
                 break;
 
             case 6:
-                COLCALC::Player_Gets_Tech_App(world, &world.players[asking_player_idx], demand_data, MOX::Tech_Grant_Context());
+                COLCALC::Player_Gets_Tech_App(owner, &world.players[asking_player_idx], demand_data, MOX::Tech_Grant_Context());
                 break;
 
             case 7:

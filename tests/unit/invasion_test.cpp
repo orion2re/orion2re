@@ -82,7 +82,7 @@ DOCTEST_TEST_CASE("unopposed invasion saves its seed and refreshes icons after c
     test_ships::Rows(state).Swap_Rows(0, 1);
     state.random_seed = random_seed;
     s_battle_results_info results = {};
-    DOCTEST_REQUIRE(invasion::Invade(state, game::id_player{1}, ships, game::id_colony{0}, results, nullptr));
+    DOCTEST_REQUIRE(invasion::Invade(game::current_game, game::id_player{1}, ships, game::id_colony{0}, results, nullptr));
     DOCTEST_CHECK((results.ground_defense_strength == (int32_t)random_seed));
     DOCTEST_CHECK(results.attacker_invasion.faction.get() == game::owner_slot{1});
     DOCTEST_CHECK(results.defender_invasion.faction.get() == game::owner_slot{0});
@@ -113,7 +113,7 @@ DOCTEST_TEST_CASE("planetary invasion and its AI prediction use the same asymmet
             DOCTEST_CHECK_FALSE(aibomb::AI_Invasion_Will_Succeed(state, game::id_player{1}, ships, game::id_colony{0}, 0));
         } else {
             s_battle_results_info results = {};
-            DOCTEST_REQUIRE(invasion::Invade(state, game::id_player{1}, ships, game::id_colony{0}, results, nullptr));
+            DOCTEST_REQUIRE(invasion::Invade(game::current_game, game::id_player{1}, ships, game::id_colony{0}, results, nullptr));
             DOCTEST_CHECK(Colony_()->owner == game::id_player{0});
         }
 
@@ -724,7 +724,7 @@ DOCTEST_TEST_CASE("AI invasion technology weights preserve unsigned configuratio
                 static_cast<uint32_t>(test_case.expected_chance));
             s_battle_results_info results = {};
 
-            invasion::Change_Colony_Ownership(game::current_state, game::id_colony{0}, colony, game::id_player{1}, &results, nullptr);
+            invasion::Change_Colony_Ownership(game::current_game, game::id_colony{0}, colony, game::id_player{1}, &results, nullptr);
 
             DOCTEST_CHECK(test_ground_commando_runtime::Random_Call_Count_() ==
                 1);

@@ -32,7 +32,8 @@ namespace TECHINIT {
         }
     } // namespace
 
-    void Grant_Postwarp_Technologies(game::s_game_state& state) {
+    void Grant_Postwarp_Technologies(game::s_game& owner) {
+        auto& state = owner.world;
         const int16_t first_tech_idx =
             state.rules.strategic_combat_flag == 1
             ? POSTWARP_TACTICAL_ONLY_TECH_COUNT
@@ -45,7 +46,7 @@ namespace TECHINIT {
                 const int16_t tech_app_id = postwarp_tech[tech_idx];
                 if (tech_app_id >= 0 && tech_app_id < TECH_APP_COUNT) {
                     auto& player = state.players[player_idx];
-                    COLCALC::Player_Gets_Tech_App(state, &player, tech_app_id, MOX::Tech_Grant_Context());
+                    COLCALC::Player_Gets_Tech_App(owner, &player, tech_app_id, MOX::Tech_Grant_Context());
                 }
             }
         }

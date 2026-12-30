@@ -81,7 +81,7 @@ namespace spy {
     void Compute_Spy_Bonuses(const game::s_game_state& state, s_player* player, int16_t* defense_bonus_out, int16_t* attack_bonus_out);
 
     /* Resolves the turn's global spy phase for all active players. */
-    void Resolve_Spies(game::s_game_state& state, const AIDATA::s_player_assessment* players,
+    void Resolve_Spies(game::s_game& owner, const AIDATA::s_player_assessment* players,
         const game::s_tech_grant_context& tech_grant);
 
     /* Resolves assassin attempts made by eligible leaders this turn. */

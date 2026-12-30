@@ -336,7 +336,8 @@ DOCTEST_TEST_CASE("detached NPC technology refresh uses mounted ship names witho
     MOX::global_data_seg = nullptr;
     MOX::design = nullptr;
     const auto live = std::make_unique<game::s_game_state>(game::current_state);
-    auto world = std::make_unique<game::s_game_state>();
+    auto owner = std::make_unique<game::s_game>();
+    auto* world = &owner->world;
     constexpr game::id_player npc{0};
     world->player_count = 1;
     world->stardate = 35001;
@@ -346,7 +347,7 @@ DOCTEST_TEST_CASE("detached NPC technology refresh uses mounted ship names witho
     player.race = 0;
     world->rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
     const game::s_tech_grant_context context{.combat_x = -1000};
-    COLCALC::Player_Gets_Tech_App(*world, &player, TECH_APP_LASER_CANNON, context);
+    COLCALC::Player_Gets_Tech_App(*owner, &player, TECH_APP_LASER_CANNON, context);
     DOCTEST_CHECK(player.tech_applications[TECH_APP_LASER_CANNON] == TECH_RESEARCH_STATUS_RESEARCHED);
     DOCTEST_CHECK(std::string_view(player.ship_designs[SHIP_SIZE_SMALL].name) == "Special hull");
     INITSHIP::Update_Player_Ship_Designs(*world, npc, {});

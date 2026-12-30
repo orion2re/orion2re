@@ -77,7 +77,7 @@ namespace invasion {
     void Compute_Colony_Officer_Bonus(const game::s_game_state& state, const s_colony* colony, s_invasion_player_bonuses* bonuses);
 
     /// Transfers a colony to a new owner and records battle-result side effects.
-    void Change_Colony_Ownership(game::s_game_state& state, game::id_colony colony_id, s_colony* colony,
+    void Change_Colony_Ownership(game::s_game& owner, game::id_colony colony_id, s_colony* colony,
         game::id_player new_owner, s_battle_results_info* results, const game::s_tech_grant_context* tech_grant,
         game::s_satellite_capture_state* satellites = nullptr);
 
@@ -123,7 +123,7 @@ namespace invasion {
         s_invasion_side_info* attacker_side, s_invasion_side_info* defender_side);
 
     /// Resolves a full colony invasion and applies the result.
-    bool Invade(game::s_game_state& state, game::id_player attacker, std::span<const game::id_ship> keys,
+    bool Invade(game::s_game& owner, game::id_player attacker, std::span<const game::id_ship> keys,
         game::id_colony colony_id, s_battle_results_info& results, const game::s_tech_grant_context* tech_grant,
         game::s_satellite_capture_state* satellites = nullptr);
 

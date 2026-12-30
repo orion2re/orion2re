@@ -239,7 +239,7 @@ namespace INITGAME {
 
         if (rules.starting_civilization_level ==
             STARTING_CIVILIZATION_LEVEL_POST_WARP) {
-            TECHINIT::Grant_Postwarp_Technologies(world);
+            TECHINIT::Grant_Postwarp_Technologies(owner);
         }
 
         bool finalization_succeeded = false;

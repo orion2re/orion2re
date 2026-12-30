@@ -846,7 +846,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "NPC diplomacy chooses surrender o
 
     const auto& event = state.events.records[EVENT_EMPIRE_SURRENDERS];
     DOCTEST_SUBCASE("after the surrender delay") {
-        npcdiplo::NPC_Diplomacy(state);
+        npcdiplo::NPC_Diplomacy(game::current_game);
         DOCTEST_CHECK(first.threats[rival.id] == 1);
         DOCTEST_CHECK(second.threats[weakened.id] == 1);
         DOCTEST_CHECK(first.treaty[rival.id] == 4); // Surrender queues a transfer; it doesn't declare peace.
@@ -858,7 +858,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "NPC diplomacy chooses surrender o
     }
     DOCTEST_SUBCASE("before the surrender delay") {
         state.stardate = 35001; // The same player still gets an exchange turn.
-        npcdiplo::NPC_Diplomacy(state);
+        npcdiplo::NPC_Diplomacy(game::current_game);
         DOCTEST_CHECK(first.surrender_to == game::NO_PLAYER);
         DOCTEST_CHECK(first.treaty[rival.id] == 3);
         DOCTEST_CHECK(second.treaty[weakened.id] == 3);

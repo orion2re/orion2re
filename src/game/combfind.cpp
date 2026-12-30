@@ -930,7 +930,7 @@ namespace COMBFIND {
                                 }
                                 if (total_valid_techs != 0) {
                                     const int16_t tech_app_id = picked_tech_ids[remaining - 1];
-                                    COLCALC::Player_Gets_Tech_App(state, &player, tech_app_id,
+                                    COLCALC::Player_Gets_Tech_App(owner, &player, tech_app_id,
                                         tech_grant ? *tech_grant : MOX::Tech_Grant_Context());
 
                                     REPORT::Add_Report(state, Make_Report(player.id,
@@ -1536,7 +1536,7 @@ namespace COMBFIND {
             if (winner == game::NO_PLAYER) return;
             auto& player = world.players[winner.id];
             player.captured_orion = 1;
-            OFFICER::Give_Player_Loknar_Special(world, winner, row, results.info.orion_techs, &results.info.rescued_hero_id);
+            OFFICER::Give_Player_Loknar_Special(owner, winner, row, results.info.orion_techs, &results.info.rescued_hero_id);
             MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
             if (player.objectives == PLAYER_OBJECTIVE_HUMAN &&
                 (MOX::game_type == 0 || MOX::game_type == 1 || world.rules.strategic_combat_flag == 0)) {
@@ -2177,7 +2177,7 @@ namespace COMBFIND {
             if (player.objectives == PLAYER_OBJECTIVE_HUMAN) return false;
             if (ERIC::Player_Can_Mind_Control_Colony(world, attacker, colony_id)) {
                 results.info.is_mind_controlled = 1;
-                invasion::Change_Colony_Ownership(world, colony_id, &colony, attacker, &results.info, tech_grant, satellites);
+                invasion::Change_Colony_Ownership(game_owner, colony_id, &colony, attacker, &results.info, tech_grant, satellites);
                 record_capture();
                 return true;
             }
@@ -2257,7 +2257,7 @@ namespace COMBFIND {
             const auto remaining = active_fleet();
             const auto target = world.colonies.find(colony_id);
             if (!destroyed && !surrendered && target != world.colonies.end() && target->second.planet_id == planet_id &&
-                target->second.owner == defender && invasion::Invade(world, attacker, remaining, colony_id, results.info, tech_grant, satellites)) {
+                target->second.owner == defender && invasion::Invade(game_owner, attacker, remaining, colony_id, results.info, tech_grant, satellites)) {
                 Show_Live_Defender_Invasion(game_owner, defender, colony_id, results.info);
                 change_relations(-10000, defender, 10, 0);
                 if (const auto captured = world.colonies.find(colony_id); captured != world.colonies.end() &&
@@ -2367,7 +2367,7 @@ namespace COMBFIND {
                 }
                 return true;
             case e_colony_choice::invasion: {
-                if (!invasion::Invade(world, attacker, fleet, colony_id, results.info, tech_grant, satellites)) return false;
+                if (!invasion::Invade(game_owner, attacker, fleet, colony_id, results.info, tech_grant, satellites)) return false;
                 Show_Live_Invasion(game_owner, colony_id, results.info);
                 show_captured_tech(results.info.captured_tech_planet_id.get());
                 relation(0);
@@ -2377,7 +2377,7 @@ namespace COMBFIND {
             }
             case e_colony_choice::mind_control: {
                 if (!ERIC::Player_Can_Mind_Control_Colony(world, attacker, colony_id)) return false;
-                invasion::Change_Colony_Ownership(world, colony_id, &colony->second, attacker, &results.info, tech_grant, satellites);
+                invasion::Change_Colony_Ownership(game_owner, colony_id, &colony->second, attacker, &results.info, tech_grant, satellites);
                 results.info.is_mind_controlled = 1;
                 const auto remaining_pop = world.colonies.at(colony_id).n_pops;
                 show_captured_tech(planet_id);

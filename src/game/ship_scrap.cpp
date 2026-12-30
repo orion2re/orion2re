@@ -51,8 +51,9 @@ namespace ship_scrap {
             Refund(world, plan.ships) == plan.quoted_refund;
     }
 
-    std::optional<s_salvage> Recover_Technology(game::s_game_state& world, const s_ship_data& ship,
+    std::optional<s_salvage> Recover_Technology(game::s_game& owner, const s_ship_data& ship,
         game::id_player player, const game::s_tech_grant_context& context) {
+        auto& world = owner.world;
         if (player.id >= MAX_PLAYERS) return std::nullopt;
         auto& recipient = world.players[player.id];
         const auto& design = ship.d;
@@ -92,7 +93,7 @@ namespace ship_scrap {
         s_salvage result{std::string(design.name, std::ranges::find(design.name, '\0')), {}};
         for (const auto tech : std::span(acquired).first(acquired_count)) {
             if (tech != 0 && std::ranges::find(result.applications, tech) == result.applications.end()) {
-                COLCALC::Player_Gets_Tech_App(world, &recipient, tech, context);
+                COLCALC::Player_Gets_Tech_App(owner, &recipient, tech, context);
                 result.applications.push_back(tech);
             }
         }
@@ -112,7 +113,7 @@ namespace ship_scrap {
                 // Learning tech can upgrade another hull before its salvage roll.
                 const auto ship = world.ships.at(entry.id);
                 if (ship.d.previous_owner != ship.owner) {
-                    if (auto salvage = Recover_Technology(world, ship, plan.player, context)) {
+                    if (auto salvage = Recover_Technology(owner, ship, plan.player, context)) {
                         result.salvaged.push_back(std::move(*salvage));
                     }
                 }

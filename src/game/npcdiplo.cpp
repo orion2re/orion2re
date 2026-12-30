@@ -366,7 +366,8 @@ namespace npcdiplo {
         }
     }
 
-    static void NPC_Tech_Exchange(game::s_game_state& state) {
+    static void NPC_Tech_Exchange(game::s_game& owner) {
+        auto& state = owner.world;
         const auto count = state.player_count;
         if (count <= 0) {
             return;
@@ -426,8 +427,8 @@ namespace npcdiplo {
 
                                     if (best_tech_for_p1 != -1 && best_tech_for_p2 != -1) {
                                         // The first grant can change the design context for the second.
-                                        COLCALC::Player_Gets_Tech_App(state, p1, best_tech_for_p1, MOX::Tech_Grant_Context());
-                                        COLCALC::Player_Gets_Tech_App(state, p2, best_tech_for_p2, MOX::Tech_Grant_Context());
+                                        COLCALC::Player_Gets_Tech_App(owner, p1, best_tech_for_p1, MOX::Tech_Grant_Context());
+                                        COLCALC::Player_Gets_Tech_App(owner, p2, best_tech_for_p2, MOX::Tech_Grant_Context());
                                     }
                                 }
                             }
@@ -731,14 +732,15 @@ namespace npcdiplo {
         Eliminate_NPC_Treaty_Conflicts(state);
     }
 
-    void NPC_Diplomacy(game::s_game_state& state) {
+    void NPC_Diplomacy(game::s_game& owner) {
+        auto& state = owner.world;
         diplomac::NPC_Sneak_Attacks(state);
         NPC_Diplomacy_Buildup_Penalties(state);
         NPC_Threats(state);
         NPC_To_NPC_Treaty_Negotiations(state);
         NPC_Declarations_Of_War(state);
         NPC_Peace_Negotiations(state);
-        NPC_Tech_Exchange(state);
+        NPC_Tech_Exchange(owner);
     }
 
     /**

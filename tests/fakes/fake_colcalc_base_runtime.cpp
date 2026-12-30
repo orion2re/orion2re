@@ -56,7 +56,7 @@ namespace COLCALC {
         return breakthrough_chance;
     }
 
-    void Give_Player_Field(game::s_game_state&, s_player*, int, char, const game::s_tech_grant_context&) {
+    void Give_Player_Field(game::s_game&, s_player*, int, char, const game::s_tech_grant_context&) {
         give_player_field_calls++;
     }
 

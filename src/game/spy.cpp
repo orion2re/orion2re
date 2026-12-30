@@ -9,9 +9,9 @@ namespace spy {
 
     using s_spy_bonuses = std::array<s_player_spy_bonus, MAX_PLAYERS>;
     static void Allocate_AI_Spies(game::s_game_state& state, s_player* player, int16_t contact_count, const s_spy_bonuses& bonuses);
-    static void Resolve_Player_Spies(game::s_game_state& state, s_player* player, const s_spy_bonuses& bonuses,
+    static void Resolve_Player_Spies(game::s_game& owner, s_player* player, const s_spy_bonuses& bonuses,
         const game::s_tech_grant_context& tech_grant);
-    static void Steal_App(game::s_game_state& state, s_player* attacker, const s_player* victim, int8_t frame_flag,
+    static void Steal_App(game::s_game& owner, s_player* attacker, const s_player* victim, int8_t frame_flag,
         const game::s_tech_grant_context& tech_grant);
     static void Destroy_Random_Building(game::s_game_state& state, game::id_player actor, game::id_player victim, game::id_player framed);
 
@@ -20,8 +20,9 @@ namespace spy {
     }
 
 
-    void Resolve_Spies(game::s_game_state& state, const AIDATA::s_player_assessment* players,
+    void Resolve_Spies(game::s_game& owner, const AIDATA::s_player_assessment* players,
         const game::s_tech_grant_context& tech_grant) {
+        auto& state = owner.world;
         uint8_t num_active_players = 0;
         int16_t active_player_indices[MAX_PLAYERS];
         s_spy_bonuses bonuses{};
@@ -56,7 +57,7 @@ namespace spy {
         if (num_active_players != 0) {
             for (int16_t j = 0; j < (int16_t)num_active_players; ++j) {
                 const auto player_idx = active_player_indices[j];
-                Resolve_Player_Spies(state, &state.players[player_idx], bonuses, tech_grant);
+                Resolve_Player_Spies(owner, &state.players[player_idx], bonuses, tech_grant);
             }
         }
     }
@@ -270,8 +271,9 @@ namespace spy {
         }
     }
 
-    static void Resolve_Player_Spies(game::s_game_state& state, s_player* player, const s_spy_bonuses& bonuses,
+    static void Resolve_Player_Spies(game::s_game& owner, s_player* player, const s_spy_bonuses& bonuses,
         const game::s_tech_grant_context& tech_grant) {
+        auto& state = owner.world;
         int16_t player_idx = (int16_t)(player->id.id);
         int16_t def_spies = BILL::Get_Their_Spy_Number(state, player->id, player->id);
         int32_t def_spies_bonus = spy::N_Spies_Bonus(def_spies);
@@ -312,7 +314,7 @@ namespace spy {
                         rand1 == guaranteed_roll.steal) {
                         flag = 1;
                     }
-                    Steal_App(state, other_player, player, flag, tech_grant);
+                    Steal_App(owner, other_player, player, flag, tech_grant);
                 }
             } else if (mission == 1) {
                 if (roll >= success.sabotage || rand1 == guaranteed_roll.sabotage) {
@@ -368,8 +370,9 @@ namespace spy {
         }
     }
 
-    static void Steal_App(game::s_game_state& state, s_player* attacker, const s_player* victim, int8_t frame_flag,
+    static void Steal_App(game::s_game& owner, s_player* attacker, const s_player* victim, int8_t frame_flag,
         const game::s_tech_grant_context& tech_grant) {
+        auto& state = owner.world;
         int32_t chosen_app_id = -1;
         uint32_t total_cost = 0;
 
@@ -391,7 +394,7 @@ namespace spy {
         }
 
         if (chosen_app_id >= 0) {
-            COLCALC::Player_Gets_Tech_App(state, attacker, chosen_app_id, tech_grant);
+            COLCALC::Player_Gets_Tech_App(owner, attacker, chosen_app_id, tech_grant);
 
             auto framed = attacker->id;
             if (frame_flag != 0) {

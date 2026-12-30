@@ -15,7 +15,8 @@ namespace COLCALC {
             : 0;
     }
 
-    void Check_For_Research_Breakthrough(game::s_game_state& state, s_player* player, const game::s_tech_grant_context& context) {
+    void Check_For_Research_Breakthrough(game::s_game& owner, s_player* player, const game::s_tech_grant_context& context) {
+        auto& state = owner.world;
         uint8_t field = (uint8_t)player->current_research_field;
 
         if (field == 0) {
@@ -46,7 +47,7 @@ namespace COLCALC {
             }
             Resolve_Research_Completion(
                 player, keep_research_on_breakthrough != 0, points_spent);
-            Give_Player_Field(state, player, field, 0, context);
+            Give_Player_Field(owner, player, field, 0, context);
         }
     }
 } // namespace COLCALC

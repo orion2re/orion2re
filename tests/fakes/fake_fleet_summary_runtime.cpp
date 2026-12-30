@@ -157,7 +157,7 @@ namespace MISC {
 namespace COLCALC {
     void Do_Player_Colony_Calculations(game::s_game&, game::id_player) {}
 
-    void Player_Gets_Tech_App(game::s_game_state&, s_player*, int16_t tech_app_id, const game::s_tech_grant_context&) {
+    void Player_Gets_Tech_App(game::s_game&, s_player*, int16_t tech_app_id, const game::s_tech_grant_context&) {
         s_granted_techs[s_grant_count++] = tech_app_id;
     }
 }

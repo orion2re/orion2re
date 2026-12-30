@@ -159,7 +159,7 @@ namespace COLCALC {
         return 0;
     }
 
-    void Player_Gets_Tech_App(game::s_game_state&, s_player* player, int16_t tech_app_id, const game::s_tech_grant_context& context) {
+    void Player_Gets_Tech_App(game::s_game&, s_player* player, int16_t tech_app_id, const game::s_tech_grant_context& context) {
         grant_coordinates[grant_count] = context.combat_x;
         granted_apps[grant_count++] = tech_app_id;
         player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;

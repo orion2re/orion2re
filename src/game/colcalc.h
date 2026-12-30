@@ -528,7 +528,7 @@ namespace COLCALC {
     bool Player_May_Get_Tech_App(const s_player* plr, int tech_app, bool strategic_combat, bool xenons_exist,
         const s_tech_app_data& application);
 
-    void Player_Gets_Tech_App(game::s_game_state& state, s_player* plr, int16_t tech_app_id, const game::s_tech_grant_context& context);
+    void Player_Gets_Tech_App(game::s_game& owner, s_player* plr, int16_t tech_app_id, const game::s_tech_grant_context& context);
 
     inline bool __cdecl Field_Is_Gray_Box(int32_t field_id) {
         switch (field_id) {
@@ -572,11 +572,11 @@ namespace COLCALC {
     void Check_For_Eliminated_Players(game::s_game_state& state);
 
 
-    void Check_For_Research_Breakthrough(game::s_game_state& state, s_player* player, const game::s_tech_grant_context& context);
+    void Check_For_Research_Breakthrough(game::s_game& owner, s_player* player, const game::s_tech_grant_context& context);
 
     void __cdecl Resolve_Research_Completion(s_player* player, bool keep_points, int64_t points_spent);
 
-    void Give_Player_Field(game::s_game_state& state, s_player* player, int field_id, char get_all_flag, const game::s_tech_grant_context& context);
+    void Give_Player_Field(game::s_game& owner, s_player* player, int field_id, char get_all_flag, const game::s_tech_grant_context& context);
 
     void __cdecl Compute_Player_Total_Known_Tech_Cost(s_player* player);
 

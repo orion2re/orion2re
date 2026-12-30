@@ -16,7 +16,7 @@ namespace TECHINIT {
     /**
      * Grants configured Post-warp technologies to every player.
      */
-    void Grant_Postwarp_Technologies(game::s_game_state& state);
+    void Grant_Postwarp_Technologies(game::s_game& owner);
 
     /**
      * Initializes global technology metadata and populates per-field application lists.

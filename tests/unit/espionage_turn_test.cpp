@@ -21,8 +21,8 @@ DOCTEST_TEST_CASE("strategic espionage allocates spies and resolves framed theft
     spy::guaranteed_roll = {1, 1};
     spy::steal_mode = spy::STEAL_MODE_ANYTHING;
 
-    auto world = std::make_unique<game::s_game_state>();
-    auto& state = *world;
+    auto owner = std::make_unique<game::s_game>();
+    auto& state = owner->world;
     state.player_count = 3;
     state.stardate = 35031;
     state.rules.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
@@ -57,7 +57,9 @@ DOCTEST_TEST_CASE("strategic espionage allocates spies and resolves framed theft
 
     // Without the second world's foreign assignment or contact assessment,
     // neither mission can run even though the entity keys are identical.
-    auto quiet = std::make_unique<game::s_game_state>(state);
+    auto quiet_owner = std::make_unique<game::s_game>();
+    auto* quiet = &quiet_owner->world;
+    *quiet = state;
     BILL::Set_Their_Spy_Number(*quiet, saboteur, victim, 0);
     quiet->random_seed = 1;
     const auto quiet_before = std::make_unique<game::s_game_state>(*quiet);
@@ -66,7 +68,7 @@ DOCTEST_TEST_CASE("strategic espionage allocates spies and resolves framed theft
     std::array<AIDATA::s_player_assessment, MAX_PLAYERS> assessments{};
     assessments[thief.id].empire.contact_count = 1;
     const game::s_tech_grant_context context{};
-    spy::Resolve_Spies(state, assessments.data(), context);
+    spy::Resolve_Spies(*owner, assessments.data(), context);
 
     DOCTEST_CHECK(BILL::Get_Their_Spy_Number(state, thief, victim) == 1);
     DOCTEST_CHECK(BILL::Get_Their_Spy_Mission(state, thief, victim) == 0);
@@ -84,7 +86,7 @@ DOCTEST_TEST_CASE("strategic espionage allocates spies and resolves framed theft
     const auto resolved = std::make_unique<game::s_game_state>(state);
     DOCTEST_CHECK(*quiet == *quiet_before);
     assessments[thief.id].empire.contact_count = 0;
-    spy::Resolve_Spies(*quiet, assessments.data(), context);
+    spy::Resolve_Spies(*quiet_owner, assessments.data(), context);
     DOCTEST_CHECK(quiet->random_seed != quiet_before->random_seed); // Still performs both shuffles.
     quiet_before->random_seed = quiet->random_seed;
     DOCTEST_CHECK(*quiet == *quiet_before);

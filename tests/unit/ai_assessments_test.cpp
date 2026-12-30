@@ -3,7 +3,8 @@
 #include <memory>
 
 DOCTEST_TEST_CASE("Orion replacement consumes the retired Guardian credit and gets a fresh key") {
-    auto world = std::make_unique<game::s_game_state>();
+    auto game_owner = std::make_unique<game::s_game>();
+    auto* world = &game_owner->world;
     world->player_count = 2;
     const auto star = game::Create_Star(*world);
     DOCTEST_REQUIRE(star);
@@ -25,7 +26,7 @@ DOCTEST_TEST_CASE("Orion replacement consumes the retired Guardian credit and ge
     DOCTEST_REQUIRE(world->creation_budget.nonplayer_ships == 1);
     int16_t techs[7]{};
     int16_t count = 0;
-    OFFICER::Give_Player_Loknar_Special(*world, winner, 0, techs, &count);
+    OFFICER::Give_Player_Loknar_Special(*game_owner, winner, 0, techs, &count);
     const auto avenger = world->ship_slots[0];
     DOCTEST_REQUIRE(avenger != guardian);
     DOCTEST_CHECK_FALSE(world->ships.contains(guardian));
@@ -747,7 +748,7 @@ DOCTEST_TEST_CASE("system demand choice and acceptance retain identity across mo
         world = *original;
         const auto choice = DIP_SCRN::Get_Human_Demand_Choice(owner, game::id_player{0}, game::id_player{1}, 7, *selected);
         DOCTEST_CHECK(choice == (action == 0 ? 1 : 0));
-        if (choice == 1) DIP_SCRN::Diplomacy_Give_In_To_Demand(world, game::id_player{1}, game::id_player{0}, 7, 0, *selected);
+        if (choice == 1) DIP_SCRN::Diplomacy_Give_In_To_Demand(owner, game::id_player{1}, game::id_player{0}, 7, 0, *selected);
         for (const auto& [key, star] : world.stars) {
             if (action == 0 && key == *selected) DOCTEST_CHECK(star.surrender_to[0].Ordered_Recipient() == game::id_player{1});
             else DOCTEST_CHECK(star.surrender_to[0].Is_None());
@@ -777,7 +778,8 @@ DOCTEST_TEST_CASE("government grants leave existing templates, builds and refits
         for (const bool strategic : {false, true}) {
             DOCTEST_CAPTURE(app);
             DOCTEST_CAPTURE(strategic);
-            auto world = std::make_unique<game::s_game_state>();
+            auto game_owner = std::make_unique<game::s_game>();
+            auto* world = &game_owner->world;
             world->player_count = 1;
             world->rules.game_difficulty = GAME_DIFFICULTY_TUTOR;
             world->rules.strategic_combat_flag = strategic;
@@ -797,7 +799,7 @@ DOCTEST_TEST_CASE("government grants leave existing templates, builds and refits
             world->ships.at(refitting).d.cost = 17;
             const auto seed = game::current_state.random_seed;
             const auto live_player = game::current_state.players[0];
-            COLCALC::Player_Gets_Tech_App(*world, &player, app, {.combat_x = -1000});
+            COLCALC::Player_Gets_Tech_App(*game_owner, &player, app, {.combat_x = -1000});
             DOCTEST_CHECK(design == before);
             DOCTEST_CHECK(world->ships.at(building).d == before);
             DOCTEST_CHECK(world->ships.at(refitting).d.cost == 17);
@@ -1009,14 +1011,18 @@ DOCTEST_TEST_CASE("tech grants use the supplied world's difficulty for productio
     hull.d.size = SHIP_SIZE_DOOM_STAR;
     hull.position.Set({game::e_ship_location::at_star, *star});
     ship_slots::Put(*base, 0, hull);
-    auto first = std::make_unique<game::s_game_state>(*base);
-    auto second = std::make_unique<game::s_game_state>(*base);
+    auto first_owner = std::make_unique<game::s_game>();
+    auto second_owner = std::make_unique<game::s_game>();
+    auto* first = &first_owner->world;
+    auto* second = &second_owner->world;
+    *first = *base;
+    *second = *base;
     first->rules.game_difficulty = second->rules.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
     const game::s_tech_grant_context context{};
     MOX::settings.game_difficulty = GAME_DIFFICULTY_TUTOR;
-    COLCALC::Player_Gets_Tech_App(*first, &first->players[0], TECH_APP_JUMP_GATE, context);
+    COLCALC::Player_Gets_Tech_App(*first_owner, &first->players[0], TECH_APP_JUMP_GATE, context);
     MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
-    COLCALC::Player_Gets_Tech_App(*second, &second->players[0], TECH_APP_JUMP_GATE, context);
+    COLCALC::Player_Gets_Tech_App(*second_owner, &second->players[0], TECH_APP_JUMP_GATE, context);
     DOCTEST_CHECK(first->colonies.at(*colony) == second->colonies.at(*colony));
     DOCTEST_CHECK(first->players[0] == second->players[0]);
     DOCTEST_CHECK(static_cast<int>(first->colonies.at(*colony).n_industry_recyclers) == GAME_DIFFICULTY_IMPOSSIBLE);
@@ -1560,7 +1566,8 @@ DOCTEST_TEST_CASE("detached leader tech grants refresh designs, fleet range, and
     TECHDATA::hull_data[SHIP_SIZE_SMALL].size = 100;
     test::s_saved_value microlite{COLCALC::production_worker_bonus.microlite_construction};
     COLCALC::production_worker_bonus.microlite_construction = 2;
-    auto world = std::make_unique<game::s_game_state>();
+    auto game_owner = std::make_unique<game::s_game>();
+    auto* world = &game_owner->world;
     world->player_count = 1;
     auto& player = world->players[0];
     player.objectives = PLAYER_OBJECTIVE_HUMAN;
@@ -1588,14 +1595,14 @@ DOCTEST_TEST_CASE("detached leader tech grants refresh designs, fleet range, and
     constexpr game::s_tech_grant_context design_context{.combat_x = -1000};
     test::s_saved_value saved_mode{MOX::settings.strategic_combat_flag};
     MOX::settings.strategic_combat_flag = 1;
-    COLCALC::Player_Gets_Tech_App(*world, &player, fuel.tech_app_id, design_context);
+    COLCALC::Player_Gets_Tech_App(*game_owner, &player, fuel.tech_app_id, design_context);
     DOCTEST_CHECK(player.tech_applications[fuel.tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED);
     DOCTEST_CHECK(player.ship_range == fuel.ship_range);
     const auto industry = colony.industry_per_worker;
-    COLCALC::Player_Gets_Tech_App(*world, &player, TECH_APP_MICROLITE_CONSTRUCTION, design_context);
+    COLCALC::Player_Gets_Tech_App(*game_owner, &player, TECH_APP_MICROLITE_CONSTRUCTION, design_context);
     DOCTEST_CHECK(colony.industry_per_worker == industry + 2);
     DOCTEST_CHECK(player.industry_produced == colony.production[ECON_INDUSTRY]);
-    COLCALC::Player_Gets_Tech_App(*world, &player, TECH_APP_TRITANIUM_ARMOR, design_context);
+    COLCALC::Player_Gets_Tech_App(*game_owner, &player, TECH_APP_TRITANIUM_ARMOR, design_context);
     DOCTEST_CHECK(player.ship_designs[0].armor_type == ARMOR_TRITANIUM_ARMOR);
     DOCTEST_CHECK(ship.d.armor_type == ARMOR_TRITANIUM_ARMOR);
     world->rules.strategic_combat_flag = 1;
@@ -1603,7 +1610,7 @@ DOCTEST_TEST_CASE("detached leader tech grants refresh designs, fleet range, and
     test::s_saved_array saved_hulls{TECHDATA::hull_data};
     char hull_name[] = "Hull";
     for (auto& hull : TECHDATA::hull_data) hull.name = hull_name;
-    COLCALC::Player_Gets_Tech_App(*world, &player, TECH_APP_TRITANIUM_ARMOR, design_context);
+    COLCALC::Player_Gets_Tech_App(*game_owner, &player, TECH_APP_TRITANIUM_ARMOR, design_context);
     DOCTEST_CHECK(player.ship_designs[SHIP_SIZE_SMALL].armor_type == ARMOR_TRITANIUM_ARMOR);
     DOCTEST_CHECK(player.ship_designs[SHIP_SIZE_SMALL].date_of_design == 35123);
     DOCTEST_CHECK(game::current_state.players[0] == live);
@@ -1611,7 +1618,8 @@ DOCTEST_TEST_CASE("detached leader tech grants refresh designs, fleet range, and
 
 DOCTEST_TEST_CASE("detached uncreative tech grants repair both research paths with supplied eligibility") {
     test::s_game_state fixture;
-    auto world = std::make_unique<game::s_game_state>();
+    auto game_owner = std::make_unique<game::s_game>();
+    auto* world = &game_owner->world;
     world->player_count = 1;
     auto& player = world->players[0];
     player.traits[TRAIT_UNCREATIVE] = 1;
@@ -1649,7 +1657,7 @@ DOCTEST_TEST_CASE("detached uncreative tech grants repair both research paths wi
     world->rules.game_difficulty = GAME_DIFFICULTY_TUTOR;
     world->rules.xenons_exist = 1;
     world->stardate = 35000;
-    COLCALC::Player_Gets_Tech_App(*world, &player, granted, {});
+    COLCALC::Player_Gets_Tech_App(*game_owner, &player, granted, {});
     DOCTEST_CHECK(player.tech_applications[remaining] == TECH_RESEARCH_STATUS_AVAILABLE);
     DOCTEST_CHECK(player.tech_fields[field] == 2);
     DOCTEST_CHECK(player.tech_fields[successor] != 2);

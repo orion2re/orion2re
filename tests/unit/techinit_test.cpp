@@ -396,7 +396,7 @@ DOCTEST_TEST_CASE("Pre-Warp and Average Technology process every configured star
 DOCTEST_TEST_CASE("Post-warp tactical games grant tactical-only and common technologies") {
     TEST_TECHINIT::Reset_();
 
-    TECHINIT::Grant_Postwarp_Technologies(game::current_state);
+    TECHINIT::Grant_Postwarp_Technologies(game::current_game);
 
     DOCTEST_CHECK(TEST_TECHINIT::Grant_Count_() == TECHINIT::POSTWARP_TECH_COUNT);
     for (int16_t tech_idx = 0;
@@ -424,7 +424,7 @@ DOCTEST_TEST_CASE("Post-warp grants application zero and preserves configured ta
     TECHINIT::postwarp_tech[TECHINIT::POSTWARP_TACTICAL_ONLY_TECH_COUNT + 2] =
         TECH_APP_AUTOMATED_FACTORIES;
 
-    TECHINIT::Grant_Postwarp_Technologies(game::current_state);
+    TECHINIT::Grant_Postwarp_Technologies(game::current_game);
 
     DOCTEST_CHECK(TEST_TECHINIT::Grant_Count_() ==
         TECHINIT::POSTWARP_TECH_COUNT -
@@ -448,7 +448,7 @@ DOCTEST_TEST_CASE("Post-warp strategic games grant only common technologies") {
     TEST_TECHINIT::Reset_();
     game::current_state.rules.strategic_combat_flag = 1;
 
-    TECHINIT::Grant_Postwarp_Technologies(game::current_state);
+    TECHINIT::Grant_Postwarp_Technologies(game::current_game);
 
     DOCTEST_CHECK(TEST_TECHINIT::Grant_Count_() ==
         TECHINIT::POSTWARP_TECH_COUNT -

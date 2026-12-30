@@ -721,8 +721,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "ground invasion forecasts and res
     TECHDATA::technology_applications[lab_tech].tech_field_id = TECH_FIELD_PHYSICS;
     TECHDATA::technology_applications[resident_tech].tech_field_id = TECH_FIELD_PHYSICS;
 
-    auto world = std::make_unique<game::s_game_state>();
-    auto& state = *world;
+    auto game_owner = std::make_unique<game::s_game>();
+    auto& state = game_owner->world;
     state.player_count = 2;
     state.stardate = 35100;
     state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
@@ -769,7 +769,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "ground invasion forecasts and res
         ship_slots::Put(state, slot, ship);
     }
     auto forecast = std::make_unique<game::s_game_state>(state);
-    auto repelled = std::make_unique<game::s_game_state>(state);
+    auto repelled_owner = std::make_unique<game::s_game>();
+    auto* repelled = &repelled_owner->world;
+    *repelled = state;
     repelled->players[attacker.id].traits[TRAIT_GROUND_COMBAT_BONUS] = -120;
     repelled->players[defender.id].traits[TRAIT_GROUND_COMBAT_BONUS] = 120;
     const auto repelled_before = std::make_unique<game::s_game_state>(*repelled);
@@ -784,7 +786,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "ground invasion forecasts and res
     DOCTEST_CHECK(*forecast == state);
 
     s_battle_results_info victory{};
-    DOCTEST_REQUIRE(invasion::Invade(state, attacker, fleet, *colony, victory, &context));
+    DOCTEST_REQUIRE(invasion::Invade(*game_owner, attacker, fleet, *colony, victory, &context));
     DOCTEST_CHECK(int(victory.attacker_invasion.unit_counts[UNIT_MARINES]) == 8);
     DOCTEST_CHECK(int(victory.ground_defense_strength) == 0);
     DOCTEST_CHECK(target.owner == attacker);
@@ -806,7 +808,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "ground invasion forecasts and res
     DOCTEST_CHECK(*repelled == *repelled_before);
 
     s_battle_results_info defeat{};
-    DOCTEST_REQUIRE(invasion::Invade(*repelled, attacker, fleet, *colony, defeat, &context));
+    DOCTEST_REQUIRE(invasion::Invade(*repelled_owner, attacker, fleet, *colony, defeat, &context));
     DOCTEST_CHECK(repelled->colonies.at(*colony) == repelled_before->colonies.at(*colony));
     DOCTEST_CHECK(repelled->ships.at(lead).status == 5);
     DOCTEST_CHECK(repelled->ships.at(landing).status == 5);
@@ -817,18 +819,18 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "ground invasion forecasts and res
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "tech grant guards leave state unchanged for invalid identifiers") {
     const s_player before = players[0];
-    COLCALC::Player_Gets_Tech_App(game::current_state, &players[0], -1, MOX::Tech_Grant_Context());
-    COLCALC::Player_Gets_Tech_App(game::current_state, &players[0], TECH_APP_COUNT, MOX::Tech_Grant_Context());
-    COLCALC::Player_Gets_Tech_App(game::current_state, nullptr, 0, MOX::Tech_Grant_Context());
+    COLCALC::Player_Gets_Tech_App(game::current_game, &players[0], -1, MOX::Tech_Grant_Context());
+    COLCALC::Player_Gets_Tech_App(game::current_game, &players[0], TECH_APP_COUNT, MOX::Tech_Grant_Context());
+    COLCALC::Player_Gets_Tech_App(game::current_game, nullptr, 0, MOX::Tech_Grant_Context());
     const int invalid_fields[] = {-1, TECH_FIELD_COUNT};
     for (int field : invalid_fields) {
         COLCALC::Ensure_Uncreative_Field_OK(game::current_state, &players[0], field, {});
         COLCALC::Advance_Player_Field(&players[0], field, false);
-        COLCALC::Give_Player_Field(game::current_state, &players[0], field, 0, MOX::Tech_Grant_Context());
+        COLCALC::Give_Player_Field(game::current_game, &players[0], field, 0, MOX::Tech_Grant_Context());
     }
     COLCALC::Ensure_Uncreative_Field_OK(game::current_state, nullptr, 0, {});
     COLCALC::Advance_Player_Field(nullptr, 0, false);
-    COLCALC::Give_Player_Field(game::current_state, nullptr, 0, 0, MOX::Tech_Grant_Context());
+    COLCALC::Give_Player_Field(game::current_game, nullptr, 0, 0, MOX::Tech_Grant_Context());
     DOCTEST_CHECK(memcmp(&before, &players[0], sizeof(before)) == 0);
 }
 
@@ -864,7 +866,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "research completion, technology f
     }
 
     constexpr game::id_player researcher{1};
-    auto first = std::make_unique<game::s_game_state>(game::current_state);
+    auto first_owner = std::make_unique<game::s_game>();
+    auto* first = &first_owner->world;
+    *first = game::current_state;
     first->player_count = 2;
     first->random_seed = 0;
     first->stardate = 35121;
@@ -879,7 +883,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "research completion, technology f
     player.tech_applications[TECH_APP_CONFEDERATION] = TECH_RESEARCH_STATUS_AVAILABLE;
     player.research_accumulated = 250;
     player.research_produced = 25;
-    auto second = std::make_unique<game::s_game_state>(*first);
+    auto second_owner = std::make_unique<game::s_game>();
+    auto* second = &second_owner->world;
+    *second = *first;
     second->random_seed = 1;
     second->stardate = 35222;
     auto& discoverer = second->players[researcher.id];
@@ -888,7 +894,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "research completion, technology f
     const auto second_before = std::make_unique<game::s_game_state>(*second);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
-    COLCALC::Check_For_Research_Breakthrough(*first, &player, {});
+    COLCALC::Check_For_Research_Breakthrough(*first_owner, &player, {});
 
     DOCTEST_CHECK(first->random_seed == 12345u);
     DOCTEST_CHECK(int(player.research_breakthrough) == 1);
@@ -905,7 +911,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "research completion, technology f
     DOCTEST_CHECK(*second == *second_before);
     const auto first_after = std::make_unique<game::s_game_state>(*first);
 
-    COLCALC::Player_Gets_Tech_App(*second, &discoverer, TECH_APP_IMPERIUM, {});
+    COLCALC::Player_Gets_Tech_App(*second_owner, &discoverer, TECH_APP_IMPERIUM, {});
 
     DOCTEST_CHECK(second->random_seed == 2524885223u);
     DOCTEST_CHECK(discoverer.tech_applications[TECH_APP_IMPERIUM] == TECH_RESEARCH_STATUS_RESEARCHED);
@@ -949,7 +955,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "Phase Shifter grants do not requi
     TECHDATA::technology_applications[TECH_APP_PHASE_SHIFTER].tech_field_id = TECH_FIELD_INVALID;
     players[0].current_research_application = TECH_APP_PHASE_SHIFTER;
     players[0].current_research_field = -1;
-    COLCALC::Player_Gets_Tech_App(game::current_state, &players[0], TECH_APP_PHASE_SHIFTER, MOX::Tech_Grant_Context());
+    COLCALC::Player_Gets_Tech_App(game::current_game, &players[0], TECH_APP_PHASE_SHIFTER, MOX::Tech_Grant_Context());
     DOCTEST_CHECK(players[0].tech_applications[TECH_APP_PHASE_SHIFTER] == TECH_RESEARCH_STATUS_RESEARCHED);
     DOCTEST_CHECK(players[0].got_new_app == 1);
 }

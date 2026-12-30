@@ -248,7 +248,7 @@ namespace OFFICER {
 
     void Find_Selected_Leader(game::s_game& owner, int16_t leader_idx);
 
-    void Give_Player_Loknar_Special(game::s_game_state& state, game::id_player player, int16_t combat_star,
+    void Give_Player_Loknar_Special(game::s_game& owner, game::id_player player, int16_t combat_star,
         int16_t* techs, int16_t* num_techs);
 
     void Rescued_Loknar_Popup(game::s_game& owner, int16_t* tech_app_ids, int16_t tech_app_count);
