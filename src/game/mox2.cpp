@@ -47,7 +47,7 @@ namespace MOX2 {
                 CONFIG_REFRESH::Request_Resource_Reload();
             }
             if (current_screen != SCREEN_EXIT) {
-                CONFIG_REFRESH::Reload_Resources_Between_Screens(owner.world);
+                CONFIG_REFRESH::Reload_Resources_Between_Screens(owner);
             }
 
             switch (current_screen) {

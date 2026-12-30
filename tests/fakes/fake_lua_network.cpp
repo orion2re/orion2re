@@ -176,7 +176,7 @@ namespace orion2re::lua {
 } // namespace orion2re::lua
 
 namespace CONFIG_REFRESH {
-    void Refresh_After_Config_Reload(const bool*) {
+    void Refresh_After_Config_Reload(game::s_game&, const bool*) {
         TEST_LUA_NETWORK::world_date_at_refresh = game::current_state.stardate;
     }
 }

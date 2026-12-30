@@ -46,36 +46,38 @@ namespace {
 }
 
 DOCTEST_TEST_CASE("configuration refresh waits for the first technology name load") {
+    game::s_game owner;
     TEST_TECHINIT::Reset_();
     std::string block = Tech_Name_Block_("ready-");
     TEST_TECHINIT::Set_Tech_Name_Block_(block);
 
-    CONFIG_REFRESH::Refresh_After_Config_Group_Reload(
+    CONFIG_REFRESH::Refresh_After_Config_Group_Reload(owner,
         config::CONFIG_GROUP_TECHNOLOGY);
     DOCTEST_CHECK(TEST_TECHINIT::Reload_Count_() == 0);
 
-    TECHINIT::Load_Tech_Names();
-    CONFIG_REFRESH::Refresh_After_Config_Group_Reload(
+    TECHINIT::Load_Tech_Names(owner);
+    CONFIG_REFRESH::Refresh_After_Config_Group_Reload(owner,
         config::CONFIG_GROUP_INTERFACE);
     DOCTEST_CHECK(TEST_TECHINIT::Reload_Count_() == 1);
-    CONFIG_REFRESH::Refresh_After_Config_Group_Reload(
+    CONFIG_REFRESH::Refresh_After_Config_Group_Reload(owner,
         config::CONFIG_GROUP_TECHNOLOGY);
     DOCTEST_CHECK(TEST_TECHINIT::Reload_Count_() == 2);
-    CONFIG_REFRESH::Refresh_After_Config_Reload(nullptr);
+    CONFIG_REFRESH::Refresh_After_Config_Reload(owner, nullptr);
     DOCTEST_CHECK(TEST_TECHINIT::Reload_Count_() == 3);
     DOCTEST_CHECK(TEST_TECHINIT::Resource_Request_Count_() == 1);
     bool groups[config::CONFIG_GROUP_COUNT] = {};
     groups[config::CONFIG_GROUP_TECHNOLOGY] = true;
-    CONFIG_REFRESH::Refresh_After_Config_Reload(groups);
+    CONFIG_REFRESH::Refresh_After_Config_Reload(owner, groups);
     DOCTEST_CHECK(TEST_TECHINIT::Reload_Count_() == 4);
     DOCTEST_CHECK(TEST_TECHINIT::Resource_Request_Count_() == 1);
 }
 
 DOCTEST_TEST_CASE("technology names preserve active configuration strings across LBX reloads") {
+    game::s_game owner;
     TEST_TECHINIT::Reset_();
     std::string first = Tech_Name_Block_("first-");
     TEST_TECHINIT::Set_Tech_Name_Block_(first);
-    TECHINIT::Load_Tech_Names();
+    TECHINIT::Load_Tech_Names(owner);
 
     DOCTEST_CHECK(std::strcmp(TECHDATA::technology_fields[0].name,
                               Name_At_(&first, 0)) == 0);
@@ -91,7 +93,7 @@ DOCTEST_TEST_CASE("technology names preserve active configuration strings across
 
     std::string second = Tech_Name_Block_("second-");
     TEST_TECHINIT::Set_Tech_Name_Block_(second);
-    TECHINIT::Load_Tech_Names();
+    TECHINIT::Load_Tech_Names(owner);
 
     DOCTEST_CHECK(TECHDATA::technology_applications[0].name == configured);
     DOCTEST_CHECK(TECHDATA::technology_fields[0].name != previous_fallback);
@@ -106,10 +108,11 @@ DOCTEST_TEST_CASE("technology names preserve active configuration strings across
 }
 
 DOCTEST_TEST_CASE("technology initialization rebuilds derived fields on every call") {
+    game::s_game owner;
     TEST_TECHINIT::Reset_();
     TEST_TECHINIT::Set_Tech_Name_Block_(Tech_Name_Block_("init-"));
 
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
     std::vector<int16_t> first_fields;
     first_fields.reserve(TECH_FIELD_COUNT * 4);
     for (int field = 0; field < TECH_FIELD_COUNT; ++field) {
@@ -118,7 +121,7 @@ DOCTEST_TEST_CASE("technology initialization rebuilds derived fields on every ca
         }
     }
 
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
     size_t offset = 0;
     for (int field = 0; field < TECH_FIELD_COUNT; ++field) {
         for (int slot = 0; slot < 4; ++slot) {
@@ -131,9 +134,10 @@ DOCTEST_TEST_CASE("technology initialization rebuilds derived fields on every ca
 }
 
 DOCTEST_TEST_CASE("technology graph validation enforces native source invariants") {
+    game::s_game owner;
     TEST_TECHINIT::Reset_();
     TEST_TECHINIT::Set_Tech_Name_Block_(Tech_Name_Block_("graph-"));
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
     s_tech_app_data applications[TECH_APP_COUNT];
     s_tech_field_data fields[TECH_FIELD_COUNT];
     int16_t starting_fields[6];
@@ -273,9 +277,10 @@ DOCTEST_TEST_CASE("strategic combat uses the corrected technology tree") {
 }
 
 DOCTEST_TEST_CASE("Uncreative races retain applications in modded gray-box fields") {
+    game::s_game owner;
     TEST_TECHINIT::Reset_();
     TEST_TECHINIT::Set_Tech_Name_Block_(Tech_Name_Block_("graybox-"));
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
 
     s_tech_field_data& field =
         TECHDATA::technology_fields[TECH_FIELD_CHEMISTRY];
@@ -292,9 +297,10 @@ DOCTEST_TEST_CASE("Uncreative races retain applications in modded gray-box field
 }
 
 DOCTEST_TEST_CASE("technology initialization tolerates empty configured fields") {
+    game::s_game owner;
     TEST_TECHINIT::Reset_();
     TEST_TECHINIT::Set_Tech_Name_Block_(Tech_Name_Block_("empty-field-"));
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
 
     s_tech_field_data& field =
         TECHDATA::technology_fields[TECH_FIELD_ADVANCED_BIOLOGY];
@@ -312,9 +318,10 @@ DOCTEST_TEST_CASE("technology initialization tolerates empty configured fields")
 }
 
 DOCTEST_TEST_CASE("Uncreative initialization falls back when a field has no legal applications") {
+    game::s_game owner;
     TEST_TECHINIT::Reset_();
     TEST_TECHINIT::Set_Tech_Name_Block_(Tech_Name_Block_("illegal-field-"));
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
 
     s_tech_field_data& field =
         TECHDATA::technology_fields[TECH_FIELD_ADVANCED_BIOLOGY];
@@ -351,9 +358,10 @@ DOCTEST_TEST_CASE("Post-warp uses the Average base civilization tier") {
 }
 
 DOCTEST_TEST_CASE("Pre-Warp and Average Technology process every configured starting field") {
+    game::s_game owner;
     TEST_TECHINIT::Reset_();
     TEST_TECHINIT::Set_Tech_Name_Block_(Tech_Name_Block_("starting-fields-"));
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
 
     int16_t original_fields[6];
     std::memcpy(

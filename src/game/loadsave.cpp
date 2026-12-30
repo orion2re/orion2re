@@ -425,7 +425,7 @@ namespace LOADSAVE {
                     if (MOX::settings.language > 4) {
                         MOX::settings.language = 0;
                     }
-                    LOADSAVE::Reload_Language_Strings(owner.world);
+                    LOADSAVE::Reload_Language_Strings(owner);
                     HAROLD::Write_Language_Setting_File();
                 }
                 return;
@@ -1667,14 +1667,15 @@ namespace LOADSAVE {
         }
     }
 
-    void Reload_Language_Strings(game::s_game_state& world) {
+    void Reload_Language_Strings(game::s_game& owner) {
+        auto& world = owner.world;
         HAROLD::Load_H_Strings();
         RUSS::Load_Russ_Strings();
         ESTRINGS::Load_E_Strings();
         HAROLD::Load_Language_Fonts();
         HAROLD::Load_Leader_Titles(world);
         HAROLD::Set_Language_Race_Names(world);
-        TECHINIT::Load_Tech_Names();
+        TECHINIT::Load_Tech_Names(owner);
         INITSHIP::Update_Ship_Names_To_New_Language(world);
     }
 

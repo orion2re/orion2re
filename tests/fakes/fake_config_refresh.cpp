@@ -33,11 +33,11 @@ namespace CONFIG_REFRESH {
     void Request_Resource_Reload() {
     }
 
-    void Refresh_After_Config_Group_Reload(config::t_config_group group) {
+    void Refresh_After_Config_Group_Reload(game::s_game&, config::t_config_group group) {
         ++TEST_CONFIG_REFRESH::group_refresh_count[group];
     }
 
-    void Refresh_After_Config_Reload(const bool* reloaded_groups) {
+    void Refresh_After_Config_Reload(game::s_game&, const bool* reloaded_groups) {
         ++TEST_CONFIG_REFRESH::refresh_count;
         if (reloaded_groups != nullptr) {
             for (int group_index = 0; group_index < config::CONFIG_GROUP_COUNT;

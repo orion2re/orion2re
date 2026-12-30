@@ -28,7 +28,7 @@ namespace CONFIG_REFRESH {
         return reload_pending;
     }
 
-    void Reload_Resources_Between_Screens(game::s_game_state& world) {
+    void Reload_Resources_Between_Screens(game::s_game& owner) {
         if (!reload_pending) {
             return;
         }
@@ -41,9 +41,9 @@ namespace CONFIG_REFRESH {
         strings::Load_Strings();
         HAROLD::Load_Language_Fonts();
         LOADER::Load_Main_Screen_Pictures();
-        Reload_Tech_Names_If_Loaded();
+        Reload_Tech_Names_If_Loaded(owner);
         RUSS::Release_All_Blocks(MOX::screen_seg);
-        HAROLD::Load_Leader_Titles(world);
+        HAROLD::Load_Leader_Titles(owner.world);
         MOX::FULL_DRAW_SCREEN_FLAG = 1;
         reload_pending = false;
     }

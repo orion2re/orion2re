@@ -1170,7 +1170,7 @@ namespace NETMOX {
         }
         publish_native();
         orion2re::lua::Commit_Lua_Network_State(world, &transaction);
-        if (committed_config) CONFIG_REFRESH::Refresh_After_Config_Reload();
+        if (committed_config) CONFIG_REFRESH::Refresh_After_Config_Reload(owner);
 
         Service_Before_Snapshot_Baseline_Store(owner);
         network_session.snapshot_baseline = std::move(baseline);

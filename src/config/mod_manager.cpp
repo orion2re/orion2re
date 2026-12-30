@@ -922,7 +922,7 @@ namespace config {
             Get_Resolved_Packages(resolver, resolved_packages);
         }
         *effective = std::move(candidate);
-        CONFIG_REFRESH::Refresh_After_Config_Reload();
+        CONFIG_REFRESH::Refresh_After_Config_Reload(owner);
         return true;
     }
 
@@ -1167,7 +1167,7 @@ namespace config {
         *resolved_packages = std::move(staged->resolved_packages);
         delete staged;
         *transaction = nullptr;
-        if (!world) CONFIG_REFRESH::Refresh_After_Config_Reload();
+        if (!world) CONFIG_REFRESH::Refresh_After_Config_Reload(owner);
         return true;
     }
 

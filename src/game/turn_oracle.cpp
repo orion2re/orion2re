@@ -58,7 +58,7 @@ namespace turn_oracle {
             BILL::Cache_Player_Scientist_Anim(owner.world);
             if (owner.world.geometry.nebula_count != 0) MAPGEN::Load_Nebula_Pictures(owner);
             HAROLD::Load_Leader_Titles(owner.world);
-            CONFIG_REFRESH::Reload_Resources_Between_Screens(owner.world);
+            CONFIG_REFRESH::Reload_Resources_Between_Screens(owner);
             owner.world.random_seed = seed;
             return true;
         }

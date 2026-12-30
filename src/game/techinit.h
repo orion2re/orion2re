@@ -21,12 +21,12 @@ namespace TECHINIT {
     /**
      * Initializes global technology metadata and populates per-field application lists.
      */
-    void __cdecl Init_Tech();
+    void Init_Tech(game::s_game& owner);
 
     /**
      * Rebuilds derived technology application types and field membership.
      */
-    void __cdecl Rebuild_Derived_Tech_Data();
+    void Rebuild_Derived_Tech_Data(game::s_game& owner);
 
     bool Validate_And_Rebuild_Technology(s_tech_app_data* applications,
         s_tech_field_data* fields,
@@ -39,7 +39,7 @@ namespace TECHINIT {
     /**
      * Loads localized technology, component, and hull names from the techname LBX resource.
      */
-    void __cdecl Load_Tech_Names();
+    void Load_Tech_Names(game::s_game& owner);
 
     /**
      * Returns whether a technology application is available to the specified player.

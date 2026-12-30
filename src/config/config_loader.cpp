@@ -415,7 +415,7 @@ namespace config {
         active_config = std::move(candidate);
         if (!ruleset.loaded_game_config) ruleset.launch_config = active_config;
         ruleset.Invalidate_Caches();
-        CONFIG_REFRESH::Refresh_After_Config_Reload();
+        CONFIG_REFRESH::Refresh_After_Config_Reload(owner);
         return true;
     }
 
@@ -458,7 +458,7 @@ namespace config {
         }
         active_config = *snapshot;
         ruleset.Invalidate_Caches();
-        CONFIG_REFRESH::Refresh_After_Config_Reload();
+        CONFIG_REFRESH::Refresh_After_Config_Reload(owner);
         return true;
     }
 
@@ -626,7 +626,7 @@ namespace config {
             refreshed_groups[group_index] =
                 (descriptor->group_mask & (UINT32_C(1) << group_index)) != 0;
         }
-        CONFIG_REFRESH::Refresh_After_Config_Reload(refreshed_groups);
+        CONFIG_REFRESH::Refresh_After_Config_Reload(owner, refreshed_groups);
         return true;
     }
 
@@ -972,7 +972,7 @@ namespace config {
         }
         active_config.baseline.effective = std::move(merged);
         ruleset.Invalidate_Caches();
-        CONFIG_REFRESH::Refresh_After_Config_Reload(reloaded_groups);
+        CONFIG_REFRESH::Refresh_After_Config_Reload(owner, reloaded_groups);
         if (!network_game) {
             std::string lua_diagnostic;
             if (!orion2re::lua::Dispatch_Active_Configuration_Reloaded_Event(owner,

@@ -106,7 +106,7 @@ namespace LOADER {
         memset(Animation_Frame_Table_((s_animation_header*)MOX::screen_seg), 0, sizeof(uint32_t) * 5);
         Load_Main_Screen_Pictures();
         RUSS::Mox_Update(owner);
-        TECHINIT::Init_Tech();
+        TECHINIT::Init_Tech(owner);
         RUSS::Mox_Update(owner);
     }
 

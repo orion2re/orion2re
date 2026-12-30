@@ -14,7 +14,7 @@ namespace LOADSAVE {
 
     int16_t Game_Popup_User_Box(game::s_game& owner, const char* message, int16_t type);
 
-    void Reload_Language_Strings(game::s_game_state& world);
+    void Reload_Language_Strings(game::s_game& owner);
 
     extern uint8_t draw_game_popup_to_back;
     extern uint8_t dont_draw_darkened_buttons;

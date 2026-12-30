@@ -51,9 +51,9 @@ namespace TECHINIT {
         }
     }
 
-    void __cdecl Load_Tech_Names() {
+    void Load_Tech_Names(game::s_game& owner) {
         LOADER::Load_Player_Special_Names();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         uint32_t string_offset = 0;
         const size_t name_count = size_t(TECH_FIELD_COUNT) + TECH_APP_COUNT + BUILDING_COUNT + SPECIAL_COUNT +
@@ -64,7 +64,7 @@ namespace TECHINIT {
             (uint32_t)MOX::settings.language,
             &MOX::techname_seg, name_count, 1, true);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         Apply_Tech_Name(&TECHDATA::technology_fields[TECH_FIELD_STARTING_TECH].name,
             tech_name_block);
@@ -73,49 +73,49 @@ namespace TECHINIT {
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < TECH_APP_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::technology_applications[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < BUILDING_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::buildings[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < SPECIAL_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::specials[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < ARMOR_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::armor[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < SHIELD_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::shields[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < WEAPON_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::weapons[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < COMPUTER_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::computers[i].name,
@@ -132,7 +132,7 @@ namespace TECHINIT {
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < FUEL_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::fuel[i].name,
@@ -144,28 +144,28 @@ namespace TECHINIT {
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < WEAPON_MOD_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::weapon_modifications[i].name_plural,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < WEAPON_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::weapons[i].name_plural,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < HULL_CLASS_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::hull_data[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < HULL_CLASS_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::hull_data[i].size_name,
@@ -425,11 +425,11 @@ namespace TECHINIT {
         player->ship_speed = (uint8_t)INITSHIP::Calc_Player_FTL_Speed(state, player->id);
     }
 
-    void __cdecl Rebuild_Derived_Tech_Data() {
+    void Rebuild_Derived_Tech_Data(game::s_game& owner) {
         char error_message[40];
 
-        RUSS::Mox_Update();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
+        RUSS::Mox_Update(owner);
 
         for (int16_t tech_app_index = 0; tech_app_index < TECH_APP_COUNT; ++tech_app_index) {
             TECHDATA::technology_applications[tech_app_index].type =
@@ -444,31 +444,31 @@ namespace TECHINIT {
             TECHDATA::technology_applications[TECHDATA::buildings[building_index].tech_app].type = TECH_APPLICATION_TYPE_BUILDING;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int16_t special_index = 1; special_index < SPECIAL_COUNT; ++special_index) {
             TECHDATA::technology_applications[TECHDATA::specials[special_index].tech_app_id].type = TECH_APPLICATION_TYPE_SPECIAL;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int16_t armor_index = 1; armor_index < ARMOR_COUNT; ++armor_index) {
             TECHDATA::technology_applications[TECHDATA::armor[armor_index].tech_app_id].type = TECH_APPLICATION_TYPE_ARMOR;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int16_t shield_index = 1; shield_index < SHIELD_COUNT; ++shield_index) {
             TECHDATA::technology_applications[TECHDATA::shields[shield_index].tech_app_id].type = TECH_APPLICATION_TYPE_SHIELD;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int16_t weapon_index = 1; weapon_index < WEAPON_COUNT; ++weapon_index) {
             TECHDATA::technology_applications[TECHDATA::weapons[weapon_index].tech_app_id].type = TECH_APPLICATION_TYPE_WEAPON;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int16_t computer_index = 1; computer_index < COMPUTER_COUNT; ++computer_index) {
             TECHDATA::technology_applications[TECHDATA::computers[computer_index].tech_app_id].type = TECH_APPLICATION_TYPE_COMPUTER;
@@ -482,7 +482,7 @@ namespace TECHINIT {
             TECHDATA::technology_applications[TECHDATA::fuel[fuel_index].tech_app_id].type = TECH_APPLICATION_TYPE_FUEL;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int16_t tech_app_index = 0; tech_app_index < TECH_APP_COUNT; ++tech_app_index) {
             int16_t tech_field_id = TECHDATA::technology_applications[tech_app_index].tech_field_id;
@@ -514,10 +514,10 @@ namespace TECHINIT {
                 }
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
     }
 
     bool Validate_And_Rebuild_Technology(s_tech_app_data* applications,
@@ -661,10 +661,10 @@ namespace TECHINIT {
             diagnostic);
     }
 
-    void __cdecl Init_Tech() {
-        Rebuild_Derived_Tech_Data();
-        TECHINIT::Load_Tech_Names();
-        RUSS::Mox_Update();
+    void Init_Tech(game::s_game& owner) {
+        Rebuild_Derived_Tech_Data(owner);
+        TECHINIT::Load_Tech_Names(owner);
+        RUSS::Mox_Update(owner);
     }
 
 } // namespace TECHINIT

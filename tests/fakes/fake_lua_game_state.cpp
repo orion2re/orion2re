@@ -152,7 +152,7 @@ namespace LOADER {
 } // namespace LOADER
 
 namespace RUSS {
-    void __cdecl Mox_Update() {
+    void Mox_Update(game::s_game&) {
     }
 } // namespace RUSS
 
