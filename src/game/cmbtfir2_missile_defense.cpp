@@ -35,7 +35,8 @@ namespace CMBTFIR2 {
         return destroyed_all;
     }
 
-    bool Apply_Combat_Artemis_Net(game::s_game_state& world, char strategic) {
+    bool Apply_Combat_Artemis_Net(game::s_game& owner, char strategic) {
+        auto& world = owner.world;
         if (has_artemis_random_seed && (MOX::game_type == 2 || MOX::game_type == 3)) {
             world.random_seed = artemis_random_seed;
         }
@@ -66,7 +67,7 @@ namespace CMBTFIR2 {
                     while (total_damage > 0 && !CMBTFIRE::Is_Combat_Ship_Dead(ship_idx)) {
                         int16_t damage = artemis_system_net.single_hit_damage;
                         int16_t sys_damage = 0;
-                        CMBTFIRE::Apply_Ship_Damage(world,
+                        CMBTFIRE::Apply_Ship_Damage(owner,
                             ship_idx, &damage, &sys_damage, 0, 0, artemis_system_net.inherent_modifications, 0, 0, 0);
                         total_damage -= artemis_system_net.counter;
                     }

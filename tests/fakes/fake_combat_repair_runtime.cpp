@@ -668,7 +668,8 @@ namespace COMBINIT {
 }
 
 namespace ERICNET {
-    void __cdecl Remove_Building(game::s_game_state& world, game::id_colony id, int16_t building_idx) {
+    void Remove_Building(game::s_game& owner, game::id_colony id, int16_t building_idx) {
+        auto& world = owner.world;
         satellite_building_removed = true;
         removed_colony_idx = id;
         removed_building_idx = building_idx;

@@ -129,8 +129,7 @@ namespace COLCALC {
         test::fakes::environmental_refresh_count++;
         test::fakes::last_environmental_colony = &colony;
     }
-    void Recalculate_Colony_And_Player(game::s_game_state&, game::id_colony) {}
-    void Recalculate_Colony_And_Player(game::s_game_state&, game::id_colony, int16_t) {}
+    void Recalculate_Colony_And_Player(game::s_game&, game::id_colony) {}
 }
 
 namespace INITSHIP {

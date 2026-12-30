@@ -623,8 +623,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economic settlement posts empire 
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "rebellion resolves combat and transfers the colony only in the supplied world") {
     constexpr game::id_player old_owner{0}, rebel{1};
-    auto world = std::make_unique<game::s_game_state>();
-    auto& state = *world;
+    auto owner = std::make_unique<game::s_game>();
+    auto& state = owner->world;
     state.player_count = 2;
     state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
     state.random_seed = 187; // One eligible faction, then a successful chance roll of 3.
@@ -661,12 +661,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "rebellion resolves combat and tra
     settlement.producing[0] = BUILDING_RESEARCH_LAB;
     settlement.production_spent = 10;
 
-    auto defended = std::make_unique<game::s_game_state>(state);
+    auto defended_owner = std::make_unique<game::s_game>();
+    auto* defended = &defended_owner->world;
+    *defended = state;
     defended->players[rebel.id].traits[TRAIT_GROUND_COMBAT_BONUS] = -120;
     const auto defended_before = std::make_unique<game::s_game_state>(*defended);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
-    invasion::Check_All_Rebellions(state);
+    invasion::Check_All_Rebellions(*owner);
     DOCTEST_CHECK(settlement.owner == rebel);
     DOCTEST_CHECK(state.stars.at(*star).has_colony.test(rebel));
     DOCTEST_CHECK(!state.stars.at(*star).has_colony.test(old_owner));
@@ -698,7 +700,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "rebellion resolves combat and tra
     check_notices(state, 0);
     DOCTEST_CHECK(*defended == *defended_before);
 
-    invasion::Check_All_Rebellions(*defended);
+    invasion::Check_All_Rebellions(*defended_owner);
     check_notices(*defended, 1);
     DOCTEST_CHECK(defended->colonies.at(*colony) == defended_before->colonies.at(*colony));
     DOCTEST_CHECK(defended->random_seed == 746216324u);

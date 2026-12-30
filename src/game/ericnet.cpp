@@ -533,11 +533,12 @@ namespace ERICNET {
         }
     }
 
-    void __cdecl Remove_Building(game::s_game_state& state, game::id_colony colony_id, int16_t building_id) {
-        Remove_Building(state, colony_id, building_id, GEO::Session_Nebulas_For(state));
+    void Remove_Building(game::s_game& owner, game::id_colony colony_id, int16_t building_id) {
+        Remove_Building(owner, colony_id, building_id, GEO::Session_Nebulas_For(owner.world));
     }
 
-    void Remove_Building(game::s_game_state& state, game::id_colony colony_id, int16_t building_id, std::span<const s_nebula> nebulas) {
+    void Remove_Building(game::s_game& owner, game::id_colony colony_id, int16_t building_id, std::span<const s_nebula> nebulas) {
+        auto& state = owner.world;
         auto& colony = state.colonies.at(colony_id);
         colony.buildings[building_id] = 0;
 
@@ -598,7 +599,7 @@ namespace ERICNET {
             case BUILDING_BIOSPHERES:
                 COLCALC::Colony_Environmental_Stuff(state, colony);
                 invasion::Enforce_Population_Limits_At_Colony(state, colony);
-                COLCALC::Recalculate_Colony_And_Player(state, colony_id);
+                COLCALC::Recalculate_Colony_And_Player(owner, colony_id);
                 break;
 
             default:

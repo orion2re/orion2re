@@ -286,7 +286,7 @@ namespace OFFICER {
 }
 
 namespace invasion {
-    void Check_All_Rebellions(game::s_game_state&, game::s_satellite_capture_state*) {}
+    void Check_All_Rebellions(game::s_game&, game::s_satellite_capture_state*) {}
 }
 
 namespace INITSHIP {

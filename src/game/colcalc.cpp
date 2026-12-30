@@ -2,7 +2,6 @@
 #include "ship_slots.h"
 #include "player_roster.h"
 
-using game::current_state;
 #include "legacy_ids.h"
 #include "ship_ids.h"
 
@@ -1693,11 +1692,8 @@ namespace COLCALC {
         return max_pop == (uint8_t)colony.n_pops;
     }
 
-    void Recalculate_Colony_And_Player(game::s_game_state& world, game::id_colony colony_id) {
-        Recalculate_Colony_And_Player(world, colony_id, world.rules.game_difficulty);
-    }
-
-    static void Recalculate_Colony_And_Player(game::s_game& owner, game::s_game_state& world, game::id_colony colony_id, int16_t difficulty) {
+    void Recalculate_Colony_And_Player(game::s_game& owner, game::id_colony colony_id, int16_t difficulty) {
+        auto& world = owner.world;
         s_colony* colony = &world.colonies.at(colony_id);
 
         if (colony->outpost_flag == 0) {
@@ -1708,16 +1704,8 @@ namespace COLCALC {
         Update_Player_Stats(world, &world.players.at(colony->owner.id), difficulty);
     }
 
-    void Recalculate_Colony_And_Player(game::s_game_state& world, game::id_colony colony_id, int16_t difficulty) {
-        Recalculate_Colony_And_Player(game::current_game, world, colony_id, difficulty);
-    }
-
     void Recalculate_Colony_And_Player(game::s_game& owner, game::id_colony colony_id) {
         Recalculate_Colony_And_Player(owner, colony_id, owner.world.rules.game_difficulty);
-    }
-
-    void Recalculate_Colony_And_Player(game::s_game& owner, game::id_colony colony_id, int16_t difficulty) {
-        Recalculate_Colony_And_Player(owner, owner.world, colony_id, difficulty);
     }
 
     int16_t N_Colonies_And_Outposts_At_Star(const game::s_game_state& world, int16_t star_index) {
@@ -2501,7 +2489,7 @@ namespace COLCALC {
             if (legacy_world::Encode_Player_Slot(colony.owner) != -1 && colony.outpost_flag == 0) {
                 switch (Advance_Colony_Population(state, roster_id)) {
                     case e_colony_population_step::suspended: break;
-                    case e_colony_population_step::empty_at_start: Ghost_Colony_Stuff(state, roster_id); break;
+                    case e_colony_population_step::empty_at_start: Ghost_Colony_Stuff(owner, roster_id); break;
                     case e_colony_population_step::processed: Apply_Production(owner, ai, roster_id, allocation_peer); break;
                 }
             }
@@ -3936,7 +3924,8 @@ namespace COLCALC {
         colony->production_spent = static_cast<int16_t>(production_pool);
     }
 
-    void Ghost_Colony_Stuff(game::s_game_state& state, game::id_colony colony_id) {
+    void Ghost_Colony_Stuff(game::s_game& owner, game::id_colony colony_id) {
+        auto& state = owner.world;
         const auto* colony = &state.colonies.at(colony_id);
         int32_t building_idx = 0;
         int32_t surviving_building_count = 0;
@@ -3944,7 +3933,7 @@ namespace COLCALC {
         for (building_idx = 0; building_idx < BUILDING_COUNT; ++building_idx) {
             if (colony->buildings[building_idx] != 0) {
                 if (game_random::Random(state, 10) == 1) {
-                    ERICNET::Remove_Building(state, colony_id, static_cast<int16_t>(building_idx));
+                    ERICNET::Remove_Building(owner, colony_id, static_cast<int16_t>(building_idx));
                 } else {
                     ++surviving_building_count;
                 }

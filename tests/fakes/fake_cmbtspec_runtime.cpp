@@ -420,18 +420,21 @@ namespace CMBTFIRE {
         return facing;
     }
 
-    uint16_t Apply_Ship_Damage(game::s_game_state&,
-        int16_t, int16_t* damage, int16_t*, int16_t, uint16_t, uint16_t,
-        int16_t, int16_t, int16_t) {
+    static uint16_t Record_Ship_Damage(int16_t damage) {
         ++apply_ship_damage_call_count;
-        applied_ship_damage += *damage;
+        applied_ship_damage += damage;
         return 0;
     }
 
-    uint16_t Apply_Unit_Damage(game::s_game_state& world, game::s_combat_context&, int16_t target,
-        int16_t* damage, int16_t* shield, int16_t arc, uint16_t specials, uint16_t flags, int16_t analyzer,
-        int16_t bypass, int16_t internal, const CMBTFIR2::s_tactical_damage_environment&) {
-        return Apply_Ship_Damage(world, target, damage, shield, arc, specials, flags, analyzer, bypass, internal);
+    uint16_t Apply_Ship_Damage(game::s_game&, int16_t, int16_t* damage, int16_t*, int16_t,
+        uint16_t, uint16_t, int16_t, int16_t, int16_t) {
+        return Record_Ship_Damage(*damage);
+    }
+
+    uint16_t Apply_Unit_Damage(game::s_game_state&, game::s_combat_context&, int16_t,
+        int16_t* damage, int16_t*, int16_t, uint16_t, uint16_t, int16_t,
+        int16_t, int16_t, const CMBTFIR2::s_tactical_damage_environment&) {
+        return Record_Ship_Damage(*damage);
     }
 
     int16_t __cdecl Is_Combat_Ship_Dead(int16_t) {

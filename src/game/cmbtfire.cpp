@@ -180,7 +180,8 @@ namespace CMBTFIRE {
         return distance < (int32_t)Spherical_Ship_Radius(effect) * 20;
     }
 
-    void Destroy_Colony_Defense(game::s_game_state& world, int16_t n_to_destroy) {
+    void Destroy_Colony_Defense(game::s_game& owner, int16_t n_to_destroy) {
+        auto& world = owner.world;
         int16_t found_count = 0;
         int16_t defense_list[4];
 
@@ -220,7 +221,7 @@ namespace CMBTFIRE {
                 int idx = random_val - 1;
                 int16_t building_id = defense_list[idx];
 
-                ERICNET::Remove_Building(world, MOX::cmbt_colony_id, building_id);
+                ERICNET::Remove_Building(owner, MOX::cmbt_colony_id, building_id);
 
                 switch (building_id) {
                     case BUILDING_MISSILE_BASE:
@@ -700,13 +701,23 @@ namespace CMBTFIRE {
     static int16_t Accumulate_Flyer_Damage(s_missile& missile, int16_t damage, int16_t max_hits);
 
     template<bool live>
-    static void Apply_Fighter_Hit(game::s_game_state& world, game::s_combat_context& combat,
+    using fighter_context = std::conditional_t<live, game::s_game, game::s_game_state>;
+
+    template<bool live>
+    static game::s_game_state& Fighter_World(fighter_context<live>& context) {
+        if constexpr (live) return context.world;
+        else return context;
+    }
+
+    template<bool live>
+    static void Apply_Fighter_Hit(fighter_context<live>& context, game::s_combat_context& combat,
         int16_t target, int16_t& damage, int16_t& shield, int16_t arc, uint16_t specials, uint16_t flags,
         const CMBTFIR2::s_tactical_damage_environment& environment) {
+        auto& world = Fighter_World<live>(context);
         if constexpr (live) {
             if (target == 0) {
                 shield = 0;
-                Apply_Damage_To_Planet(world, &damage, specials, flags);
+                Apply_Damage_To_Planet(context, &damage, specials, flags);
                 return;
             }
             Apply_Unit_Damage(world, combat, target, &damage, &shield, arc, specials, flags, 0, 0, 0,
@@ -717,9 +728,10 @@ namespace CMBTFIRE {
     }
 
     template<bool live>
-    static CMBTMIS::s_ordnance_damage Fire_Fighter_Beam_In_Arena(game::s_game_state& world, game::s_combat_context& combat,
+    static CMBTMIS::s_ordnance_damage Fire_Fighter_Beam_In_Arena(fighter_context<live>& context, game::s_combat_context& combat,
         int16_t missile_idx, int16_t shield_arc, int16_t target_is_missile,
         const CMBTAI::s_flyer_loadout& loadout, const CMBTFIR2::s_tactical_damage_environment& environment) {
+        auto& world = Fighter_World<live>(context);
         int16_t struct_damage = 0;
         CMBTMIS::s_ordnance_damage total{};
         const auto& fighter = combat.missile[missile_idx];
@@ -816,7 +828,7 @@ namespace CMBTFIRE {
                         damage_done /= 2;
                     }
 
-                    Apply_Fighter_Hit<live>(world, combat, target_idx, damage_done, struct_damage, shield_arc,
+                    Apply_Fighter_Hit<live>(context, combat, target_idx, damage_done, struct_damage, shield_arc,
                         specials, weapon_flags, environment);
                     total.absorbed += damage_done;
                     total.internal += struct_damage;
@@ -858,9 +870,10 @@ namespace CMBTFIRE {
     }
 
     template<bool live>
-    static CMBTMIS::s_ordnance_damage Fire_Fighter_Bomb_In_Arena(game::s_game_state& world, game::s_combat_context& combat,
+    static CMBTMIS::s_ordnance_damage Fire_Fighter_Bomb_In_Arena(fighter_context<live>& context, game::s_combat_context& combat,
         int16_t missile_idx, int16_t damage_modifier, const CMBTAI::s_flyer_loadout& loadout,
         const CMBTFIR2::s_tactical_damage_environment& environment) {
+        auto& world = Fighter_World<live>(context);
         int16_t target_unit_idx;
         int16_t source_unit_idx;
         int16_t weapon_id;
@@ -906,7 +919,7 @@ namespace CMBTFIRE {
                     damage = min_damage;
                 }
 
-                Apply_Fighter_Hit<live>(world, combat, target_unit_idx, damage, internal_damage, damage_modifier,
+                Apply_Fighter_Hit<live>(context, combat, target_unit_idx, damage, internal_damage, damage_modifier,
                     damage_special_flags, weapon_flags, environment);
                 total.absorbed += damage;
                 total.internal += internal_damage;
@@ -915,33 +928,33 @@ namespace CMBTFIRE {
         return total;
     }
 
-    void Fire_Fighter_Beam(game::s_game_state& world, int16_t missile_idx, int16_t shield_arc, int16_t target_is_missile,
+    void Fire_Fighter_Beam(game::s_game& owner, int16_t missile_idx, int16_t shield_arc, int16_t target_is_missile,
         int16_t* total_damage, int16_t* total_struct_damage) {
-        const auto total = Fire_Fighter_Beam_In_Arena<true>(world, game::current_combat, missile_idx,
+        const auto total = Fire_Fighter_Beam_In_Arena<true>(owner, game::current_combat, missile_idx,
             shield_arc, target_is_missile, {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type}, {});
         *total_damage = total.absorbed;
         *total_struct_damage = total.internal;
     }
 
-    void Fire_Fighter_Bomb(game::s_game_state& world, int16_t missile_idx, int16_t shield_arc, int16_t* total_damage, int16_t* total_internal_damage) {
-        const auto total = Fire_Fighter_Bomb_In_Arena<true>(world, game::current_combat, missile_idx,
+    void Fire_Fighter_Bomb(game::s_game& owner, int16_t missile_idx, int16_t shield_arc, int16_t* total_damage, int16_t* total_internal_damage) {
+        const auto total = Fire_Fighter_Bomb_In_Arena<true>(owner, game::current_combat, missile_idx,
             shield_arc, {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type}, {});
         *total_damage = total.absorbed;
         *total_internal_damage = total.internal;
     }
 
     template<bool live>
-    static CMBTMIS::s_ordnance_damage Run_Fighter_Strike(game::s_game_state& world, game::s_combat_context& combat,
+    static CMBTMIS::s_ordnance_damage Run_Fighter_Strike(fighter_context<live>& context, game::s_combat_context& combat,
         int16_t missile_idx, int16_t type, int16_t shield_arc, int16_t targets_flyer,
         const CMBTAI::s_flyer_loadout& loadout, const CMBTFIR2::s_tactical_damage_environment& environment) {
         auto& fighter = combat.missile[missile_idx];
         CMBTMIS::s_ordnance_damage total{};
         if (type != WEAPON_BOMBER) {
-            total = Fire_Fighter_Beam_In_Arena<live>(world, combat, missile_idx, shield_arc, targets_flyer, loadout, environment);
+            total = Fire_Fighter_Beam_In_Arena<live>(context, combat, missile_idx, shield_arc, targets_flyer, loadout, environment);
             if (type == WEAPON_INTERCEPTOR || targets_flyer != 0) --fighter.fighter_count;
         }
         if (fighter.fighter_count != 0 && type != WEAPON_INTERCEPTOR && targets_flyer == 0) {
-            const auto bombs = Fire_Fighter_Bomb_In_Arena<live>(world, combat, missile_idx, shield_arc, loadout, environment);
+            const auto bombs = Fire_Fighter_Bomb_In_Arena<live>(context, combat, missile_idx, shield_arc, loadout, environment);
             --fighter.fighter_count;
             total.absorbed += bombs.absorbed;
             total.internal += bombs.internal;
@@ -949,9 +962,9 @@ namespace CMBTFIRE {
         return total;
     }
 
-    CMBTMIS::s_ordnance_damage Fire_Live_Fighter_Strike(game::s_game_state& world, int16_t missile_idx, int16_t type,
+    CMBTMIS::s_ordnance_damage Fire_Live_Fighter_Strike(game::s_game& owner, int16_t missile_idx, int16_t type,
         int16_t shield_arc, int16_t targets_flyer) {
-        return Run_Fighter_Strike<true>(world, game::current_combat, missile_idx, type, shield_arc, targets_flyer,
+        return Run_Fighter_Strike<true>(owner, game::current_combat, missile_idx, type, shield_arc, targets_flyer,
             {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type}, {});
     }
 
@@ -961,7 +974,7 @@ namespace CMBTFIRE {
         return Run_Fighter_Strike<false>(world, combat, missile_idx, type, shield_arc, targets_flyer, loadout, environment);
     }
 
-    uint16_t Apply_Ship_Damage(game::s_game_state& world,
+    uint16_t Apply_Ship_Damage(game::s_game& owner,
         int16_t target_ship_idx,
         int16_t* dmg_out,
         int16_t* sys_dmg,
@@ -973,9 +986,9 @@ namespace CMBTFIRE {
         int16_t internal_only) {
         if (target_ship_idx == 0) {
             *sys_dmg = 0;
-            return Apply_Damage_To_Planet(world, dmg_out, specials, weapon_flags);
+            return Apply_Damage_To_Planet(owner, dmg_out, specials, weapon_flags);
         }
-        return Apply_Unit_Damage(world, game::current_combat, target_ship_idx,
+        return Apply_Unit_Damage(owner.world, game::current_combat, target_ship_idx,
             dmg_out, sys_dmg, shield_arc, specials, weapon_flags, has_structural_analyzer,
             force_armor_bypass, internal_only, CMBTFIR2::Live_Damage_Environment());
     }
@@ -1126,7 +1139,8 @@ namespace CMBTFIRE {
         return Beam_Range_To_Hit_Bonus(COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_RANGEMASTER_UNIT) == 1, range);
     }
 
-    int16_t Fire_Bomb(game::s_game_state& world, int16_t ship_idx, int16_t unused_target_idx, int16_t weapon_slot_idx) {
+    int16_t Fire_Bomb(game::s_game& owner, int16_t ship_idx, int16_t unused_target_idx, int16_t weapon_slot_idx) {
+        auto& world = owner.world;
         int16_t total_damage = 0;
         (void)unused_target_idx;
         int32_t ordnance_bonus = MOX::ordnance_bonus[factions::Legacy_Code(MOX::combat_data[ship_idx].owner)];
@@ -1140,7 +1154,7 @@ namespace CMBTFIRE {
 
             for (int16_t i = 0; i < MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left; ++i) {
                 int16_t current_damage = (int16_t)(((game_random::Random(world, 100) * damage_range) / 100) + min_damage);
-                Apply_Damage_To_Planet(world, &current_damage, 0, TECHDATA::weapons[weapon_id].natural_mods);
+                Apply_Damage_To_Planet(owner, &current_damage, 0, TECHDATA::weapons[weapon_id].natural_mods);
                 total_damage += current_damage;
             }
         }
@@ -1148,7 +1162,8 @@ namespace CMBTFIRE {
         return total_damage;
     }
 
-    int16_t Apply_Damage_To_Planet(game::s_game_state& world, int16_t* damage, uint16_t specials, uint16_t flags) {
+    int16_t Apply_Damage_To_Planet(game::s_game& owner, int16_t* damage, uint16_t specials, uint16_t flags) {
+        auto& world = owner.world;
         s_combat_bomb_result bomb_stats{};
         int16_t defense_hits = 0;
         int16_t colony_hits = 0;
@@ -1190,7 +1205,7 @@ namespace CMBTFIRE {
                     MOX::combat_bomb_result.is_bio_weapon = 1;
 
                     if (MOX::apply_damage_to_planet != 0 && MOX::cmbt_colony_id != game::NO_COLONY) {
-                        BOMB::Apply_Bomb_Hits(world, bomb_stats);
+                        BOMB::Apply_Bomb_Hits(owner, bomb_stats);
                     }
                 }
             }
@@ -1231,7 +1246,7 @@ namespace CMBTFIRE {
                 if (MOX::combat_data->structure_damage >= armor_threshold) {
                     int16_t hits = MOX::combat_data->structure_damage / armor_threshold;
                     *damage = hits;
-                    CMBTFIRE::Destroy_Colony_Defense(world, hits);
+                    CMBTFIRE::Destroy_Colony_Defense(owner, hits);
                     MOX::combat_data->structure_damage %= armor_threshold;
                 }
             } else {
@@ -1257,7 +1272,7 @@ namespace CMBTFIRE {
                         bomb_stats.bomb_hits_remaining = MOX::combat_data->structure_max / civilian_armor_hits;
 
                         if (MOX::apply_damage_to_planet != 0 && MOX::cmbt_colony_id != game::NO_COLONY) {
-                            BOMB::Apply_Bomb_Hits(world, bomb_stats);
+                            BOMB::Apply_Bomb_Hits(owner, bomb_stats);
 
                             if (bomb_stats.buildings_destroyed[BUILDING_RADIATION_SHIELD] != 0) {
                                 MOX::combat_data->shield_type = 0;
@@ -1463,7 +1478,8 @@ namespace CMBTFIRE {
         return result.kills;
     }
 
-    int16_t Fire_Beam_Weapon(game::s_game_state& world, int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage) {
+    int16_t Fire_Beam_Weapon(game::s_game& owner, int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage) {
+        auto& world = owner.world;
         *hit_x = *hit_y = *damage = 0;
         uint16_t return_flags = 0;
         const bool ship_target = target_type == TARGET_TYPE_SHIP;
@@ -1508,7 +1524,7 @@ namespace CMBTFIRE {
             const int hits = (trigger.specials & WEAPON_MOD_FLAG_ENVELOPING) && Enveloping_Applies_To_Target(target) ? 4 : 1;
             for (int i = 0; i < hits; ++i) {
                 int16_t hull = current_damage;
-                return_flags |= Apply_Damage_To_Planet(world, &hull, trigger.specials, trigger.flags);
+                return_flags |= Apply_Damage_To_Planet(owner, &hull, trigger.specials, trigger.flags);
                 *hit_x += hull;
             }
         }
@@ -1570,7 +1586,7 @@ namespace CMBTFIRE {
         if (damage > 0) {
             int16_t analyzer_bonus = COMBINIT::Does_Combat_Ship_Have_Special(source_ship_idx, SPECIAL_ACHILLES_TARGETING_UNIT);
             int16_t structural_analyzer_bonus = COMBINIT::Does_Combat_Ship_Have_Special(source_ship_idx, SPECIAL_STRUCTURAL_ANALYZER);
-            damage_result_flags = Apply_Ship_Damage(world, target_ship_idx, &damage, &shield_hit_result, target_shield_arc, 0, 0, structural_analyzer_bonus, analyzer_bonus, 0);
+            damage_result_flags = Apply_Ship_Damage(owner, target_ship_idx, &damage, &shield_hit_result, target_shield_arc, 0, 0, structural_analyzer_bonus, analyzer_bonus, 0);
         }
 
         int16_t is_dead = Is_Combat_Ship_Dead(target_ship_idx);

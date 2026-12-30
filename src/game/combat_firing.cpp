@@ -208,11 +208,11 @@ namespace CMBTFIRE {
                             source_ship_idx, weapon_slot_idx, target_ship_idx, geometry,
                             MOX::ordnance_bonus, CMBTFIR2::Live_Damage_Environment());
                     } else {
-                        shot.flags = Fire_Beam_Weapon(world, source_ship_idx, target_ship_idx, weapon->weapon_id,
+                        shot.flags = Fire_Beam_Weapon(owner, source_ship_idx, target_ship_idx, weapon->weapon_id,
                             weapon->specials, flag, &shot.target_damage, &shot.target_shield_damage, &shot.source_damage);
                         if (shot.source_damage > 0) {
                             const auto arc = Facing_Shield(CMBTDRW1::Relative_Bearing(world, game::current_combat, source_ship_idx, target_ship_idx));
-                            Apply_Ship_Damage(world, source_ship_idx, &shot.source_damage, &shot.source_shield_damage, arc,
+                            Apply_Ship_Damage(owner, source_ship_idx, &shot.source_damage, &shot.source_shield_damage, arc,
                                 0, TECHDATA::weapons[weapon->weapon_id].natural_mods, 0, 0, 0);
                         } else {
                             shot.source_damage = 0;
@@ -243,7 +243,7 @@ namespace CMBTFIRE {
                     Spend_Flyer_Shot(*weapon, weapon_type_class);
                     break;
                 case WEAPON_TYPE_BOMB:
-                    total_hits_on_target = Fire_Bomb(world, source_ship_idx, target_ship_idx, weapon_slot_idx);
+                    total_hits_on_target = Fire_Bomb(owner, source_ship_idx, target_ship_idx, weapon_slot_idx);
                     weapon->shots_left = 0;
                     --weapon->ammo;
                     break;

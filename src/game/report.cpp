@@ -243,7 +243,7 @@ namespace REPORT {
             if (auto* ship = outpost ? outpost_ship() : colony_ship()) SHIPS::Kill_Ship(world, *ship);
             COLCALC::Update_Player_Stats(world, &world.players[player.id], world.rules.game_difficulty);
         } else {
-            ERICNET::Remove_Building(world, base, BUILDING_COLONY_BASE);
+            ERICNET::Remove_Building(owner, base, BUILDING_COLONY_BASE);
         }
         if (!outpost && COLONIZE::Star_N_Colonizable_Planets_For_Player(world, live_star, player) == 0) {
             mark_done();

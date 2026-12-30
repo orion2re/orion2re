@@ -13,7 +13,7 @@ namespace spy {
         const game::s_tech_grant_context& tech_grant);
     static void Steal_App(game::s_game& owner, s_player* attacker, const s_player* victim, int8_t frame_flag,
         const game::s_tech_grant_context& tech_grant);
-    static void Destroy_Random_Building(game::s_game_state& state, game::id_player actor, game::id_player victim, game::id_player framed);
+    static void Destroy_Random_Building(game::s_game& owner, game::id_player actor, game::id_player victim, game::id_player framed);
 
     static bool May_Steal(const game::s_game_state& state, const s_player* player, int app) {
         return COLCALC::Player_May_Get_Tech_App(player, app, state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0);
@@ -323,7 +323,7 @@ namespace spy {
                         rand1 == guaranteed_roll.sabotage) {
                         Frame_Another(state, other_player->id, player->id, &blamed, -1);
                     }
-                    Destroy_Random_Building(state, other_player->id, player->id, blamed);
+                    Destroy_Random_Building(owner, other_player->id, player->id, blamed);
                 }
             }
 
@@ -412,8 +412,9 @@ namespace spy {
         }
     }
 
-    static void Destroy_Random_Building(game::s_game_state& state, game::id_player acting_player_key,
+    static void Destroy_Random_Building(game::s_game& owner, game::id_player acting_player_key,
         game::id_player victim_player_key, game::id_player framed_player_key) {
+        auto& state = owner.world;
         if (victim_player_key.id >= MAX_PLAYERS) return;
         game::id_colony target_colony = game::NO_COLONY;
         int32_t target_building = -1;
@@ -443,7 +444,7 @@ namespace spy {
         }
 
         if (target_colony != game::NO_COLONY) {
-            ERICNET::Remove_Building(state, target_colony, (int16_t)target_building);
+            ERICNET::Remove_Building(owner, target_colony, (int16_t)target_building);
 
             const auto planet_id = state.colonies.at(target_colony).planet_id;
             int32_t diplomacy_mode = acting_player_key == framed_player_key ? 3 : 4;

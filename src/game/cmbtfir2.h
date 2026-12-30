@@ -89,7 +89,7 @@ namespace CMBTFIR2 {
     int16_t Get_Fleet_Ordnance_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner);
 
     /** Applies the Artemis Net effect to eligible combat units. */
-    bool Apply_Combat_Artemis_Net(game::s_game_state& world, char strategic);
+    bool Apply_Combat_Artemis_Net(game::s_game& owner, char strategic);
     bool Apply_Strategic_Artemis_Net(game::s_game_state& world, game::s_combat_context& battle);
 
     /** Captures the synchronized random seed used by subsequent Artemis Net combats. */

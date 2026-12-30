@@ -370,7 +370,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "flyer autofire returns pending kills 
     const auto expected_seed = Seed_After_Rolls(3);
     int16_t kills{}, shield{}, reflected{};
 
-    DOCTEST_CHECK(CMBTFIRE::Fire_Beam_Weapon(game::current_state, 1, 3, WEAPON_LASER_CANNON,
+    DOCTEST_CHECK(CMBTFIRE::Fire_Beam_Weapon(game::current_game, 1, 3, WEAPON_LASER_CANNON,
         WEAPON_MOD_FLAG_AUTO_FIRE, TARGET_TYPE_MISSILE, &kills, &shield, &reflected) == 2);
     DOCTEST_CHECK(kills == 3);
     DOCTEST_CHECK((missiles[3].quantity == 1));
@@ -1057,7 +1057,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live and supplied ordnance damage con
     game_random::Random(game::current_state, 100); // The live adapter receives an already successful hit.
     int16_t damage = 14;
     int16_t shield = 0;
-    DOCTEST_CHECK(CMBTFIRE::Apply_Ship_Damage(game::current_state, 2, &damage, &shield, 2, 0, 0, 0, 0, 0) == 3);
+    DOCTEST_CHECK(CMBTFIRE::Apply_Ship_Damage(game::current_game, 2, &damage, &shield, 2, 0, 0, 0, 0, 0) == 3);
     DOCTEST_CHECK((damage == hit.absorbed && shield == hit.internal));
     DOCTEST_CHECK((target.armor_remaining == units[2].armor_remaining));
     DOCTEST_CHECK(target.marine_count == units[2].marine_count);

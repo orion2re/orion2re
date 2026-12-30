@@ -156,7 +156,7 @@ namespace MAINPUPS {
 
     void __cdecl Setup_To_Apply_Bomb_Hits(s_combat_bomb_result* result, int16_t* p_bomb_hits_remaining, int16_t* p_bio_hits_remaining);
 
-    void Apply_Next_Bomb_Hit(game::s_game_state& world, s_combat_bomb_result* bomb, int16_t* state, int16_t* bomb_hits, int16_t* bio_hits);
+    void Apply_Next_Bomb_Hit(game::s_game& owner, s_combat_bomb_result* bomb, int16_t* state, int16_t* bomb_hits, int16_t* bio_hits);
 
     int16_t Evaluate_Colony_Combat_Input(game::s_game& owner, int16_t* field_id_ptr, int16_t* unused_input, int16_t* close_popup_flag, int16_t* selection_idx_ptr);
 

@@ -131,7 +131,7 @@ DOCTEST_TEST_CASE("a contested rebellion keeps the classic rolls when invasion c
     Colony_()->military[0] = 1;
     invasion::settings.roll_random_bonus = {0, 0};
 
-    invasion::Check_Rebellion(game::current_state, game::id_colony{0}, Colony_());
+    invasion::Check_Rebellion(game::current_game, game::id_colony{0}, Colony_());
 
     DOCTEST_CHECK((Random_Bounds_() == std::vector<uint32_t>{1000, 1, 100, 100}));
     Reset_();
@@ -142,7 +142,7 @@ DOCTEST_TEST_CASE("rebellion weights and reports preserve both participants") {
     Reset_();
     Colony_()->n_pops = 2;
     Colony_()->pop[0] = Colony_()->pop[1] = SERIAL::Decode_Colony_Pop(1 | 0x400);
-    invasion::Check_Rebellion(game::current_state, game::id_colony{0}, Colony_());
+    invasion::Check_Rebellion(game::current_game, game::id_colony{0}, Colony_());
     DOCTEST_CHECK(rebel_choices == 1);
     DOCTEST_CHECK((rebel_weights[0] == 0));
     DOCTEST_CHECK((rebel_weights[1] == 2));
@@ -159,7 +159,7 @@ DOCTEST_TEST_CASE("rebellion weights and reports preserve both participants") {
     Colony_()->n_pops = 1;
     Colony_()->pop[0] = SERIAL::Decode_Colony_Pop(1 | 0x400);
     Colony_()->occupation_policy = 4;
-    invasion::Check_Rebellion(game::current_state, game::id_colony{0}, Colony_());
+    invasion::Check_Rebellion(game::current_game, game::id_colony{0}, Colony_());
     DOCTEST_CHECK(rebel_choices == 0);
     DOCTEST_CHECK(messages.empty());
 }
@@ -746,7 +746,7 @@ DOCTEST_TEST_CASE("captured residents keep their population group and get the ap
     colony.pop[2] = {.group = POP::RACE_ANDROID, .assigned = true, .original_owner = old_owner};
     colony.pop[3] = {.group = POP::RACE_NATIVE, .assigned = true, .original_owner = old_owner};
 
-    invasion::Change_Pop_Ownership(game::current_state, game::id_colony{0}, new_owner);
+    invasion::Change_Pop_Ownership(game::current_game, game::id_colony{0}, new_owner);
 
     DOCTEST_CHECK(colony.owner == new_owner);
     DOCTEST_REQUIRE(colony.n_pops == 4);

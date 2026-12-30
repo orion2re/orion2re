@@ -6,7 +6,7 @@ namespace BOMB {
     enum class e_planetary_impact { comet, earthquake, industrial_accident };
 
     // Damage only; callers retain their existing colony-removal and reporting policy.
-    s_combat_bomb_result Apply_Planetary_Impact(game::s_game_state& state, game::id_colony colony,
+    s_combat_bomb_result Apply_Planetary_Impact(game::s_game& owner, game::id_colony colony,
         e_planetary_impact impact);
 
     /**
@@ -32,7 +32,7 @@ namespace BOMB {
      * @param available_bomb_strength Remaining bomb strength available for this hit.
      * @return Hit strength consumed, or 0 if no damage can be applied.
      */
-    int32_t Resolve_Bomb_Hit(game::s_game_state& state, s_colony* colony, s_combat_bomb_result* result, int32_t strength);
+    int32_t Resolve_Bomb_Hit(game::s_game& owner, s_colony* colony, s_combat_bomb_result* result, int32_t strength);
 
     /**
      * Applies one biological attack hit against a colony.
@@ -45,5 +45,5 @@ namespace BOMB {
      * Resolves all pending bomb and bio hits stored in a combat result.
      * @param bomb_result Combat result that tracks remaining hits and inflicted damage.
      */
-    void Apply_Bomb_Hits(game::s_game_state& state, s_combat_bomb_result& result);
+    void Apply_Bomb_Hits(game::s_game& owner, s_combat_bomb_result& result);
 } // namespace BOMB

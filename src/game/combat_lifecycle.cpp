@@ -589,7 +589,7 @@ namespace COMBINIT {
                             attacker_faction != game::NO_OWNER && victor == attacker_faction && ship->owner == attacker_faction) {
                             Record_Captured_Satellite_State(&satellites, colony, satellite_building);
                         }
-                        ERICNET::Remove_Building(state, colony, satellite_building);
+                        ERICNET::Remove_Building(owner, colony, satellite_building);
                     }
                 }
                 continue;

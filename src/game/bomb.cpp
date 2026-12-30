@@ -10,8 +10,9 @@
 
 namespace BOMB {
 
-    int32_t Resolve_Bomb_Hit(game::s_game_state& state, s_colony* colony,
+    int32_t Resolve_Bomb_Hit(game::s_game& owner, s_colony* colony,
         s_combat_bomb_result* bomb_result, int32_t available_bomb_strength) {
+        auto& state = owner.world;
         int32_t target_building_count = 0;
         int8_t target_building_indices[BUILDING_COUNT];
         auto* owner_player = &state.players.at(colony->owner.id);
@@ -43,7 +44,7 @@ namespace BOMB {
                     colony->n_pops = 0;
 
                     if (colony->buildings[BUILDING_CAPITOL] != 0) {
-                        ERICNET::Remove_Building(state, bomb_result->colony_id.get(), BUILDING_CAPITOL);
+                        ERICNET::Remove_Building(owner, bomb_result->colony_id.get(), BUILDING_CAPITOL);
                     }
 
                     bomb_result->colony_wiped_out = 1;
@@ -70,7 +71,7 @@ namespace BOMB {
 
             if (hit_idx < target_building_count) {
                 int8_t building_id = target_building_indices[hit_idx];
-                ERICNET::Remove_Building(state, bomb_result->colony_id.get(), (int16_t)building_id);
+                ERICNET::Remove_Building(owner, bomb_result->colony_id.get(), (int16_t)building_id);
                 bomb_result->buildings_destroyed[building_id] = 1;
                 bomb_result->damage_occurred = 1;
                 if (colony->n_pops == 0 && target_building_count == 1) {
@@ -230,7 +231,8 @@ namespace BOMB {
         }
     }
 
-    void Apply_Bomb_Hits(game::s_game_state& state, s_combat_bomb_result& result) {
+    void Apply_Bomb_Hits(game::s_game& owner, s_combat_bomb_result& result) {
+        auto& state = owner.world;
         int32_t bio_hits = result.bio_hits_remaining;
         int32_t bomb_hits = result.bomb_hits_remaining;
         const auto colony_id = result.colony_id.get();
@@ -242,7 +244,7 @@ namespace BOMB {
                 bio_hits--;
                 Resolve_Biological_Hit(state, colony, &result);
             } else {
-                int32_t hits_dealt = Resolve_Bomb_Hit(state, colony, &result, bomb_hits);
+                int32_t hits_dealt = Resolve_Bomb_Hit(owner, colony, &result, bomb_hits);
                 if (hits_dealt == 0) {
                     bomb_hits = 0;
                 } else {
@@ -253,8 +255,9 @@ namespace BOMB {
         }
     }
 
-    s_combat_bomb_result Apply_Planetary_Impact(game::s_game_state& state, game::id_colony colony_id,
+    s_combat_bomb_result Apply_Planetary_Impact(game::s_game& owner, game::id_colony colony_id,
         e_planetary_impact impact) {
+        auto& state = owner.world;
         s_combat_bomb_result result{};
         result.attacker = game::NO_OWNER;
         result.colony_id = colony_id;
@@ -273,7 +276,7 @@ namespace BOMB {
             const auto hits = static_cast<int16_t>((first + second) * (buildings + population) / 10);
             result.bomb_hits_remaining = std::max<int16_t>(1, hits);
         }
-        Apply_Bomb_Hits(state, result);
+        Apply_Bomb_Hits(owner, result);
         return result;
     }
 

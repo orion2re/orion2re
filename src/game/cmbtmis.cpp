@@ -249,8 +249,9 @@ namespace CMBTMIS {
     }
 
     template<bool legacy_target>
-    static s_ordnance_damage Apply_Ordnance_Volley(game::s_game_state& world, game::s_combat_context& combat,
+    static s_ordnance_damage Apply_Ordnance_Volley(missile_context<legacy_target>& context, game::s_combat_context& combat,
         int16_t missile_idx, const s_ordnance_impact& hit, const CMBTFIR2::s_tactical_damage_environment& environment) {
+        auto& world = World_Of(context);
         auto& flyer = combat.missile[missile_idx];
         const auto& target = combat.combat_data[hit.target];
         s_ordnance_damage total{};
@@ -270,7 +271,7 @@ namespace CMBTMIS {
                 int16_t internal = 0;
                 const auto emissions = hit.specials & WEAPON_MOD_FLAG_EMISSION_GUIDANCE;
                 if constexpr (legacy_target) {
-                    CMBTFIRE::Apply_Ship_Damage(world, hit.target, &absorbed, &internal, arc, hit.specials, hit.weapon_flags, 0, 0, emissions);
+                    CMBTFIRE::Apply_Ship_Damage(context, hit.target, &absorbed, &internal, arc, hit.specials, hit.weapon_flags, 0, 0, emissions);
                 } else {
                     CMBTFIRE::Apply_Unit_Damage(world, combat, hit.target, &absorbed, &internal, arc,
                         hit.specials, hit.weapon_flags, 0, 0, emissions, environment);
@@ -553,7 +554,7 @@ namespace CMBTMIS {
                 CMBTFIR2::Resolve_Capture(owner, missile->source_unit_idx, target_unit_idx, missile->quantity, x, y);
                 missile->fighter_count = 0;
             } else {
-                const auto strike = CMBTFIRE::Fire_Live_Fighter_Strike(world, missile_idx, type, shield_idx, target_is_missile);
+                const auto strike = CMBTFIRE::Fire_Live_Fighter_Strike(owner, missile_idx, type, shield_idx, target_is_missile);
                 if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
                     Fighter_Combat_SFX(owner, missile_idx, x, y, strike.absorbed, strike.internal);
                 }
@@ -561,7 +562,7 @@ namespace CMBTMIS {
         } else {
             const auto damage = Prepare_Ordnance_Damage(world, *missile, target_unit_idx,
                 type, specials, MOX::ordnance_bonus);
-            const auto result = Apply_Ordnance_Volley<true>(world, game::current_combat, missile_idx,
+            const auto result = Apply_Ordnance_Volley<true>(owner, game::current_combat, missile_idx,
                 {target_unit_idx, shield_idx, damage, evade, specials, weapon_flags}, CMBTFIR2::Live_Damage_Environment());
             dmg_accum = result.absorbed;
             sys_dmg_accum = result.internal;

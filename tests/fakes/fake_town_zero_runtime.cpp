@@ -20,7 +20,8 @@ namespace MOX {
 }
 
 namespace ERICNET {
-    void __cdecl Remove_Building(game::s_game_state& state, game::id_colony id, int16_t building_idx) {
+    void Remove_Building(game::s_game& owner, game::id_colony id, int16_t building_idx) {
+        auto& state = owner.world;
         state.colonies.at(id).buildings[building_idx] = 0;
     }
 }

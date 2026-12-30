@@ -90,7 +90,7 @@ namespace NEXTTURN {
         ship_slots::Allocate_Reservations(world, local_player, game_type, world.stardate);
         OFFICER::Check_For_Officer_Level(owner);
         OFFICER::Decrement_Officer_ETA(owner);
-        invasion::Check_All_Rebellions(world, &game::current_combat.satellite_capture);
+        invasion::Check_All_Rebellions(owner, &game::current_combat.satellite_capture);
         INITSHIP::Repair_Ships_At_Colonies(world);
         COLONIZE::Allocate_New_Colony_Slots(world);
         CONTACT::Compute_Contacts(world);

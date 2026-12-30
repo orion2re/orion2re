@@ -323,7 +323,7 @@ namespace ERICNET {
     void Add_Building(game::s_game_state&, game::id_colony, int16_t) {
     }
 
-    void __cdecl Remove_Building(game::s_game_state&, game::id_colony id, int16_t building_idx) {
+    void Remove_Building(game::s_game&, game::id_colony id, int16_t building_idx) {
         const auto colony_idx = static_cast<int16_t>(id.id);
         test_colonies::Record(colony_idx).buildings[building_idx] = 0;
     }

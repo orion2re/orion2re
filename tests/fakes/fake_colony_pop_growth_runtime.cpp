@@ -365,7 +365,7 @@ namespace ERICNET {
         ++calc_ship_level_calls;
     }
 
-    void __cdecl Remove_Building(game::s_game_state&, game::id_colony, int16_t) {
+    void Remove_Building(game::s_game&, game::id_colony, int16_t) {
     }
 }
 

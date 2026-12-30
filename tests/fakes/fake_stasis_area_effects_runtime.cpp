@@ -254,7 +254,7 @@ namespace CMBTFIRE {
         return 0;
     }
 
-    uint16_t Apply_Ship_Damage(game::s_game_state&,
+    uint16_t Apply_Ship_Damage(game::s_game&,
         int16_t, int16_t*, int16_t*, int16_t, uint16_t, uint16_t inherent_modifications, int16_t, int16_t, int16_t) {
         artemis_damage_count++;
         artemis_inherent_modifications = inherent_modifications;

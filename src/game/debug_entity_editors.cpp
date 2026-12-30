@@ -842,7 +842,7 @@ namespace debug_game_editors {
                             ERICNET::Add_Building(
                                 world, g_colony_editor.index, (int16_t)index);
                         } else {
-                            ERICNET::Remove_Building(world, g_colony_editor.index, (int16_t)index);
+                            ERICNET::Remove_Building(owner, g_colony_editor.index, (int16_t)index);
                         }
                         apply = true;
                     }

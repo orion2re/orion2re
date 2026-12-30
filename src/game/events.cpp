@@ -388,7 +388,7 @@ namespace EVENTS {
                         } else {
                             event_data[i].turn_count--;
                             if (event_data[i].turn_count < 1) {
-                                BOMB::Apply_Planetary_Impact(state, event_data[i].colony_target, BOMB::e_planetary_impact::comet);
+                                BOMB::Apply_Planetary_Impact(owner, event_data[i].colony_target, BOMB::e_planetary_impact::comet);
                                 event_data[i].status = 5;
                             }
                         }
@@ -431,7 +431,7 @@ namespace EVENTS {
 
                 case EVENT_EARTHQUAKE: {
                     event_data[i].status = 5;
-                    const auto result = BOMB::Apply_Planetary_Impact(state, event_data[i].colony_target, BOMB::e_planetary_impact::earthquake);
+                    const auto result = BOMB::Apply_Planetary_Impact(owner, event_data[i].colony_target, BOMB::e_planetary_impact::earthquake);
                     event_data[i].amount = result.population_killed;
                     event_data[i].max_amount = static_cast<int16_t>(std::ranges::count(result.buildings_destroyed, 1));
                     if (event_data[i].amount < 1 && event_data[i].max_amount < 1) {
@@ -474,7 +474,7 @@ namespace EVENTS {
                 case EVENT_INDUSTRIAL_ACCIDENT: {
                     const auto colony_id = state.planets.at(event_data[i].planet_target).colony_id;
                     if (colony_id != game::NO_COLONY) {
-                        BOMB::Apply_Planetary_Impact(state, colony_id, BOMB::e_planetary_impact::industrial_accident);
+                        BOMB::Apply_Planetary_Impact(owner, colony_id, BOMB::e_planetary_impact::industrial_accident);
                         COLCALC::Recalculate_Colony_And_Player(owner, colony_id);
                     }
                     event_data[i].status = 5;

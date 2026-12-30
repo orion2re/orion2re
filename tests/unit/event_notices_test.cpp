@@ -402,7 +402,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic bombardment loads each 
     DOCTEST_CHECK(advanced->world.colonies.at(target.colony) == colony_before);
     DOCTEST_CHECK(world.ships.at(in_transit) == ship);
 
-    BOMB::Apply_Bomb_Hits(advanced->world, improved);
+    BOMB::Apply_Bomb_Hits(*advanced, improved);
     DOCTEST_CHECK(improved.colony_wiped_out == 1);
     DOCTEST_CHECK(advanced->world.colonies.at(target.colony).n_pops == 0);
     DOCTEST_CHECK(colony == colony_before);
@@ -642,7 +642,9 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaste
     auto accident_owner = std::make_unique<game::s_game>();
     auto* accident = &accident_owner->world;
     *accident = *quake;
-    auto bombardment = std::make_unique<game::s_game_state>(*quake);
+    auto bombardment_owner = std::make_unique<game::s_game>();
+    auto* bombardment = &bombardment_owner->world;
+    *bombardment = *quake;
     quake->events.records[EVENT_EARTHQUAKE] = {.player = owner, .status = 1, .colony_target = keys.colony};
 
     auto& industrial_colony = accident->colonies.at(keys.colony);
@@ -680,7 +682,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaste
     result.colony_id = keys.colony;
     result.bio_hits_remaining = 2;
     result.bomb_hits_remaining = 2;
-    BOMB::Apply_Bomb_Hits(*bombardment, result);
+    BOMB::Apply_Bomb_Hits(*bombardment_owner, result);
     DOCTEST_CHECK(int(result.infantry_killed) == 1);
     DOCTEST_CHECK(int(result.bio_pop_killed) == 1);
     DOCTEST_CHECK(int(result.population_killed) == 2);

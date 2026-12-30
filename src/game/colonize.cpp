@@ -254,7 +254,7 @@ namespace COLONIZE {
                                 MAINSCR::Update_Ship_Icons_In_Between_Turns(state);
                             } else {
                                 // Consumed an existing colony base building
-                                ERICNET::Remove_Building(state, colony_base_id, BUILDING_COLONY_BASE);
+                                ERICNET::Remove_Building(game_owner, colony_base_id, BUILDING_COLONY_BASE);
                             }
                             // Continue checking system (logic loops to see if more ships/bases exist)
                         }

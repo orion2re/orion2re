@@ -110,7 +110,7 @@ namespace production {
         auto& world = owner.world;
         if (Quote_Building_Scrap(world, quote.colony, quote.owner, quote.building, quote.kind) != quote) return false;
         COLONY::Record_Building_Scrap(&world.colonies.at(quote.colony), static_cast<uint16_t>(world.stardate));
-        ERICNET::Remove_Building(world, quote.colony, quote.building);
+        ERICNET::Remove_Building(owner, quote.colony, quote.building);
         COLCALC::Recalculate_Colony_And_Player(owner, quote.colony);
         world.players[quote.owner.id].bc += quote.refund;
         return true;

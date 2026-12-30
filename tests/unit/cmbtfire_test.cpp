@@ -364,7 +364,7 @@ DOCTEST_TEST_CASE("fighter beams apply the fleet ordnance bonus") {
 
         int16_t total_damage = 0;
         int16_t total_struct_damage = 0;
-        CMBTFIRE::Fire_Fighter_Beam(game::current_state,
+        CMBTFIRE::Fire_Fighter_Beam(game::current_game,
             0, 0, 1, &total_damage, &total_struct_damage);
 
         DOCTEST_CHECK(total_damage == value.expected_destroyed);
@@ -407,7 +407,7 @@ DOCTEST_TEST_CASE("fighter point defense uses widened ordnance damage") {
 
         int16_t total_damage = 0;
         int16_t total_struct_damage = 0;
-        CMBTFIRE::Fire_Fighter_Beam(game::current_state,
+        CMBTFIRE::Fire_Fighter_Beam(game::current_game,
             0, 0, 1, &total_damage, &total_struct_damage);
 
         DOCTEST_CHECK(total_damage == value.expected_destroyed);
@@ -447,7 +447,7 @@ DOCTEST_TEST_CASE("fighter beam maximum damage follows the clip setting") {
 
         int16_t total_damage = 0;
         int16_t total_struct_damage = 0;
-        CMBTFIRE::Fire_Fighter_Beam(game::current_state,
+        CMBTFIRE::Fire_Fighter_Beam(game::current_game,
             0, 0, 1, &total_damage, &total_struct_damage);
 
         DOCTEST_CHECK(total_damage == 0);
@@ -479,7 +479,7 @@ DOCTEST_TEST_CASE("marine-killing weapons honor the configured blocker") {
     CMBTFIRE::marine_kill_damage_blocker = SPECIAL_DAMPER_FIELD;
     int16_t damage = 10;
     int16_t shield_damage = 0;
-    CMBTFIRE::Apply_Ship_Damage(game::current_state,
+    CMBTFIRE::Apply_Ship_Damage(game::current_game,
         1, &damage, &shield_damage, 0, 0, WEAPON_NATURAL_FLAG_KILLS_MARINES, 0, 0, 0);
     DOCTEST_CHECK(TEST_STASIS::Crew_Kills_() == 1);
 
@@ -491,7 +491,7 @@ DOCTEST_TEST_CASE("marine-killing weapons honor the configured blocker") {
     struct_::Set_Bit_Field(ship.special_device_flags, SPECIAL_TRANSPORTERS);
     damage = 10;
     shield_damage = 0;
-    CMBTFIRE::Apply_Ship_Damage(game::current_state,
+    CMBTFIRE::Apply_Ship_Damage(game::current_game,
         1, &damage, &shield_damage, 0, 0, WEAPON_NATURAL_FLAG_KILLS_MARINES, 0, 0, 0);
     DOCTEST_CHECK(TEST_STASIS::Crew_Kills_() == 0);
 
@@ -520,7 +520,7 @@ DOCTEST_TEST_CASE("marine-killing weapons use the full positive byte divisor") {
 
         int16_t damage = 255;
         int16_t shield_damage = 0;
-        CMBTFIRE::Apply_Ship_Damage(game::current_state,
+        CMBTFIRE::Apply_Ship_Damage(game::current_game,
             1, &damage, &shield_damage, 0, 0, WEAPON_NATURAL_FLAG_KILLS_MARINES, 0, 0, 0);
 
         DOCTEST_CHECK(TEST_STASIS::Crew_Kills_() == 1);
@@ -537,21 +537,21 @@ DOCTEST_TEST_CASE("planetary shields block biological weapons according to the s
     int16_t damage = 100;
 
     MOX::combat_data[0].shield_type = BUILDING_BARRIER_SHIELD;
-    CMBTFIRE::Apply_Damage_To_Planet(game::current_state,
+    CMBTFIRE::Apply_Damage_To_Planet(game::current_game,
         &damage, 0, WEAPON_NATURAL_FLAG_BIOLOGICAL);
     DOCTEST_CHECK((MOX::combat_bomb_result.bio_hits_remaining == 0));
 
     MOX::combat_data[0].shield_type = BUILDING_FLUX_SHIELD;
     damage = 100;
     COMBINIT::planet.shields_block_bioweapons = 0;
-    CMBTFIRE::Apply_Damage_To_Planet(game::current_state,
+    CMBTFIRE::Apply_Damage_To_Planet(game::current_game,
         &damage, 0, WEAPON_NATURAL_FLAG_BIOLOGICAL);
     DOCTEST_CHECK((MOX::combat_bomb_result.bio_hits_remaining == 1));
 
     MOX::combat_bomb_result = {};
     damage = 100;
     COMBINIT::planet.shields_block_bioweapons = 1;
-    CMBTFIRE::Apply_Damage_To_Planet(game::current_state,
+    CMBTFIRE::Apply_Damage_To_Planet(game::current_game,
         &damage, 0, WEAPON_NATURAL_FLAG_BIOLOGICAL);
     DOCTEST_CHECK((MOX::combat_bomb_result.bio_hits_remaining == 0));
 
@@ -578,7 +578,7 @@ DOCTEST_TEST_CASE("structural analyzer applies its configured damage bonus") {
 
         int16_t damage = 103;
         int16_t shield_damage = 0;
-        CMBTFIRE::Apply_Ship_Damage(game::current_state,
+        CMBTFIRE::Apply_Ship_Damage(game::current_game,
             1, &damage, &shield_damage, 0, 0, 0, value.has_structural_analyzer, 0, 0);
 
         DOCTEST_CHECK(damage == value.expected_damage);
@@ -621,7 +621,7 @@ DOCTEST_TEST_CASE("fighter bombs select the source empire weapon and missile-own
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].max_damage = 10;
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].natural_mods = WEAPON_NATURAL_FLAG_IGNORES_SHIELDS;
     int16_t damage = -1, internal = -1;
-    CMBTFIRE::Fire_Fighter_Bomb(game::current_state, 0, 0, &damage, &internal);
+    CMBTFIRE::Fire_Fighter_Bomb(game::current_game, 0, 0, &damage, &internal);
     DOCTEST_CHECK(damage == 30);
     DOCTEST_CHECK(internal == 0);
     DOCTEST_CHECK(TEST_STASIS::Captured_Internal_Damage_() == 30);
@@ -649,7 +649,7 @@ DOCTEST_TEST_CASE("absorber charge addition wraps at the signed word boundary") 
     int16_t damage = 12000;
     int16_t system_damage = 0;
 
-    CMBTFIRE::Apply_Ship_Damage(game::current_state,
+    CMBTFIRE::Apply_Ship_Damage(game::current_game,
         1, &damage, &system_damage, 0, 0, 0, 0, 0, 0);
 
     DOCTEST_CHECK(ship.reflected_damage_pool == -32536);
@@ -665,7 +665,7 @@ DOCTEST_TEST_CASE("ship ESD applies and reports the configured bonus once") {
 
     int16_t damage = 7;
     int16_t system_damage = 0;
-    CMBTFIRE::Apply_Ship_Damage(game::current_state,
+    CMBTFIRE::Apply_Ship_Damage(game::current_game,
         1, &damage, &system_damage, 0, 0, WEAPON_NATURAL_FLAG_EXTRA_STRUCTURAL_DAMAGE, 0, 0, 0);
 
     DOCTEST_CHECK(ship.structure_damage == 3);
@@ -875,14 +875,14 @@ DOCTEST_TEST_CASE("simplified beam formula keeps range penalties effective") {
     int16_t hit_x = 0;
     int16_t hit_y = 0;
     int16_t reflected_damage = 0;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_state,
+    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
         0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 1);
 
     CMBTFIRE::simplified_beam_formula = 1;
     MOX::missile[0].hits_taken = 0;
     hit_x = 0;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_state,
+    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
         0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 0);
 
@@ -898,7 +898,7 @@ DOCTEST_TEST_CASE("beam accuracy uses wide arithmetic before saturation") {
     CMBTFIRE::simplified_beam_formula = 1;
     MOX::combat_data[0].tac_val_attack = INT16_MAX;
     MOX::ranged_to_hit_penalty[8] = -1;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_state,
+    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
         0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 1);
 
@@ -907,7 +907,7 @@ DOCTEST_TEST_CASE("beam accuracy uses wide arithmetic before saturation") {
     CMBTFIRE::simplified_beam_formula = 1;
     MOX::combat_data[0].tac_val_attack = 0;
     MOX::ranged_to_hit_penalty[8] = INT16_MAX;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_state,
+    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
         0, 0, WEAPON_LASER_CANNON, WEAPON_MOD_FLAG_POINT_DEFENSE, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 1);
 
@@ -917,7 +917,7 @@ DOCTEST_TEST_CASE("beam accuracy uses wide arithmetic before saturation") {
     MOX::combat_data[1].tac_val_defense = INT16_MIN;
     MOX::combat_data[1].structure_max = INT16_MAX;
     MOX::ranged_to_hit_penalty[8] = 0;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_state,
+    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
         0, 1, WEAPON_LASER_CANNON, 0, TARGET_TYPE_SHIP, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x > 0);
 
@@ -925,7 +925,7 @@ DOCTEST_TEST_CASE("beam accuracy uses wide arithmetic before saturation") {
     TEST_STASIS::Set_Missile_Hits_(1);
     MOX::combat_data[0].tac_val_attack = 0;
     MOX::ranged_to_hit_penalty[8] = INT16_MIN;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_state,
+    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
         0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 0);
 }
@@ -940,7 +940,7 @@ DOCTEST_TEST_CASE("beam hit threshold uses the configured fixed value") {
     int16_t hit_y = 0;
     int16_t reflected_damage = 0;
     CMBTFIRE::hit_threshold_fixed_value = 40;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_state,
+    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
         0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 1);
 
@@ -950,7 +950,7 @@ DOCTEST_TEST_CASE("beam hit threshold uses the configured fixed value") {
     MOX::ranged_to_hit_penalty[8] = 0;
     hit_x = 0;
     CMBTFIRE::hit_threshold_fixed_value = 41;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_state,
+    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
         0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 0);
 }
@@ -983,7 +983,7 @@ DOCTEST_TEST_CASE("beam hit threshold cap applies in both formula modes") {
         int16_t hit_x = 0;
         int16_t hit_y = 0;
         int16_t reflected_damage = 0;
-        CMBTFIRE::Fire_Beam_Weapon(game::current_state,
+        CMBTFIRE::Fire_Beam_Weapon(game::current_game,
             0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
 
         DOCTEST_CHECK(hit_x == value.expected_destroyed);
@@ -1018,7 +1018,7 @@ DOCTEST_TEST_CASE("Displacement Device beam misses use their independent setting
     int16_t hit_x = 0;
     int16_t hit_y = 0;
     int16_t reflected_damage = 0;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_state,
+    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
         0, 1, WEAPON_LASER_CANNON, 0, TARGET_TYPE_SHIP, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x > 0);
 
@@ -1029,7 +1029,7 @@ DOCTEST_TEST_CASE("Displacement Device beam misses use their independent setting
     CMBTMIS::missile_defense.displacement_device_missiles_miss_percent = 0;
 
     hit_x = 0;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_state,
+    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
         0, 1, WEAPON_LASER_CANNON, 0, TARGET_TYPE_SHIP, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 0);
 }

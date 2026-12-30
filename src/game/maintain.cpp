@@ -168,7 +168,7 @@ namespace maintain {
                     if (colony->buildings[building_id] != 0) {
                         int32_t cost = TECHDATA::buildings[building_id].cost;
 
-                        ERICNET::Remove_Building(state, roster_id, (int16_t)building_id);
+                        ERICNET::Remove_Building(owner, roster_id, (int16_t)building_id);
                         any_removed = true;
 
                         int32_t compensation = cost / 2;
@@ -374,7 +374,7 @@ namespace maintain {
                 int16_t scrap_value = (int16_t)(TECHDATA::buildings[best_building].cost / 2);
                 const auto colony_idx = best_colony_id;
 
-                ERICNET::Remove_Building(state, best_colony_id, (int16_t)best_building);
+                ERICNET::Remove_Building(owner, best_colony_id, (int16_t)best_building);
 
                 player->bc += scrap_value;
                 if (player->objectives != PLAYER_OBJECTIVE_HUMAN) {

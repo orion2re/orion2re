@@ -64,7 +64,7 @@ namespace invasion {
         s_invasion_player_bonuses* bonuses, int8_t is_defender, int16_t difficulty);
 
     /// Checks whether a colony triggers a rebellion this turn.
-    void Check_Rebellion(game::s_game_state& state, game::id_colony colony_id, s_colony* colony,
+    void Check_Rebellion(game::s_game& owner, game::id_colony colony_id, s_colony* colony,
         game::s_satellite_capture_state* satellites = nullptr);
 
     /// Returns the number of militia units a colony can field from its population.
@@ -82,13 +82,13 @@ namespace invasion {
         game::s_satellite_capture_state* satellites = nullptr);
 
     /// Updates colony population ownership flags after a capture.
-    void Change_Pop_Ownership(game::s_game_state& state, game::id_colony colony_idx, game::id_player new_owner);
+    void Change_Pop_Ownership(game::s_game& owner, game::id_colony colony_idx, game::id_player new_owner);
 
     /// Removes excess population entries until the colony satisfies race limits.
     void Enforce_Population_Limits_At_Colony(game::s_game_state& world, s_colony& colony);
 
     /// Runs rebellion checks across all active colonies.
-    void Check_All_Rebellions(game::s_game_state& state, game::s_satellite_capture_state* satellites = nullptr);
+    void Check_All_Rebellions(game::s_game& owner, game::s_satellite_capture_state* satellites = nullptr);
 
     /// Advances the side's active troop type to the next available unit.
     void __cdecl Find_Troops(s_invasion_side_info* side_info);

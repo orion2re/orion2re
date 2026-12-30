@@ -76,8 +76,8 @@ namespace ERICNET {
      * @param colony_idx Colony losing the building.
      * @param building_idx Building identifier to remove.
      */
-    void __cdecl Remove_Building(game::s_game_state& state, game::id_colony colony_id, int16_t building_idx);
-    void Remove_Building(game::s_game_state& state, game::id_colony colony_id, int16_t building_idx, std::span<const s_nebula> nebulas);
+    void Remove_Building(game::s_game& owner, game::id_colony colony_id, int16_t building_idx);
+    void Remove_Building(game::s_game& owner, game::id_colony colony_id, int16_t building_idx, std::span<const s_nebula> nebulas);
 
     /**
      * Computes each player's best instructor bonus from available leaders.

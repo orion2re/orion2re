@@ -1360,7 +1360,7 @@ namespace MAINPUPS {
                     }
                 }
             } else if (popup_mode == 1) {
-                MAINPUPS::Apply_Next_Bomb_Hit(world, MAINPUPS::g_data_ptr->bomb, &var_1C, &bomb_hit_val1, &bomb_hit_val2);
+                MAINPUPS::Apply_Next_Bomb_Hit(owner, MAINPUPS::g_data_ptr->bomb, &var_1C, &bomb_hit_val1, &bomb_hit_val2);
             }
 
             int16_t result = MAINPUPS::Evaluate_Colony_Combat_Input(owner, &input_val, &scan_val, &done, &var_1C);
@@ -1480,7 +1480,8 @@ namespace MAINPUPS {
         return 0;
     }
 
-    void Apply_Next_Bomb_Hit(game::s_game_state& world, s_combat_bomb_result* bomb, int16_t* state, int16_t* bomb_hits, int16_t* bio_hits) {
+    void Apply_Next_Bomb_Hit(game::s_game& owner, s_combat_bomb_result* bomb, int16_t* state, int16_t* bomb_hits, int16_t* bio_hits) {
+        auto& world = owner.world;
         s_colony* colony = &world.colonies.at(bomb->colony_id.get());
 
         if (*state == 1 || *state == 3 || COLGCBT::g_ctr % 5 != 0) {
@@ -1496,7 +1497,7 @@ namespace MAINPUPS {
                 *state = 3;
             } else {
                 if (*bio_hits == 0) {
-                    int32_t hits_processed = BOMB::Resolve_Bomb_Hit(world, colony, bomb, *bomb_hits);
+                    int32_t hits_processed = BOMB::Resolve_Bomb_Hit(owner, colony, bomb, *bomb_hits);
                     if (hits_processed == 0) {
                         *bomb_hits = 0;
                     } else {

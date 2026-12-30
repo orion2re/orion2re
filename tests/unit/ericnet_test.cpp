@@ -34,7 +34,8 @@ namespace {
     };
 
     struct s_ericnet_fixture {
-        game::s_game_state world;
+        game::s_game owner;
+        game::s_game_state& world = owner.world;
         test_ships::s_rows ships{world};
 
         s_colony& Colony(uint32_t id) { return test_colonies::Record(id, world); }
@@ -501,7 +502,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_ericnet_fixture, "default defenses invalidate ignore
         Reset_Colony_();
         Colony(0).buildings[building_id] = 1;
         Star(0).ignore_combat_ships = game::player_bitmap::From_Byte(0x3F);
-        ERICNET::Remove_Building(world, game::id_colony{0}, building_id);
+        ERICNET::Remove_Building(owner, game::id_colony{0}, building_id);
         DOCTEST_CHECK(Star(0).ignore_combat_ships.none());
     }
 }
@@ -517,7 +518,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_ericnet_fixture, "planetary shields preserve ignored
         Reset_Colony_();
         Colony(0).buildings[building_id] = 1;
         Star(0).ignore_combat_ships = game::player_bitmap::From_Byte(0x3F);
-        ERICNET::Remove_Building(world, game::id_colony{0}, building_id);
+        ERICNET::Remove_Building(owner, game::id_colony{0}, building_id);
         DOCTEST_CHECK(Star(0).ignore_combat_ships == game::player_bitmap::From_Byte(0x3F));
     }
 }
@@ -540,7 +541,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_ericnet_fixture, "configured building list controls 
     Reset_Colony_();
     Colony(0).buildings[BUILDING_RADIATION_SHIELD] = 1;
     Star(0).ignore_combat_ships = game::player_bitmap::From_Byte(0x3F);
-    ERICNET::Remove_Building(world, game::id_colony{0}, BUILDING_RADIATION_SHIELD);
+    ERICNET::Remove_Building(owner, game::id_colony{0}, BUILDING_RADIATION_SHIELD);
     DOCTEST_CHECK(Star(0).ignore_combat_ships.none());
 
     Restore_Default_Reengage_Buildings_();

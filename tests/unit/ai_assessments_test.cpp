@@ -1669,7 +1669,8 @@ DOCTEST_TEST_CASE("detached uncreative tech grants repair both research paths wi
 
 DOCTEST_TEST_CASE("detached ETA uses the world's nebula geometry, not the live geometry") {
     test::s_game_state fixture;
-    auto world = std::make_unique<game::s_game_state>();
+    auto game_owner = std::make_unique<game::s_game>();
+    auto* world = &game_owner->world;
     const auto destination = game::Create_Star(*world);
     DOCTEST_REQUIRE(destination);
     world->stars.at(*destination).x = 120;
@@ -1708,7 +1709,7 @@ DOCTEST_TEST_CASE("detached ETA uses the world's nebula geometry, not the live g
     world->player_count = 2;
     world->colonies.at(*colony).buildings[BUILDING_WARP_INTERDICTOR] = 1;
     world->stars.at(*destination).has_warp_field_interdictor.set_slot(1);
-    ERICNET::Remove_Building(*world, *colony, BUILDING_WARP_INTERDICTOR);
+    ERICNET::Remove_Building(*game_owner, *colony, BUILDING_WARP_INTERDICTOR);
     DOCTEST_CHECK(world->colonies.at(*colony).buildings[BUILDING_WARP_INTERDICTOR] == 0);
     s_ship_move_info info{};
     const game::id_ship fleet[]{key};
@@ -1720,7 +1721,7 @@ DOCTEST_TEST_CASE("detached ETA uses the world's nebula geometry, not the live g
     live_geometry.nebulas[0].x = 300;
     world->colonies.at(*colony).buildings[BUILDING_WARP_INTERDICTOR] = 1;
     world->stars.at(*destination).has_warp_field_interdictor.set_slot(1);
-    ERICNET::Remove_Building(*world, *colony, BUILDING_WARP_INTERDICTOR);
+    ERICNET::Remove_Building(*game_owner, *colony, BUILDING_WARP_INTERDICTOR);
     DOCTEST_REQUIRE(SHIPMOVE::Evaluate_Fleet_Move(*world, fleet, target, &info, std::nullopt, nebulas) == SHIPMOVE::e_fleet_evaluation::can_move);
     DOCTEST_CHECK(info.turns_left == 3);
     DOCTEST_CHECK(world->ships.at(key).turns_left == 3);

@@ -492,7 +492,7 @@ namespace COMBINIT {
 
         if (MOX::defending_faction.code < MAX_PLAYERS && !antares) {
             if (HAROLD::Player_Has_Artemis_Net(&state.players[MOX::defending_faction.code], &state.stars.at(destination.star_id.get()))) {
-                abort_tactical = CMBTFIR2::Apply_Combat_Artemis_Net(owner.world, 0);
+                abort_tactical = CMBTFIR2::Apply_Combat_Artemis_Net(owner, 0);
                 if (abort_tactical == 0) {
                     KEN::Ken_Get_Text_Message(owner, 0x53, msg_buf, 80);
                 } else {
@@ -1764,7 +1764,7 @@ namespace COMBINIT {
                 int16_t arc_damage = ship->plasma_web_damage;
                 int16_t arc_struct_damage = 0;
 
-                CMBTFIRE::Apply_Ship_Damage(owner.world,
+                CMBTFIRE::Apply_Ship_Damage(owner,
                     i,
                     &arc_damage,
                     &arc_struct_damage,

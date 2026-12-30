@@ -1094,7 +1094,7 @@ DOCTEST_TEST_CASE("extinction stops after removing the last pop of an unprotecte
 DOCTEST_TEST_CASE("classic zero colony survives while settlers are inbound") {
     Prepare_Zero_Colony_With_Inbound_Settlers_();
 
-    COLCALC::Ghost_Colony_Stuff(game::current_state, game::id_colony{0});
+    COLCALC::Ghost_Colony_Stuff(game::current_game, game::id_colony{0});
 
     DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Destroy_Colony_Reason_() == -1);
 }
@@ -1103,7 +1103,7 @@ DOCTEST_TEST_CASE("configured zero colony is lost despite inbound settlers") {
     Prepare_Zero_Colony_With_Inbound_Settlers_();
     COLCALC::zero_colony_lost = 1;
 
-    COLCALC::Ghost_Colony_Stuff(game::current_state, game::id_colony{0});
+    COLCALC::Ghost_Colony_Stuff(game::current_game, game::id_colony{0});
 
     DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Destroy_Colony_Reason_() == 3);
 }

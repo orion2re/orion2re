@@ -306,7 +306,9 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "defense removal refreshes only th
     moving.travelling_speed = 1;
     moving.turns_left = 19;
     ships.Replace_Row(0, moving);
-    auto world = std::make_unique<game::s_game_state>(live);
+    auto game_owner = std::make_unique<game::s_game>();
+    auto* world = &game_owner->world;
+    *world = live;
     world->stars.at(*star).x = 90;
     world->colonies.at(*id).buildings[BUILDING_ARTEMIS_SYSTEM_NET] = 0;
     DOCTEST_SUBCASE("colliding live system") {}
@@ -316,7 +318,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "defense removal refreshes only th
     }
     const auto before = live.stars;
     const auto before_colony = live_colony;
-    ERICNET::Remove_Building(*world, *id, BUILDING_WARP_INTERDICTOR);
+    ERICNET::Remove_Building(*game_owner, *id, BUILDING_WARP_INTERDICTOR);
     DOCTEST_CHECK(world->colonies.at(*id).buildings[BUILDING_WARP_INTERDICTOR] == 0);
     DOCTEST_CHECK_FALSE(world->stars.at(*star).has_warp_field_interdictor.test(owner));
     DOCTEST_CHECK_FALSE(world->stars.at(*star).has_artemis_net.test(owner));
@@ -327,7 +329,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "defense removal refreshes only th
 }
 
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "biosphere removal refreshes a colony absent from the live world") {
-    auto world = std::make_unique<game::s_game_state>();
+    auto game_owner = std::make_unique<game::s_game>();
+    auto* world = &game_owner->world;
     world->player_count = 1;
     const auto star = game::Create_Star(*world);
     DOCTEST_REQUIRE(star);
@@ -341,7 +344,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "biosphere removal refreshes a col
     colony.buildings[BUILDING_BIOSPHERES] = 1;
     const auto live_player = game::current_state.players[0];
 
-    ERICNET::Remove_Building(*world, *id, BUILDING_BIOSPHERES);
+    ERICNET::Remove_Building(*game_owner, *id, BUILDING_BIOSPHERES);
     DOCTEST_CHECK(colony.buildings[BUILDING_BIOSPHERES] == 0);
     DOCTEST_CHECK(colony.climate == PLANET_CLIMATE_TERRAN);
     DOCTEST_CHECK(colony.food2_per_farmer == 8);

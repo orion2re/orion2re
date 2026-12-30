@@ -83,7 +83,7 @@ namespace COMBAT {
     static void Qload_Ships(game::s_game_state& world, game::s_combat_context& battle,
         std::span<const game::id_ship> keys, int16_t defense, int16_t damage, int16_t ocv);
     static void QLoad_Antaran_Defense_Fleet(game::s_game_state& world, game::s_combat_context& battle);
-    static void Resolve_Strat_Colony_Damage(game::s_game_state& world, game::s_combat_context& battle);
+    static void Resolve_Strat_Colony_Damage(game::s_game& owner, game::s_combat_context& battle);
 
     static int16_t Run_Strategic_Combat(game::s_game& owner, game::s_combat_context& battle,
         std::span<const game::id_ship> plr1_ships, std::span<const game::id_ship> plr2_ships,
@@ -130,7 +130,7 @@ namespace COMBAT {
 
         if (battle.defending_faction.code < MAX_PLAYERS && !antares) {
             if (HAROLD::Player_Has_Artemis_Net(&world.players[battle.defending_faction.code], &world.stars.at(destination.star_id.get()))) {
-                if (runtime_battle ? CMBTFIR2::Apply_Combat_Artemis_Net(world, 1) : CMBTFIR2::Apply_Strategic_Artemis_Net(world, battle)) {
+                if (runtime_battle ? CMBTFIR2::Apply_Combat_Artemis_Net(owner, 1) : CMBTFIR2::Apply_Strategic_Artemis_Net(world, battle)) {
                     result = -1;
                     skip_combat = true;
                 }
@@ -201,7 +201,7 @@ namespace COMBAT {
                     }
                 }
 
-                Resolve_Strat_Colony_Damage(world, battle);
+                Resolve_Strat_Colony_Damage(owner, battle);
 
                 for (int i = 0; i < battle.combat_total_ship_count; i++) {
                     if (queue[i].status == 1) {
@@ -235,7 +235,7 @@ namespace COMBAT {
                 }
 
                 if (building_id != 0) {
-                    ERICNET::Remove_Building(world, colony_idx, building_id);
+                    ERICNET::Remove_Building(owner, colony_idx, building_id);
                 }
             }
 
@@ -773,13 +773,14 @@ namespace COMBAT {
         TEXTBOX::Do_Text_Box(owner, summary, details, 0);
     }
 
-    static void Resolve_Strat_Colony_Damage(game::s_game_state& world, game::s_combat_context& battle) {
+    static void Resolve_Strat_Colony_Damage(game::s_game& owner, game::s_combat_context& battle) {
+        auto& world = owner.world;
         auto& planet = battle.qcombat_data[0];
         if (static_cast<uint8_t>(planet.status) > 1 || planet.structural_damage < 40 || battle.cmbt_colony_id == game::NO_COLONY) return;
         const auto remove = [&](uint8_t flag, int16_t building) {
             if (planet.structural_damage < 40 || (battle.colony_defense_flags & flag) == 0) return;
             battle.colony_defense_flags ^= flag;
-            ERICNET::Remove_Building(world, battle.cmbt_colony_id, building);
+            ERICNET::Remove_Building(owner, battle.cmbt_colony_id, building);
             if (building == BUILDING_GROUND_BATTERIES) planet.missile_defense_bonus -= 10;
             planet.structural_damage -= 40;
         };

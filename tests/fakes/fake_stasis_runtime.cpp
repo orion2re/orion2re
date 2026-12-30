@@ -504,12 +504,12 @@ namespace INITSHIP {
 }
 
 namespace BOMB {
-    void Apply_Bomb_Hits(game::s_game_state&, s_combat_bomb_result&) {
+    void Apply_Bomb_Hits(game::s_game&, s_combat_bomb_result&) {
     }
 }
 
 namespace ERICNET {
-    void __cdecl Remove_Building(game::s_game_state&, game::id_colony, int16_t) {
+    void Remove_Building(game::s_game&, game::id_colony, int16_t) {
     }
 }
 

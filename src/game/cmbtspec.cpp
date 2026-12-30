@@ -1057,7 +1057,7 @@ namespace CMBTSPEC {
             int16_t has_analyzer = COMBINIT::Does_Combat_Ship_Have_Special(attacker_idx, 1);
             int16_t has_focus = COMBINIT::Does_Combat_Ship_Have_Special(attacker_idx, 0x20);
 
-            CMBTFIRE::Apply_Ship_Damage(owner.world, target_idx, &current_damage, &current_struct_damage, i, 0, 0, has_focus, has_analyzer, 0);
+            CMBTFIRE::Apply_Ship_Damage(owner, target_idx, &current_damage, &current_struct_damage, i, 0, 0, has_focus, has_analyzer, 0);
             total_damage += current_damage;
             total_struct_damage += current_struct_damage;
         }

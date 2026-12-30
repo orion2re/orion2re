@@ -302,7 +302,8 @@ namespace COLCALC {
 }
 
 namespace ERICNET {
-    void __cdecl Remove_Building(game::s_game_state& state, game::id_colony colony, int16_t building) {
+    void Remove_Building(game::s_game& owner, game::id_colony colony, int16_t building) {
+        auto& state = owner.world;
         state.colonies.at(colony).buildings[building] = 0;
     }
 }

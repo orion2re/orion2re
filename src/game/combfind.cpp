@@ -2224,7 +2224,7 @@ namespace COMBFIND {
                                 BOMB::Resolve_Biological_Hit(world, &colony, &results.bomb);
                                 --bio;
                             } else {
-                                const int used = BOMB::Resolve_Bomb_Hit(world, &colony, &results.bomb, bombs);
+                                const int used = BOMB::Resolve_Bomb_Hit(game_owner, &colony, &results.bomb, bombs);
                                 bombs = used == 0 ? 0 : bombs - used;
                             }
                         } while (bio + bombs != 0);
@@ -2233,7 +2233,7 @@ namespace COMBFIND {
                         destroyed = true;
                         BOMB::Destroy_Colony(world, colony_id, 2);
                     } else {
-                        BOMB::Apply_Bomb_Hits(world, results.bomb);
+                        BOMB::Apply_Bomb_Hits(game_owner, results.bomb);
                     }
                 }
 
@@ -2272,7 +2272,7 @@ namespace COMBFIND {
             const bool amoeba = owner.code == NONPLAYER_SHIP_TYPE_AMOEBA;
             if (amoeba) results.bomb.bomb_hits_remaining = 20;
             COMBAT::Bombardment(game_owner, &results.bomb);
-            BOMB::Apply_Bomb_Hits(world, results.bomb);
+            BOMB::Apply_Bomb_Hits(game_owner, results.bomb);
             if (amoeba) {
                 planet.climate = PLANET_CLIMATE_TOXIC;
                 planet.food_per_farmer = 0;

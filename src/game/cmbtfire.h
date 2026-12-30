@@ -103,10 +103,10 @@ namespace CMBTFIRE {
     int32_t Ground_Defense_Structure(int16_t armor_bonus);
 
     /** Applies the supplied weapon damage to the defending planet or colony. */
-    int16_t Apply_Damage_To_Planet(game::s_game_state& world, int16_t* damage, uint16_t specials, uint16_t weapon_flags);
+    int16_t Apply_Damage_To_Planet(game::s_game& owner, int16_t* damage, uint16_t specials, uint16_t weapon_flags);
 
     /** Destroys up to the requested number of colony defense structures at the current combat planet. */
-    void Destroy_Colony_Defense(game::s_game_state& world, int16_t n_to_destroy);
+    void Destroy_Colony_Defense(game::s_game& owner, int16_t n_to_destroy);
 
     /** Returns the current combat death state for the specified ship. */
     int16_t __cdecl Is_Combat_Ship_Dead(int16_t ship_idx);
@@ -131,7 +131,7 @@ namespace CMBTFIRE {
     void Energy_Absorber_Attack(game::s_game& owner, int16_t unit_idx, int16_t target_idx);
 
     /** Resolves a beam weapon shot against a ship or missile target. */
-    int16_t Fire_Beam_Weapon(game::s_game_state& world, int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage);
+    int16_t Fire_Beam_Weapon(game::s_game& owner, int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage);
     int16_t Fire_Flyer_Beam_Shot(game::s_game_state& world, game::s_combat_context& combat,
         int16_t source, int16_t slot, int16_t target, int16_t range, const int16_t (&ordnance)[15]);
 
@@ -170,7 +170,7 @@ namespace CMBTFIRE {
     void __cdecl Get_Beam_Weapon_Modifiers(int16_t ship_idx, int16_t range, uint16_t wpn_modifier_flags, int16_t wpn_idx, int32_t* hit_bonus_out, int32_t* dmg_mod_out);
 
     /** Resolves one ship weapon slot as a bombing attack against the defending planet. */
-    int16_t Fire_Bomb(game::s_game_state& world, int16_t ship_idx, int16_t unused_target_idx, int16_t weapon_slot_idx);
+    int16_t Fire_Bomb(game::s_game& owner, int16_t ship_idx, int16_t unused_target_idx, int16_t weapon_slot_idx);
 
     /** Resolves a special-weapon activation against the selected ship or missile target. */
     void Fire_Special_Weapon(game::s_game& owner, int16_t ship_idx, int16_t x, int16_t y, int16_t target_idx, int16_t weapon_slot_idx, int16_t target_type);
@@ -203,7 +203,7 @@ namespace CMBTFIRE {
     int16_t __cdecl Get_Beam_Range_To_Hit_Bonus(int16_t ship_idx, int16_t range);
 
     /** Applies weapon damage to a combat ship, including shields, armor bypass, and internals. */
-    uint16_t Apply_Ship_Damage(game::s_game_state& world,
+    uint16_t Apply_Ship_Damage(game::s_game& owner,
         int16_t target_ship_idx,
         int16_t* dmg_out,
         int16_t* sys_dmg,
@@ -222,15 +222,15 @@ namespace CMBTFIRE {
         const CMBTFIR2::s_tactical_damage_environment& environment);
 
     /** Resolves fighter-beam attacks launched by the specified missile stack. */
-    void Fire_Fighter_Beam(game::s_game_state& world, int16_t missile_idx, int16_t shield_arc, int16_t target_is_missile, int16_t* total_damage, int16_t* total_struct_damage);
+    void Fire_Fighter_Beam(game::s_game& owner, int16_t missile_idx, int16_t shield_arc, int16_t target_is_missile, int16_t* total_damage, int16_t* total_struct_damage);
 
     /** Resolves fighter-bomb attacks launched by the specified missile stack. */
-    void Fire_Fighter_Bomb(game::s_game_state& world, int16_t missile_idx, int16_t damage_modifier, int16_t* total_damage, int16_t* total_internal_damage);
+    void Fire_Fighter_Bomb(game::s_game& owner, int16_t missile_idx, int16_t damage_modifier, int16_t* total_damage, int16_t* total_internal_damage);
 
     CMBTMIS::s_ordnance_damage Fire_Fighter_Strike(game::s_game_state& world, game::s_combat_context& combat,
         int16_t missile_idx, int16_t type, int16_t shield_arc, int16_t targets_flyer,
         const CMBTAI::s_flyer_loadout& loadout, const CMBTFIR2::s_tactical_damage_environment& environment);
-    CMBTMIS::s_ordnance_damage Fire_Live_Fighter_Strike(game::s_game_state& world, int16_t missile_idx, int16_t type,
+    CMBTMIS::s_ordnance_damage Fire_Live_Fighter_Strike(game::s_game& owner, int16_t missile_idx, int16_t type,
         int16_t shield_arc, int16_t targets_flyer);
 
     /** Returns whether the indexed combat special is currently active on the ship. */

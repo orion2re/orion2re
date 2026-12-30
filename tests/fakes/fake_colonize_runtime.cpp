@@ -67,7 +67,7 @@ namespace COLCALC {
 }
 
 namespace ERICNET {
-    void __cdecl Remove_Building(game::s_game_state&, game::id_colony, int16_t) {
+    void Remove_Building(game::s_game&, game::id_colony, int16_t) {
     }
 }
 

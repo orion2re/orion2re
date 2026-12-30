@@ -314,7 +314,7 @@ DOCTEST_TEST_CASE("artemis restores the network turn random seed before rolling"
     game_random::Random(game::current_state, 5);
     game_random::Random(game::current_state, 5);
 
-    CMBTFIR2::Apply_Combat_Artemis_Net(game::current_state, 1);
+    CMBTFIR2::Apply_Combat_Artemis_Net(game::current_game, 1);
 
     DOCTEST_CHECK(game::current_state.random_seed == expected_seed);
 
@@ -333,7 +333,7 @@ DOCTEST_TEST_CASE("artemis widens inherent natural properties without sign exten
         CMBTFIR2::artemis_system_net.inherent_modifications = inherent_value;
         CMBTFIR2::artemis_system_net.trigger_chance[SHIP_SIZE_SMALL] = 100;
 
-        CMBTFIR2::Apply_Combat_Artemis_Net(game::current_state, 0);
+        CMBTFIR2::Apply_Combat_Artemis_Net(game::current_game, 0);
 
         DOCTEST_CHECK(TEST_STASIS_AREA_EFFECTS::Artemis_Damage_Count_() == 1);
         DOCTEST_CHECK(
@@ -350,7 +350,7 @@ DOCTEST_TEST_CASE("artemis damage pool advances by the configured counter") {
     CMBTFIR2::artemis_system_net.counter = 2;
     CMBTFIR2::artemis_system_net.trigger_chance[SHIP_SIZE_SMALL] = 100;
 
-    CMBTFIR2::Apply_Combat_Artemis_Net(game::current_state, 0);
+    CMBTFIR2::Apply_Combat_Artemis_Net(game::current_game, 0);
 
     DOCTEST_CHECK(TEST_STASIS_AREA_EFFECTS::Artemis_Damage_Count_() == 3);
 }

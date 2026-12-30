@@ -5,7 +5,7 @@ namespace invasion {
     static void Resolve_Rebellion_Troops(game::s_game_state& state, const s_invasion_side_info& info);
     static void Get_Rebellion_Info(const game::s_game_state& state, game::id_player rebel, int16_t marines_count,
         game::id_colony colony_id, s_colony* colony, s_invasion_side_info* side_a, s_invasion_side_info* side_b);
-    static void Transfer_Colony_After_Ground_Combat(game::s_game_state& state, game::id_colony colony_id,
+    static void Transfer_Colony_After_Ground_Combat(game::s_game& owner, game::id_colony colony_id,
         s_colony* colony, game::id_player new_owner, game::s_satellite_capture_state* satellites);
 
     void Compute_Player_Ground_Combat_Bonuses(const game::s_game_state& world, game::owner_slot owner,
@@ -207,11 +207,12 @@ namespace invasion {
         invasion::Compute_Ground_Combat_Info(side_b, &side_b->combat_modifiers, &side_a->combat_modifiers);
     }
 
-    void Check_All_Rebellions(game::s_game_state& state, game::s_satellite_capture_state* satellites) {
+    void Check_All_Rebellions(game::s_game& owner, game::s_satellite_capture_state* satellites) {
+        auto& state = owner.world;
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             auto& colony = roster_colony;
             if (legacy_world::Encode_Player_Slot(colony.owner) != -1 && colony.outpost_flag == 0) {
-                Check_Rebellion(state, roster_id, &colony, satellites);
+                Check_Rebellion(owner, roster_id, &colony, satellites);
             }
         }
     }
@@ -321,8 +322,9 @@ namespace invasion {
         return count;
     }
 
-    void Check_Rebellion(game::s_game_state& state, game::id_colony colony_id, s_colony* colony,
+    void Check_Rebellion(game::s_game& owner, game::id_colony colony_id, s_colony* colony,
         game::s_satellite_capture_state* satellites) {
+        auto& state = owner.world;
         if (colony->occupation_policy == 4) {
             return;
         }
@@ -386,7 +388,7 @@ namespace invasion {
             MSG_QUEUE::Add(state, rebel_player, msg);
 
             if (rebel_side.current_troop_type_idx < 4) {
-                Transfer_Colony_After_Ground_Combat(state, colony_id, colony, factions::Player(rebel_side.faction.get()), satellites);
+                Transfer_Colony_After_Ground_Combat(owner, colony_id, colony, factions::Player(rebel_side.faction.get()), satellites);
                 Resolve_Rebellion_Troops(state, rebel_side);
                 colony->just_produced = COLONY_PRODUCTION_JUST_LIBERATED;
             }
@@ -469,8 +471,9 @@ namespace invasion {
         COLCALC::Compute_Star_Colony_Stuff(world, world.stars.at(world.planets.at(planet_idx).star_id));
     }
 
-    static void Transfer_Colony_After_Ground_Combat(game::s_game_state& state, game::id_colony colony_id,
+    static void Transfer_Colony_After_Ground_Combat(game::s_game& owner, game::id_colony colony_id,
         s_colony* colony, game::id_player new_owner, game::s_satellite_capture_state* satellites) {
+        auto& state = owner.world;
         if (new_owner.id >= MAX_PLAYERS || colony->owner.id >= MAX_PLAYERS) return;
         const auto old_owner_idx = colony->owner.id;
         const auto new_owner_idx = new_owner.id;
@@ -479,7 +482,7 @@ namespace invasion {
         // Increase war losses for the old owner against the new owner
         state.players[old_owner_idx].colony_war_losses[new_owner_idx] += 10;
 
-        Change_Pop_Ownership(state, colony_idx, new_owner);
+        Change_Pop_Ownership(owner, colony_idx, new_owner);
 
         const int16_t captured_satellite = satellites ? COMBINIT::Take_Captured_Satellite_State(satellites, colony_idx) : -1;
         if (captured_satellite != -1) {
@@ -488,13 +491,13 @@ namespace invasion {
 
         // Remove defensive/security buildings upon capture
         if (colony->buildings[BUILDING_ARMOR_BARRACKS] != 0) {
-            ERICNET::Remove_Building(state, colony_idx, BUILDING_ARMOR_BARRACKS);
+            ERICNET::Remove_Building(owner, colony_idx, BUILDING_ARMOR_BARRACKS);
         }
         if (colony->buildings[BUILDING_MARINE_BARRACKS] != 0) {
-            ERICNET::Remove_Building(state, colony_idx, BUILDING_MARINE_BARRACKS);
+            ERICNET::Remove_Building(owner, colony_idx, BUILDING_MARINE_BARRACKS);
         }
         if (colony->buildings[BUILDING_ALIEN_CONTROL_CENTER] != 0) {
-            ERICNET::Remove_Building(state, colony_idx, BUILDING_ALIEN_CONTROL_CENTER);
+            ERICNET::Remove_Building(owner, colony_idx, BUILDING_ALIEN_CONTROL_CENTER);
         }
 
         // Reset military units and roundoff buffers
@@ -514,7 +517,7 @@ namespace invasion {
         if (new_owner.id >= MAX_PLAYERS || colony->owner.id >= MAX_PLAYERS) return;
         const auto old_owner_idx = colony->owner.id;
         const auto new_owner_idx = new_owner.id;
-        Transfer_Colony_After_Ground_Combat(state, colony_id, colony, new_owner, satellites);
+        Transfer_Colony_After_Ground_Combat(owner, colony_id, colony, new_owner, satellites);
 
         if (results != nullptr) {
             auto& recipient = state.players[new_owner_idx];
@@ -600,7 +603,8 @@ namespace invasion {
         }
     }
 
-    void Change_Pop_Ownership(game::s_game_state& state, game::id_colony colony_idx, game::id_player new_owner) {
+    void Change_Pop_Ownership(game::s_game& owner, game::id_colony colony_idx, game::id_player new_owner) {
+        auto& state = owner.world;
         s_colony* colony = &state.colonies.at(colony_idx);
         const auto old_owner = colony->owner;
         if (new_owner.id >= MAX_PLAYERS || old_owner.id >= MAX_PLAYERS) return;
@@ -611,7 +615,7 @@ namespace invasion {
         state.players[old_owner.id].colony_war_losses[new_owner.id] += (uint8_t)colony->n_pops;
 
         if (colony->buildings[BUILDING_CAPITOL] != 0) {
-            ERICNET::Remove_Building(state, colony_idx, BUILDING_CAPITOL);
+            ERICNET::Remove_Building(owner, colony_idx, BUILDING_CAPITOL);
         }
 
         const game::id_planet planet_id = colony->planet_id;
@@ -630,11 +634,11 @@ namespace invasion {
 
         if (recipient.traits[0] / 2 == GOVERNMENT_UNIFICATION / 2) {
             if (colony->buildings[BUILDING_HOLO_SIMULATOR] != 0) {
-                ERICNET::Remove_Building(state, colony_idx, BUILDING_HOLO_SIMULATOR);
+                ERICNET::Remove_Building(owner, colony_idx, BUILDING_HOLO_SIMULATOR);
                 recipient.bc += TECHDATA::buildings[BUILDING_HOLO_SIMULATOR].cost / 2;
             }
             if (colony->buildings[BUILDING_PLEASURE_DOME] != 0) {
-                ERICNET::Remove_Building(state, colony_idx, BUILDING_PLEASURE_DOME);
+                ERICNET::Remove_Building(owner, colony_idx, BUILDING_PLEASURE_DOME);
                 recipient.bc += TECHDATA::buildings[BUILDING_PLEASURE_DOME].cost / 2;
             }
         }

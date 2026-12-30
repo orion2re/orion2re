@@ -14,7 +14,6 @@ namespace AIDATA { struct s_state; }
 namespace COLCALC {
     int16_t Planet_Max_Population_For_Player(const game::s_game_state& world, const s_planet_data* planet, game::id_player player);
     void Do_Player_Colony_Calculations(game::s_game_state& world, game::id_player player, int16_t difficulty);
-    void Recalculate_Colony_And_Player(game::s_game_state& world, game::id_colony id, int16_t difficulty);
     void Recalculate_Colony_And_Player(game::s_game& owner, game::id_colony id);
     void Do_Player_Colony_Calculations(game::s_game& owner, game::id_player player, int16_t difficulty);
     void Do_Player_Colony_Post_Production(game::s_game& owner, game::id_player player, int16_t difficulty);
@@ -325,7 +324,7 @@ namespace COLCALC {
     void Apply_Production(game::s_game& owner, AIDATA::s_state& ai, game::id_colony colony_id,
         std::optional<game::id_player> allocation_peer = std::nullopt);
 
-    void Ghost_Colony_Stuff(game::s_game_state& world, game::id_colony colony_id);
+    void Ghost_Colony_Stuff(game::s_game& owner, game::id_colony colony_id);
 
     void Apply_All_Colony_Changes(game::s_game& owner, AIDATA::s_state& ai,
         std::optional<game::id_player> allocation_peer = std::nullopt);
@@ -464,7 +463,6 @@ namespace COLCALC {
     uint8_t Leader_At_Anomaly(const game::s_game_state& world, const s_leader_data* leader);
 
 
-    void Recalculate_Colony_And_Player(game::s_game_state& world, game::id_colony colony_id);
 
     void Colony_Pop_Grows(game::s_game& owner, game::id_colony colony_id, s_colony* colony);
 
