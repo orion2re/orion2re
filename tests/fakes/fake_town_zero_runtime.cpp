@@ -1,17 +1,13 @@
 #include "pch.h"
 #include "../fixtures/colony_roster.h"
 
-namespace {
-    test_colonies::Slots<1> colonies;
-    auto& players = game::current_state.players;
-}
-
 namespace TEST_TOWN_ZERO {
-    void Reset_() {
-        colonies.Reset();
-        players = ::player_roster::Make_Roster();
-        colonies[0].owner = legacy_world::Decode_Player_Slot(0);
-        colonies[0].planet_id = game::id_planet{0};
+    void Reset_(game::s_game_state& world) {
+        test_colonies::Reset(world, 1);
+        world.players = ::player_roster::Make_Roster();
+        auto& colony = test_colonies::Record(0, world);
+        colony.owner = legacy_world::Decode_Player_Slot(0);
+        colony.planet_id = game::id_planet{0};
     }
 }
 

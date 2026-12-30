@@ -4,35 +4,37 @@
 #include "game/racecust.h"
 
 namespace TEST_RACECUST {
-    void Reset_();
+    void Reset_(game::s_game_state& world);
     void Set_Random_Result_(uint32_t result);
     uint32_t Random_Max_();
-    void Set_Race_And_Difficulty_(uint8_t race, uint8_t difficulty);
+    void Set_Race_And_Difficulty_(game::s_game_state& world, uint8_t race, uint8_t difficulty);
 }
 
 DOCTEST_TEST_CASE("AI race customization selects from the configured variant list") {
-    TEST_RACECUST::Reset_();
+    game::s_game_state world;
+    TEST_RACECUST::Reset_(world);
     TEST_RACECUST::Set_Random_Result_(1);
     RACECUST::ai_race_variants[0] = 4;
     RACECUST::ai_race_variants[1] = 5;
     RACECUST::ai_race_variants[2] = 0;
 
-    RACECUST::Race_Customization(game::current_state, game::current_state.players[0], MOX::settings.game_difficulty);
+    RACECUST::Race_Customization(world, world.players[0], MOX::settings.game_difficulty);
 
     DOCTEST_CHECK(TEST_RACECUST::Random_Max_() == 2);
-    DOCTEST_CHECK(game::current_state.players[0].traits[TRAIT_CYBERNETIC] == 1);
+    DOCTEST_CHECK(world.players[0].traits[TRAIT_CYBERNETIC] == 1);
 }
 
 DOCTEST_TEST_CASE("AI race customization can reach a noncontiguous fifth variant") {
-    TEST_RACECUST::Reset_();
+    game::s_game_state world;
+    TEST_RACECUST::Reset_(world);
     TEST_RACECUST::Set_Random_Result_(4);
     const uint8_t variants[RACECUST::AI_RACE_VARIANT_LIST_SIZE] = {1, 2, 3, 5};
     memcpy(RACECUST::ai_race_variants, variants, sizeof(variants));
 
-    RACECUST::Race_Customization(game::current_state, game::current_state.players[0], MOX::settings.game_difficulty);
+    RACECUST::Race_Customization(world, world.players[0], MOX::settings.game_difficulty);
 
     DOCTEST_CHECK(TEST_RACECUST::Random_Max_() == 4);
-    DOCTEST_CHECK(game::current_state.players[0].traits[TRAIT_PRODUCTION_BONUS] == 2);
+    DOCTEST_CHECK(world.players[0].traits[TRAIT_PRODUCTION_BONUS] == 2);
 }
 
 DOCTEST_TEST_CASE("corrected AI race defaults apply through runtime row selection") {
@@ -71,36 +73,37 @@ DOCTEST_TEST_CASE("corrected AI race defaults apply through runtime row selectio
         {STOCK_RACE_ELERIAN, GAME_DIFFICULTY_IMPOSSIBLE, 3},
     };
 
-    TEST_RACECUST::Reset_();
-    TEST_RACECUST::Set_Race_And_Difficulty_(
+    game::s_game_state world;
+    TEST_RACECUST::Reset_(world);
+    TEST_RACECUST::Set_Race_And_Difficulty_(world,
         STOCK_RACE_ALKARI, GAME_DIFFICULTY_HARD);
     RACECUST::ai_race_variants[0] = 5;
     RACECUST::ai_race_variants[1] = 0;
-    RACECUST::Race_Customization(game::current_state, game::current_state.players[0], MOX::settings.game_difficulty);
-    DOCTEST_CHECK(game::current_state.players[0].traits[TRAIT_CURRENT_GOVERNMENT] ==
+    RACECUST::Race_Customization(world, world.players[0], MOX::settings.game_difficulty);
+    DOCTEST_CHECK(world.players[0].traits[TRAIT_CURRENT_GOVERNMENT] ==
                   GOVERNMENT_FEUDAL);
-    DOCTEST_CHECK(game::current_state.players[0].traits[TRAIT_SHIP_ATTACK] == 2);
-    DOCTEST_CHECK(game::current_state.players[0].traits[TRAIT_PRODUCTION_BONUS] == 2);
+    DOCTEST_CHECK(world.players[0].traits[TRAIT_SHIP_ATTACK] == 2);
+    DOCTEST_CHECK(world.players[0].traits[TRAIT_PRODUCTION_BONUS] == 2);
 
-    TEST_RACECUST::Reset_();
-    TEST_RACECUST::Set_Race_And_Difficulty_(
+    TEST_RACECUST::Reset_(world);
+    TEST_RACECUST::Set_Race_And_Difficulty_(world,
         STOCK_RACE_BULRATHI, GAME_DIFFICULTY_IMPOSSIBLE);
     RACECUST::ai_race_variants[0] = 1;
     RACECUST::ai_race_variants[1] = 0;
-    RACECUST::Race_Customization(game::current_state, game::current_state.players[0], MOX::settings.game_difficulty);
-    DOCTEST_CHECK(game::current_state.players[0].evolutionary_upgrade_traits[
+    RACECUST::Race_Customization(world, world.players[0], MOX::settings.game_difficulty);
+    DOCTEST_CHECK(world.players[0].evolutionary_upgrade_traits[
                       TRAIT_SHIP_DEFENSE] == 3);
-    DOCTEST_CHECK(game::current_state.players[0].evolutionary_upgrade_traits[
+    DOCTEST_CHECK(world.players[0].evolutionary_upgrade_traits[
                       TRAIT_CURRENT_GOVERNMENT] == 0);
 
     for (const s_variant_case& test_case : elerian_cases) {
-        TEST_RACECUST::Reset_();
-        TEST_RACECUST::Set_Race_And_Difficulty_(
+        TEST_RACECUST::Reset_(world);
+        TEST_RACECUST::Set_Race_And_Difficulty_(world,
             test_case.race, test_case.difficulty);
         RACECUST::ai_race_variants[0] = test_case.variant;
         RACECUST::ai_race_variants[1] = 0;
-        RACECUST::Race_Customization(game::current_state, game::current_state.players[0], MOX::settings.game_difficulty);
-        DOCTEST_CHECK(game::current_state.players[0].evolutionary_upgrade_traits[
+        RACECUST::Race_Customization(world, world.players[0], MOX::settings.game_difficulty);
+        DOCTEST_CHECK(world.players[0].evolutionary_upgrade_traits[
                           TRAIT_SHIP_DEFENSE] == 3);
     }
 }

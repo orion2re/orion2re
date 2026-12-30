@@ -25,8 +25,7 @@ namespace test_eric_runtime {
     extern std::string movie_name;
     extern uint32_t movie_flags;
     extern char movie_fade;
-    void Reset_();
-    s_leader_data* Defender_Leader_();
+    void Reset_(game::s_game_state& world);
     int16_t Last_Help_String_();
     void Reset_Fade_();
     int16_t Fade_Level_Count_();
@@ -38,7 +37,9 @@ namespace test_eric_runtime {
 
 DOCTEST_TEST_CASE("Eric initialization delegates colony initialization before events") {
     test_eric_runtime::Reset_Utilities_();
-    ERIC::Eric_Init(game::current_state);
+    game::s_game_state world;
+    world.stardate = 35000;
+    ERIC::Eric_Init(world);
     DOCTEST_CHECK(test_eric_runtime::colony_init_order == 1);
     DOCTEST_CHECK(test_eric_runtime::events_init_order == 2);
 }
@@ -77,12 +78,13 @@ DOCTEST_TEST_CASE("paragraph helpers center the measured text and forward alignm
 }
 
 DOCTEST_TEST_CASE("cinematic setup installs its frame callback and restores the prior runtime") {
+    game::s_game owner;
     test_eric_runtime::Reset_Cinematic_();
     auto saved_auto = test_eric_runtime::auto_function;
     MOX::settings.sound_fx_on = 1;
     MOX::settings.music_on = 1;
     MOX::settings.music_level = 20;
-    ERIC::Do_Cinematic_Popup_Setup(game::current_game);
+    ERIC::Do_Cinematic_Popup_Setup(owner);
     DOCTEST_CHECK(test_eric_runtime::resource_load_count == 3);
     DOCTEST_CHECK(test_eric_runtime::draw_x == 307);
     DOCTEST_CHECK(test_eric_runtime::draw_y == 232);
@@ -90,15 +92,16 @@ DOCTEST_TEST_CASE("cinematic setup installs its frame callback and restores the 
     DOCTEST_CHECK(test_eric_runtime::assignment_delay == 1);
     DOCTEST_CHECK(test_eric_runtime::auto_function == MOX2::action_func_t{ERIC::Cinematic_Autofunction});
     DOCTEST_CHECK(MOX::settings.music_level == 55);
-    ERIC::Do_Cinematic_Popup_Cleanup(game::current_game);
+    ERIC::Do_Cinematic_Popup_Cleanup(owner);
     DOCTEST_CHECK(test_eric_runtime::auto_function == saved_auto);
     DOCTEST_CHECK(MOX::settings.music_level == 20);
     DOCTEST_CHECK(test_eric_runtime::Cinematic_Dismissed_());
 }
 
 DOCTEST_TEST_CASE("portal cinematics use the expected asset and clean up the popup") {
+    game::s_game owner;
     test_eric_runtime::Reset_Cinematic_();
-    ERIC::Play_Dimensional_Portal_Flic(game::current_game);
+    ERIC::Play_Dimensional_Portal_Flic(owner);
     DOCTEST_CHECK(test_eric_runtime::movie_count == 1);
     DOCTEST_CHECK(test_eric_runtime::movie_name == "DIMTVFIN.LBX");
     DOCTEST_CHECK(test_eric_runtime::movie_flags == 0);
@@ -186,21 +189,23 @@ DOCTEST_TEST_CASE("Telepath leaders protect colonies from mind control") {
     };
 
     for (uint32_t skill : telepath_skills) {
-        test_eric_runtime::Reset_();
-        test_eric_runtime::Defender_Leader_()->general_skills = skill;
+        game::s_game owner;
+        test_eric_runtime::Reset_(owner.world);
+        owner.world.leaders[0].general_skills = skill;
 
-        DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony(game::current_state, game::id_player{0}, game::id_colony{0}) == 0);
-        DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony_With_Help(game::current_game, game::id_player{0}, game::id_colony{0}) == 0);
+        DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony(owner.world, game::id_player{0}, game::id_colony{0}) == 0);
+        DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony_With_Help(owner, game::id_player{0}, game::id_colony{0}) == 0);
         DOCTEST_CHECK(test_eric_runtime::Last_Help_String_() == 0x200);
     }
 }
 
 DOCTEST_TEST_CASE("Assassin leaders do not protect colonies from mind control") {
-    test_eric_runtime::Reset_();
-    test_eric_runtime::Defender_Leader_()->general_skills =
+    game::s_game owner;
+    test_eric_runtime::Reset_(owner.world);
+    owner.world.leaders[0].general_skills =
         LEADER_GENERAL_SKILL_ASSASSIN;
 
-    DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony(game::current_state, game::id_player{0}, game::id_colony{0}) == 1);
-    DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony_With_Help(game::current_game, game::id_player{0}, game::id_colony{0}) == 1);
+    DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony(owner.world, game::id_player{0}, game::id_colony{0}) == 1);
+    DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony_With_Help(owner, game::id_player{0}, game::id_colony{0}) == 1);
     DOCTEST_CHECK(test_eric_runtime::Last_Help_String_() == -1);
 }

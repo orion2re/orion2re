@@ -8,13 +8,6 @@
 #include "doctest/doctest.h"
 
 namespace test_eric_runtime {
-    auto& players = game::current_state.players;
-    test_colonies::Slots<4> colonies;
-
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        return rows;
-    }();
     int16_t last_help_string;
     char help_string[1];
     int32_t fade_levels[101];
@@ -52,7 +45,6 @@ namespace test_eric_runtime {
     char movie_fade;
 
     void Reset_Utilities_() {
-        game::current_state.stardate = 35000;
         service_order = colony_init_order = events_init_order = 0;
         draw_count = resource_load_count = movie_count = 0;
         draw_x = draw_y = measured_width = 0;
@@ -114,28 +106,26 @@ namespace test_eric_runtime {
         return popup_visible_during_fade;
     }
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         Reset_Utilities_();
-        players = ::player_roster::Make_Roster();
-        colonies.Reset();
-        test_planets::Reset(4);
-        game::current_state = game::s_game_state{};
-        game::current_state.stardate = 35000;
+        world.stardate = 35000;
+        auto ships = test_ships::Rows(world);
         ships.resize(1);
-        ship_slots::Resize(game::current_state, 1);
-        test_stars::Reset(4);
+        ship_slots::Resize(world, 1);
+        test_stars::Reset(world, 4);
 
-        players[0].traits[TRAIT_TELEPATHIC] = 1;
-        colonies[0].owner = legacy_world::Decode_Player_Slot(1);
-        colonies[0].planet_id = game::id_planet{0};
-        test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(3)};
+        world.players[0].traits[TRAIT_TELEPATHIC] = 1;
+        auto& colony = test_colonies::Record(0, world);
+        colony.owner = legacy_world::Decode_Player_Slot(1);
+        colony.planet_id = game::id_planet{0};
+        test_planets::Record(0, world).star_id = game::id_star{3};
 
         ships[0].owner = factions::From_Legacy(0);
         ships[0].status = 0;
         ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 3, -1));
         ships[0].d.size = SHIP_SIZE_LARGE;
 
-        auto& leader = game::current_state.leaders[0];
+        auto& leader = world.leaders[0];
         leader.id = game::id_leader{0};
         leader.employer = game::id_player{1};
         leader.status = 1;
@@ -159,10 +149,6 @@ namespace test_eric_runtime {
 
     int32_t Fade_Level_(int16_t index) {
         return fade_levels[index];
-    }
-
-    s_leader_data* Defender_Leader_() {
-        return &game::current_state.leaders[0];
     }
 
     int16_t Last_Help_String_() {
