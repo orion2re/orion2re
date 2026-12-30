@@ -346,9 +346,6 @@ namespace fields {
 } // namespace fields
 
 namespace game_random {
-    uint32_t __cdecl Get_Random_Seed() {
-        return 0x12345678;
-    }
 } // namespace game_random
 
 namespace NETMOX {

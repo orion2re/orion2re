@@ -101,7 +101,7 @@ namespace BILL {
      *  @param text Paragraph text buffer.
      *  @param alignment Text alignment mode passed to the paragraph printer.
      */
-    int16_t __cdecl _Get_Paragraph_Max_Width(int16_t max_width, char* text, int16_t alignment);
+    int16_t __cdecl _Get_Paragraph_Max_Width(int16_t max_width, const char* text, int16_t alignment);
 
     int16_t __cdecl _Get_Paragraph_Max_Height(int16_t width, const char* text);
 

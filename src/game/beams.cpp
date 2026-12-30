@@ -1243,7 +1243,7 @@ namespace BEAMS {
      * @param fx_entries Beam effect entries to play in sequence.
      */
     void Beam_SFX(game::s_game& owner, int16_t attacker_ship_id, int16_t attacker_x, int16_t attacker_y, int16_t target_id, int16_t target_x, int16_t target_y, s_beam_fx_entry* fx_entries, int16_t is_non_ship_target) {
-        const auto& world = owner.world;
+        auto& world = owner.world;
         int16_t current_fx_idx[2] = {0, -1};
         int16_t frame_idx[2] = {0, 0};
         int16_t rand_offsets[6] = {0, 0, 0, 0, 0, 0};
@@ -1254,7 +1254,7 @@ namespace BEAMS {
             return;
         }
 
-        uint32_t seed = game_random::Get_Random_Seed();
+        uint32_t seed = world.random_seed;
         int16_t ship_range = Get_Ship_Range(attacker_x, attacker_y, target_x, target_y);
 
         g_pierced_shield_flag = 0;
@@ -1342,8 +1342,8 @@ namespace BEAMS {
                                         if (shield_radius <= max_radius) {
                                             max_radius = shield_radius;
                                         }
-                                        rand_offsets[i + 2] = (int16_t)game_random::Random(max_radius + 1) - max_radius / 2;
-                                        rand_offsets[i] = (int16_t)game_random::Random(max_radius + 1) - max_radius / 2;
+                        rand_offsets[i + 2] = (int16_t)game_random::Random(world, max_radius + 1) - max_radius / 2;
+                        rand_offsets[i] = (int16_t)game_random::Random(world, max_radius + 1) - max_radius / 2;
                                     } else {
                                         apply_random = true;
                                     }
@@ -1352,10 +1352,10 @@ namespace BEAMS {
                                     if (max_radius > 30) max_radius = 30;
                                     int16_t radius = (max_radius + (max_radius >> 31 & 3)) / 4 + 1;
                                     int16_t base = max_radius / 2;
-                                    rand_offsets[i + 2] = base + (int16_t)game_random::Random(radius);
-                                    rand_offsets[i + 2] *= (int16_t)(game_random::Random(2) - 1);
-                                    rand_offsets[i] = base + (int16_t)game_random::Random(radius);
-                                    rand_offsets[i] *= (int16_t)(game_random::Random(2) - 1);
+                        rand_offsets[i + 2] = base + (int16_t)game_random::Random(world, radius);
+                        rand_offsets[i + 2] *= (int16_t)(game_random::Random(world, 2) - 1);
+                        rand_offsets[i] = base + (int16_t)game_random::Random(world, radius);
+                        rand_offsets[i] *= (int16_t)(game_random::Random(world, 2) - 1);
                                 } else {
                                     apply_random = true;
                                 }
@@ -1365,10 +1365,10 @@ namespace BEAMS {
                                     if (max_radius > 30) max_radius = 30;
                                     int16_t radius = (max_radius + (max_radius >> 31 & 3)) / 4 + 1;
                                     int16_t base = max_radius / 2;
-                                    rand_offsets[i + 2] = base + (int16_t)game_random::Random(radius);
-                                    rand_offsets[i + 2] *= (int16_t)(game_random::Random(2) - 1);
-                                    rand_offsets[i] = base + (int16_t)game_random::Random(radius);
-                                    rand_offsets[i] *= (int16_t)(game_random::Random(2) - 1);
+                        rand_offsets[i + 2] = base + (int16_t)game_random::Random(world, radius);
+                        rand_offsets[i + 2] *= (int16_t)(game_random::Random(world, 2) - 1);
+                        rand_offsets[i] = base + (int16_t)game_random::Random(world, radius);
+                        rand_offsets[i] *= (int16_t)(game_random::Random(world, 2) - 1);
                                 } else {
                                     apply_random = true;
                                 }
@@ -1386,10 +1386,10 @@ namespace BEAMS {
                                     }
                                     int16_t radius = (shield_radius + (shield_radius >> 31 & 3)) / 4 + 1;
                                     int16_t base = shield_radius / 2;
-                                    rand_offsets[i + 2] = base + (int16_t)game_random::Random(radius);
-                                    rand_offsets[i + 2] *= (int16_t)(game_random::Random(2) - 1);
-                                    rand_offsets[i] = base + (int16_t)game_random::Random(radius);
-                                    rand_offsets[i] *= (int16_t)(game_random::Random(2) - 1);
+                        rand_offsets[i + 2] = base + (int16_t)game_random::Random(world, radius);
+                        rand_offsets[i + 2] *= (int16_t)(game_random::Random(world, 2) - 1);
+                        rand_offsets[i] = base + (int16_t)game_random::Random(world, radius);
+                        rand_offsets[i] *= (int16_t)(game_random::Random(world, 2) - 1);
                                 }
                             }
                         }
@@ -1631,7 +1631,7 @@ namespace BEAMS {
             shield_display_status = 0;
             reflection_field_display_status = 0;
             video::Clip_Off();
-            game_random::Set_Random_Seed(seed);
+        world.random_seed = seed;
         }
     }
 

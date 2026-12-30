@@ -61,7 +61,4 @@ int16_t Get_Weighted_Choice_Int(game::s_game_state& world, const uint32_t* weigh
 }
 
 namespace game_random {
-uint32_t __cdecl Random(uint32_t) {
-    return 1;
-}
 }

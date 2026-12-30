@@ -3,7 +3,6 @@
 #include "lua/lua_game.h"
 
 namespace {
-    auto& players = game::current_state.players;
     uint8_t race_specials[31];
     char race_name[] = "Test";
     char player_name[] = "Player";

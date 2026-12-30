@@ -105,9 +105,7 @@ namespace RUSS {
 }
 
 namespace game_random {
-    uint32_t Random(game::s_game_state&, uint32_t max_val) { return Random(max_val); }
-
-    uint32_t __cdecl Random(uint32_t max_val) {
+    uint32_t Random(game::s_game_state&, uint32_t max_val) {
         if (max_val == 0) {
             return 1;
         }

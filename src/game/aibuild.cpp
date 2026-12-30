@@ -1141,12 +1141,12 @@ namespace AIBUILD {
         return (int16_t)(colony.n_pops / 8 - (uint8_t)colony.maintenance[1] + colony.production[1]);
     }
 
-    char* __cdecl Product_Name(int16_t product_id) {
+    const char* Product_Name(const game::s_game_state& world, game::id_colony design_colony, int16_t product_id) {
         if (product_id == COLONY_PRODUCTION_AI_TRADE_GOODS) {
-            return (char*)"AI trade goods";
+            return "AI trade goods";
         }
 
-        return COLBLDG::Selection_Name(product_id);
+        return COLBLDG::Selection_Name(world, design_colony, product_id);
     }
 
     void __cdecl Player_Colony_Autobuild(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, game::id_colony colony_idx, s_colony* colony) {

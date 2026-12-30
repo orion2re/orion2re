@@ -598,13 +598,13 @@ namespace CMBTSPEC {
             }
 
             for (int i = 0; i < 19; ++i) {
-                rotations_left += (int16_t)game_random::Random(13);
+                        rotations_left += (int16_t)game_random::Random(owner.world, 13);
             }
 
             while (true) {
                 int16_t normalized_rotation = rotations_left % 16;
                 if (normalized_rotation != 15 && normalized_rotation >= 2) break;
-                rotations_left += (int16_t)game_random::Random(13);
+                    rotations_left += (int16_t)game_random::Random(owner.world, 13);
             }
 
             const int16_t final_facing = (int16_t)((start_facing + 8 + rotations_left) % 16);
@@ -654,7 +654,7 @@ namespace CMBTSPEC {
         if (attack_count > 0) {
             int16_t range = TECHDATA::weapons[WEAPON_GYRO_DESTABILIZER].max_damage - TECHDATA::weapons[WEAPON_GYRO_DESTABILIZER].min_damage + 1;
             for (int i = 0; i < attack_count; ++i) {
-                int32_t roll = game_random::Random(range);
+                int32_t roll = game_random::Random(owner.world, range);
                 int16_t base_dmg = TECHDATA::weapons[WEAPON_GYRO_DESTABILIZER].min_damage + (int16_t)roll - 1;
                 total_damage_accum += (int16_t)(base_dmg * (MOX::combat_data[target_idx].size_class + 1));
             }
@@ -1038,7 +1038,7 @@ namespace CMBTSPEC {
         if (CMBTFIR2::combat_bonus.displacement_device_affects_stellar_converter != 0 &&
             COMBINIT::Does_Combat_Ship_Have_Special(target_idx, SPECIAL_DISPLACEMENT_DEVICE)) {
             for (int16_t shot = 0; shot < num_shots; ++shot) {
-                if (game_random::Random(100) <=
+                if (game_random::Random(owner.world, 100) <=
                     CMBTFIR2::combat_bonus.displacement_device_beam_miss_percent) {
                     --shots_hit;
                 }
@@ -1180,7 +1180,7 @@ namespace CMBTSPEC {
 
         if (shots_left > 0) {
             for (int16_t i = 0; i < shots_left; ++i) {
-                accumulated_damage += (int16_t)(((int32_t)game_random::Random(100) * diff) / 100 + min_dmg);
+                accumulated_damage += (int16_t)(((int32_t)game_random::Random(owner.world, 100) * diff) / 100 + min_dmg);
             }
         }
 

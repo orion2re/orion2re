@@ -137,9 +137,7 @@ namespace GEO {
 }
 
 namespace game_random {
-    uint32_t Random(game::s_game_state&, uint32_t max_val) { return Random(max_val); }
-
-    uint32_t __cdecl Random(uint32_t) {
+    uint32_t Random(game::s_game_state&, uint32_t) {
         return 1;
     }
 }

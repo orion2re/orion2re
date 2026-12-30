@@ -219,7 +219,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "turn bookkeeping reconciles block
 
     game::current_state = state;
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
-    const auto live_seed = game_random::Get_Random_Seed();
+    const auto live_seed = game::current_state.random_seed;
     MSG_::Allocate_Msg_Slots(state);
     REPORT::Initialize_Reports(state);
     DOCTEST_CHECK(state.message_count[0] == 0);
@@ -256,7 +256,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "turn bookkeeping reconciles block
     DOCTEST_REQUIRE(transit.msg_type == MSG_TYPE_COLONY);
     DOCTEST_CHECK(transit.u.colony.subtype == MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE);
     DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
+    DOCTEST_CHECK(game::current_state.random_seed == live_seed);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic fleet combat settles losses and Artemis interception in the supplied world") {
@@ -305,7 +305,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic fleet combat settles lo
     intercepted->world.stars.at(*star).has_artemis_net.set(defender);
     const auto before_intercept = std::make_unique<game::s_game_state>(intercepted->world);
     game::current_state = world;
-    game_random::Set_Random_Seed(17);
+    game::current_state.random_seed = 17;
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const auto live_queue = MOX::qcombat_data;
     const auto live_count = MOX::combat_total_ship_count;
@@ -322,7 +322,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic fleet combat settles lo
     DOCTEST_CHECK(intercepted->world.ships.at(defend_ship) == ship); // Defender never loaded.
     DOCTEST_CHECK(intercepted->world.random_seed == 3554416254u); // Artemis trigger and damage.
     DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+    DOCTEST_CHECK(game::current_state.random_seed == 17);
     DOCTEST_CHECK(MOX::qcombat_data == live_queue);
     DOCTEST_CHECK(MOX::combat_total_ship_count == live_count);
 }
@@ -379,7 +379,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic bombardment loads each 
     const auto advanced_before = std::make_unique<game::s_game_state>(advanced->world);
     const auto colony_before = colony;
     game::current_state = world;
-    game_random::Set_Random_Seed(17);
+    game::current_state.random_seed = 17;
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const auto live_queue = MOX::qcombat_data;
     const auto live_count = MOX::combat_total_ship_count;
@@ -407,7 +407,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic bombardment loads each 
     DOCTEST_CHECK(advanced->world.colonies.at(target.colony).n_pops == 0);
     DOCTEST_CHECK(colony == colony_before);
     DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+    DOCTEST_CHECK(game::current_state.random_seed == 17);
     DOCTEST_CHECK(MOX::qcombat_data == live_queue);
     DOCTEST_CHECK(MOX::combat_total_ship_count == live_count);
     DOCTEST_CHECK(MOX::cmbt_colony_id == live_target);

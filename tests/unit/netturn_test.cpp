@@ -188,7 +188,7 @@ namespace {
         test::s_saved_value<int> authority_calls{TEST_LUA_NETWORK::authority_calls};
         test::s_saved_value<int32_t> authority_host{TEST_LUA_NETWORK::authority_host};
         test::s_saved_value<int32_t> authority_local{TEST_LUA_NETWORK::authority_local};
-        const uint32_t seed = game_random::Get_Random_Seed();
+        const uint32_t seed = game::current_state.random_seed;
 
         s_turn_snapshot_fixture() {
             game::current_state.player_count = 2;
@@ -219,7 +219,7 @@ namespace {
         ~s_turn_snapshot_fixture() {
             NETMOX::network_session.snapshot_baseline = std::move(saved_baseline);
             std::free((s_alloc_header*)MOX::screen_seg - 1);
-            game_random::Set_Random_Seed(seed);
+            game::current_state.random_seed = seed;
         }
     };
 

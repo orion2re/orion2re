@@ -45,7 +45,6 @@ namespace test {
         s_current_design* old_design = MOX::design;
         s_settings old_settings = MOX::settings;
         const game::id_player old_player_num = MOX::local_player;
-        uint32_t old_seed = game_random::Get_Random_Seed();
 
         s_game_state() {
             game::current_state = std::move(*std::make_unique<game::s_game_state>());
@@ -66,7 +65,6 @@ namespace test {
             MOX::design = old_design;
             MOX::settings = old_settings;
             MOX::local_player = old_player_num;
-            game_random::Set_Random_Seed(old_seed);
         }
 
         s_game_state(const s_game_state&) = delete;

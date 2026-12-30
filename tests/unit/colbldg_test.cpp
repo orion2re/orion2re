@@ -477,7 +477,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "build-list ordering includes Housin
     COLBLDG::build_list_format[COLBLDG::BUILD_LIST_PRODUCT_HOUSING].order = -4;
     COLBLDG::build_list_format[COLBLDG::BUILD_LIST_PRODUCT_TRADE_GOODS].order = 4;
 
-    COLBLDG::Calculate_Building_Array();
+    COLBLDG::Calculate_Building_Array(game::current_state);
 
     DOCTEST_REQUIRE(COLBLDG::n_building_indexes == 4);
     DOCTEST_CHECK(COLBLDG::building_indexes[0] == COLONY_PRODUCTION_HOUSING);
@@ -490,7 +490,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "disabled Housing is omitted from th
     TEST_COLBLDG::Reset_();
     COLCALC::disable_housing = 1;
 
-    COLBLDG::Calculate_Building_Array();
+    COLBLDG::Calculate_Building_Array(game::current_state);
 
     DOCTEST_REQUIRE(COLBLDG::n_building_indexes == 1);
     DOCTEST_CHECK(COLBLDG::building_indexes[0] ==
@@ -521,7 +521,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "enemy outpost is not a colony base 
     test_planets::Record(4).colony_id = game::NO_COLONY;
     test_planets::Record(4).planet_type = PLANET_TYPE_ASTEROID;
 
-    DOCTEST_CHECK(COLBLDG::Star_N_Uncolonized_Worlds(0) == 2);
+    DOCTEST_CHECK(COLBLDG::Star_N_Uncolonized_Worlds(game::current_state, 0) == 2);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "queuing the last legal Colony Base removes it from the military list") {
@@ -539,12 +539,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "queuing the last legal Colony Base 
     test_stars::Record(0).orbit_planet_ids[1] = game::id_planet{1};
     TEST_COLBLDG::Set_Buildable_(BUILDING_COLONY_BASE, true);
 
-    COLBLDG::Calculate_Military_Array();
+    COLBLDG::Calculate_Military_Array(game::current_state);
     DOCTEST_REQUIRE(COLBLDG::n_military_indexes == 2);
     DOCTEST_CHECK(COLBLDG::military_indexes[0] == BUILDING_COLONY_BASE);
 
     COLBLDG::current_item[0] = BUILDING_COLONY_BASE;
-    COLBLDG::Calculate_Military_Array();
+    COLBLDG::Calculate_Military_Array(game::current_state);
 
     DOCTEST_CHECK(COLBLDG::n_military_indexes == 0);
 }

@@ -590,7 +590,7 @@ namespace COLONY {
             for (int k = 0; k < 8; ++k) {
                 int16_t bldg_id = target_jitter_ids[k % 4];
                 int16_t row, col;
-                if (Get_Bldg_CR(bldg_id, &row, &col)) {
+                if (Get_Bldg_CR(world, bldg_id, &row, &col)) {
                     bool swapped = false;
                     for (int16_t si = 1; si >= -1 && !swapped; --si) {
                         for (int16_t di = 1; di >= -1 && !swapped; --di) {
@@ -619,7 +619,7 @@ namespace COLONY {
                 }
             }
             int16_t sp_row, sp_col;
-            if (Get_Bldg_CR(BUILDING_CAPITOL, &sp_row, &sp_col)) {
+            if (Get_Bldg_CR(world, BUILDING_CAPITOL, &sp_row, &sp_col)) {
                 if (COLONY::colony_bldgs[1].buildings[1] != 0) {
                     int32_t temp_val = COLONY::colony_bldgs[1].buildings[1];
                     COLONY::colony_bldgs[1].buildings[1] = COLONY::colony_bldgs[sp_row].buildings[sp_col];
@@ -939,7 +939,7 @@ namespace COLONY {
 
         COLONY::Draw_Current_Production_Graph(world);
 
-        char* name_str = COLBLDG::Selection_Name(world, COLONY::colony_handle, producing_id);
+        const char* name_str = COLBLDG::Selection_Name(world, COLONY::colony_handle, producing_id);
         strlcpy(name_buffer, name_str, sizeof(name_buffer));
 
         fonts::Set_Font_Style_Shadow_Down(1, &COLONY::font_color_array);

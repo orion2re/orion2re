@@ -117,7 +117,7 @@ namespace OFFICER {
 
     int16_t __cdecl Get_Research_Cost_Skill_Value(int32_t cost);
 
-    void __cdecl Get_Random_Skills(uint32_t* primary_mask, uint32_t* secondary_mask, int16_t skill_class, int16_t count, int8_t randomize_class);
+    void Get_Random_Skills(game::s_game_state& world, uint32_t* primary_mask, uint32_t* secondary_mask, int16_t skill_class, int16_t count, int8_t randomize_class);
 
     void Increase_Officer_Level_By_One(s_leader_data& leader);
 

@@ -101,7 +101,7 @@ namespace {
                 indices[index] = static_cast<uint16_t>(index);
             }
             MAPGEN::Prepare_Generated_Star_Names(*generation, names.data(), indices.data());
-            game_random::Set_Random_Seed(0x12345678);
+            game::current_state.random_seed = 0x12345678;
         }
 
         ~s_postprocess_state() {
@@ -376,7 +376,7 @@ end)
     CHECK(diagnostic.find("reject first draft") != std::string::npos);
     CHECK(&world.stars.at(key) == original);
     CHECK((world.stars.at(key).x == 100));
-    CHECK(game_random::Get_Random_Seed() == 0x12345678u);
+    CHECK(game::current_state.random_seed == 0x12345678u);
 
     REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(game::current_game, &invoked, &diagnostic, state.generation.get()));
     CHECK(invoked);
@@ -407,7 +407,7 @@ end)
     REQUIRE(succeeded);
     auto expected = uint32_t{0x43};
     game_random::Random_From_Seed(expected, 1);
-    CHECK(game_random::Get_Random_Seed() == expected);
+    CHECK(game::current_state.random_seed == expected);
 }
 
 TEST_CASE("starting reveal uses the postprocessed galaxy") {

@@ -16,16 +16,6 @@ namespace game_random {
         return (seed / quotient) + 1;
     }
 
-    /** Returns the current random seed value.
-     *  @param None.
-     */
-    uint32_t __cdecl Get_Random_Seed();
-
-    /** Sets the current random seed.
-     *  @param seed New seed value to store.
-     */
-    uint32_t __cdecl Set_Random_Seed(uint32_t seed);
-
     /** Seeds the generator from the current time value.
      *  @param None.
      */
@@ -35,8 +25,6 @@ namespace game_random {
      *  A zero maximum returns one without advancing the random seed.
      *  @param max_val Inclusive upper bound for the generated value.
      */
-    uint32_t __cdecl Random(uint32_t max_val);
-
     uint32_t Random(game::s_game_state& world, uint32_t max_val);
 
     /** Uses an independent, advancing seed for visual and sound choices only.

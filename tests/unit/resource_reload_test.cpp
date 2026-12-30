@@ -359,9 +359,9 @@ DOCTEST_TEST_CASE("detached NPC technology refresh uses mounted ship names witho
 
 DOCTEST_TEST_CASE("imported setup preferences recover without changing the loaded player count") {
     Fixture fixture;
-    const uint32_t prior_seed = game_random::Get_Random_Seed();
+    const uint32_t prior_seed = game::current_state.random_seed;
     constexpr uint32_t seed = 0x12345678;
-    game_random::Set_Random_Seed(seed);
+    game::current_state.random_seed = seed;
     const int16_t actual_counts[] = {0, 2, 6, MAX_PLAYERS, NEW_GAME_RANDOM_PLAYER_COUNT};
     for (int16_t actual_count : actual_counts) {
         game::current_state.player_count = actual_count;
@@ -386,10 +386,10 @@ DOCTEST_TEST_CASE("imported setup preferences recover without changing the loade
             NEWGAME::Globals_To_Temps();
             NEWGAME::Temps_To_Globals();
             DOCTEST_CHECK(NEWGAME::Player_Count_For_Initialization() == expected);
-            DOCTEST_CHECK(game_random::Get_Random_Seed() == seed);
+            DOCTEST_CHECK(game::current_state.random_seed == seed);
         }
     }
-    game_random::Set_Random_Seed(prior_seed);
+    game::current_state.random_seed = prior_seed;
 }
 
 DOCTEST_TEST_CASE("local settings files normalize only the remembered player count") {
@@ -443,9 +443,9 @@ DOCTEST_TEST_CASE("invalid new-game requests fail before resetting game or Lua s
         return state;
     };
     const auto before = semantic_state();
-    const uint32_t prior_seed = game_random::Get_Random_Seed();
+    const uint32_t prior_seed = game::current_state.random_seed;
     constexpr uint32_t seed = 0x12345678;
-    game_random::Set_Random_Seed(seed);
+    game::current_state.random_seed = seed;
     const int invalid_counts[] = {INT16_MIN, INT8_MIN, -1, 0, 1, MAX_PLAYERS + 2, INT8_MAX, 256, INT16_MAX};
     for (int count : invalid_counts) {
         DOCTEST_CAPTURE(count);
@@ -458,12 +458,12 @@ DOCTEST_TEST_CASE("invalid new-game requests fail before resetting game or Lua s
         DOCTEST_CHECK(memcmp(&game::current_state.players[0], &player, sizeof(player)) == 0);
         DOCTEST_CHECK(test_ships::Rows(game::current_state)[0] == ship);
         DOCTEST_CHECK(game::current_state.leaders[0] == leader);
-        DOCTEST_CHECK(game_random::Get_Random_Seed() == seed);
+        DOCTEST_CHECK(game::current_state.random_seed == seed);
         const auto after = semantic_state();
         DOCTEST_CHECK(after.prior_event_sequence == before.prior_event_sequence);
         DOCTEST_CHECK(after.prior_topology_generation == before.prior_topology_generation);
     }
-    game_random::Set_Random_Seed(prior_seed);
+    game::current_state.random_seed = prior_seed;
 }
 
 DOCTEST_TEST_CASE("HERODATA imports leader IDs from the fixed catalog slots") {

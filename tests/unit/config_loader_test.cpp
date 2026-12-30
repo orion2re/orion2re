@@ -3763,13 +3763,13 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(::game::current_game, maximum));
         const auto prior = config::Get_Active_Config(::game::current_game)->baseline.effective;
         const bool success = !reject && !config_mismatch;
-        const auto live_rng = game_random::Get_Random_Seed();
+        const auto live_rng = game::current_state.random_seed;
         auto world = std::make_unique<game::s_game_state>(game::current_state);
         world->geometry.max_x = 987;
         world->random_seed = 0x12342134;
         const bool finalized = config::Finalize_Network_Config_Snapshot(::game::current_game, &candidate, lua_bytes.data(), writer.Length(), &error, world.get());
         DOCTEST_CHECK_MESSAGE(finalized == success, error);
-        DOCTEST_CHECK(game_random::Get_Random_Seed() == live_rng);
+        DOCTEST_CHECK(game::current_state.random_seed == live_rng);
         DOCTEST_CHECK(MAPGEN::maximum_star_count == (success ? 101 : 102));
         if (!success) {
             Check_Effective_Config_Equals_(config::Get_Active_Config(::game::current_game)->baseline.effective, prior);

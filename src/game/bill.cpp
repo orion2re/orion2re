@@ -65,7 +65,7 @@ namespace BILL {
         entry = (entry & SPY_MISSION_MASK) | (count & SPY_COUNT_MASK);
     }
 
-    int16_t __cdecl _Get_Paragraph_Max_Width(int16_t width, char* text, int16_t alignment) {
+    int16_t __cdecl _Get_Paragraph_Max_Width(int16_t width, const char* text, int16_t alignment) {
         _Print_Paragraph_Bill(0, 0, width, text, (uint16_t)alignment, 0, nullptr);
         return _pp_max_width;
     }

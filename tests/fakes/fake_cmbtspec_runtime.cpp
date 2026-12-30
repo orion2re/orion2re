@@ -475,9 +475,7 @@ namespace CMBTMIS {
 }
 
 namespace game_random {
-    uint32_t Random(game::s_game_state&, uint32_t maximum) { return Random(maximum); }
-
-    uint32_t __cdecl Random(uint32_t maximum) {
+    uint32_t Random(game::s_game_state&, uint32_t maximum) {
         ++random_call_count;
         return use_random_result ? random_result : maximum;
     }

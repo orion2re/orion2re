@@ -224,9 +224,7 @@ namespace AIPOWER {
 }
 
 namespace game_random {
-    uint32_t Random(game::s_game_state&, uint32_t max_val) { return Random(max_val); }
-
-    uint32_t __cdecl Random(uint32_t max_val) {
+    uint32_t Random(game::s_game_state&, uint32_t max_val) {
         return max_val == 20 ? ship_class_roll : max_val;
     }
 }

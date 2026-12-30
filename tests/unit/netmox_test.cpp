@@ -232,7 +232,7 @@ namespace {
         int16_t saved_num_stars = std::ssize(game::current_state.stars);
         int16_t saved_num_ships = static_cast<int16_t>(game::current_state.ship_slots.size());
         uint16_t saved_max_pop_freighted = SETTLER::max_pop_freighted;
-        uint32_t saved_random_seed = game_random::Get_Random_Seed();
+        uint32_t saved_random_seed = game::current_state.random_seed;
         std::unique_ptr<game::s_game_state> saved_state = std::make_unique<game::s_game_state>(std::move(game::current_state));
         s_animation_header* saved_screen_seg = MOX::screen_seg;
         void (*saved_net_send_hook)(int32_t, int16_t, void*, uint32_t) = netcode::g_net_send_hook;
@@ -265,7 +265,7 @@ namespace {
             SETTLER::max_pop_freighted = saved_max_pop_freighted;
             MOX::screen_seg = saved_screen_seg;
             netcode::g_net_send_hook = saved_net_send_hook;
-            game_random::Set_Random_Seed(saved_random_seed);
+            game::current_state.random_seed = saved_random_seed;
 
             NETMOX::network_session.snapshot_baseline = std::move(saved_baseline);
         }
@@ -904,7 +904,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     const auto expected_stardate = game::current_state.stardate;
     s_settings expected_settings = MOX::settings;
     MOX::Write_Rules(expected_settings, game::current_state.rules);
-    const uint32_t expected_random_seed = game_random::Get_Random_Seed();
+    const uint32_t expected_random_seed = game::current_state.random_seed;
     const int16_t expected_num_players = game::current_state.player_count;
     const int16_t expected_num_stars = std::ssize(game::current_state.stars);
     const int16_t expected_planet_count = static_cast<int16_t>(game::current_state.planets.size());
@@ -971,7 +971,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     test_colonies::Reset();
     game::current_state = std::move(*std::make_unique<game::s_game_state>());
     game::current_state.history_metadata = {};
-    game_random::Set_Random_Seed(0);
+    game::current_state.random_seed = 0;
 
     // A fresh guest has never run local new-game or save-load initialization.
     game::current_session.game_type = 3;
@@ -996,7 +996,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     DOCTEST_CHECK(game_origin::state.date.day == expected_origin.date.day);
     DOCTEST_CHECK(std::string(game_origin::state.player_names) == expected_origin.player_names);
     DOCTEST_CHECK(std::memcmp(&MOX::settings, &expected_settings, sizeof(expected_settings)) == 0);
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_random_seed);
+    DOCTEST_CHECK(game::current_state.random_seed == expected_random_seed);
     DOCTEST_CHECK(game::current_state.player_count == expected_num_players);
     DOCTEST_CHECK(std::ssize(game::current_state.stars) == expected_num_stars);
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == expected_planet_count);
@@ -1324,7 +1324,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     const auto expected_stardate = game::current_state.stardate;
     s_settings expected_settings = MOX::settings;
     MOX::Write_Rules(expected_settings, game::current_state.rules);
-    const uint32_t expected_random_seed = game_random::Get_Random_Seed();
+    const uint32_t expected_random_seed = game::current_state.random_seed;
     const int16_t expected_num_players = game::current_state.player_count;
     const int16_t expected_num_stars = std::ssize(game::current_state.stars);
     const int16_t expected_planet_count = static_cast<int16_t>(game::current_state.planets.size());
@@ -1371,7 +1371,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     test_colonies::Reset();
     game::current_state = std::move(*std::make_unique<game::s_game_state>());
     game::current_state.history_metadata = {};
-    game_random::Set_Random_Seed(0);
+    game::current_state.random_seed = 0;
 
     DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(game::current_game, diff_payload.data(), (size_t)diff_payload_len, 0) == 1);
 
@@ -1382,7 +1382,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     DOCTEST_CHECK(NETMOX::net.host_election_id == expected_net.host_election_id);
     DOCTEST_CHECK(game::current_state.stardate == expected_stardate);
     DOCTEST_CHECK(std::memcmp(&MOX::settings, &expected_settings, sizeof(expected_settings)) == 0);
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_random_seed);
+    DOCTEST_CHECK(game::current_state.random_seed == expected_random_seed);
     DOCTEST_CHECK(game::current_state.player_count == expected_num_players);
     DOCTEST_CHECK(std::ssize(game::current_state.stars) == expected_num_stars);
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == expected_planet_count);

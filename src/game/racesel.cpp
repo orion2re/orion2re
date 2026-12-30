@@ -747,7 +747,7 @@ namespace RACESEL {
         fields::Assign_Auto_Function(RACESEL::Draw_Naming_Popup, 1);
         allocate::Push_Block(MOX::screen_seg);
 
-        const int32_t name_index = (int32_t)game_random::Random(8) + (int32_t)race_idx * 8 - 1;
+                    const int32_t name_index = (int32_t)game_random::Random(owner.world, 8) + (int32_t)race_idx * 8 - 1;
         RACESEL::temp_ruler_name = (char*)farload::Far_Reload_Next_Data(
             "RACENAME.LBX",
             0,

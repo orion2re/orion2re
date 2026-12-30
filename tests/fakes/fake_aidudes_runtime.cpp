@@ -180,9 +180,7 @@ namespace maintain {
 }
 
 namespace game_random {
-    uint32_t Random(game::s_game_state&, uint32_t maximum) { return Random(maximum); }
-
-    uint32_t __cdecl Random(uint32_t maximum) {
+    uint32_t Random(game::s_game_state&, uint32_t maximum) {
         return maximum == 900 ? 1 : 9;
     }
 } // namespace game_random

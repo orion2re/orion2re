@@ -500,12 +500,12 @@ namespace COLREFIT {
 
             char* empty_str = ESTRINGS::E_Strings(12);
             const auto product = COLBLDG::Colony_Production_From_Ship_Design_Index(design_idx);
-            char* selection_name = COLBLDG::Selection_Name(world, COLONY::colony_handle, product);
+            const char* selection_name = COLBLDG::Selection_Name(world, COLONY::colony_handle, product);
 
             if (strcmp(selection_name, empty_str) != 0) {
                 int32_t y = ((179 * (design_idx + 1)) / 8) + 49;
 
-                char* name_to_print = COLBLDG::Selection_Name(world, COLONY::colony_handle, product);
+                const char* name_to_print = COLBLDG::Selection_Name(world, COLONY::colony_handle, product);
                 fonts::Print(183, (int16_t)y, name_to_print);
 
                 char* hull_name = TECHDATA::hull_data[world.players[player_num].ship_designs[design_idx].size].name;

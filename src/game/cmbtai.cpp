@@ -1356,7 +1356,7 @@ namespace CMBTAI {
         return kills;
     }
 
-    int8_t Ai_Self_Destruct_Check(const game::s_game_state& world, int16_t ship_idx) {
+    int8_t Ai_Self_Destruct_Check(game::s_game_state& world, int16_t ship_idx) {
         int8_t ret_val = 0;
         int16_t dist_friendly = 0; // BUG: Original code failed to initialize this variable due to a compiler offset bug
         int16_t dist_enemy = 0;
@@ -1508,7 +1508,7 @@ namespace CMBTAI {
         }
 
         if (score > 0) {
-            if ((int)game_random::Random(100) < score) {
+                    if ((int)game_random::Random(world, 100) < score) {
                 if (ship->current_speed == 0) {
                     ret_val = 1;
                 }

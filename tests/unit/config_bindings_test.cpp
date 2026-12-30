@@ -137,7 +137,7 @@ namespace {
         MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
         game::current_state.players[0].race = STOCK_RACE_ALKARI;
         game::current_state.players[0].traits[trait] = value;
-        game_random::Set_Random_Seed(random_seed);
+        game::current_state.random_seed = random_seed;
         KEN::Init_NPC_Personalities_Objectives_Themes(game::current_state);
         return {
             game::current_state.players[0].objectives,
@@ -2216,7 +2216,7 @@ DOCTEST_TEST_CASE("configured primary trait values drive all NPC theme weights")
         decltype(game::current_state.players) saved_players = game::current_state.players;
         int16_t saved_count = game::current_state.player_count;
         s_settings saved_settings = MOX::settings;
-        uint32_t saved_seed = game_random::Get_Random_Seed();
+        uint32_t saved_seed = game::current_state.random_seed;
 
         s_player_scope() {
             game::current_state.players = player_roster::Make_Roster();
@@ -2227,7 +2227,7 @@ DOCTEST_TEST_CASE("configured primary trait values drive all NPC theme weights")
             game::current_state.players = saved_players;
             game::current_state.player_count = saved_count;
             MOX::settings = saved_settings;
-            game_random::Set_Random_Seed(saved_seed);
+            game::current_state.random_seed = saved_seed;
         }
     } player_scope;
     config::s_config_state state;

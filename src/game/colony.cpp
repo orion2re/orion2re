@@ -337,7 +337,7 @@ namespace COLONY {
         Remap_Draw_Ship_Seg_N_Centered(world, x, y, picture_num);
     }
 
-    bool __cdecl Get_Bldg_CR(int16_t building_id, int16_t* row_out, int16_t* col_out) {
+    bool Get_Bldg_CR(game::s_game_state& world, int16_t building_id, int16_t* row_out, int16_t* col_out) {
         int16_t empty_count = 0;
         *row_out = 0;
         *col_out = 0;
@@ -354,7 +354,7 @@ namespace COLONY {
 
                 if (current_id == 0) {
                     empty_count++;
-                    if (game_random::Random((int32_t)empty_count) == 1) {
+                if (game_random::Random(world, (int32_t)empty_count) == 1) {
                         *row_out = i;
                         *col_out = j;
                     }
@@ -369,11 +369,11 @@ namespace COLONY {
      * @brief Marks a specific colony building as rubble.
      * @param building_id The identifier of the building to destroy.
      */
-    void __cdecl Turn_To_Rubble_CR_Bldg(int16_t building_id) {
+    void Turn_To_Rubble_CR_Bldg(game::s_game_state& world, int16_t building_id) {
         int16_t row;
         int16_t col;
 
-        if (Get_Bldg_CR(building_id, &row, &col)) {
+        if (Get_Bldg_CR(world, building_id, &row, &col)) {
             full_draw = 1;
             // Value 8 represents the 'Rubble' state for a building
             colony_bldgs[row].buildings[col] = 8;
@@ -996,7 +996,7 @@ namespace COLONY {
             return;
         }
 
-        char* selection_name = COLBLDG::Selection_Name(world, COLONY::colony_handle, production_id);
+        const char* selection_name = COLBLDG::Selection_Name(world, COLONY::colony_handle, production_id);
         char* planet_name = HACCESS::Get_Planet_Name(world, colony->planet_id);
         char* format = ESTRINGS::E_Strings(ESTR_S_FINISHED_BUILDING_S_PLACE_YOUR_ORDERS_FOR_FUTURE_PRODUCTION);
         snprintf(buffer, sizeof(buffer), format, planet_name, selection_name);
@@ -1840,7 +1840,7 @@ namespace COLONY {
                     snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x107), CR_Building_Name((int16_t)bldg_id), quote->refund);
                     if (GENDRAW::Do_Confirmation_Box(owner, buffer) && colony_handle == colony && MOX::local_player == player &&
                         production::Apply_Building_Scrap(world, *quote)) {
-                        Turn_To_Rubble_CR_Bldg((int16_t)bldg_id);
+                        Turn_To_Rubble_CR_Bldg(world, (int16_t)bldg_id);
                     }
 
                     Show_Colony_Screen();

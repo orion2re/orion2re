@@ -67,7 +67,7 @@ namespace CMBTAI {
 
     void Crystal_Control(game::s_game& owner, int16_t ship_idx);
 
-    int8_t Ai_Self_Destruct_Check(const game::s_game_state& world, int16_t ship_idx);
+    int8_t Ai_Self_Destruct_Check(game::s_game_state& world, int16_t ship_idx);
 
     /** Returns ship edge-to-edge distance in tactical squares. */
     int16_t Range_To_Ship_Squares(const game::s_game_state& world, const game::s_combat_context& combat,

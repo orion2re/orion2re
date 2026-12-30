@@ -123,7 +123,7 @@ namespace INITGAME {
         orion2re::lua::game::Reset_Semantic_State();
         const bool random_player_count =
             num_players == NEW_GAME_RANDOM_PLAYER_COUNT;
-        num_players = Resolve_New_Game_Player_Count(num_players, world.players.data());
+        num_players = Resolve_New_Game_Player_Count(world, num_players);
         if (random_player_count) {
             MOX::settings.number_of_players = NEW_GAME_RANDOM_PLAYER_COUNT;
         }
@@ -349,14 +349,14 @@ namespace INITGAME {
             auto& leader = state.leaders.at(i);
             if (i == OFFICER::progression.special_leaders.random_skills_colony_leader_id) {
                 // Special handling for leader at index 41
-                OFFICER::Get_Random_Skills(&leader.special_skills, &leader.general_skills, 2, 5, 1);
+                OFFICER::Get_Random_Skills(state, &leader.special_skills, &leader.general_skills, 2, 5, 1);
             } else if (i == OFFICER::progression.special_leaders.random_skills_ship_officer_id) {
                 // Special handling for leader at index 52
-                OFFICER::Get_Random_Skills(&leader.special_skills, &leader.general_skills, 1, 5, 1);
+                OFFICER::Get_Random_Skills(state, &leader.special_skills, &leader.general_skills, 1, 5, 1);
             } else if (i == 65) {
                 // Special randomized tech application for leader at index 65
-                leader.tech_application[0] = (uint8_t)game_random::Random(101);
-                leader.tech_application[1] = (uint8_t)game_random::Random(102) + 101;
+                leader.tech_application[0] = (uint8_t)game_random::Random(state, 101);
+                leader.tech_application[1] = (uint8_t)game_random::Random(state, 102) + 101;
             }
 
             // Calculate and set the skill value for this leader.

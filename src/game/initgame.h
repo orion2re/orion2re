@@ -43,9 +43,7 @@ namespace INITGAME {
         int16_t fallback_player_count);
 
     /** Resolves the Random setup marker after human player slots are known. */
-    int16_t Resolve_New_Game_Player_Count(
-        int16_t requested_player_count,
-        const s_player* players);
+    int16_t Resolve_New_Game_Player_Count(game::s_game_state& world, int16_t requested_player_count);
 
     /** Converts generated system-monster markers into ship instances on the map. */
     void Make_System_Monsters_Into_Ships(game::s_game_state& state, MAPGEN::s_generation_rolls& rolls,

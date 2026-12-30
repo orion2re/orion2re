@@ -207,9 +207,9 @@ namespace MSG_ {
                             if (game::Is_Keyed_Ship_Notice(product_id)) {
                                 const auto key = build_msg.next_ship.get();
                                 product_name = [&] { const auto entry = world.ships.find(key); return entry == world.ships.end() ? nullptr : &entry->second; }()
-                                    ? COLBLDG::Selection_Name(game::Queued_Ship_Product(key)) : "ship record unavailable";
+                                    ? COLBLDG::Selection_Name(world, COLONY::colony_handle, game::Queued_Ship_Product(key)) : "ship record unavailable";
                             } else {
-                                product_name = AIBUILD::Product_Name(product_id);
+                                product_name = AIBUILD::Product_Name(world, COLONY::colony_handle, product_id);
                             }
                             snprintf(details_text, sizeof(details_text), queue_fmt, product_name);
                             strlcat(out_text, details_text, out_text_size);

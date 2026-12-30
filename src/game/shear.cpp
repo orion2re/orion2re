@@ -825,13 +825,13 @@ namespace shear {
         }
     }
 
-    void __cdecl Jumble_Bitmap_Pixels(uint8_t* src_buf, uint32_t jumble_mask, uint32_t noise_threshold, uint8_t* dst_buf, uint32_t width, uint32_t height) {
+    void Jumble_Bitmap_Pixels(game::s_game_state& world, uint8_t* src_buf, uint32_t jumble_mask, uint32_t noise_threshold, uint8_t* dst_buf, uint32_t width, uint32_t height) {
         shear::noise_threshold = noise_threshold;
         shear::jumble_mask = jumble_mask;
 
         // The original loads 1000 into EAX, but Random_ reads the saved ESI stack slot instead.
         const uint32_t random_max = 0xFFFF0000u | (height & 0xFFFFu);
-        shear::noise_start_index = (game_random::Random(random_max) - 1) & 0xFFFF;
+        shear::noise_start_index = (game_random::Random(world, random_max) - 1) & 0xFFFF;
 
         uint32_t pixel_count = (width * height) - shear::jumble_mask - shear::jumble_mask;
 

@@ -254,9 +254,9 @@ namespace COLONY {
 
     void __cdecl Sort_Bldg_Array_Columns();
 
-    bool __cdecl Get_Bldg_CR(int16_t building_id, int16_t* row_out, int16_t* col_out);
+    bool Get_Bldg_CR(game::s_game_state& world, int16_t building_id, int16_t* row_out, int16_t* col_out);
 
-    void __cdecl Turn_To_Rubble_CR_Bldg(int16_t building_id);
+    void Turn_To_Rubble_CR_Bldg(game::s_game_state& world, int16_t building_id);
 
     void __cdecl Bldg_Back_To_Front(int16_t building_type, int16_t* out_val1, int16_t* out_val2);
 

@@ -101,11 +101,7 @@ namespace TEST_SHIPMOVE {
 
 namespace game_random {
     uint32_t Random(game::s_game_state& world, uint32_t max_val) {
-        return use_seeded_random ? Random_From_Seed(world.random_seed, max_val) : Random(max_val);
-    }
-
-    uint32_t __cdecl Random(uint32_t) {
-        return 1;
+        return use_seeded_random ? Random_From_Seed(world.random_seed, max_val) : 1;
     }
 } // namespace game_random
 

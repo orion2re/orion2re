@@ -830,7 +830,7 @@ namespace COMBAT1 {
                                             int16_t f12 = MOX::new_message.arg2;
                                             int16_t f14 = MOX::new_message.arg3;
                                             int16_t f8 = MOX::new_message.message_code;
-                                            game_random::Set_Random_Seed(MOX::new_message.random_seed);
+                                        owner.world.random_seed = MOX::new_message.random_seed;
                                             struct_::Clear_Structure(&MOX::new_message, sizeof(MOX::new_message));
 
                                             NETMOX::Net_Debug_Log(

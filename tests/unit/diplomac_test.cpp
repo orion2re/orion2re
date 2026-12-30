@@ -21,9 +21,7 @@ namespace {
         int16_t ship_count = static_cast<int16_t>(game::current_state.ship_slots.size());
         int16_t star_count = std::ssize(game::current_state.stars);
         decltype(diplodef::personality_relation_modifiers) modifiers;
-        int32_t stardate = MOX::stardate;
-        decltype(MOX::settings.game_difficulty) difficulty = MOX::settings.game_difficulty;
-        uint32_t seed = game_random::Get_Random_Seed();
+        uint32_t seed = game::current_state.random_seed;
         decltype(diplomac::alternate_diplomacy) alternate = diplomac::alternate_diplomacy;
         uint8_t population_check = diplomac::sneak_attack_population_check;
 
@@ -38,9 +36,7 @@ namespace {
             ship_slots::Resize(game::current_state, ship_count);
             test_stars::Resize(star_count);
             memcpy(diplodef::personality_relation_modifiers, modifiers, sizeof(modifiers));
-            MOX::stardate = stardate;
-            MOX::settings.game_difficulty = difficulty;
-            game_random::Set_Random_Seed(seed);
+            game::current_state.random_seed = seed;
             diplomac::alternate_diplomacy = alternate;
             diplomac::sneak_attack_population_check = population_check;
         }
@@ -470,11 +466,11 @@ DOCTEST_TEST_CASE("Only a unique accepted council ruling yields a winner") {
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "diplomacy fixtures preserve deterministic proposal modifier rolls") {
     TEST_DIPLOMAC::Reset_();
-    DOCTEST_CHECK(game_random::Random(100) == 1);
-    DOCTEST_CHECK(game_random::Random(30) == 1);
+    DOCTEST_CHECK(game_random::Random(game::current_state, 100) == 1);
+    DOCTEST_CHECK(game_random::Random(game::current_state, 30) == 1);
     TEST_DIPLOMAC::Reset_();
-    DOCTEST_CHECK(game_random::Random(100) == 1);
-    DOCTEST_CHECK(game_random::Random(50) == 1);
+    DOCTEST_CHECK(game_random::Random(game::current_state, 100) == 1);
+    DOCTEST_CHECK(game_random::Random(game::current_state, 50) == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "diplomacy does not resolve missing or out-of-roster player keys") {
@@ -482,7 +478,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "diplomacy does not resolve missing
     auto& state = game::current_state;
     const auto player = state.players.at(0).id;
     const auto before = state.players.at(0);
-    const auto seed = game_random::Get_Random_Seed();
+    const auto seed = game::current_state.random_seed;
     void (*const cancellations[])(game::s_game_state&, game::id_player, game::id_player) = {
         diplomac::Break_Trade, diplomac::Break_Research, diplomac::Break_Tribute};
     for (const auto missing : {game::NO_PLAYER, game::id_player{65536}}) {
@@ -495,7 +491,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "diplomacy does not resolve missing
         }
     }
     DOCTEST_CHECK(state.players.at(0) == before);
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == seed);
+    DOCTEST_CHECK(game::current_state.random_seed == seed);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "accepted stop spying demand protects the requester instead of slot zero") {
@@ -548,7 +544,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "breaking research scores wars and 
             world.players[third_party].treaty[scenario.at_war] = war;
         }
 
-        game_random::Set_Random_Seed(14); // Score roll 120, personality roll 48.
+        game::current_state.random_seed = 14; // Score roll 120, personality roll 48.
         int16_t response = 0;
         diplomac::Get_Break_Research_Message(game::current_state, game::id_player{sender}, game::id_player{responder}, &response);
 
@@ -927,22 +923,22 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty replies thank the proposer 
         players[1].relations[0] = 100;
 
         const uint32_t seed = 9;
-        game_random::Set_Random_Seed(seed);
-        game_random::Random(100);
-        game_random::Random(30);
+        game::current_state.random_seed = seed;
+        game_random::Random(game::current_state, 100);
+        game_random::Random(game::current_state, 30);
         if (proposal.rolls_for_alliance) {
-            game_random::Random(3);
+            game_random::Random(game::current_state, 3);
         }
-        DOCTEST_REQUIRE(game_random::Random(4) == 1);
-        const uint32_t expected_seed = game_random::Get_Random_Seed();
+        DOCTEST_REQUIRE(game_random::Random(game::current_state, 4) == 1);
+        const uint32_t expected_seed = game::current_state.random_seed;
 
         const auto check_reply = [&](int16_t expected_response, diplomac::s_conversation& active) {
             players[0].treaty_modifier[1] = 0;
-            game_random::Set_Random_Seed(seed);
+            game::current_state.random_seed = seed;
             int16_t response = 0;
             DOCTEST_CHECK(Check_Proposal_(proposal.proposal_type, &response, &active) == 3);
             DOCTEST_CHECK(response == expected_response);
-            DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
+            DOCTEST_CHECK(game::current_state.random_seed == expected_seed);
         };
 
         check_reply(proposal.default_response, conversation);

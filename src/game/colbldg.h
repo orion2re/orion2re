@@ -102,15 +102,15 @@ namespace COLBLDG {
 
     int16_t __cdecl Calc_Font_Off();
 
-    void __cdecl Get_Font_Off_For_Buildings(int16_t* offset);
+    void Get_Font_Off_For_Buildings(const game::s_game_state& world, int16_t* offset);
 
-    void __cdecl Get_Font_Off_For_Military(int16_t* font_offset);
+    void Get_Font_Off_For_Military(const game::s_game_state& world, int16_t* font_offset);
 
-    void __cdecl Calculate_Building_Array();
+    void Calculate_Building_Array(game::s_game_state& world);
 
-    void __cdecl Calculate_Military_Array();
+    void Calculate_Military_Array(game::s_game_state& world);
 
-    int16_t __cdecl Star_N_Uncolonized_Worlds(int16_t star_index);
+    int16_t Star_N_Uncolonized_Worlds(const game::s_game_state& world, int16_t star_index);
 
     int16_t __cdecl N_Prods_In_Queue(game::colony_product product_id);
 
@@ -124,7 +124,7 @@ namespace COLBLDG {
     extern int16_t military_indexes[54];
     extern int16_t military_fields[54];
 
-    void __cdecl Build_Arrays();
+    void Build_Arrays(game::s_game_state& world);
 
     /**
      * Creates a queued ship instance from a player design at a colony.
@@ -195,19 +195,19 @@ namespace COLBLDG {
 
     void __cdecl Clear_Last_App_Desc();
 
-    void __cdecl Update_Fields();
+    void Update_Fields(const game::s_game_state& world);
 
     bool Apply_Build_Queue_Hotkey(game::s_game_state& world, int16_t field_id);
 
     void Draw_Build_Queue_Popup(game::s_game& owner);
 
-    void __cdecl Draw_Buildings_List();
+    void Draw_Buildings_List(const game::s_game_state& world);
 
-    void __cdecl Draw_Militarys_List();
+    void Draw_Militarys_List(game::s_game_state& world);
 
     int16_t __cdecl Auto_Design_Type(int16_t design_code);
 
-    void __cdecl Draw_Build_Queue();
+    void Draw_Build_Queue(const game::s_game_state& world);
 
     void Draw_Current_Selection(game::s_game_state& world);
 
@@ -217,7 +217,7 @@ namespace COLBLDG {
      * @param product_idx Building, ship, or special product identifier.
      * @param line_count In/out line counter used for vertical placement.
      */
-    void Draw_Cost_And_Time_Info(const game::s_game_state& world, game::id_colony colony_idx, game::colony_product product_idx, int16_t* line_count);
+    void Draw_Cost_And_Time_Info(game::s_game_state& world, game::id_colony colony_idx, game::colony_product product_idx, int16_t* line_count);
 
     void __cdecl Draw_Ship_Design_Info2(s_ship_design* design);
 
@@ -277,14 +277,13 @@ namespace COLBLDG {
 
     void __cdecl Get_App_Description_String(char* dest_str, uint32_t dest_str_size, int16_t app_id);
 
-    void Draw_Building_Info(const game::s_game_state& world, int16_t building_idx);
+    void Draw_Building_Info(game::s_game_state& world, int16_t building_idx);
 
     void Draw_Ship_Info(game::s_game_state& world, game::colony_product item);
 
     void __cdecl Draw_Active_Prod();
 
-    char* __cdecl Selection_Name(game::colony_product id);
-    char* Selection_Name(game::s_game_state& world, game::id_colony design_colony, game::colony_product id);
+    const char* Selection_Name(const game::s_game_state& world, game::id_colony design_colony, game::colony_product id);
 
     extern s_mouse_list mouse_list_to[4];
     extern s_mouse_list mouse_list_what;
@@ -294,9 +293,9 @@ namespace COLBLDG {
     void Add_Refited_Ship_To_Queue(game::s_game& owner);
     int8_t __cdecl Something_Behind_Settting();
     void __cdecl Squish_Out_Queue_Slot(int16_t slot_idx);
-    void __cdecl Do_Draw_Build_Queue();
-    void __cdecl Do_Exit_Screen_Cleanup();
-    void __cdecl Remove_Ships(int8_t flag);
+    void Do_Draw_Build_Queue(const game::s_game_state& world);
+    void Do_Exit_Screen_Cleanup(game::s_game_state& world);
+    void Remove_Ships(game::s_game_state& world, int8_t flag);
     int16_t __cdecl First_Prod_Queue_Slot(game::colony_product prod_idx);
     void Delete_From_Queue(game::s_game& owner, int16_t slot_idx);
     int8_t Add_To_Queue(game::s_game& owner, game::colony_product prod_idx);
@@ -316,5 +315,4 @@ namespace COLBLDG {
 
     void __cdecl Print_Selection_Centered(const char* text);
 
-    char* __cdecl Option_String(int16_t option_id);
 } // namespace COLBLDG

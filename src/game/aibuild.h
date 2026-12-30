@@ -162,7 +162,7 @@ namespace AIBUILD {
     /** Returns the display name for a colony production item.
      * @param product_id Building or project id to name.
      */
-    char* __cdecl Product_Name(int16_t product_id);
+    const char* Product_Name(const game::s_game_state& world, game::id_colony design_colony, int16_t product_id);
 
     /** Assigns a fresh autobuild target without recalculating current-turn production.
      * @param colony Colony to update.

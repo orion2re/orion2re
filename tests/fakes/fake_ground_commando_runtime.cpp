@@ -290,14 +290,7 @@ namespace RUSS {
 } // namespace RUSS
 
 namespace game_random {
-    uint32_t Random(game::s_game_state&, uint32_t bound) { return Random(bound); }
-
-    uint32_t __cdecl Get_Random_Seed() {
-        ++test_ground_commando_runtime::seed_queries;
-        return test_ground_commando_runtime::random_seed;
-    }
-
-    uint32_t __cdecl Random(uint32_t bound) {
+    uint32_t Random(game::s_game_state&, uint32_t bound) {
         random_bounds.push_back(bound);
         return random_result;
     }

@@ -42,7 +42,7 @@ namespace ANTAROOM {
         fields::Clear_Fields();
 
         Reload_Main_Antaran_Room_Screen();
-        Get_Antaran_Room_Message(1 - message_set_index);
+        Get_Antaran_Room_Message(owner.world, 1 - message_set_index);
 
         bool is_done = false;
         fields::Assign_Auto_Function(Draw_Main_Antaran_Room_Screen, 2);
@@ -104,10 +104,10 @@ namespace ANTAROOM {
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
     }
 
-    void __cdecl Get_Antaran_Room_Message(int16_t message_index) {
+    void Get_Antaran_Room_Message(game::s_game_state& world, int16_t message_index) {
         char buffer[200];
 
-        uint32_t random_val = game_random::Random(4);
+        uint32_t random_val = game_random::Random(world, 4);
         int16_t message_lbx_index = (int16_t)(random_val + (message_index + (uint8_t)MOX::settings.language * 2) * 4 - 1);
 
         string_overrides::Load_Message("antarmsg.LBX", message_lbx_index, 0, sizeof(buffer),

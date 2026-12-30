@@ -200,11 +200,10 @@ TEST_CASE("technology setup composes writes and preserves completed RNG draws") 
     orion2re::lua::Commit_Mod_Runtimes(game::current_game, &runtimes);
 
     constexpr uint32_t SEED = 0x24681357;
-    game_random::Set_Random_Seed(SEED);
-    game_random::Random(100);
-    game_random::Random(100);
-    const uint32_t expected_seed = game_random::Get_Random_Seed();
-    game_random::Set_Random_Seed(SEED);
+    uint32_t expected_seed = SEED;
+    game_random::Random_From_Seed(expected_seed, 100);
+    game_random::Random_From_Seed(expected_seed, 100);
+    game::current_state.random_seed = SEED;
     const orion2re::lua::game::s_technology_setup_event event = {7};
     std::string diagnostic;
     CAPTURE(diagnostic);
@@ -214,7 +213,7 @@ TEST_CASE("technology setup composes writes and preserves completed RNG draws") 
         TECHDATA::technology_fields,
         TECHDATA::starting_tech_field_ids,
         &diagnostic));
-    CHECK(game_random::Get_Random_Seed() == expected_seed);
+    CHECK(game::current_state.random_seed == expected_seed);
     CHECK(TECHDATA::technology_applications[TECH_APP_PLASMA_CANNON]
               .tech_field_id == TECH_FIELD_PLASMA_PHYSICS);
     const orion2re::lua::game::s_player_setup_event player_event = {game::id_player{0}};
@@ -236,22 +235,22 @@ TEST_CASE("technology setup composes writes and preserves completed RNG draws") 
         reconstructed, &load_diagnostic));
     CHECK(TECHDATA::technology_applications[TECH_APP_PLASMA_CANNON]
               .tech_field_id == installed_field);
-    CHECK(game_random::Get_Random_Seed() == expected_seed);
+    CHECK(game::current_state.random_seed == expected_seed);
     orion2re::lua::Commit_Mod_Runtimes(game::current_game, &reconstructed);
     CHECK(TECHDATA::technology_applications[TECH_APP_PLASMA_CANNON]
               .tech_field_id == installed_field);
-    CHECK(game_random::Get_Random_Seed() == expected_seed);
+    CHECK(game::current_state.random_seed == expected_seed);
 
     MOX::game_type = 3;
-    game_random::Set_Random_Seed(SEED);
+    game::current_state.random_seed = SEED;
     {
         orion2re::lua::game::s_network_new_game_host_scope host_setup;
         REQUIRE(TECHINIT::Finalize_Configured_New_Game_Technology(game::current_game, &diagnostic));
     }
-    CHECK(game_random::Get_Random_Seed() == expected_seed);
-    game_random::Set_Random_Seed(SEED);
+    CHECK(game::current_state.random_seed == expected_seed);
+    game::current_state.random_seed = SEED;
     REQUIRE(TECHINIT::Finalize_Configured_New_Game_Technology(game::current_game, &diagnostic));
-    CHECK(game_random::Get_Random_Seed() == SEED);
+    CHECK(game::current_state.random_seed == SEED);
     Shutdown_Files_(&files);
 }
 
@@ -296,14 +295,13 @@ TEST_CASE("technology setup failures preserve completed live writes and RNG draw
           "    game.technology.fields:get('advanced_biology')\n"
           "  error('stop')\n"
           "end)\n");
-    game_random::Set_Random_Seed(SEED);
-    game_random::Random(100);
-    const uint32_t one_draw_seed = game_random::Get_Random_Seed();
-    game_random::Set_Random_Seed(SEED);
+    uint32_t one_draw_seed = SEED;
+    game_random::Random_From_Seed(one_draw_seed, 100);
+    game::current_state.random_seed = SEED;
     std::string diagnostic;
     CHECK_FALSE(TECHINIT::Finalize_Configured_New_Game_Technology(
         game::current_game, &diagnostic));
-    CHECK(game_random::Get_Random_Seed() == one_draw_seed);
+    CHECK(game::current_state.random_seed == one_draw_seed);
     CHECK(TECHDATA::technology_applications[TECH_APP_PLASMA_CANNON]
               .tech_field_id == TECH_FIELD_ADVANCED_BIOLOGY);
     technology_guard.Restore_();
@@ -315,10 +313,10 @@ TEST_CASE("technology setup failures preserve completed live writes and RNG draw
           "  while true do end\n"
           "end)\n",
         2000);
-    game_random::Set_Random_Seed(SEED);
+    game::current_state.random_seed = SEED;
     CHECK_FALSE(TECHINIT::Finalize_Configured_New_Game_Technology(
         game::current_game, &diagnostic));
-    CHECK(game_random::Get_Random_Seed() == one_draw_seed);
+    CHECK(game::current_state.random_seed == one_draw_seed);
     unchanged();
 
     orion2re::lua::Reset_Mod_Runtimes(::game::current_game);
@@ -332,11 +330,11 @@ TEST_CASE("technology setup failures preserve completed live writes and RNG draw
           "  applications:get('advanced_damage_control').field = field\n"
           "  applications:get('alien_management_center').field = field\n"
           "end)\n");
-    game_random::Set_Random_Seed(SEED);
+    game::current_state.random_seed = SEED;
     CHECK_FALSE(TECHINIT::Finalize_Configured_New_Game_Technology(
         game::current_game, &diagnostic));
     CAPTURE(diagnostic);
-    CHECK(game_random::Get_Random_Seed() == one_draw_seed);
+    CHECK(game::current_state.random_seed == one_draw_seed);
     const std::int16_t reassigned_applications[] = {
         TECH_APP_ACHILLES_TARGETING_UNIT,
         TECH_APP_ADAMANTIUM_ARMOR,
@@ -358,17 +356,16 @@ TEST_CASE("game RNG directly advances the native deterministic stream") {
     orion2re::lua::game::Reset_Semantic_State();
 
     constexpr uint32_t INITIAL_SEED = 0x12345678;
-    game_random::Set_Random_Seed(INITIAL_SEED);
+    uint32_t expected_seed = INITIAL_SEED;
     lua_Integer expected_setup =
-        static_cast<lua_Integer>(game_random::Random(20)) - 10;
+        static_cast<lua_Integer>(game_random::Random_From_Seed(expected_seed, 20)) - 10;
     lua_Integer expected_read_only =
-        static_cast<lua_Integer>(game_random::Random(200)) - 100;
+        static_cast<lua_Integer>(game_random::Random_From_Seed(expected_seed, 200)) - 100;
     lua_Integer expected_mutable =
-        static_cast<lua_Integer>(game_random::Random(10)) + 10;
+        static_cast<lua_Integer>(game_random::Random_From_Seed(expected_seed, 10)) + 10;
     lua_Integer expected_rule =
-        static_cast<lua_Integer>(game_random::Random(20)) + 20;
-    const uint32_t expected_seed = game_random::Get_Random_Seed();
-    game_random::Set_Random_Seed(INITIAL_SEED);
+        static_cast<lua_Integer>(game_random::Random_From_Seed(expected_seed, 20)) + 20;
+    game::current_state.random_seed = INITIAL_SEED;
 
     const orion2re::lua::s_lua_event_descriptor events[] = {
         {"test.setup", 1},
@@ -467,10 +464,10 @@ TEST_CASE("game RNG directly advances the native deterministic stream") {
         &rule_result,
         &result, nullptr, &game::current_state));
     CHECK(rule_result == expected_rule);
-    CHECK(game_random::Get_Random_Seed() == expected_seed);
+    CHECK(game::current_state.random_seed == expected_seed);
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
         runtime, "test.invalid", nullptr, nullptr, &result, nullptr, &game::current_state));
-    CHECK(game_random::Get_Random_Seed() == expected_seed);
+    CHECK(game::current_state.random_seed == expected_seed);
     orion2re::lua::Destroy_Mod_Runtime(runtime);
 }
 

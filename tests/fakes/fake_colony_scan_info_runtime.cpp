@@ -112,7 +112,7 @@ namespace HACCESS {
 }
 
 namespace COLBLDG {
-    char* Selection_Name(game::s_game_state&, game::id_colony, game::colony_product) {
+    const char* Selection_Name(const game::s_game_state&, game::id_colony, game::colony_product) {
         return size_medium;
     }
 }

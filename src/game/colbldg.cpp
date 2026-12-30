@@ -15,9 +15,9 @@ namespace COLBLDG {
 
     bool warn_blockers = true;
 
-    void Commit_Autobuild_State() {
+    void Commit_Autobuild_State(game::s_game_state& world) {
         if (BUILD_QUEUE::autobuild_settings.enabled == 0) {
-            game::current_state.colonies.at(COLONY::colony_handle).auto_building =
+            world.colonies.at(COLONY::colony_handle).auto_building =
                 static_cast<uint8_t>(colony_auto_building);
         }
     }
@@ -87,7 +87,7 @@ namespace COLBLDG {
         return (COLONY::step_squish >= 5 ? 1 : 0) + 2;
     }
 
-    void __cdecl Get_Font_Off_For_Military(int16_t* font_offset) {
+    void Get_Font_Off_For_Military(const game::s_game_state& world, int16_t* font_offset) {
         if (n_military_indexes <= 0) {
             return;
         }
@@ -97,7 +97,7 @@ namespace COLBLDG {
             do {
                 fonts::Set_Font_Style_Shadow_Down(4 - *font_offset, &l_font_color_array);
 
-                char* selection_name = Selection_Name(military_indexes[i]);
+                const char* selection_name = Selection_Name(world, COLONY::colony_handle, military_indexes[i]);
 
                 text_width = BILL::_Get_Paragraph_Max_Width(0x280, selection_name, 0);
 
@@ -112,7 +112,7 @@ namespace COLBLDG {
         }
     }
 
-    void __cdecl Get_Font_Off_For_Buildings(int16_t* font_offset) {
+    void Get_Font_Off_For_Buildings(const game::s_game_state& world, int16_t* font_offset) {
         for (int16_t i = 0; i < n_building_indexes; ++i) {
             int16_t width;
             do {
@@ -127,7 +127,7 @@ namespace COLBLDG {
 
                 fonts::Set_Font_Style_Shadow_Down(4 - *font_offset, colors);
 
-                char* name = Selection_Name(building_idx);
+                const char* name = Selection_Name(world, COLONY::colony_handle, building_idx);
                 width = BILL::_Get_Paragraph_Max_Width(0x280, name, 0);
 
                 if (width > 171) {
@@ -230,7 +230,7 @@ namespace COLBLDG {
         return strcmp(Build_List_Product_Name(*bld1), Build_List_Product_Name(*bld2));
     }
 
-    void __cdecl Calculate_Building_Array() {
+    void Calculate_Building_Array(game::s_game_state& world) {
         building_indexes[0] = COLONY_PRODUCTION_TRADE_GOODS;
         n_building_indexes = 1;
         if (COLCALC::disable_housing == 0) {
@@ -238,7 +238,7 @@ namespace COLBLDG {
         }
 
         for (int16_t building_id = BUILDING_NO_BUILDING + 1; building_id < BUILDING_COUNT; ++building_id) {
-            uint8_t can_build = COLCALC::Colony_Can_Build_Product(&game::current_state.colonies.at(COLONY::colony_handle), building_id);
+            uint8_t can_build = COLCALC::Colony_Can_Build_Product(world, &world.colonies.at(COLONY::colony_handle), building_id);
 
             if ((((n_building_indexes <= 54) && can_build == 1) || COLONY::cheats) && building_id != BUILDING_COLONY_BASE) {
                 int16_t current_index = n_building_indexes;
@@ -254,28 +254,28 @@ namespace COLBLDG {
             qsort_building_by_name);
     }
 
-    void __cdecl Calculate_Military_Array() {
+    void Calculate_Military_Array(game::s_game_state& world) {
         n_military_indexes = 0;
 
-        s_colony& colony = game::current_state.colonies.at(COLONY::colony_handle);
-        s_planet_data& planet = game::current_state.planets.at(colony.planet_id);
+        s_colony& colony = world.colonies.at(COLONY::colony_handle);
+        const s_planet_data& planet = world.planets.at(colony.planet_id);
 
-        int16_t uncolonized_worlds = Star_N_Uncolonized_Worlds(game::Star_Row(game::current_state, planet.star_id));
+        int16_t uncolonized_worlds = Star_N_Uncolonized_Worlds(world, game::Star_Row(world, planet.star_id));
         if (N_Prods_In_Queue(BUILDING_COLONY_BASE) < uncolonized_worlds) {
-            if (COLCALC::Colony_Can_Build_Product(&colony, BUILDING_COLONY_BASE)) {
+            if (COLCALC::Colony_Can_Build_Product(world, &colony, BUILDING_COLONY_BASE)) {
                 military_indexes[n_military_indexes++] = BUILDING_COLONY_BASE;
             }
         }
 
-        s_player& current_player = game::current_state.players.at(MOX::local_player.id);
+        const s_player& current_player = world.players.at(MOX::local_player.id);
 
         if (current_player.tech_applications[TECH_APP_FREIGHTERS] == TECH_RESEARCH_STATUS_RESEARCHED) {
-            if (COLCALC::Colony_Can_Build_Product(&colony, COLONY_PRODUCTION_FREIGHTERS)) {
+            if (COLCALC::Colony_Can_Build_Product(world, &colony, COLONY_PRODUCTION_FREIGHTERS)) {
                 military_indexes[n_military_indexes++] = COLONY_PRODUCTION_FREIGHTERS;
             }
         }
 
-        s_player& owner_player = game::current_state.players.at(colony.owner.id);
+        const s_player& owner_player = world.players.at(colony.owner.id);
 
         if (owner_player.ship_range > 0 && owner_player.ship_speed != 0) {
             if (owner_player.tech_applications[TECH_APP_COLONY_SHIP] == TECH_RESEARCH_STATUS_RESEARCHED) {
@@ -297,12 +297,12 @@ namespace COLBLDG {
 
             for (int16_t i = 0; i < SHIP_SIZE_COUNT; ++i) {
                 const char* default_design_text = ESTRINGS::E_Strings(12 /* HESTR_00C_YOUR_CURRENT_DESIGN_IS */);
-                const char* design_name = Selection_Name(COLBLDG::Colony_Production_From_Ship_Design_Index(i));
+                const char* design_name = Selection_Name(world, COLONY::colony_handle, COLBLDG::Colony_Production_From_Ship_Design_Index(i));
 
                 if (strcmp(default_design_text, design_name) != 0) {
                     bool can_build = false;
 
-                    if (game::current_state.rules.strategic_combat_flag == 0) {
+                    if (world.rules.strategic_combat_flag == 0) {
                         can_build = true;
                     } else if (current_player.ship_designs[i].size == SHIP_SIZE_TITAN) {
                         can_build = owner_player.tech_applications[TECH_APP_TITAN_CONSTRUCTION] ==
@@ -325,16 +325,16 @@ namespace COLBLDG {
             military_indexes[n_military_indexes++] = COLONY_PRODUCTION_SEPARATOR;
         }
 
-        if (COLCALC::Colony_Can_Build_Product(&colony, COLONY_PRODUCTION_FARMER)) {
+        if (COLCALC::Colony_Can_Build_Product(world, &colony, COLONY_PRODUCTION_FARMER)) {
             military_indexes[n_military_indexes++] = COLONY_PRODUCTION_FARMER;
         }
-        if (COLCALC::Colony_Can_Build_Product(&colony, COLONY_PRODUCTION_WORKER)) {
+        if (COLCALC::Colony_Can_Build_Product(world, &colony, COLONY_PRODUCTION_WORKER)) {
             military_indexes[n_military_indexes++] = COLONY_PRODUCTION_WORKER;
         }
-        if (COLCALC::Colony_Can_Build_Product(&colony, COLONY_PRODUCTION_SCIENTIST)) {
+        if (COLCALC::Colony_Can_Build_Product(world, &colony, COLONY_PRODUCTION_SCIENTIST)) {
             military_indexes[n_military_indexes++] = COLONY_PRODUCTION_SCIENTIST;
         }
-        if (COLCALC::Colony_Can_Build_Product(&colony, COLONY_PRODUCTION_SPY)) {
+        if (COLCALC::Colony_Can_Build_Product(world, &colony, COLONY_PRODUCTION_SPY)) {
             military_indexes[n_military_indexes++] = COLONY_PRODUCTION_SPY;
         }
     }
@@ -415,7 +415,7 @@ namespace COLBLDG {
         }
     }
 
-    void __cdecl Update_Fields() {
+    void Update_Fields(const game::s_game_state& world) {
         ::fields::Clear_Fields();
 
         fields[0] = ::fields::Add_Button_Field(493, 447, ESTRINGS::E_Strings(12), anims[1], ESTRINGS::E_Strings(12), 40);
@@ -428,7 +428,7 @@ namespace COLBLDG {
 
         fields[2] = ::fields::Add_Radio_Button_Field(490, 342, ESTRINGS::E_Strings(12), anims[2], (int16_t*)&colony_auto_building, ESTRINGS::E_Strings(12), 41);
 
-        if (game::current_state.rules.strategic_combat_flag != 0) {
+        if (world.rules.strategic_combat_flag != 0) {
             fields[4] = -1000;
             fields[5] = -1000;
         } else {
@@ -464,23 +464,23 @@ namespace COLBLDG {
             if (field_id != build_queue_hotkeys[preset]) {
                 continue;
             }
-            Do_Exit_Screen_Cleanup();
+            Do_Exit_Screen_Cleanup(world);
             if (BUILD_QUEUE::Apply_Preset_To_Colony(world, COLONY::colony_handle, preset,
                     ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player))) {
                 memcpy(current_item, world.colonies.at(COLONY::colony_handle).producing, sizeof(current_item));
                 active_prod[0] = -1;
                 field_mode = 0;
-                Build_Arrays();
-                Do_Draw_Build_Queue();
+                Build_Arrays(world);
+                Do_Draw_Build_Queue(world);
             }
             return true;
         }
         return false;
     }
 
-    void __cdecl Build_Arrays() {
-        Calculate_Building_Array();
-        Calculate_Military_Array();
+    void Build_Arrays(game::s_game_state& world) {
+        Calculate_Building_Array(world);
+        Calculate_Military_Array(world);
     }
 
     static void Return_Queued_Captain(game::s_game_state& world, const s_ship_data& ship);
@@ -615,7 +615,7 @@ namespace COLBLDG {
             COLBLDG::active_prod[0] = -1;
         }
 
-        COLBLDG::Build_Arrays();
+        COLBLDG::Build_Arrays(world);
 
         if (COLBLDG::return_to_build_popup_from_custom_design == 0) {
             COLBLDG::colony_auto_building =
@@ -629,7 +629,7 @@ namespace COLBLDG {
             COLONY::Update_Colony_Palette(world);
         }
 
-        COLBLDG::Update_Fields();
+        COLBLDG::Update_Fields(world);
         COLONY::full_draw = 1;
         ::fields::Assign_Auto_Function(COLBLDG::Draw_Build_Queue_Popup, 1);
         ERICHELP::Set_Building_Queue_Screen_Help_List();
@@ -689,21 +689,21 @@ namespace COLBLDG {
         world.random_seed = original_seed;
     }
 
-    int16_t __cdecl Star_N_Uncolonized_Worlds(int16_t star_index) {
+    int16_t Star_N_Uncolonized_Worlds(const game::s_game_state& world, int16_t star_index) {
         int16_t uncolonized_count = 0;
-        const int8_t current_owner = legacy_world::Encode_Player_Slot(game::current_state.colonies.at(COLONY::colony_handle).owner);
-        const s_star_data& star = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_index));
+        const int8_t current_owner = legacy_world::Encode_Player_Slot(world.colonies.at(COLONY::colony_handle).owner);
+        const s_star_data& star = world.stars.at(game::Star_Key_At_Row(world, star_index));
 
         for (int16_t i = 0; i < 5; ++i) {
             const auto planet_idx = star.orbit_planet_ids[i];
             if (planet_idx != game::NO_PLANET) {
-                const s_planet_data& planet = game::current_state.planets.at(planet_idx);
+                const s_planet_data& planet = world.planets.at(planet_idx);
 
                 bool is_available = false;
                 if (planet.colony_id == game::NO_COLONY) {
                     is_available = true;
                 } else {
-                    const s_colony& colony = game::current_state.colonies.at(planet.colony_id);
+                    const s_colony& colony = world.colonies.at(planet.colony_id);
                     if (colony.outpost_flag != 0 && legacy_world::Encode_Player_Slot(colony.owner) == current_owner) {
                         is_available = true;
                     }
@@ -727,12 +727,12 @@ namespace COLBLDG {
         buffer = (uint8_t*)allocate::Allocate_Next_Block(MOX::screen_seg, 0xAF6);
     }
 
-    void __cdecl Draw_Militarys_List() {
+    void Draw_Militarys_List(game::s_game_state& world) {
         int16_t font_offset;
 
         COLDRAW::Calculate_Squish_Step(13, 308, n_military_indexes, 19);
         font_offset = Calc_Font_Off();
-        Get_Font_Off_For_Military(&font_offset);
+        Get_Font_Off_For_Military(world, &font_offset);
 
         int16_t style_y_offset = 4 - font_offset;
         fonts::Set_Font_Style_Shadow_Down(style_y_offset, &l_font_color_array);
@@ -742,19 +742,19 @@ namespace COLBLDG {
             s_colors* current_palette = &l_font_color_array;
 
             if (COLBLDG::Colony_Production_Is_Ship_Design(mil_idx)) {
-                s_colony* colony = &game::current_state.colonies.at(COLONY::colony_handle);
+                s_colony* colony = &world.colonies.at(COLONY::colony_handle);
 
                 if (colony->buildings[BUILDING_STAR_BASE] == 0 &&
                     colony->buildings[BUILDING_STAR_FORTRESS] == 0 &&
                     colony->buildings[BUILDING_BATTLESTATION] == 0 &&
-                    game::current_state.players.at(MOX::local_player.id).ship_designs[COLBLDG::Colony_Production_Ship_Design_Index(mil_idx)].size >= SHIP_SIZE_LARGE &&
+                    world.players.at(MOX::local_player.id).ship_designs[COLBLDG::Colony_Production_Ship_Design_Index(mil_idx)].size >= SHIP_SIZE_LARGE &&
                     field_mode != 1) {
                     current_palette = &l_font_dim_color_array;
                 } else if (field_mode == 1 && mil_idx == scanned_prod) {
                     if (ERIC::Global_Cycler(30, 2) != 0) {
                         current_palette = &l_font_dim_color_array;
                     }
-                } else if (!COLCALC::Colony_Can_Build_Product(&game::current_state.colonies.at(COLONY::colony_handle), mil_idx)) {
+                } else if (!COLCALC::Colony_Can_Build_Product(world, &world.colonies.at(COLONY::colony_handle), mil_idx)) {
                     if (field_mode != 1) {
                         current_palette = &l_font_dim_color_array;
                     }
@@ -766,7 +766,7 @@ namespace COLBLDG {
                 mil_idx == COLONY_PRODUCTION_DOOM_STAR) {
                 if (Auto_Design_Type(mil_idx) == 0) {
                     if (mil_idx != COLONY_PRODUCTION_DOOM_STAR ||
-                        !COLCALC::Colony_Can_Build_Product(&game::current_state.colonies.at(COLONY::colony_handle), COLBLDG::Colony_Production_From_Ship_Design_Index(SHIP_SIZE_DOOM_STAR))) {
+                        !COLCALC::Colony_Can_Build_Product(world, &world.colonies.at(COLONY::colony_handle), COLBLDG::Colony_Production_From_Ship_Design_Index(SHIP_SIZE_DOOM_STAR))) {
                         current_palette = &l_font_dim_color_array;
                     }
                 }
@@ -774,18 +774,18 @@ namespace COLBLDG {
 
             fonts::Set_Font_Style_Shadow_Down(style_y_offset, current_palette);
 
-            char* selection_name = Selection_Name(mil_idx);
+            const char* selection_name = Selection_Name(world, COLONY::colony_handle, mil_idx);
             int16_t draw_y = (19 - COLONY::step_squish) * i + 20;
 
             BILL::Squeeze_Print(485, draw_y, selection_name, 138);
         }
     }
 
-    void __cdecl Draw_Buildings_List() {
+    void Draw_Buildings_List(const game::s_game_state& world) {
         COLDRAW::Calculate_Squish_Step(13, 469, n_building_indexes, 19);
 
         int16_t font_offset = Calc_Font_Off();
-        Get_Font_Off_For_Buildings(&font_offset);
+        Get_Font_Off_For_Buildings(world, &font_offset);
 
         fonts::Set_Font_Style_Shadow_Down(4 - font_offset, &l_font_color_array);
 
@@ -795,7 +795,7 @@ namespace COLBLDG {
                 s_colors colors = Build_List_Product_Colors(building_id);
                 fonts::Set_Font_Style_Shadow_Down(4 - font_offset, &colors);
 
-                char* building_name = Selection_Name(building_id);
+                const char* building_name = Selection_Name(world, COLONY::colony_handle, building_id);
                 int16_t y_pos = (19 - COLONY::step_squish) * i + 20;
 
                 BILL::Squeeze_Print(13, y_pos, building_name, 171);
@@ -817,7 +817,7 @@ namespace COLBLDG {
         return SHIP_TYPE_COMBAT;
     }
 
-    void __cdecl Draw_Build_Queue() {
+    void Draw_Build_Queue(const game::s_game_state& world) {
         char buffer[500];
         int16_t y_pos = 335;
         game::colony_product scanned_id = scanned_prod;
@@ -853,12 +853,12 @@ namespace COLBLDG {
             const char* text_to_print;
             if (show_delete && scanned_field >= queue_fields[0] && scanned_field <= queue_fields[6] && current_item[i] != COLONY_PRODUCTION_NONE) {
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
-                char* item_name = Selection_Name(current_item[i]);
+                const char* item_name = Selection_Name(world, COLONY::colony_handle, current_item[i]);
                 snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(ESTR_DELETE_S), item_name);
                 text_to_print = buffer;
             } else {
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
-                text_to_print = Selection_Name(current_item[i]);
+                text_to_print = Selection_Name(world, COLONY::colony_handle, current_item[i]);
             }
 
             BILL::Squeeze_Print_Centered(332, y_pos, text_to_print, 251);
@@ -905,13 +905,9 @@ namespace COLBLDG {
         }
     }
 
-    static char* Option_String(game::s_game_state& world, game::id_colony design_colony, int16_t option_id);
+    static const char* Option_String(const game::s_game_state& world, game::id_colony design_colony, int16_t option_id);
 
-    char* __cdecl Selection_Name(game::colony_product id) {
-        return Selection_Name(game::current_state, COLONY::colony_handle, id);
-    }
-
-    char* Selection_Name(game::s_game_state& world, game::id_colony design_colony, game::colony_product id) {
+    const char* Selection_Name(const game::s_game_state& world, game::id_colony design_colony, game::colony_product id) {
         if (COLBLDG::Colony_Production_Is_Building(id)) {
             return COLONY::Real_Building_Name(production::Code_Or(id));
         }
@@ -930,7 +926,7 @@ namespace COLBLDG {
         last_setting = -1;
         last_app = -1;
 
-        char* opt_str = Option_String(world, design_colony, COLONY_PRODUCTION_REFIT);
+        const char* opt_str = Option_String(world, design_colony, COLONY_PRODUCTION_REFIT);
         char* format = ESTRINGS::E_Strings(45);
         snprintf(g_msg, sizeof(g_msg), format, opt_str, ship->d.name);
 
@@ -950,7 +946,7 @@ namespace COLBLDG {
         switch (code) {
             case COLONY_PRODUCTION_OUTPOST_SHIP: {
                 fonts::Set_Font_Style_Shadow_Down(4, &l_font_color_array);
-                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
+                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(world, COLONY::colony_handle, item_id), 156);
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
                 Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
@@ -960,7 +956,7 @@ namespace COLBLDG {
             }
             case COLONY_PRODUCTION_DOOM_STAR: {
                 fonts::Set_Font_Style_Shadow_Down(4, &l_font_color_array);
-                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
+                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(world, COLONY::colony_handle, item_id), 156);
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
                 Draw_Ship_Design_Info(world, COLBLDG::Colony_Production_From_Ship_Design_Index(SHIP_SIZE_DOOM_STAR));
@@ -968,7 +964,7 @@ namespace COLBLDG {
             }
             case COLONY_PRODUCTION_FREIGHTERS: {
                 fonts::Set_Font_Style_Shadow_Down(4, &l_font_color_array);
-                fonts::Print(306, (y_line_count * 13 + 21), Selection_Name(item_id));
+                fonts::Print(306, (y_line_count * 13 + 21), Selection_Name(world, COLONY::colony_handle, item_id));
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
                 Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
@@ -984,7 +980,7 @@ namespace COLBLDG {
             }
             case COLONY_PRODUCTION_COLONY_SHIP: {
                 fonts::Set_Font_Style_Shadow_Down(4, &l_font_color_array);
-                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
+                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(world, COLONY::colony_handle, item_id), 156);
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
                 Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
@@ -994,7 +990,7 @@ namespace COLBLDG {
             }
             case COLONY_PRODUCTION_TRANSPORT_SHIP: {
                 fonts::Set_Font_Style_Shadow_Down(4, &l_font_color_array);
-                fonts::Print(306, (y_line_count * 13 + 21), Selection_Name(item_id));
+                fonts::Print(306, (y_line_count * 13 + 21), Selection_Name(world, COLONY::colony_handle, item_id));
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
                 Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
@@ -1004,10 +1000,10 @@ namespace COLBLDG {
             }
             case COLONY_PRODUCTION_REPEAT: {
                 fonts::Set_Font_Style_Shadow_Down(4, &l_font_color_array);
-                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
+                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(world, COLONY::colony_handle, item_id), 156);
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
-                Print_Selection_Centered(Selection_Name(item_id));
+                Print_Selection_Centered(Selection_Name(world, COLONY::colony_handle, item_id));
                 break;
             }
             case COLONY_PRODUCTION_REFIT: {
@@ -1015,7 +1011,7 @@ namespace COLBLDG {
                 fonts::Print(306, (y_line_count * 13 + 21), ESTRINGS::E_Strings(0x1BD));
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
-                fonts::Print(306, (y_line_count * 13 + 21), Selection_Name(item_id));
+                fonts::Print(306, (y_line_count * 13 + 21), Selection_Name(world, COLONY::colony_handle, item_id));
                 snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x54), ESTRINGS::E_Strings(0xF3), ESTRINGS::E_Strings(0x1EA));
                 y_line_count++;
                 fonts::Print(306, (y_line_count * 13 + 21), buffer);
@@ -1027,47 +1023,47 @@ namespace COLBLDG {
             }
             case COLONY_PRODUCTION_SPY: {
                 fonts::Set_Font_Style_Shadow_Down(4, &l_font_color_array);
-                fonts::Print(306, (y_line_count * 13 + 21), Selection_Name(item_id));
+                fonts::Print(306, (y_line_count * 13 + 21), Selection_Name(world, COLONY::colony_handle, item_id));
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
                 Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
                 Print_App_Description(209, 119, 248, 166 /* 0xA6 */);
-                Draw_Icon(COLONY::Spy_Anim(game::current_state.players.at(MOX::local_player.id).race));
+                Draw_Icon(COLONY::Spy_Anim(world.players.at(MOX::local_player.id).race));
                 break;
             }
             case COLONY_PRODUCTION_SCIENTIST: {
                 fonts::Set_Font_Style_Shadow_Down(4, &l_font_color_array);
-                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
+                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(world, COLONY::colony_handle, item_id), 156);
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
                 Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
-                Draw_Icon(COLONY::People_Anim(0, 4, game::current_state.players.at(MOX::local_player.id).race));
+                Draw_Icon(COLONY::People_Anim(0, 4, world.players.at(MOX::local_player.id).race));
                 Print_App_Description(209, 119, 248, 7);
                 break;
             }
             case COLONY_PRODUCTION_WORKER: {
                 fonts::Set_Font_Style_Shadow_Down(4, &l_font_color_array);
-                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
+                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(world, COLONY::colony_handle, item_id), 156);
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
                 Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
-                Draw_Icon(COLONY::People_Anim(0, 4, game::current_state.players.at(MOX::local_player.id).race));
+                Draw_Icon(COLONY::People_Anim(0, 4, world.players.at(MOX::local_player.id).race));
                 Print_App_Description(209, 119, 248, 8);
                 break;
             }
             case COLONY_PRODUCTION_FARMER: {
                 fonts::Set_Font_Style_Shadow_Down(4, &l_font_color_array);
-                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
+                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(world, COLONY::colony_handle, item_id), 156);
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
                 Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
-                Draw_Icon(COLONY::People_Anim(0, 4, game::current_state.players.at(MOX::local_player.id).race));
+                Draw_Icon(COLONY::People_Anim(0, 4, world.players.at(MOX::local_player.id).race));
                 Print_App_Description(209, 119, 248, 6);
                 break;
             }
             case COLONY_PRODUCTION_HOUSING: {
                 fonts::Set_Font_Style_Shadow_Down(4, &l_font_color_array);
-                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
+                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(world, COLONY::colony_handle, item_id), 156);
                 y_line_count += 2;
                 Draw_Building_Centered_In_Window(14 /* 0xE */);
                 Print_Setting_Description(209, 119, 248, 13 /* 0xD */);
@@ -1075,7 +1071,7 @@ namespace COLBLDG {
             }
             case COLONY_PRODUCTION_TRADE_GOODS: {
                 fonts::Set_Font_Style_Shadow_Down(4, &l_font_color_array);
-                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
+                BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(world, COLONY::colony_handle, item_id), 156);
                 y_line_count += 2;
                 animate::Draw(235 /* 0xEB */, 54 /* 0x36 */, COLONY::Prod_Anims(3, 1, 0));
                 Print_Setting_Description(209, 119, 248, 12 /* 0xC */);
@@ -1149,9 +1145,9 @@ namespace COLBLDG {
         fonts::Set_Font_Style_Shadow_Down(4, &COLBLDG::l_font_color_array);
         fonts::Set_Font_Spacing(1);
 
-        COLBLDG::Draw_Buildings_List();
-        COLBLDG::Draw_Militarys_List();
-        COLBLDG::Draw_Build_Queue();
+        COLBLDG::Draw_Buildings_List(world);
+        COLBLDG::Draw_Militarys_List(world);
+        COLBLDG::Draw_Build_Queue(world);
         COLBLDG::Draw_Current_Selection(world);
         COLBLDG::Draw_Active_Prod();
     }
@@ -1227,7 +1223,7 @@ namespace COLBLDG {
         video::Clip_Off();
     }
 
-    void Draw_Cost_And_Time_Info(const game::s_game_state& world, game::id_colony colony_idx, game::colony_product product_idx, int16_t* line_count) {
+    void Draw_Cost_And_Time_Info(game::s_game_state& world, game::id_colony colony_idx, game::colony_product product_idx, int16_t* line_count) {
         char buffer[500];
         int32_t y_pos;
         char* format_str;
@@ -1262,8 +1258,8 @@ namespace COLBLDG {
         (*line_count)++;
 
         // 4. Draw Turns Left if currently producing
-        if (game::current_state.colonies.at(colony_idx).producing[0] == product_idx) {
-            int16_t turns_left = COLONY::Calculate_Current_Production_Turn_Count(game::current_state, colony_idx);
+        if (world.colonies.at(colony_idx).producing[0] == product_idx) {
+            int16_t turns_left = COLONY::Calculate_Current_Production_Turn_Count(world, colony_idx);
             format_str = ESTRINGS::E_Strings(ESTR_TURNS_LEFT_D);
             snprintf(buffer, sizeof(buffer), format_str, (int32_t)turns_left);
 
@@ -1275,8 +1271,8 @@ namespace COLBLDG {
 
         // 5. Special case for Gravity Generator (ID 25)
         if (COLBLDG::Colony_Production_Is_Building(product_idx) && product_idx == BUILDING_GRAVITY_GENERATOR) {
-            const auto planet_idx = game::current_state.colonies.at(colony_idx).planet_id;
-            int8_t gravity_class = game::current_state.planets.at(planet_idx).gravity_class;
+            const auto planet_idx = world.colonies.at(colony_idx).planet_id;
+            int8_t gravity_class = world.planets.at(planet_idx).gravity_class;
             char* gravity_str = MOX::planet_gravity_string[gravity_class];
 
             format_str = ESTRINGS::E_Strings(ESTR_GRAVITY_HERE_S);
@@ -1288,7 +1284,7 @@ namespace COLBLDG {
         }
     }
 
-    void Draw_Building_Info(const game::s_game_state& world, int16_t building_idx) {
+    void Draw_Building_Info(game::s_game_state& world, int16_t building_idx) {
         // BUG: building_idx might be -1 when accessing buildings
         if (TECHDATA::buildings[building_idx].group == 7) {
             s_animation_header* anim = COLONY::Satellite_Anim(building_idx);
@@ -1583,7 +1579,7 @@ namespace COLBLDG {
         }
 
         char buffer[500];
-        char* blocker_name = Selection_Name(owner.world, COLONY::colony_handle, blocker);
+        const char* blocker_name = Selection_Name(owner.world, COLONY::colony_handle, blocker);
         snprintf(
             buffer,
             sizeof(buffer),
@@ -1642,8 +1638,8 @@ namespace COLBLDG {
             world.rules.starting_civilization_level = saved_civilization_level;
             active_prod[0] = -1;
             field_mode = 0;
-            Build_Arrays();
-            Do_Draw_Build_Queue();
+            Build_Arrays(world);
+            Do_Draw_Build_Queue(world);
             *selected_field_id = 0;
             return;
         }
@@ -1676,8 +1672,8 @@ namespace COLBLDG {
             } else if (reload_all) {
                 GENDRAW::Message_Box(owner, "config reloaded");
             }
-            Build_Arrays();
-            Do_Draw_Build_Queue();
+            Build_Arrays(world);
+            Do_Draw_Build_Queue(world);
             *selected_field_id = 0;
             return;
         }
@@ -1685,7 +1681,7 @@ namespace COLBLDG {
         if (input_field == crunch_command) {
             world.colonies.at(COLONY::colony_handle).production_spent = 32000;
             MAINSCR::Set_Player_Cheated_Flag(owner.world, MOX::local_player, 7);
-            Do_Draw_Build_Queue();
+            Do_Draw_Build_Queue(world);
             *selected_field_id = 0;
             return;
         }
@@ -1707,12 +1703,12 @@ namespace COLBLDG {
                         sizeof(current_item));
                     active_prod[0] = -1;
                     field_mode = 0;
-                    Build_Arrays();
+                    Build_Arrays(world);
                 }
             }
             colony_auto_building =
                 world.colonies.at(COLONY::colony_handle).auto_building != 0;
-            Do_Draw_Build_Queue();
+            Do_Draw_Build_Queue(world);
             *selected_field_id = 0;
             return;
         }
@@ -1720,9 +1716,9 @@ namespace COLBLDG {
         if (fields[3] == input_field) {
             field_mode = 0;
             COLONY::Reset_Mouse_Picture();
-            Commit_Autobuild_State();
+            Commit_Autobuild_State(world);
             Handle_Queue_Blockers(owner);
-            Do_Exit_Screen_Cleanup();
+            Do_Exit_Screen_Cleanup(world);
         } else if (fields[0] == input_field || fields[1] == input_field) {
             if (field_mode == 0 && active_prod[0] == -1) {
                 bool flag = false;
@@ -1740,7 +1736,7 @@ namespace COLBLDG {
                                     return;
                                 }
                                 flag = true;
-                                Do_Draw_Build_Queue();
+                                Do_Draw_Build_Queue(world);
                             }
                         }
                     }
@@ -1752,7 +1748,7 @@ namespace COLBLDG {
                     }
                 }
 
-                Remove_Ships(0);
+                Remove_Ships(world, 0);
             } else {
                 field_mode = 0;
                 COLONY::Reset_Mouse_Picture();
@@ -1775,7 +1771,7 @@ namespace COLBLDG {
 
                 const auto refit_ship = COLREFIT::Colony_Refit_Popup(owner);
                 if (refit_ship != game::NO_SHIP) {
-                    Do_Draw_Build_Queue();
+                    Do_Draw_Build_Queue(world);
                     int16_t popup2 = COLREFIT::Colony_Refit2_Popup(owner, refit_ship);
                     if (popup2 == -3) {
                         MOX::temp_star_handle = 1;
@@ -1790,20 +1786,20 @@ namespace COLBLDG {
                             MOX::temp_star_handle = SHIP_SIZE_DOOM_STAR;
                         }
                     }
-                    Do_Draw_Build_Queue();
+                    Do_Draw_Build_Queue(world);
                 } else {
-                    Do_Draw_Build_Queue();
+                    Do_Draw_Build_Queue(world);
                 }
             } else {
             GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x244));
-                Do_Draw_Build_Queue();
+                Do_Draw_Build_Queue(world);
             }
         } else if (fields[2] != input_field) {
             if (fields[10] == input_field) {
-                Do_Exit_Screen_Cleanup();
+                Do_Exit_Screen_Cleanup(world);
                 COLONY::Tested_Colony_Buys_Outright(owner, COLONY::colony_handle);
                 active_prod[0] = -1;
-                Do_Draw_Build_Queue();
+                Do_Draw_Build_Queue(world);
                 ::fields::Clear_Mouse_Buffer();
                 ::fields::Set_Input_Delay(3);
             } else if (fields[8] == input_field) {
@@ -1811,8 +1807,8 @@ namespace COLBLDG {
                 game::id_colony next_colony = COLONY::Get_Next_Colony(world, COLONY::colony_handle, 0);
                 field_mode = 0;
                 COLONY::Reset_Mouse_Picture();
-                Commit_Autobuild_State();
-                Do_Exit_Screen_Cleanup();
+                Commit_Autobuild_State(world);
+                Do_Exit_Screen_Cleanup(world);
                 if (next_colony != COLONY::colony_handle) {
                     COLONY::Set_Colony_Screen_To_New_Colony(owner, next_colony);
                 }
@@ -1825,13 +1821,13 @@ namespace COLBLDG {
                 }
                 field_mode = 0;
                 COLONY::Reset_Mouse_Picture();
-                Commit_Autobuild_State();
-                Do_Exit_Screen_Cleanup();
+                Commit_Autobuild_State(world);
+                Do_Exit_Screen_Cleanup(world);
                 COLONY::full_draw = 1;
             } else if (fields[7] == input_field) {
                 COLONY::cheats = (COLONY::cheats == 0) ? 1 : 0;
             GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0xda));
-                Do_Draw_Build_Queue();
+                Do_Draw_Build_Queue(world);
             }
         }
 
@@ -1846,7 +1842,7 @@ namespace COLBLDG {
                         int16_t first_slot = First_Prod_Queue_Slot(bidx);
                         if (world.colonies.at(COLONY::colony_handle).bought_outright != 0 && first_slot == 0) {
             GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x23a));
-                            Do_Draw_Build_Queue();
+                            Do_Draw_Build_Queue(world);
                             active_prod[0] = -1;
                             COLONY::Reset_Mouse_Picture();
                             return;
@@ -1860,7 +1856,7 @@ namespace COLBLDG {
                     } else {
                         if (Add_To_Queue(owner, bidx) == 0) {
             GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x188));
-                            Do_Draw_Build_Queue();
+                            Do_Draw_Build_Queue(world);
                         }
                     }
                 }
@@ -1878,12 +1874,12 @@ namespace COLBLDG {
 
                 if (military_indexes[i] == BUILDING_COLONY_BASE) {
                     int16_t star_idx = game::Star_Row(world, world.planets.at(world.colonies.at(COLONY::colony_handle).planet_id).star_id);
-                    int16_t uncolonized = Star_N_Uncolonized_Worlds(star_idx);
+                    int16_t uncolonized = Star_N_Uncolonized_Worlds(world, star_idx);
                     int16_t in_queue = N_Prods_In_Queue(BUILDING_COLONY_BASE);
 
                     if (uncolonized <= in_queue) {
             GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x232));
-                        Do_Draw_Build_Queue();
+                        Do_Draw_Build_Queue(world);
                         continue;
                     }
                 }
@@ -1899,7 +1895,7 @@ namespace COLBLDG {
                 } else {
                     if (Add_To_Queue(owner, midx) == 0) {
             GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x188));
-                        Do_Draw_Build_Queue();
+                        Do_Draw_Build_Queue(world);
                     }
                 }
             }
@@ -1919,7 +1915,7 @@ namespace COLBLDG {
                     if (world.colonies.at(COLONY::colony_handle).bought_outright != 0 &&
                         selected_idx == 0) {
             GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x23a));
-                        Do_Draw_Build_Queue();
+                        Do_Draw_Build_Queue(world);
                         return;
                     }
                     active_prod[0] = selected_idx + BUILDING_COUNT;
@@ -1931,7 +1927,7 @@ namespace COLBLDG {
                         if (i == 0 || active_idx == 0 ||
                             (i == 1 && current_item[i] == COLONY_PRODUCTION_REPEAT)) {
             GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x23a));
-                            Do_Draw_Build_Queue();
+                            Do_Draw_Build_Queue(world);
                             active_prod[0] = -1;
                             COLONY::Reset_Mouse_Picture();
                             return;
@@ -1968,7 +1964,7 @@ namespace COLBLDG {
         }
 
         if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-            Do_Draw_Build_Queue();
+            Do_Draw_Build_Queue(world);
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
         }
 
@@ -1976,9 +1972,9 @@ namespace COLBLDG {
             COLCALC::Colony_Calculation(COLONY::colony_handle);
         }
 
-        Calculate_Military_Array();
+        Calculate_Military_Array(world);
         if (n_military_indexes != previous_military_count) {
-            Update_Fields();
+            Update_Fields(world);
         }
     }
 
@@ -2168,7 +2164,7 @@ namespace COLBLDG {
         if (!Add_To_Queue(owner, game::Queued_Ship_Product(ship))) {
             GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_NO_ROOM_IN_QUEUE_SHIP_NOT_REFITTED));
             Clear_Pending_Refit_Design();
-            Do_Draw_Build_Queue();
+            Do_Draw_Build_Queue(world);
             MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
             return;
         }
@@ -2181,10 +2177,10 @@ namespace COLBLDG {
         MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
     }
 
-    void __cdecl Do_Draw_Build_Queue() {
+    void Do_Draw_Build_Queue(const game::s_game_state& world) {
         ::fields::Deactivate_Auto_Function();
         ::fields::Assign_Auto_Function(Draw_Build_Queue_Popup, 1);
-        Update_Fields();
+        Update_Fields(world);
         COLONY::full_draw = 1;
     }
 
@@ -2218,8 +2214,8 @@ namespace COLBLDG {
         return has_other;
     }
 
-    void __cdecl Do_Exit_Screen_Cleanup() {
-        production::Publish_Queue(game::current_state, COLONY::colony_handle, MOX::local_player, current_item);
+    void Do_Exit_Screen_Cleanup(game::s_game_state& world) {
+        production::Publish_Queue(world, COLONY::colony_handle, MOX::local_player, current_item);
     }
 
     int8_t Add_To_Queue(game::s_game& game_owner, game::colony_product product_id) {
@@ -2294,7 +2290,7 @@ namespace COLBLDG {
                     design_slot = SHIP_SIZE_DOOM_STAR;
                     if (!COLCALC::Colony_Can_Build_Product(world, &world.colonies.at(COLONY::colony_handle), COLBLDG::Colony_Production_From_Ship_Design_Index(SHIP_SIZE_DOOM_STAR))) {
                         GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x245));
-                        COLBLDG::Do_Draw_Build_Queue();
+                        COLBLDG::Do_Draw_Build_Queue(world);
                         COLBLDG::field_mode = 0;
                         COLONY::Reset_Mouse_Picture();
                         return 1;
@@ -2302,7 +2298,7 @@ namespace COLBLDG {
                 } else {
                     MOX::temp_star_handle = 4;
                     COLBLDG::return_to_build_popup_from_custom_design = 1;
-                    COLBLDG::Commit_Autobuild_State();
+                    COLBLDG::Commit_Autobuild_State(world);
                     return 1;
                 }
             }
@@ -2317,14 +2313,14 @@ namespace COLBLDG {
             }
             if (created_ship == game::NO_SHIP) {
                 GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x21a));
-                COLBLDG::Do_Draw_Build_Queue();
+                COLBLDG::Do_Draw_Build_Queue(world);
                 COLBLDG::field_mode = 0;
             } else {
                 COLBLDG::current_item[q_len] = game::Queued_Ship_Product(created_ship);
             }
         } else if (!COLBLDG::Colony_Production_Is_Ship_Design(product_id)) {
             GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x14c));
-            COLBLDG::Do_Draw_Build_Queue();
+            COLBLDG::Do_Draw_Build_Queue(world);
             return 0;
         } else {
             if (COLCALC::Colony_Can_Build_Product(world, &world.colonies.at(COLONY::colony_handle), product_id)) {
@@ -2332,7 +2328,7 @@ namespace COLBLDG {
                     ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
                 if (created_ship == game::NO_SHIP) {
                     GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x21a));
-                    COLBLDG::Do_Draw_Build_Queue();
+                    COLBLDG::Do_Draw_Build_Queue(world);
                     COLBLDG::field_mode = 0;
                 } else {
                     COLBLDG::current_item[q_len] = game::Queued_Ship_Product(created_ship);
@@ -2342,13 +2338,13 @@ namespace COLBLDG {
                 int16_t owner = legacy_world::Encode_Player_Slot(world.colonies.at(COLONY::colony_handle).owner);
                 if (size == SHIP_SIZE_TITAN && world.players[owner].tech_applications[TECH_APP_TITAN_CONSTRUCTION] != TECH_RESEARCH_STATUS_RESEARCHED) {
                     GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x246));
-                    COLBLDG::Do_Draw_Build_Queue();
+                    COLBLDG::Do_Draw_Build_Queue(world);
                 } else if (size == SHIP_SIZE_DOOM_STAR && world.players[owner].tech_applications[TECH_APP_DOOM_STAR_CONSTRUCTION] != TECH_RESEARCH_STATUS_RESEARCHED) {
                     GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x245));
-                    COLBLDG::Do_Draw_Build_Queue();
+                    COLBLDG::Do_Draw_Build_Queue(world);
                 } else {
                     GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x237));
-                    COLBLDG::Do_Draw_Build_Queue();
+                    COLBLDG::Do_Draw_Build_Queue(world);
                 }
                 COLBLDG::field_mode = 0;
                 COLONY::Reset_Mouse_Picture();
@@ -2372,7 +2368,7 @@ namespace COLBLDG {
                 product_id != COLONY_PRODUCTION_REPEAT) {
                 if (COLBLDG::Add_To_Queue(game_owner, COLONY_PRODUCTION_REPEAT) == 0) {
                     GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x188));
-                    COLBLDG::Do_Draw_Build_Queue();
+                    COLBLDG::Do_Draw_Build_Queue(world);
                     if (COLBLDG::field_mode != 0) {
                         COLBLDG::field_mode = 0;
                         COLONY::Reset_Mouse_Picture();
@@ -2402,7 +2398,7 @@ namespace COLBLDG {
                 const auto planet = initial_colony->second.planet_id;
                 const auto date = state.stardate;
                 if (GENDRAW::Do_Confirmation_Box(game_owner, ESTRINGS::E_Strings(0x213 /* Cancel ship building? */)) == 0) {
-                    Do_Draw_Build_Queue();
+                    Do_Draw_Build_Queue(state);
                     return false;
                 }
                 if (COLONY::colony_handle != colony_id || current_item[slot_idx] != item ||
@@ -2421,7 +2417,7 @@ namespace COLBLDG {
                 removed.front() = product;
                 production::Retire_Removed_Hulls(state, colony_id, removed, colony->second.producing);
             }
-            Do_Draw_Build_Queue();
+            Do_Draw_Build_Queue(state);
             return true;
         };
 
@@ -2487,8 +2483,7 @@ namespace COLBLDG {
         }
     }
 
-    void __cdecl Remove_Ships(int8_t flag) {
-        auto& state = game::current_state;
+    void Remove_Ships(game::s_game_state& state, int8_t flag) {
         const auto colony = COLONY::colony_handle;
         const auto record = state.colonies.find(colony);
         if (record == state.colonies.end()) return;
@@ -2533,11 +2528,7 @@ namespace COLBLDG {
         }
     }
 
-    char* __cdecl Option_String(int16_t option_id) {
-        return Option_String(game::current_state, COLONY::colony_handle, option_id);
-    }
-
-    static char* Option_String(game::s_game_state& world, game::id_colony design_colony, int16_t option_id) {
+    static const char* Option_String(const game::s_game_state& world, game::id_colony design_colony, int16_t option_id) {
         switch (option_id) {
             case COLONY_PRODUCTION_OUTPOST_SHIP:
                 return ESTRINGS::E_Strings(0x195);

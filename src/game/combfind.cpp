@@ -2440,7 +2440,7 @@ namespace COMBFIND {
                     bool has_stellar = has_stellar_converter(attackers);
 
                     invasion::Get_Invasion_Info(world, attacker, attackers, colony_id, &results->info.attacker_invasion, &results->info.defender_invasion);
-                    int seed = game_random::Get_Random_Seed();
+                    int seed = world.random_seed;
                     int16_t selection = MAINPUPS::Colony_Selection_Popup(owner, &results->info.attacker_invasion, &results->info.defender_invasion, seed, colony_idx, bombardment_res, has_stellar);
 
                     const s_colony_target approved_target{colony_id, planet_idx, star, defender};
@@ -2463,7 +2463,7 @@ namespace COMBFIND {
                                 break;
                             }
                             case 2: { // Bombing
-                                int bomb_seed = game_random::Get_Random_Seed();
+                                int bomb_seed = world.random_seed;
                                 memset(&results->bomb, 0, sizeof(s_combat_bomb_result));
                                 results->bomb.attacker = factions::From_Legacy(attacker_id);
                                 results->bomb.colony_id = colony_id;

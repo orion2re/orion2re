@@ -98,10 +98,7 @@ namespace OFFICER {
 
 namespace game_random {
     uint32_t Random(game::s_game_state& world, uint32_t bound) {
-        return use_seeded_random ? Random_From_Seed(world.random_seed, bound) : Random(bound);
-    }
-
-    uint32_t __cdecl Random(uint32_t bound) {
+        if (use_seeded_random) return Random_From_Seed(world.random_seed, bound);
         random_bounds[random_call_count] = bound;
         if (random_call_count >= random_result_count) {
             ++random_call_count;

@@ -216,7 +216,7 @@ namespace CMBTFIRE {
 
         if (n_to_destroy > 0) {
             do {
-                int random_val = game_random::Random(found_count);
+            int random_val = game_random::Random(world, found_count);
                 int idx = random_val - 1;
                 int16_t building_id = defense_list[idx];
 
@@ -1179,7 +1179,7 @@ namespace CMBTFIRE {
                     *damage = (int16_t)((*damage + (((int32_t)*damage >> 31) & 3)) >> 2);
                 }
 
-                if ((int)game_random::Random(100) <= *damage) {
+                    if ((int)game_random::Random(world, 100) <= *damage) {
                     colony_hits = 1;
                     bomb_stats.attacker = MOX::attacking_faction;
                     MOX::combat_bomb_result.bio_hits_remaining += 1;
@@ -1554,7 +1554,7 @@ namespace CMBTFIRE {
             100);
 
         if (COMBINIT::Does_Combat_Ship_Have_Special(target_ship_idx, SPECIAL_DISPLACEMENT_DEVICE) != 0) {
-            if (game_random::Random(100) <=
+                if (game_random::Random(world, 100) <=
                 CMBTFIR2::combat_bonus.displacement_device_beam_miss_percent) {
                 damage = 0;
             }

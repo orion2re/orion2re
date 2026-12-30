@@ -1023,11 +1023,9 @@ namespace CMBTMIS {
             type = Missile_Type(missile_idx);
 
             if (combat_view_type == 0 && (MOX::ship_frame % 3 == 0)) {
-                uint32_t old_seed = game_random::Get_Random_Seed();
-                game_random::Set_Random_Seed((uint32_t)clock() + i + missile_idx);
-                rand_x = (int16_t)game_random::Random(3) - 2;
-                rand_y = (int16_t)game_random::Random(3) - 2;
-                game_random::Set_Random_Seed(old_seed);
+                uint32_t seed = (uint32_t)clock() + i + missile_idx;
+                rand_x = (int16_t)game_random::Random_From_Seed(seed, 3) - 2;
+                rand_y = (int16_t)game_random::Random_From_Seed(seed, 3) - 2;
             }
 
             owner = Missile_Owner(missile_idx).code;

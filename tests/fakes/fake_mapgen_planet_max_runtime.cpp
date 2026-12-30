@@ -280,7 +280,7 @@ namespace orion2re::lua {
         world->geometry.nebula_count = 1;
         world->planets.at(orion2re::id_planet{0}).climate = PLANET_CLIMATE_GAIA;
         ++world->leaders[0].xp;
-        game_random::Random(100);
+        ++random_calls;
         if (throw_in_galaxy_provider) throw std::out_of_range("galaxy provider missing key");
         if (galaxy_provider_fails) {
             *diagnostic = "provider failed";
@@ -424,10 +424,7 @@ namespace capture {
 
 namespace game_random {
     uint32_t Random(game::s_game_state& world, uint32_t max_val) {
-        return use_seeded_random ? Random_From_Seed(world.random_seed, max_val) : Random(max_val);
-    }
-
-    uint32_t __cdecl Random(uint32_t) {
+        if (use_seeded_random) return Random_From_Seed(world.random_seed, max_val);
         ++random_calls;
         return random_result;
     }

@@ -30,6 +30,6 @@ namespace TEST_DIPLOMAC {
             sizeof(diplodef::personality_relation_modifiers));
 
         // The proposal roll and its following d30/d50 modifier roll are both 1.
-        game_random::Set_Random_Seed(650);
+        game::current_state.random_seed = 650;
     }
 }

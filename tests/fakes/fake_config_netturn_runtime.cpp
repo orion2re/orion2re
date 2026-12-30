@@ -80,7 +80,6 @@ namespace SAVEGAME {
 }
 
 namespace game_random {
-    uint32_t __cdecl Get_Random_Seed() { return 0; }
 }
 
 namespace GENDRAW {

@@ -98,7 +98,7 @@ namespace OFFICER {
         }
     } // namespace
 
-    void __cdecl Get_Random_Skills(uint32_t* primary_mask, uint32_t* secondary_mask, int16_t skill_class, int16_t count, int8_t randomize_class) {
+    void Get_Random_Skills(game::s_game_state& world, uint32_t* primary_mask, uint32_t* secondary_mask, int16_t skill_class, int16_t count, int8_t randomize_class) {
         *primary_mask = 0;
         *secondary_mask = 0;
 
@@ -113,7 +113,7 @@ namespace OFFICER {
             int16_t current_class = skill_class;
 
             if (randomize_class != 0) {
-                if (game_random::Random(7) < 3) {
+                if (game_random::Random(world, 7) < 3) {
                     current_class = 0;
                 }
             }
@@ -125,8 +125,8 @@ namespace OFFICER {
                         ((*secondary_mask & MOX::skill_data[j].skill_mask) == 0) &&
                         ((*secondary_mask & MOX::skill_data[j + 1].skill_mask) == 0)) {
                         options_found++;
-                        if (game_random::Random(options_found) == 1) {
-                            if (game_random::Random(2) == 1) {
+                            if (game_random::Random(world, options_found) == 1) {
+                                if (game_random::Random(world, 2) == 1) {
                                 selected_idx = (int16_t)j;
                             } else {
                                 selected_idx = (int16_t)(j + 1);
@@ -139,8 +139,8 @@ namespace OFFICER {
                         ((*primary_mask & MOX::skill_data[j].skill_mask) == 0) &&
                         ((*primary_mask & MOX::skill_data[j + 1].skill_mask) == 0)) {
                         options_found++;
-                        if (game_random::Random(options_found) == 1) {
-                            if (game_random::Random(2) == 1) {
+                            if (game_random::Random(world, options_found) == 1) {
+                                if (game_random::Random(world, 2) == 1) {
                                 selected_idx = (int16_t)j;
                             } else {
                                 selected_idx = (int16_t)(j + 1);

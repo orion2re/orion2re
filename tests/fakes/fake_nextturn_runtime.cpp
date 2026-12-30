@@ -9,7 +9,6 @@ namespace legacy_world {
 #include "lua/lua_game.h"
 
 namespace {
-    auto& players = game::current_state.players;
     int colony_calculation_count;
     bool population_growth_scope_active;
 }
@@ -29,19 +28,19 @@ namespace TEST_NEXTTURN {
     int16_t officer_offer_player;
     bool colony_calculation_population_growth_scope[2];
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         invalid_inputs = false;
         turn_side_effects = 0;
         ai_service_order.clear();
         bookkeeping_order.clear();
-        players = ::player_roster::Make_Roster();
+        world.players = ::player_roster::Make_Roster();
         MOX::settings = {};
-        game::current_state.antarans = {};
+        world.antarans = {};
         MOX::game_type = 2;
-        game::current_state.player_count = 1;
-        game::current_state.stardate = 35000;
-        game::current_state.players[0].bc = 90;
-        game::current_state.players[0].research_accumulated = 5;
+        world.player_count = 1;
+        world.stardate = 35000;
+        world.players[0].bc = 90;
+        world.players[0].research_accumulated = 5;
         RUSS::all_ai_game = 1;
         MAINSCR::in_auto_next_turn_mode = 1;
         colony_calculation_count = 0;

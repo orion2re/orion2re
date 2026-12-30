@@ -187,9 +187,7 @@ namespace MAPGEN {
 namespace MOX2 { uint8_t user_wants_n_space_monsters; }
 
 namespace game_random {
-    uint32_t Random(game::s_game_state&, uint32_t limit) { return Random(limit); }
-
-    uint32_t __cdecl Random(uint32_t limit) {
+    uint32_t Random(game::s_game_state&, uint32_t limit) {
         if (limit == 5) {
             orbit_roll_count++;
             return orbit_roll_count == 1 ? 3 : 4;

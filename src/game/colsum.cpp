@@ -585,23 +585,23 @@ namespace COLSUM {
                 /* Fmtpara: these inline "\x1B?" sequences apply specific color attributes to the auto-build text. */
                 if (turn_count < 1 || turn_count > 9999) {
                     if (!autobuild_active) {
-                        snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x46), COLBLDG::Selection_Name(item_producing));
+                        snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x46), COLBLDG::Selection_Name(world, COLONY::colony_handle, item_producing));
                     } else {
                         snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x5D), "\x1B"
                                                                                      "1",
                             "\x1B"
                             "0",
-                            COLBLDG::Selection_Name(item_producing));
+                            COLBLDG::Selection_Name(world, COLONY::colony_handle, item_producing));
                     }
                 } else {
                     if (!autobuild_active) {
-                        snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x27), COLBLDG::Selection_Name(item_producing), (int)turn_count);
+                        snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x27), COLBLDG::Selection_Name(world, COLONY::colony_handle, item_producing), (int)turn_count);
                     } else {
                         snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x5C), "\x1B"
                                                                                      "1",
                             "\x1B"
                             "0",
-                            COLBLDG::Selection_Name(item_producing),
+                            COLBLDG::Selection_Name(world, COLONY::colony_handle, item_producing),
                             (int)turn_count);
                     }
                 }
@@ -624,7 +624,7 @@ namespace COLSUM {
                                                                                  "1",
                         "\x1B"
                         "0",
-                        COLBLDG::Selection_Name(COLONY_PRODUCTION_NONE));
+                        COLBLDG::Selection_Name(world, COLONY::colony_handle, COLONY_PRODUCTION_NONE));
                 }
                 BILL::Squeeze_Print_Formatted_Paragraph(0x200, y_pos, 0x55, 0x16, buffer, 0);
                 fonts::Set_Font_Style_Shadow_Down(1, &COLONY::font_color_array);

@@ -302,21 +302,21 @@ DOCTEST_TEST_CASE("artemis restores the network turn random seed before rolling"
     CMBTFIR2::artemis_system_net.trigger_chance[0] = 100;
 
     constexpr uint32_t synchronized_seed = 0x13572468u;
-    game_random::Set_Random_Seed(synchronized_seed);
+    game::current_state.random_seed = synchronized_seed;
     CMBTFIR2::Save_Artemis_Random_Seed(game::current_state.random_seed);
 
-    game_random::Set_Random_Seed(synchronized_seed);
-    game_random::Random(100);
-    game_random::Random(201);
-    const uint32_t expected_seed = game_random::Get_Random_Seed();
+    game::current_state.random_seed = synchronized_seed;
+    game_random::Random(game::current_state, 100);
+    game_random::Random(game::current_state, 201);
+    const uint32_t expected_seed = game::current_state.random_seed;
 
-    game_random::Set_Random_Seed(synchronized_seed);
-    game_random::Random(5);
-    game_random::Random(5);
+    game::current_state.random_seed = synchronized_seed;
+    game_random::Random(game::current_state, 5);
+    game_random::Random(game::current_state, 5);
 
     CMBTFIR2::Apply_Combat_Artemis_Net(game::current_state, 1);
 
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
+    DOCTEST_CHECK(game::current_state.random_seed == expected_seed);
 
     CMBTFIR2::artemis_system_net.trigger_chance[0] = 20;
 }

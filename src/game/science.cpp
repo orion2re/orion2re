@@ -320,7 +320,7 @@ namespace SCIENCE {
                     if (jumble_amount <= 0) {
                         animate::Draw(0xDD, 0x2C, (s_animation_header*)current_text_bitmap);
                     } else {
-                        bitmap::Jumble_Bitmap((s_animation_header*)previous_text_bitmap, (s_animation_header*)current_text_bitmap, jumble_amount, jumble_steps);
+                        bitmap::Jumble_Bitmap(owner.world, (s_animation_header*)previous_text_bitmap, (s_animation_header*)current_text_bitmap, jumble_amount, jumble_steps);
                         jumble_amount -= 0x14;
 
                         if (jumble_steps > 1) {

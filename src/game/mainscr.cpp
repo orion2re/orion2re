@@ -3021,7 +3021,7 @@ namespace MAINSCR {
         int16_t width;
         int16_t height;
 
-        saved_seed = game_random::Get_Random_Seed();
+        saved_seed = owner.world.random_seed;
 
         for (int16_t i = 0; i < 8; ++i) {
             if (i < 2 || i > 5) {
@@ -3080,7 +3080,7 @@ namespace MAINSCR {
 
         video::Clip_Off();
         graphics::Reset_Window();
-        game_random::Set_Random_Seed(saved_seed);
+        owner.world.random_seed = saved_seed;
     }
 
     void Toggle_Game_Option(game::s_game& owner, int16_t option_idx) {

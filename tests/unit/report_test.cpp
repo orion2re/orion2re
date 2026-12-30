@@ -101,13 +101,13 @@ DOCTEST_TEST_CASE("Antaran notifications choose a movie or a targeted room only 
     test_ships::Rows(game::current_state)[0].position.Set({game::e_ship_location::in_flight, game::id_star{0}});
     test_ships::Rows(game::current_state)[0].turns_left = 3;
     test_stars::Record(0).has_colony = game::player_bitmap::From_Byte(1);
-    const uint32_t seed = game_random::Get_Random_Seed();
-    game_random::Set_Random_Seed(650);
+    const uint32_t seed = game::current_state.random_seed;
+    game::current_state.random_seed = 650;
     DOCTEST_CHECK(REPORT::Antarans(game::current_game, game::id_player{0}, 1) == 6);
     DOCTEST_CHECK(TEST_REPORT::room_calls == 1);
     DOCTEST_CHECK(TEST_REPORT::room_message == 0);
     DOCTEST_CHECK(TEST_REPORT::movie_calls == 0);
-    game_random::Set_Random_Seed(seed);
+    game::current_state.random_seed = seed;
 }
 
 DOCTEST_TEST_CASE("discovery and evolutionary prompts preserve query-only behavior") {

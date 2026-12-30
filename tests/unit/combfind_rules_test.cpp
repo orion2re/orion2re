@@ -25,9 +25,7 @@ namespace MOX {
 } // namespace MOX
 
 namespace game_random {
-    uint32_t Random(game::s_game_state&, uint32_t bound) { return Random(bound); }
-
-    uint32_t __cdecl Random(uint32_t bound) {
+    uint32_t Random(game::s_game_state&, uint32_t bound) {
         last_random_bound = bound;
         random_call_count++;
         return random_result;
