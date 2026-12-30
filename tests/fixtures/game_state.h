@@ -34,40 +34,50 @@ namespace test {
         s_saved_array& operator=(const s_saved_array&) = delete;
     };
 
-    struct s_game_state {
-        std::array<s_player, MAX_PLAYERS>& players = game::current_state.players;
-        test_ships::s_rows ships{game::current_state};
-        test_stars::Slots<MAX_STARS + 1> stars;
-        test_colonies::Slots<MAX_COLONIES> colonies;
+    template<bool local>
+    struct s_game_fixture {
+        std::unique_ptr<game::s_game> storage = local ? std::make_unique<game::s_game>() : nullptr;
+        game::s_game& owner = local ? *storage : game::current_game;
+        game::s_game_state& world = owner.world;
+        std::array<s_player, MAX_PLAYERS>& players = world.players;
+        test_ships::s_rows ships{world};
+        test_stars::Slots<MAX_STARS + 1> stars{world};
+        test_colonies::Slots<MAX_COLONIES> colonies{world};
         s_current_design design = {};
 
-        std::unique_ptr<game::s_game_state> old_state = std::make_unique<game::s_game_state>(std::move(game::current_state));
+        std::unique_ptr<game::s_game_state> old_state;
         s_current_design* old_design = MOX::design;
         s_settings old_settings = MOX::settings;
         const game::id_player old_player_num = MOX::local_player;
 
-        s_game_state() {
-            game::current_state = std::move(*std::make_unique<game::s_game_state>());
+        s_game_fixture() {
+            if constexpr (!local) {
+                old_state = std::make_unique<game::s_game_state>(std::move(world));
+                world = std::move(*std::make_unique<game::s_game_state>());
+            }
             MOX::design = &design;
             MOX::settings = {};
             MOX::local_player = game::id_player{0};
-            ship_slots::Resize(game::current_state, 0);
-            test_stars::Resize(0);
-            game::current_state.stardate = 35000;
-            for (auto& leader : game::current_state.leaders) {
+            ship_slots::Resize(world, 0);
+            test_stars::Resize(0, world);
+            world.stardate = 35000;
+            for (auto& leader : world.leaders) {
                 leader.employer = game::NO_PLAYER;
                 leader.status = -1;
             }
         }
 
-        ~s_game_state() {
-            game::current_state = std::move(*old_state);
+        ~s_game_fixture() {
+            if constexpr (!local) world = std::move(*old_state);
             MOX::design = old_design;
             MOX::settings = old_settings;
             MOX::local_player = old_player_num;
         }
 
-        s_game_state(const s_game_state&) = delete;
-        s_game_state& operator=(const s_game_state&) = delete;
+        s_game_fixture(const s_game_fixture&) = delete;
+        s_game_fixture& operator=(const s_game_fixture&) = delete;
     };
+
+    using s_game_state = s_game_fixture<false>;
+    using s_local_game = s_game_fixture<true>;
 } // namespace test

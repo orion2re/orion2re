@@ -21,7 +21,7 @@ namespace {
     namespace fs = std::filesystem;
 
     struct s_postprocess_state {
-        test::s_game_state game;
+        test::s_local_game game;
         test::s_saved_value<MAPGEN::s_special_generation_config> specials{MAPGEN::special_generation_config};
         test::s_saved_value<MAPGEN::s_planet_generation_config> planets{MAPGEN::planet_generation_config};
         test::s_saved_value<MAPGEN::s_home_system_config> home_systems{MAPGEN::home_system_config};
@@ -41,12 +41,12 @@ namespace {
                 MAPGEN::starting_reveal_radius = 0;
             }
             MOX::game_type = 0;
-            auto& world = game::current_state;
+            auto& world = game.world;
             world.geometry.max_x = 506;
             world.geometry.max_y = 400;
             world.player_count = 2;
-            test_stars::Resize(4);
-            test_planets::Resize_Dense(4);
+            test_stars::Resize(4, world);
+            test_planets::Resize_Dense(4, world);
             const int16_t positions[4][2] = {
                 {100, 100},
                 {400, 100},
@@ -65,7 +65,7 @@ namespace {
                 std::ranges::fill(star.officer_id, game::NO_LEADER);
                 std::ranges::fill(star.relocate_ship_to, game::NO_STAR);
                 star.orbit_planet_ids[0] = game::id_planet{static_cast<uint32_t>(index)};
-                auto& planet = test_planets::Record(index);
+                auto& planet = test_planets::Record(index, world);
                 planet.star_id = star.id;
                 planet.orbit = 0;
                 planet.colony_id = index < 2 ? game::id_colony{static_cast<uint32_t>(index)} : game::NO_COLONY;
@@ -93,7 +93,7 @@ namespace {
             strcpy(world.leaders[34].name, "Source Hero");
             world.leaders[34].status = 5;
             world.leaders[34].Set_Star_Location(game::id_star{2});
-            test_stars::Record(2).system_special = SYSTEM_SPECIAL_MAROONED_HERO;
+            test_stars::Record(2, world).system_special = SYSTEM_SPECIAL_MAROONED_HERO;
             std::array<std::array<char, 15>, MAPGEN::STAR_NAME_COUNT> names{};
             std::array<uint16_t, MAPGEN::STAR_NAME_COUNT> indices{};
             for (int index = 0; index < MAPGEN::STAR_NAME_COUNT; ++index) {
@@ -101,12 +101,12 @@ namespace {
                 indices[index] = static_cast<uint16_t>(index);
             }
             MAPGEN::Prepare_Generated_Star_Names(*generation, names.data(), indices.data());
-            game::current_state.random_seed = 0x12345678;
+            world.random_seed = 0x12345678;
         }
 
         ~s_postprocess_state() {
-            orion2re::lua::Reset_Mod_Runtimes(::game::current_game);
-            if (config_loaded) config::Shutdown_Config_Loader(game::current_game);
+            orion2re::lua::Reset_Mod_Runtimes(game.owner);
+            if (config_loaded) config::Shutdown_Config_Loader(game.owner);
             vfs::Shutdown();
             std::error_code error;
             fs::remove_all(root, error);
@@ -149,7 +149,7 @@ end)
                 config::s_cfg_diagnostic diagnostic;
                 bool loaded = false;
                 config_loaded = true;
-                REQUIRE_MESSAGE(config::Load_Startup_Config(game::current_game, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic), diagnostic.message);
+                REQUIRE_MESSAGE(config::Load_Startup_Config(game.owner, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic), diagnostic.message);
                 return;
             }
             auto* transaction = vfs::Begin_Mount_Transaction();
@@ -168,12 +168,12 @@ end)
             orion2re::lua::s_lua_registry registry;
             orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
             config::s_cfg_diagnostic config_diagnostic;
-            REQUIRE(orion2re::lua::Stage_Mod_Runtimes(::game::current_state, &packages,
+            REQUIRE(orion2re::lua::Stage_Mod_Runtimes(game.world, &packages,
                 &limits,
                 &registry,
                 &runtimes,
                 &config_diagnostic));
-            orion2re::lua::Commit_Mod_Runtimes(game::current_game, &runtimes);
+            orion2re::lua::Commit_Mod_Runtimes(game.owner, &runtimes);
         }
     };
 } // namespace
@@ -182,7 +182,7 @@ TEST_CASE("postprocess leader copies and expired draft ship handles survive a fu
     s_postprocess_state fixture(false);
     test::s_saved_value saved_map(game::current_session.map);
     test::s_saved_value saved_origin(game_origin::state);
-    auto& world = game::current_state;
+    auto& world = fixture.game.world;
     game::current_session.map.cur_map_scale = game::current_session.map.max_map_scale = 1;
     const game::id_ship source_key{90000};
     s_ship_data source{};
@@ -213,7 +213,7 @@ end)
 )lua", true);
     bool invoked = false;
     std::string diagnostic;
-    REQUIRE_MESSAGE(MAPGEN::Apply_Lua_New_Game_Postprocess(game::current_game, &invoked, &diagnostic, fixture.generation.get()), diagnostic);
+    REQUIRE_MESSAGE(MAPGEN::Apply_Lua_New_Game_Postprocess(fixture.game.owner, &invoked, &diagnostic, fixture.generation.get()), diagnostic);
     REQUIRE(invoked);
     REQUIRE(world.leaders[19].id == game::id_leader{19});
     REQUIRE(world.leaders[19].status == 5);
@@ -225,13 +225,13 @@ end)
         std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
         SERIAL::Writer_ writer(bytes.data(), bytes.size(), "postprocess save overflow");
         constexpr char description[sizeof(SAVEGAME::s_metadata::description)] = "Postprocess round trip";
-        REQUIRE_MESSAGE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+        REQUIRE_MESSAGE(SAVEGAME::Write_Game(fixture.game.owner, game::current_session, MOX::settings,
             game_origin::state, &writer, description, world.random_seed, &diagnostic), diagnostic);
         SERIAL::Reader_ reader(bytes.data(), writer.Length(), "postprocess save underflow", true);
         SAVEGAME::s_metadata metadata{};
         s_settings settings{};
         uint32_t seed = 0;
-        REQUIRE_MESSAGE(SAVEGAME::Read_Game(game::current_game, &reader, &metadata, &settings, &seed, &diagnostic), diagnostic);
+        REQUIRE_MESSAGE(SAVEGAME::Read_Game(fixture.game.owner, &reader, &metadata, &settings, &seed, &diagnostic), diagnostic);
         CHECK(reader.Remaining() == 0);
         CHECK(world.leaders[19] == copied_leader);
         CHECK(world.ships.contains(copied_ship));
@@ -246,20 +246,20 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
         s_postprocess_state state;
         state.Install_Postprocessor();
         MAPGEN::special_generation_config.remove_marooned_heroes = remove_heroes;
-        const auto before = game::current_state.leaders;
-        CHECK_FALSE(orion2re::lua::Has_Active_Galaxy_Generator(::game::current_game));
-        REQUIRE(orion2re::lua::Has_Active_New_Game_Postprocess(::game::current_game));
+        auto& world = state.game.world;
+        const auto before = world.leaders;
+        CHECK_FALSE(orion2re::lua::Has_Active_Galaxy_Generator(state.game.owner));
+        REQUIRE(orion2re::lua::Has_Active_New_Game_Postprocess(state.game.owner));
         const test::s_saved_value viewer{MOX::local_player};
         MOX::local_player = game::id_player{0};
-        MAINSCR::Update_Star_Owners(game::current_state);
-        REQUIRE(test_stars::Record(1).owner == game::NO_OWNER);
+        MAINSCR::Update_Star_Owners(world);
+        REQUIRE(test_stars::Record(1, world).owner == game::NO_OWNER);
         bool succeeded = false;
 
-        CHECK(MAPGEN::Finalize_Configured_New_Game(game::current_game, &succeeded, state.generation.get()));
+        CHECK(MAPGEN::Finalize_Configured_New_Game(state.game.owner, &succeeded, state.generation.get()));
 
         REQUIRE(succeeded);
-        CHECK(game::current_state.stars.size() == 5);
-        const auto& world = game::current_state;
+        CHECK(world.stars.size() == 5);
         const auto& foreign_home = world.planets.at(world.players[1].home_planet_id);
         REQUIRE(world.colonies.contains(foreign_home.colony_id));
         CHECK(world.colonies.at(foreign_home.colony_id).owner == game::id_player{1});
@@ -268,14 +268,14 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
         int marooned_count = 0;
         int cache_count = 0;
         for (int16_t index = 0; index < MAX_LEADERS; ++index) {
-            const auto& leader = game::current_state.leaders[index];
+            const auto& leader = world.leaders[index];
             source_hero_count += strcmp(leader.name, "Source Hero") == 0;
             marooned_count += leader.status == 5;
             if (remove_heroes && index != 34) {
                 CHECK(before[index] == leader);
             }
         }
-        for (const auto& [key, star] : game::current_state.stars) {
+        for (const auto& [key, star] : world.stars) {
             cache_count += star.system_special ==
                 SYSTEM_SPECIAL_PIRATE_CACHE;
         }
@@ -296,16 +296,16 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
             CHECK(reader.Remaining() == 0);
         }
         if (remove_heroes) {
-            CHECK(game::current_state.leaders[34].status == -1);
-            CHECK(game::current_state.leaders[34].employer == game::NO_PLAYER);
-            CHECK(game::current_state.leaders[34].star_location == game::NO_STAR);
+            CHECK(world.leaders[34].status == -1);
+            CHECK(world.leaders[34].employer == game::NO_PLAYER);
+            CHECK(world.leaders[34].star_location == game::NO_STAR);
         }
     }
 }
 
 TEST_CASE("Lua colony enumeration uses roster slots rather than keyed map order") {
     s_postprocess_state state;
-    auto& world = game::current_state;
+    auto& world = state.game.world;
     world.colony_slots = {game::id_colony{1}, game::NO_COLONY, game::id_colony{0}};
     world.creation_budget.enabled = true;
     state.Install_Postprocessor(R"lua(
@@ -318,13 +318,13 @@ end)
 )lua");
     bool invoked = false;
     std::string diagnostic;
-    REQUIRE_MESSAGE(MAPGEN::Apply_Lua_New_Game_Postprocess(game::current_game, &invoked, &diagnostic, state.generation.get()), diagnostic);
+    REQUIRE_MESSAGE(MAPGEN::Apply_Lua_New_Game_Postprocess(state.game.owner, &invoked, &diagnostic, state.generation.get()), diagnostic);
     CHECK(invoked);
 }
 
 TEST_CASE("Lua colony deletion moves the last slot without changing survivor identities") {
     s_postprocess_state state;
-    auto& world = game::current_state;
+    auto& world = state.game.world;
     const game::id_planet removed_planet{2};
     const auto removed = game::Create_Colony(world, {.owner = game::id_player{0}, .planet_id = removed_planet});
     REQUIRE(removed == game::id_colony{2});
@@ -342,7 +342,7 @@ end)
 )lua");
     bool invoked = false;
     std::string diagnostic;
-    REQUIRE_MESSAGE(MAPGEN::Apply_Lua_New_Game_Postprocess(game::current_game, &invoked, &diagnostic, state.generation.get()), diagnostic);
+    REQUIRE_MESSAGE(MAPGEN::Apply_Lua_New_Game_Postprocess(state.game.owner, &invoked, &diagnostic, state.generation.get()), diagnostic);
     CHECK(invoked);
     CHECK_FALSE(world.colonies.contains(*removed));
     CHECK((world.colony_slots == std::vector{game::id_colony{1}, game::id_colony{0}}));
@@ -367,18 +367,18 @@ events.on("new_game.postprocess", function()
 end)
 )lua");
 
-    const auto& world = game::current_state;
+    const auto& world = state.game.world;
     const auto key = game::id_star{0};
     const auto* original = &world.stars.at(key);
     bool invoked = false;
     std::string diagnostic;
-    CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(game::current_game, &invoked, &diagnostic, state.generation.get()));
+    CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(state.game.owner, &invoked, &diagnostic, state.generation.get()));
     CHECK(diagnostic.find("reject first draft") != std::string::npos);
     CHECK(&world.stars.at(key) == original);
     CHECK((world.stars.at(key).x == 100));
-    CHECK(game::current_state.random_seed == 0x12345678u);
+    CHECK(world.random_seed == 0x12345678u);
 
-    REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(game::current_game, &invoked, &diagnostic, state.generation.get()));
+    REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(state.game.owner, &invoked, &diagnostic, state.generation.get()));
     CHECK(invoked);
     CHECK((world.stars.at(key).x == 101));
 }
@@ -403,17 +403,18 @@ events.on("new_game.postprocess", function()
 end)
 )lua");
     bool succeeded = false;
-    REQUIRE(MAPGEN::Finalize_Configured_New_Game(game::current_game, &succeeded, state.generation.get()));
+    REQUIRE(MAPGEN::Finalize_Configured_New_Game(state.game.owner, &succeeded, state.generation.get()));
     REQUIRE(succeeded);
     auto expected = uint32_t{0x43};
     game_random::Random_From_Seed(expected, 1);
-    CHECK(game::current_state.random_seed == expected);
+    CHECK(state.game.world.random_seed == expected);
 }
 
 TEST_CASE("starting reveal uses the postprocessed galaxy") {
     s_postprocess_state state;
-    test_stars::Record(0).y = 50;
-    test_stars::Record(1).y = 50;
+    auto& world = state.game.world;
+    test_stars::Record(0, world).y = 50;
+    test_stars::Record(1, world).y = 50;
     bool reveal_enabled = true;
     SUBCASE("with a starting reveal radius") {
         MAPGEN::starting_reveal_radius = 12;
@@ -436,18 +437,19 @@ end)
 )lua");
 
     bool succeeded = false;
-    REQUIRE(MAPGEN::Finalize_Configured_New_Game(game::current_game, &succeeded, state.generation.get()));
+    REQUIRE(MAPGEN::Finalize_Configured_New_Game(state.game.owner, &succeeded, state.generation.get()));
     REQUIRE(succeeded);
-    REQUIRE(game::current_state.stars.size() == 5);
-    CHECK(test_stars::Record(3).visited.To_Byte() == (reveal_enabled ? 1 : 0));
-    CHECK(test_stars::Record(4).visited.To_Byte() == (reveal_enabled ? 2 : 0));
-    CHECK(test_stars::Record(2).visited.To_Byte() == 1);
+    REQUIRE(world.stars.size() == 5);
+    CHECK(test_stars::Record(3, world).visited.To_Byte() == (reveal_enabled ? 1 : 0));
+    CHECK(test_stars::Record(4, world).visited.To_Byte() == (reveal_enabled ? 2 : 0));
+    CHECK(test_stars::Record(2, world).visited.To_Byte() == 1);
 }
 
 TEST_CASE("postprocessing reserves yellow stars for home systems") {
     s_postprocess_state state;
-    test_stars::Record(0).spectral_class = STAR_CLASS_B;
-    test_stars::Record(3).spectral_class = STAR_CLASS_M;
+    auto& world = state.game.world;
+    test_stars::Record(0, world).spectral_class = STAR_CLASS_B;
+    test_stars::Record(3, world).spectral_class = STAR_CLASS_M;
     state.Install_Postprocessor(R"lua(
 events.on("new_game.postprocess", function()
     local colors = defines.star_class
@@ -470,21 +472,22 @@ end)
     bool invoked = false;
     std::string diagnostic;
     CAPTURE(diagnostic);
-    REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(game::current_game, &invoked, &diagnostic, state.generation.get()));
+    REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(state.game.owner, &invoked, &diagnostic, state.generation.get()));
     REQUIRE(invoked);
-    CHECK(test_stars::Record(0).spectral_class == STAR_CLASS_G);
-    CHECK(test_stars::Record(1).spectral_class == STAR_CLASS_G);
-    CHECK(test_stars::Record(1).size == 2);
-    CHECK(test_stars::Record(1).pict_type == 1);
-    CHECK(test_stars::Record(2).spectral_class == STAR_CLASS_K);
-    CHECK(test_stars::Record(3).spectral_class == STAR_CLASS_M);
+    CHECK(test_stars::Record(0, world).spectral_class == STAR_CLASS_G);
+    CHECK(test_stars::Record(1, world).spectral_class == STAR_CLASS_G);
+    CHECK(test_stars::Record(1, world).size == 2);
+    CHECK(test_stars::Record(1, world).pict_type == 1);
+    CHECK(test_stars::Record(2, world).spectral_class == STAR_CLASS_K);
+    CHECK(test_stars::Record(3, world).spectral_class == STAR_CLASS_M);
 }
 
 TEST_CASE("failed postprocessing preserves live handles and expires candidate handles") {
     s_postprocess_state state;
     orion2re::lua::game::Reset_Semantic_State();
-    game::current_state.geometry.nebula_count = 1;
-    game::current_state.geometry.nebulas[0] = {50, 60, 0};
+    auto& world = state.game.world;
+    world.geometry.nebula_count = 1;
+    world.geometry.nebulas[0] = {50, 60, 0};
     state.Install_Postprocessor(R"lua(
 local live, candidate
 local function capture()
@@ -517,15 +520,15 @@ events.on("new_game.postprocess", function()
 end)
 )lua");
     std::string diagnostic;
-    REQUIRE(orion2re::lua::Dispatch_Active_Initialized_Event(::game::current_game, &diagnostic));
-    const auto before = std::make_unique<game::s_game_state>(game::current_state);
+    REQUIRE(orion2re::lua::Dispatch_Active_Initialized_Event(state.game.owner, &diagnostic));
+    const auto before = std::make_unique<game::s_game_state>(world);
     bool invoked = false;
 
-    CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(game::current_game, &invoked, &diagnostic, state.generation.get()));
+    CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(state.game.owner, &invoked, &diagnostic, state.generation.get()));
     CHECK(invoked);
     CHECK(diagnostic.find("requested postprocess failure") != std::string::npos);
-    CHECK(game::current_state == *before);
-    const bool checked_handles = orion2re::lua::Dispatch_Active_Initialized_Event(::game::current_game, &diagnostic);
+    CHECK(world == *before);
+    const bool checked_handles = orion2re::lua::Dispatch_Active_Initialized_Event(state.game.owner, &diagnostic);
     REQUIRE_MESSAGE(checked_handles, diagnostic);
 }
 
@@ -533,19 +536,19 @@ TEST_CASE("postprocessing rejects invalid colony ownership and display owner IDs
     s_postprocess_state state;
     state.Install_Postprocessor();
     SUBCASE("home colony belongs to another valid player") {
-        game::current_state.colonies.at(game::id_colony{1}).owner = game::id_player{0};
+        state.game.world.colonies.at(game::id_colony{1}).owner = game::id_player{0};
     }
     SUBCASE("non-home star has an out-of-range display owner") {
-        test_stars::Record(3).owner = factions::From_Legacy(game::current_state.player_count);
+        test_stars::Record(3, state.game.world).owner = factions::From_Legacy(state.game.world.player_count);
     }
     SUBCASE("display owner is below the hidden-owner sentinel") {
-        test_stars::Record(3).owner = factions::From_Legacy(-2);
+        test_stars::Record(3, state.game.world).owner = factions::From_Legacy(-2);
     }
 
     bool invoked = false;
     std::string diagnostic;
-    CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(game::current_game, &invoked, &diagnostic, state.generation.get()));
+    CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(state.game.owner, &invoked, &diagnostic, state.generation.get()));
     CHECK(invoked);
     CHECK(diagnostic == "new_game.postprocess produced invalid construction state");
-    CHECK(game::current_state.stars.size() == 4);
+    CHECK(state.game.world.stars.size() == 4);
 }

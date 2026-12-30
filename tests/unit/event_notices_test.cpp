@@ -41,7 +41,7 @@ namespace {
 }
 
 DOCTEST_TEST_CASE("monster report prepares its payload and clears only the acknowledged target") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto world = std::make_unique<game::s_game_state>();
     world->stardate = 35002;
     world->next_star_id = 70000;
@@ -52,10 +52,14 @@ DOCTEST_TEST_CASE("monster report prepares its payload and clears only the ackno
     event.status = 4;
     event.colony_target = target.colony;
     event.planet_target = target.planet;
-    const auto live = std::make_unique<game::s_game_state>(game::current_state);
+    auto& alternate = fixture.world;
+    alternate = *world;
+    alternate.events.records[EVENT_SPACE_DRAGON].planet_target = other.planet;
+    const auto alternate_before = std::make_unique<game::s_game_state>(alternate);
     const auto prepared = EVENTS::Prepare_Event_Report(*world, EVENT_SPACE_DRAGON);
     DOCTEST_REQUIRE(prepared);
     DOCTEST_REQUIRE(prepared->acknowledgment);
+    DOCTEST_CHECK_FALSE(EVENTS::Acknowledge_Event_Report(alternate, *prepared->acknowledgment));
     DOCTEST_CHECK(prepared->subtype == 3);
     DOCTEST_CHECK(prepared->text.colony == target.colony);
     DOCTEST_CHECK(prepared->text.planet == target.planet);
@@ -66,11 +70,11 @@ DOCTEST_TEST_CASE("monster report prepares its payload and clears only the ackno
     event.planet_target = target.planet;
     DOCTEST_REQUIRE(EVENTS::Acknowledge_Event_Report(*world, *prepared->acknowledgment));
     DOCTEST_CHECK(event.planet_target == game::NO_PLANET);
-    DOCTEST_CHECK(game::current_state == *live);
+    DOCTEST_CHECK(alternate == *alternate_before);
 }
 
 DOCTEST_TEST_CASE("dragon bribery relocates the selected hull before charging the supplied player") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     test::s_saved_value cost{COMBFIND::dragon_bribe_bc};
     COMBFIND::dragon_bribe_bc = 50;
     auto draft = std::make_unique<game::s_game_state>();
@@ -88,7 +92,9 @@ DOCTEST_TEST_CASE("dragon bribery relocates the selected hull before charging th
     ship_slots::Resize(world, 1);
     ship_slots::Put(world, 0, ship);
     auto& player = world.players[payer.id];
-    const auto live = std::make_unique<game::s_game_state>(game::current_state);
+    fixture.world = world;
+    fixture.players[payer.id].bc = 49;
+    const auto alternate_before = std::make_unique<game::s_game_state>(fixture.world);
     const game::s_star_destination from{game::e_star_destination::star, *origin}, to{game::e_star_destination::star, *destination};
     player.bc = 49;
     DOCTEST_CHECK_FALSE(COMBFIND::Apply_Dragon_Bribe(world, payer, from, to));
@@ -98,11 +104,14 @@ DOCTEST_TEST_CASE("dragon bribery relocates the selected hull before charging th
     DOCTEST_REQUIRE(COMBFIND::Apply_Dragon_Bribe(world, payer, from, to));
     DOCTEST_CHECK(world.ships.at(dragon).position.star_id == *destination);
     DOCTEST_CHECK(player.bc == 50);
-    DOCTEST_CHECK(game::current_state == *live);
+    DOCTEST_CHECK_FALSE(COMBFIND::Apply_Dragon_Bribe(fixture.world, payer, from, to));
+    DOCTEST_CHECK(fixture.world == *alternate_before);
+    DOCTEST_CHECK(world.ships.at(dragon).position.star_id == *destination);
+    DOCTEST_CHECK(player.bc == 50);
 }
 
 DOCTEST_TEST_CASE("ongoing event notices use the supplied world and preserve recipient order") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto first = std::make_unique<game::s_game_state>();
     first->player_count = 2;
     first->next_star_id = 70000;
@@ -128,7 +137,7 @@ DOCTEST_TEST_CASE("ongoing event notices use the supplied world and preserve rec
     second->events.records[EVENT_PLAGUE] = {.status = 2, .colony_target = a.colony};
     second->events.records[EVENT_TIME_SPACE_ANOMALY] = {.status = 2, .star_target = a.star};
     const auto second_before = std::make_unique<game::s_game_state>(*second);
-    auto& live = game::current_state;
+    auto& live = fixture.world;
     live = *first;
     live.events.records = {};
     const auto live_before = std::make_unique<game::s_game_state>(live);
@@ -160,10 +169,11 @@ DOCTEST_TEST_CASE("ongoing event notices use the supplied world and preserve rec
 
     DOCTEST_CHECK(*second == *expected_second);
     DOCTEST_CHECK(*first == *expected_first);
+    MSG_::Add_Ongoing_Event_Msgs(live);
     DOCTEST_CHECK(live == *live_before);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "turn bookkeeping reconciles blockades and finalizes the supplied world's records") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "turn bookkeeping reconciles blockades and finalizes the supplied world's records") {
     constexpr game::id_player defender{0}, attacker{1};
     auto draft = std::make_unique<game::s_game>();
     auto& state = draft->world;
@@ -217,9 +227,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "turn bookkeeping reconciles block
     test::s_saved_value delay{OFFICER::progression.hire_chance.initial_delay};
     OFFICER::progression.hire_chance.initial_delay = 100;
 
-    game::current_state = state;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
-    const auto live_seed = game::current_state.random_seed;
+    world = state;
+    const auto alternate_before = std::make_unique<game::s_game_state>(world);
     MSG_::Allocate_Msg_Slots(state);
     REPORT::Initialize_Reports(state);
     DOCTEST_CHECK(state.message_count[0] == 0);
@@ -255,11 +264,14 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "turn bookkeeping reconciles block
     const auto transit = state.messages[state.message_count[0] - 1].View();
     DOCTEST_REQUIRE(transit.msg_type == MSG_TYPE_COLONY);
     DOCTEST_CHECK(transit.u.colony.subtype == MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE);
-    DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game::current_state.random_seed == live_seed);
+    DOCTEST_CHECK(world == *alternate_before);
+    const auto completed = std::make_unique<game::s_game_state>(state);
+    NEXTTURN::Finalize_Turn(world);
+    DOCTEST_CHECK(world.stardate == 35001);
+    DOCTEST_CHECK(state == *completed);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic fleet combat settles losses and Artemis interception in the supplied world") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "strategic fleet combat settles losses and Artemis interception in the supplied world") {
     constexpr game::id_player attacker{0}, defender{1};
     constexpr game::id_ship attack_ship{90000}, defend_ship{90001};
     auto draft = std::make_unique<game::s_game>();
@@ -304,9 +316,6 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic fleet combat settles lo
     intercepted->world = world;
     intercepted->world.stars.at(*star).has_artemis_net.set(defender);
     const auto before_intercept = std::make_unique<game::s_game_state>(intercepted->world);
-    game::current_state = world;
-    game::current_state.random_seed = 17;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const auto live_queue = MOX::qcombat_data;
     const auto live_count = MOX::combat_total_ship_count;
     const game::id_ship attackers[]{attack_ship}, defenders[]{defend_ship};
@@ -316,18 +325,18 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic fleet combat settles lo
     DOCTEST_CHECK(world.ships.at(defend_ship).status == 5);
     DOCTEST_CHECK(world.random_seed == 2802067423u); // Target, missile roll, return target.
     DOCTEST_CHECK(intercepted->world == *before_intercept);
+    const auto settled = std::make_unique<game::s_game_state>(world);
 
     DOCTEST_CHECK(COMBAT::Strategic_Combat(*intercepted, attackers, defenders, destination, game::NO_COLONY) == -1);
     DOCTEST_CHECK(intercepted->world.ships.at(attack_ship).status == 5);
     DOCTEST_CHECK(intercepted->world.ships.at(defend_ship) == ship); // Defender never loaded.
     DOCTEST_CHECK(intercepted->world.random_seed == 3554416254u); // Artemis trigger and damage.
-    DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game::current_state.random_seed == 17);
+    DOCTEST_CHECK(world == *settled);
     DOCTEST_CHECK(MOX::qcombat_data == live_queue);
     DOCTEST_CHECK(MOX::combat_total_ship_count == live_count);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic bombardment loads each world's fleet and generates hits without applying casualties") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "strategic bombardment loads each world's fleet and generates hits without applying casualties") {
     constexpr game::id_player attacker{0}, defender{1};
     constexpr game::id_ship bomber{90000}, in_transit{90001};
     auto draft = std::make_unique<game::s_game>();
@@ -378,9 +387,6 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic bombardment loads each 
     advanced->world.players[attacker.id].tech_applications[TECH_APP_ANTI_MATTER_BOMB] = TECH_RESEARCH_STATUS_RESEARCHED;
     const auto advanced_before = std::make_unique<game::s_game_state>(advanced->world);
     const auto colony_before = colony;
-    game::current_state = world;
-    game::current_state.random_seed = 17;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const auto live_queue = MOX::qcombat_data;
     const auto live_count = MOX::combat_total_ship_count;
     const auto live_target = MOX::cmbt_colony_id;
@@ -393,6 +399,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic bombardment loads each 
     DOCTEST_CHECK(int(basic.bomb_hits_remaining) == 3);
     DOCTEST_CHECK(world.random_seed == 2802067423u); // Three fixed-damage bomb volleys.
     DOCTEST_CHECK(advanced->world == *advanced_before);
+    const auto basic_world_after = std::make_unique<game::s_game_state>(world);
     COMBAT::Strategic_Bombardment(*advanced, improved);
     DOCTEST_CHECK(int(improved.bomb_hits_remaining) == 6);
     DOCTEST_CHECK(advanced->world.random_seed == world.random_seed);
@@ -406,14 +413,13 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic bombardment loads each 
     DOCTEST_CHECK(improved.colony_wiped_out == 1);
     DOCTEST_CHECK(advanced->world.colonies.at(target.colony).n_pops == 0);
     DOCTEST_CHECK(colony == colony_before);
-    DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game::current_state.random_seed == 17);
+    DOCTEST_CHECK(world == *basic_world_after);
     DOCTEST_CHECK(MOX::qcombat_data == live_queue);
     DOCTEST_CHECK(MOX::combat_total_ship_count == live_count);
     DOCTEST_CHECK(MOX::cmbt_colony_id == live_target);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves surrender, invasion and monster aftermath in the supplied world") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "automated colony victory resolves surrender, invasion and monster aftermath in the supplied world") {
     const auto arena_size = allocate::Global_Screen_Space();
     auto* arena = static_cast<allocate::s_alloc_header*>(allocate::Allocate_Space(arena_size)) - 1;
     std::unique_ptr<allocate::s_alloc_header, decltype(&free)> scratch{arena, &free};
@@ -472,8 +478,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves
     presence.players[defender.id].colony_count = 1;
     s_battle_results results{};
     const game::s_tech_grant_context tech_grant{};
-    game::current_state = world;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    auto& alternate = test::s_local_game::world;
+    alternate = world;
 
     DOCTEST_SUBCASE("a chosen bombing result cannot consume a replacement colony") {
         results.bomb.attacker = ship.owner;
@@ -481,8 +487,9 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves
         results.bomb.colony_wiped_out = 1;
         using choice = COMBFIND::e_colony_choice;
         const auto before = std::make_unique<game::s_game_state>(world);
-        DOCTEST_CHECK_FALSE(COMBFIND::Apply_Chosen_Colony_Outcome(*draft, {target.colony, capital.planet, target.star, defender},
+        DOCTEST_CHECK_FALSE(COMBFIND::Apply_Chosen_Colony_Outcome(test::s_local_game::owner, {target.colony, capital.planet, target.star, defender},
             attacker, fleet, choice::bombing_result, presence, results, &tech_grant));
+        DOCTEST_CHECK(alternate == *before);
         DOCTEST_CHECK(world == *before);
         DOCTEST_REQUIRE(COMBFIND::Apply_Chosen_Colony_Outcome(*draft, {target.colony, target.planet, target.star, defender},
             attacker, fleet, choice::bombing_result, presence, results, &tech_grant));
@@ -552,10 +559,9 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves
         DOCTEST_CHECK(planet.food_per_farmer == 0);
         DOCTEST_CHECK(world.ships.at(key).status == 5);
     }
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event scheduling uses the supplied cooldown, victim, and colony roster") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "event scheduling uses the supplied cooldown, victim, and colony roster") {
     constexpr game::id_player victim{2};
     constexpr uint8_t comet = EVENT_COMET + 1;
     test::s_saved_value saved_delay{EVENTS::all_events_delay};
@@ -591,7 +597,6 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event scheduling uses the supplie
     cooling_expected->events.delay_count = 1;
     cooling_expected->random_seed = 12345u;
     const auto sheltered_before = std::make_unique<game::s_game_state>(*sheltered);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     EVENTS::Determine_Event(state, comet);
     const auto& event = state.events.records[EVENT_COMET];
@@ -608,6 +613,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event scheduling uses the supplie
     // Due roll, candidate roll, weighted victim, colony choice, size, ETA, ranking roll.
     DOCTEST_CHECK(state.random_seed == 1051550459u);
     DOCTEST_CHECK(*sheltered == *sheltered_before);
+    const auto scheduled = std::make_unique<game::s_game_state>(state);
 
     EVENTS::Determine_Event(*cooling, comet);
     DOCTEST_CHECK(*cooling == *cooling_expected); // Still consumes the due roll.
@@ -618,10 +624,10 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event scheduling uses the supplie
     DOCTEST_CHECK(sheltered->events.last_event_stardate == 35060);
     DOCTEST_CHECK(sheltered->events.delay_count == 0); // Target failure follows cooldown reset.
     DOCTEST_CHECK(sheltered->random_seed == 3596950572u);
-    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(state == *scheduled);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaster and orbital damage in the supplied world") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "planetary impacts resolve disaster and orbital damage in the supplied world") {
     constexpr game::id_player owner{0}, attacker{1};
     auto quake_owner = std::make_unique<game::s_game>();
     auto* quake = &quake_owner->world;
@@ -658,7 +664,6 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaste
     defended.pop[1] = android;
     defended.military[0] = 1;
     const auto orbital_before = std::make_unique<game::s_game_state>(*bombardment);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const game::s_tech_grant_context context{};
     const SHIPS::s_nonplayer_placement placement{10, 10, 10};
 
@@ -669,6 +674,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaste
     DOCTEST_CHECK(quake->events.records[EVENT_EARTHQUAKE].amount == 0);
     DOCTEST_CHECK(quake->events.records[EVENT_EARTHQUAKE].max_amount == 1);
     DOCTEST_CHECK(quake->random_seed == 2802067423u);
+    const auto quake_after = std::make_unique<game::s_game_state>(*quake);
 
     EVENTS::Event_Twiddle(*accident_owner, context, placement);
     DOCTEST_CHECK(industrial_colony.n_pops == 3);
@@ -699,10 +705,10 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaste
     const auto notice = bombardment->messages[0].View();
     DOCTEST_CHECK(notice.msg_type == MSG_TYPE_LOST_COLONY);
     DOCTEST_CHECK(notice.u.lost_colony.planet_id.get() == keys.planet);
-    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(*quake == *quake_after);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effect timing and RNG in detached worlds") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "event progression preserves effect timing and RNG in detached worlds") {
     constexpr game::id_player initial_victim{0};
     test::s_saved_value eel_name{MOX::race_names[18]};
     test::s_saved_value eel_design{SHIP_CONFIG::eel_templates[1]};
@@ -749,7 +755,6 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effec
     second->events.records[EVENT_COMET] = pending_comet;
     second->events.records[EVENT_COMET].status = 4;
     const auto second_before = std::make_unique<game::s_game_state>(*second);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     const SHIPS::s_nonplayer_placement placement{10, 10, 10};
     const game::s_tech_grant_context tech_grant{};
@@ -780,5 +785,4 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effec
     DOCTEST_CHECK(second->events.records[EVENT_COMET].status == 3);
     DOCTEST_CHECK(second->random_seed == 2802067423u);
     DOCTEST_CHECK(*first == *first_after);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }

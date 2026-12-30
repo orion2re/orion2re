@@ -34,10 +34,10 @@ namespace test_stars {
         }
     }
 
-    inline void Reset(uint32_t count = 0, bool erased_fields = false) {
-        game::Reset_Stars(game::current_state);
+    inline void Reset(game::s_game_state& state, uint32_t count = 0, bool erased_fields = false) {
+        game::Reset_Stars(state);
         for (uint32_t i = 0; i < count; ++i) {
-            auto& star = Record(i);
+            auto& star = Record(i, state);
             if (erased_fields) {
                 std::memset(&star, 0xff, sizeof(star));
                 star.id = game::id_star{i};
@@ -45,18 +45,24 @@ namespace test_stars {
         }
     }
 
+    inline void Reset(uint32_t count = 0, bool erased_fields = false) {
+        Reset(game::current_state, count, erased_fields);
+    }
+
     template<size_t N>
     struct Slots {
+        game::s_game_state& state = game::current_state;
         struct Iterator {
+            game::s_game_state* state;
             uint32_t index;
-            s_star_data& operator*() const { return Record(index); }
+            s_star_data& operator*() const { return Record(index, *state); }
             void operator++() { ++index; }
             bool operator==(const Iterator&) const = default;
         };
-        s_star_data& operator[](uint32_t key) const { return Record(key); }
+        s_star_data& operator[](uint32_t key) const { return Record(key, state); }
         constexpr size_t size() const { return N; }
-        void Reset() const { test_stars::Reset(N < MAX_STARS ? N : 0); }
-        Iterator begin() const { return {0}; }
-        Iterator end() const { return {N}; }
+        void Reset() const { test_stars::Reset(state, N < MAX_STARS ? N : 0); }
+        Iterator begin() const { return {&state, 0}; }
+        Iterator end() const { return {&state, N}; }
     };
 }
