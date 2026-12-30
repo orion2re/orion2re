@@ -45,7 +45,7 @@ namespace {
         ++g_test_auto_function_calls;
     }
 
-    void Test_Update_Function_Increment_() {
+    void __cdecl Test_Update_Function_Increment_(game::s_game&) {
         ++g_test_update_function_calls;
     }
 
@@ -167,7 +167,7 @@ DOCTEST_TEST_CASE("quick auto function always paces and updates regardless of ca
             fields::Deactivate_Auto_Function();
         }
 
-        fields::Quick_Call_Auto_Function();
+        fields::Quick_Call_Auto_Function(game::current_game);
 
         DOCTEST_CHECK(g_test_auto_function_calls == (active ? 1 : 0));
         DOCTEST_CHECK(g_test_update_function_calls == 1);
@@ -634,7 +634,7 @@ DOCTEST_TEST_CASE("interpret mouse input selects circle only when click is insid
     test::fakes::g_mouse_buffer_x = 56;
     test::fakes::g_mouse_buffer_y = 64;
 
-    const int16_t result = fields::Interpret_Mouse_Input();
+    const int16_t result = fields::Interpret_Mouse_Input(game::current_game);
 
     DOCTEST_CHECK(result == field_idx);
     DOCTEST_CHECK(fields::Pressed_Mouse_X() == 56);
@@ -656,7 +656,7 @@ DOCTEST_TEST_CASE("interpret mouse input ignores points outside circle radius ev
     test::fakes::g_mouse_buffer_x = 60;
     test::fakes::g_mouse_buffer_y = 69;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == 0);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == 0);
 }
 
 DOCTEST_TEST_CASE("get input plays sound for selected field") {
@@ -845,7 +845,7 @@ DOCTEST_TEST_CASE("interpret mouse input activates continuous input field and co
     test::fakes::g_mouse_buffer_x = 12;
     test::fakes::g_mouse_buffer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(fields::input_field_active == 1);
     DOCTEST_CHECK(fields::active_input_field_number == field_idx);
     DOCTEST_CHECK(std::strcmp(fields::continuous_string, "captain") == 0);
@@ -871,7 +871,7 @@ DOCTEST_TEST_CASE("interpret mouse input switches active continuous input field"
     test::fakes::g_mouse_buffer_x = 62;
     test::fakes::g_mouse_buffer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == second_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == second_idx);
     DOCTEST_CHECK(fields::input_field_active == 1);
     DOCTEST_CHECK(fields::active_input_field_number == second_idx);
     DOCTEST_CHECK(std::strcmp(fields::continuous_string, "beta") == 0);
@@ -1035,7 +1035,7 @@ DOCTEST_TEST_CASE("Home and End produce list navigation commands outside text in
         DOCTEST_CHECK(resolved_field == commands[index]);
 
         test::fakes::g_keyboard_status = 1;
-        DOCTEST_CHECK(fields::Interpret_Mouse_Input() == commands[index]);
+        DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == commands[index]);
 
         fields::active_input_field_number = 1;
         resolved_field = 0;
@@ -1216,7 +1216,7 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard hotkey toggles radio selection
     test::fakes::g_mouse_pointer_x = 12;
     test::fakes::g_mouse_pointer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(selection == 1);
 }
 
@@ -1231,7 +1231,7 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard hotkey sets locked button sele
     test::fakes::g_mouse_pointer_x = 12;
     test::fakes::g_mouse_pointer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(selection == 1);
 }
 
@@ -1246,7 +1246,7 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard hotkey returns scroll return r
     test::fakes::g_mouse_pointer_x = 12;
     test::fakes::g_mouse_pointer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == 9);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == 9);
 }
 
 DOCTEST_TEST_CASE("interpret mouse input returns escape cancel when keyboard escape is pressed") {
@@ -1255,7 +1255,7 @@ DOCTEST_TEST_CASE("interpret mouse input returns escape cancel when keyboard esc
     test::fakes::g_keyboard_status = 1;
     test::fakes::g_read_key_value = 0x011B;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == -1);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == -1);
 }
 
 DOCTEST_TEST_CASE("interpret mouse input enter starts and confirms editing a hovered continuous input field") {
@@ -1271,18 +1271,18 @@ DOCTEST_TEST_CASE("interpret mouse input enter starts and confirms editing a hov
         test::fakes::g_keyboard_status = 1;
         test::fakes::g_read_key_value = key_code;
 
-        DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+        DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
         DOCTEST_CHECK(fields::input_field_active == 1);
         DOCTEST_CHECK(fields::active_input_field_number == field_idx);
         DOCTEST_CHECK(std::strcmp(fields::continuous_string, "Frigate") == 0);
 
         test::fakes::g_read_key_value = 's';
-        DOCTEST_CHECK(fields::Interpret_Mouse_Input() == 0);
+        DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == 0);
         DOCTEST_CHECK(std::strcmp(fields::continuous_string, "Frigates") == 0);
         DOCTEST_CHECK(std::strcmp(buffer, "Frigate") == 0);
 
         test::fakes::g_read_key_value = key_code;
-        DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+        DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
         DOCTEST_CHECK(std::strcmp(buffer, "Frigates") == 0);
         DOCTEST_CHECK(fields::input_field_active == 0);
         DOCTEST_CHECK(fields::active_input_field_number == -1);
@@ -1301,7 +1301,7 @@ DOCTEST_TEST_CASE("interpret mouse input enter confirms active continuous input 
     test::fakes::g_keyboard_status = 1;
     test::fakes::g_read_key_value = 0x1C0D;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(std::strcmp(buffer, "after") == 0);
     DOCTEST_CHECK(fields::input_field_active == 0);
     DOCTEST_CHECK(fields::active_input_field_number == -1);
@@ -1317,7 +1317,7 @@ DOCTEST_TEST_CASE("interpret mouse input plus key increments scroll field under 
     test::fakes::g_mouse_pointer_x = 12;
     test::fakes::g_mouse_pointer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(value == 15);
 }
 
@@ -1340,7 +1340,7 @@ DOCTEST_TEST_CASE("interpret mouse input right click on help box shows help and 
     test::fakes::g_mouse_buffer_x = 15;
     test::fakes::g_mouse_buffer_y = 25;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == 0);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == 0);
     DOCTEST_CHECK(test::fakes::g_last_help_id == 55);
 }
 
@@ -1354,7 +1354,7 @@ DOCTEST_TEST_CASE("interpret mouse input right click returns cancel when no help
     test::fakes::g_mouse_buffer_x = 15;
     test::fakes::g_mouse_buffer_y = 25;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == -1);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == -1);
 }
 
 DOCTEST_TEST_CASE("draw field grid action clamps computed coordinates into valid range") {
@@ -1645,7 +1645,7 @@ DOCTEST_TEST_CASE("interpret mouse input held left button toggles radio on relea
     test::fakes::g_mouse_pointer_x = 12;
     test::fakes::g_mouse_pointer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(selection == 1);
 }
 
@@ -1660,7 +1660,7 @@ DOCTEST_TEST_CASE("interpret mouse input held right button returns negative scro
     test::fakes::g_mouse_pointer_x = 12;
     test::fakes::g_mouse_pointer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == -9);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == -9);
 }
 
 DOCTEST_TEST_CASE("draw field button action path uses selected text offsets") {
@@ -2423,7 +2423,7 @@ DOCTEST_TEST_CASE("interpret mouse input backtick toggles field box mode") {
     test::fakes::g_keyboard_status = 1;
     test::fakes::g_read_key_value = 0x00C0;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == 0);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == 0);
     DOCTEST_CHECK(fields::field_box_mode == 1);
 }
 
@@ -2433,7 +2433,7 @@ DOCTEST_TEST_CASE("interpret mouse input tilded help shortcut toggles help box m
     test::fakes::g_keyboard_status = 1;
     test::fakes::g_read_key_value = 0x297E;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == 0);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == 0);
     DOCTEST_CHECK(fields::help_box_mode == 1);
 }
 
@@ -2445,7 +2445,7 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard hotkey returns hidden field wi
     test::fakes::g_keyboard_status = 1;
     test::fakes::g_read_key_value = 'h';
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(g_test_auto_function_calls == 0);
 }
 
@@ -2460,7 +2460,7 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard hotkey returns button field an
     test::fakes::g_mouse_pointer_x = 12;
     test::fakes::g_mouse_pointer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(g_test_auto_function_calls == 1);
 }
 
@@ -2475,7 +2475,7 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard hotkey toggles radio selection
     test::fakes::g_mouse_pointer_x = 12;
     test::fakes::g_mouse_pointer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(selection == 0);
 }
 
@@ -2489,7 +2489,7 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard hotkey ignores plain scroll fi
     test::fakes::g_mouse_pointer_x = 12;
     test::fakes::g_mouse_pointer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == 0);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == 0);
     DOCTEST_CHECK(value == 30);
 }
 
@@ -2504,7 +2504,7 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard enter on selected radio toggle
     test::fakes::g_mouse_pointer_x = 12;
     test::fakes::g_mouse_pointer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(selection == 0);
 }
 
@@ -2519,7 +2519,7 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard enter returns selected list ro
     test::fakes::g_keyboard_status = 1;
     test::fakes::g_read_key_value = 0x1C0D;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
 }
 
 DOCTEST_TEST_CASE("interpret mouse input keyboard plus and minus adjust scroll under pointer") {
@@ -2532,12 +2532,12 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard plus and minus adjust scroll u
 
     test::fakes::g_keyboard_status = 1;
     test::fakes::g_read_key_value = 0x0D2B;
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(value == 20);
 
     test::fakes::g_keyboard_status = 1;
     test::fakes::g_read_key_value = 0x0C2D;
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(value == 15);
 }
 
@@ -2553,7 +2553,7 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard escape returns cancel before c
     test::fakes::g_keyboard_status = 1;
     test::fakes::g_read_key_value = 0x011B;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == -field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == -field_idx);
     DOCTEST_CHECK(std::strcmp(fields::continuous_string, "editing_") == 0);
     DOCTEST_CHECK(fields::input_field_active == 1);
     DOCTEST_CHECK(fields::active_input_field_number == field_idx);
@@ -2572,7 +2572,7 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard delete clears active continuou
     test::fakes::g_keyboard_status = 1;
     test::fakes::g_read_key_value = 0x0E7F;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == 0);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == 0);
     DOCTEST_CHECK(std::strcmp(fields::continuous_string, "") == 0);
     DOCTEST_CHECK(fields::active_input_field_first == 0);
 }
@@ -2590,7 +2590,7 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard backspace truncates active con
     test::fakes::g_keyboard_status = 1;
     test::fakes::g_read_key_value = 0x0E08;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == 0);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == 0);
     DOCTEST_CHECK(std::strcmp(fields::continuous_string, "A") == 0);
 }
 
@@ -2608,7 +2608,7 @@ DOCTEST_TEST_CASE("interpret mouse input keyboard printable character appends to
     test::fakes::g_read_key_value = 'C';
     test::fakes::g_string_width = 1;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == 0);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == 0);
     DOCTEST_CHECK(std::strcmp(fields::continuous_string, "ABC") == 0);
     DOCTEST_CHECK(fields::active_input_field_first == 0);
 }
@@ -2626,7 +2626,7 @@ DOCTEST_TEST_CASE("interpret mouse input buffered click activates continuous inp
     test::fakes::g_mouse_buffer_x = 12;
     test::fakes::g_mouse_buffer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(fields::input_field_active == 1);
     DOCTEST_CHECK(fields::active_input_field_number == field_idx);
     DOCTEST_CHECK(std::strcmp(fields::continuous_string, "captain") == 0);
@@ -2649,7 +2649,7 @@ DOCTEST_TEST_CASE("interpret mouse input buffered click on non-input commits act
     test::fakes::g_mouse_buffer_x = 82;
     test::fakes::g_mouse_buffer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == button_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == button_idx);
     DOCTEST_CHECK(std::strcmp(input_buffer, "new") == 0);
     DOCTEST_CHECK(fields::input_field_active == 0);
     DOCTEST_CHECK(fields::active_input_field_number == -1);
@@ -2667,7 +2667,7 @@ DOCTEST_TEST_CASE("interpret mouse input buffered right click on field returns n
     test::fakes::g_mouse_buffer_x = 12;
     test::fakes::g_mouse_buffer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == -field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == -field_idx);
 }
 
 DOCTEST_TEST_CASE("interpret mouse input buffered right click on scroll return yields cancel when cancel enabled") {
@@ -2683,7 +2683,7 @@ DOCTEST_TEST_CASE("interpret mouse input buffered right click on scroll return y
     test::fakes::g_mouse_buffer_x = 12;
     test::fakes::g_mouse_buffer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == -1);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == -1);
 }
 
 DOCTEST_TEST_CASE("interpret mouse input held left button over button returns selected field index") {
@@ -2695,7 +2695,7 @@ DOCTEST_TEST_CASE("interpret mouse input held left button over button returns se
     test::fakes::g_mouse_pointer_x = 12;
     test::fakes::g_mouse_pointer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == field_idx);
     DOCTEST_CHECK(fields::last_button_number == 1);
     DOCTEST_CHECK(fields::last_button_x == 12);
     DOCTEST_CHECK(fields::last_button_y == 22);
@@ -2710,7 +2710,7 @@ DOCTEST_TEST_CASE("interpret mouse input held right button over button returns n
     test::fakes::g_mouse_pointer_x = 12;
     test::fakes::g_mouse_pointer_y = 22;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == -field_idx);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == -field_idx);
 }
 
 DOCTEST_TEST_CASE("get input throws after exit is requested") {
@@ -3003,7 +3003,7 @@ DOCTEST_TEST_CASE("Enter accepts a newly hovered row instead of a stale wheel-he
     test::fakes::g_keyboard_status = 1;
     test::fakes::g_read_key_value = 0xE00D;
 
-    DOCTEST_CHECK(fields::Interpret_Mouse_Input() == third);
+    DOCTEST_CHECK(fields::Interpret_Mouse_Input(game::current_game) == third);
 }
 
 DOCTEST_TEST_CASE("mouse wheel list hold releases once the mouse moves to another row") {

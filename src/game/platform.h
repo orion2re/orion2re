@@ -2,6 +2,8 @@
 
 #include "game/scalers/scaler.h"
 
+namespace game { struct s_game; }
+
 #if defined(_WIN64) || defined(__x86_64__) || defined(__aarch64__) || defined(__ppc64__) || defined(__LP64__)
 #define ORION2RE_64BIT_BUILD 1
 #else
@@ -106,6 +108,6 @@ namespace platform {
     void __cdecl Prepare_Exit();
     void __cdecl Update_Cursor_Image();
     void __cdecl Toggle_Pages_Stub();
-    int Run_Main_Loop(bool use_bundle_icon);
+    int Run_Main_Loop(game::s_game& owner, const char* command_line);
     void __cdecl Copy_Dwords(uint32_t* destination, const uint32_t* source, uint32_t dword_count);
 } // namespace platform

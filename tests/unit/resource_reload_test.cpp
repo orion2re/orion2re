@@ -13,7 +13,7 @@
 #include "game/loader.h"
 #include "config/config_loader.h"
 #include "game/savegame.h"
-#include "game/save_sections.h"
+#include "game/game_origin.h"
 #include "game/initgame.h"
 #include "game/newgame.h"
 #include "lua/lua_game.h"
@@ -60,7 +60,7 @@ namespace {
 
         ~Fixture() {
             CONFIG_REFRESH::Resources_Unloaded();
-            config::Shutdown_Config_Loader();
+            config::Shutdown_Config_Loader(game::current_game);
             LOADER::Free_Pictures();
             buffer::Free_Buffer_Space();
             free((allocate::s_alloc_header*)MOX::global_screen_seg - 1);
@@ -449,7 +449,7 @@ DOCTEST_TEST_CASE("invalid new-game requests fail before resetting game or Lua s
     const int invalid_counts[] = {INT16_MIN, INT8_MIN, -1, 0, 1, MAX_PLAYERS + 2, INT8_MAX, 256, INT16_MAX};
     for (int count : invalid_counts) {
         DOCTEST_CAPTURE(count);
-        DOCTEST_CHECK_FALSE(INITGAME::Init_New_Game(
+        DOCTEST_CHECK_FALSE(INITGAME::Init_New_Game(game::current_game,
             GAME_DIFFICULTY_HARD, GALAXY_SIZE_MEDIUM, GALAXY_AGE_AVERAGE, (int16_t)count, 0, STARTING_CIVILIZATION_LEVEL_AVERAGE));
         DOCTEST_CHECK(game::current_state.player_count == 6);
         DOCTEST_CHECK(game::current_state.stardate == 35123);
@@ -631,7 +631,7 @@ DOCTEST_TEST_CASE("saved mods and canonical launch restoration refresh resources
     config::s_effective_config effective;
     config::s_cfg_diagnostic diagnostic;
     bool loaded = false;
-    const bool started = config::Load_Startup_Config("orion2re.cfg", "base_game", &effective, &loaded, &diagnostic);
+    const bool started = config::Load_Startup_Config(game::current_game, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic);
     DOCTEST_INFO(diagnostic.message);
     DOCTEST_REQUIRE(started);
     DOCTEST_CHECK(loaded);
@@ -645,7 +645,7 @@ DOCTEST_TEST_CASE("saved mods and canonical launch restoration refresh resources
 
     for (int repeat = 0; repeat < 5; ++repeat) {
         DOCTEST_INFO(diagnostic.message);
-        DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(required,
+        DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(game::current_game, required,
             &config::saved_config_snapshot,
             &saved,
             &diagnostic));
@@ -656,7 +656,7 @@ DOCTEST_TEST_CASE("saved mods and canonical launch restoration refresh resources
         DOCTEST_CHECK(ESTRINGS::E_Strings(126)[0] == 'M');
         DOCTEST_CHECK(((char*)MOX::main_game_button_seg)[0] == 'M');
 
-        DOCTEST_REQUIRE(config::Restore_Launch_Config(&diagnostic));
+        DOCTEST_REQUIRE(config::Restore_Launch_Config(game::current_game, &diagnostic));
         DOCTEST_REQUIRE(CONFIG_REFRESH::Resource_Reload_Pending());
         CONFIG_REFRESH::Reload_Resources_Between_Screens();
         DOCTEST_CHECK(COLSUM::print_research_value == COLSUM::RESEARCH_VALUE_CLASSIC);
@@ -666,7 +666,7 @@ DOCTEST_TEST_CASE("saved mods and canonical launch restoration refresh resources
     }
 
     const std::vector<config::s_mod_requirement> unavailable = {{"missing", "1.0.0"}};
-    DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(unavailable,
+    DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(game::current_game, unavailable,
         &config::saved_config_snapshot,
         &saved,
         &diagnostic));
@@ -772,7 +772,7 @@ DOCTEST_TEST_CASE("colony screen resolves its selected colony key instead of the
     star.orbit_planet_ids[1] = game::NO_PLANET;
     star.orbit_planet_ids[4] = planet_id;
     planet.orbit = 4;
-    DOCTEST_REQUIRE(COLONY::Resolve_Colony_Screen_Target());
+    DOCTEST_REQUIRE(COLONY::Resolve_Colony_Screen_Target(game::current_state));
     DOCTEST_CHECK(COLONY::planet_handle == planet_id);
     DOCTEST_CHECK(COLONY::colony_handle == colony_id);
     DOCTEST_CHECK(COLONY::orbit_n == 4);
@@ -780,7 +780,7 @@ DOCTEST_TEST_CASE("colony screen resolves its selected colony key instead of the
     game::current_state.colonies.erase(colony_id);
     test_colonies::Record(replacement.id).planet_id = planet_id;
     planet.colony_id = replacement;
-    DOCTEST_CHECK_FALSE(COLONY::Resolve_Colony_Screen_Target());
+    DOCTEST_CHECK_FALSE(COLONY::Resolve_Colony_Screen_Target(game::current_state));
     DOCTEST_CHECK(COLONY::colony_handle == colony_id);
 }
 
@@ -798,7 +798,7 @@ DOCTEST_TEST_CASE("empty colony summary returns to the map without loading scree
     COLONY::g_colony_n = game::id_colony{42};
     MOX::galaxy_map_scanned_star = game::id_star{42};
 
-    COLSUM::Colony_Summary_Screen();
+    COLSUM::Colony_Summary_Screen(game::current_game);
 
     DOCTEST_CHECK(MOX::current_screen == SCREEN_MAIN);
     DOCTEST_CHECK(COLONY::g_colony_n == game::NO_COLONY);
@@ -814,14 +814,14 @@ DOCTEST_TEST_CASE("officer system selection tolerates a missing home planet") {
     const auto player = MOX::local_player;
     state.players[player.id].home_planet_id = game::NO_PLANET;
     DOCTEST_CHECK(game::Home_Star(state, player) == game::NO_STAR);
-    DOCTEST_CHECK(MAINSCR::Get_Star_Id_For_Officers_Screen() == -1);
+    DOCTEST_CHECK(MAINSCR::Get_Star_Id_For_Officers_Screen(game::current_state) == -1);
 
     test_stars::Resize(2);
     auto& colony_star = test_stars::Record(1);
     colony_star.has_colony.set(player);
     state.players[player.id].home_planet_id = game::id_planet{60000};
     DOCTEST_CHECK(game::Home_Star(state, player) == game::NO_STAR);
-    DOCTEST_CHECK(MAINSCR::Get_Star_Id_For_Officers_Screen() == 1);
+    DOCTEST_CHECK(MAINSCR::Get_Star_Id_For_Officers_Screen(game::current_state) == 1);
 
     auto& home = test_planets::Record(60000);
     home.star_id = game::id_star{60000};
@@ -829,7 +829,7 @@ DOCTEST_TEST_CASE("officer system selection tolerates a missing home planet") {
     home.star_id = test_stars::Record(0).id;
     DOCTEST_CHECK(game::Home_Star(state, player) == home.star_id);
     colony_star.has_colony.reset(player);
-    DOCTEST_CHECK(MAINSCR::Get_Star_Id_For_Officers_Screen() == 0);
+    DOCTEST_CHECK(MAINSCR::Get_Star_Id_For_Officers_Screen(game::current_state) == 0);
 }
 
 DOCTEST_TEST_CASE("colony auto-select preserves a remembered orbit owned by the player") {
@@ -947,7 +947,7 @@ DOCTEST_TEST_CASE("missing startup save returns to the menu without drawing or w
     MOX::current_screen = SCREEN_MAIN_MENU;
     MOX2::pan_main_menu_panel = 1;
 
-    MAINMENU::Main_Menu_Screen();
+    MAINMENU::Main_Menu_Screen(game::current_game);
 
     DOCTEST_CHECK(MAINMENU::autoload_save_slot == -1);
     DOCTEST_CHECK(MOX::current_screen == SCREEN_MAIN_MENU);
@@ -1051,7 +1051,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     config::s_effective_config effective;
     config::s_cfg_diagnostic diagnostic;
     bool loaded = false;
-    DOCTEST_REQUIRE(config::Load_Startup_Config("orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+    DOCTEST_REQUIRE(config::Load_Startup_Config(game::current_game, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
     CONFIG_REFRESH::Resources_Loaded();
     CONFIG_REFRESH::Request_Resource_Reload();
     CONFIG_REFRESH::Reload_Resources_Between_Screens();
@@ -1063,7 +1063,8 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     std::string error;
     const char description[sizeof(SAVEGAME::s_metadata::description)] = "resource lifecycle";
     INITGAME::Init_Leaders(game::current_state);
-    const bool written = SAVEGAME::Write_Game(&writer, description, 123, &error);
+    const bool written = SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+        game_origin::state, &writer, description, 123, &error);
     DOCTEST_INFO(error);
     DOCTEST_REQUIRE(written);
     const auto saved_world = std::make_unique<game::s_game_state>(world);
@@ -1073,7 +1074,8 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     world.leaders = saved_world->leaders;
     std::vector<uint8_t> empty_bytes(SAVEGAME::BUFFER_CAPACITY);
     SERIAL::Writer_ empty_writer(empty_bytes.data(), empty_bytes.size(), "empty save overflow");
-    DOCTEST_REQUIRE(SAVEGAME::Write_Game(&empty_writer, description, 123, &error));
+    DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+        game_origin::state, &empty_writer, description, 123, &error));
     const auto prior_off_flag = MOX::box_off_flag[0];
     MOX::box_off_flag[0] = -1;
     HAROLD::Init_Moving_Boxes();
@@ -1083,7 +1085,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     SAVEGAME::s_metadata rejected_metadata{};
     s_settings rejected_settings{};
     uint32_t rejected_seed = 0;
-    DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&rejected, &rejected_metadata, &rejected_settings, &rejected_seed));
+    DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(game::current_game, &rejected, &rejected_metadata, &rejected_settings, &rejected_seed));
     DOCTEST_CHECK(game::current_state.stars.empty());
     DOCTEST_CHECK(MOX::moveable_box[0].star_id.get() == game::NO_STAR);
     world = *saved_world;
@@ -1104,12 +1106,12 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
             DOCTEST_FAIL("Load_Game redrew the popup after releasing its screen data");
         },
             1);
-        const auto loaded_game = FILEDEF::Load_Game(0);
+        const auto loaded_game = FILEDEF::Load_Game(game::current_game, 0);
         fields::Deactivate_Auto_Function();
         fields::function = nullptr;
         DOCTEST_REQUIRE(loaded_game == 1);
     } else {
-        DOCTEST_REQUIRE(FILEDEF::Load_Game(0, &warning) == 1);
+        DOCTEST_REQUIRE(FILEDEF::Load_Game(game::current_game, 0, &warning) == 1);
     }
     DOCTEST_CHECK(world.rules.game_difficulty == GAME_DIFFICULTY_HARD);
     DOCTEST_CHECK(world.players[0].history_btns == saved_history_btns);
@@ -1213,20 +1215,21 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         DOCTEST_CHECK_FALSE(world.ships.contains(refit));
 
         SERIAL::Writer_ refit_save(bytes.data(), bytes.size(), "refit save overflow");
-        DOCTEST_REQUIRE(SAVEGAME::Write_Game(&refit_save, description, 123, &error));
+        DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+            game_origin::state, &refit_save, description, 123, &error));
         SERIAL::Reader_ reload(bytes.data(), refit_save.Length(), "refit save underflow", true);
-        DOCTEST_REQUIRE(SAVEGAME::Read_Game(&reload, &rejected_metadata, &rejected_settings, &rejected_seed, &error));
+        DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &reload, &rejected_metadata, &rejected_settings, &rejected_seed, &error));
         DOCTEST_CHECK(world.leaders.at(captain.id).ship_location == game::NO_SHIP);
         DOCTEST_CHECK(world.leaders.at(captain.id).status == 0);
         DOCTEST_CHECK(world.colonies.at(*colony_id).producing[0] == COLONY_PRODUCTION_NONE);
         DOCTEST_CHECK(world.ships.at(replacement) == hull);
         if (!refitting) {
             std::vector<uint8_t> packet(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
-            const auto size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(packet.data(), static_cast<uint32_t>(packet.size()));
+            const auto size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, packet.data(), static_cast<uint32_t>(packet.size()));
             DOCTEST_REQUIRE(size > 0);
             world.leaders.at(captain.id).ship_location = replacement;
             world.ships.at(replacement).officer_id = captain;
-            DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(packet.data(), size, 1) == 1);
+            DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(game::current_game, packet.data(), size, 1) == 1);
             DOCTEST_CHECK(world.leaders.at(captain.id).ship_location == game::NO_SHIP);
             DOCTEST_CHECK(world.leaders.at(captain.id).status == 0);
             DOCTEST_CHECK(world.ships.at(replacement) == hull);
@@ -1276,9 +1279,10 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         DOCTEST_CHECK(leader.ship_location == game::NO_SHIP);
 
         SERIAL::Writer_ edited_save(bytes.data(), static_cast<uint32_t>(bytes.size()), "edited ship save overflow");
-        DOCTEST_REQUIRE(SAVEGAME::Write_Game(&edited_save, description, 123, &error));
+        DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+            game_origin::state, &edited_save, description, 123, &error));
         SERIAL::Reader_ reload(bytes.data(), edited_save.Length(), "edited ship save underflow", true);
-        DOCTEST_REQUIRE(SAVEGAME::Read_Game(&reload, &rejected_metadata, &rejected_settings, &rejected_seed, &error));
+        DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &reload, &rejected_metadata, &rejected_settings, &rejected_seed, &error));
         DOCTEST_CHECK(world.leaders.at(captain.id).ship_location == game::NO_SHIP);
         DOCTEST_CHECK(world.leaders.at(captain.id).status == 0);
         DOCTEST_CHECK(world.ships.at(replacement).officer_id == game::NO_LEADER);
@@ -1330,9 +1334,10 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         world.leaders[captain.id].general_skills = LEADER_GENERAL_SKILL_COMMANDO;
 
         SERIAL::Writer_ edited_save(bytes.data(), static_cast<uint32_t>(bytes.size()), "edited captain save overflow");
-        DOCTEST_REQUIRE(SAVEGAME::Write_Game(&edited_save, description, 123, &error));
+        DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+            game_origin::state, &edited_save, description, 123, &error));
         SERIAL::Reader_ reload(bytes.data(), edited_save.Length(), "edited captain save underflow", true);
-        DOCTEST_REQUIRE(SAVEGAME::Read_Game(&reload, &rejected_metadata, &rejected_settings, &rejected_seed, &error));
+        DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &reload, &rejected_metadata, &rejected_settings, &rejected_seed, &error));
         DOCTEST_CHECK(world.leaders[captain.id].ship_location == first);
         DOCTEST_CHECK(game::Arrived_Captain(world, world.ships.at(first)) == captain);
         DOCTEST_CHECK(game::Arrived_Captain(world, world.ships.at(second)) == game::NO_LEADER);
@@ -1376,7 +1381,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         monster.position.Set({game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares});
         ship_slots::Put(world, 4, monster);
         world.next_ship_id = 90005;
-        COMBFIND::Process_Retreating_Ships();
+        COMBFIND::Process_Retreating_Ships(game::current_state);
         for (int owner = 0; owner < 2; ++owner) {
             DOCTEST_REQUIRE(world.message_count[owner] == 1);
             const auto report = world.messages[world.first_message[owner]].View();
@@ -1415,7 +1420,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         }
         world.next_ship_id = 3;
 
-        COMBFIND::Process_Retreating_Ships();
+        COMBFIND::Process_Retreating_Ships(game::current_state);
 
         for (int i : {1, 2}) {
             const auto& ship = ship_slots::At(world, i);

@@ -53,9 +53,11 @@ namespace RUSS {
 
     /** Runs the regular MOX update and then flips the display pages. */
     void __cdecl Mox_Sync_Update();
+    void Mox_Sync_Update(game::s_game& owner);
 
     /** Runs per-frame sound and networking updates. */
     void __cdecl Mox_Update();
+    void __cdecl Mox_Update(game::s_game& owner);
 
     /** Placeholder settings assertion hook; the current implementation is a no-op. */
     void __cdecl Assert_Settings();
@@ -98,7 +100,7 @@ namespace RUSS {
     /** Replaces a player slot with AI settings and recalculates its colonies.
      * @param player Player to convert.
      */
-    void __cdecl Make_Player_Into_AI(game::id_player player);
+    void Make_Player_Into_AI(game::s_game_state& world, game::id_player player);
 
     /** Compares two ratios without converting them to floating point.
      * @param first_numerator Numerator of the first ratio.

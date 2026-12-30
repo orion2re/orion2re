@@ -22,7 +22,7 @@ DOCTEST_TEST_CASE("farmer job change enforces farm capacity outside transfer") {
     test_colonies::Record(0).pop[0].profession = POP::PROF_WORKER;
     test_colonies::Record(0).pop[0].assigned = true;
 
-    DOCTEST_CHECK(COLMOVE::Give_Colonist_New_Job(game::id_colony{0}, 0, ECON_FOOD, false) == 0);
+    DOCTEST_CHECK(COLMOVE::Give_Colonist_New_Job(game::current_state, game::id_colony{0}, 0, ECON_FOOD, false) == 0);
     DOCTEST_CHECK(TEST_COLMOVE::help_call_count == 1);
     DOCTEST_CHECK(test_colonies::Record(0).pop[0].profession == POP::PROF_WORKER);
 }
@@ -34,7 +34,7 @@ DOCTEST_TEST_CASE("farmer job change ignores source farm capacity during transfe
     test_colonies::Record(0).pop[0].profession = POP::PROF_WORKER;
     test_colonies::Record(0).pop[0].assigned = true;
 
-    DOCTEST_CHECK(COLMOVE::Give_Colonist_New_Job(game::id_colony{0}, 0, ECON_FOOD, true) == 1);
+    DOCTEST_CHECK(COLMOVE::Give_Colonist_New_Job(game::current_state, game::id_colony{0}, 0, ECON_FOOD, true) == 1);
     DOCTEST_CHECK(TEST_COLMOVE::help_call_count == 0);
     DOCTEST_CHECK(test_colonies::Record(0).pop[0].profession == POP::PROF_FARMER);
 }
@@ -46,7 +46,7 @@ DOCTEST_TEST_CASE("same-colony cluster reassignment enforces farm capacity") {
     test_colonies::Record(0).pop[0].profession = POP::PROF_WORKER;
     COLMOVE::cluster_colony_n = game::id_colony{0};
 
-    COLMOVE::Send_Cluster(game::id_colony{0}, ECON_FOOD);
+    COLMOVE::Send_Cluster(game::current_state, game::id_colony{0}, ECON_FOOD);
 
     DOCTEST_CHECK(TEST_COLMOVE::help_call_count == 1);
     DOCTEST_CHECK(TEST_COLMOVE::settle_call_count == 0);
@@ -61,7 +61,7 @@ DOCTEST_TEST_CASE("inter-colony cluster transfer ignores source farm capacity") 
     test_colonies::Record(1).max_farms = UINT8_MAX;
     COLMOVE::cluster_colony_n = game::id_colony{0};
 
-    COLMOVE::Send_Cluster(game::id_colony{1}, ECON_FOOD);
+    COLMOVE::Send_Cluster(game::current_state, game::id_colony{1}, ECON_FOOD);
 
     DOCTEST_CHECK(TEST_COLMOVE::help_call_count == 0);
     DOCTEST_CHECK(TEST_COLMOVE::settle_call_count == 1);
@@ -131,13 +131,13 @@ DOCTEST_TEST_CASE("native population transfer requires the configured policy") {
     test_colonies::Record(0).n_pops = 1;
     test_colonies::Record(0).pop[0].group = POP::RACE_NATIVE;
 
-    COLMOVE::Get_Cluster(game::id_colony{0}, 0);
+    COLMOVE::Get_Cluster(game::current_state, game::id_colony{0}, 0);
 
     DOCTEST_CHECK(TEST_COLMOVE::help_call_count == 1);
     DOCTEST_CHECK(COLMOVE::cluster_colony_n == game::NO_COLONY);
 
     COLMOVE::native_population_transfer = true;
-    COLMOVE::Get_Cluster(game::id_colony{0}, 0);
+    COLMOVE::Get_Cluster(game::current_state, game::id_colony{0}, 0);
 
     DOCTEST_CHECK(TEST_COLMOVE::help_call_count == 1);
     DOCTEST_CHECK(COLMOVE::cluster_colony_n == game::id_colony{0});
@@ -147,7 +147,7 @@ DOCTEST_TEST_CASE("clearing an inactive cluster does not access a colony") {
     TEST_COLMOVE::Reset_();
     test_colonies::Record(0).n_pops = 1;
     test_colonies::Record(0).pop[0].assigned = false;
-    COLMOVE::Clear_Cluster();
+    COLMOVE::Clear_Cluster(game::current_state);
     DOCTEST_CHECK(COLMOVE::cluster_colony_n == game::NO_COLONY);
     DOCTEST_CHECK_FALSE(test_colonies::Record(0).pop[0].assigned);
 }

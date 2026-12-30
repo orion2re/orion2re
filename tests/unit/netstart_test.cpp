@@ -16,7 +16,7 @@ namespace TEST_NETSTART {
 TEST_CASE("loaded game client keeps its setup phase until game data arrives") {
     TEST_NETSTART::Reset_();
 
-    REQUIRE(NETSTART::Net_Pick_Position() == 1);
+    REQUIRE(NETSTART::Net_Pick_Position(game::current_game) == 1);
     CHECK(TEST_NETSTART::Selected_Position_() == 0);
     CHECK(TEST_NETSTART::State_When_Position_Sent_() ==
         NET_SYNC_STATE_CLIENT_PICK_POSITION);
@@ -30,7 +30,7 @@ TEST_CASE("cancelling loaded game position selection does not enter game data se
     TEST_NETSTART::Reset_();
     TEST_NETSTART::Cancel_Selection_();
 
-    REQUIRE(NETSTART::Net_Pick_Position() == 0);
+    REQUIRE(NETSTART::Net_Pick_Position(game::current_game) == 0);
     CHECK(TEST_NETSTART::Messages_Sent_() == 1);
     CHECK(TEST_NETSTART::Selected_Position_() == -1);
     CHECK(TEST_NETSTART::State_When_Position_Sent_() ==
@@ -45,7 +45,7 @@ TEST_CASE("loaded game position selection rebinds the local creation lane") {
     state.creation_budget.enabled = true;
     state.creation_budget.peer = game::NO_PLAYER;
     state.creation_budget.ships[0] = 1;
-    REQUIRE(NETSTART::Net_Pick_Position() == 1);
+    REQUIRE(NETSTART::Net_Pick_Position(game::current_game) == 1);
     CHECK(state.creation_budget.peer == MOX::local_player);
     CHECK(state.creation_budget.peer == game::id_player{0});
     CHECK(state.creation_budget.ships[0] == 1);

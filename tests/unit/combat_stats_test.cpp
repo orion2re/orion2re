@@ -1728,9 +1728,9 @@ DOCTEST_TEST_CASE("tactical special references work beyond the byte index domain
     MOX::combat_total_ship_count = 257;
     MOX::combat_data[1].special_cooldown = COMBAT_SHIP_NONE;
     MOX::combat_data[255].special_cooldown = 256;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(256) == 0);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 256) == 0);
     MOX::combat_data[255].special_cooldown = COMBAT_SHIP_NONE;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(256) == 10);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 256) == 10);
     MOX::combat_data[256].stasis_source_idx = 255;
     DOCTEST_CHECK(CMBTMOV1::Ship_Is_In_Stasis(256) == 1);
     DOCTEST_CHECK(COMBAT1::Get_Number_Of_Ships_In_Stasis(255) == 1);
@@ -1750,9 +1750,9 @@ DOCTEST_TEST_CASE("a ship marked with a drive it has no hits for has no speed, w
     MOX::combat_data[0].drive_max_hits = 0;
     MOX::combat_data[0].drive_current_hits = 0;
     MOX::combat_data[0].owner = factions::From_Legacy(0);
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 0);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 0) == 0);
     MOX::combat_data[0].owner = factions::From_Legacy(12); // the monsters' branch
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 0);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 0) == 0);
     TEST_TRACTOR_POWER::Reset_();
 }
 
@@ -1774,10 +1774,10 @@ DOCTEST_TEST_CASE("large battlefield movement does not overflow or cap distance 
 DOCTEST_TEST_CASE("tractor speed uses the configured hull threshold") {
     TEST_TRACTOR_POWER::Reset_();
 
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 0);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 0) == 0);
 
     COMBAT1::tractors_to_stop[SHIP_SIZE_LARGE] = 4;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 3);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 0) == 3);
 }
 
 DOCTEST_TEST_CASE("tractor speed zero-extends native weapon counts") {
@@ -1785,7 +1785,7 @@ DOCTEST_TEST_CASE("tractor speed zero-extends native weapon counts") {
     MOX::combat_data[1].weapons[0].count = (int8_t)200;
     COMBAT1::tractors_to_stop[SHIP_SIZE_LARGE] = 255;
 
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 3);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 0) == 3);
 }
 
 DOCTEST_TEST_CASE("large tractor aggregates remain positive") {
@@ -1802,7 +1802,7 @@ DOCTEST_TEST_CASE("large tractor aggregates remain positive") {
         }
     }
 
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 0);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 0) == 0);
 }
 
 DOCTEST_TEST_CASE("retreat validation preserves rotation-time capture state") {
@@ -1867,7 +1867,7 @@ DOCTEST_TEST_CASE("Trans-Dimensional combat speed uses the configured bonus") {
     game::current_state.players[0].traits[TRAIT_TRANS_DIMENSIONAL] = 1;
     COMBAT1::td_combat_speed_bonus = 7;
 
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 17);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 0) == 17);
 
     COMBAT1::td_combat_speed_bonus = 4;
 }
@@ -1882,18 +1882,18 @@ DOCTEST_TEST_CASE("real driveless ships retain Trans-Dimensional and tractor mod
     COMBAT1::td_combat_speed_bonus = 7;
 
     MOX::combat_total_ship_count = 1;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 7);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 0) == 7);
 
     MOX::combat_total_ship_count = 2;
     COMBAT1::tractors_to_stop[SHIP_SIZE_LARGE] = 4;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 2);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 0) == 2);
 
     target->ship_id = game::NO_SHIP;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 0);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 0) == 0);
 
     target->ship_id = game::id_ship{static_cast<uint32_t>(0)};
     target->black_hole_source_idx = 1;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 0);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 0) == 0);
 
     COMBAT1::td_combat_speed_bonus = 4;
 }

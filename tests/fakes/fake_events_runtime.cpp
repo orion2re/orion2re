@@ -246,7 +246,7 @@ namespace farload {
 
 namespace MAINSCR {
     void Mini_Main_Screen_Text_Box(char*, char*) {}
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {}
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {}
 } // namespace MAINSCR
 
 namespace HACCESS {
@@ -442,6 +442,8 @@ namespace antarans {
 }
 
 namespace game_random {
+    uint32_t Random(game::s_game_state&, uint32_t max_val) { return Random(max_val); }
+
     uint32_t __cdecl Random(uint32_t) {
         return random_result;
     }

@@ -43,13 +43,13 @@ namespace fields {
 } // namespace fields
 
 namespace config {
-    bool Save_Active_Config_Dump(std::string* message) {
+    bool Save_Active_Config_Dump(const game::s_game&, std::string* message) {
         ++dump_count;
         *message = "Config dump saved to logs/effective-config.txt.";
         return true;
     }
 
-    bool Reload_All_Active_Config_Groups(s_cfg_diagnostic* diagnostic) {
+    bool Reload_All_Active_Config_Groups(game::s_game&, s_cfg_diagnostic* diagnostic) {
         full_reload_count++;
         if (!reload_result) {
             diagnostic->message = "reload failed";
@@ -57,7 +57,7 @@ namespace config {
         return reload_result;
     }
 
-    bool Reload_Active_Config_Groups(bool network_game,
+    bool Reload_Active_Config_Groups(game::s_game&, bool network_game,
         s_cfg_diagnostic* diagnostic,
         t_config_group_merger,
         t_config_group_reload_policy) {
@@ -125,7 +125,7 @@ DOCTEST_TEST_CASE("classic Maximum display replaces overview behavior only in it
         MOX::max_map_scale = 100;
         for (bool markers : {false, true}) {
             MAINSCR::main_map_overview_markers = markers;
-            DOCTEST_CHECK(MAINSCR::Use_Maximum_Galaxy_Overview() == test_case.overview);
+            DOCTEST_CHECK(MAINSCR::Use_Maximum_Galaxy_Overview(game::current_state) == test_case.overview);
         }
     }
     MAINSCR::maximum_galaxy_display = saved_setting;
@@ -197,11 +197,13 @@ DOCTEST_TEST_CASE("main-screen research unit labels follow the selected language
 
 DOCTEST_TEST_CASE("main-screen tax percentage matches research font and line spacing") {
     const bool saved_setting = MAINSCR::main_screen_tax_rate;
+    auto world = std::make_unique<game::s_game_state>();
+    auto& player = world->players[0];
     MAINSCR::main_screen_tax_rate = true;
     for (uint8_t rate = 10; rate <= 50; rate += 10) {
-        TEST_MAIN_SCREEN_HUD::Reset();
-        game::current_state.players[0].tax_rate = rate;
-        MAINSCR::Print_Main_Screen_Data();
+        TEST_MAIN_SCREEN_HUD::Reset(player);
+        player.tax_rate = rate;
+        MAINSCR::Print_Main_Screen_Data(*world);
         const auto& draws = TEST_MAIN_SCREEN_HUD::draws;
         DOCTEST_REQUIRE(draws.size() >= 4);
         const auto& tax = draws[1];
@@ -248,15 +250,17 @@ DOCTEST_TEST_CASE("main-screen tax percentage matches research font and line spa
 
 DOCTEST_TEST_CASE("main-screen hides tax when disabled or zero and preserves negative colors") {
     const bool saved_setting = MAINSCR::main_screen_tax_rate;
+    auto world = std::make_unique<game::s_game_state>();
+    auto& player = world->players[0];
     for (bool enabled : {false, true}) {
         for (uint8_t rate : {0, 20}) {
-            TEST_MAIN_SCREEN_HUD::Reset();
+            TEST_MAIN_SCREEN_HUD::Reset(player);
             MAINSCR::main_screen_tax_rate = enabled;
-            game::current_state.players[0].tax_rate = rate;
-            game::current_state.players[0].bc = -500;
-            game::current_state.players[0].surplus_bc = -120;
+            player.tax_rate = rate;
+            player.bc = -500;
+            player.surplus_bc = -120;
             MOX::settings.language = 1;
-            MAINSCR::Print_Main_Screen_Data();
+            MAINSCR::Print_Main_Screen_Data(*world);
             const auto& draws = TEST_MAIN_SCREEN_HUD::draws;
             const bool shows_tax = enabled && rate != 0;
             DOCTEST_REQUIRE(draws.size() >= 4);
@@ -348,16 +352,16 @@ DOCTEST_TEST_CASE("main-screen RI registration reloads without consuming R") {
                                             "ALLAI",
                                             "SCOR",
                                         });
-    DOCTEST_CHECK_FALSE(MAINSCR::Check_Config_Hot_Key(107));
+    DOCTEST_CHECK_FALSE(MAINSCR::Check_Config_Reload_Hot_Key(game::current_game, 107));
     DOCTEST_CHECK(reload_count == 0);
-    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(105));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(game::current_game, 105));
     DOCTEST_CHECK(reload_count == 1);
     DOCTEST_CHECK(full_reload_count == 0);
     DOCTEST_CHECK_FALSE(observed_network_game);
     DOCTEST_CHECK(MOX::draw_main_screen_to_back == 1);
 
     MOX::draw_main_screen_to_back = 0;
-    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(104));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(game::current_game, 104));
     DOCTEST_CHECK(full_reload_count == 1);
     DOCTEST_CHECK(MOX::draw_main_screen_to_back == 1);
 }
@@ -385,7 +389,7 @@ DOCTEST_TEST_CASE("main-screen RI reports reload failure once") {
                                             "ALLAI",
                                             "SCOR",
                                         });
-    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(205));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(game::current_game, 205));
     DOCTEST_CHECK(reload_count == 1);
     DOCTEST_CHECK(observed_network_game);
     DOCTEST_CHECK(user_box_message == "reload failed");
@@ -393,7 +397,7 @@ DOCTEST_TEST_CASE("main-screen RI reports reload failure once") {
 
     reload_result = true;
     user_box_message.clear();
-    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(204));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(game::current_game, 204));
     DOCTEST_CHECK(full_reload_count == 0);
     DOCTEST_CHECK(user_box_message ==
         "You may not reload config in a multiplayer game.");
@@ -410,7 +414,7 @@ DOCTEST_TEST_CASE("main-screen EEE exports config during multiplayer without rel
     MAINSCR::Add_Cheats();
 
     DOCTEST_REQUIRE(registered_hotkeys[6] == "EEE");
-    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(106));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(game::current_game, 106));
     DOCTEST_CHECK(dump_count == 1);
     DOCTEST_CHECK(reload_count == 0);
     DOCTEST_CHECK(full_reload_count == 0);

@@ -164,7 +164,8 @@ namespace RACESEL {
         last_race_seg = (s_animation_header*)farload::Far_Reload_Next("patch13.lbx", 1, MOX::screen_seg);
     }
 
-    int16_t Race_Selection_Screen(s_player* plr) {
+    int16_t Race_Selection_Screen(game::s_game& owner, s_player* plr) {
+        auto& world = owner.world;
         int16_t field_ids[14];
         int16_t hotkey_field;
         char msg_buffer[100];
@@ -223,7 +224,7 @@ namespace RACESEL {
             for (int i = STOCK_RACE_ALKARI; i < STOCK_RACE_COUNT; ++i) {
                 if (input_field == field_ids[i] && race_flag[i] == 0) {
                     uint8_t can_request =
-                        (MOX::game_type == 0 || MOX::game_type == 1) ? 1 : NETSTART::Request_Race((uint8_t)i);
+                        (MOX::game_type == 0 || MOX::game_type == 1) ? 1 : NETSTART::Request_Race(owner, (uint8_t)i);
 
                     if (!can_request) {
                         KEN::Ken_Get_Text_Message(72, msg_buffer, sizeof(msg_buffer));
@@ -244,7 +245,7 @@ namespace RACESEL {
 
                             int screen_state;
                             do {
-                                screen_state = Naming_Popup(plr->name, sizeof(plr->name), i);
+                                screen_state = Naming_Popup(owner, plr->name, sizeof(plr->name), i);
                                 video::Set_Page_Back();
                                 auto anim = (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 0, MOX::global_cache_seg);
                                 animate::Draw(0, 0, anim);
@@ -253,7 +254,7 @@ namespace RACESEL {
                                 old_race = i;
 
                                 if (screen_state == 1) {
-                                    screen_state += Flag_Screen(&plr->color);
+                                    screen_state += Flag_Screen(owner, &plr->color);
                                     if (screen_state != 2) {
                                         Reload_Race_Selection_Screen();
                                     }
@@ -272,7 +273,7 @@ namespace RACESEL {
                                 race_flag[i] = 1;
                             } else {
                                 if (MOX::game_type != 0 && MOX::game_type != 1) {
-                                    Unrequest_Race(i);
+                                    Unrequest_Race(owner, i);
                                 } else {
                                     race_flag[i] = 0;
                                 }
@@ -299,12 +300,12 @@ namespace RACESEL {
                             strlcpy(plr->race_name, MOX::race_names[i], sizeof(plr->race_name));
                             fields::Deactivate_Auto_Function();
                             fields::Clear_Fields();
-                            if (Racial_Option_Screen(plr) == 1) {
+                            if (Racial_Option_Screen(owner, plr) == 1) {
                                 done_flag = 1;
                                 race_flag[i] = 1;
                             } else {
                                 if (MOX::game_type != 0 && MOX::game_type != 1) {
-                                    Unrequest_Race(i);
+                                    Unrequest_Race(owner, i);
                                 } else {
                                     race_flag[i] = 0;
                                 }
@@ -369,7 +370,7 @@ namespace RACESEL {
                     struct_::Copy_Structure(plr->traits, race_specials[13], sizeof(plr->traits));
                     plr->race = loaded_race;
                     uint8_t can_request =
-                        (MOX::game_type == 0 || MOX::game_type == 1) ? 1 : NETSTART::Request_Race(loaded_race);
+                        (MOX::game_type == 0 || MOX::game_type == 1) ? 1 : NETSTART::Request_Race(owner, loaded_race);
 
                     if (!can_request) {
                         fclose(race_file);
@@ -386,12 +387,12 @@ namespace RACESEL {
                         fields::Clear_Fields();
                         old_race = loaded_race;
                         fclose(race_file);
-                        if (Racial_Option_Screen(plr) == 1) {
+                        if (Racial_Option_Screen(owner, plr) == 1) {
                             done_flag = 1;
                             race_flag[loaded_race] = 1;
                         } else {
                             if (MOX::game_type != 0 && MOX::game_type != 1) {
-                                Unrequest_Race(loaded_race);
+                                Unrequest_Race(owner, loaded_race);
                             } else {
                                 race_flag[loaded_race] = 0;
                             }
@@ -437,7 +438,8 @@ namespace RACESEL {
         return 1;
     }
 
-    int16_t __cdecl Racial_Option_Screen(s_player* player) {
+    int16_t Racial_Option_Screen(game::s_game& owner, s_player* player) {
+        const auto& world = owner.world;
         int16_t finished;
         int16_t input_id;
         int16_t saved_button_variables[10];
@@ -648,7 +650,7 @@ namespace RACESEL {
                         int16_t popup_result;
                         while (true) {
                             fields::Deactivate_Help_List();
-                            popup_result = RACESEL::Naming_Popup(player->name, sizeof(player->name), static_cast<int16_t>(player->race));
+                            popup_result = RACESEL::Naming_Popup(owner, player->name, sizeof(player->name), static_cast<int16_t>(player->race));
 
                             video::Set_Page_Back();
                             animate::Draw(0, 0, (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 4, MOX::global_cache_seg));
@@ -661,7 +663,7 @@ namespace RACESEL {
                             }
 
                             popup_result = static_cast<int16_t>(
-                                popup_result + RACESEL::Flag_Screen((uint8_t*)&player->color));
+                                popup_result + RACESEL::Flag_Screen(owner, (uint8_t*)&player->color));
 
                             if (popup_result != 1) {
                                 break;
@@ -717,12 +719,12 @@ namespace RACESEL {
  * @brief Cancels a race request for the local player and notifies the host.
  * @param race_idx The index of the race being unrequested.
  */
-    void __cdecl Unrequest_Race(uint8_t race_idx) {
+    void Unrequest_Race(game::s_game& owner, uint8_t race_idx) {
         NETMOX::net.race_selection_changed = 1;
         RACESEL::race_flag[race_idx] = 0;
 
         // Send network message to the host about updated race selection status
-        NETMOX::Mox_Send_Message(NETMOX::net.host_election_id, NET_PACKET_PLAYER_RACE_DESELECT_REQUEST, &race_idx, sizeof(race_idx));
+        NETMOX::Mox_Send_Message(owner, NETMOX::net.host_election_id, NET_PACKET_PLAYER_RACE_DESELECT_REQUEST, &race_idx, sizeof(race_idx));
     }
 
     void __cdecl Draw_Naming_Popup() {
@@ -736,7 +738,7 @@ namespace RACESEL {
         }
     }
 
-    int8_t __cdecl Naming_Popup(char* output_name, uint32_t output_name_size, int16_t race_idx) {
+    int8_t Naming_Popup(game::s_game& owner, char* output_name, uint32_t output_name_size, int16_t race_idx) {
         char original_name[20];
         char popup_text[80];
 
@@ -762,7 +764,7 @@ namespace RACESEL {
         const int16_t center_y = namestar::Star_Name_Popup_Screen_Center_Y();
         const int16_t center_x = namestar::Star_Name_Popup_Screen_Center_X();
 
-        const int8_t popup_result = namestar::Input_Box_Popup_Animated(
+        const int8_t popup_result = namestar::Input_Box_Popup_Animated(owner,
             RACESEL::temp_ruler_name,
             sizeof(original_name),
             sizeof(original_name),
@@ -813,7 +815,7 @@ namespace RACESEL {
         }
     }
 
-    int16_t __cdecl Flag_Screen(uint8_t* selected_color) {
+    int16_t Flag_Screen(game::s_game& owner, uint8_t* selected_color) {
         int16_t cancel_field_id;
         int16_t selection_made;
         int16_t field_ids[MAX_PLAYERS];
@@ -869,7 +871,7 @@ namespace RACESEL {
                     if (MOX::game_type == 0 || MOX::game_type == 1) {
                         accepted = 1;
                     } else {
-                        accepted = NETSTART::Request_Banner_Color(static_cast<uint8_t>(flag_index));
+                        accepted = NETSTART::Request_Banner_Color(owner, static_cast<uint8_t>(flag_index));
                     }
 
                     if (accepted != 0) {

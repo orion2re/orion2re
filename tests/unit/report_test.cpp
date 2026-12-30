@@ -63,10 +63,10 @@ DOCTEST_TEST_CASE("interactive diplomacy waits for network permission before con
     game::current_state.player_count = 2;
     MOX::game_type = 2;
     game::current_state.players[1].diplomacy_message[0] = 10;
-    DOCTEST_CHECK(REPORT::Has_Diplomacy_Messages(game::id_player{0}, false) == 5);
+    DOCTEST_CHECK(REPORT::Has_Diplomacy_Messages(game::current_game, game::id_player{0}, false) == 5);
     DOCTEST_CHECK(TEST_REPORT::request_order == 0);
     DOCTEST_CHECK((game::current_state.players[1].diplomacy_message[0] == 10));
-    DOCTEST_CHECK(REPORT::Has_Diplomacy_Messages(game::id_player{0}, true) == 5);
+    DOCTEST_CHECK(REPORT::Has_Diplomacy_Messages(game::current_game, game::id_player{0}, true) == 5);
     DOCTEST_CHECK(TEST_REPORT::requested_player == 1);
     DOCTEST_CHECK(TEST_REPORT::dialog_player == 1);
     DOCTEST_CHECK(TEST_REPORT::request_order < TEST_REPORT::dialog_order);
@@ -78,7 +78,7 @@ DOCTEST_TEST_CASE("interactive diplomacy waits for network permission before con
     MOX::game_type = 2;
     game::current_state.players[1].diplomacy_message[0] = 10;
     TEST_REPORT::interactive_diplomacy = false;
-    DOCTEST_CHECK(REPORT::Has_Diplomacy_Messages(game::id_player{0}, true) == 5);
+    DOCTEST_CHECK(REPORT::Has_Diplomacy_Messages(game::current_game, game::id_player{0}, true) == 5);
     DOCTEST_CHECK(TEST_REPORT::dialog_player == 1);
     DOCTEST_CHECK(TEST_REPORT::request_order == 0);
     DOCTEST_CHECK(TEST_REPORT::end_order == 0);
@@ -88,11 +88,11 @@ DOCTEST_TEST_CASE("Antaran notifications choose a movie or a targeted room only 
     TEST_REPORT::Reset_();
     game::current_state.stardate = 35001;
     game::current_state.antarans.invasion_stardate = 35000;
-    DOCTEST_CHECK(REPORT::Antarans(game::id_player{0}, 0) == 6);
+    DOCTEST_CHECK(REPORT::Antarans(game::current_state, game::id_player{0}, 0) == 6);
     DOCTEST_CHECK(TEST_REPORT::movie_calls == 0);
-    DOCTEST_CHECK(REPORT::Antarans(game::id_player{0}, 1) == 1);
+    DOCTEST_CHECK(REPORT::Antarans(game::current_state, game::id_player{0}, 1) == 1);
     DOCTEST_CHECK(TEST_REPORT::movie_calls == 1);
-    DOCTEST_CHECK(REPORT::Antarans(game::id_player{0}, 1) == 0);
+    DOCTEST_CHECK(REPORT::Antarans(game::current_state, game::id_player{0}, 1) == 0);
     TEST_REPORT::Reset_();
     game::current_state.stardate = 35001;
     game::current_state.antarans.invasion_stardate = 35000;
@@ -103,7 +103,7 @@ DOCTEST_TEST_CASE("Antaran notifications choose a movie or a targeted room only 
     test_stars::Record(0).has_colony = game::player_bitmap::From_Byte(1);
     const uint32_t seed = game_random::Get_Random_Seed();
     game_random::Set_Random_Seed(650);
-    DOCTEST_CHECK(REPORT::Antarans(game::id_player{0}, 1) == 6);
+    DOCTEST_CHECK(REPORT::Antarans(game::current_state, game::id_player{0}, 1) == 6);
     DOCTEST_CHECK(TEST_REPORT::room_calls == 1);
     DOCTEST_CHECK(TEST_REPORT::room_message == 0);
     DOCTEST_CHECK(TEST_REPORT::movie_calls == 0);
@@ -113,17 +113,17 @@ DOCTEST_TEST_CASE("Antaran notifications choose a movie or a targeted room only 
 DOCTEST_TEST_CASE("discovery and evolutionary prompts preserve query-only behavior") {
     TEST_REPORT::Reset_();
     game::current_state.players[0].tech_applications[TECH_APP_EVOLUTIONARY_MUTATION] = TECH_RESEARCH_STATUS_RESEARCHED;
-    DOCTEST_CHECK(REPORT::Has_Evolutionary_Upgrade(game::id_player{0}, 0) == 1);
+    DOCTEST_CHECK(REPORT::Has_Evolutionary_Upgrade(game::current_game, game::id_player{0}, 0) == 1);
     DOCTEST_CHECK(TEST_REPORT::evolutionary_calls == 0);
-    DOCTEST_CHECK(REPORT::Has_Evolutionary_Upgrade(game::id_player{0}, 1) == 1);
+    DOCTEST_CHECK(REPORT::Has_Evolutionary_Upgrade(game::current_game, game::id_player{0}, 1) == 1);
     DOCTEST_CHECK(TEST_REPORT::evolutionary_player == 0);
     DOCTEST_CHECK(TEST_REPORT::evolutionary_calls == 1);
-    DOCTEST_CHECK(REPORT::Has_Evolutionary_Upgrade(game::id_player{0}, 1) == 0);
+    DOCTEST_CHECK(REPORT::Has_Evolutionary_Upgrade(game::current_game, game::id_player{0}, 1) == 0);
     test_stars::Record(0).just_visited = game::player_bitmap::From_Byte(1);
     test_stars::Record(0).system_special = SYSTEM_SPECIAL_ANCIENT_ARTIFACTS;
-    DOCTEST_CHECK(REPORT::Explored_New_Star(game::id_player{0}, 0) == 1);
+    DOCTEST_CHECK(REPORT::Explored_New_Star(game::current_game, game::id_player{0}, 0) == 1);
     DOCTEST_CHECK(TEST_REPORT::discovery_calls == 0);
-    DOCTEST_CHECK(REPORT::Explored_New_Star(game::id_player{0}, 1) == 1);
+    DOCTEST_CHECK(REPORT::Explored_New_Star(game::current_game, game::id_player{0}, 1) == 1);
     DOCTEST_CHECK(TEST_REPORT::discovery_star == 0);
     DOCTEST_CHECK(TEST_REPORT::discovery_special == SYSTEM_SPECIAL_ANCIENT_ARTIFACTS);
     DOCTEST_CHECK(TEST_REPORT::discovery_calls == 1);
@@ -135,16 +135,16 @@ DOCTEST_TEST_CASE("technology reports dispatch their payload before being consum
     auto& state = game::current_state;
     REPORT::Add_Report(state, Make_Report(game::id_player{0},
         s_report_steal{game::NO_PLAYER, game::id_player{1}, TECH_APP_NUCLEAR_DRIVE}));
-    DOCTEST_CHECK(REPORT::Has_Report(game::id_player{0}, false) == 1);
+    DOCTEST_CHECK(REPORT::Has_Report(game::current_state, game::id_player{0}, false) == 1);
     DOCTEST_CHECK(TEST_REPORT::science_calls == 0);
-    DOCTEST_CHECK(REPORT::Has_Report(game::id_player{0}, true) == 2);
+    DOCTEST_CHECK(REPORT::Has_Report(game::current_state, game::id_player{0}, true) == 2);
     DOCTEST_CHECK(TEST_REPORT::science_kind == 1);
     DOCTEST_CHECK(TEST_REPORT::science_tech == TECH_APP_NUCLEAR_DRIVE);
     DOCTEST_CHECK(TEST_REPORT::science_source == 1);
     DOCTEST_CHECK(state.reports[0].recipient == game::NO_PLAYER);
     REPORT::Add_Report(state, Make_Report(game::id_player{0},
         s_report_artifacts{game::id_planet{4}, TECH_APP_NUCLEAR_BOMB}));
-    DOCTEST_CHECK(REPORT::Has_Report(game::id_player{0}, true) == 2);
+    DOCTEST_CHECK(REPORT::Has_Report(game::current_state, game::id_player{0}, true) == 2);
     DOCTEST_CHECK(TEST_REPORT::science_kind == 3);
     DOCTEST_CHECK(TEST_REPORT::science_tech == TECH_APP_NUCLEAR_BOMB);
     DOCTEST_CHECK(TEST_REPORT::science_source == 4);
@@ -160,7 +160,7 @@ DOCTEST_TEST_CASE("ordinary spy reports format their message before consumption"
     auto& state = game::current_state;
     REPORT::Add_Report(state, Make_Report(game::id_player{0},
         s_report_enemy_steal{game::id_player{1}, TECH_APP_NUCLEAR_DRIVE}));
-    DOCTEST_CHECK(REPORT::Has_Report(game::id_player{0}, true) == 1);
+    DOCTEST_CHECK(REPORT::Has_Report(game::current_state, game::id_player{0}, true) == 1);
     DOCTEST_CHECK(TEST_REPORT::message == "Bulrathi from Nuclear drive");
     DOCTEST_CHECK(state.reports[0].recipient == game::NO_PLAYER);
     TEST_REPORT::Reset_();
@@ -175,7 +175,7 @@ DOCTEST_TEST_CASE("relocation consumes new-ship markers but sends only feasible 
         game::current_state.next_ship_id = 90001;
         test_ships::Rows(game::current_state).Set_Key_At_Row(0, game::id_ship{90000});
         test_ships::Rows(game::current_state)[0].just_built = 1;
-        REPORT::Redirect_Newly_Built_Ships(game::id_player{0});
+        REPORT::Redirect_Newly_Built_Ships(game::current_state, game::id_player{0});
         DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].just_built == 0));
         DOCTEST_CHECK(TEST_REPORT::move_attempts == 1);
         DOCTEST_CHECK(TEST_REPORT::move_calls == (allowed ? 1 : 0));
@@ -195,13 +195,13 @@ DOCTEST_TEST_CASE("officer-level reports defer multiplayer autosave until report
     game::current_state.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
     game::current_state.players[0].officer_for_hire = game::NO_LEADER;
     TEST_REPORT::level_report_result = 3;
-    DOCTEST_CHECK(REPORT::Must_Display_Reports(game::id_player{0}) == 3);
+    DOCTEST_CHECK(REPORT::Must_Display_Reports(game::current_game, game::id_player{0}) == 3);
     DOCTEST_CHECK(TEST_REPORT::level_report_calls == 1);
     DOCTEST_CHECK(TEST_REPORT::level_report_player == 0);
     DOCTEST_CHECK(TEST_REPORT::level_report_show == 0);
     DOCTEST_CHECK(TEST_REPORT::autosave_calls == 0);
     TEST_REPORT::level_report_result = 0;
-    DOCTEST_CHECK(REPORT::Must_Display_Reports(game::id_player{0}) == 0);
+    DOCTEST_CHECK(REPORT::Must_Display_Reports(game::current_game, game::id_player{0}) == 0);
     DOCTEST_CHECK(TEST_REPORT::autosave_calls == 1);
 }
 
@@ -214,16 +214,16 @@ DOCTEST_TEST_CASE("native occupation reports follow the gameplay setting") {
     test_colonies::Record(0).pop[0].assigned = true;
 
     COLONY::allow_native_annihilation = 0;
-    DOCTEST_CHECK(REPORT::Need_To_Set_Occupation_Policy(game::id_player{0}, 0) == 0);
+    DOCTEST_CHECK(REPORT::Need_To_Set_Occupation_Policy(game::current_game, game::id_player{0}, 0) == 0);
 
     COLONY::allow_native_annihilation = 1;
-    DOCTEST_CHECK(REPORT::Need_To_Set_Occupation_Policy(game::id_player{0}, 0) == 1);
+    DOCTEST_CHECK(REPORT::Need_To_Set_Occupation_Policy(game::current_game, game::id_player{0}, 0) == 1);
 }
 
 DOCTEST_TEST_CASE("outpost prompt remains enabled by default") {
     TEST_REPORT::Reset_();
 
-    DOCTEST_CHECK(REPORT::Colonization(game::id_player{0}, 0) == 1);
+    DOCTEST_CHECK(REPORT::Colonization(game::current_game, game::id_player{0}, 0) == 1);
 }
 
 DOCTEST_TEST_CASE("leader offers preserve classic decline behavior by default") {
@@ -233,9 +233,9 @@ DOCTEST_TEST_CASE("leader offers preserve classic decline behavior by default") 
     auto& leader = game::current_state.leaders[3];
     leader.employer = game::id_player{0};
 
-    DOCTEST_CHECK(REPORT::Has_Officer_For_Hire(game::id_player{0}, 0) == 1);
+    DOCTEST_CHECK(REPORT::Has_Officer_For_Hire(game::current_game, game::id_player{0}, 0) == 1);
     DOCTEST_CHECK(game::current_state.players[0].officer_for_hire == game::id_leader{3});
-    DOCTEST_CHECK(REPORT::Has_Officer_For_Hire(game::id_player{0}, 1) == 1);
+    DOCTEST_CHECK(REPORT::Has_Officer_For_Hire(game::current_game, game::id_player{0}, 1) == 1);
     DOCTEST_CHECK(leader.status == 4);
     DOCTEST_CHECK(leader.employer == game::id_player{0});
     DOCTEST_CHECK(game::current_state.players[0].officer_for_hire == game::NO_LEADER);
@@ -250,7 +250,7 @@ DOCTEST_TEST_CASE("declining a leader popup leaves the leader hireable") {
     leader.employer = game::id_player{0};
     leader.xp = 60;
 
-    DOCTEST_CHECK(REPORT::Has_Officer_For_Hire(game::id_player{0}, 1) == 1);
+    DOCTEST_CHECK(REPORT::Has_Officer_For_Hire(game::current_game, game::id_player{0}, 1) == 1);
     DOCTEST_CHECK(leader.status == 4);
     DOCTEST_CHECK(leader.employer == game::id_player{0});
     DOCTEST_CHECK(leader.xp == 60);
@@ -268,7 +268,7 @@ DOCTEST_TEST_CASE("accepting a leader popup puts the leader in the pool") {
     auto& leader = game::current_state.leaders[3];
     leader.employer = game::id_player{0};
 
-    DOCTEST_CHECK(REPORT::Has_Officer_For_Hire(game::id_player{0}, 1) == 1);
+    DOCTEST_CHECK(REPORT::Has_Officer_For_Hire(game::current_game, game::id_player{0}, 1) == 1);
     DOCTEST_CHECK(leader.status == 0);
     DOCTEST_CHECK(leader.employer == game::id_player{0});
     DOCTEST_CHECK(leader.xp == 0);
@@ -279,7 +279,7 @@ DOCTEST_TEST_CASE("outpost prompt can be skipped") {
     TEST_REPORT::Reset_();
     REPORT::no_outpost_prompt = 1;
 
-    DOCTEST_CHECK(REPORT::Colonization(game::id_player{0}, 0) == 0);
+    DOCTEST_CHECK(REPORT::Colonization(game::current_game, game::id_player{0}, 0) == 0);
 }
 
 DOCTEST_TEST_CASE("initial research prompt can be suppressed") {
@@ -289,10 +289,10 @@ DOCTEST_TEST_CASE("initial research prompt can be suppressed") {
     game::current_state.players[0].tech_fields[TECH_FIELD_STARTING_TECH] = 3;
 
     REPORT::initial_tech_prompt = 1;
-    DOCTEST_CHECK(REPORT::Set_Initial_Tech(game::id_player{0}, 0) == 2);
+    DOCTEST_CHECK(REPORT::Set_Initial_Tech(game::current_state, game::id_player{0}, 0) == 2);
 
     REPORT::initial_tech_prompt = 0;
-    DOCTEST_CHECK(REPORT::Set_Initial_Tech(game::id_player{0}, 0) == 0);
+    DOCTEST_CHECK(REPORT::Set_Initial_Tech(game::current_state, game::id_player{0}, 0) == 0);
 
     REPORT::initial_tech_prompt = 1;
 }
@@ -303,7 +303,7 @@ DOCTEST_TEST_CASE("skipping outpost prompt retains valid colony prompt") {
     TEST_REPORT::colonizable_planet_count = 1;
     REPORT::no_outpost_prompt = 1;
 
-    DOCTEST_CHECK(REPORT::Colonization(game::id_player{0}, 0) == 1);
+    DOCTEST_CHECK(REPORT::Colonization(game::current_game, game::id_player{0}, 0) == 1);
 }
 
 DOCTEST_TEST_CASE("skipping outpost prompt suppresses unusable colony prompt") {
@@ -311,7 +311,7 @@ DOCTEST_TEST_CASE("skipping outpost prompt suppresses unusable colony prompt") {
     TEST_REPORT::Add_Colony_Ship_();
     REPORT::no_outpost_prompt = 1;
 
-    DOCTEST_CHECK(REPORT::Colonization(game::id_player{0}, 0) == 0);
+    DOCTEST_CHECK(REPORT::Colonization(game::current_game, game::id_player{0}, 0) == 0);
 }
 
 DOCTEST_TEST_CASE("serious-first summary order preserves queue order within each group") {
@@ -362,13 +362,13 @@ DOCTEST_TEST_CASE("summary sorting config does not change serious-only triggers"
     MOX::settings.only_show_serious_turn_summary_reports = 1;
     REPORT::sort_serious_turn_summary_first = true;
     REPORT::displayed_msgs.reset();
-    DOCTEST_CHECK(REPORT::Has_Msg(game::id_player{0}, 0) == 0);
+    DOCTEST_CHECK(REPORT::Has_Msg(game::current_state, game::id_player{0}, 0) == 0);
 
     game::current_state.messages[0] = s_message(s_MSG{.msg_type = MSG_TYPE_LOST_ATTACKING_SPY});
-    DOCTEST_CHECK(REPORT::Has_Msg(game::id_player{0}, 0) == 4);
+    DOCTEST_CHECK(REPORT::Has_Msg(game::current_state, game::id_player{0}, 0) == 4);
     draft.u.colony.subtype = MSG_COLONY_SUBTYPE_REBELLION;
     game::current_state.messages[0] = s_message(draft);
-    DOCTEST_CHECK(REPORT::Has_Msg(game::id_player{0}, 0) == 4);
+    DOCTEST_CHECK(REPORT::Has_Msg(game::current_state, game::id_player{0}, 0) == 4);
     REPORT::sort_serious_turn_summary_first = false;
 }
 
@@ -382,7 +382,7 @@ DOCTEST_TEST_CASE("enroute reports remain available when they do not trigger the
     MOX::settings.end_of_turn_summary = 1;
     MOX::settings.only_show_serious_turn_summary_reports = 1;
     DOCTEST_CHECK_FALSE(REPORT::Is_Serious_Msg(notice));
-    DOCTEST_CHECK(REPORT::Has_Msg(player, 1) == 0);
+    DOCTEST_CHECK(REPORT::Has_Msg(game::current_state, player, 1) == 0);
 
     uint8_t order[] = {0xff};
     const auto& world = game::current_state;
@@ -391,7 +391,7 @@ DOCTEST_TEST_CASE("enroute reports remain available when they do not trigger the
     DOCTEST_CHECK(order[0] == 0);
 
     MOX::settings.only_show_serious_turn_summary_reports = 0;
-    DOCTEST_CHECK(REPORT::Has_Msg(player, 1) == 4);
+    DOCTEST_CHECK(REPORT::Has_Msg(game::current_state, player, 1) == 4);
     DOCTEST_CHECK(MOX::current_screen == SCREEN_TURN_SUMMARY);
 }
 
@@ -402,7 +402,7 @@ DOCTEST_TEST_CASE("filtered colony prompt retains its ship for assignment cleanu
     TEST_REPORT::confirmation_result = 1;
     REPORT::no_outpost_prompt = 1;
 
-    DOCTEST_CHECK(REPORT::Colonization(game::id_player{0}, 1) == 1);
+    DOCTEST_CHECK(REPORT::Colonization(game::current_game, game::id_player{0}, 1) == 1);
     DOCTEST_CHECK(TEST_REPORT::cleared_auto_colonization_ship == &test_ships::Rows(game::current_state)[1]);
     DOCTEST_CHECK(TEST_REPORT::scrapped_bases == 1);
 }
@@ -423,7 +423,7 @@ DOCTEST_TEST_CASE("colony bases left with no planet after a colony base settles 
     TEST_REPORT::selected_planet = game::id_planet{2};
     TEST_REPORT::colonizable_planet_count = 0; // the base took the last free planet
 
-    REPORT::Colonization(game::id_player{0}, 1);
+    REPORT::Colonization(game::current_game, game::id_player{0}, 1);
 
     DOCTEST_CHECK((test_colonies::Record(0).buildings[BUILDING_COLONY_BASE] == 0));
     DOCTEST_CHECK((test_colonies::Record(1).buildings[BUILDING_COLONY_BASE] == 0));
@@ -442,7 +442,7 @@ DOCTEST_TEST_CASE("arrived colony ship offers its wide planet target") {
     TEST_REPORT::colonizable_planet_count = 1;
     REPORT::no_outpost_prompt = 1;
 
-    DOCTEST_CHECK(REPORT::Colonization(game::id_player{0}, 1) == 1);
+    DOCTEST_CHECK(REPORT::Colonization(game::current_game, game::id_player{0}, 1) == 1);
     DOCTEST_CHECK(TEST_REPORT::colonized_planet == target);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[1].colonization_target == game::NO_PLANET);
 }
@@ -458,7 +458,7 @@ DOCTEST_TEST_CASE("failed founding retains the arrived colony ship and its order
     TEST_REPORT::founding_succeeds = false;
     REPORT::no_outpost_prompt = 1;
 
-    REPORT::Colonization(game::id_player{0}, 1);
+    REPORT::Colonization(game::current_game, game::id_player{0}, 1);
     DOCTEST_CHECK(TEST_REPORT::founding_attempts == 1);
     DOCTEST_CHECK(TEST_REPORT::colony_assets_consumed == 0);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[1].colonization_target == target);
@@ -502,7 +502,7 @@ DOCTEST_TEST_CASE("colonization confirmation cannot consume a replacement ship")
         test_ships::Rows(game::current_state).Set_Key_At_Row(1, game::id_ship{90001});
     };
 
-    DOCTEST_CHECK(REPORT::Colonization(game::id_player{0}, 1) == 1);
+    DOCTEST_CHECK(REPORT::Colonization(game::current_game, game::id_player{0}, 1) == 1);
     TEST_REPORT::on_confirmation = nullptr;
     DOCTEST_CHECK(TEST_REPORT::founding_attempts == 0);
     DOCTEST_CHECK(TEST_REPORT::colony_assets_consumed == 0);

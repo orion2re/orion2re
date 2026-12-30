@@ -55,7 +55,7 @@ namespace {
             ESTRINGS::strings[137] = plus_hotkey;
             ESTRINGS::strings[12] = empty_string;
             COLSUM::Clear_List_Col_Array();
-            COLSUM::Add_Fields();
+            COLSUM::Add_Fields(game::current_state);
             COLSUM::first = 5;
             COLSUM::slider_bar_position = 17;
             COLONY::full_draw = 0;
@@ -86,22 +86,22 @@ namespace {
 
         void Input(int16_t input) {
             int16_t scanned_field = 0;
-            DOCTEST_REQUIRE(COLSUM::Evaluate_Input(&input, &scanned_field));
+            DOCTEST_REQUIRE(COLSUM::Evaluate_Input(game::current_state, &input, &scanned_field));
         }
     };
 } // namespace
 
 DOCTEST_TEST_CASE_FIXTURE(s_colony_navigation_fixture, "Colonies list scroll stays at the retained row on re-entry") {
     Set_Count(21);
-    DOCTEST_REQUIRE(COLXPORT::N_Colonies(MOX::local_player) == 21);
+    DOCTEST_REQUIRE(COLXPORT::N_Colonies(game::current_state, MOX::local_player) == 21);
     for (int16_t row : {0, 5, 11}) {
         COLSUM::first = row;
         COLSUM::slider_bar_position = 11 - row;
         for (int repeat = 0; repeat < 2; ++repeat) {
-            COLXPORT::Build_Global_Colony_List();
-            COLSUM::Restore_List_Scroll();
-            COLSUM::Update_Col_List();
-            COLSUM::Update_First(10, &COLSUM::first, &COLSUM::slider_bar_position);
+            COLXPORT::Build_Global_Colony_List(game::current_state);
+            COLSUM::Restore_List_Scroll(game::current_state);
+            COLSUM::Update_Col_List(game::current_state);
+            COLSUM::Update_First(game::current_state, 10, &COLSUM::first, &COLSUM::slider_bar_position);
             DOCTEST_CHECK(COLSUM::first == row);
             DOCTEST_CHECK(COLSUM::slider_bar_position == 11 - row);
             DOCTEST_CHECK(COLSUM::list_col[0] == game::id_colony{static_cast<uint32_t>(row)});
@@ -113,8 +113,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_colony_navigation_fixture, "Colonies list scroll sta
 DOCTEST_TEST_CASE_FIXTURE(s_colony_navigation_fixture, "Colonies list initially opens at the top") {
     COLSUM::first = 0;
     COLSUM::slider_bar_position = 0;
-    COLSUM::Restore_List_Scroll();
-    COLSUM::Update_First(10, &COLSUM::first, &COLSUM::slider_bar_position);
+    COLSUM::Restore_List_Scroll(game::current_state);
+    COLSUM::Update_First(game::current_state, 10, &COLSUM::first, &COLSUM::slider_bar_position);
     DOCTEST_CHECK(COLSUM::first == 0);
     DOCTEST_CHECK(COLSUM::slider_bar_position == 22);
 }
@@ -123,10 +123,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_colony_navigation_fixture, "Colonies list retains or
     COLSUM::first = 11;
     for (int16_t count : {32, 21, 15, 20}) {
         Set_Count(count);
-        COLSUM::Restore_List_Scroll();
-        COLXPORT::Build_Global_Colony_List();
-        COLSUM::Update_Col_List();
-        COLSUM::Update_First(10, &COLSUM::first, &COLSUM::slider_bar_position);
+        COLSUM::Restore_List_Scroll(game::current_state);
+        COLXPORT::Build_Global_Colony_List(game::current_state);
+        COLSUM::Update_Col_List(game::current_state);
+        COLSUM::Update_First(game::current_state, 10, &COLSUM::first, &COLSUM::slider_bar_position);
         const int16_t expected_row = count >= 21 ? 11 : 5;
         DOCTEST_CHECK(COLSUM::first == expected_row);
         DOCTEST_CHECK(COLSUM::slider_bar_position == count - expected_row - 10);
@@ -138,15 +138,15 @@ DOCTEST_TEST_CASE_FIXTURE(s_colony_navigation_fixture, "Colonies list scroll ini
     for (int16_t count : {0, 1, 5, 9, 10}) {
         DOCTEST_CAPTURE(count);
         Set_Count(count);
-        DOCTEST_REQUIRE(COLXPORT::N_Colonies(MOX::local_player) == count);
+        DOCTEST_REQUIRE(COLXPORT::N_Colonies(game::current_state, MOX::local_player) == count);
         COLSUM::first = 11;
         COLSUM::slider_bar_position = 0;
 
-        COLSUM::Restore_List_Scroll();
+        COLSUM::Restore_List_Scroll(game::current_state);
         DOCTEST_CHECK(COLSUM::first == 0);
         DOCTEST_CHECK(COLSUM::slider_bar_position == (count < 10 ? -1 : 0));
 
-        COLSUM::Update_First(10, &COLSUM::first, &COLSUM::slider_bar_position);
+        COLSUM::Update_First(game::current_state, 10, &COLSUM::first, &COLSUM::slider_bar_position);
         DOCTEST_CHECK(COLSUM::first == 0);
         DOCTEST_CHECK(COLSUM::slider_bar_position == (count < 10 ? -1 : 0));
     }
@@ -232,7 +232,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_colony_navigation_fixture, "Colonies map clicks clam
         MOX::galaxy_map_star_field[0] = 7;
         int16_t clicked = 7;
         int16_t hovered = -1;
-        COLSUM::Check_Galaxy_Map_Fields(&clicked, &hovered);
+        COLSUM::Check_Galaxy_Map_Fields(game::current_state, &clicked, &hovered);
         DOCTEST_CHECK(COLSUM::first == std::max(0, count - 10));
         DOCTEST_CHECK(COLSUM::slider_bar_position == (count < 10 ? -1 : 0));
         DOCTEST_CHECK(COLSUM::list_col[std::min(9, count - 1)] == game::id_colony{static_cast<uint32_t>(count - 1)});

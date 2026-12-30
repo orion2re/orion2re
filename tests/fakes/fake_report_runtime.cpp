@@ -171,7 +171,7 @@ namespace MOX {
 }
 
 namespace OFFICER {
-    int8_t __cdecl Officer_Made_Level_Report(game::id_player player_key, int8_t show) {
+    int8_t Officer_Made_Level_Report(game::s_game&, game::id_player player_key, int8_t show) {
         int player = legacy_world::Encode_Player_Slot(player_key);
         ++TEST_REPORT::level_report_calls;
         TEST_REPORT::level_report_player = player;
@@ -210,7 +210,7 @@ namespace OFFICER {
 }
 
 namespace COLCALC {
-    void __cdecl Do_Player_Colony_Calculations(game::id_player) {
+    void Do_Player_Colony_Calculations(game::s_game_state&, game::id_player) {
         ++TEST_REPORT::recalculation_calls;
     }
 
@@ -238,7 +238,7 @@ namespace COLONIZE {
 namespace COLONY {
     game::id_colony screen_colony_id = game::NO_COLONY;
 
-    void __cdecl Colony_Screen() {
+    void Colony_Screen(game::s_game&) {
     }
 
     bool Colony_Needs_Occupation_Policy(const s_colony& record) {
@@ -285,26 +285,26 @@ namespace HACCESS {
 }
 
 namespace MAINPUPS {
-    void __cdecl New_System_Discovery_Popup(int16_t star, uint8_t special) {
+    void New_System_Discovery_Popup(game::s_game&, int16_t star, uint8_t special) {
         ++TEST_REPORT::discovery_calls;
         TEST_REPORT::discovery_star = star;
         TEST_REPORT::discovery_special = special;
     }
-    bool __cdecl Random_New_Officer_Popup(game::id_player) {
+    bool Random_New_Officer_Popup(game::s_game&, game::id_player) {
         return TEST_REPORT::accept_officer_offer;
     }
 
-    game::id_planet __cdecl New_Colony_Selection_Popup(int16_t, uint8_t) {
+    game::id_planet New_Colony_Selection_Popup(game::s_game&, int16_t, uint8_t) {
         return TEST_REPORT::selected_planet;
     }
 
-    game::id_planet __cdecl New_Outpost_Selection_Popup(int16_t) {
+    game::id_planet New_Outpost_Selection_Popup(game::s_game&, int16_t) {
         return game::NO_PLANET;
     }
 }
 
 namespace MAINSCR {
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {
     }
 }
 
@@ -342,11 +342,11 @@ namespace TECH {
 }
 
 namespace namestar {
-    int8_t __cdecl Can_Change_Star_Name(int16_t) {
+    int8_t Can_Change_Star_Name(const game::s_game_state&, int16_t) {
         return 0;
     }
 
-    void __cdecl Change_Star_Name_Popup(int16_t, int16_t, int16_t, int8_t) {
+    void Change_Star_Name_Popup(game::s_game&, int16_t, int16_t, int16_t, int8_t) {
     }
 
     int16_t __cdecl Star_Name_Popup_Screen_Center_X() {
@@ -380,21 +380,22 @@ namespace RUSS {
         ++TEST_REPORT::update_count;
         TEST_REPORT::diplomacy_ready = true;
     }
+    void __cdecl Mox_Update(game::s_game&) { Mox_Update(); }
 }
 
 namespace NETMOX {
-    void __cdecl Net_Request_AI_Diplomacy(game::id_player player) {
+    void Net_Request_AI_Diplomacy(game::s_game&, game::id_player player) {
         TEST_REPORT::requested_player = player.id;
         TEST_REPORT::request_order = ++TEST_REPORT::service_order;
         TEST_REPORT::diplomacy_ready = false;
     }
     int8_t __cdecl Net_May_Begin_AI_Diplomacy() { return TEST_REPORT::diplomacy_ready; }
-    void __cdecl Net_End_AI_Diplomacy() { TEST_REPORT::end_order = ++TEST_REPORT::service_order; }
+    void Net_End_AI_Diplomacy(game::s_game&) { TEST_REPORT::end_order = ++TEST_REPORT::service_order; }
 }
 
 namespace DIP_SCRN {
     int8_t __cdecl Diplomacy_Message_Is_Interactive(int16_t) { return TEST_REPORT::interactive_diplomacy; }
-    void Npc_Diplomacy_Screen(game::id_player player, int8_t) {
+    void Npc_Diplomacy_Screen(game::s_game&, game::id_player player, int8_t) {
         TEST_REPORT::dialog_player = legacy_world::Encode_Player_Slot(player);
         TEST_REPORT::dialog_order = ++TEST_REPORT::service_order;
     }
@@ -412,7 +413,7 @@ namespace ANTAROOM {
 }
 
 namespace raceopt {
-    void __cdecl Setup_Evolutionary_Upgrade(s_player& player) {
+    void Setup_Evolutionary_Upgrade(game::s_game&, s_player& player) {
         ++TEST_REPORT::evolutionary_calls;
         TEST_REPORT::evolutionary_player = legacy_world::Encode_Player_Slot(player.id);
         player.picked_evolutionary_upgrade = 1;
@@ -457,5 +458,5 @@ namespace SHIPMOVE {
 }
 
 namespace NEXTTURN {
-    void Do_Autosave() { ++TEST_REPORT::autosave_calls; }
+    void Do_Autosave(const game::s_game&) { ++TEST_REPORT::autosave_calls; }
 }

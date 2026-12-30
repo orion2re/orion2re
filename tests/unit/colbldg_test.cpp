@@ -377,15 +377,16 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "unresolved imported queue slots n
 
 DOCTEST_TEST_CASE("colony navigation wraps over sparse keys and skips outposts") {
     test::s_game_state fixture;
+    const auto& world = game::current_state;
     const game::id_colony home{0};
     const game::id_colony outpost{70000};
     const game::id_colony other{80000};
     test_colonies::Record(home.id).owner = legacy_world::Decode_Player_Slot(0);
     test_colonies::Set(outpost.id, {.owner = 0, .outpost_flag = 1});
     test_colonies::Record(other.id).owner = legacy_world::Decode_Player_Slot(0);
-    DOCTEST_CHECK(COLONY::Get_Next_Colony(home, 0) == other);
-    DOCTEST_CHECK(COLONY::Get_Next_Colony(home, 1) == other);
-    DOCTEST_CHECK(COLONY::Get_Next_Colony(other, 0) == home);
+    DOCTEST_CHECK(COLONY::Get_Next_Colony(world, home, 0) == other);
+    DOCTEST_CHECK(COLONY::Get_Next_Colony(world, home, 1) == other);
+    DOCTEST_CHECK(COLONY::Get_Next_Colony(world, other, 0) == home);
 }
 
 DOCTEST_TEST_CASE("colony navigation follows slots under multiplayer creation budgeting") {
@@ -399,9 +400,9 @@ DOCTEST_TEST_CASE("colony navigation follows slots under multiplayer creation bu
     world.colony_slots = {replacement, outpost, game::NO_COLONY, first, second};
     world.creation_budget.enabled = true;
 
-    DOCTEST_CHECK(COLONY::Get_Next_Colony(replacement, 0) == first);
-    DOCTEST_CHECK(COLONY::Get_Next_Colony(first, 1) == replacement);
-    DOCTEST_CHECK(COLONY::Get_Next_Colony(second, 0) == replacement);
+    DOCTEST_CHECK(COLONY::Get_Next_Colony(world, replacement, 0) == first);
+    DOCTEST_CHECK(COLONY::Get_Next_Colony(world, first, 1) == replacement);
+    DOCTEST_CHECK(COLONY::Get_Next_Colony(world, second, 0) == replacement);
 }
 
 namespace {
@@ -609,12 +610,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "refit design selection follows the 
     int16_t selected = 100, hovered = 100;
 
     test_ships::Rows(state).Swap_Rows(0, 1);
-    DOCTEST_CHECK(COLREFIT::Evaluate2_Input(key, &selected, &hovered) == -3);
+    DOCTEST_CHECK(COLREFIT::Evaluate2_Input(game::current_state, key, &selected, &hovered) == -3);
     DOCTEST_CHECK(COLBLDG::refitting_ship == key);
     COLBLDG::Clear_Pending_Refit_Design();
 
     test_ships::Rows(state).Set_Key_At_Row(1, replacement);
-    DOCTEST_CHECK(COLREFIT::Evaluate2_Input(key, &selected, &hovered) == -1);
+    DOCTEST_CHECK(COLREFIT::Evaluate2_Input(game::current_state, key, &selected, &hovered) == -1);
     DOCTEST_CHECK(COLBLDG::Pending_Refit_Design() == nullptr);
 }
 
@@ -641,10 +642,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation skips foreign reser
     DOCTEST_REQUIRE(ship_idx == 2);
     DOCTEST_CHECK(game::current_state.ship_slots.size() == 3);
     DOCTEST_CHECK(ship_slots::Owner(game::current_state, 1) == factions::From_Legacy(2));
-    DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(1) == 0);
+    DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(game::current_state, 1) == 0);
     DOCTEST_CHECK(factions::Legacy_Code(test_ships::Rows(game::current_state)[ship_idx].owner) == 1);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[ship_idx].d.ship_type == SHIP_TYPE_OUTPOST);
-    DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(ship_idx) == 1);
+    DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(game::current_state, ship_idx) == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "single-player creation respects reservations beyond the current extent") {
@@ -720,7 +721,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation reuses only an owne
     DOCTEST_REQUIRE(ship_idx == 1);
     DOCTEST_CHECK(game::current_state.ship_slots.size() == 2);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].status == 5);
-    DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(ship_idx) == 1);
+    DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(game::current_state, ship_idx) == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation fails when capacity has no reusable slot") {

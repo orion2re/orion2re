@@ -15,11 +15,11 @@ namespace COLLAND {
     void Add_Fields();
 
     /** Draws and updates the colony landing animation screen and related UI text. */
-    void __cdecl Draw_Colony_Landing_Screen();
+    void __cdecl Draw_Colony_Landing_Screen(game::s_game& owner);
 
     /** Prints the selected planet's summary text for the landing screen. */
-    void __cdecl Print_Planet_Data(game::id_planet planet_idx);
+    void Print_Planet_Data(const game::s_game_state& world, game::id_planet planet_idx);
 
     /** Runs the colony landing screen loop, including palette setup, animation, and exit handling. */
-    void __cdecl Colony_Landing_Screen();
+    void Colony_Landing_Screen(game::s_game& owner);
 } // namespace COLLAND

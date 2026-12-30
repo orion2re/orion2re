@@ -6,9 +6,8 @@ namespace OCPOLPUP {
 
     MOX2::action_func_t saved_autofunction;
 
-    void __cdecl Occupation_Policy_Popup(game::id_colony colony) {
+    void Occupation_Policy_Popup(game::s_game_state& state, game::id_colony colony) {
         s_colors font_colors = {{0x9f, 0xa0, 0xa1, 0xa2, 0, 0, 0, 0}};
-        auto& state = game::current_state;
         const auto initial = state.colonies.find(colony);
         if (initial == state.colonies.end()) return;
         const auto planet = initial->second.planet_id;

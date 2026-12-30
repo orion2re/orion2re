@@ -17,10 +17,10 @@ namespace MAINSCR {
     int16_t dump_config_command = -1000;
     int16_t last_field;
 
-    bool __cdecl Check_Config_Hot_Key(int16_t key) {
+    bool Check_Config_Reload_Hot_Key(game::s_game& owner, int16_t key) {
         if (key == dump_config_command) {
             std::string message;
-            config::Save_Active_Config_Dump(&message);
+            config::Save_Active_Config_Dump(owner, &message);
             HAROLD::User_Box(&MOX::draw_main_screen_to_back, message.c_str(), 0);
             return true;
         }
@@ -37,8 +37,8 @@ namespace MAINSCR {
                 "You may not reload config in a multiplayer game.",
                 0);
         } else if (!(reload_all
-                           ? config::Reload_All_Active_Config_Groups(&diagnostic)
-                           : config::Reload_Active_Config_Groups(
+                           ? config::Reload_All_Active_Config_Groups(owner, &diagnostic)
+                           : config::Reload_Active_Config_Groups(owner,
                                  network_game, &diagnostic))) {
             HAROLD::User_Box(
                 &MOX::draw_main_screen_to_back,

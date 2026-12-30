@@ -180,6 +180,8 @@ namespace maintain {
 }
 
 namespace game_random {
+    uint32_t Random(game::s_game_state&, uint32_t maximum) { return Random(maximum); }
+
     uint32_t __cdecl Random(uint32_t maximum) {
         return maximum == 900 ? 1 : 9;
     }
@@ -238,7 +240,7 @@ namespace HAROLD {
 } // namespace HAROLD
 
 namespace MAINSCR {
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {
     }
 } // namespace MAINSCR
 

@@ -320,11 +320,12 @@ int main(int argc, char** argv) {
     }
 
     orion2re::lua::Set_Lua_Output(Lua_Output_);
+    auto& owner = game::current_game;
     config::s_effective_config effective_config;
     config::s_cfg_diagnostic config_diagnostic;
     bool config_loaded = false;
     const char* startup_config_path = startup_options.config_path.c_str();
-    bool config_ok = config::Load_Startup_Config(startup_config_path, "base_game", &effective_config, &config_loaded, &config_diagnostic, startup_options.config_selected);
+    bool config_ok = config::Load_Startup_Config(owner, startup_config_path, "base_game", &effective_config, &config_loaded, &config_diagnostic, startup_options.config_selected);
     if (config_ok && application_paths.portable) {
         constexpr char setting[] = "interface.portable_output_subdir";
         config::t_variable_id id;
@@ -352,8 +353,8 @@ int main(int argc, char** argv) {
         if (startup_options.save_load_smoke.empty() && !startup_options.no_dialog) {
             Show_Message_Box(nullptr, config_error, "Orion2 Redone", true);
         }
-        orion2re::lua::Shutdown_Lua();
-        config::Shutdown_Config_Loader();
+        orion2re::lua::Shutdown_Lua(owner);
+        config::Shutdown_Config_Loader(owner);
         config::Shutdown_Runtime();
         vfs::Shutdown();
         return EXIT_FAILURE;
@@ -383,7 +384,7 @@ int main(int argc, char** argv) {
     if (application_paths.remember_game && !startup::Save_Game_Location(application_paths.writable_directory,
             application_paths.game_directory, &startup_error)) fprintf(stderr, "%s\n", startup_error.c_str());
 
-    int result = platform::Run_Main_Loop(use_bundle_icon);
+    int result = platform::Run_Main_Loop(owner, nullptr);
 #if defined(ORION2RE_DEBUG_BUILD)
     if (save_load_smoke::Is_Enabled() && result == 0) result = save_load_smoke::Exit_Status();
     if (turn_oracle::Is_Enabled()) {
@@ -392,9 +393,9 @@ int main(int argc, char** argv) {
     }
 #endif
 
-    orion2re::lua::Shutdown_Lua();
+    orion2re::lua::Shutdown_Lua(owner);
     AIDATA::Reset(&AIDATA::state);
-    config::Shutdown_Config_Loader();
+    config::Shutdown_Config_Loader(owner);
     config::Shutdown_Runtime();
     vfs::Shutdown();
     Shutdown_Game_Log_();

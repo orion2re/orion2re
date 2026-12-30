@@ -87,7 +87,7 @@ namespace orion2re::lua::game {
 namespace RUSS {
     int8_t all_ai_game;
     void __cdecl Shuffle_Sint(int16_t*, int16_t) {}
-    void __cdecl Mox_Update() {
+    void __cdecl Mox_Update(game::s_game&) {
         ++TEST_NEXTTURN::turn_side_effects;
         TEST_NEXTTURN::ai_service_order.emplace_back("service");
     }
@@ -95,7 +95,7 @@ namespace RUSS {
 
 namespace MAINSCR {
     uint8_t in_auto_next_turn_mode;
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {}
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {}
 }
 
 namespace COLCALC {
@@ -134,8 +134,9 @@ namespace EVENTS {
         TEST_NEXTTURN::computer_virus_was_eligible = state.players[0].research_accumulated >= 10;
     }
 
-    void __cdecl Event_Twiddle() { TEST_NEXTTURN::bookkeeping_order.emplace_back("events"); }
-    void Event_Twiddle(game::s_game_state&, const game::s_tech_grant_context&, const SHIPS::s_nonplayer_placement&) {}
+    void Event_Twiddle(game::s_game_state&, const game::s_tech_grant_context&, const SHIPS::s_nonplayer_placement&) {
+        TEST_NEXTTURN::bookkeeping_order.emplace_back("events");
+    }
 }
 
 namespace fields {
@@ -212,7 +213,7 @@ namespace COLONIZE {
 }
 
 namespace aitech {
-    void All_AI_Tech_Select(AIDATA::s_state*, game::s_game_state&, const newtech::s_research_context&) {
+    void All_AI_Tech_Select(AIDATA::s_state*, game::s_game&, const newtech::s_research_context&) {
         TEST_NEXTTURN::ai_service_order.emplace_back("ai_tech");
     }
     void __cdecl Apply_Evolutionary_Upgrades(game::s_game_state&) {}
@@ -251,7 +252,7 @@ namespace spy {
 }
 
 namespace COMBFIND {
-    void __cdecl Search_For_Battles() {}
+    void Search_For_Battles(game::s_game&, AIDATA::s_state&) {}
 }
 
 namespace ERICNET {
@@ -280,7 +281,7 @@ namespace OFFICER {
             TEST_NEXTTURN::officer_offer_player = player_idx;
         }
     }
-    void __cdecl Assert_Marooned_Leaders() {}
+    void Assert_Marooned_Leaders(const game::s_game_state&) {}
 }
 
 namespace invasion {
@@ -296,7 +297,7 @@ namespace CONTACT {
 }
 
 namespace council {
-    void Check_For_Council_Meeting() { TEST_NEXTTURN::bookkeeping_order.emplace_back("council"); }
+    void Check_For_Council_Meeting(game::s_game&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("council"); }
 }
 
 namespace capture {

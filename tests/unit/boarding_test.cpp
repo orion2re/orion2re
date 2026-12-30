@@ -145,7 +145,7 @@ DOCTEST_TEST_CASE("manual boarding warns when the target is phased out") {
     MOX::combat_data[1].ftl_type = DRIVE_NO_DRIVE;
     MOX::combat_data[1].special_status_flag = 4;
 
-    COMBAT1::Initiate_Boarding_Action(0, 1);
+    COMBAT1::Initiate_Boarding_Action(game::current_state, 0, 1);
 
     DOCTEST_CHECK(TEST_BOARDING::Warning_Count_() == 1);
     DOCTEST_CHECK(
@@ -164,7 +164,7 @@ DOCTEST_TEST_CASE("manual black-hole warning precedes the no-marines rejection")
     MOX::combat_data[1].ftl_type = DRIVE_NO_DRIVE;
     MOX::combat_data[1].black_hole_source_idx = 0;
 
-    COMBAT1::Initiate_Boarding_Action(0, 1);
+    COMBAT1::Initiate_Boarding_Action(game::current_state, 0, 1);
 
     DOCTEST_CHECK(TEST_BOARDING::Warning_Count_() == 1);
     DOCTEST_CHECK(
@@ -185,7 +185,7 @@ DOCTEST_TEST_CASE("manual network boarding sends one boarding action") {
     MOX::net_flag = 1;
     TEST_BOARDING::Set_Boarding_Popup_(2, 3);
 
-    COMBAT1::Initiate_Boarding_Action(0, 1);
+    COMBAT1::Initiate_Boarding_Action(game::current_state, 0, 1);
 
     DOCTEST_REQUIRE(TEST_BOARDING::Network_Message_Count_() == 1);
     const auto& message = TEST_BOARDING::Last_Network_Message_();

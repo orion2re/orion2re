@@ -15,7 +15,7 @@ namespace CMBTDRW1 {
     extern s_animation_header* board_left_button_seg;
     extern s_animation_header* board_right_button_seg;
 
-    void __cdecl Detailed_View_Ship(game::id_ship ship_id);
+    void Detailed_View_Ship(game::s_game& owner, game::id_ship ship_id);
 
     void __cdecl Draw_Board_Popup();
 
@@ -60,7 +60,7 @@ namespace CMBTDRW1 {
 
     void __cdecl Move_Options_Background();
 
-    void __cdecl Display_Combat_View_Ship(int16_t ship_idx);
+    void Display_Combat_View_Ship(game::s_game& owner, int16_t ship_idx);
 
     void __cdecl Scroll_Draw_Combat_Screen();
 
@@ -101,9 +101,9 @@ namespace CMBTDRW1 {
     void __cdecl Draw_Bombs(int16_t attacker_idx, int16_t target_idx, int16_t weapon_id, int16_t damage);
 
     int32_t Ship_View_FTL_Speed(s_combat_data& ship);
-    void __cdecl Combat_Draw_View_Ship();
+    void __cdecl Combat_Draw_View_Ship(game::s_game& owner);
 
-    void __cdecl Remap_Draw_Ship_Status(int16_t x, int16_t y);
+    void Remap_Draw_Ship_Status(const game::s_game_state& world, int16_t x, int16_t y);
 
     char* __cdecl Crew_Quality_String(int16_t crew_quality);
 } // namespace CMBTDRW1

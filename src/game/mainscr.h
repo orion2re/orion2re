@@ -81,12 +81,13 @@ namespace MAINSCR {
     /**
      * Draws the current main-screen frame, including overlays and movable boxes.
      */
-    void __cdecl Draw_Main_Screen();
+    void __cdecl Draw_Main_Screen(game::s_game& owner);
+    void Draw_Main_Screen_In_World(game::s_game_state& world);
 
     /**
      * Enters the main-screen event loop and dispatches its UI interactions.
      */
-    void __cdecl Main_Screen();
+    void Main_Screen(game::s_game& owner);
 
     extern uint8_t check_next_turn_exit_field;
     extern int16_t n_twinkling_stars;
@@ -102,41 +103,42 @@ namespace MAINSCR {
     s_animation_header* __cdecl Get_Star_Picture_Seg(int8_t spectral_class, int8_t pict_type, int8_t size);
 
     void __cdecl Get_Star_Draw_Coords(int16_t star_idx, int16_t* out_x, int16_t* out_y);
+    void Get_Star_Draw_Coords(const game::s_game_state& world, int16_t star_idx, int16_t* out_x, int16_t* out_y);
 
-    bool __cdecl Star_On_Screen(int16_t star_idx);
+    bool Star_On_Screen(const game::s_game_state& world, int16_t star_idx);
 
-    void __cdecl Draw_Stars();
+    void Draw_Stars(game::s_game_state& world);
 
-    bool Use_Maximum_Galaxy_Overview();
-    bool Use_Classic_Maximum_Galaxy_Display();
+    bool Use_Maximum_Galaxy_Overview(const game::s_game_state& world);
 
     /** Draws territories for systems visible under the same discovery and contact rules as star labels. */
-    void __cdecl Draw_Influence_Overlay();
+    void Draw_Influence_Overlay(const game::s_game_state& world);
 
-    void __cdecl Draw_A_Star(int16_t star_idx);
+    void Draw_A_Star(game::s_game_state& world, int16_t star_idx);
 
-    void __cdecl Update_Star_Owners();
+    void Update_Star_Owners(game::s_game_state& world);
 
     void __cdecl Draw_Mini_Main_Screen();
+    void __cdecl Draw_Mini_Main_Screen(game::s_game& owner);
 
     void __cdecl Draw_Mini_Main_Offscreen();
 
     /**
      * Rebuilds star ownership and ship-icon positions after turn processing changes fleet state.
      */
-    void __cdecl Update_Ship_Icons_In_Between_Turns();
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state& world);
 
-    void __cdecl Draw_Wormhole_Links();
+    void Draw_Wormhole_Links(const game::s_game_state& world);
 
     void __cdecl Draw_Paralax();
 
-    void __cdecl Draw_Relocation_Links();
+    void Draw_Relocation_Links(const game::s_game_state& world);
 
     void Show_Relocation_Confirmation(int16_t target_star_idx, int16_t message_id, uint8_t* redraw);
 
-    void __cdecl Draw_Black_Holes();
+    void Draw_Black_Holes(const game::s_game_state& world);
 
-    void __cdecl Draw_Main_Main_Screen();
+    void Draw_Main_Main_Screen(game::s_game_state& world);
 
     /**
      * Draws a star label near the specified star or blits a pre-rendered bitmap label.
@@ -145,9 +147,9 @@ namespace MAINSCR {
      * @param star_name Null-terminated text for the label.
      * @param buffer Optional bitmap used when use_bitmap is nonzero.
      */
-    void __cdecl Print_Star_Name(int16_t star_id, int8_t use_bitmap, char* star_name, void* buffer);
+    void Print_Star_Name(const game::s_game_state& world, int16_t star_id, int8_t use_bitmap, char* star_name, void* buffer);
 
-    bool __cdecl Print_Star_Name_To_Bitmap(int16_t star_idx, char* star_name, s_animation_header** out_bitmap_ptr);
+    bool Print_Star_Name_To_Bitmap(const game::s_game_state& world, int16_t star_idx, char* star_name, s_animation_header** out_bitmap_ptr);
 
     /**
      * Builds the current display label for a star and optional multi-owner bitmap.
@@ -157,7 +159,7 @@ namespace MAINSCR {
      * @param out_name Destination buffer for the generated label text.
      * @param out_bitmap_ptr Optional bitmap for contested or multi-owner labels.
      */
-    void __cdecl Get_Star_Name(int16_t star_idx, int8_t is_selected, int8_t* out_uses_bitmap, char* out_name, int32_t out_name_size, s_animation_header** out_bitmap_ptr);
+    void Get_Star_Name(const game::s_game_state& world, int16_t star_idx, int8_t is_selected, int8_t* out_uses_bitmap, char* out_name, int32_t out_name_size, s_animation_header** out_bitmap_ptr);
 
     extern uint8_t already_faded_into_main_screen;
     extern uint8_t in_auto_next_turn_mode;
@@ -176,9 +178,9 @@ namespace MAINSCR {
 
     void __cdecl Set_Popup_Draw_XY(int16_t popup_type, int16_t ship_icon_idx, int16_t* out_w, int16_t* out_h);
 
-    void __cdecl Fade_Into_Main_Screen();
+    void Fade_Into_Main_Screen(game::s_game& owner);
 
-    void __cdecl Print_Star_Names();
+    void Print_Star_Names(const game::s_game_state& world);
 
     void __cdecl Draw_ETA_Destination_Line();
 
@@ -188,15 +190,15 @@ namespace MAINSCR {
 
     void __cdecl Draw_Game_Turn_Buttons();
 
-    void __cdecl Draw_Main_Screen_Filled(int16_t should_copy_to_back);
+    void Draw_Main_Screen_Filled(const game::s_game_state& world, int16_t should_copy_to_back);
 
-    void __cdecl Draw_A_Gate_Icon(int16_t star_idx);
+    void Draw_A_Gate_Icon(game::s_game_state& world, int16_t star_idx);
 
-    void __cdecl Draw_Gate_Icons();
+    void Draw_Gate_Icons(game::s_game_state& world);
 
-    void __cdecl Draw_Nebulae();
+    void Draw_Nebulae(const game::s_game_state& world);
 
-    void __cdecl Draw_Ship_Icons(bool force_draw);
+    void Draw_Ship_Icons(const game::s_game_state& world, bool force_draw);
 
     void __cdecl Set_Post_Fitted_Font_Style(uint8_t c1, uint8_t c2);
 
@@ -209,12 +211,12 @@ namespace MAINSCR {
     /**
      * Draws the resource, stardate, and research summary widgets on the main-screen HUD.
      */
-    void __cdecl Print_Main_Screen_Data();
+    void Print_Main_Screen_Data(const game::s_game_state& world);
 
     /**
      * Draws the map layers that sit below movable-box stenciling.
      */
-    void __cdecl Draw_Main_Screen_Before_Stencil();
+    void Draw_Main_Screen_Before_Stencil(game::s_game_state& world);
 
     void __cdecl Popup_XY(int16_t index, int16_t x, int16_t y, int16_t* out_w, int16_t* out_h);
 
@@ -237,10 +239,10 @@ namespace MAINSCR {
      * @param key Activated hotkey field id.
      * @param unused_param Unused legacy parameter kept for compatibility.
      */
-    void __cdecl Check_Hot_Keys(int16_t key, int32_t unused_param);
+    void Check_Hot_Keys(game::s_game& owner, int16_t key);
 
     void __cdecl Add_Cheats();
-    bool __cdecl Check_Config_Hot_Key(int16_t key);
+    bool Check_Config_Reload_Hot_Key(game::s_game& owner, int16_t key);
 
     void __cdecl Do_Colony_Screen(game::id_colony colony_idx, int16_t* status_flag);
 
@@ -248,9 +250,9 @@ namespace MAINSCR {
 
     void __cdecl Check_Ships_XY(int16_t mouse_x, int16_t mouse_y, int8_t selection_id);
 
-    void __cdecl Scan_Stars_XY(int16_t mouse_x, int16_t mouse_y);
+    void Scan_Stars_XY(game::s_game_state& world, int16_t mouse_x, int16_t mouse_y);
 
-    void __cdecl Scan_Ships_XY(int16_t mouse_x, int16_t mouse_y);
+    void Scan_Ships_XY(const game::s_game_state& world, int16_t mouse_x, int16_t mouse_y);
 
     int16_t __cdecl Get_Mouse_Field(int16_t type, int16_t* out_field, int16_t* out_index);
 
@@ -269,9 +271,9 @@ namespace MAINSCR {
 
     void __cdecl Print_Galaxy_Map_Scanned_Star();
 
-    void __cdecl Draw_Main_Screen_While_Moving_Boxes();
+    void Draw_Main_Screen_While_Moving_Boxes(game::s_game_state& world);
 
-    void __cdecl Check_Mouse_XY_Fields();
+    void Check_Mouse_XY_Fields(game::s_game_state& world);
 
     int16_t __cdecl Scan_System_Display_Fields(int16_t mouse_input, int16_t input, int16_t* colony_btns, game::id_planet* clicked_planet, int16_t* m_ship_idx, int16_t* ship_idx, int16_t* selection);
 
@@ -281,7 +283,7 @@ namespace MAINSCR {
 
     void __cdecl Clear_Twinkling_Star_Data();
 
-    void __cdecl Change_Home_Star_Name();
+    void Change_Home_Star_Name(game::s_game& owner);
 
     void __cdecl Warn_About_Cheating_Players();
 
@@ -291,34 +293,34 @@ namespace MAINSCR {
      */
     int16_t __cdecl Do_Reply_To_Diplomacy_Request(game::id_player requester);
 
-    int16_t __cdecl Check_For_Diplomacy_Request();
+    int16_t Check_For_Diplomacy_Request(game::s_game& owner);
 
-    void __cdecl Check_Function_Keys(int16_t key, int16_t* flag);
+    void Check_Function_Keys(const game::s_game& owner, int16_t key, int16_t* flag);
 
     void __cdecl Toggle_Game_Option(int16_t option_idx);
 
     void __cdecl Do_Next_Turn(int16_t* exit_flag, int8_t auto_mode);
 
-    int16_t __cdecl Get_Ship_Stack_For_Officers_Screen();
+    int16_t Get_Ship_Stack_For_Officers_Screen(const game::s_game_state& world);
 
-    int16_t __cdecl Get_Star_Id_For_Officers_Screen();
+    int16_t Get_Star_Id_For_Officers_Screen(const game::s_game_state& state);
 
     /**
      * Opens and runs the tax-rate popup until the user dismisses it.
      */
-    void __cdecl Tax_Rate_Popup();
+    void Tax_Rate_Popup(game::s_game& owner);
 
-    void __cdecl Scroll_Map(int16_t x, int16_t y);
+    void Scroll_Map(game::s_game& owner, int16_t x, int16_t y);
 
     void __cdecl Set_Reload_Fleet_Box_Palette_Flag();
 
-    void __cdecl Print_Highlighted_Star_Name(int16_t star_idx);
+    void Print_Highlighted_Star_Name(const game::s_game_state& world, int16_t star_idx);
 
     /**
      * Pulses the selected star label highlight state.
      * @param star_idx Star to highlight.
      */
-    void __cdecl Highlight_Star(int16_t star_idx);
+    void Highlight_Star(const game::s_game_state& world, int16_t star_idx);
 
     void __cdecl Redraw_Main_Screen(uint8_t redraw_full);
 
@@ -340,7 +342,7 @@ namespace MAINSCR {
      * @param payload_len Payload size in bytes.
      * @param payload Raw payload buffer.
      */
-    void __cdecl Main_Receive_Message(game::id_player sender, int16_t sender_net_id_or_host_id, uint16_t msg_type, uint32_t payload_len, void* payload);
+    void Main_Receive_Message(game::s_game& owner, game::id_player sender, int16_t sender_net_id_or_host_id, uint16_t msg_type, uint32_t payload_len, void* payload);
     int16_t __cdecl Scan_Galaxy_Map_Fields(int16_t field_id_1, int16_t field_id_2, int16_t* star_idx_ptr_1, int16_t* star_idx_ptr_2);
     int32_t __cdecl Zoom_Box_Width(int16_t width, int16_t zoom_factor);
     int32_t __cdecl Zoom_Box_Height(int16_t height, int16_t divisor);
@@ -365,7 +367,7 @@ namespace MAINSCR {
      * @param scan_input Current scanned field id.
      * @param out_exit_flag Set when the handler changes screens.
      */
-    void __cdecl Scan_Moveable_Box_Fields(int16_t mouse_input, int16_t input_field, int32_t scan_input, int16_t* out_exit_flag);
+    void Scan_Moveable_Box_Fields(game::s_game& owner, int16_t mouse_input, int16_t input_field, int32_t scan_input, int16_t* out_exit_flag);
 
     void __cdecl Get_Star_Name_Info(int16_t star_idx, int16_t* out_x, int16_t* out_y, int16_t* out_width);
 

@@ -359,7 +359,7 @@ namespace COLCALC {
 
     int32_t __cdecl Mixed_Race_Morale_Penalty(s_colony* colony);
 
-    const char* __cdecl Combatant_Name(game::owner_slot owner);
+    const char* Combatant_Name(const game::s_game_state& world, game::owner_slot owner);
 
     game::id_leader __cdecl Colony_Officer(const s_colony* colony);
 
@@ -480,13 +480,13 @@ namespace COLCALC {
 
     void __cdecl No_Op1();
 
-    int __cdecl Player_Research_Cost(s_player* plr, int16_t tech_field);
+    int __cdecl Player_Research_Cost(const s_player* plr, int16_t tech_field);
 
     int32_t __cdecl Chance_For_Research_Breakthrough_Aux(int64_t accumulated_total, int64_t produced, int64_t cost);
 
-    int16_t __cdecl Player_N_Turns_Until_Research_Complete(s_player* plr);
+    int16_t __cdecl Player_N_Turns_Until_Research_Complete(const s_player* plr);
 
-    int32_t __cdecl Chance_For_Research_Breakthrough(s_player* plr);
+    int32_t __cdecl Chance_For_Research_Breakthrough(const s_player* plr);
 
     game::id_colony __cdecl Get_First_Player_Colony_Idx(game::id_player player_idx);
 
@@ -624,11 +624,10 @@ namespace COLCALC {
 
     int16_t __cdecl N_Colonies_And_Outposts_At_Star(int16_t star_index);
 
-    int16_t N_Living_Human_Players();
+    int16_t N_Living_Human_Players(const game::s_game_state& world);
 
-    int16_t N_Living_Players();
+    int16_t N_Living_Players(const game::s_game_state& world);
 
-    void __cdecl Check_For_Eliminated_Players();
     void Check_For_Eliminated_Players(game::s_game_state& state);
 
     void __cdecl Apply_All_Player_Changes();

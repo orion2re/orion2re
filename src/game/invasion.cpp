@@ -893,7 +893,7 @@ namespace invasion {
             }
         }
 
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
         return true;
     }
 

@@ -32,6 +32,7 @@ namespace {
     uint16_t last_short_weights[SYSTEM_SPECIAL_COUNT];
     uint32_t random_result;
     int random_calls;
+    bool use_seeded_random;
     bool deposit_rules_enabled;
     bool home_system_edits_enabled;
     int fail_generated_planet;
@@ -97,7 +98,7 @@ namespace TEST_MAPGEN {
         current_state.geometry.max_y = 400;
         const uint64_t empty_ship_generations[MAX_SHIPS] = {};
         orion2re::lua::game::Restore_Ship_Generation_State(
-            empty_ship_generations, MAX_SHIPS);
+            game::current_state, empty_ship_generations, MAX_SHIPS);
         allocation_offset = 0;
         memset(weighted_choices, 0, sizeof(weighted_choices));
         weighted_choice_count = 0;
@@ -105,6 +106,7 @@ namespace TEST_MAPGEN {
         memset(last_short_weights, 0, sizeof(last_short_weights));
         random_result = 1;
         random_calls = 0;
+        use_seeded_random = false;
         deposit_rules_enabled = false;
         home_system_edits_enabled = false;
         fail_generated_planet = -1;
@@ -162,6 +164,8 @@ namespace TEST_MAPGEN {
     int Random_Calls_() {
         return random_calls;
     }
+
+    void Use_Seeded_Random_() { use_seeded_random = true; }
 
     void Enable_Deposit_Rules_() {
         deposit_rules_enabled = true;
@@ -239,11 +243,11 @@ namespace TEST_MAPGEN {
 }
 
 namespace orion2re::lua {
-    bool Has_Active_New_Game_Postprocess() {
+    bool Has_Active_New_Game_Postprocess(const ::game::s_game&) {
         return postprocess_active;
     }
 
-    bool Dispatch_Active_New_Game_Postprocess(
+    bool Dispatch_Active_New_Game_Postprocess(::game::s_game& owner,
         bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation,
         ::game::s_game_state* world, game::internal::s_topology_identity* topology) {
         postprocess_observed_finalization =
@@ -254,16 +258,16 @@ namespace orion2re::lua {
             generated_planet_event_calls == world->planets.size();
         galaxy_provider_active = postprocess_active;
         const bool succeeded =
-            Dispatch_Active_Galaxy_Generator(invoked, diagnostic, generation, world, topology);
+            Dispatch_Active_Galaxy_Generator(owner, invoked, diagnostic, generation, world, topology);
         galaxy_provider_active = false;
         return succeeded;
     }
 
-    bool Has_Active_Galaxy_Generator() {
+    bool Has_Active_Galaxy_Generator(const ::game::s_game&) {
         return galaxy_provider_active;
     }
 
-    bool Dispatch_Active_Galaxy_Generator(
+    bool Dispatch_Active_Galaxy_Generator(::game::s_game&,
         bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation*,
         ::game::s_game_state* world, game::internal::s_topology_identity* topology) {
         ++galaxy_provider_calls;
@@ -312,28 +316,28 @@ namespace orion2re::lua::game::internal {
 namespace orion2re::lua::game {
     void Advance_Ship_World() {}
 
-    bool Capture_Ship_Generation_State(uint64_t* generations, size_t count) {
+    bool Capture_Ship_Generation_State(const ::game::s_game_state& world, uint64_t* generations, size_t count) {
         if (generations == nullptr || count != MAX_SHIPS) return false;
-        std::ranges::copy(current_state.ship_generations, generations);
+        std::ranges::copy(world.ship_generations, generations);
         return true;
     }
 
-    bool Restore_Ship_Generation_State(
+    bool Restore_Ship_Generation_State(::game::s_game_state& world,
         const uint64_t* generations, size_t count) {
         if (generations == nullptr || count != MAX_SHIPS) return false;
-        std::copy_n(generations, count, current_state.ship_generations.begin());
+        std::copy_n(generations, count, world.ship_generations.begin());
         return true;
     }
 
-    uint64_t Ship_Generation(int16_t ship_id) {
+    uint64_t Ship_Generation(const ::game::s_game_state& world, int16_t ship_id) {
         return ship_id < 0 || ship_id >= MAX_SHIPS
             ? 0
-            : current_state.ship_generations[ship_id];
+            : world.ship_generations[ship_id];
     }
 } // namespace orion2re::lua::game
 
 namespace orion2re::lua::game {
-    void Home_System_Generated(::game::s_game_state& world, const s_home_system_generated_event* event) {
+    void Home_System_Generated(const ::game::s_game&, ::game::s_game_state& world, const s_home_system_generated_event* event) {
         home_system_player_order[home_system_event_calls++] = static_cast<int16_t>(event->player_id.id);
         home_system_observed_staged_hero_removal |= world.leaders[0].status == -1 &&
             ::game::current_state.leaders[0].status == 5;
@@ -346,7 +350,7 @@ namespace orion2re::lua::game {
             SYSTEM_SPECIAL_GOLD_DEPOSITS;
     }
 
-    void Planet_Generated(::game::s_game_state& world, const s_planet_generated_event* event) {
+    void Planet_Generated(const ::game::s_game&, ::game::s_game_state& world, const s_planet_generated_event* event) {
         const auto planet_idx = event->planet_id.id;
         if (first_generated_planet_event_order == 0) {
             first_generated_planet_event_order = ++generated_event_sequence;
@@ -419,6 +423,10 @@ namespace capture {
 }
 
 namespace game_random {
+    uint32_t Random(game::s_game_state& world, uint32_t max_val) {
+        return use_seeded_random ? Random_From_Seed(world.random_seed, max_val) : Random(max_val);
+    }
+
     uint32_t __cdecl Random(uint32_t) {
         ++random_calls;
         return random_result;

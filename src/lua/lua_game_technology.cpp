@@ -167,7 +167,7 @@ namespace orion2re::lua::game::internal {
             config::t_variable_id variable_id = config::CONFIG_NO_VARIABLE;
             return config::Find_Variable(
                        path.data(), path.size(), &variable_id) &&
-                config::Record_Active_Native_Config_Write(variable_id);
+                config::Record_Active_Native_Config_Write(::game::current_game, variable_id);
         }
 
         bool Push_Application_(lua_State* lua_state,

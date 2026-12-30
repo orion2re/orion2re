@@ -13,9 +13,9 @@ namespace HOMEGEN {
         int32_t progress_max = 0;
     };
 
-    static void Set_Up_Home_Gen_Msg(s_home_generation_work& work);
-    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, bool* companion_star);
-    static uint8_t Ensure_At_Least_1_Food_Planet(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, bool companion_star);
+    static void Set_Up_Home_Gen_Msg(const game::s_game_state& state, s_home_generation_work& work);
+    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, int climate_age, bool* companion_star);
+    static uint8_t Ensure_At_Least_1_Food_Planet(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, int climate_age, bool companion_star);
     static int16_t Generate_Orion(game::s_game_state& state, int16_t scale, std::span<const int16_t> food_worlds);
 
     static int16_t Generation_Update_Interval(const game::s_game_state& state) {
@@ -23,7 +23,7 @@ namespace HOMEGEN {
     }
 
     static bool Should_Update_Generation(const game::s_game_state& state, int16_t star_idx) {
-        return &state == &game::current_state && star_idx % Generation_Update_Interval(state) == 0;
+        return MOX::screen_seg && star_idx % Generation_Update_Interval(state) == 0;
     }
 
     static int32_t __cdecl Compare_Star_Dist(const s_star_dist* candidate_a, const s_star_dist* candidate_b) {
@@ -45,10 +45,6 @@ namespace HOMEGEN {
         const auto* star2 = &state.stars.at(game::Star_Key_At_Row(state, star_idx_2));
 
         return Dist_Between_Points(star1->x, star1->y, star2->x, star2->y);
-    }
-
-    int32_t __cdecl Dist_Between_Stars(int16_t first, int16_t second) {
-        return Dist_Between_Stars(game::current_state, first, second);
     }
 
     int32_t __cdecl Dist_Between_Points(int16_t x1, int16_t y1, int16_t x2, int16_t y2) {
@@ -80,9 +76,9 @@ namespace HOMEGEN {
     }
 
     static uint8_t Build_Home_Star_List(game::s_game_state& state, s_home_generation_work& work, int16_t* home_stars_out, int32_t min_distance_sq) {
-        const bool live = &state == &game::current_state;
-        s_colors colors1 = live ? *MISC::Font_Colors2(4, 0x77, 0x79) : s_colors{};
-        s_colors colors2 = live ? *MISC::Font_Colors2(4, 0x77, 0x7c) : s_colors{};
+        const bool show_progress = MOX::screen_seg != nullptr;
+        s_colors colors1 = show_progress ? *MISC::Font_Colors2(4, 0x77, 0x79) : s_colors{};
+        s_colors colors2 = show_progress ? *MISC::Font_Colors2(4, 0x77, 0x7c) : s_colors{};
 
         CandidateList candidates[MAX_STARS];
         for (int i = 0; i < MAX_STARS; ++i) {
@@ -189,22 +185,18 @@ namespace HOMEGEN {
         }
     }
 
-    void __cdecl Randomize_Home_Worlds(int16_t* home_star_ids) {
-        Randomize_Home_Worlds(game::current_state, home_star_ids);
-    }
-
-    uint16_t Generate_Home_Worlds(game::s_game_state& state, int16_t map_scale,
-        std::span<int16_t, MAX_PLAYERS> food_worlds, bool* companion_star) {
+    uint16_t Generate_Home_Worlds(game::s_game_state& state, const int16_t& map_scale, const uint8_t& classic_galaxy_size,
+        std::span<int16_t, MAX_PLAYERS> food_worlds, int climate_age, bool* companion_star) {
         if (state.player_count <= 0 || state.player_count > MAX_PLAYERS || state.stars.size() > MAX_STARS || map_scale <= 0) return 0;
-        const bool live = &state == &game::current_state;
+        const bool show_progress = MOX::screen_seg != nullptr;
         int16_t home_star_ids[MAX_PLAYERS];
         s_home_generation_work work;
         std::unique_ptr<s_good_star[]> scratch;
 
-        s_colors local_color1 = live ? *MISC::Font_Colors2(4, 0x77, 0x79) : s_colors{};
-        s_colors local_color2 = live ? *MISC::Font_Colors2(4, 0x77, 0x7c) : s_colors{};
+        s_colors local_color1 = show_progress ? *MISC::Font_Colors2(4, 0x77, 0x79) : s_colors{};
+        s_colors local_color2 = show_progress ? *MISC::Font_Colors2(4, 0x77, 0x7c) : s_colors{};
 
-        if (live) {
+        if (show_progress) {
             work.good_stars = (s_good_star*)allocate::Allocate_First_Block(MOX::screen_seg, MAX_STARS * sizeof(*work.good_stars));
             memset(work.good_stars, 0, MAX_STARS * sizeof(*work.good_stars));
         } else {
@@ -214,7 +206,7 @@ namespace HOMEGEN {
 
         std::ranges::fill(food_worlds, -1);
 
-        if (live) {
+        if (show_progress) {
             RUSS::Mox_Update();
             video::Set_Refresh_Full();
         }
@@ -222,22 +214,22 @@ namespace HOMEGEN {
         int16_t base_players = (int16_t)state.player_count;
         int16_t adj_players = base_players;
         if (base_players > 6) {
-            adj_players += live ? MOX::g_galaxy_size : Galaxy_Size_For_Classic_Rules_(state.rules.galaxy_size);
+            adj_players += classic_galaxy_size;
         }
         int16_t max_retries = adj_players + 4;
 
-        if (live) {
+        if (show_progress) {
             RUSS::Mox_Update();
-            Set_Up_Home_Gen_Msg(work);
+            Set_Up_Home_Gen_Msg(state, work);
         }
 
         while (true) {
-            if (live) RUSS::Mox_Update();
+            if (show_progress) RUSS::Mox_Update();
             for (auto& [star_id, star] : state.stars) {
                 star.owner = factions::From_Legacy(-1);
             }
 
-            const int scale = live ? MOX::cur_map_scale : map_scale;
+            const int scale = map_scale;
             const int64_t dx = (int64_t(state.geometry.max_x) * scale) / (adj_players * 10);
             const int64_t dy = (int64_t(state.geometry.max_y) * scale) / (adj_players * 10);
             int32_t min_dist_sq = static_cast<int32_t>(std::min<int64_t>(dx * dx + dy * dy, INT32_MAX));
@@ -246,7 +238,7 @@ namespace HOMEGEN {
                 min_dist_sq = 15000;
             }
 
-            if (live && work.progress_count < (uint16_t)work.progress_max) {
+            if (show_progress && work.progress_count < (uint16_t)work.progress_max) {
                 fonts::Set_Font_Style(4, &local_color1);
                 int16_t text_width = fonts::Get_String_Width(work.progress_message);
                 int16_t x_pos = (0x280 - text_width) / 2;
@@ -254,10 +246,10 @@ namespace HOMEGEN {
                 RUSS::Mox_Sync_Update();
             }
 
-            if (live) RUSS::Mox_Update();
+            if (show_progress) RUSS::Mox_Update();
             Build_Min_Star_Distances(state, work.good_stars, min_dist_sq);
 
-            if (live && work.progress_count < (uint16_t)work.progress_max) {
+            if (show_progress && work.progress_count < (uint16_t)work.progress_max) {
                 fonts::Set_Font_Style(4, &local_color1);
                 int16_t text_width = fonts::Get_String_Width(work.progress_message);
                 int16_t x_pos = (0x280 - text_width) / 2;
@@ -266,7 +258,7 @@ namespace HOMEGEN {
             }
 
             uint8_t ok = Build_Home_Star_List(state, work, home_star_ids, min_dist_sq);
-            if (live) RUSS::Mox_Update();
+            if (show_progress) RUSS::Mox_Update();
 
             if (!ok) {
                 break;
@@ -284,9 +276,9 @@ namespace HOMEGEN {
             state.stars.at(game::Star_Key_At_Row(state, home_star_ids[i])).owner = factions::From_Legacy((char)i);
         }
 
-        if (!Modify_Home_Worlds(state, food_worlds, companion_star)) return 0;
+        if (!Modify_Home_Worlds(state, food_worlds, climate_age, companion_star)) return 0;
 
-        if (live) {
+        if (show_progress) {
             fonts::Set_Font_Style(4, &local_color1);
             int16_t text_width = fonts::Get_String_Width(work.progress_message);
             int16_t x_pos = (0x280 - text_width) / 2;
@@ -295,25 +287,25 @@ namespace HOMEGEN {
         }
 
         if (MAPGEN::special_generation_config.generate_orion) {
-            Generate_Orion(state, live ? MOX::cur_map_scale : map_scale, food_worlds);
+            Generate_Orion(state, map_scale, food_worlds);
         }
         return 1;
     }
 
-    static void Set_Up_Home_Gen_Msg(s_home_generation_work& work) {
+    static void Set_Up_Home_Gen_Msg(const game::s_game_state& state, s_home_generation_work& work) {
         // Retrieve and cache font colors for rendering
         s_colors colors1 = *MISC::Font_Colors2(4, 0x77, 0x79);
         s_colors colors2 = *MISC::Font_Colors2(4, 0x77, 0x7C);
         (void)colors2;
 
         // Determine home world generation counter limits
-        if (std::ssize(game::current_state.stars) <= ORIGINAL_MAX_STARS) {
-            work.progress_max = ((int32_t)std::ssize(game::current_state.stars) * 25) / 20;
+        if (std::ssize(state.stars) <= ORIGINAL_MAX_STARS) {
+            work.progress_max = ((int32_t)std::ssize(state.stars) * 25) / 20;
         } else {
-            const auto interval = Generation_Update_Interval(game::current_state);
-            work.progress_max = (std::ssize(game::current_state.stars) + interval - 1) / interval + 2;
+            const auto interval = Generation_Update_Interval(state);
+            work.progress_max = (std::ssize(state.stars) + interval - 1) / interval + 2;
         }
-        if (std::ssize(game::current_state.stars) > 54 && std::ssize(game::current_state.stars) <= ORIGINAL_MAX_STARS) {
+        if (std::ssize(state.stars) > 54 && std::ssize(state.stars) <= ORIGINAL_MAX_STARS) {
             work.progress_max = 372;
         }
 
@@ -336,7 +328,7 @@ namespace HOMEGEN {
         fonts::Print_To_Bitmap(0, 0, work.progress_message, work.progress_bitmap);
     }
 
-    void __cdecl Assign_Home_Star_Names() {
+    void Assign_Home_Star_Names(game::s_game_state& state) {
         uint8_t is_race_assigned[14];
         for (int i = 0; i < 14; ++i) {
             is_race_assigned[i] = 0;
@@ -347,16 +339,16 @@ namespace HOMEGEN {
             string_overrides::Apply_String(MAPGEN::s_starname_lbx, i + 1, star_names + i * 15, 15);
         }
 
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            s_player* plr = &game::current_state.players[i];
+        for (int16_t i = 0; i < (int16_t)state.player_count; ++i) {
+            s_player* plr = &state.players[i];
             int race_idx = (int)plr->race;
 
             if (is_race_assigned[race_idx] == 0) {
                 char* src_name = &star_names[race_idx * 15];
                 const auto home_planet_id = plr->home_planet_id;
-                const auto home = game::current_state.planets.find(home_planet_id);
-                if (home == game::current_state.planets.end()) continue;
-                s_star_data* star = &game::current_state.stars.at(home->second.star_id);
+                const auto home = state.planets.find(home_planet_id);
+                if (home == state.planets.end()) continue;
+                s_star_data* star = &state.stars.at(home->second.star_id);
 
                 char* dst = star->name;
                 char* src = src_name;
@@ -370,11 +362,6 @@ namespace HOMEGEN {
     /**
      * @brief Generates space monsters at eligible star systems based on user preferences and map scale.
      */
-    void Make_System_Monsters(std::span<const int16_t> food_worlds, uint8_t space_monsters) {
-        MOX2::user_wants_n_space_monsters = Make_System_Monsters(game::current_state, food_worlds,
-            space_monsters, MOX2::user_wants_n_space_monsters, MOX::cur_map_scale);
-    }
-
     uint8_t Make_System_Monsters(game::s_game_state& state, std::span<const int16_t> food_worlds,
         uint8_t space_monsters, uint8_t requested_count, int16_t map_scale) {
         const int16_t scaled_x = state.geometry.max_x * 10 / map_scale;
@@ -470,12 +457,6 @@ namespace HOMEGEN {
         return choice ? star.orbit_planet_ids[*choice] : game::NO_PLANET;
     }
 
-    void __cdecl Upgrade_Planet_Guarded_By_Monster(s_planet_data* planet, int16_t monster_type) {
-        MAPGEN::s_generation_rolls local;
-        Upgrade_Planet_Guarded_By_Monster(game::current_state, *planet, monster_type,
-            local, MOX2::user_wants_n_space_monsters != 0);
-    }
-
     void Upgrade_Planet_Guarded_By_Monster(game::s_game_state& state, s_planet_data& target,
         int16_t monster_type, MAPGEN::s_generation_rolls& rolls, bool allow_monsters) {
         auto* planet = &target;
@@ -562,7 +543,7 @@ namespace HOMEGEN {
     static void Enforce_Gravity(game::s_game_state& state, s_planet_data& planet, s_planet_data& mineral_target,
         int8_t gravity_class, bool heavy_gravity_trait);
 
-    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, bool* companion_star) {
+    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, int climate_age, bool* companion_star) {
         int16_t home_star_ids[MAX_PLAYERS + 1];
         int16_t home_star_count = 0;
 
@@ -593,7 +574,7 @@ namespace HOMEGEN {
             if (owner_idx >= 0 && owner_idx < MAX_PLAYERS) {
                 s_player* player = &state.players[owner_idx];
 
-                Enforce_3_Planet_Minimum(state, i, companion_star);
+                Enforce_3_Planet_Minimum(state, i, climate_age, companion_star);
 
                 int16_t climate_threshold = PLANET_CLIMATE_TERRAN;
                 if (player->traits[TRAIT_AQUATIC] != 0) { // Aquatic
@@ -641,7 +622,7 @@ namespace HOMEGEN {
 
                 ERICNET::Init_Homeworld_Colony2(state, home_planet_id, player->id, 1);
 
-                Guarantee_A_Planet_At_Min_Dist(state, i, 4, &home_star_ids[1], companion_star);
+                Guarantee_A_Planet_At_Min_Dist(state, i, 4, &home_star_ids[1], climate_age, companion_star);
 
                 if (star_record.system_special == SYSTEM_SPECIAL_SPACE_MONSTER) {
                     star_record.system_special = SYSTEM_SPECIAL_NO_SPECIAL;
@@ -649,8 +630,8 @@ namespace HOMEGEN {
             }
         }
 
-        if (&state == &game::current_state) Assign_Home_Star_Names();
-        Ensure_At_Least_1_Food_Planet(state, food_worlds, companion_star && *companion_star);
+        if (MOX::screen_seg) Assign_Home_Star_Names(state);
+        Ensure_At_Least_1_Food_Planet(state, food_worlds, climate_age, companion_star && *companion_star);
         return true;
     }
 
@@ -671,14 +652,13 @@ namespace HOMEGEN {
         }
 
         if (candidate_count == 0) {
-            if (&state != &game::current_state) return game::NO_PLANET;
             char error_msg[128];
             snprintf(error_msg, sizeof(error_msg), "Found no satellites after 3_MIN enforcement: Star key: %u", star_id.id);
             exitm::Exit_With_Message(error_msg);
         }
 
         // If no planet has the requested climate, we force one.
-        for (int attempt = 0; &state == &game::current_state || attempt < 200; ++attempt) {
+        for (;;) {
             int16_t valid_groups[PLANET_GROUP_COUNT];
             int16_t valid_group_count = 0;
 
@@ -720,12 +700,6 @@ namespace HOMEGEN {
                 star.spectral_class = MAPGEN::Generate_Spectral_Class(state, state.rules.galaxy_age);
             }
         }
-        return game::NO_PLANET;
-    }
-
-    void __cdecl Remove_Specials(int16_t star_idx) {
-        auto& state = game::current_state;
-        Remove_Specials(state, state.stars.at(game::Star_Key_At_Row(state, star_idx)));
     }
 
     static void Remove_Specials(game::s_game_state& state, s_star_data& star) {
@@ -759,16 +733,6 @@ namespace HOMEGEN {
         planet.mineral_class = MINERAL_RESOURCE_ABUNDANT;
     }
 
-    void __cdecl Set_System_Planet_Artifact_Special(s_planet_data& planet, int16_t star_idx) {
-        planet.planet_special = SYSTEM_SPECIAL_ANCIENT_ARTIFACTS;
-        game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).system_special = SYSTEM_SPECIAL_ANCIENT_ARTIFACTS;
-    }
-
-    void __cdecl Enforce_Gravity(s_planet_data& planet, s_planet_data& mineral_target,
-        int8_t gravity_class, bool heavy_gravity_trait) {
-        Enforce_Gravity(game::current_state, planet, mineral_target, gravity_class, heavy_gravity_trait);
-    }
-
     static void Enforce_Gravity(game::s_game_state& state, s_planet_data& planet, s_planet_data& mineral_target,
         int8_t gravity_class, bool heavy_gravity_trait) {
         planet.gravity_class = gravity_class;
@@ -780,7 +744,7 @@ namespace HOMEGEN {
     static void Add_Non_Food_Planets_To_List(const game::s_game_state& state, int16_t row, game::id_planet* list, int16_t* count);
 
     static uint8_t Ensure_At_Least_1_Food_Planet(game::s_game_state& state,
-        std::span<int16_t, MAX_PLAYERS> food_worlds, bool companion_star) {
+        std::span<int16_t, MAX_PLAYERS> food_worlds, int climate_age, bool companion_star) {
         game::id_planet planet_buffer[MAX_PLANETS];
         uint8_t overall_success = 1;
 
@@ -836,7 +800,7 @@ namespace HOMEGEN {
                     if (nearest_empty_star != -1) {
                         int16_t orbit = Usable_Orbit(state, nearest_empty_star);
                         auto& link = state.stars.at(game::Star_Key_At_Row(state, nearest_empty_star)).orbit_planet_ids[orbit];
-                        auto planet = Make_One_Planet(state, nearest_empty_star, orbit, 1, companion_star);
+                        auto planet = Make_One_Planet(state, nearest_empty_star, orbit, 1, climate_age, companion_star);
                         if (link == game::NO_PLANET) {
                             if (const auto id = game::Create_Planet(state, planet)) link = *id;
                         } else {
@@ -849,7 +813,7 @@ namespace HOMEGEN {
                         auto& planet = state.planets.at(planet_buffer[choice]);
                         const auto original_special = planet.planet_special;
                         food_star = game::Star_Row(state, planet.star_id);
-                        planet = Make_One_Planet(state, food_star, planet.orbit, 1, companion_star);
+                        planet = Make_One_Planet(state, food_star, planet.orbit, 1, climate_age, companion_star);
                         planet.id = planet_buffer[choice];
                         planet.planet_special = original_special;
                     }
@@ -873,10 +837,6 @@ namespace HOMEGEN {
         }
 
         return overall_success;
-    }
-
-    void __cdecl Add_Non_Food_Planets_To_List(int16_t star_idx, game::id_planet* planet_list, int16_t* count_in_out) {
-        Add_Non_Food_Planets_To_List(game::current_state, star_idx, planet_list, count_in_out);
     }
 
     static void Add_Non_Food_Planets_To_List(const game::s_game_state& state, int16_t star_idx, game::id_planet* planet_list, int16_t* count_in_out) {

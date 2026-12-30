@@ -751,7 +751,8 @@ namespace PLNTSUM {
         }
     }
 
-    void __cdecl Draw_Mini_Planet_Summary_Screen() {
+    void __cdecl Draw_Mini_Planet_Summary_Screen(game::s_game& owner) {
+        const auto& world = owner.world;
         if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
             video::Set_Page_Back();
             graphics::Fill(0, 0, 639, 479, 0);
@@ -788,12 +789,12 @@ namespace PLNTSUM {
             int16_t ship_icon_id = PLNTSUM::ship_summary[i].ship_icon_id;
             int16_t node_idx = MOX::ship_icon[ship_icon_id].node_idx;
             int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
-            s_ship_data* ship_ptr = &ship_slots::At(game::current_state, ship_idx);
+            const auto* ship_ptr = &ship_slots::At(world, ship_idx);
 
             if (ship_ptr->position.kind != game::e_ship_location::at_star) {
                 uint8_t type = ship_ptr->d.ship_type;
                 if (type == SHIP_TYPE_COLONY || type == SHIP_TYPE_OUTPOST) {
-                    PLNTSUM::Draw_Nearest_Ship_Directional_Line(game::Ship_Target_Row(game::current_state, ship_ptr->position));
+                    PLNTSUM::Draw_Nearest_Ship_Directional_Line(game::Ship_Target_Row(world, ship_ptr->position));
                 }
             }
         }
@@ -909,7 +910,8 @@ namespace PLNTSUM {
         fonts::Print_Centered(533 /* 0x215 */, y, msg_buffer);
     }
 
-    void Planet_Summary_Screen() {
+    void Planet_Summary_Screen(game::s_game& owner) {
+        auto& world = owner.world;
         int16_t exit_flag = 0;
         int16_t last_scanned_status = -1;
         char warning_msg[100];
@@ -957,8 +959,8 @@ namespace PLNTSUM {
         planet_summary->scan_highlight_pulse = 0;
         planet_summary->scan_highlight_pulse_step = 1;
 
-        Set_Planet_Explored_Flags();
-        Filter_Explored_Planets(&MOX::scroll_bar->total_rows);
+        Set_Planet_Explored_Flags(world);
+        Filter_Explored_Planets(owner, &MOX::scroll_bar->total_rows);
 
         MOX::scroll_bar->thumb_center_y = 407 /* 0x197 */;
         MOX::scroll_bar->visible_rows = 8;
@@ -977,7 +979,7 @@ namespace PLNTSUM {
 
         do {
             int16_t prev_sort_choice = sort_choice;
-            int16_t input_id = fields::Get_Input();
+            int16_t input_id = fields::Get_Input(owner);
             int16_t scanned_id = fields::Scan_Input();
             screen->scanned_input = scanned_id;
             int16_t current_scanned = screen->scanned_input;
@@ -996,7 +998,7 @@ namespace PLNTSUM {
 
             if (input_id == screen->buttons[3] || input_id == screen->buttons[4] || input_id == screen->buttons[5] ||
                 input_id == screen->buttons[6] || input_id == screen->buttons[7]) {
-                Filter_Explored_Planets(&MOX::scroll_bar->total_rows);
+                Filter_Explored_Planets(owner, &MOX::scroll_bar->total_rows);
                 last_scanned_status = -1;
                 MOX::scroll_bar->first_visible_row = 0;
                 if (MOX::scroll_bar->total_rows > 0) {
@@ -1023,11 +1025,11 @@ namespace PLNTSUM {
             }
 
             uint8_t handled_star = 0;
-            for (int16_t i = 0; i < std::ssize(game::current_state.stars) && !handled_star; ++i) {
+            for (int16_t i = 0; i < std::ssize(world.stars) && !handled_star; ++i) {
                 if (screen->planet_icons[i] == input_id && MOX::scroll_bar->total_rows > 8) {
                     int16_t row = First_Planet_In_Summary_List(i);
                     if (row <= -1) {
-                        s_star_data* p_star = &game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, i));
+                        s_star_data* p_star = &world.stars.at(game::Star_Key_At_Row(world, i));
                         const char* msg_fmt = HAROLD::H_Message(0x14f /* HESTR_14F_NO_PLANETS_IN_THE_S_ST */);
                         snprintf(warning_msg, sizeof(warning_msg), msg_fmt, p_star);
                         GENDRAW::Warning_Box(warning_msg);
@@ -1051,14 +1053,14 @@ namespace PLNTSUM {
             if (exit_flag == 0) {
                 if (fade_flag != 0) {
                     video::Set_Page_Off();
-                    Draw_Mini_Planet_Summary_Screen();
+                    Draw_Mini_Planet_Summary_Screen(owner);
                     video::Copy_Off_To_Back();
                     ERIC::Fast_Fade_In();
                     fade_flag = 0;
                 } else {
                     video::Set_Page_Off();
-                    Draw_Mini_Planet_Summary_Screen();
-                    RUSS::Mox_Sync_Update();
+                    Draw_Mini_Planet_Summary_Screen(owner);
+                    RUSS::Mox_Sync_Update(owner);
                 }
             }
 
@@ -1074,7 +1076,7 @@ namespace PLNTSUM {
         if (MOVEBOX::Moveable_Box_Selected(2) != 0 && last_ship_moved != game::NO_SHIP) {
             MOX::first_node_ptr_in_stack_ = -1;
         }
-        MAINSCR::Draw_Mini_Main_Screen();
+        MAINSCR::Draw_Mini_Main_Screen(owner);
         fields::Set_Field_Outline_Color(10);
     }
 

@@ -89,7 +89,7 @@ namespace INITGAME {
 }
 
 namespace MAINSCR {
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {
     }
 }
 

@@ -122,7 +122,7 @@ namespace TECHDATA {
 }
 
 namespace COLDRAW {
-    void __cdecl Draw_Colony_Wee_Prod(game::id_colony, int16_t, int16_t, int16_t, int16_t, int16_t) {
+    void Draw_Colony_Wee_Prod(const s_colony&, int16_t, int16_t, int16_t, int16_t, int16_t) {
     }
 
     void __cdecl Draw_Info_Wee_Morale(game::id_colony, int16_t, int16_t, int32_t) {
@@ -130,15 +130,15 @@ namespace COLDRAW {
 }
 
 namespace COLCALC {
-    int __cdecl Player_Research_Cost(s_player*, int16_t) {
+    int __cdecl Player_Research_Cost(const s_player*, int16_t) {
         return product_cost;
     }
 
-    int32_t __cdecl Chance_For_Research_Breakthrough(s_player*) {
+    int32_t __cdecl Chance_For_Research_Breakthrough(const s_player*) {
         return breakthrough_chance;
     }
 
-    int16_t __cdecl Planet_Max_Population_For_Player(s_planet_data*, game::id_player) {
+    int16_t Planet_Max_Population_For_Player(const game::s_game_state&, const s_planet_data*, game::id_player) {
         return 20;
     }
 

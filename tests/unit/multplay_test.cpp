@@ -74,19 +74,19 @@ DOCTEST_TEST_CASE("hotseat player status distinguishes eligible and completed tu
     players = ::player_roster::Make_Roster();
     players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
 
-    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::id_player{0}) == 2);
+    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::current_state, game::id_player{0}) == 2);
 
     players[0].player_done_flags = 1;
-    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::id_player{0}) == 1);
+    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::current_state, game::id_player{0}) == 1);
 
     players[0].eliminated = 1;
-    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::id_player{0}) == 0);
+    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::current_state, game::id_player{0}) == 0);
 
     players[0].eliminated = 0;
     players[0].player_done_flags = 0;
     players[0].objectives = PLAYER_OBJECTIVE_MILITARIST;
-    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::id_player{0}) == 0);
-    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::NO_PLAYER) == 0);
+    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::current_state, game::id_player{0}) == 0);
+    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::current_state, game::NO_PLAYER) == 0);
 }
 
 DOCTEST_TEST_CASE("hotseat fields use actual player digits across visible gaps") {
@@ -110,7 +110,7 @@ DOCTEST_TEST_CASE("hotseat fields use actual player digits across visible gaps")
     players[5].objectives = PLAYER_OBJECTIVE_HUMAN;
     mp_screen.player_button_status[5] = 2;
 
-    MULTPLAY::Hotseat_Add_Next_Player_Fields();
+    MULTPLAY::Hotseat_Add_Next_Player_Fields(game::current_state);
 
     DOCTEST_REQUIRE(hotkeys.size() == 3);
     DOCTEST_CHECK(hotkeys[0] == "1");
@@ -130,7 +130,7 @@ DOCTEST_TEST_CASE("completed hotseat turns clear right-click state before advanc
         players[i].player_done_flags = 1;
     }
 
-    MULTPLAY::Hotseat_Set_Next_Player_Status();
+    MULTPLAY::Hotseat_Set_Next_Player_Status(game::current_state);
 
     DOCTEST_CHECK(mp_screen.exit_screen_flag == 1);
     DOCTEST_CHECK(deactivate_help_count == 1);
@@ -150,7 +150,7 @@ DOCTEST_TEST_CASE("selectable hotseat turns preserve active input state") {
     }
     players[1].player_done_flags = 0;
 
-    MULTPLAY::Hotseat_Set_Next_Player_Status();
+    MULTPLAY::Hotseat_Set_Next_Player_Status(game::current_state);
 
     DOCTEST_CHECK(mp_screen.exit_screen_flag == 0);
     DOCTEST_CHECK(deactivate_help_count == 0);

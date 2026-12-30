@@ -7,6 +7,7 @@
 #include "game/eric.h"
 #include "game/ericnet.h"
 #include "game/fields.h"
+#include "game/game_origin.h"
 #include "game/mainscr.h"
 #include "game/mox.h"
 #include "game/multplay.h"
@@ -48,26 +49,31 @@ namespace NETMOX {
 
     void __cdecl Net_Debug_Log(const char*, ...) {}
     void __cdecl Clear_Leader_Deassignments() {}
-    int32_t __cdecl Mox_Send_Message(
+    int32_t Mox_Send_Message(game::s_game&,
         int16_t, uint16_t, void*, uint32_t) {
         return 1;
     }
-    bool __cdecl Decode_Game_Orders(const void*, uint32_t, game::id_player) { return true; }
-    void __cdecl Broadcast_Game_Data_Differential(uint8_t) {}
-    int8_t __cdecl Decode_Broadcast_Game_Data_Differential(
+    bool Decode_Game_Orders(game::s_game_state&, const void*, uint32_t, game::id_player) { return true; }
+    void Broadcast_Game_Data_Differential(game::s_game&, uint8_t) {}
+    int8_t Decode_Broadcast_Game_Data_Differential(game::s_game&,
         void*, size_t, uint8_t) {
         return 1;
     }
-    void __cdecl Send_Game_Orders() {}
-    void __cdecl Human_Surrenders(game::id_player) {}
+    void Send_Game_Orders(game::s_game&) {}
+    void Human_Surrenders(game::s_game&, game::id_player) {}
 } // namespace NETMOX
 
 namespace FILEDEF {
     bool Write_Autosave(const void*, size_t) { return true; }
 }
 
+namespace game_origin {
+    s_origin state;
+}
+
 namespace SAVEGAME {
-    bool Write_Game(SERIAL::Writer_* writer, const char*, uint32_t, std::string*) {
+    bool Write_Game(const game::s_game&, const game::s_session_state&, const s_settings&,
+        const game_origin::s_origin&, SERIAL::Writer_* writer, const char*, uint32_t, std::string*) {
         writer->Write_Uint8(0);
         return true;
     }
@@ -86,10 +92,10 @@ namespace CMBTFIR2 {
 } // namespace CMBTFIR2
 
 namespace MULTPLAY {
-    void __cdecl Load_Net_Next_Turn_Screen(int8_t) {}
-    void __cdecl Draw_Net_Next_Turn_Screen() {}
-    void __cdecl Add_Net_Next_Turn_Fields() {}
-    void __cdecl Chat_Box_Input_Loop() {
+    void Load_Net_Next_Turn_Screen(game::s_game&, int8_t) {}
+    void __cdecl Draw_Net_Next_Turn_Screen(game::s_game&) {}
+    void Add_Net_Next_Turn_Fields(const game::s_game_state&) {}
+    void Chat_Box_Input_Loop(game::s_game&) {
         if (TEST_CONFIG_NETTURN::chat_box_input_loop_hook != nullptr) {
             TEST_CONFIG_NETTURN::chat_box_input_loop_hook();
         }
@@ -102,7 +108,7 @@ namespace fields {
 } // namespace fields
 
 namespace NEXTTURN {
-    void __cdecl Next_Turn() {
+    void Next_Turn(game::s_game&, AIDATA::s_state&) {
         ++TEST_CONFIG_NETTURN::next_turn_calls;
         if (TEST_CONFIG_NETTURN::next_turn_hook != nullptr) {
             TEST_CONFIG_NETTURN::next_turn_hook();
@@ -111,11 +117,11 @@ namespace NEXTTURN {
 } // namespace NEXTTURN
 
 namespace NETSTART {
-    void __cdecl Mox_Net_Uninit() {}
+    void Mox_Net_Uninit(game::s_game_state&) {}
 } // namespace NETSTART
 
 namespace MAINSCR {
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {}
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {}
 } // namespace MAINSCR
 
 namespace COLCALC {
@@ -124,7 +130,7 @@ namespace COLCALC {
 
 namespace COMBFIND {
 
-    void Client_Combat_Loop(s_combfind_target&, s_star_presence*, s_battle_search*) {}
+    void Client_Combat_Loop(game::s_game&, s_combfind_target&, s_star_presence*, s_battle_search*) {}
 } // namespace COMBFIND
 
 namespace ERICNET {
@@ -139,6 +145,7 @@ namespace ERIC {
 
 namespace RUSS {
     void __cdecl Mox_Update() {}
+    void __cdecl Mox_Update(game::s_game&) {}
 } // namespace RUSS
 
 namespace REPORT {
@@ -149,7 +156,7 @@ namespace allocate {
 } // namespace allocate
 
 namespace netcode {
-    void Net_End_Game_After_Save(game::id_player) {}
+    void Net_End_Game_After_Save(const game::s_game_state&, game::id_player) {}
     int32_t __cdecl Net_Is_Sending() {
         return 0;
     }

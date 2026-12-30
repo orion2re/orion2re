@@ -453,7 +453,7 @@ namespace SHIPMOVE {
         const bool live = &state == &current_state;
         const auto id = ship_slots::Allocate_Key(state,
             live && (MOX::game_type == 2 || MOX::game_type == 3) ? std::optional{MOX::local_player} : std::nullopt);
-        if (id == game::NO_SHIP || (live && !orion2re::lua::game::Advance_Ship_Generation(i))) {
+        if (id == game::NO_SHIP || (live && !orion2re::lua::game::Advance_Ship_Generation(state, i))) {
             return game::NO_SHIP;
         }
 
@@ -1492,7 +1492,7 @@ namespace SHIPMOVE {
                 }
             }
 
-            MAINSCR::Update_Ship_Icons_In_Between_Turns();
+            MAINSCR::Update_Ship_Icons_In_Between_Turns(state);
             selected_ship->status = 8;
         }
 

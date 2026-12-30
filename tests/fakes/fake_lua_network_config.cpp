@@ -13,11 +13,11 @@ namespace config {
     struct s_network_config_candidate {};
     const s_config_snapshot_descriptor synchronized_config_snapshot = {};
 
-    const s_active_config* Get_Active_Config() {
+    const s_active_config* Get_Active_Config(const game::s_game&) {
         return nullptr;
     }
 
-    bool Get_Prepared_Active_Config_Snapshot(
+    bool Get_Prepared_Config_Snapshot(const game::s_ruleset_context&,
         const s_config_snapshot_descriptor*,
         const s_prepared_config_snapshot**,
         s_cfg_diagnostic*) {
@@ -38,7 +38,7 @@ namespace config {
         return false;
     }
 
-    bool Record_Active_Native_Config_Write(t_variable_id) {
+    bool Record_Active_Native_Config_Write(game::s_game&, t_variable_id) {
         return true;
     }
 
@@ -61,7 +61,7 @@ namespace config {
         const std::vector<s_mod_requirement>*) {
     }
 
-    bool Stage_Network_Config_Snapshot(const void*,
+    bool Stage_Network_Config_Snapshot(const game::s_game&, const void*,
         uint32_t,
         s_network_config_candidate**,
         s_cfg_diagnostic*) {
@@ -73,7 +73,7 @@ namespace config {
         return nullptr;
     }
 
-    bool Finalize_Network_Config_Snapshot(
+    bool Finalize_Network_Config_Snapshot(game::s_game&,
         s_network_config_candidate**,
         const void*,
         uint32_t,
@@ -81,7 +81,7 @@ namespace config {
         return false;
     }
 
-    bool Commit_Network_Config_Snapshot(
+    bool Commit_Network_Config_Snapshot(game::s_game&,
         s_network_config_candidate**,
         s_cfg_diagnostic*) {
         return false;
@@ -91,7 +91,7 @@ namespace config {
         s_network_config_candidate**) {
     }
 
-    bool Reconstruct_Active_Lua_Runtimes(std::string* diagnostic) {
+    bool Reconstruct_Active_Lua_Runtimes(game::s_game&, std::string* diagnostic) {
         ++reconstruct_calls;
         if (!reconstruct_result && diagnostic != nullptr) {
             *diagnostic = "reconstructed Lua identity differs";

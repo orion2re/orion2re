@@ -203,7 +203,7 @@ DOCTEST_TEST_CASE("player initialization assigns the configured signed-safe trea
         game::current_state.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
         INITGAME::start.money = starting_money;
 
-        INITGAME::Init_Players();
+        INITGAME::Init_Players(game::current_game);
 
         DOCTEST_CHECK((game::current_state.players[0].bc == (int32_t)starting_money));
     }
@@ -229,7 +229,7 @@ DOCTEST_TEST_CASE("player initialization resolves tech-level starting money") {
         game::current_state.rules.starting_civilization_level = (int8_t)level;
         INITGAME::tech_start[level].money = money[level];
 
-        INITGAME::Init_Players();
+        INITGAME::Init_Players(game::current_game);
 
         DOCTEST_CHECK((game::current_state.players[0].bc == money[level]));
     }
@@ -247,7 +247,7 @@ DOCTEST_TEST_CASE("player initialization resolves tech-level starting money") {
         game::current_state.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
         game::current_state.rules.starting_civilization_level = (int8_t)level;
 
-        INITGAME::Init_Players();
+        INITGAME::Init_Players(game::current_game);
 
         DOCTEST_CHECK((game::current_state.players[0].bc == 37));
     }
@@ -264,7 +264,7 @@ DOCTEST_TEST_CASE("technology and player setup preserve new-game lifecycle order
     game::current_state.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
     TEST_NEWGAME::Reset_Player_Setup_Order_();
 
-    INITGAME::Init_Players();
+    INITGAME::Init_Players(game::current_game);
 
     DOCTEST_CHECK(TEST_NEWGAME::Technology_Setup_Order_() == 1);
     DOCTEST_CHECK(TEST_NEWGAME::Player_Technology_Order_() == 2);

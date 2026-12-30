@@ -80,9 +80,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "refit and fleet lists use crew experie
     }
     MOX::ship_node[4].ship_idx = 7;
     MOX::ship_node[4].next_node = -1;
-    SHIPSTAK::Sort_Ships_In_Stack(0);
+    SHIPSTAK::Sort_Ships_In_Stack(game::current_state, 0);
 
-    COLREFIT::Build_Ship_List();
+    COLREFIT::Build_Ship_List(game::current_state);
 
     DOCTEST_REQUIRE(COLREFIT::n_ships_in_list == 4);
     DOCTEST_CHECK(COLREFIT::Choice_At(0) == key(3));
@@ -352,7 +352,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "Space Scanner uses its independent str
     SHIPSTAK::scan_bonus.no_scanner = 2;
     SHIPSTAK::scan_bonus.space_scanner = 3;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Remove_Non_Detected_Ships(game::current_state);
 
     DOCTEST_CHECK(MOX::ship_stack_count == 1);
     DOCTEST_CHECK(MOX::ship_stack_start[0] == 0);
@@ -370,7 +370,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "maximum strategic scan bonuses do not 
     SHIPSTAK::scan_bonus.no_scanner = 127;
     SHIPSTAK::scan_bonus.battle_scanner = 32767;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Remove_Non_Detected_Ships(game::current_state);
 
     DOCTEST_CHECK(MOX::ship_stack_count == 1);
     DOCTEST_CHECK(MOX::ship_stack_start[0] == 0);
@@ -392,7 +392,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "configured planet proximity determines
     SHIPSTAK::stealth_bonus.cloaking_device = 0;
     SHIPSTAK::stealth_bonus.phasing_cloak = 0;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Remove_Non_Detected_Ships(game::current_state);
 
     DOCTEST_CHECK(MOX::ship_stack_count == 0);
 
@@ -407,7 +407,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "configured planet proximity determines
     game::current_state.players[1].traits[TRAIT_STEALTHY_SHIPS] = 1;
     SHIPSTAK::scan_bonus.planet = 10;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Remove_Non_Detected_Ships(game::current_state);
 
     DOCTEST_CHECK(MOX::ship_stack_count == 1);
 }
@@ -424,7 +424,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "configured fleet proximity determines 
     SHIPSTAK::stealth_bonus.cloaking_device = 0;
     SHIPSTAK::stealth_bonus.phasing_cloak = 0;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Remove_Non_Detected_Ships(game::current_state);
 
     DOCTEST_CHECK(MOX::ship_stack_count == 0);
 
@@ -435,7 +435,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "configured fleet proximity determines 
     game::current_state.players[1].traits[TRAIT_STEALTHY_SHIPS] = 1;
     SHIPSTAK::scan_bonus.fleet = 10;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Remove_Non_Detected_Ships(game::current_state);
 
     DOCTEST_CHECK(MOX::ship_stack_count == 1);
 }
@@ -458,7 +458,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "race_tech retains size penalty for zer
     SHIPSTAK::stealth_size_penalty =
         SHIPSTAK::e_stealth_size_penalty::race_tech;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Remove_Non_Detected_Ships(game::current_state);
 
     DOCTEST_CHECK(MOX::ship_stack_count == 1);
     DOCTEST_CHECK(MOX::ship_stack_start[0] == 0);
@@ -484,7 +484,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "race_tech retains size penalty when de
     SHIPSTAK::stealth_size_penalty =
         SHIPSTAK::e_stealth_size_penalty::race_tech;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Remove_Non_Detected_Ships(game::current_state);
 
     DOCTEST_CHECK(MOX::ship_stack_count == 1);
     DOCTEST_CHECK(MOX::ship_stack_start[0] == 0);

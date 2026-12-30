@@ -3,8 +3,11 @@
 #include "game/netadapter.h"
 #include "game/object_ids.h"
 
+namespace game { struct s_game; }
+namespace game { struct s_game_state; }
+
 namespace netcode {
-    using recv_callback_fn = void(__cdecl*)(int16_t net_id, uint16_t packet_id, uint32_t len, uint8_t* packet);
+    using recv_callback_fn = void(__cdecl*)(game::s_game& owner, int16_t net_id, uint16_t packet_id, uint32_t len, uint8_t* packet);
 
     // Unwinds multiplayer screens that can be blocked waiting for a peer.
     enum class e_session_end_reason {
@@ -41,45 +44,44 @@ namespace netcode {
      * @param recv_fn_ptr Callback invoked for received packets.
      * @param network Network configuration for router-backed modes.
      */
-    int32_t __cdecl Do_Net_Init(uint32_t mode, recv_callback_fn recv_fn_ptr, s_network* network);
+    int32_t Do_Net_Init(game::s_game& owner, uint32_t mode, recv_callback_fn recv_fn_ptr, s_network* network);
 
     /** Initializes the requested networking backend.
      * @param mode Connection backend selector.
      * @param recv_fn_ptr Callback invoked for received packets.
      * @param network Network configuration for router-backed modes.
      */
-    int32_t __cdecl Net_Init(uint32_t mode, recv_callback_fn recv_fn_ptr, s_network* network);
+    int32_t Net_Init(game::s_game& owner, uint32_t mode, recv_callback_fn recv_fn_ptr, s_network* network);
 
     /** Returns the number of discovered game sessions. */
-    int32_t __cdecl Net_Get_Game_Count();
+    int32_t Net_Get_Game_Count(game::s_game& owner);
 
     /** Requests a fresh session list from the active router and returns the cached count after pumping for a response. */
-    int32_t __cdecl Net_Refresh_Game_List();
+    int32_t Net_Refresh_Game_List(game::s_game& owner);
 
     /** Returns the number of known players in the active session list. */
-    int32_t __cdecl Get_Player_Count();
 
     /** Returns the display name for a discovered session.
      * @param session_idx Zero-based session index.
      */
-    char* __cdecl Net_Get_Game_Name(uint32_t session_idx);
+    char* Net_Get_Game_Name(game::s_game& owner, uint32_t session_idx);
 
     /** Returns the router session ID for a discovered session.
      * @param session_idx Zero-based session index.
      */
-    uint32_t __cdecl Net_Get_Game_Session_Id(uint32_t session_idx);
+    uint32_t Net_Get_Game_Session_Id(game::s_game& owner, uint32_t session_idx);
 
     /** Joins a discovered game session by ID and creates the local player.
      * @param session_id Router session ID to join.
      * @param password Optional session password.
      * @param player_name Local player display name.
      */
-    int32_t __cdecl Net_Join_Game(uint32_t session_id, const char* password, const char* player_name);
+    int32_t Net_Join_Game(game::s_game& owner, uint32_t session_id, const char* password, const char* player_name);
 
     /** Shuts down the active networking backend and releases session state. */
     void __cdecl Net_Uninit();
     /** Notifies the remaining players and waits briefly for the router to confirm departure. */
-    void Net_End_Game_After_Save(game::id_player dropped_player);
+    void Net_End_Game_After_Save(const game::s_game_state& world, game::id_player dropped_player);
 
     /** Returns whether a transport send is currently in progress. */
     int32_t __cdecl Net_Is_Sending();
@@ -87,15 +89,15 @@ namespace netcode {
     /** Writes connected user IDs into the caller buffer and returns the count.
      * @param users Output buffer for 16-bit user IDs, or nullptr to query the count only.
      */
-    int32_t __cdecl Net_Get_Users(int16_t* users);
+    int32_t Net_Get_Users(game::s_game& owner, int16_t* users);
     void __cdecl Net_Accept_Member(int32_t network_id);
 
     /** Prevents the active router session from accepting new players. */
-    void __cdecl Net_Disable_New_Players();
+    void Net_Disable_New_Players(game::s_game& owner);
 
     /** Returns the current host network ID for the active backend. */
     uint32_t __cdecl Net_Host_ID();
-    uint32_t __cdecl Net_Session_Owner_ID();
+    uint32_t Net_Session_Owner_ID(game::s_game& owner);
 
     /** Sends a packet through the active networking backend.
      * @param target_id Recipient network ID.
@@ -103,10 +105,10 @@ namespace netcode {
      * @param data Packet payload buffer.
      * @param size Packet payload size in bytes.
      */
-    uint32_t __cdecl Net_Send_Message(int32_t target_id, int16_t msg_type, void* data, uint32_t size);
+    uint32_t Net_Send_Message(game::s_game& owner, int32_t target_id, int16_t msg_type, void* data, uint32_t size);
 
     /** Pumps backend state and pending communication work. */
-    void __cdecl Net_Update();
+    void Net_Update(game::s_game& owner);
 
     /** Returns transport status flags for the active backend. */
     uint32_t __cdecl Net_Status();
@@ -120,5 +122,5 @@ namespace netcode {
      * @param password Optional session password.
      * @param player_name Local player display name.
      */
-    int32_t __cdecl Net_Create_Game(const char* name, int32_t max_players, const char* password, const char* player_name);
+    int32_t Net_Create_Game(game::s_game& owner, const char* name, int32_t max_players, const char* password, const char* player_name);
 } // namespace netcode

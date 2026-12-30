@@ -14,7 +14,7 @@ namespace {
 
     struct s_spawn_fixture {
         std::vector<uint64_t> generations = std::vector<uint64_t>(MAX_SHIPS);
-        orion2re::lua::game::s_ship_generation_scope generation_scope{generations.data()};
+        orion2re::lua::game::s_ship_generation_scope generation_scope{game::current_state, generations.data()};
         decltype(game::current_state.ships) saved_ships = std::move(game::current_state.ships);
         std::vector<game::id_ship> saved_slots = std::move(game::current_state.ship_slots);
         decltype(game::current_state.spare_ship_owners) saved_reservations = game::current_state.spare_ship_owners;
@@ -74,12 +74,12 @@ namespace {
         const s_ship_design original_design = design;
         ship_slots::Put(game::current_state, spawn_slot, ship_slots::Vacant(game::owner_slot{MAX_PLAYERS}));
         DOCTEST_CHECK(game::current_state.ship_slots[spawn_slot] == game::NO_SHIP);
-        const uint64_t generation = orion2re::lua::game::Ship_Generation(spawn_slot);
+        const uint64_t generation = orion2re::lua::game::Ship_Generation(game::current_state, spawn_slot);
 
         const auto key = SHIPS::Set_Nonplayer_Ship_XY(0, type, &design, randomize_xy);
         DOCTEST_REQUIRE(key != game::NO_SHIP);
         DOCTEST_CHECK(game::Ship_Slot(game::current_state, key) == spawn_slot);
-        DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(spawn_slot) == generation + 1);
+        DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(game::current_state, spawn_slot) == generation + 1);
         const s_ship_data& spawned = test_ships::Rows(game::current_state)[spawn_slot];
         DOCTEST_CHECK((factions::Legacy_Code(spawned.owner) == type));
         DOCTEST_CHECK((spawned.d.cost == design.cost));

@@ -16,10 +16,10 @@ namespace COMBAT1 {
         int16_t active_player_id, COMBAT_SHIP_ACTION action);
     static int16_t Finish_Next_Ship(int16_t result);
 
-    static bool Process_Config_Input(int16_t input_value) {
+    static bool Process_Interface_Reload_Input(game::s_game& owner, int16_t input_value) {
         if (input_value == dump_config_button) {
             std::string message;
-            if (config::Save_Active_Config_Dump(&message)) {
+            if (config::Save_Active_Config_Dump(owner, &message)) {
                 GENDRAW::Message_Box(message.c_str());
             } else {
                 GENDRAW::Warning_Box(message.c_str());
@@ -39,8 +39,8 @@ namespace COMBAT1 {
             return true;
         }
         if (!(reload_all
-                    ? config::Reload_All_Active_Config_Groups(&diagnostic)
-                    : config::Reload_Active_Config_Groups(
+                    ? config::Reload_All_Active_Config_Groups(owner, &diagnostic)
+                    : config::Reload_Active_Config_Groups(owner,
                           network_game, &diagnostic))) {
             GENDRAW::Warning_Box(diagnostic.message.c_str());
         } else if (reload_all) {
@@ -49,10 +49,10 @@ namespace COMBAT1 {
         return true;
     }
 
-    static int16_t Get_Tactical_Input() {
+    static int16_t Get_Tactical_Input(game::s_game& owner) {
         for (;;) {
-            const int16_t input_value = fields::Get_Input();
-            if (!Process_Config_Input(input_value)) {
+            const int16_t input_value = fields::Get_Input(owner);
+            if (!Process_Interface_Reload_Input(owner, input_value)) {
                 return input_value;
             }
         }
@@ -257,7 +257,7 @@ namespace COMBAT1 {
         *next_ship_flag = Advance_Next_Ship(active_player_id, action);
     }
 
-    void __cdecl Do_Combat_Turn(game::owner_slot active_owner, int16_t time_warp_only) {
+    void Do_Combat_Turn(game::s_game& owner, game::owner_slot active_owner, int16_t time_warp_only) {
         const auto active_player_id = active_owner.code;
         time_warp_phase_active = time_warp_only != 0;
         MOX::player_mode[MOX::attacking_faction.code] = CMBTAI::Get_Player_Mode(MOX::attacking_faction);
@@ -279,7 +279,7 @@ namespace COMBAT1 {
         }
 
         Process_Live_Retreats(active_owner, time_warp_only != 0);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         int16_t order_idx = Collect_Combat_Turn_Order(game::current_combat, active_owner,
             MOX::combat_init != 0, time_warp_only != 0);
@@ -299,7 +299,7 @@ namespace COMBAT1 {
             }
             Reset_Strict_Combat_Sequence(game::current_combat);
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             COMBAT1::start_of_turn = 1;
             MOX::cur_ptr = -1;
             int16_t next_ship_flag = Advance_Next_Ship(
@@ -314,7 +314,7 @@ namespace COMBAT1 {
                 fields::Assign_Auto_Function(CMBTDRW1::Draw_Main_Combat_Screen, 2);
                 MOX::skan_flag = 0;
                 MOX::board_flag = 0;
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
 
                 if (MOX::combat_total_ship_count > 0) {
                     for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
@@ -364,7 +364,7 @@ namespace COMBAT1 {
                                     if (CMBTFIRE::Is_Combat_Ship_Dead(MOX::cur_ship) != 0) {
                                         input_val = MOX::done_button;
                                     } else {
-                                        input_val = Get_Tactical_Input();
+                                        input_val = Get_Tactical_Input(owner);
                                     }
 
                                     for (int16_t m_idx = 0; m_idx < MAX_COMBAT_FLYERS; ++m_idx) {
@@ -395,7 +395,7 @@ namespace COMBAT1 {
                                         MOX::msl_impact_warning_flag = 1 - MOX::msl_impact_warning_flag;
                                         MOX::saved_msl_warning = MOX::msl_impact_warning_flag;
                                         if (MOX::net_flag != 0) {
-                                            NETMOX::Mox_Send_Message(game::current_state.players.at(MOX::net_destination.id).network_player_id, TACTICAL_NET_PACKET_MISSILE_WARNING, &MOX::msl_impact_warning_flag, sizeof(MOX::msl_impact_warning_flag));
+                                            NETMOX::Mox_Send_Message(owner, owner.world.players.at(MOX::net_destination.id).network_player_id, TACTICAL_NET_PACKET_MISSILE_WARNING, &MOX::msl_impact_warning_flag, sizeof(MOX::msl_impact_warning_flag));
                                         }
                                         input_val = 0;
                                     }
@@ -757,9 +757,9 @@ namespace COMBAT1 {
                                                 }
                                             }
                                         } else if (MOX::skan_flag != 0 && tgt_idx >= 0 && tgt_idx < MOX::combat_total_ship_count && MOX::combat_data[tgt_idx].unit_status == 0) {
-                                            CMBTDRW1::Display_Combat_View_Ship(tgt_idx);
+                                            CMBTDRW1::Display_Combat_View_Ship(owner, tgt_idx);
                                         } else if (MOX::board_flag != 0 && tgt_idx >= 0 && tgt_idx < MOX::combat_total_ship_count && MOX::combat_data[tgt_idx].unit_status == 0) {
-                                            Initiate_Boarding_Action(MOX::cur_ship, tgt_idx);
+                                            Initiate_Boarding_Action(owner.world, MOX::cur_ship, tgt_idx);
                                         }
                                         input_val = 0;
                                     }
@@ -799,7 +799,7 @@ namespace COMBAT1 {
                                         if (MOX::FULL_DRAW_SCREEN_FLAG == 0 && MOX::combat_data[MOX::cur_ship].movement_left == m_left) {
                                             video::Set_Page_Off();
                                             CMBTDRW1::Draw_Main_Combat_Screen();
-                                            RUSS::Mox_Sync_Update();
+                                            RUSS::Mox_Sync_Update(owner);
                                         } else {
                                             Add_Tactical_Combat_Fields();
                                             Assign_Combat_Grids(MOX::cur_ship);
@@ -813,14 +813,14 @@ namespace COMBAT1 {
                                         if (MOX::tactical_net_choice == 0) {
                                             timer::Mark_Time();
                                             if (MOX::net_flag != 0) {
-                                                if (Get_Tactical_Input() == MOX::auto_button) {
+                                                if (Get_Tactical_Input(owner) == MOX::auto_button) {
                                                     CMBTAI::Toggle_Auto_Combat_Flags();
                                                 }
                                             }
                                             video::Set_Page_Off();
                                             CMBTDRW1::Draw_Main_Combat_Screen();
-                                            RUSS::Mox_Sync_Update();
-                                            Get_Tactical_Input();
+                                            RUSS::Mox_Sync_Update(owner);
+                                            Get_Tactical_Input(owner);
                                             timer::Release_Time(1);
                                         } else {
                                             net_processed = 1;
@@ -1012,7 +1012,7 @@ namespace COMBAT1 {
                         if (MOX::FULL_DRAW_SCREEN_FLAG == 0 && MOX::combat_data[MOX::cur_ship].movement_left == m_left) {
                             video::Set_Page_Off();
                             CMBTDRW1::Draw_Main_Combat_Screen();
-                            RUSS::Mox_Sync_Update();
+                            RUSS::Mox_Sync_Update(owner);
                         } else {
                             Add_Tactical_Combat_Fields();
                             Assign_Combat_Grids(MOX::cur_ship);

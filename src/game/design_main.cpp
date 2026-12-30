@@ -269,7 +269,7 @@ namespace DESIGN {
     /**
      * Runs the design-screen event loop for the currently selected ship design slot.
      */
-    void __cdecl Design_Screen() {
+    void Design_Screen(game::s_game& owner) {
         video::Set_Refresh_Full();
         int16_t design_idx = MOX::temp_star_handle;
         char log_path[100];
@@ -299,7 +299,7 @@ namespace DESIGN {
             printed_space_avail = MOX::design->hull_space - MOX::design->space_used;
             printed_cost = MOX::design->total_cost;
             Draw_Design_Screen();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
         } else {
             MOX::draw_design_screen_to_back = 1;
             Load_Design_Screen_Pictures();
@@ -325,7 +325,7 @@ namespace DESIGN {
             video::Set_Page_Off();
             Draw_Design_Screen();
             palette::Clear_Palette_Changes(0, 0xFF);
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             ERIC::Fast_Fade_In();
             fields::Enable_Draw_All_Fields();
             MOX::first_design_screen_call = 0;
@@ -340,7 +340,7 @@ namespace DESIGN {
         int16_t screen_exit_flag = 0;
         do {
             timer::Mark_Time();
-            int16_t input_field = fields::Get_Input();
+            int16_t input_field = fields::Get_Input(owner);
             MOX::scanned_field = fields::Scan_Input();
 
             if (changed_design_name == 0) {
@@ -461,7 +461,7 @@ namespace DESIGN {
                         int16_t pic = MOX::design->picture_type;
                         int16_t sign = pic >> 15;
                         int16_t pic_val = ((((pic ^ sign) - sign) & 7) ^ sign) - sign;
-                        int16_t race = (uint8_t)game::current_state.players.at(MOX::local_player.id).race;
+                        int16_t race = (uint8_t)owner.world.players.at(MOX::local_player.id).race;
                         Get_Ship_Design_Name(race, MOX::design->ship_size, pic_val, MOX::design->name, sizeof(MOX::design->name));
                     } else {
                         Print_Ship_Size_Error_Message(i);
@@ -474,11 +474,11 @@ namespace DESIGN {
                 printed_space_avail = MOX::design->hull_space - MOX::design->space_used;
                 printed_cost = MOX::design->total_cost;
                 Draw_Design_Screen();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             } else if (screen_exit_flag == 99) {
                 video::Set_Page_Off();
                 Draw_Design_Screen();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
 
             strings::Trim(MOX::design->name);

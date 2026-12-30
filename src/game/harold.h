@@ -15,7 +15,7 @@ namespace HAROLD {
     uint8_t __cdecl N_Planets_In_System(int16_t star_idx);
     uint8_t N_Planets_In_System(const game::s_game_state& state, int16_t star_idx);
 
-    int16_t __cdecl N_Colony_Owners(int16_t star_idx);
+    int16_t N_Colony_Owners(const game::s_game_state& world, int16_t star_idx);
 
     uint8_t __cdecl N_Satellites(int16_t star_index);
     uint8_t N_Satellites(const game::s_game_state& state, int16_t star_index);
@@ -29,6 +29,7 @@ namespace HAROLD {
     bool __cdecl Star_Is_Orion(int16_t star_idx);
 
     bool __cdecl Star_Is_Outpost_Star(int16_t star_idx);
+    bool Star_Is_Outpost_Star(const game::s_game_state& world, int16_t star_idx);
 
     bool __cdecl Habitable_Spectral_Class(int16_t star_idx);
 
@@ -103,6 +104,7 @@ namespace HAROLD {
 
     /** Returns the native star field dimension for the selected artwork level. */
     int16_t __cdecl Map_Scale_Star_Size_To_Zoom_Level(int16_t star_idx);
+    int16_t Map_Scale_Star_Size_To_Zoom_Level(const game::s_game_state& world, int16_t star_idx);
 
     int16_t __cdecl Galaxy_Size_From_N_Stars();
 
@@ -119,18 +121,22 @@ namespace HAROLD {
     int16_t __cdecl User_Box(uint8_t* refresh_flag, const char* message, int16_t type);
 
     int16_t __cdecl Get_N_Remaining_Humans();
+    int16_t Get_N_Remaining_Humans(const game::s_game_state& world);
 
     /** Returns the visible owner with the most colonies in the system for the viewing player. */
     game::id_player __cdecl Star_Owner(int16_t star_idx, game::id_player viewer);
+    game::id_player Star_Owner(const game::s_game_state& world, int16_t star_idx, game::id_player viewer);
     game::id_player Star_Owner(const game::s_game_state& state, game::id_star star, game::id_player preferred);
 
 
 
     int16_t __cdecl XY_To_Star_Id(int16_t x, int16_t y);
+    int16_t XY_To_Star_Id(const game::s_game_state& state, int16_t x, int16_t y);
 
     int16_t N_Turns_To_Star(game::id_ship ship, game::s_star_destination destination);
 
     bool __cdecl Player_Is_Omniscient(game::id_player player);
+    bool Player_Is_Omniscient(const game::s_game_state& world, game::id_player player);
 
     extern uint8_t set_fade_for_first_fltpop;
 
@@ -140,8 +146,10 @@ namespace HAROLD {
     void __cdecl Get_Player_Font_Colors(game::owner_slot owner, int16_t style_idx, s_colors* style_buf, bool apply_selected_color_offset);
 
     bool __cdecl Contact_With_Player(game::id_player player, game::id_player target);
+    bool Contact_With_Player(const game::s_game_state& world, game::id_player player, game::id_player target);
 
     char __cdecl Contact_With_One_Colony(int16_t star_idx);
+    char Contact_With_One_Colony(const game::s_game_state& world, int16_t star_idx);
 
     bool __cdecl Player_Has_Stargate(game::id_player player, int16_t star_idx);
 
@@ -155,6 +163,7 @@ namespace HAROLD {
     int8_t __cdecl Planet_Has_Outpost(game::id_planet planet_idx);
 
     bool __cdecl Player_Has_Visited(game::id_player player, int16_t star_idx);
+    bool Player_Has_Visited(const game::s_game_state& state, game::id_player player, int16_t star_idx);
 
     bool __cdecl Star_Has_Artemis_Net(s_star_data* star);
 
@@ -167,6 +176,7 @@ namespace HAROLD {
     int16_t __cdecl Planet_Type(int16_t star_idx, int16_t star_planet);
 
     void __cdecl Colony_Owners(int16_t star_idx, int16_t* player_counts, int16_t* total_count, bool have_contact);
+    void Colony_Owners(const game::s_game_state& world, int16_t star_idx, int16_t* player_counts, int16_t* total_count, bool have_contact);
 
     game::id_player __cdecl Home_Player_At_Star(int16_t star_idx);
     game::id_player Home_Player_At_Star(const game::s_game_state& state, int16_t star_idx);

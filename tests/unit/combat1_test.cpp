@@ -169,10 +169,10 @@ DOCTEST_TEST_CASE("generated Antaran ships retain tactical movement") {
     ship.drive_max_hits = 10;
     ship.drive_current_hits = 10;
 
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 12);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 0) == 12);
 
     ship.ftl_type = DRIVE_NO_DRIVE;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 0);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, 0) == 0);
 }
 
 DOCTEST_TEST_CASE("turn preparation uses supplied traits, stasis links and weapon counters") {

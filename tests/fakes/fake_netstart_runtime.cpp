@@ -20,7 +20,7 @@ namespace MOX {
 
 namespace NETMOX {
 
-    int32_t __cdecl Mox_Send_Message(
+    int32_t Mox_Send_Message(game::s_game&,
         int16_t, uint16_t msg_type, void* packet, uint32_t packet_len) {
         if (msg_type == NET_PACKET_PICK_YOUR_POSITION_RESULT &&
             packet != nullptr && packet_len == sizeof(selected_position_)) {
@@ -33,7 +33,7 @@ namespace NETMOX {
         return 1;
     }
 
-    int8_t __cdecl Decode_Broadcast_Game_Data_Differential(
+    int8_t Decode_Broadcast_Game_Data_Differential(game::s_game&,
         void*, size_t, uint8_t) {
         state_when_game_data_decoded_ = net.sync_state;
         return 1;
@@ -88,7 +88,7 @@ namespace TEST_NETSTART {
 } // namespace TEST_NETSTART
 
 namespace MULTPLAY {
-    int16_t __cdecl Choose_Network_Plyrs_Screen(
+    int16_t Choose_Network_Plyrs_Screen(game::s_game&,
         int16_t* selection, uint8_t*, int8_t, int8_t) {
         *selection = 0;
         return selection_result_;
@@ -105,7 +105,7 @@ namespace fields {
         return 0;
     }
     void __cdecl Assign_Auto_Function(MOX2::action_func_t, int16_t) {}
-    int16_t __cdecl Get_Input() {
+    int16_t Get_Input(game::s_game&) {
         return 0;
     }
     void __cdecl Deactivate_Auto_Function() {}
@@ -116,7 +116,7 @@ namespace video {
 } // namespace video
 
 namespace RUSS {
-    void __cdecl Mox_Sync_Update() {}
+    void Mox_Sync_Update(game::s_game&) {}
 } // namespace RUSS
 
 namespace allocate {
@@ -124,12 +124,12 @@ namespace allocate {
 } // namespace allocate
 
 namespace MOX2 {
-    void __cdecl Init_Map_Pictures_Default_() {}
+    void Init_Map_Pictures_Default_(const game::s_game_state&) {}
     void __cdecl Init_Map_Defaults() {}
 } // namespace MOX2
 
 namespace MAPGEN {
-    void __cdecl Init_Main_Screen(uint8_t) {}
+    void Init_Main_Screen(game::s_game_state&, uint8_t) {}
 } // namespace MAPGEN
 
 namespace HAROLD {
@@ -139,7 +139,7 @@ namespace HAROLD {
 } // namespace HAROLD
 
 namespace MAINSCR {
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {}
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {}
 } // namespace MAINSCR
 
 namespace MAINSCR2 {

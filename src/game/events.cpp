@@ -354,10 +354,6 @@ namespace EVENTS {
     static int16_t Ship_Size_Points_At_Star(const game::s_game_state& state, game::id_star star);
     static game::id_player Get_Event_Victim(game::s_game_state& state, int8_t type);
 
-    void __cdecl Event_Twiddle() {
-        Event_Twiddle(game::current_state, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
-    }
-
     void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,
         const SHIPS::s_nonplayer_placement& placement) {
         auto& event_data = state.events.records;
@@ -994,7 +990,7 @@ namespace EVENTS {
 
             if (event_type == EVENT_UNSTABLE_WORMHOLE) {
                 SHIPMOVE::Do_Wormhole_Event(state, player, &wormhole_data);
-                MAINSCR::Update_Ship_Icons_In_Between_Turns();
+                MAINSCR::Update_Ship_Icons_In_Between_Turns(state);
                 if (wormhole_data.success == 0) {
                     event_type = -1;
                 }

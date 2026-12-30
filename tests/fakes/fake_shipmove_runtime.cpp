@@ -23,6 +23,7 @@ namespace {
     test_colonies::Slots<MAX_COLONIES> colonies;
 
     bool hyperspace_flux;
+    bool use_seeded_random;
     int16_t movement_speed;
     bool navigator_pointer_supplied;
     size_t movement_nebula_count;
@@ -40,6 +41,7 @@ namespace TEST_SHIPMOVE {
     std::vector<int16_t> message_players;
 
     void Reset_() {
+        use_seeded_random = false;
         test_planets::Reset(0);
         players = ::player_roster::Make_Roster();
         stars.Reset();
@@ -67,7 +69,7 @@ namespace TEST_SHIPMOVE {
         navigator_pointer_supplied = false;
         movement_nebula_count = 0;
         SHIPMOVE::phase_shifter_speed_multiplier = {1, 1};
-        orion2re::lua::game::Reset_Ship_Generations();
+        orion2re::lua::game::Reset_Ship_Generations(game::current_state);
 
         players[0].ship_range = 20;
         players[0].ship_speed = 4;
@@ -94,9 +96,14 @@ namespace TEST_SHIPMOVE {
     }
 
     size_t Movement_Nebula_Count_() { return movement_nebula_count; }
+    void Use_Seeded_Random_() { use_seeded_random = true; }
 } // namespace TEST_SHIPMOVE
 
 namespace game_random {
+    uint32_t Random(game::s_game_state& world, uint32_t max_val) {
+        return use_seeded_random ? Random_From_Seed(world.random_seed, max_val) : Random(max_val);
+    }
+
     uint32_t __cdecl Random(uint32_t) {
         return 1;
     }
@@ -129,7 +136,7 @@ namespace REPORT {
 }
 
 namespace MAINSCR {
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {
         ++TEST_SHIPMOVE::icon_refresh_count;
     }
 } // namespace MAINSCR

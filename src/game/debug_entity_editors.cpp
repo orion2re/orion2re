@@ -34,7 +34,7 @@ namespace debug_game_editors {
             if (entry->second.status == 5 && !entity_allocation::Can_Create_Ship(state, merged.owner)) return game::NO_SHIP;
             merged.id = ship_slots::Allocate_Key(state,
                 MOX::game_type == 2 || MOX::game_type == 3 ? std::optional{MOX::local_player} : std::nullopt);
-            if (merged.id == game::NO_SHIP || !orion2re::lua::game::Advance_Ship_Generation(slot)) return game::NO_SHIP;
+            if (merged.id == game::NO_SHIP || !orion2re::lua::game::Advance_Ship_Generation(state, slot)) return game::NO_SHIP;
         }
 
         if (!keep_captain) {
@@ -128,14 +128,14 @@ namespace debug_game_editors {
                     game::current_state.players.at(factions::Player(ship.owner).id).total_ships += (1 << ship.d.size);
                 }
             }
-            SHIPS::Build_Ship_Icons();
+            SHIPS::Build_Ship_Icons(game::current_state);
             Request_Redraw_();
         }
 
         void Refresh_Colony_State_() {
             COLCALC::Compute_All_Star_Colony_Stuff();
             COLCALC::All_Colony_Calculations();
-            MAINSCR::Update_Star_Owners();
+            MAINSCR::Update_Star_Owners(game::current_state);
             Request_Redraw_();
         }
 

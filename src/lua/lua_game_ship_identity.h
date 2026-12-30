@@ -15,7 +15,7 @@ namespace orion2re::lua::game {
 
     class s_ship_generation_scope {
       public:
-        explicit s_ship_generation_scope(uint64_t* generations);
+        s_ship_generation_scope(const ::game::s_game_state& world, uint64_t* generations);
         ~s_ship_generation_scope();
 
         s_ship_generation_scope(const s_ship_generation_scope&) = delete;
@@ -23,23 +23,19 @@ namespace orion2re::lua::game {
 
       private:
         uint64_t* previous_;
+        const uint64_t* previous_target_;
     };
 
-    void Reset_Ship_Generations();
-    bool Advance_Ship_Generation(int16_t ship_id);
+    void Reset_Ship_Generations(::game::s_game_state& world);
     bool Advance_Ship_Generation(::game::s_game_state& world, int16_t ship_id);
-    uint64_t Ship_Generation(int16_t ship_id);
     uint64_t Ship_Generation(const ::game::s_game_state& world, int16_t ship_id);
-    size_t Ship_Generation_Count();
-    bool Capture_Ship_Generations(
-        uint64_t* generations, size_t capacity, size_t* count);
-    bool Restore_Ship_Generations(
+    bool Restore_Ship_Generations(::game::s_game_state& world,
         const uint64_t* generations, size_t count);
-    bool Capture_Ship_Generation_State(
+    bool Capture_Ship_Generation_State(const ::game::s_game_state& world,
         uint64_t* generations, size_t count);
-    bool Restore_Ship_Generation_State(
+    bool Restore_Ship_Generation_State(::game::s_game_state& world,
         const uint64_t* generations, size_t count);
-    void Restore_Legacy_Ship_Generations();
+    void Restore_Legacy_Ship_Generations(::game::s_game_state& world);
 
 } // namespace orion2re::lua::game
 

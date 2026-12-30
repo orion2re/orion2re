@@ -4,6 +4,7 @@
 
 namespace TEST_SPY {
     void Reset_();
+    void Use_Seeded_Random_();
     s_player* Player_();
     s_player* Player_(int index);
     s_leader_data* Leader_(int index);
@@ -93,6 +94,7 @@ DOCTEST_TEST_CASE("Assassins resolve in descending leader and RNG order") {
 
 DOCTEST_TEST_CASE("assassination consumes spies and posts both notices only in the supplied world") {
     TEST_SPY::Reset_();
+    TEST_SPY::Use_Seeded_Random_();
     TEST_SPY::Set_Assassin_Spies_(9);
     auto world = std::make_unique<game::s_game_state>(game::current_state);
     world->random_seed = 0;

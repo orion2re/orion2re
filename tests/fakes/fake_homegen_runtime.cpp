@@ -150,28 +150,29 @@ namespace MAPGEN {
         return generated_spectral_class;
     }
 
-    int16_t __cdecl Generate_Number_Of_Satellites(int16_t) {
+    int16_t Generate_Number_Of_Satellites(game::s_game_state&, const s_star_data&) {
         return configured_satellite_count;
     }
 
-    void __cdecl Planet_Generation(int16_t star_idx) {
+    void Planet_Generation(game::s_game_state& state, game::id_star star_id, int climate_age, bool& companion) {
         normal_planet_generation_count++;
+        auto& star = state.stars.at(star_id);
         for (int16_t orbit = 0; orbit < 5; ++orbit) {
-            if (test_stars::Record(star_idx).orbit_planet_ids[orbit] != game::NO_PLANET) {
+            if (star.orbit_planet_ids[orbit] != game::NO_PLANET) {
                 continue;
             }
 
-            int16_t planet_idx = static_cast<int16_t>(game::current_state.next_planet_id);
-            test_stars::Record(star_idx).orbit_planet_ids[orbit] = game::id_planet{static_cast<uint32_t>(planet_idx)};
-            test_planets::Record(planet_idx).planet_type = PLANET_TYPE_ASTEROID;
-            test_planets::Record(planet_idx).orbit = static_cast<int8_t>(orbit);
-            Generate_Satellite(test_planets::Record(planet_idx), star_idx);
+            s_planet_data planet{};
+            planet.planet_type = PLANET_TYPE_ASTEROID;
+            planet.orbit = static_cast<int8_t>(orbit);
+            Generate_Satellite(state, planet, star_id, climate_age, false, companion);
+            if (const auto id = game::Create_Planet(state, planet)) star.orbit_planet_ids[orbit] = *id;
             return;
         }
     }
 
-    void Generate_Satellite(s_planet_data& planet, int16_t star_idx, bool) {
-        planet.star_id = game::id_star{static_cast<uint32_t>(star_idx)};
+    void Generate_Satellite(game::s_game_state&, s_planet_data& planet, game::id_star star, int, bool, bool) {
+        planet.star_id = star;
         satellite_generation_count++;
     }
 
@@ -179,31 +180,18 @@ namespace MAPGEN {
     int8_t Generate_Non_Black_Hole_Spectral_Class(game::s_game_state&, int16_t age) {
         return Generate_Non_Black_Hole_Spectral_Class(age);
     }
-    int16_t Generate_Number_Of_Satellites(game::s_game_state& state, const s_star_data& star) {
-        return Generate_Number_Of_Satellites(game::Star_Row(state, star.id));
-    }
-    void Planet_Generation(game::s_game_state& state, game::id_star star, bool&) {
-        Planet_Generation(game::Star_Row(state, star));
-    }
-    void Generate_Satellite(game::s_game_state& state, s_planet_data& planet, game::id_star star, bool food, bool) {
-        Generate_Satellite(planet, game::Star_Row(state, star), food);
-    }
-
-    void __cdecl Get_A_Planet_Or_Star_Special(int16_t, int16_t*, int8_t* special_out,
-                                                uint8_t, int32_t) {
+    void Get_A_Planet_Or_Star_Special(game::s_game_state&, int16_t, int16_t*,
+        int8_t* special_out, uint8_t, int32_t, s_generation_rolls&, bool) {
         special_generation_count++;
         *special_out = SYSTEM_SPECIAL_NO_SPECIAL;
-    }
-
-    void Get_A_Planet_Or_Star_Special(game::s_game_state&, int16_t row, int16_t* wormhole,
-        int8_t* special, uint8_t commit, int32_t excluded, s_generation_rolls&, bool) {
-        Get_A_Planet_Or_Star_Special(row, wormhole, special, commit, excluded);
     }
 }
 
 namespace MOX2 { uint8_t user_wants_n_space_monsters; }
 
 namespace game_random {
+    uint32_t Random(game::s_game_state&, uint32_t limit) { return Random(limit); }
+
     uint32_t __cdecl Random(uint32_t limit) {
         if (limit == 5) {
             orbit_roll_count++;

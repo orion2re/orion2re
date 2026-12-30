@@ -135,7 +135,7 @@ DOCTEST_TEST_CASE("configured systems repair percentage scales internal repair")
     ship->drive_current_hits = 0;
     CMBTFIR2::systems_repair_percent = 25;
 
-    CMBTFIR2::Repair_Combat_Ship(1, 20);
+    CMBTFIR2::Repair_Combat_Ship(game::current_state, game::current_combat, 1, 20, MOX::in_nebula_flag != 0);
 
     DOCTEST_CHECK(ship->drive_current_hits == 5);
 }
@@ -151,7 +151,7 @@ DOCTEST_TEST_CASE("internal repair pool follows signed machine-width boundaries"
     ship->weapon_hits[0] = 20000;
     CMBTFIR2::systems_repair_percent = UINT16_MAX;
 
-    CMBTFIR2::Repair_Combat_Ship(1, 255);
+    CMBTFIR2::Repair_Combat_Ship(game::current_state, game::current_combat, 1, 255, MOX::in_nebula_flag != 0);
 
     DOCTEST_CHECK(ship->drive_current_hits == 1);
 }
@@ -188,7 +188,7 @@ DOCTEST_TEST_CASE("station repair uses each station armor row for armor bonuses"
     TECHDATA::hull_data[HULL_BATTLESTATION].armor_hp = 200;
     TECHDATA::armor[ARMOR_TRITANIUM_ARMOR].ships_bonus = 50;
 
-    CMBTFIR2::Repair_Combat_Ship(1, 100);
+    CMBTFIR2::Repair_Combat_Ship(game::current_state, game::current_combat, 1, 100, MOX::in_nebula_flag != 0);
 
     DOCTEST_CHECK(ship->armor_remaining == 100);
 }

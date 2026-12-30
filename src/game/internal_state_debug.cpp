@@ -168,7 +168,7 @@ namespace INTERNAL_STATE_DEBUG {
             COLCALC::Compute_All_Star_Colony_Stuff();
             COLCALC::All_Colony_Calculations();
             SHIPMOVE::Recalculate_All_Moving_Fleets();
-            SHIPS::Build_Ship_Icons();
+            SHIPS::Build_Ship_Icons(game::current_state);
             Request_Redraw_();
         }
 

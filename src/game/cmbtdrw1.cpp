@@ -221,7 +221,7 @@ namespace CMBTDRW1 {
         }
     }
 
-    static void Detailed_View_Ship_Impl(std::optional<game::id_ship> ship_id) {
+    static void Detailed_View_Ship_Impl(game::s_game& owner, std::optional<game::id_ship> ship_id) {
         char ship_name[16];
         const bool is_editable = ship_id.has_value();
 
@@ -229,11 +229,11 @@ namespace CMBTDRW1 {
         MOX2::Get_Auto_Function(&k_save);
         video::Set_Page_Back();
         MOX::ship_frame--;
-        MOX2::Execute_Auto_Function(&k_save);
+        MOX2::Execute_Auto_Function(owner, k_save);
         fields::Draw_Visible_Fields_Back();
         video::Copy_Back_To_Off();
-        RUSS::Mox_Sync_Update();
-        auto& world = game::current_state;
+        RUSS::Mox_Sync_Update(owner);
+        auto& world = owner.world;
         const auto ship = is_editable ? world.ships.find(*ship_id) : world.ships.end();
         if (is_editable && ship == world.ships.end()) {
             EVANHELP::Restore_Help_List();
@@ -284,7 +284,7 @@ namespace CMBTDRW1 {
             int16_t p_idx = (int16_t)factions::Legacy_Code(MOX::global_combat_data.owner);
             if (p_idx >= MAX_PLAYERS) p_idx = 0;
 
-            uint8_t race = (uint8_t)game::current_state.players[p_idx].race;
+            uint8_t race = (uint8_t)world.players[p_idx].race;
             MOX::detail_fleet_icon_seg = (s_animation_header*)farload::Far_Reload_Next("flticons.lbx", race, MOX::screen_seg);
         } else {
             int16_t mode = is_editable ? 0 : 2;
@@ -302,13 +302,13 @@ namespace CMBTDRW1 {
         int16_t exit_field_id = fields::Add_Hidden_Field(0, 0, 0x27F, 0x1DF, "", 0);
         bool exit_triggered = false;
         do {
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
             if (input == exit_field_id) {
                 exit_triggered = true;
             }
             video::Set_Page_Off();
-            Combat_Draw_View_Ship();
-            RUSS::Mox_Sync_Update();
+            Combat_Draw_View_Ship(owner);
+            RUSS::Mox_Sync_Update(owner);
         } while (!exit_triggered);
 
         if (is_editable) {
@@ -326,9 +326,9 @@ namespace CMBTDRW1 {
         allocate::Pop_Block(MOX::screen_seg);
     }
 
-    void __cdecl Detailed_View_Ship(game::id_ship ship_id) {
-        if (ship_id != game::NO_SHIP && game::current_state.ships.contains(ship_id)) {
-            Detailed_View_Ship_Impl(ship_id);
+    void Detailed_View_Ship(game::s_game& owner, game::id_ship ship_id) {
+        if (ship_id != game::NO_SHIP && owner.world.ships.contains(ship_id)) {
+            Detailed_View_Ship_Impl(owner, ship_id);
         }
     }
 
@@ -1351,7 +1351,7 @@ namespace CMBTDRW1 {
         Refresh_Combat_Screen_Full();
     }
 
-    void __cdecl Display_Combat_View_Ship(int16_t ship_idx) {
+    void Display_Combat_View_Ship(game::s_game& owner, int16_t ship_idx) {
         MOX::global_combat_data = MOX::combat_data[ship_idx];
         MOX::ship_data_id = ship_idx;
         combat_view_subject = Tactical_Combat_View_Subject(ship_idx);
@@ -1368,12 +1368,12 @@ namespace CMBTDRW1 {
 
         CMBTDRW1::Draw_Main_Combat_Screen();
         video::Copy_Off_To_Back();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
         memset(MOX::combat_grid, 0xff, sizeof(MOX::combat_grid));
 
-        Detailed_View_Ship_Impl(std::nullopt);
+        Detailed_View_Ship_Impl(owner, std::nullopt);
         COMBAT1::Add_Tactical_Combat_Fields();
         COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
         CMBTDRW1::Refresh_Combat_Screen_Full();
@@ -2695,7 +2695,8 @@ namespace CMBTDRW1 {
             struct_::Test_Bit_Field(ship.special_device_flags, SPECIAL_PHASE_SHIFTER) != 0);
     }
 
-    void __cdecl Combat_Draw_View_Ship(void) {
+    void __cdecl Combat_Draw_View_Ship(game::s_game& owner) {
+        const auto& world = owner.world;
         char message_text[0x50];
         char line_text[0x100];
         char quantity_text[0x100];
@@ -2736,7 +2737,7 @@ namespace CMBTDRW1 {
         const bool show_drive_hits =
             (subject == Combat_View_Subject::Strategic_Ship ||
                 subject == Combat_View_Subject::Tactical_Ship) &&
-            game::current_state.ships.contains(MOX::global_combat_data.ship_id) &&
+            world.ships.contains(MOX::global_combat_data.ship_id) &&
             MOX::global_combat_data.ftl_type > DRIVE_NO_DRIVE;
         const bool show_subsystem_hits =
             subject == Combat_View_Subject::Strategic_Ship ||
@@ -2876,7 +2877,7 @@ namespace CMBTDRW1 {
             text_colors.colors[6] = CMBTDRW1::green[4];
             text_colors.colors[7] = CMBTDRW1::green[4];
 
-            CMBTDRW1::Remap_Draw_Ship_Status(static_cast<int16_t>(view_x + 0x0A), static_cast<int16_t>(view_y + 0x18));
+            CMBTDRW1::Remap_Draw_Ship_Status(world, static_cast<int16_t>(view_x + 0x0A), static_cast<int16_t>(view_y + 0x18));
 
             if (factions::Legacy_Code(MOX::global_combat_data.owner) < MAX_PLAYERS) {
                 if (MOX::global_combat_data.officer_id == game::NO_LEADER) {
@@ -3473,9 +3474,9 @@ namespace CMBTDRW1 {
         return MOX::temp_string;
     }
 
-    void __cdecl Remap_Draw_Ship_Status(int16_t x, int16_t y) {
-        const auto ship = game::current_state.ships.find(MOX::global_combat_data.ship_id);
-        if (ship == game::current_state.ships.end()) return;
+    void Remap_Draw_Ship_Status(const game::s_game_state& world, int16_t x, int16_t y) {
+        const auto ship = world.ships.find(MOX::global_combat_data.ship_id);
+        if (ship == world.ships.end()) return;
         s_animation_header* ship_picture = KEN::Get_Ship_Picture_Seg(ship->second);
 
         bitmap::Draw_Picture_To_Bitmap(MOX::draw_ship_bitmap, ship_picture);

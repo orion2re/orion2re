@@ -95,17 +95,21 @@ namespace HAROLD {
 
     /** Returns whether the system contains outposts but no full colonies. */
     bool __cdecl Star_Is_Outpost_Star(int16_t star_idx) {
+        return Star_Is_Outpost_Star(game::current_state, star_idx);
+    }
+
+    bool Star_Is_Outpost_Star(const game::s_game_state& world, int16_t star_idx) {
         int8_t outpost_count = 0;
         int8_t colony_count = 0;
 
         for (int32_t i = 0; i < 5; ++i) {
-            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET) {
-                game::id_colony colony_idx = game::current_state.planets.at(planet_idx).colony_id;
+                game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
 
                 if (colony_idx != game::NO_COLONY) {
-                    if (game::current_state.colonies.at(colony_idx).outpost_flag == 0) {
+                    if (world.colonies.at(colony_idx).outpost_flag == 0) {
                         colony_count++;
                     } else {
                         outpost_count++;
@@ -190,7 +194,7 @@ namespace HAROLD {
         return count;
     }
 
-    int16_t __cdecl N_Colony_Owners(int16_t star_idx) {
+    int16_t N_Colony_Owners(const game::s_game_state& world, int16_t star_idx) {
         uint8_t owners_seen[MAX_PLAYERS];
         int16_t unique_count = 0;
 
@@ -199,13 +203,13 @@ namespace HAROLD {
         }
 
         for (int16_t i = 0; i < 5; ++i) {
-            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET) {
-                game::id_colony colony_idx = game::current_state.planets.at(planet_idx).colony_id;
+                game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
 
                 if (colony_idx != game::NO_COLONY) {
-                    int8_t owner_id = legacy_world::Encode_Player_Slot(game::current_state.colonies.at(colony_idx).owner);
+                    int8_t owner_id = legacy_world::Encode_Player_Slot(world.colonies.at(colony_idx).owner);
 
                     if (owners_seen[owner_id] == 0) {
                         unique_count++;
@@ -489,6 +493,10 @@ namespace HAROLD {
      * @param have_contact If true, only counts owners that the current player has diplomatic contact with.
      */
     void __cdecl Colony_Owners(int16_t star_idx, int16_t* player_counts, int16_t* total_count, bool have_contact) {
+        Colony_Owners(game::current_state, star_idx, player_counts, total_count, have_contact);
+    }
+
+    void Colony_Owners(const game::s_game_state& world, int16_t star_idx, int16_t* player_counts, int16_t* total_count, bool have_contact) {
         *total_count = 0;
         for (int i = 0; i < MAX_PLAYERS; ++i) {
             player_counts[i] = 0;
@@ -496,15 +504,16 @@ namespace HAROLD {
 
         // A star system in Master of Orion 2 has up to 5 planets.
         for (int i = 0; i < 5; ++i) {
-            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
             if (planet_idx != game::NO_PLANET) {
-                game::id_colony colony_idx = game::current_state.planets.at(planet_idx).colony_id;
+                game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
                 if (colony_idx != game::NO_COLONY) {
-                    int8_t owner = legacy_world::Encode_Player_Slot(game::current_state.colonies.at(colony_idx).owner);
+                    const auto owner_key = world.colonies.at(colony_idx).owner;
+                    int8_t owner = legacy_world::Encode_Player_Slot(owner_key);
                     if (owner > -1) {
                         bool visible = true;
                         if (have_contact && owner != MOX::Legacy_Local_Player_Slot()) {
-                            visible = Contact_With_Player(MOX::local_player, game::current_state.colonies.at(colony_idx).owner);
+                            visible = Contact_With_Player(world, MOX::local_player, owner_key);
                         }
 
                         if (visible) {
@@ -657,19 +666,27 @@ namespace HAROLD {
     }
 
     bool __cdecl Contact_With_Player(game::id_player player, game::id_player target) {
+        return Contact_With_Player(game::current_state, player, target);
+    }
+
+    bool Contact_With_Player(const game::s_game_state& world, game::id_player player, game::id_player target) {
         return player.id < MAX_PLAYERS && target.id < MAX_PLAYERS &&
-            target.id < game::current_state.player_count && game::current_state.players[player.id].contact[target.id] != 0;
+            target.id < world.player_count && world.players[player.id].contact[target.id] != 0;
     }
 
     char __cdecl Contact_With_One_Colony(int16_t star_idx) {
+        return Contact_With_One_Colony(game::current_state, star_idx);
+    }
+
+    char Contact_With_One_Colony(const game::s_game_state& world, int16_t star_idx) {
         for (int16_t i = 0; i < 5; ++i) {
-            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET) {
-                game::id_colony colony_idx = game::current_state.planets.at(planet_idx).colony_id;
+                game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
 
                 if (colony_idx != game::NO_COLONY) {
-                    if (Contact_With_Player(MOX::local_player, game::current_state.colonies.at(colony_idx).owner)) {
+                    if (Contact_With_Player(world, MOX::local_player, world.colonies.at(colony_idx).owner)) {
                         return 1;
                     }
                 }
@@ -683,10 +700,14 @@ namespace HAROLD {
      * Counts the number of non-eliminated players with human objectives.
      */
     int16_t __cdecl Get_N_Remaining_Humans() {
+        return Get_N_Remaining_Humans(game::current_state);
+    }
+
+    int16_t Get_N_Remaining_Humans(const game::s_game_state& world) {
         int16_t count = 0;
 
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            if (game::current_state.players[i].objectives == PLAYER_OBJECTIVE_HUMAN && game::current_state.players[i].eliminated == 0) {
+        for (int16_t i = 0; i < (int16_t)world.player_count; ++i) {
+            if (world.players[i].objectives == PLAYER_OBJECTIVE_HUMAN && world.players[i].eliminated == 0) {
                 count++;
             }
         }
@@ -743,10 +764,14 @@ namespace HAROLD {
     }
 
     game::id_player __cdecl Star_Owner(int16_t star_idx, game::id_player viewer) {
+        return Star_Owner(game::current_state, star_idx, viewer);
+    }
+
+    game::id_player Star_Owner(const game::s_game_state& world, int16_t star_idx, game::id_player viewer) {
         int16_t player_counts[MAX_PLAYERS];
         int16_t visible_owner_count;
-        Colony_Owners(star_idx, player_counts, &visible_owner_count, !HAROLD::Player_Is_Omniscient(viewer));
-        return Dominant_Star_Owner(game::current_state, player_counts, MOX::local_player);
+        Colony_Owners(world, star_idx, player_counts, &visible_owner_count, !HAROLD::Player_Is_Omniscient(world, viewer));
+        return Dominant_Star_Owner(world, player_counts, MOX::local_player);
     }
 
     game::id_player Star_Owner(const game::s_game_state& state, game::id_star star, game::id_player preferred) {
@@ -882,7 +907,11 @@ namespace HAROLD {
     }
 
     int16_t __cdecl Map_Scale_Star_Size_To_Zoom_Level(int16_t star_idx) {
-        int8_t star_size = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).size;
+        return Map_Scale_Star_Size_To_Zoom_Level(game::current_state, star_idx);
+    }
+
+    int16_t Map_Scale_Star_Size_To_Zoom_Level(const game::s_game_state& world, int16_t star_idx) {
+        int8_t star_size = world.stars.at(game::Star_Key_At_Row(world, star_idx)).size;
         int16_t zoom_offset = Map_Scale_To_Zoom_Level();
 
         int16_t combined_index = (int16_t)(zoom_offset + (int16_t)star_size);

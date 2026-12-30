@@ -125,10 +125,6 @@ namespace CMBTFIR2 {
         CMBTFIR2::Clear_Internal_Space(ship);
     }
 
-    void __cdecl Repair_Combat_Ship(int16_t ship_idx, int16_t amount) {
-        Repair_Combat_Ship(game::current_state, game::current_combat, ship_idx, amount, MOX::in_nebula_flag != 0);
-    }
-
     void Repair_Combat_Ship(const game::s_game_state& world, game::s_combat_context& combat,
         int16_t ship_idx, int16_t amount, bool in_nebula) {
         auto* ship = &combat.combat_data[ship_idx];

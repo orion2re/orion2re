@@ -18,7 +18,8 @@ namespace INITGAME {
         return start.money;
     }
 
-    static void Initialize_Player_Roster(game::s_game_state& state) {
+    static void Initialize_Player_Roster(game::s_game& owner) {
+        auto& state = owner.world;
         for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
             auto& player = state.players[player_idx];
 
@@ -133,7 +134,7 @@ namespace INITGAME {
             TECHINIT::Init_Player_Tech(state, player.id);
             RUSS::Mox_Update();
             const orion2re::lua::game::s_player_setup_event setup_event{player.id};
-            orion2re::lua::game::Player_Setup(&setup_event);
+            orion2re::lua::game::Player_Setup(owner, &setup_event);
             INITSHIP::Init_Ship_Designs(state, player.id);
 
             const int16_t best_fuel_idx = INITSHIP::Best_Ship_Fuel(state, factions::From_Player(player.id));
@@ -142,19 +143,19 @@ namespace INITGAME {
 
         state.players.at(MOX::local_player.id).contact[MOX::Legacy_Local_Player_Slot()] = 1;
         RUSS::Mox_Update();
-        HOMEGEN::Assign_Home_Star_Names();
+        HOMEGEN::Assign_Home_Star_Names(state);
         RUSS::Mox_Update();
         diplomac::Init_Diplomatic_Relations(state);
         RUSS::Mox_Update();
     }
 
-    void __cdecl Init_Players() {
+    void Init_Players(game::s_game& owner) {
         std::string diagnostic;
-        if (!TECHINIT::Finalize_Configured_New_Game_Technology(&diagnostic)) {
+        if (!TECHINIT::Finalize_Configured_New_Game_Technology(owner, &diagnostic)) {
             const std::string message = "Lua new_game.technology_setup failed: " + diagnostic;
             exitm::Exit_With_Message(message.c_str());
         }
-        Initialize_Player_Roster(game::current_state);
+        Initialize_Player_Roster(owner);
     }
 
     int16_t Normalize_New_Game_Player_Count(

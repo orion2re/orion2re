@@ -442,7 +442,7 @@ namespace CMBTFIRE {
         Finish_Ship_Destruction<true>(game::current_state, combat, ship_idx, new_owner, MOX::ordnance_bonus);
         if (first_destruction) {
             const orion2re::lua::game::s_ship_destroyed_event event{ship_idx, killer_ship_idx, death_state};
-            orion2re::lua::game::Ship_Destroyed(&event);
+            orion2re::lua::game::Ship_Destroyed(game::current_state, &event);
         }
     }
 

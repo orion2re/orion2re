@@ -28,7 +28,7 @@ DOCTEST_TEST_CASE("invalid AI inputs reject a turn before any turn side effects"
     TEST_NEXTTURN::invalid_inputs = true;
     MOX::game_type = 0;
     const auto stardate = game::current_state.stardate;
-    DOCTEST_CHECK_FALSE(NEXTTURN::Next_Turn_Calc());
+    DOCTEST_CHECK_FALSE(NEXTTURN::Next_Turn_Calc(game::current_game, AIDATA::state));
     DOCTEST_CHECK(TEST_NEXTTURN::turn_side_effects == 0);
     DOCTEST_CHECK(game::current_state.stardate == stardate);
     DOCTEST_CHECK(TEST_NEXTTURN::ai_service_order.empty());
@@ -36,7 +36,7 @@ DOCTEST_TEST_CASE("invalid AI inputs reject a turn before any turn side effects"
 
 DOCTEST_TEST_CASE("turn orchestration services the application around the AI pass") {
     TEST_NEXTTURN::Reset_();
-    DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc());
+    DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc(game::current_game, AIDATA::state));
     DOCTEST_CHECK(TEST_NEXTTURN::ai_service_order ==
         std::vector<std::string>{"service", "ai_data", "ai_tech", "service"});
 }
@@ -45,7 +45,7 @@ DOCTEST_TEST_CASE("turn bookkeeping preserves the Council checkpoint and report 
     TEST_NEXTTURN::Reset_();
     MOX::game_type = 0;
     RUSS::all_ai_game = 0;
-    DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc());
+    DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc(game::current_game, AIDATA::state));
     DOCTEST_CHECK(TEST_NEXTTURN::bookkeeping_order == std::vector<std::string>{
         "messages", "reports", "events", "blockades", "settlers", "reservations", "diplomacy",
         "council", "recruitment", "ongoing notices", "transit notices", "history"});
@@ -57,7 +57,7 @@ DOCTEST_TEST_CASE("network population growth is scoped to the elected host calcu
     NETMOX::net.local_net_id = 17;
     NETMOX::net.net_host_id = 17;
 
-    NEXTTURN::Next_Turn_Calc();
+    NEXTTURN::Next_Turn_Calc(game::current_game, AIDATA::state);
 
     DOCTEST_CHECK(
         TEST_NEXTTURN::colony_calculation_population_growth_scope[0]);
@@ -68,7 +68,7 @@ DOCTEST_TEST_CASE("network population growth is scoped to the elected host calcu
     NETMOX::net.local_net_id = 17;
     NETMOX::net.net_host_id = 23;
 
-    NEXTTURN::Next_Turn_Calc();
+    NEXTTURN::Next_Turn_Calc(game::current_game, AIDATA::state);
 
     DOCTEST_CHECK_FALSE(
         TEST_NEXTTURN::colony_calculation_population_growth_scope[0]);
@@ -79,7 +79,7 @@ DOCTEST_TEST_CASE("network population growth is scoped to the elected host calcu
 DOCTEST_TEST_CASE("next turn applies current economy before colony changes and event selection") {
     TEST_NEXTTURN::Reset_();
 
-    NEXTTURN::Next_Turn_Calc();
+    NEXTTURN::Next_Turn_Calc(game::current_game, AIDATA::state);
 
     DOCTEST_CHECK(TEST_NEXTTURN::colony_changes_saw_current_economy);
     DOCTEST_CHECK(TEST_NEXTTURN::observed_event_bc == 110);
@@ -93,7 +93,7 @@ DOCTEST_TEST_CASE("leader hire selection preserves interleaved RNG order") {
     game::current_state.player_count = 4;
     game_random::Set_Random_Seed(3);
 
-    NEXTTURN::Next_Turn_Calc();
+    NEXTTURN::Next_Turn_Calc(game::current_game, AIDATA::state);
 
     DOCTEST_REQUIRE(TEST_NEXTTURN::officer_check_count == 4);
     DOCTEST_CHECK(TEST_NEXTTURN::officer_check_order[0] == 3);

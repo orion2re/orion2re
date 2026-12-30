@@ -25,12 +25,13 @@ namespace COLXPORT {
 
     s_animation_header* anims[4];
 
-    void __cdecl Draw_Xport_Popup() {
+    void __cdecl Draw_Xport_Popup(game::s_game& owner) {
+        const auto& world = owner.world;
         COLONY::Set_Colony_Font();
 
         if (COLONY::full_draw != 0) {
             COLMOVE::g_hacky_dont_draw_cluster_flag = 1;
-            MOX2::Execute_Auto_Function(&COLXPORT::saved_autofunction);
+            MOX2::Execute_Auto_Function(owner, COLXPORT::saved_autofunction);
             COLMOVE::g_hacky_dont_draw_cluster_flag = 0;
             COLONY::full_draw = 1;
 
@@ -42,20 +43,20 @@ namespace COLXPORT {
         }
 
         COLXPORT::Clear_List_Col_Array();
-        COLSUM::Update_First(6, &COLSUM::first, &COLSUM::slider_bar_position);
+        COLSUM::Update_First(world, 6, &COLSUM::first, &COLSUM::slider_bar_position);
 
         for (int16_t i = 0; i < 6; ++i) {
             game::id_colony colony_idx = COLXPORT::g_colony_list_ptr[i + COLSUM::first];
             if (colony_idx != game::NO_COLONY) {
-                COLXPORT::Draw_Colony_Summary_For_Colony(colony_idx, i);
+                COLXPORT::Draw_Colony_Summary_For_Colony(world, colony_idx, i);
             }
         }
 
-        COLXPORT::Draw_Bar_Indicator();
+        COLXPORT::Draw_Bar_Indicator(world);
 
         int16_t mouse_y = mouse::Pointer_Y();
         int16_t mouse_x = mouse::Pointer_X();
-        COLMOVE::Draw_Cluster(mouse_x, mouse_y);
+        COLMOVE::Draw_Cluster(world, mouse_x, mouse_y);
     }
 
     /**
@@ -64,15 +65,15 @@ namespace COLXPORT {
  * If a "cheezy hack" state is active, it returns a cached value.
  * Otherwise, it iterates through the global colony list.
  */
-    int16_t __cdecl N_Colonies(game::id_player player) {
+    int16_t N_Colonies(const game::s_game_state& world, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return 0;
         if (cheezy_hack_col_count_state != 0) {
             return cheezy_hack_col_count[player.id];
         }
 
         int16_t colony_count = 0;
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
-            s_colony* colony = &roster_colony;
+        for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
+            const auto* colony = &roster_colony;
 
             if (colony->owner == player && colony->outpost_flag == 0) {
                 colony_count++;
@@ -89,10 +90,10 @@ namespace COLXPORT {
  * and not marked as outposts. The resulting indices are stored in a global list,
  * which is then padded with -1 up to its capacity of 250.
  */
-    void __cdecl Build_Global_Colony_List() {
+    void Build_Global_Colony_List(const game::s_game_state& world) {
         int16_t count = 0;
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
+        for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             if (legacy_world::Encode_Player_Slot(roster_colony.owner) == (char)MOX::Legacy_Local_Player_Slot() && roster_colony.outpost_flag == 0) {
                 g_colony_list_ptr[count] = roster_id;
                 count++;
@@ -110,7 +111,8 @@ namespace COLXPORT {
         anims[2] = (s_animation_header*)farload::Far_Reload_Next(COLONY::COLPUPS_LBX, 0x14, MOX::screen_seg);
     }
 
-    game::id_colony __cdecl Xport_Popup() {
+    game::id_colony Xport_Popup(game::s_game& owner) {
+        const auto& world = owner.world;
         game::id_colony colony_list_buffer[MAX_COLONIES];
         int16_t input_id;
         game::id_colony selected_colony = game::NO_COLONY;
@@ -124,25 +126,25 @@ namespace COLXPORT {
         g_colony_list_ptr = colony_list_buffer;
         COLONY::full_draw = 1;
 
-        Build_Global_Colony_List();
+        Build_Global_Colony_List(world);
         fonts::Set_Font_Style_Shadow_Down(1, &COLONY::font_color_array);
         MOX2::Get_Auto_Function(&saved_autofunction);
         fields::Deactivate_Auto_Function();
         fields::Assign_Auto_Function(Draw_Xport_Popup, 1);
         ERICHELP::Set_Transport_Popup_Help_List();
-        Draw_Xport_Popup();
+        Draw_Xport_Popup(owner);
         video::Set_Refresh_Stencil();
-        Add_Fields();
-        RUSS::Mox_Sync_Update();
+        Add_Fields(world);
+        RUSS::Mox_Sync_Update(owner);
 
         do {
-            input_id = fields::Get_Input();
+            input_id = fields::Get_Input(owner);
 
             if (input_id == x_fields_array[2]) {
-                COLSUM::Decrement_First(6);
+                COLSUM::Decrement_First(world, 6);
             } else if (input_id == x_fields_array[3]) {
                 if (g_colony_list_ptr[COLSUM::first + 6] != game::NO_COLONY) {
-                    COLSUM::Increment_First(6);
+                    COLSUM::Increment_First(world, 6);
                 }
             } else {
                 for (int32_t i = 0; i < 6; ++i) {
@@ -158,9 +160,9 @@ namespace COLXPORT {
                 ERICHELP::Set_Transport_Popup_Help_List();
             }
 
-            Draw_Xport_Popup();
-            Add_Fields();
-            RUSS::Mox_Sync_Update();
+            Draw_Xport_Popup(owner);
+            Add_Fields(world);
+            RUSS::Mox_Sync_Update(owner);
 
         } while (input_id != x_fields_array[1] && selected_colony == game::NO_COLONY);
 
@@ -172,14 +174,14 @@ namespace COLXPORT {
         return selected_colony;
     }
 
-    void __cdecl Add_Fields() {
+    void Add_Fields(const game::s_game_state& world) {
         int16_t num_colonies;
         int16_t y_offset;
         char* empty_string;
 
         fields::Clear_Fields();
 
-        num_colonies = COLXPORT::N_Colonies(MOX::local_player);
+        num_colonies = COLXPORT::N_Colonies(world, MOX::local_player);
 
         if (num_colonies < 6) {
             COLXPORT::x_fields_array[0] = -1000;
@@ -239,18 +241,18 @@ namespace COLXPORT {
         }
     }
 
-    void __cdecl Draw_Colony_Summary_For_Colony(game::id_colony colony_idx, int16_t entry_idx) {
+    void Draw_Colony_Summary_For_Colony(const game::s_game_state& world, game::id_colony colony_idx, int16_t entry_idx) {
         COLXPORT::list_col[entry_idx] = colony_idx;
 
-        const auto planet_idx = game::current_state.colonies.at(colony_idx).planet_id;
+        const auto planet_idx = world.colonies.at(colony_idx).planet_id;
 
-        if ((game::current_state.stars.at(game::current_state.planets.at(planet_idx).star_id).blockaded.test(MOX::local_player)) != 0 || EVENTS::Event_Check_Plague(game::current_state, colony_idx) != 0) {
+        if (world.stars.at(world.planets.at(planet_idx).star_id).blockaded.test(MOX::local_player) || EVENTS::Event_Check_Plague(world, colony_idx) != 0) {
             COLONY::Set_Colony_Font_To_Red(4, 0);
         } else {
             COLONY::Set_Colony_Font_To(4);
         }
 
-        char* planet_name = HACCESS::Get_Planet_Name(game::current_state, planet_idx);
+        char* planet_name = HACCESS::Get_Planet_Name(world, planet_idx);
         int16_t y_pos = entry_idx * 38 + 54;
         BILL::Squeeze_Print_Paragraph(15, y_pos, 130, 28, planet_name, 0);
 
@@ -261,9 +263,9 @@ namespace COLXPORT {
         memset(list_col, 0xff, sizeof(list_col));
     }
 
-    void __cdecl Draw_Bar_Indicator() {
-        int16_t n_colonies = COLXPORT::N_Colonies(MOX::local_player);
-        COLSUM::Update_First(6, &COLSUM::first, &COLSUM::slider_bar_position);
+    void Draw_Bar_Indicator(const game::s_game_state& world) {
+        int16_t n_colonies = COLXPORT::N_Colonies(world, MOX::local_player);
+        COLSUM::Update_First(world, 6, &COLSUM::first, &COLSUM::slider_bar_position);
 
         if (n_colonies >= 6) {
             int16_t y1 = (int16_t)((COLSUM::first * 164) / n_colonies) + 75 /* 0x4b */;

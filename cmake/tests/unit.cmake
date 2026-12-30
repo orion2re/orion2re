@@ -67,6 +67,10 @@ orion2re_test_shared_sources(ORION2RE_AI_STATE_OBJECTS src/game/aidata_state.cpp
 add_library(orion2re_test_ai_state STATIC ${ORION2RE_AI_STATE_OBJECTS})
 orion2re_enable_sanitizers(orion2re_test_ai_state)
 
+orion2re_test_shared_sources(ORION2RE_WORLD_RANDOM_OBJECTS src/game/random_world.cpp)
+add_library(orion2re_test_world_random STATIC ${ORION2RE_WORLD_RANDOM_OBJECTS})
+orion2re_enable_sanitizers(orion2re_test_world_random)
+
 function(orion2re_add_unit_test TARGET_NAME)
     cmake_parse_arguments(ORION2RE_TEST "LINK_SDL" "" "SOURCES;PRODUCTION_SOURCES;FAKE_SOURCES;LIBRARIES" ${ARGN})
 
@@ -118,6 +122,7 @@ function(orion2re_add_unit_test TARGET_NAME)
     target_link_libraries(${TARGET_NAME} PRIVATE
         orion2re_test_config_defaults
         orion2re_test_ai_state
+        orion2re_test_world_random
         ${ORION2RE_TEST_LIBRARIES}
     )
     orion2re_enable_sanitizers(${TARGET_NAME})

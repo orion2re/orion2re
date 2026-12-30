@@ -540,7 +540,7 @@ namespace orion2re::lua::game {
             const s_player_proxy* proxy = Check_Player_(lua_state, 1);
             const char* trait_id = luaL_checkstring(lua_state, 2);
             const bool lua_defined = Find_Race_Trait_Prototype(
-                Get_Active_Game_Traits(), trait_id, nullptr);
+                Get_Active_Game_Traits(::game::current_game), trait_id, nullptr);
             bool builtin = false;
             internal::s_invalid_builtin_trait_value invalid_value;
             const internal::e_player_builtin_trait_result builtin_result =
@@ -570,7 +570,7 @@ namespace orion2re::lua::game {
             }
             lua_pushboolean(lua_state,
                 builtin ||
-                    (lua_defined && Has_Player_Race_Trait_Assignment(Get_Active_Game_Traits(), proxy->player_id, trait_id)));
+                    (lua_defined && Has_Player_Race_Trait_Assignment(Get_Active_Game_Traits(::game::current_game), proxy->player_id, trait_id)));
             return 1;
         }
 
@@ -954,15 +954,14 @@ namespace orion2re::lua::game {
 
     } // namespace internal
 
-    bool Set_Player_Race_Trait(
+    bool Set_Player_Race_Trait(const ::game::s_game& owner,
         ::game::id_player player_id, const char* trait_id, bool enabled) {
-        if (!Valid_Player_(current_state, player_id) || trait_id == nullptr ||
-            !Find_Race_Trait_Prototype(
-                Get_Active_Game_Traits(), trait_id, nullptr)) {
+        if (!Valid_Player_(owner.world, player_id) || trait_id == nullptr) {
             return false;
         }
-        return Set_Player_Race_Trait_Assignment(
-            Get_Active_Game_Traits(), player_id, trait_id, enabled);
+        auto* traits = Get_Active_Game_Traits(owner);
+        if (!Find_Race_Trait_Prototype(traits, trait_id, nullptr)) return false;
+        return Set_Player_Race_Trait_Assignment(traits, player_id, trait_id, enabled);
     }
 
 } // namespace orion2re::lua::game

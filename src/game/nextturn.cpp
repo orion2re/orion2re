@@ -18,9 +18,8 @@ namespace NEXTTURN {
     }
 
 
-    bool Next_Turn_Calc() {
-        auto& world = game::current_state;
-        auto& ai = AIDATA::state;
+    bool Next_Turn_Calc(game::s_game& owner, AIDATA::s_state& ai) {
+        auto& world = owner.world;
         const auto& rules = world.rules;
         if (!Validate_Turn_Inputs(world, ai)) return false;
         if (MOX::game_type >= 0 && MOX::game_type <= 1) {
@@ -34,7 +33,7 @@ namespace NEXTTURN {
             antarans::Antaran_Invasion_Check(world, SHIPS::Live_Nonplayer_Placement());
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         if (!AIDATA::Compute_AI_Data(&ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate)) return false;
         diplomac::Prepare_Turn_Diplomacy(world, ai);
         npcdiplo::NPC_Diplomacy(world);
@@ -43,13 +42,13 @@ namespace NEXTTURN {
         aidudes::Run_Colony_AI(world, ai, MOX::cur_combat_x);
         AIMOVE::Move_All_AI(&ai, world, rules.game_difficulty, rules.strategic_combat_flag);
         COLONIZE::All_AI_Colonize(world);
-        aitech::All_AI_Tech_Select(&ai, world, newtech::Installed_Research_Context());
-        RUSS::Mox_Update();
+        aitech::All_AI_Tech_Select(&ai, owner, newtech::Installed_Research_Context());
+        RUSS::Mox_Update(owner);
         maintain::Make_Scrap_Ships_Dead(world);
         REPORT::Initialize_Reports(world);
         TRADE::Process_Trade_And_Research_Agreements(world);
         SHIPMOVE::Move_All_Ships_Toward_Stars(world, MOX::game_type >= 2 && MOX::game_type <= 3);
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
         spy::Resolve_Spies(world, ai.players.data(), MOX::Tech_Grant_Context());
         {
             orion2re::lua::game::s_authoritative_population_growth_scope
@@ -64,14 +63,14 @@ namespace NEXTTURN {
         COLCALC::Apply_All_Colony_Changes(world, ai);
         COLCALC::Do_Surrenders(world, MOX::Tech_Grant_Context());
         AIDATA::Complete_Turn(&ai);
-        COMBFIND::Search_For_Battles();
+        COMBFIND::Search_For_Battles(owner, ai);
         aitech::Apply_Evolutionary_Upgrades(world);
         EVENTS::Determine_Event(world, EVENTS::force_event_type);
         SHIPMOVE::Unmark_Just_Built_AI_Ships(world);
         ERICNET::Do_All_Ships_XP_Check(world);
-        EVENTS::Event_Twiddle();
+        EVENTS::Event_Twiddle(world, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
         Reconcile_After_Events(world, MOX::local_player, MOX::game_type);
-        if (MOX::game_type == 0 && RUSS::all_ai_game == 0) council::Check_For_Council_Meeting();
+        if (MOX::game_type == 0 && RUSS::all_ai_game == 0) council::Check_For_Council_Meeting(owner);
 
         Finalize_Turn(world);
 
@@ -130,7 +129,7 @@ namespace NEXTTURN {
         SETTLER::Add_Enroute_Msgs(world);
 
         if (capture::Check_Release_Version() == 0) {
-            OFFICER::Assert_Marooned_Leaders();
+            OFFICER::Assert_Marooned_Leaders(world);
         }
 
         BILL::Record_History(world);

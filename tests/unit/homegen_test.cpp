@@ -27,7 +27,7 @@ DOCTEST_TEST_CASE("minimum-distance planet generation preserves existing satelli
     TEST_HOMEGEN::Reset_();
     int16_t home_stars[1] = {0};
 
-    HOMEGEN::Guarantee_A_Planet_At_Min_Dist(0, 4, home_stars);
+    HOMEGEN::Guarantee_A_Planet_At_Min_Dist(game::current_state, 0, 4, home_stars, GALAXY_AGE_YOUNG);
 
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == 2);
     DOCTEST_CHECK(test_stars::Record(1).orbit_planet_ids[2] == game::id_planet{0});
@@ -43,7 +43,7 @@ DOCTEST_TEST_CASE("minimum-distance generation converts black holes through gala
     test_stars::Record(1).spectral_class = STAR_CLASS_BLACK_HOLE;
     int16_t home_stars[1] = {0};
 
-    HOMEGEN::Guarantee_A_Planet_At_Min_Dist(0, 4, home_stars);
+    HOMEGEN::Guarantee_A_Planet_At_Min_Dist(game::current_state, 0, 4, home_stars, GALAXY_AGE_YOUNG);
 
     DOCTEST_CHECK(test_stars::Record(1).spectral_class == STAR_CLASS_G);
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == 2);
@@ -57,7 +57,7 @@ DOCTEST_TEST_CASE("minimum-distance conversion runs configured generation before
     test_stars::Record(1).spectral_class = STAR_CLASS_BLACK_HOLE;
     int16_t home_stars[1] = {0};
 
-    HOMEGEN::Guarantee_A_Planet_At_Min_Dist(0, 4, home_stars);
+    HOMEGEN::Guarantee_A_Planet_At_Min_Dist(game::current_state, 0, 4, home_stars, GALAXY_AGE_YOUNG);
 
     DOCTEST_CHECK(TEST_HOMEGEN::Normal_Planet_Generation_Count_() == 1);
     DOCTEST_CHECK(TEST_HOMEGEN::Satellite_Generation_Count_() == 3);
@@ -80,7 +80,7 @@ DOCTEST_TEST_CASE("minimum-distance planet guarantee promotes brown dwarfs to re
         TEST_HOMEGEN::Set_Satellite_Count_(1);
     }
 
-    HOMEGEN::Guarantee_A_Planet_At_Min_Dist(0, 4, home_stars);
+    HOMEGEN::Guarantee_A_Planet_At_Min_Dist(game::current_state, 0, 4, home_stars, GALAXY_AGE_YOUNG);
 
     DOCTEST_CHECK(test_stars::Record(1).spectral_class == STAR_CLASS_M);
     DOCTEST_CHECK(HAROLD::N_Planets_In_System(1) == 2);
@@ -92,7 +92,7 @@ DOCTEST_TEST_CASE("minimum-distance planet guarantee preserves normal star class
         test_stars::Record(1).spectral_class = spectral_class;
         int16_t home_stars[1] = {0};
 
-        HOMEGEN::Guarantee_A_Planet_At_Min_Dist(0, 4, home_stars);
+        HOMEGEN::Guarantee_A_Planet_At_Min_Dist(game::current_state, 0, 4, home_stars, GALAXY_AGE_YOUNG);
 
         DOCTEST_CHECK(test_stars::Record(1).spectral_class == spectral_class);
         DOCTEST_CHECK(HAROLD::N_Planets_In_System(1) == 2);
@@ -104,7 +104,7 @@ DOCTEST_TEST_CASE("food-world generation rerolls unsuitable stars without allowi
     TEST_HOMEGEN::Set_Generated_Spectral_Class_(STAR_CLASS_K);
     test_stars::Record(0).spectral_class = STAR_CLASS_DWARF;
 
-    const auto planet = HOMEGEN::Make_One_Planet(0, 0, 1);
+    const auto planet = HOMEGEN::Make_One_Planet(game::current_state, 0, 0, 1, GALAXY_AGE_YOUNG);
 
     DOCTEST_CHECK(test_stars::Record(0).spectral_class == STAR_CLASS_K);
     DOCTEST_CHECK(planet.star_id.id == 0);
@@ -121,7 +121,7 @@ DOCTEST_TEST_CASE("home-system minimum follows map configuration") {
     test_planets::Resize_Dense(1);
     const int32_t generation_count = TEST_HOMEGEN::Satellite_Generation_Count_();
 
-    HOMEGEN::Enforce_3_Planet_Minimum(0);
+    HOMEGEN::Enforce_3_Planet_Minimum(game::current_state, 0, GALAXY_AGE_YOUNG);
 
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == 5);
     DOCTEST_CHECK(TEST_HOMEGEN::Satellite_Generation_Count_() - generation_count == 5);
@@ -134,7 +134,7 @@ DOCTEST_TEST_CASE("habitable home-system minimum skips ordinary generation") {
     MAPGEN::home_system_config.minimum_planets = 3;
     test_stars::Record(0).spectral_class = STAR_CLASS_G;
 
-    HOMEGEN::Enforce_3_Planet_Minimum(0);
+    HOMEGEN::Enforce_3_Planet_Minimum(game::current_state, 0, GALAXY_AGE_YOUNG);
 
     DOCTEST_CHECK(TEST_HOMEGEN::Normal_Planet_Generation_Count_() == 0);
     DOCTEST_CHECK(TEST_HOMEGEN::Satellite_Generation_Count_() == 3);
@@ -150,7 +150,7 @@ DOCTEST_TEST_CASE("converted home systems run configured ordinary generation") {
     MAPGEN::home_system_config.minimum_planets = 3;
     test_stars::Record(0).spectral_class = STAR_CLASS_BLACK_HOLE;
 
-    HOMEGEN::Enforce_3_Planet_Minimum(0);
+    HOMEGEN::Enforce_3_Planet_Minimum(game::current_state, 0, GALAXY_AGE_YOUNG);
 
     DOCTEST_CHECK(TEST_HOMEGEN::Normal_Planet_Generation_Count_() == 1);
     DOCTEST_CHECK(TEST_HOMEGEN::Satellite_Generation_Count_() == 4);
@@ -160,7 +160,9 @@ DOCTEST_TEST_CASE("converted home systems run configured ordinary generation") {
 DOCTEST_TEST_CASE("guarded systems stop when configured specials have no valid choice") {
     TEST_HOMEGEN::Reset_();
 
-    HOMEGEN::Set_Special_For_Star_Guarded_By_Monster(&test_stars::Record(0), 10);
+    MAPGEN::s_generation_rolls rolls;
+    HOMEGEN::Set_Special_For_Star_Guarded_By_Monster(game::current_state, test_stars::Record(0), 10,
+        rolls, MOX2::user_wants_n_space_monsters != 0);
 
     DOCTEST_CHECK(TEST_HOMEGEN::Special_Generation_Count_() == 1);
     DOCTEST_CHECK(test_stars::Record(0).system_special == SYSTEM_SPECIAL_NO_SPECIAL);
@@ -178,7 +180,7 @@ DOCTEST_TEST_CASE("mineral richness exhaustion selects a compatible configured c
     test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
     test_planets::Record(0).size = PLANET_SIZE_MEDIUM;
 
-    HOMEGEN::Enforce_Mineral_Richness(test_planets::Record(0), MINERAL_RESOURCE_RICH);
+    HOMEGEN::Enforce_Mineral_Richness(game::current_state, test_planets::Record(0), MINERAL_RESOURCE_RICH);
 
     DOCTEST_CHECK(TEST_HOMEGEN::Spectral_Generation_Count_() == 200);
     DOCTEST_CHECK(test_stars::Record(0).spectral_class == STAR_CLASS_B);

@@ -141,6 +141,7 @@ namespace allocate {
 
 namespace RUSS {
     void __cdecl Mox_Update() {}
+    void __cdecl Mox_Update(game::s_game&) {}
 } // namespace RUSS
 
 namespace OFFICER {
@@ -218,7 +219,7 @@ namespace COLCALC {
     void __cdecl Compute_Star_Colony_Stuff(s_star_data*) {}
     void Compute_Star_Colony_Stuff(const game::s_game_state&, s_star_data&) {}
 
-    int16_t __cdecl Planet_Max_Population_For_Player(s_planet_data*, game::id_player) {
+    int16_t Planet_Max_Population_For_Player(const game::s_game_state&, const s_planet_data*, game::id_player) {
         return 10;
     }
 } // namespace COLCALC

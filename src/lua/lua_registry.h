@@ -14,6 +14,8 @@ namespace config {
     struct s_config_state;
 }
 
+namespace game { struct s_game; }
+
 namespace orion2re::lua {
 
     inline constexpr std::uint32_t LUA_FINGERPRINT_FORMAT_VERSION = 3;
@@ -97,9 +99,9 @@ namespace orion2re::lua {
         bool allow_source_hash_mismatch,
         std::string* diagnostic,
         bool require_synchronized_config_hash = true);
-    void Commit_Registry(s_lua_registry* candidate);
-    const s_lua_registry* Get_Active_Registry();
-    void Reset_Registry();
+    void Commit_Registry(::game::s_game& owner, s_lua_registry* candidate);
+    const s_lua_registry* Get_Active_Registry(const ::game::s_game& owner);
+    void Reset_Registry(::game::s_game& owner);
 
 } // namespace orion2re::lua
 

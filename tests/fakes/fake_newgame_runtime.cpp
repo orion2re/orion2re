@@ -86,7 +86,7 @@ namespace KEN {
 }
 
 namespace TECHINIT {
-    bool Finalize_Configured_New_Game_Technology(std::string*) {
+    bool Finalize_Configured_New_Game_Technology(game::s_game&, std::string*) {
         technology_setup_order = next_order++;
         return true;
     }
@@ -115,7 +115,7 @@ namespace raceopt {
 }
 
 namespace HOMEGEN {
-    void __cdecl Assign_Home_Star_Names() {}
+    void Assign_Home_Star_Names(game::s_game_state&) {}
 }
 
 namespace diplomac {
@@ -132,7 +132,7 @@ namespace orion2re::lua::game {
 
     void Reset_Semantic_State() {}
 
-    void Player_Setup(const s_player_setup_event*) {
+    void Player_Setup(::game::s_game&, const s_player_setup_event*) {
         player_setup_order = next_order++;
     }
 

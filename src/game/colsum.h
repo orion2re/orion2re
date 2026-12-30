@@ -45,15 +45,15 @@ namespace COLSUM {
 
     void __cdecl Clear_List_Col_Array();
 
-    void __cdecl Init_Fields();
+    void Init_Fields(const game::s_game_state& world);
 
-    void __cdecl Add_Fields();
+    void Add_Fields(const game::s_game_state& world);
 
     void __cdecl Add_Fields_Pop_For(int16_t row_idx);
 
-    void __cdecl Update_Col_List();
+    void Update_Col_List(const game::s_game_state& world);
 
-    void __cdecl Reset_List_Col_Array();
+    void Reset_List_Col_Array(const game::s_game_state& world);
 
     void __cdecl Load_Col_Sum_Anims();
 
@@ -73,17 +73,17 @@ namespace COLSUM {
     int16_t Switched_cmp(game::s_game_state& world, int16_t mode, game::id_colony design_colony,
         game::id_colony a1, game::id_colony a2);
 
-    void __cdecl Draw_Colony_Summary_Screen();
+    void __cdecl Draw_Colony_Summary_Screen(game::s_game& owner);
 
-    void __cdecl Draw_Colony_Summary();
+    void Draw_Colony_Summary(game::s_game_state& world);
 
-    void __cdecl Update_First(int16_t visible_rows, int16_t* first_visible_index, int16_t* slider_position);
+    void Update_First(const game::s_game_state& world, int16_t visible_rows, int16_t* first_visible_index, int16_t* slider_position);
 
-    void __cdecl Restore_List_Scroll();
+    void Restore_List_Scroll(const game::s_game_state& world);
 
-    void __cdecl Decrement_First(int16_t num_items);
+    void Decrement_First(const game::s_game_state& world, int16_t num_items);
 
-    void __cdecl Increment_First(int16_t count);
+    void Increment_First(const game::s_game_state& world, int16_t count);
 
     extern const char s_0_0055110c[3];
     extern const char s_1_00551110[3];
@@ -93,35 +93,35 @@ namespace COLSUM {
     extern const char s_f_005510f8[2];
     extern const char s_p_005510fc[2];
 
-    void __cdecl Draw_Empire_Info();
+    void Draw_Empire_Info(const game::s_game_state& world);
 
     void __cdecl Draw_Galaxy_Map();
 
-    void __cdecl Draw_Colony_Summary_For_Colony(int16_t index);
+    void Draw_Colony_Summary_For_Colony(game::s_game_state& world, int16_t index);
 
     void __cdecl Draw_Info_Pop_For(int16_t row_idx);
 
     void __cdecl Colsum_Connect_Galaxy_Map_Stars(int16_t star_idx1, int16_t star_idx2, s_colors* pattern);
 
-    void __cdecl Draw_Bar_Indicator();
+    void Draw_Bar_Indicator(const game::s_game_state& world);
 
-    bool __cdecl Evaluate_Input(int16_t* input_val, int16_t* scan_val);
+    bool Evaluate_Input(game::s_game_state& world, int16_t* input_val, int16_t* scan_val);
 
-    bool __cdecl Evaluate_Col_List_Input(int16_t* field_ptr, int16_t* scan_val);
+    bool Evaluate_Col_List_Input(game::s_game_state& world, int16_t* field_ptr, int16_t* scan_val);
 
-    void __cdecl Evaluate_Colony_Pop_Input(int16_t* input_field_1, int16_t* input_field_2, int16_t colony_idx_in_list);
+    void Evaluate_Colony_Pop_Input(game::s_game_state& world, int16_t* input_field_1, int16_t* input_field_2, int16_t colony_idx_in_list);
 
     int16_t __cdecl Get_Selected_Pop(int16_t row_idx, int16_t job_idx);
 
-    int16_t __cdecl Get_Scanned_Pop(int16_t colony_list_row, int16_t job_type);
+    int16_t Get_Scanned_Pop(const game::s_game_state& world, int16_t colony_list_row, int16_t job_type);
 
-    void __cdecl Check_Galaxy_Map_Fields(int16_t* clicked_field, int16_t* hovered_field);
+    void Check_Galaxy_Map_Fields(const game::s_game_state& world, int16_t* clicked_field, int16_t* hovered_field);
 
-    void __cdecl Draw_Scan_Info();
+    void Draw_Scan_Info(game::s_game_state& world);
 
-    void __cdecl Colony_Summary_Screen();
+    void Colony_Summary_Screen(game::s_game& owner);
 
-    game::id_planet __cdecl Pick_Best_Planet_To_Goto_At_Star(int16_t star_idx);
+    game::id_planet Pick_Best_Planet_To_Goto_At_Star(const game::s_game_state& world, int16_t star_idx);
 
-    void __cdecl Draw_Colony_Scan_Info();
+    void Draw_Colony_Scan_Info(game::s_game_state& world);
 } // namespace COLSUM

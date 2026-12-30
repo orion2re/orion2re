@@ -369,34 +369,34 @@ namespace COMBINIT {
         }
     }
 
-    static void Refresh_Combat_Stats(bool time_warp_only) {
+    static void Refresh_Combat_Stats(const game::s_game_state& world, bool time_warp_only) {
         for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
             if (i == 0 && MOX::cmbt_colony_id == game::NO_COLONY) continue;
             if (time_warp_only && !Does_Combat_Ship_Have_Special(i, SPECIAL_TIME_WARP_FACILITATOR)) continue;
             auto& ship = MOX::combat_data[i];
-            ship.current_speed = COMBAT1::Calc_Current_Speed(i);
+            ship.current_speed = COMBAT1::Calc_Current_Speed(world, game::current_combat, i);
             ship.tac_val_attack = CMBTFIR2::Offensive_Combat_Bonus(i);
             ship.tac_val_defense = CMBTFIR2::Defensive_Combat_Bonus(i, 0);
             ship.tac_val_evade = CMBTFIR2::Defensive_Combat_Bonus(i, 1);
         }
     }
 
-    int16_t Run_Live_Tactical_Round() {
+    int16_t Run_Live_Tactical_Round(game::s_game& owner) {
         auto& combat = game::current_combat;
         auto first = combat.attacking_faction;
         auto second = combat.defending_faction;
         if (second.code == MAX_PLAYERS) std::swap(first, second);
         const auto show = [] { if (MOX::super_fast_flag != 0) CMBTDRW1::Draw_Super_Fast_Screen(); };
 
-        Refresh_Combat_Stats(false);
-        RUSS::Mox_Update();
+        Refresh_Combat_Stats(owner.world, false);
+        RUSS::Mox_Update(owner);
         Reactivate_Combat_Missiles_For_Pass(false);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         CMBTAI::fleet_target = -1;
         int16_t winner;
 
         if (MOX::combat_init == 0) {
-            COMBAT1::Do_Combat_Turn(first, false);
+            COMBAT1::Do_Combat_Turn(owner, first, false);
             COMBAT1::Check_For_Winner();
             Plasma_Web_Damage(second, false);
             show();
@@ -404,7 +404,7 @@ namespace COMBINIT {
             winner = COMBAT1::Check_For_Winner();
             if (winner == 0) {
                 CMBTAI::fleet_target = -1;
-                COMBAT1::Do_Combat_Turn(second, false);
+                COMBAT1::Do_Combat_Turn(owner, second, false);
                 COMBAT1::Check_For_Winner();
             }
             Plasma_Web_Damage(first, false);
@@ -413,7 +413,7 @@ namespace COMBINIT {
             winner = COMBAT1::Check_For_Winner();
             if (winner == 0) {
                 CMBTAI::fleet_target = -1;
-                COMBAT1::Do_Combat_Turn(first, true);
+                COMBAT1::Do_Combat_Turn(owner, first, true);
                 COMBAT1::Check_For_Winner();
                 Increment_Bhg(first, true);
             }
@@ -422,7 +422,7 @@ namespace COMBINIT {
             winner = COMBAT1::Check_For_Winner();
             if (winner == 0) {
                 CMBTAI::fleet_target = -1;
-                COMBAT1::Do_Combat_Turn(second, true);
+                COMBAT1::Do_Combat_Turn(owner, second, true);
                 COMBAT1::Check_For_Winner();
                 Increment_Bhg(second, true);
             }
@@ -430,18 +430,18 @@ namespace COMBINIT {
             winner = COMBAT1::Check_For_Winner();
         } else {
             constexpr game::owner_slot all_sides{0};
-            COMBAT1::Do_Combat_Turn(all_sides, false);
+            COMBAT1::Do_Combat_Turn(owner, all_sides, false);
             Increment_Bhg(all_sides, false);
             Plasma_Web_Damage(game::NO_OWNER, false);
             winner = COMBAT1::Check_For_Winner();
             if (winner == 0) {
                 COMBAT1::Update_Phasing_Cloak_Timers(combat, true);
                 Recharge_Shields(true);
-                Repair_All_Combat_Ships(game::current_state, combat, true);
-                Refresh_Combat_Stats(true);
+                Repair_All_Combat_Ships(owner.world, combat, true);
+                Refresh_Combat_Stats(owner.world, true);
                 Reactivate_Combat_Missiles_For_Pass(true);
-                RUSS::Mox_Update();
-                COMBAT1::Do_Combat_Turn(all_sides, true);
+                RUSS::Mox_Update(owner);
+                COMBAT1::Do_Combat_Turn(owner, all_sides, true);
                 Increment_Bhg(all_sides, true);
                 Plasma_Web_Damage(game::NO_OWNER, true);
                 winner = COMBAT1::Check_For_Winner();
@@ -689,9 +689,9 @@ namespace COMBINIT {
 
                 if (aftermath.real_attack) {
                     if (colony_pop_lost > 0) {
-                        NETMOX::Russ_Change_Relations(-10000, attacking_player, defending_player, 10, star_idx, colony_pop_lost);
+                        NETMOX::Russ_Change_Relations(state, -10000, attacking_player, defending_player, 10, star_idx, colony_pop_lost);
                     }
-                    NETMOX::Russ_Change_Relations(-15 * defender_losses, attacking_player, defending_player, 11, star_idx, 0);
+                    NETMOX::Russ_Change_Relations(state, -15 * defender_losses, attacking_player, defending_player, 11, star_idx, 0);
                 }
             }
         }
@@ -833,7 +833,7 @@ namespace COMBINIT {
         } else {
             while (unit.current_speed < 1) {
                 unit.drive_current_hits++;
-                unit.current_speed = COMBAT1::Calc_Current_Speed(unit_idx);
+                unit.current_speed = COMBAT1::Calc_Current_Speed(current_state, game::current_combat, unit_idx);
             }
         }
 
@@ -875,7 +875,7 @@ namespace COMBINIT {
             const auto& other = state.players[i];
             if (other.objectives != PLAYER_OBJECTIVE_HUMAN && other.id != player) {
                 int16_t change = -(int16_t)game_random::Random(state, 10);
-                NETMOX::Russ_Change_Relations(change, player, other.id, 6, star_idx, colony_pop_lost);
+                NETMOX::Russ_Change_Relations(state, change, player, other.id, 6, star_idx, colony_pop_lost);
             }
         }
     }

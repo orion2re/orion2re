@@ -10,9 +10,10 @@ namespace game_random {
         return seed;
     }
 
-    uint32_t __cdecl Randomize() {
+    uint32_t Randomize(game::s_game_state& world) {
         uint32_t current_time = (uint32_t)time(nullptr);
-        return Set_Random_Seed(current_time);
+        world.random_seed = current_time;
+        return current_time;
     }
 
     uint32_t __cdecl Random(uint32_t max_val) {

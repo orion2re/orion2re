@@ -56,7 +56,7 @@ namespace council {
 
     /* Loads a random post-election reaction line into the council message buffer.
        unused_callback_arg: Unused callback argument preserved for the original interface. */
-    void __cdecl Get_Player_Voted_Winner_Message(int16_t unused_callback_arg);
+    void Get_Player_Voted_Winner_Message(game::s_game_state& world);
 
     /* Draws the post-election winner-reaction screen. */
     void __cdecl Draw_Council_Player_Voted_Winner();
@@ -64,18 +64,17 @@ namespace council {
     extern s_mouse_list council_blank_mouse;
 
     /* Plays the winner-reaction sequence for the specified player.
-       player_idx: Player index whose reaction animation is shown.
-       unused_callback_arg: Unused callback argument preserved for the original interface. */
-    void Drive_Council_Player_Voted_Winner(game::id_player player, int16_t unused_callback_arg);
+       player: Player whose reaction animation is shown. */
+    void Drive_Council_Player_Voted_Winner(game::s_game_state& world, game::id_player player);
 
     /* Triggers the council meeting when the current game state satisfies the meeting conditions. */
-    void Check_For_Council_Meeting();
+    void Check_For_Council_Meeting(game::s_game& owner);
 
     /* Advances the council state machine to the next high-level state. */
     void __cdecl Next_Council_State();
 
     /* Runs the full council screen sequence from setup through teardown. */
-    void __cdecl Main_Council_Screen();
+    void Main_Council_Screen(game::s_game& owner);
 
     /* Draws the main council screen and its current message and vote state. */
     void __cdecl Draw_Main_Council_Screen();
@@ -84,31 +83,31 @@ namespace council {
     void __cdecl Control_Main_Council_Screen();
 
     /* Prompts the human player to cast a council vote. */
-    void Council_Player_Vote();
+    void Council_Player_Vote(game::s_game_state& world);
 
     /* Applies the result of a single council vote and updates diplomacy and state.
        vote_choice: Vote selection code for abstaining or choosing one of the nominees.
        player_idx: Player index that cast the vote. */
-    void Council_Vote_Result(int8_t vote_choice, game::id_player player);
+    void Council_Vote_Result(game::s_game_state& world, int8_t vote_choice, game::id_player player);
 
     /* Rebuilds council assets, nominees, voter ordering, and localized text for the screen. */
-    void __cdecl Reload_Main_Council_Screen();
+    void Reload_Main_Council_Screen(const game::s_game_state& world);
 
     /* Loads the localized council vote-count text snippets. */
     void __cdecl Load_Council_Text_Messages();
 
     /* Refreshes the current council message text for the active council state. */
-    void __cdecl Get_Council_Message();
+    void Get_Council_Message(const game::s_game_state& world);
 
     /* Resolves all AI and player council votes for the current meeting. */
-    void __cdecl Council_Votes();
+    void Council_Votes(game::s_game_state& world);
 
     /* Evaluates the final vote totals and advances to the result state. */
-    void __cdecl Council_Finished_Voting();
+    void Council_Finished_Voting(game::s_game_state& world);
 
     /* Prompts the player to accept or reject the council ruling when applicable. */
-    void Council_Accept_Ruling();
+    void Council_Accept_Ruling(game::s_game_state& world);
 
     /* Plays the post-election winner-reaction sequence for the remaining council members. */
-    void Council_Player_Voted_Winner();
+    void Council_Player_Voted_Winner(game::s_game_state& world);
 } // namespace council

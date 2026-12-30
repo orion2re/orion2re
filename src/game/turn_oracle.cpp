@@ -10,6 +10,7 @@
 #include "game/config_refresh.h"
 #include "game/savegame.h"
 #include "game/turn_oracle_history.h"
+#include "game/game_origin.h"
 #include "game/user_paths.h"
 
 namespace turn_oracle {
@@ -20,28 +21,29 @@ namespace turn_oracle {
         int32_t turns;
         int exit_status = EXIT_FAILURE;
 
-        bool Capture_(const std::filesystem::path& path, std::string* error) {
+        bool Capture_(const game::s_game& owner, const std::filesystem::path& path, std::string* error) {
             std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
             const char description[sizeof(SAVEGAME::s_metadata::description)] = "Turn oracle";
             SERIAL::Writer_ writer(bytes.data(), static_cast<uint32_t>(bytes.size()), "oracle save overflow");
-            if (!SAVEGAME::Write_Game(&writer, description, game_random::Get_Random_Seed(), error)) return false;
+            if (!SAVEGAME::Write_Game(owner, game::current_session, MOX::settings, game_origin::state,
+                    &writer, description, owner.world.random_seed, error)) return false;
             bytes.resize(writer.Length());
             return Write_File(path, bytes, error);
         }
 
-        bool Load_Initial_(std::string* error) {
+        bool Load_Initial_(game::s_game& owner, std::string* error) {
             std::vector<uint8_t> bytes;
             if (!Read_File(Turn_Path(history_directory, 0), &bytes, error)) return false;
             MOX2::Init_Map_Defaults();
             KEN::Ken_Init();
             HAROLD::Harold_Init();
             ERIC::Eric_Init();
-            BILL::Bill_Init(game::current_state);
+            BILL::Bill_Init(owner.world);
             SERIAL::Reader_ reader(bytes.data(), static_cast<uint32_t>(bytes.size()), "invalid oracle save", true);
             SAVEGAME::s_metadata metadata = {};
             s_settings settings = {};
             uint32_t seed = 0;
-            if (!SAVEGAME::Read_Game(&reader, &metadata, &settings, &seed, error) || reader.Remaining() != 0) {
+            if (!SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &seed, error) || reader.Remaining() != 0) {
                 if (error->empty()) *error = "invalid initial oracle save";
                 return false;
             }
@@ -54,38 +56,38 @@ namespace turn_oracle {
             SHIPMOVE::Allocate_New_Ship_Slots();
             RUSS::all_ai_game = 1;
             BILL::Cache_Player_Scientist_Anim();
-            if (game::current_state.geometry.nebula_count != 0) MAPGEN::Load_Nebula_Pictures();
+            if (owner.world.geometry.nebula_count != 0) MAPGEN::Load_Nebula_Pictures(owner.world);
             HAROLD::Load_Leader_Titles();
             CONFIG_REFRESH::Reload_Resources_Between_Screens();
-            game_random::Set_Random_Seed(seed);
+            owner.world.random_seed = seed;
             return true;
         }
 
-        bool Run_(std::string* error) {
+        bool Run_(game::s_game& owner, std::string* error) {
             MOX::game_type = 0;
             RUSS::all_ai_game = 1;
             if (recording) {
                 // Every player is generated as AI, without race-selection UI.
-                game::current_state.players = player_roster::Make_Roster();
+                owner.world.players = player_roster::Make_Roster();
                 MOX::settings.strategic_combat_flag = 1;
                 MOX::settings.auto_saves = 0;
                 if (MOX::cmd_line_seed == 0) MOX::cmd_line_seed = 1;
-                if (!INITGAME::Init_New_Game(MOX::settings.game_difficulty, MOX::settings.galaxy_size, MOX::settings.galaxy_age, MOX::settings.number_of_players, 1, MOX::settings.starting_civilization_level)) {
+                if (!INITGAME::Init_New_Game(owner, MOX::settings.game_difficulty, MOX::settings.galaxy_size, MOX::settings.galaxy_age, MOX::settings.number_of_players, 1, MOX::settings.starting_civilization_level)) {
                     *error = "oracle new-game initialization failed";
                     return false;
                 }
-                if (!Capture_(Turn_Path(history_directory, 0), error)) return false;
+                if (!Capture_(owner, Turn_Path(history_directory, 0), error)) return false;
             }
             // Recording and playback must start at the same load boundary.
-            if (!Load_Initial_(error)) return false;
+            if (!Load_Initial_(owner, error)) return false;
             for (int32_t turn = 1; turn <= turns; ++turn) {
                 MOX::return_screen = SCREEN_MAIN;
-                NEXTTURN::Next_Turn();
+                NEXTTURN::Next_Turn(owner, AIDATA::state);
                 const auto canonical = Turn_Path(history_directory, turn);
                 const auto actual = Turn_Path(temporary_directory, turn);
-                if (!Capture_(recording ? canonical : actual, error)) return false;
+                if (!Capture_(owner, recording ? canonical : actual, error)) return false;
                 if (!recording && !Compare_Files(canonical, actual, error)) {
-                    *error = "oracle mismatch at turn " + std::to_string(turn) + ", stardate " + std::to_string(game::current_state.stardate) + "\n" + *error;
+                    *error = "oracle mismatch at turn " + std::to_string(turn) + ", stardate " + std::to_string(owner.world.stardate) + "\n" + *error;
                     return false;
                 }
                 if (!recording) {
@@ -166,11 +168,11 @@ namespace turn_oracle {
         return !history_directory.empty();
     }
 
-    void Run() {
+    void Run(game::s_game& owner) {
         std::string error;
         printf("oracle: %s %s\n", recording ? "recording" : "replaying", history_directory.string().c_str());
         fflush(stdout);
-        if (Run_(&error)) {
+        if (Run_(owner, &error)) {
             exit_status = EXIT_SUCCESS;
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "oracle: %s %d turns successfully", recording ? "recorded" : "verified", turns);
             printf("oracle: %s %d turns successfully\n", recording ? "recorded" : "verified", turns);

@@ -26,10 +26,6 @@ namespace MAPGEN {
      * This function fills the star name index array with every available name,
      * then performs one random swap per name to shuffle the order.
      */
-    void __cdecl Randomize_Star_Names(uint16_t* star_name_indices) {
-        Randomize_Star_Names(game::current_state, star_name_indices);
-    }
-
     void Randomize_Star_Names(game::s_game_state& state, uint16_t* star_name_indices) {
         for (uint16_t i = 0; i < STAR_NAME_COUNT; ++i) {
             star_name_indices[i] = i;

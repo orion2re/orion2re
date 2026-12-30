@@ -81,16 +81,16 @@ namespace PLNTSUM {
 
     void __cdecl Handle_Send_Button(int16_t input_id);
 
-    void __cdecl Planet_Summary_Screen();
+    void Planet_Summary_Screen(game::s_game& owner);
 
     bool __cdecl Send_Colony_Button_Selectable();
     bool __cdecl Send_Outpost_Button_Selectable();
     bool __cdecl Summary_Found_Colony_Ship(int16_t ship_summary_idx);
     bool __cdecl Summary_Found_Outpost_Ship(int16_t ship_summary_idx);
-    bool __cdecl Planet_Is_Outpost_Planet(game::id_planet planet_idx);
-    bool __cdecl Planet_Has_Players_Colony(game::id_planet planet_idx);
-    bool __cdecl Planet_Has_Been_Visited(game::id_planet planet_index);
-    bool __cdecl Planet_In_Range_Of_A_Colony(game::id_planet planet_idx);
+    bool Planet_Is_Outpost_Planet(const game::s_game_state& state, game::id_planet planet_idx);
+    bool Planet_Has_Players_Colony(const game::s_game_state& state, game::id_planet planet_idx);
+    bool Planet_Has_Been_Visited(const game::s_game_state& state, game::id_planet planet_index);
+    bool Planet_In_Range_Of_A_Colony(const game::s_game_state& state, game::id_planet planet_idx);
 
     int16_t Productivity_Penalty(const s_player& player, int16_t planet_gravity);
 
@@ -100,9 +100,9 @@ namespace PLNTSUM {
 
     int16_t __cdecl Get_ETA_To_Star(int16_t star_idx);
 
-    void __cdecl Set_Planet_Explored_Flags();
+    void Set_Planet_Explored_Flags(const game::s_game_state& state);
 
-    bool __cdecl Planet_Is_Enemy_Controlled(game::id_planet planet_idx, game::id_player player);
+    bool Planet_Is_Enemy_Controlled(const game::s_game_state& state, game::id_planet planet_idx, game::id_player player);
 
     game::id_planet Colony_Ship_Auto_Colonization(const s_ship_data* ship);
     bool __cdecl Ship_Is_Not_Colonizing(s_ship_data* ship);
@@ -142,7 +142,7 @@ namespace PLNTSUM {
     int __cdecl qsort_by_max_population(const void* a, const void* b);
 
     void __cdecl Sort_Planet_Summary();
-    void __cdecl Filter_Explored_Planets(int16_t* summary_count);
+    void Filter_Explored_Planets(game::s_game& owner, int16_t* summary_count);
     int16_t __cdecl Planet_Summary_Id(game::id_planet explored_id);
 
     game::id_ship Nearest_Ship_Id(int16_t index);
@@ -194,5 +194,5 @@ namespace PLNTSUM {
 
     void __cdecl Summary_Screen_Print_Scanned();
 
-    void __cdecl Draw_Mini_Planet_Summary_Screen();
+    void __cdecl Draw_Mini_Planet_Summary_Screen(game::s_game& owner);
 } // namespace PLNTSUM

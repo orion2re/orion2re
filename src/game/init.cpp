@@ -60,12 +60,12 @@ namespace allocate {
         return 0x2800 + MAX_SHIPS - ORIGINAL_MAX_SHIPS;
     }
 
-    void Allocate_Data_Space() {
+    void Allocate_Data_Space(game::s_game_state& world) {
         MOX::global_screen_seg = Allocate_Space(Global_Screen_Space());
         MOX::techname_seg = Allocate_Space(30000);
         MOX::special_names_seg = Allocate_Space(1000);
 
-        game::Reset_Planets(game::current_state);
+        game::Reset_Planets(world);
 
         MOX::nebula_screen_seg = Allocate_Space(12 * 0x10000);
 

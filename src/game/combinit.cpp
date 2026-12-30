@@ -392,9 +392,10 @@ namespace COMBINIT {
         }
     }
 
-    int16_t Tactical_Combat(std::span<game::id_ship> plr1_ships, std::span<game::id_ship> plr2_ships,
+    int16_t Tactical_Combat(game::s_game& owner, std::span<game::id_ship> plr1_ships, std::span<game::id_ship> plr2_ships,
         game::s_star_destination destination, game::id_colony colony_idx, int16_t retreat_flag) {
-        const auto star_idx = game::Destination_Row(game::current_state, destination);
+        auto& state = owner.world;
+        const auto star_idx = game::Destination_Row(state, destination);
         if (star_idx < 0) return 0;
         const bool antares = destination.kind == game::e_star_destination::antares;
         string_overrides::s_combat_message_cache_scope message_cache;
@@ -413,7 +414,6 @@ namespace COMBINIT {
             ERIC::Play_Dimensional_Portal_Flic();
         }
 
-        auto& state = game::current_state;
         auto& world = state;
         const auto first_ship = [&](std::span<const game::id_ship> keys) -> const s_ship_data* {
             return keys.empty() ? nullptr : [&] { const auto entry = world.ships.find(keys.front()); return entry == world.ships.end() ? nullptr : &entry->second; }();
@@ -478,8 +478,8 @@ namespace COMBINIT {
             MOX::defending_faction = lead_defender->owner;
             colony_pop = 0;
         } else {
-            MOX::defending_faction = factions::From_Player(game::current_state.colonies.at(MOX::cmbt_colony_id).owner);
-            colony_pop = game::current_state.colonies.at(MOX::cmbt_colony_id).n_pops;
+            MOX::defending_faction = factions::From_Player(state.colonies.at(MOX::cmbt_colony_id).owner);
+            colony_pop = state.colonies.at(MOX::cmbt_colony_id).n_pops;
         }
 
         if (antares) {
@@ -638,8 +638,8 @@ namespace COMBINIT {
             MOX::combat_mouse_grid[COMBAT_MOUSE_PANEL_INDEX].icon = 1;
 
             if (MOX::game_type != 0 && MOX::game_type != 1) {
-                const auto* attacker = player_roster::Find(game::current_state, factions::Player(MOX::attacking_faction));
-                const auto* defender = player_roster::Find(game::current_state, factions::Player(MOX::defending_faction));
+                const auto* attacker = player_roster::Find(state, factions::Player(MOX::attacking_faction));
+                const auto* defender = player_roster::Find(state, factions::Player(MOX::defending_faction));
                 if (attacker && defender && attacker->objectives == PLAYER_OBJECTIVE_HUMAN && defender->objectives == PLAYER_OBJECTIVE_HUMAN) {
                     MOX::net_flag = 1;
                 }
@@ -866,7 +866,7 @@ namespace COMBINIT {
                 if (MOX::Legacy_Local_Player_Slot() == MOX::attacking_faction.code) {
                     net_plr = MOX::defending_faction.code;
                 }
-                NETMOX::Mox_Send_Message(game::current_state.players[net_plr].network_player_id, TACTICAL_NET_PACKET_INIT_SYNC, &MOX::combat_init, sizeof(MOX::combat_init));
+                NETMOX::Mox_Send_Message(owner, state.players[net_plr].network_player_id, TACTICAL_NET_PACKET_INIT_SYNC, &MOX::combat_init, sizeof(MOX::combat_init));
                 NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
                 CMBTMOV1::Wait_Until_Net_Opponent_Finished(0);
             }
@@ -885,7 +885,7 @@ namespace COMBINIT {
             }
 
             while (combat_winner == 0) {
-                combat_winner = Run_Live_Tactical_Round();
+                combat_winner = Run_Live_Tactical_Round(owner);
             }
 
             if (MOX::net_flag != 0) {
@@ -901,7 +901,7 @@ namespace COMBINIT {
             }
 
             if (MOX::cmbt_colony_id != game::NO_COLONY) {
-                colony_pop -= game::current_state.colonies.at(MOX::cmbt_colony_id).n_pops;
+                colony_pop -= state.colonies.at(MOX::cmbt_colony_id).n_pops;
             }
         }
 
@@ -910,14 +910,14 @@ namespace COMBINIT {
         if (combat_winner == 1 || combat_winner == 0x29A) {
             const auto* ship = first_ship(plr2_ships);
             if (MOX::attacking_faction.code < MAX_PLAYERS && MOX::defending_faction.code >= 10 && ship && ship->d.speed > 0) {
-                NETMOX::Russ_Event_Monster_Update(MOX::defending_faction, game::NO_PLANET, MOX::attacking_faction);
+                NETMOX::Russ_Event_Monster_Update(world, MOX::defending_faction, game::NO_PLANET, MOX::attacking_faction);
             }
         }
 
         if (combat_winner == -1 || combat_winner == 0x29A) {
             const auto* ship = first_ship(plr1_ships);
             if (MOX::defending_faction.code < MAX_PLAYERS && MOX::attacking_faction.code >= 10 && ship && ship->d.speed > 0) {
-                NETMOX::Russ_Event_Monster_Update(MOX::attacking_faction, game::NO_PLANET, MOX::defending_faction);
+                NETMOX::Russ_Event_Monster_Update(world, MOX::attacking_faction, game::NO_PLANET, MOX::defending_faction);
             }
         }
 
@@ -932,9 +932,9 @@ namespace COMBINIT {
             MOX::super_fast_flag = 0;
             sound::Fadeout_Sound(-1, 30);
             JIM::Play_Background_Music();
-            MAINSCR::Update_Ship_Icons_In_Between_Turns();
+            MAINSCR::Update_Ship_Icons_In_Between_Turns(state);
             palette::Restore_Glass_Remap_Block(glass_remap_block);
-            MISC::Fade_Into_Screen(MAINSCR::Draw_Mini_Main_Screen, &MOX::draw_main_screen_to_back, 0);
+            MISC::Fade_Into_Screen(owner, static_cast<MOX2::owned_action_func_t>(MAINSCR::Draw_Mini_Main_Screen), &MOX::draw_main_screen_to_back, 0);
         }
 
         MAINSCR::Allocate_First_Screen_Seg(5);

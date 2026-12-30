@@ -192,7 +192,7 @@ namespace debug_tactical_editor {
         }
 
         bool Tactical_Active_() {
-            return fields::function == CMBTDRW1::Draw_Main_Combat_Screen &&
+            return fields::function == MOX2::action_func_t{CMBTDRW1::Draw_Main_Combat_Screen} &&
                 MOX::combat_data != nullptr && MOX::missile != nullptr &&
                 MOX::combat_total_ship_count > 0 &&
                 MOX::combat_total_ship_count <= MAX_COMBAT_SHIPS;
@@ -301,7 +301,8 @@ namespace debug_tactical_editor {
                 }
             }
             CMBTFIR2::Repair_Combat_Ship(
-                ship_index, std::numeric_limits<int16_t>::max());
+                game::current_state, game::current_combat, ship_index,
+                std::numeric_limits<int16_t>::max(), MOX::in_nebula_flag != 0);
             ship.unit_status = 0;
             ship.structure_damage = 0;
             ship.shield_current_hits = ship.shield_max_hits;

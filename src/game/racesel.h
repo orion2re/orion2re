@@ -71,22 +71,22 @@ namespace RACESEL {
      * @param output_name_size Size of output_name in bytes.
      * @param race_idx Selected race index used to choose default names.
      */
-    int8_t __cdecl Naming_Popup(char* output_name, uint32_t output_name_size, int16_t race_idx);
+    int8_t Naming_Popup(game::s_game& owner, char* output_name, uint32_t output_name_size, int16_t race_idx);
     /**
      * Shows the banner-color selection popup and stores the accepted color index.
      * @param selected_color Destination for the chosen banner color.
      */
-    int16_t __cdecl Flag_Screen(uint8_t* selected_color);
+    int16_t Flag_Screen(game::s_game& owner, uint8_t* selected_color);
     /**
      * Runs the custom-race option screen and writes accepted trait choices back to the player record.
      * @param player Player data being edited.
      */
-    int16_t __cdecl Racial_Option_Screen(s_player* player);
+    int16_t Racial_Option_Screen(game::s_game& owner, s_player* player);
     /**
      * Runs the race-selection flow for the player and returns 1 when a race is accepted.
      * @param player Player data receiving the chosen race, name, traits, and color.
      */
-    int16_t Race_Selection_Screen(s_player* player);
+    int16_t Race_Selection_Screen(game::s_game& owner, s_player* player);
 
     /**
      * Configures help hotspots for the main race-selection screen.
@@ -96,7 +96,7 @@ namespace RACESEL {
      * Clears a previously requested race and notifies the network host.
      * @param race_idx Race index to release.
      */
-    void __cdecl Unrequest_Race(uint8_t race_idx);
+    void Unrequest_Race(game::s_game& owner, uint8_t race_idx);
     /**
      * Draws the flag-selection popup and skips colors that are already unavailable.
      */

@@ -957,8 +957,8 @@ namespace DIP_SCRN {
         return result_bc;
     }
 
-    void __cdecl Show_Sneak_Attack_Message(game::id_player attacker) {
-        Npc_Diplomacy_Screen(attacker, 1);
+    void Show_Sneak_Attack_Message(game::s_game& owner, game::id_player attacker) {
+        Npc_Diplomacy_Screen(owner, attacker, 1);
     }
 
     void __cdecl Diplomacy_Display_Response() {
@@ -1085,8 +1085,9 @@ namespace DIP_SCRN {
         fields::Set_Input_Delay(1);
     }
 
-    void Diplomacy_Screen(game::id_player player) {
-        if (!player_roster::Contains(game::current_state, player)) return;
+    void Diplomacy_Screen(game::s_game& owner, game::id_player player) {
+        auto& world = owner.world;
+        if (!player_roster::Contains(world, player)) return;
         diplomac::s_conversation conversation;
         diplomacy_current_music = -1;
         synch_up_established_flag = 0;
@@ -1112,24 +1113,24 @@ namespace DIP_SCRN {
         fields::Deactivate_Auto_Function();
 
         int16_t modifier = diplomac::Find_Worst_Modifier(MOX::local_player, current_ambassador);
-        const auto phase = game::current_state.council.phase;
+        const auto phase = world.council.phase;
         if (modifier <= -100 || phase == game::e_council_phase::local_nominee_won ||
             phase == game::e_council_phase::other_nominee_won) {
             response_message = 0x7E;
-            if (game::current_state.players.at(MOX::local_player.id).treaty[current_ambassador.id] < 4) {
+            if (world.players.at(MOX::local_player.id).treaty[current_ambassador.id] < 4) {
                 response_message = 0x7F;
             }
             ambassador_option = 0;
         } else {
             response_message = 0x80;
-            if (game::current_state.players.at(MOX::local_player.id).relations[current_ambassador.id] < -12) {
+            if (world.players.at(MOX::local_player.id).relations[current_ambassador.id] < -12) {
                 response_message = 0x81;
             }
             ambassador_option = 1;
         }
 
         bool do_net_logic = false;
-        if (game::current_state.players.at(current_ambassador.id).objectives == PLAYER_OBJECTIVE_HUMAN) {
+        if (world.players.at(current_ambassador.id).objectives == PLAYER_OBJECTIVE_HUMAN) {
             if (MOX::game_type != 0 && MOX::game_type != 1) {
                 do_net_logic = true;
             }
@@ -1149,13 +1150,13 @@ namespace DIP_SCRN {
             }
             ambassador_option = 1;
             net_diplomacy_chat_message[0] = MOX::s__00551100[0];
-            Diplomacy_Fade_In();
-            Get_Net_Diplomacy_Choices();
+            Diplomacy_Fade_In(owner);
+            Get_Net_Diplomacy_Choices(owner);
         } else {
-            Diplomacy_Fade_In();
+            Diplomacy_Fade_In(owner);
             if (ambassador_option == 1) {
-                if (game::current_state.players.at(MOX::local_player.id).traits[0x13] == 1 ||
-                    game::current_state.players.at(current_ambassador.id).traits[0x13] == 1) {
+                if (world.players.at(MOX::local_player.id).traits[0x13] == 1 ||
+                    world.players.at(current_ambassador.id).traits[0x13] == 1) {
                     Get_Main_Repulsive_Diplomacy_Choices(MOX::local_player, current_ambassador, 0, &conversation);
                 } else {
                     Get_Main_Diplomacy_Choices(conversation);
@@ -1175,8 +1176,9 @@ namespace DIP_SCRN {
         ERIC::Fast_Fade_Out();
     }
 
-    void Npc_Diplomacy_Screen(game::id_player player, int8_t is_sneak_attack) {
-        const auto* ambassador = player_roster::Find(game::current_state, player);
+    void Npc_Diplomacy_Screen(game::s_game& owner, game::id_player player, int8_t is_sneak_attack) {
+        auto& world = owner.world;
+        const auto* ambassador = player_roster::Find(world, player);
         if (!ambassador || ambassador->eliminated == 1) {
             return;
         }
@@ -1199,12 +1201,12 @@ namespace DIP_SCRN {
         ambassador_option = 1;
 
         if (is_sneak_attack == 1) {
-            response_message = (uint8_t)game::current_state.players.at(current_ambassador.id).sneak_attack_message;
+            response_message = (uint8_t)world.players.at(current_ambassador.id).sneak_attack_message;
         } else {
-            response_message = (uint8_t)game::current_state.players.at(current_ambassador.id).diplomacy_message[MOX::Legacy_Local_Player_Slot()];
+            response_message = (uint8_t)world.players.at(current_ambassador.id).diplomacy_message[MOX::Legacy_Local_Player_Slot()];
         }
 
-        Diplomacy_Fade_In();
+        Diplomacy_Fade_In(owner);
 
         int16_t original_response = response_message;
 
@@ -1214,7 +1216,7 @@ namespace DIP_SCRN {
             response_message == 0x69 || response_message == 0x6a ||
             (response_message >= 0x1c && response_message <= 0x24)) {
             response_message = 0x80;
-            if (game::current_state.players.at(MOX::local_player.id).relations[current_ambassador.id] < -12) {
+            if (world.players.at(MOX::local_player.id).relations[current_ambassador.id] < -12) {
                 response_message = 0x81;
             }
             ambassador_option = 2;
@@ -1242,7 +1244,7 @@ namespace DIP_SCRN {
                     break;
             }
         } else {
-            if (game::current_state.players.at(current_ambassador.id).objectives != PLAYER_OBJECTIVE_HUMAN) {
+            if (world.players.at(current_ambassador.id).objectives != PLAYER_OBJECTIVE_HUMAN) {
                 Diplomacy_Display_Response();
             }
             response_message = original_response;
@@ -1277,7 +1279,7 @@ namespace DIP_SCRN {
                         diplomac::Declare_Peace(MOX::local_player, current_ambassador);
                         break;
                     case 0x56:
-                        diplomac::Declare_War(MOX::local_player, game::current_state.players.at(current_ambassador.id).diplomacy_proposal_war_player[MOX::Legacy_Local_Player_Slot()]);
+                        diplomac::Declare_War(MOX::local_player, world.players.at(current_ambassador.id).diplomacy_proposal_war_player[MOX::Legacy_Local_Player_Slot()]);
                         response_message = 0x58;
                         Diplomacy_Display_Response();
                         break;
@@ -1294,14 +1296,14 @@ namespace DIP_SCRN {
                         diplomac::Start_Research_Treaty(MOX::local_player, current_ambassador);
                         break;
                     case 0x66:
-                        diplomac::Declare_War(MOX::local_player, game::current_state.players.at(current_ambassador.id).diplomacy_proposal_war_player[MOX::Legacy_Local_Player_Slot()]);
+                        diplomac::Declare_War(MOX::local_player, world.players.at(current_ambassador.id).diplomacy_proposal_war_player[MOX::Legacy_Local_Player_Slot()]);
                         break;
                     case 0x67:
                         Npc_Give_Gift(current_ambassador, MOX::local_player);
-                        diplomac::Declare_War(MOX::local_player, game::current_state.players.at(current_ambassador.id).diplomacy_proposal_war_player[MOX::Legacy_Local_Player_Slot()]);
+                        diplomac::Declare_War(MOX::local_player, world.players.at(current_ambassador.id).diplomacy_proposal_war_player[MOX::Legacy_Local_Player_Slot()]);
                         break;
                     case 0x68:
-                        diplomac::Break_Treaties(MOX::local_player, game::current_state.players.at(current_ambassador.id).diplomacy_proposal_war_player[MOX::Legacy_Local_Player_Slot()]);
+                        diplomac::Break_Treaties(MOX::local_player, world.players.at(current_ambassador.id).diplomacy_proposal_war_player[MOX::Legacy_Local_Player_Slot()]);
                         break;
                     case 0x69:
                     case 0x6a:
@@ -1344,11 +1346,11 @@ namespace DIP_SCRN {
                         Diplomacy_Display_Response();
                         break;
                     case 0x6a:
-                        if (game::current_state.players.at(current_ambassador.id).opportunity_planet_id[MOX::Legacy_Local_Player_Slot()] != game::NO_PLANET) {
-                            game::current_state.players.at(current_ambassador.id).sneak_attack_planet = game::current_state.players.at(current_ambassador.id).opportunity_planet_id[MOX::Legacy_Local_Player_Slot()];
-                            game::current_state.players.at(current_ambassador.id).sneak_attack_player = MOX::local_player;
-                            game::current_state.players.at(current_ambassador.id).sneak_attack_message =
-                                (uint8_t)game::current_state.players.at(current_ambassador.id).diplomacy_demand_rejection_message[MOX::Legacy_Local_Player_Slot()];
+                        if (world.players.at(current_ambassador.id).opportunity_planet_id[MOX::Legacy_Local_Player_Slot()] != game::NO_PLANET) {
+                            world.players.at(current_ambassador.id).sneak_attack_planet = world.players.at(current_ambassador.id).opportunity_planet_id[MOX::Legacy_Local_Player_Slot()];
+                            world.players.at(current_ambassador.id).sneak_attack_player = MOX::local_player;
+                            world.players.at(current_ambassador.id).sneak_attack_message =
+                                (uint8_t)world.players.at(current_ambassador.id).diplomacy_demand_rejection_message[MOX::Legacy_Local_Player_Slot()];
                         } else {
                             diplomac::Declare_War(current_ambassador, MOX::local_player);
                             response_message = 0xb3;
@@ -1800,7 +1802,7 @@ namespace DIP_SCRN {
         }
     }
 
-    void __cdecl Diplomacy_Fade_In() {
+    void Diplomacy_Fade_In(game::s_game& owner) {
         Diplomacy_Mouse_Init(current_ambassador);
         Get_Diplomacy_Statement(response_message, MOX::local_player, current_ambassador, diplomacy_message, sizeof(diplomacy_message));
         Setup_Back_Page();
@@ -1819,13 +1821,13 @@ namespace DIP_SCRN {
                 timer::Mark_Time();
                 fields::Clear_Fields();
                 int16_t hidden_field = fields::Add_Hidden_Field(0, 0, 639, 479, s_empty_string_00551100, 0);
-                int16_t input = fields::Get_Input();
+                int16_t input = fields::Get_Input(owner);
                 if (hidden_field == input || key::Keyboard_Status()) {
                     skip_anim = 1;
                 }
                 if (skip_anim == 0) {
                     Draw_Diplomacy_Fade_In_Screen();
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                     timer::Release_Time(2);
                 }
             }

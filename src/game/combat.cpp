@@ -285,7 +285,7 @@ namespace COMBAT {
         const auto defending_player = factions::Player(battle.defending_faction);
         if (attacking_player != game::NO_PLAYER && defending_player != game::NO_PLAYER) {
             const auto relations = [&](int16_t amount, int16_t reason, int16_t value) {
-                if (live) NETMOX::Russ_Change_Relations(amount, attacking_player, defending_player, reason, star_idx, value);
+                if (live) NETMOX::Russ_Change_Relations(world, amount, attacking_player, defending_player, reason, star_idx, value);
                 else diplomac::Change_Relations(world, amount, attacking_player, defending_player, reason, star_idx, value);
             };
             if (colony_idx != game::NO_COLONY) {
@@ -353,7 +353,7 @@ namespace COMBAT {
             if (fleet.empty()) return false;
             const auto ship = world.ships.find(fleet.front());
             if (ship == world.ships.end() || ship->second.d.ftl_type <= 0) return false;
-            if (live) NETMOX::Russ_Event_Monster_Update(monster, game::NO_PLANET, victor);
+            if (live) NETMOX::Russ_Event_Monster_Update(world, monster, game::NO_PLANET, victor);
             else EVENTS::Event_Monster_Update(world, monster, game::NO_PLANET, victor);
             return true;
         };
@@ -397,7 +397,7 @@ namespace COMBAT {
         if (!matchup) return 0;
         MOX2::action_func_t auto_fn;
         MOX2::Get_Auto_Function(&auto_fn);
-        fields::Assign_Auto_Function(MAINSCR::Draw_Mini_Main_Screen, 1);
+        fields::Assign_Auto_Function(static_cast<MOX2::owned_action_func_t>(MAINSCR::Draw_Mini_Main_Screen), 1);
         battle.qcombat_data = static_cast<s_qship*>(allocate::Allocate_First_Block_Aligned(MOX::screen_seg, kQCombatDataSize, alignof(s_qship)));
         struct_::Clear_Structure(battle.qcombat_data, kQCombatDataSize);
         const s_strategic_report report{summary, summary_size, details, details_size};

@@ -45,8 +45,6 @@ namespace orion2re::lua {
         std::vector<s_lua_saved_storage> storage;
     };
 
-    bool Capture_Lua_Save_Snapshot(s_lua_save_snapshot* snapshot,
-        std::string* diagnostic);
     bool Capture_Lua_Save_Snapshot(const ::game::s_game& game,
         s_lua_save_snapshot* snapshot, std::string* diagnostic);
     uint32_t Lua_Save_Snapshot_Size(const s_lua_save_snapshot* snapshot);
@@ -55,14 +53,14 @@ namespace orion2re::lua {
     bool Read_Lua_Save_Snapshot(SERIAL::Reader_* reader, size_t expected_ship_slots,
         s_lua_save_snapshot* snapshot,
         std::string* diagnostic);
-    bool Restore_Lua_Save_Snapshot(const s_lua_save_snapshot* snapshot,
+    bool Restore_Lua_Save_Snapshot(::game::s_game& owner, const s_lua_save_snapshot* snapshot,
         const s_lua_registry* candidate_registry,
         s_lua_mod_runtime_set* candidate_runtimes,
         std::string* diagnostic,
         bool defer_lifecycle = false,
         bool require_exact_identity = false,
         ::game::s_game_state* world = nullptr);
-    bool Dispatch_Lua_Save_Snapshot_Lifecycle(
+    bool Dispatch_Lua_Save_Snapshot_Lifecycle(::game::s_game& owner,
         const s_lua_save_snapshot* snapshot,
         const s_lua_registry* candidate_registry,
         s_lua_mod_runtime_set* candidate_runtimes,

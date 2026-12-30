@@ -97,14 +97,14 @@ namespace SCORE {
         SCORE::Draw_Total_Score();
     }
 
-    int16_t __cdecl Do_Calculate_Hi_Score(game::id_player player) {
+    int16_t Do_Calculate_Hi_Score(const game::s_game_state& world, game::id_player player) {
         int16_t final_score;
 
         allocate::Push_Block(MOX::global_data_seg);
 
         SCORE::hi = (s_hiscore*)allocate::Allocate_First_Block(MOX::global_data_seg, sizeof(s_hiscore));
 
-        SCORE::Calculate_Hi_Scores(game::current_state, player, *hi);
+        SCORE::Calculate_Hi_Scores(world, player, *hi);
 
         final_score = SCORE::hi->score_final;
 
@@ -113,7 +113,7 @@ namespace SCORE {
         return final_score;
     }
 
-    void __cdecl End_Of_Game_Hi_Score(game::id_player player) {
+    void End_Of_Game_Hi_Score(game::s_game& owner, game::id_player player) {
         const auto player_idx = player.id;
         char buffer[500];
         int16_t current_score;
@@ -121,7 +121,7 @@ namespace SCORE {
         int16_t rank_index = -1;
         bool cheated = false;
 
-        current_score = Hi_Score_Screen(player);
+        current_score = Hi_Score_Screen(owner, player);
         fields::Assign_Auto_Function(SCORE::nullsub, 1);
         SCORE::hi = (s_hiscore*)allocate::Allocate_First_Block(MOX::screen_seg, sizeof(s_hiscore));
 
@@ -457,7 +457,7 @@ namespace SCORE {
         hi->is_first_draw = 0;
     }
 
-    int16_t __cdecl Hi_Score_Screen(game::id_player player) {
+    int16_t Hi_Score_Screen(game::s_game& owner, game::id_player player) {
         bool finished = false;
 
         fields::Deactivate_Help_List();
@@ -470,7 +470,7 @@ namespace SCORE {
         fields::Clear_Fields();
         SCORE::Load_Hi_Score_Screen();
 
-        SCORE::Calculate_Hi_Scores(game::current_state, player, *hi);
+        SCORE::Calculate_Hi_Scores(owner.world, player, *hi);
         SCORE::hi->highlighted_entry_idx = -1;
 
         SCORE::Get_Hi_Score_Colors();
@@ -478,11 +478,11 @@ namespace SCORE {
         SCORE::Init_Hi_Score(player);
         SCORE::Build_Captured_Colonists_Array(player);
 
-        MISC::Fade_Into_Screen(SCORE::Draw_Hi_Score_Screen, &SCORE::hi->is_first_draw, 12);
+        MISC::Fade_Into_Screen(owner, SCORE::Draw_Hi_Score_Screen, &SCORE::hi->is_first_draw, 12);
         remap::Update_Glass_Remap_Colors();
 
         while (true) {
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
             if (SCORE::hi->screen_field_handle == input) {
                 finished = true;
             }
@@ -493,7 +493,7 @@ namespace SCORE {
 
             video::Set_Page_Off();
             SCORE::Draw_Hi_Score_Screen();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
         }
 
         video::Set_Page_Off();
@@ -1108,7 +1108,7 @@ namespace SCORE {
 
         y_start = SCORE::hi->next_draw_y;
 
-        anim = COLONY::C_Anims(13);
+        anim = COLONY::C_Anims(game::current_state, 13);
         remap::Calculate_Picture_Remap_Colors(anim);
 
         if (current_pop < max_pop * 48) {
@@ -1130,7 +1130,7 @@ namespace SCORE {
                         const auto& pop = SCORE::hi->pop_units[i];
                         const auto colony = game::current_state.colonies.find(pop.colony_id.get());
                         if (colony == game::current_state.colonies.end()) continue;
-                        anim = COLONY::Colony_Pop_Anim(colony->second, pop.icon_id);
+                        anim = COLONY::Colony_Pop_Anim(game::current_state, colony->second, pop.icon_id);
                     } else {
                         anim = COLONY::Colony_Pop_Icon(
                             (uint16_t)(uint8_t)SCORE::hi->captured_pop_race_ids[i]);

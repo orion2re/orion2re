@@ -13,7 +13,6 @@
 #include "lua/lua_mod_runtime.h"
 #include "lua/lua_game_traits.h"
 
-using game::current_state;
 
 namespace orion2re::lua {
     namespace {
@@ -472,11 +471,6 @@ namespace orion2re::lua {
 
     } // namespace
 
-    bool Capture_Lua_Save_Snapshot(s_lua_save_snapshot* snapshot,
-        std::string* diagnostic) {
-        return Capture_Lua_Save_Snapshot(::game::current_game, snapshot, diagnostic);
-    }
-
     bool Capture_Lua_Save_Snapshot(const ::game::s_game& game,
         s_lua_save_snapshot* snapshot, std::string* diagnostic) {
         if (snapshot == nullptr || diagnostic == nullptr) return false;
@@ -704,7 +698,7 @@ namespace orion2re::lua {
         return true;
     }
 
-    bool Restore_Lua_Save_Snapshot(const s_lua_save_snapshot* snapshot,
+    bool Restore_Lua_Save_Snapshot(::game::s_game& owner, const s_lua_save_snapshot* snapshot,
         const s_lua_registry* candidate_registry,
         s_lua_mod_runtime_set* candidate_runtimes,
         std::string* diagnostic,
@@ -716,7 +710,7 @@ namespace orion2re::lua {
         }
         auto* generations = Get_Mod_Runtime_Ship_Generations(candidate_runtimes);
         std::optional<game::s_ship_generation_scope> generation_scope;
-        if (!world) generation_scope.emplace(generations);
+        if (!world) generation_scope.emplace(owner.world, generations);
         if (!Compare_Registry_Save_Compatibility(&snapshot->registry,
                 candidate_registry,
                 !require_exact_identity && allow_source_hash_mismatch,
@@ -779,9 +773,9 @@ namespace orion2re::lua {
             if (snapshot->ship_generation_count == 0) std::fill_n(world->ship_generations.begin(), count, 1);
             else std::copy_n(snapshot->ship_generations, count, world->ship_generations.begin());
         } else if (snapshot->ship_generation_count == 0) {
-            game::Restore_Legacy_Ship_Generations();
+            game::Restore_Legacy_Ship_Generations(owner.world);
         } else if (!game::Restore_Ship_Generations(
-                       snapshot->ship_generations,
+                       owner.world, snapshot->ship_generations,
                        snapshot->ship_generation_count)) {
             *diagnostic = "invalid Lua ship generations";
             return false;
@@ -789,16 +783,16 @@ namespace orion2re::lua {
         for (const s_lua_saved_storage& saved : snapshot->storage) {
             s_lua_mod_runtime* runtime = Find_Mod_Runtime(
                 candidate_runtimes, saved.package_id.c_str());
-            if (!Restore_Mod_Storage(runtime,
+            if (!Restore_Mod_Storage(owner, runtime,
                     saved.storage_version,
                     saved.bytes.data(),
                     saved.bytes.size(),
-                    diagnostic, world)) {
+                    diagnostic, world ? world : &owner.world)) {
                 return false;
             }
         }
         if (!defer_lifecycle &&
-            !Dispatch_Lua_Save_Snapshot_Lifecycle(snapshot,
+            !Dispatch_Lua_Save_Snapshot_Lifecycle(owner, snapshot,
                 candidate_registry,
                 candidate_runtimes,
                 diagnostic, world)) {
@@ -808,7 +802,7 @@ namespace orion2re::lua {
         return true;
     }
 
-    bool Dispatch_Lua_Save_Snapshot_Lifecycle(
+    bool Dispatch_Lua_Save_Snapshot_Lifecycle(::game::s_game& owner,
         const s_lua_save_snapshot* snapshot,
         const s_lua_registry* candidate_registry,
         s_lua_mod_runtime_set* candidate_runtimes,
@@ -822,11 +816,11 @@ namespace orion2re::lua {
                 *candidate_registry,
                 &changes,
                 diagnostic) ||
-            !Dispatch_Configuration_Changed_Event(
-                candidate_runtimes, &changes, diagnostic, world)) {
+            !Dispatch_Configuration_Changed_Event(owner,
+                candidate_runtimes, &changes, diagnostic, world ? world : &owner.world)) {
             return false;
         }
-        return Dispatch_Loaded_Event(candidate_runtimes, diagnostic, world);
+        return Dispatch_Loaded_Event(owner, candidate_runtimes, diagnostic, world ? world : &owner.world);
     }
 
 } // namespace orion2re::lua

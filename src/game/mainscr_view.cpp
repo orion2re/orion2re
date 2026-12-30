@@ -2,9 +2,9 @@
 
 namespace MAINSCR {
     namespace {
-        bool Is_Extended_Max_Map_View() {
+        bool Is_Extended_Max_Map_View(const game::s_game_state& world) {
             return MAP_SCALE::Is_Extended_Max_Map_View_(
-                std::ssize(game::current_state.stars),
+                std::ssize(world.stars),
                 ORIGINAL_MAX_STARS,
                 MOX::cur_map_scale,
                 MOX::max_map_scale);
@@ -31,14 +31,14 @@ namespace MAINSCR {
         HAROLD::User_Box(redraw, message, 0);
     }
 
-    bool Use_Classic_Maximum_Galaxy_Display() {
+    static bool Use_Classic_Maximum_Galaxy_Display(const game::s_game_state& world) {
         return maximum_galaxy_display == MAXIMUM_GALAXY_DISPLAY_CLASSIC &&
-            game::current_state.rules.galaxy_size == GALAXY_SIZE_MAXIMUM &&
-            Is_Extended_Max_Map_View();
+            world.rules.galaxy_size == GALAXY_SIZE_MAXIMUM &&
+            Is_Extended_Max_Map_View(world);
     }
 
-    bool Use_Maximum_Galaxy_Overview() {
-        return Is_Extended_Max_Map_View() && !Use_Classic_Maximum_Galaxy_Display();
+    bool Use_Maximum_Galaxy_Overview(const game::s_game_state& world) {
+        return Is_Extended_Max_Map_View(world) && !Use_Classic_Maximum_Galaxy_Display(world);
     }
 
     int16_t __cdecl Get_New_Paralax_XYs(int16_t target_map_x, int16_t target_map_y, int16_t scale) {

@@ -33,7 +33,7 @@ namespace TECHINIT {
         const int16_t* starting_fields,
         std::string* diagnostic);
 
-    bool Finalize_Configured_New_Game_Technology(
+    bool Finalize_Configured_New_Game_Technology(game::s_game& owner,
         std::string* diagnostic);
 
     /**

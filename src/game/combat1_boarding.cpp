@@ -1,7 +1,7 @@
 #include "pch.h"
 
 namespace COMBAT1 {
-    void __cdecl Initiate_Boarding_Action(int16_t attacker_idx, int16_t defender_idx) {
+    void Initiate_Boarding_Action(const game::s_game_state& world, int16_t attacker_idx, int16_t defender_idx) {
         bool can_board = true;
         int16_t range = CMBTAI::Range_To_Ship_Squares(attacker_idx, defender_idx);
         int16_t has_transporters = COMBINIT::Does_Combat_Ship_Have_Special(attacker_idx, SPECIAL_TRANSPORTERS);
@@ -13,7 +13,7 @@ namespace COMBAT1 {
         int msg_idx = 0;
 
         const BOARDING::e_boarding_filter boarding_filter =
-            BOARDING::Filter_Boarding(game::current_state, game::current_combat, attacker_idx, defender_idx);
+            BOARDING::Filter_Boarding(world, game::current_combat, attacker_idx, defender_idx);
         if (boarding_filter != BOARDING::e_boarding_filter::allowed) {
             can_board = false;
             const char* warning = nullptr;
@@ -47,7 +47,7 @@ namespace COMBAT1 {
         } else if (range > max_range) {
             can_board = false;
             msg_idx = 0x42; // Out of range
-        } else if (has_transporters != 1 && COMBAT1::Calc_Current_Speed(defender_idx) > 0) {
+        } else if (has_transporters != 1 && COMBAT1::Calc_Current_Speed(world, game::current_combat, defender_idx) > 0) {
             can_board = false;
             msg_idx = 0x43; // Ship moving too fast
         } else if (MOX::combat_data[MOX::cur_ship].marine_count == 0) {

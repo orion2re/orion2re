@@ -14,13 +14,21 @@ namespace HACCESS {
     }
 
     int16_t __cdecl Ship_Icon_Star_Id(int16_t ship_icon_idx) {
+        return Ship_Icon_Star_Id(game::current_state, ship_icon_idx);
+    }
+
+    int16_t Ship_Icon_Star_Id(const game::s_game_state& world, int16_t ship_icon_idx) {
         int16_t node_idx = MOX::ship_icon[ship_icon_idx].node_idx;
         int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
 
-        return game::Ship_Orbit_Row(game::current_state, ship_slots::At(game::current_state, ship_idx).position);
+        return game::Ship_Orbit_Row(world, ship_slots::At(world, ship_idx).position);
     }
 
     game::owner_slot __cdecl Ship_Owner(int16_t ship_idx) {
+        return Ship_Owner(game::current_state, ship_idx);
+    }
+
+    game::owner_slot Ship_Owner(const game::s_game_state& world, int16_t ship_idx) {
         int16_t error_code = 0;
 
         if (ship_idx < 0) {
@@ -28,7 +36,7 @@ namespace HACCESS {
         } else if (ship_idx >= MAX_SHIPS) {
             error_code = 2;
         } else {
-            const auto owner = ship_slots::Owner(game::current_state, ship_idx).code;
+            const auto owner = ship_slots::Owner(world, ship_idx).code;
             if (owner < 0) {
                 error_code = 3;
             } else if (owner > 15) {
@@ -37,16 +45,16 @@ namespace HACCESS {
         }
 
         if (error_code == 0) {
-            return ship_slots::Owner(game::current_state, ship_idx);
+            return ship_slots::Owner(world, ship_idx);
         }
 
         char message[200];
         int32_t current_owner = -1;
         if (ship_idx >= 0 && ship_idx < MAX_SHIPS) {
-            current_owner = ship_slots::Owner(game::current_state, ship_idx).code;
+            current_owner = ship_slots::Owner(world, ship_idx).code;
         }
 
-        snprintf(message, sizeof(message), "Memory Corruption! val == %d, ship_id == %d, owner == %d stardate = %d\n", (int)error_code, ship_idx, current_owner, game::current_state.stardate);
+        snprintf(message, sizeof(message), "Memory Corruption! val == %d, ship_id == %d, owner == %d stardate = %d\n", (int)error_code, ship_idx, current_owner, world.stardate);
 
         exitm::Exit_With_Message(message);
 
@@ -200,9 +208,13 @@ namespace HACCESS {
     }
 
     game::owner_slot __cdecl Ship_Icon_Owner(int16_t icon_idx) {
+        return Ship_Icon_Owner(game::current_state, icon_idx);
+    }
+
+    game::owner_slot Ship_Icon_Owner(const game::s_game_state& world, int16_t icon_idx) {
         int16_t node_idx = MOX::ship_icon[icon_idx].node_idx;
 
-        return Ship_Owner(MOX::ship_node[node_idx].ship_idx);
+        return Ship_Owner(world, MOX::ship_node[node_idx].ship_idx);
     }
 
     bool __cdecl Fleet_Movement_Icon_Selected(int16_t icon_idx) {
@@ -693,7 +705,7 @@ namespace HACCESS {
         if (player.id >= MAX_PLAYERS) return;
         const auto key = MAINSCR::hotseat_fleet_box[player.id].stack_ship_id.get();
 
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        MAINSCR::Update_Ship_Icons_In_Between_Turns(game::current_state);
 
         if (const auto* ship = [&] { const auto entry = game::current_state.ships.find(key); return entry == game::current_state.ships.end() ? nullptr : &entry->second; }();
             ship && ship->owner == factions::From_Player(player) && ship->status < 3) {

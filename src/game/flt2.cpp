@@ -772,7 +772,7 @@ namespace FLT2 {
                         MOX::g_ship_move_info) != SHIPMOVE::e_fleet_order_result::applied) {
                     return;
                 }
-                SHIPS::Build_Ship_Icons();
+                SHIPS::Build_Ship_Icons(world);
                 FLT::Set_Fltscrn_Small_Ship_Icon_XYs(0xF, 0x34, 0x131, 0xB6);
                 MOX::draw_fleet_screen_to_back = 1;
                 MOX::old_small_ship_stack_ptr = -1;

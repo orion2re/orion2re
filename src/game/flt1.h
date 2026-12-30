@@ -32,7 +32,7 @@ namespace FLT1 {
 
     void __cdecl Fill_FltScrn_Scroll_Bar();
 
-    void __cdecl Fleet_Screen();
+    void Fleet_Screen(game::s_game& owner);
 
     /** Initializes the fleet-screen scroll bar state and thumb position.
      * @param scroll_bar Scroll bar state to initialize.

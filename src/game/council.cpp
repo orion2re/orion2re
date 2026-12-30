@@ -65,11 +65,11 @@ namespace council {
         return owned_stars >= std::ssize(state.stars) / 2;
     }
 
-    void Check_For_Council_Meeting() {
-        auto& state = game::current_state;
+    void Check_For_Council_Meeting(game::s_game& owner) {
+        auto& state = owner.world;
         if (!Meeting_Is_Due(state, meeting_schedule)) return;
         const int32_t current_turn_offset = state.stardate - 35000;
-        council::Main_Council_Screen();
+        council::Main_Council_Screen(owner);
         state.council.next_meeting_turn = (int16_t)(current_turn_offset + meeting_schedule.meeting_interval);
     }
 
@@ -102,7 +102,8 @@ namespace council {
         fields::Deactivate_Auto_Function();
     }
 
-    void __cdecl Main_Council_Screen() {
+    void Main_Council_Screen(game::s_game& owner) {
+        auto& world = owner.world;
         fields::Deactivate_Help_List();
         fields::Enable_Draw_All_Fields();
         graphics::Reset_Window();
@@ -117,34 +118,34 @@ namespace council {
         MOX2::Get_Auto_Function(&EVENTS::jim_saved_autofunction);
         fields::Deactivate_Auto_Function();
         fields::Clear_Fields();
-        council::Reload_Main_Council_Screen();
+        council::Reload_Main_Council_Screen(world);
         council::council_state = 0;
-        game::current_state.council.phase = game::e_council_phase::convened;
+        world.council.phase = game::e_council_phase::convened;
         council::council_nominee_vote_total[0] = 0;
         council::council_nominee_vote_total[1] = 0;
         fields::Assign_Auto_Function(council::Draw_Main_Council_Screen, 2);
 
         while (council::council_state != 0x63 /* 'c' */) {
-            council::Get_Council_Message();
+            council::Get_Council_Message(world);
             council::Control_Main_Council_Screen();
             council::Next_Council_State();
             if (council::council_state == 2) {
-                council::Council_Votes();
-                council::Council_Finished_Voting();
-                council::Council_Accept_Ruling();
+                council::Council_Votes(world);
+                council::Council_Finished_Voting(world);
+                council::Council_Accept_Ruling(world);
             }
         }
 
         fields::Deactivate_Auto_Function();
         fields::Clear_Fields();
-        game::current_state.report_progress.something_interesting_happened[MOX::Legacy_Local_Player_Slot()] = 1;
+        world.report_progress.something_interesting_happened[MOX::Legacy_Local_Player_Slot()] = 1;
         file_ani::Reset_File_Animation_Buffer();
         JIM::Play_Background_Music();
         ERIC::Set_Fade_Percent(0);
         ERIC::Fast_Fade_Out();
         RUSS::Release_All_Blocks(MOX::screen_seg);
         MOX2::Put_Auto_Function(&EVENTS::jim_saved_autofunction);
-        MISC::Fade_Into_Screen(MAINSCR::Draw_Main_Screen, &MOX::draw_main_screen_to_back, 0);
+        MISC::Fade_Into_Screen(owner, MAINSCR::Draw_Main_Screen, &MOX::draw_main_screen_to_back, 0);
     }
 
     void __cdecl Draw_Main_Council_Screen() {
@@ -212,7 +213,7 @@ namespace council {
         RUSS::Mox_Update();
     }
 
-    void Council_Player_Vote() {
+    void Council_Player_Vote(game::s_game_state& world) {
         char list_items[4][25];
         char title_msg[48];
         int16_t vote_choice = 0;
@@ -222,7 +223,7 @@ namespace council {
 
         fields::Assign_Auto_Function(council::Draw_Main_Council_Screen, 2);
 
-        council::council_vote_cast = council::Get_Num_Votes(game::current_state, MOX::local_player);
+        council::council_vote_cast = council::Get_Num_Votes(world, MOX::local_player);
         council::council_voter = MOX::local_player;
 
         for (int i = 0; i < 4; ++i) {
@@ -235,13 +236,13 @@ namespace council {
         if (MOX::local_player == council::council_nominee_[0]) {
             JIM::Get_Text_Message("jimtext.lbx", 24 /* ME */, list_items[0], sizeof(list_items[0]));
         } else {
-            snprintf(list_items[0], sizeof(list_items[0]), "  %s", game::current_state.players.at(council::council_nominee_[0].id).name);
+            snprintf(list_items[0], sizeof(list_items[0]), "  %s", world.players.at(council::council_nominee_[0].id).name);
         }
 
         if (MOX::local_player == council::council_nominee_[1]) {
             JIM::Get_Text_Message("jimtext.lbx", 24 /* ME */, list_items[1], sizeof(list_items[1]));
         } else {
-            snprintf(list_items[1], sizeof(list_items[1]), "  %s", game::current_state.players.at(council::council_nominee_[1].id).name);
+            snprintf(list_items[1], sizeof(list_items[1]), "  %s", world.players.at(council::council_nominee_[1].id).name);
         }
 
         JIM::Get_Text_Message("jimtext.lbx", 25 /* ABSTAIN */, list_items[2], sizeof(list_items[2]));
@@ -264,19 +265,19 @@ namespace council {
         if (selection == 0) {
             council::winning_player = council::council_nominee_[0];
             vote_choice = 1;
-            game::current_state.players.at(council::council_voter.id).council_voted_for = council::council_nominee_[0];
+            world.players.at(council::council_voter.id).council_voted_for = council::council_nominee_[0];
         } else if (selection == 1) {
             council::winning_player = council::council_nominee_[1];
             vote_choice = 2;
-            game::current_state.players.at(council::council_voter.id).council_voted_for = council::council_nominee_[1];
+            world.players.at(council::council_voter.id).council_voted_for = council::council_nominee_[1];
         } else if (selection == 2) {
             vote_choice = 0;
-            game::current_state.players.at(council::council_voter.id).council_voted_for = game::NO_PLAYER;
+            world.players.at(council::council_voter.id).council_voted_for = game::NO_PLAYER;
         } else {
             vote_choice = 0;
         }
 
-        council::Council_Vote_Result((int8_t)vote_choice, MOX::local_player);
+        council::Council_Vote_Result(world, (int8_t)vote_choice, MOX::local_player);
         fields::Clear_Fields();
         fields::Deactivate_Auto_Function();
         council::council_voter = game::NO_PLAYER;
@@ -298,7 +299,7 @@ namespace council {
         }
     }
 
-    void Council_Vote_Result(int8_t vote_choice, game::id_player player) {
+    void Council_Vote_Result(game::s_game_state& world, int8_t vote_choice, game::id_player player) {
         if (vote_choice == 0) {
             council::council_state = 3;
         } else if (vote_choice == 1 || vote_choice == 2) {
@@ -306,8 +307,8 @@ namespace council {
             council::council_vote_for = vote_choice - 1;
         }
 
-        Record_Ballot(game::current_state, player, vote_choice, council_vote_cast, council_nominee_, council_nominee_vote_total);
-        council::Get_Council_Message();
+        Record_Ballot(world, player, vote_choice, council_vote_cast, council_nominee_, council_nominee_vote_total);
+        council::Get_Council_Message(world);
         council::Control_Main_Council_Screen();
     }
 
@@ -396,8 +397,7 @@ namespace council {
         return total;
     }
 
-    void __cdecl Council_Votes() {
-        auto& state = game::current_state;
+    void Council_Votes(game::s_game_state& state) {
         const auto local = MOX::local_player;
         const std::span<const game::id_player, 2> nominees{council_nominee_};
         const std::span<const game::id_player> members{council_members, council_total_members};
@@ -408,22 +408,21 @@ namespace council {
                 const auto choice = Choose_NPC_Ballot(state, voter, nominees);
                 council_vote_cast = weights[i];
                 council_voter = voter;
-                Council_Vote_Result(choice, voter);
+                Council_Vote_Result(state, choice, voter);
             }
         }
         for (int8_t i = 0; i < 2; ++i) {
             if (nominees[i] != local) {
                 council_vote_cast = council_nominee_votes[i];
                 council_voter = nominees[i];
-                Council_Vote_Result(council_vote_cast >= 1 ? i + 1 : 0, council_voter);
+                Council_Vote_Result(state, council_vote_cast >= 1 ? i + 1 : 0, council_voter);
             }
         }
-        Council_Player_Vote();
+        Council_Player_Vote(state);
     }
 
-    void __cdecl Reload_Main_Council_Screen() {
+    void Reload_Main_Council_Screen(const game::s_game_state& state) {
         s_animation_header* mouse_h;
-        const auto& state = game::current_state;
 
         council_mouse_bitmap = allocate::Allocate_First_Block(MOX::screen_seg, 917 /* 0x395 */);
         mouse_h = (s_animation_header*)farload::Far_Reload_Next(council::LBX_00559a74, 0, MOX::screen_seg);
@@ -446,7 +445,7 @@ namespace council {
             {council_member_votes, council_total_members}, council_nominee_votes);
 
         for (int16_t i = 0; i < (int16_t)council_total_members; ++i) {
-            uint8_t race = game::current_state.players.at(council_members[i].id).race;
+            uint8_t race = state.players.at(council_members[i].id).race;
             int16_t resource_idx = (int16_t)race * 6 + i + 2;
             if (i == 0) {
                 council_light_race_seg[i] = (s_animation_header*)farload::Far_Reload(council::lbx_00559a68, resource_idx, MOX::screen_seg);
@@ -457,9 +456,9 @@ namespace council {
         }
 
         RUSS::Mox_Update();
-        uint8_t nominee0_race = game::current_state.players.at(council_nominee_[0].id).race;
+        uint8_t nominee0_race = state.players.at(council_nominee_[0].id).race;
         council_nominees_seg[0] = (s_animation_header*)farload::Far_Reload_Next(council::lbx_00559a68, (int16_t)nominee0_race * 2 + 158 /* 0x9E */, MOX::screen_seg);
-        uint8_t nominee1_race = game::current_state.players.at(council_nominee_[1].id).race;
+        uint8_t nominee1_race = state.players.at(council_nominee_[1].id).race;
         council_nominees_seg[1] = (s_animation_header*)farload::Far_Reload_Next(council::lbx_00559a68, (int16_t)nominee1_race * 2 + 159 /* 0x9F */, MOX::screen_seg);
 
         council_no_votes_message = (char*)allocate::Allocate_Next_Block(MOX::screen_seg, 30 /* 0x1E */);
@@ -483,7 +482,7 @@ namespace council {
         council_voter = game::NO_PLAYER;
     }
 
-    void __cdecl Get_Council_Message() {
+    void Get_Council_Message(const game::s_game_state& world) {
         char temp_buffer[80];
 
         switch (council_state) {
@@ -517,7 +516,7 @@ namespace council {
 
             case 6:
                 JIM::Get_Text_Message("jimtext.lbx", 21, council_message, 200);
-                if (game::current_state.council.phase == game::e_council_phase::local_nominee_won) {
+                if (world.council.phase == game::e_council_phase::local_nominee_won) {
                     JIM::Get_Text_Message("jimtext.lbx", 22, temp_buffer, sizeof(temp_buffer));
                     JIM::Decode_Text_Race(temp_buffer, winning_player, sizeof(temp_buffer));
                     strlcat(council_message, temp_buffer, 210);
@@ -541,8 +540,8 @@ namespace council {
         return -1;
     }
 
-    void __cdecl Council_Finished_Voting() {
-        const auto winner = Resolve_Ballots(game::current_state, MOX::local_player, council_total_votes,
+    void Council_Finished_Voting(game::s_game_state& world) {
+        const auto winner = Resolve_Ballots(world, MOX::local_player, council_total_votes,
             council_nominee_, council_nominee_vote_total);
         if (winner >= 0) {
             council::council_vote_for = winner;
@@ -551,7 +550,7 @@ namespace council {
             council::council_state = 5;
         }
 
-        council::Get_Council_Message();
+        council::Get_Council_Message(world);
         council::Control_Main_Council_Screen();
         council::Next_Council_State();
     }
@@ -582,7 +581,7 @@ namespace council {
         diplomac::Declare_War(state, opposition, local);
     }
 
-    void Council_Accept_Ruling() {
+    void Council_Accept_Ruling(game::s_game_state& world) {
         char choice_labels[3][25];
         char prompt_text[40];
         int8_t list_metadata[2];
@@ -590,7 +589,7 @@ namespace council {
 
         fields::Assign_Auto_Function(Draw_Main_Council_Screen, 2);
 
-        const auto phase = game::current_state.council.phase;
+        const auto phase = world.council.phase;
         if (phase == game::e_council_phase::local_nominee_won || phase == game::e_council_phase::other_nominee_won) {
             *council::council_message = '\0';
             fonts::Set_Outline_Color(0, 0);
@@ -618,20 +617,20 @@ namespace council {
                 const auto winner = council::council_nominee_[council::council_vote_for];
 
                 if (MOX::local_player == winner) {
-                    Council_Player_Voted_Winner();
+                    Council_Player_Voted_Winner(world);
                     ERIC::Play_Diplomatic_Win_Flic();
                 }
 
-                Record_Accepted_Winner(game::current_state, winner);
+                Record_Accepted_Winner(world, winner);
             } else if (selection == 1) {
                 council::council_state = 6;
                 council::winning_player = Rejection_Leader(MOX::local_player, council_nominee_, council_vote_for);
 
-                council::Get_Council_Message();
+                council::Get_Council_Message(world);
                 council::Control_Main_Council_Screen();
                 council::Next_Council_State();
 
-                Settle_Rejected_Ruling(game::current_state, MOX::local_player, council::winning_player, MOX::Tech_Grant_Context());
+                Settle_Rejected_Ruling(world, MOX::local_player, council::winning_player, MOX::Tech_Grant_Context());
             }
         }
 
@@ -639,7 +638,7 @@ namespace council {
         fields::Clear_Fields();
     }
 
-    void Council_Player_Voted_Winner() {
+    void Council_Player_Voted_Winner(game::s_game_state& world) {
         memset(player_voted_winner_message_id, 0xff, sizeof(player_voted_winner_message_id));
 
         fields::Assign_Auto_Function(Draw_Council_Player_Voted_Winner, 2);
@@ -647,12 +646,12 @@ namespace council {
         /* Select the nominee index opposite to the player's vote. */
         member_response_shown.fill(false);
         const auto other_nominee = council_nominee_[council_vote_for == 0 ? 1 : 0];
-        Drive_Council_Player_Voted_Winner(other_nominee, 0);
+        Drive_Council_Player_Voted_Winner(world, other_nominee);
 
         if (council_total_members != 0) {
             for (int i = 0; i < (int)council_total_members; ++i) {
                 member_response_shown[i] = true;
-                Drive_Council_Player_Voted_Winner(council_members[i], 0);
+                Drive_Council_Player_Voted_Winner(world, council_members[i]);
             }
         }
     }
@@ -735,12 +734,11 @@ namespace council {
         return (int32_t)game_random::Random(state, 200) <= (int32_t)vote_score;
     }
 
-    void __cdecl Get_Player_Voted_Winner_Message(int16_t unused_callback_arg) {
-        (void)unused_callback_arg;
+    void Get_Player_Voted_Winner_Message(game::s_game_state& world) {
         int16_t message_idx;
         do {
             /* BUG: message_idx can be -1 if Random_(14) returns 0. */
-            message_idx = (int16_t)game_random::Random(14) - 1;
+            message_idx = (int16_t)game_random::Random(world, 14) - 1;
         } while (player_voted_winner_message_id[message_idx] != 0xFF);
 
         player_voted_winner_message_id[message_idx] = (uint8_t)message_idx;
@@ -752,10 +750,10 @@ namespace council {
             message_idx + 1, council_message, 200);
     }
 
-    void Drive_Council_Player_Voted_Winner(game::id_player player, int16_t unused_callback_arg) {
-        Get_Player_Voted_Winner_Message(unused_callback_arg);
+    void Drive_Council_Player_Voted_Winner(game::s_game_state& world, game::id_player player) {
+        Get_Player_Voted_Winner_Message(world);
 
-        int16_t race_anim_id = game::current_state.players.at(player.id).race + 0xB8;
+        int16_t race_anim_id = world.players.at(player.id).race + 0xB8;
         file_ani::Open_Multi_File_Animation("council.LBX", race_anim_id, 1);
 
         bool exit_loop = false;

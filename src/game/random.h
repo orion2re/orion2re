@@ -29,7 +29,7 @@ namespace game_random {
     /** Seeds the generator from the current time value.
      *  @param None.
      */
-    uint32_t __cdecl Randomize();
+    uint32_t Randomize(game::s_game_state& world);
 
     /** Returns a random value in the range 1 through the supplied maximum.
      *  A zero maximum returns one without advancing the random seed.
@@ -37,9 +37,7 @@ namespace game_random {
      */
     uint32_t __cdecl Random(uint32_t max_val);
 
-    inline uint32_t Random(game::s_game_state& world, uint32_t max_val) {
-        return &world == &game::current_state ? Random(max_val) : Random_From_Seed(world.random_seed, max_val);
-    }
+    uint32_t Random(game::s_game_state& world, uint32_t max_val);
 
     /** Uses an independent, advancing seed for visual and sound choices only.
      *  Returns 1 through max_val, or one for a zero maximum, without changing
@@ -52,11 +50,6 @@ namespace game_random {
             const auto target = i + Random(world, static_cast<uint32_t>(values.size()) - i) - 1;
             std::swap(values[i], values[target]);
         }
-    }
-
-    template <class T>
-    void Shuffle(std::span<T> values) {
-        Shuffle(game::current_state, values);
     }
 
 } // namespace game_random

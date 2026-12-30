@@ -82,21 +82,19 @@ namespace PLNTSUM {
         return found_outpost_ship != 0;
     }
 
-    bool __cdecl Planet_Is_Outpost_Planet(game::id_planet planet_idx) {
-        const auto& state = game::current_state;
+    bool Planet_Is_Outpost_Planet(const game::s_game_state& state, game::id_planet planet_idx) {
         const auto colony = state.colonies.find(state.planets.at(planet_idx).colony_id);
         return colony != state.colonies.end() && colony->second.outpost_flag != 0;
     }
 
-    bool __cdecl Planet_Has_Players_Colony(game::id_planet planet_idx) {
-        const auto& state = game::current_state;
+    bool Planet_Has_Players_Colony(const game::s_game_state& state, game::id_planet planet_idx) {
         const auto colony = state.colonies.find(state.planets.at(planet_idx).colony_id);
         return colony != state.colonies.end() && legacy_world::Encode_Player_Slot(colony->second.owner) == MOX::Legacy_Local_Player_Slot();
     }
 
-    bool __cdecl Planet_Has_Been_Visited(game::id_planet planet_index) {
-        bool visited = HAROLD::Player_Has_Visited(MOX::local_player, game::Star_Row(game::current_state, game::current_state.planets.at(planet_index).star_id));
-        bool omniscient = HAROLD::Player_Is_Omniscient(MOX::local_player);
+    bool Planet_Has_Been_Visited(const game::s_game_state& state, game::id_planet planet_index) {
+        bool visited = HAROLD::Player_Has_Visited(state, MOX::local_player, game::Star_Row(state, state.planets.at(planet_index).star_id));
+        bool omniscient = HAROLD::Player_Is_Omniscient(state, MOX::local_player);
 
         if (omniscient || visited) {
             return true;
@@ -105,24 +103,23 @@ namespace PLNTSUM {
         return false;
     }
 
-    bool __cdecl Planet_In_Range_Of_A_Colony(game::id_planet planet_idx) {
-        s_star_data* star = &game::current_state.stars.at(game::current_state.planets.at(planet_idx).star_id);
+    bool Planet_In_Range_Of_A_Colony(const game::s_game_state& state, game::id_planet planet_idx) {
+        const auto& star = state.stars.at(state.planets.at(planet_idx).star_id);
 
-        return SHIPMOVE::Star_In_Extended_Range_Of_Player(game::current_state, *star, MOX::local_player);
+        return SHIPMOVE::Star_In_Extended_Range_Of_Player(state, star, MOX::local_player);
     }
 
-    bool __cdecl Planet_Is_Enemy_Controlled(game::id_planet planet_idx, game::id_player player) {
+    bool Planet_Is_Enemy_Controlled(const game::s_game_state& state, game::id_planet planet_idx, game::id_player player) {
         bool result = false;
         const auto owner = factions::From_Player(player);
-        int16_t star_idx = game::Star_Row(game::current_state, game::current_state.planets.at(planet_idx).star_id);
+        int16_t star_idx = game::Star_Row(state, state.planets.at(planet_idx).star_id);
 
         for (int16_t i = 0; i < 5; ++i) {
             if (result) {
                 return result;
             }
-            const auto p_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[i];
+            const auto p_idx = state.stars.at(game::Star_Key_At_Row(state, star_idx)).orbit_planet_ids[i];
             if (p_idx != game::NO_PLANET) {
-                const auto& state = game::current_state;
                 const auto colony = state.colonies.find(state.planets.at(p_idx).colony_id);
                 if (colony != state.colonies.end() && colony->second.owner != player) {
                     result = true;
@@ -142,8 +139,8 @@ namespace PLNTSUM {
                     done_traversing = true;
                 } else {
                     int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
-                    const auto& ship = ship_slots::At(game::current_state, ship_idx);
-                    if (game::Ship_Orbit_Row(game::current_state, ship.position) == star_idx) {
+                    const auto& ship = ship_slots::At(state, ship_idx);
+                    if (game::Ship_Orbit_Row(state, ship.position) == star_idx) {
                         if (ship.owner != owner) {
                             done_traversing = true;
                             result = true;
@@ -324,16 +321,16 @@ namespace PLNTSUM {
         }
     }
 
-    void __cdecl Set_Planet_Explored_Flags() {
+    void Set_Planet_Explored_Flags(const game::s_game_state& state) {
         Reset_Explored_Planets();
 
         bool has_omniscience_trait =
-            game::current_state.players.at(MOX::local_player.id).traits[TRAIT_OMNISCIENCE] != 0;
+            state.players.at(MOX::local_player.id).traits[TRAIT_OMNISCIENCE] != 0;
 
-        for (const auto& [id, planet] : game::current_state.planets) {
-            int16_t star_idx = game::Star_Row(game::current_state, planet.star_id);
+        for (const auto& [id, planet] : state.planets) {
+            int16_t star_idx = game::Star_Row(state, planet.star_id);
             if (has_omniscience_trait ||
-                HAROLD::Player_Has_Visited(MOX::local_player, star_idx)) {
+                HAROLD::Player_Has_Visited(state, MOX::local_player, star_idx)) {
                 explored_planets.insert(id);
             }
         }
@@ -606,7 +603,8 @@ namespace PLNTSUM {
         Update_Ship_Etas();
     }
 
-    void __cdecl Filter_Explored_Planets(int16_t* summary_count) {
+    void Filter_Explored_Planets(game::s_game& owner, int16_t* summary_count) {
+        const auto& world = owner.world;
         int16_t original_count = *summary_count;
         allocate::Push_Block(MOX::screen_seg);
 
@@ -617,24 +615,24 @@ namespace PLNTSUM {
 
         *summary_count = 0;
 
-        for (const auto id : game::current_state.planet_order) {
-            RUSS::Mox_Update();
+        for (const auto id : world.planet_order) {
+            RUSS::Mox_Update(owner);
 
-            auto& planet = game::current_state.planets.at(id);
+            const auto& planet = world.planets.at(id);
             bool passes_filter = true;
 
             // Initial requirements: must be a planet, not owned by player, not an outpost
             if (planet.planet_type != PLANET_TYPE_PLANET) {
                 passes_filter = false;
-            } else if (Planet_Has_Players_Colony(id)) {
+            } else if (Planet_Has_Players_Colony(world, id)) {
                 passes_filter = false;
-            } else if (Planet_Is_Outpost_Planet(id)) {
+            } else if (Planet_Is_Outpost_Planet(world, id)) {
                 passes_filter = false;
             }
 
             // Visitation and Exploration requirements
             if (passes_filter) {
-                if (!Planet_Has_Been_Visited(id)) {
+                if (!Planet_Has_Been_Visited(world, id)) {
                     passes_filter = false;
                 } else if (PLNTSUM::filter_out_enemy_controlled_planets != 0 &&
                     !explored_planets.contains(id)) {
@@ -644,14 +642,14 @@ namespace PLNTSUM {
 
             // Optional environmental/range filters
             if (passes_filter) {
-                if (PLNTSUM::filter_out_planets_out_of_range != 0 && !Planet_In_Range_Of_A_Colony(id)) {
+                if (PLNTSUM::filter_out_planets_out_of_range != 0 && !Planet_In_Range_Of_A_Colony(world, id)) {
                     passes_filter = false;
                 }
                 if (passes_filter && PLNTSUM::filter_out_adverse_gravity_planets != 0 &&
-                    Productivity_Penalty(game::current_state.players.at(MOX::local_player.id), planet.gravity_class) > 0) {
+                    Productivity_Penalty(world.players.at(MOX::local_player.id), planet.gravity_class) > 0) {
                     passes_filter = false;
                 }
-                if (passes_filter && PLNTSUM::filter_out_enemy_controlled_planets != 0 && Planet_Is_Enemy_Controlled(id, MOX::local_player)) {
+                if (passes_filter && PLNTSUM::filter_out_enemy_controlled_planets != 0 && Planet_Is_Enemy_Controlled(world, id, MOX::local_player)) {
                     passes_filter = false;
                 }
                 if (passes_filter && PLNTSUM::filter_out_hostile_environment_planets != 0 && planet.food_per_farmer <= 0) {
@@ -666,7 +664,7 @@ namespace PLNTSUM {
             // If all conditions met, record planet summary
             if (passes_filter) {
                 s_plntsum_planet* p_sum = &temp_buffer[*summary_count];
-                p_sum->max_pop = COLCALC::Planet_Max_Population_For_Player(&planet, MOX::local_player);
+                p_sum->max_pop = COLCALC::Planet_Max_Population_For_Player(world, &planet, MOX::local_player);
                 p_sum->food_per_farmer = (int16_t)planet.food_per_farmer;
                 p_sum->minerals = (int16_t)COLCALC::minerals_per_mine[planet.mineral_class];
                 p_sum->mineral_class = (int16_t)planet.mineral_class;

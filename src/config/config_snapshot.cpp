@@ -746,16 +746,16 @@ namespace config {
         return true;
     }
 
-    bool Apply_Config_Snapshot(SERIAL::Reader_* reader,
+    bool Apply_Config_Snapshot(game::s_game& owner, SERIAL::Reader_* reader,
         const s_config_snapshot_descriptor* descriptor) {
         s_config_snapshot snapshot;
         if (!Read_Config_Snapshot(reader, descriptor, &snapshot)) return false;
         s_cfg_diagnostic diagnostic;
         if (snapshot.has_required_mods) {
             return Reapply_Config_Snapshot(
-                snapshot.required_mods, descriptor, &snapshot.state, &diagnostic);
+                owner, snapshot.required_mods, descriptor, &snapshot.state, &diagnostic);
         }
-        return Commit_Config_Snapshot(descriptor, &snapshot.state, &diagnostic);
+        return Commit_Config_Snapshot(owner, descriptor, &snapshot.state, &diagnostic);
     }
 
 } // namespace config

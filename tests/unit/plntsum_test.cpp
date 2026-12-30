@@ -39,7 +39,7 @@ namespace {
     }
 
     void Check_List(std::vector<int16_t> expected) {
-        PLNTSUM::Filter_Explored_Planets(&MOX::scroll_bar->total_rows);
+        PLNTSUM::Filter_Explored_Planets(game::current_game, &MOX::scroll_bar->total_rows);
         std::vector<int16_t> actual;
         for (int i = 0; i < MOX::scroll_bar->total_rows; ++i) {
             actual.push_back(PLNTSUM::planet_summary[i].planet_id.get().id);
@@ -82,8 +82,8 @@ namespace {
     }
 
     void Build_Planet_List() {
-        PLNTSUM::Set_Planet_Explored_Flags();
-        PLNTSUM::Filter_Explored_Planets(&MOX::scroll_bar->total_rows);
+        PLNTSUM::Set_Planet_Explored_Flags(game::current_state);
+        PLNTSUM::Filter_Explored_Planets(game::current_game, &MOX::scroll_bar->total_rows);
     }
 
     void Check_Field(int16_t field_id, int16_t x, int16_t y, int16_t x_end, int16_t y_end, char hotkey = '\0') {
@@ -127,7 +127,7 @@ DOCTEST_TEST_CASE("mixed minerals remain planet-local across filter permutations
                             Add_Ship(presence == 4 ? 0 : 1,
                                 presence == 6 ? SHIP_LOCATION_MOVING_OFFSET : 0);
                         }
-                        PLNTSUM::Set_Planet_Explored_Flags();
+                        PLNTSUM::Set_Planet_Explored_Flags(game::current_state);
                         for (const auto& order : orders) {
                             int mask = 0;
                             for (int step = 0; step < 7; ++step) {
@@ -171,7 +171,7 @@ DOCTEST_TEST_CASE("destroyed occupants no longer hide mixed-mineral systems") {
     test_colonies::Record(colony_id.id).planet_id = game::id_planet{0};
     game::current_state.players[1].home_planet_id = game::NO_PLANET;
     Add_Ship(1, 0);
-    PLNTSUM::Set_Planet_Explored_Flags();
+    PLNTSUM::Set_Planet_Explored_Flags(game::current_state);
     Set_Filters(7);
     Check_List({});
 
@@ -188,7 +188,7 @@ DOCTEST_TEST_CASE("destroyed occupants no longer hide mixed-mineral systems") {
     MOX::ship_stack_count = 0;
     Check_List({2, 3, 4});
     // Reopening the screen rebuilds exploration flags after the destruction.
-    PLNTSUM::Set_Planet_Explored_Flags();
+    PLNTSUM::Set_Planet_Explored_Flags(game::current_state);
     MOX::scroll_bar->total_rows = 0;
     Check_List({2, 3, 4});
 }
@@ -199,7 +199,7 @@ DOCTEST_TEST_CASE("high planet indices and nonzero player visitation bits remain
             TEST_PLNTSUM::Reset_();
             MOX::local_player = legacy_world::Decode_Player_Slot(player);
             Add_System(MAX_STARS - 1, first);
-            PLNTSUM::Set_Planet_Explored_Flags();
+            PLNTSUM::Set_Planet_Explored_Flags(game::current_state);
             Set_Filters(7);
             DOCTEST_CAPTURE(first);
             DOCTEST_CAPTURE(player);
@@ -216,7 +216,7 @@ DOCTEST_TEST_CASE("presence and range exclusions do not leak between systems") {
     test_planets::Record(0).colony_id = game::id_colony{0};
     test_colonies::Record(0).owner = legacy_world::Decode_Player_Slot(1);
     TEST_PLNTSUM::in_range[1] = false;
-    PLNTSUM::Set_Planet_Explored_Flags();
+    PLNTSUM::Set_Planet_Explored_Flags(game::current_state);
     Set_Filters(7);
     Check_List({12, 13, 14});
     Set_Filters(6);
@@ -238,7 +238,7 @@ DOCTEST_TEST_CASE("Galactic Lore alone reproduces the whole-system exclusion reg
     Add_System(0, 0);
     test_stars::Record(0).visited.reset();
     game::current_state.players[0].has_galactic_lore = 1;
-    PLNTSUM::Set_Planet_Explored_Flags();
+    PLNTSUM::Set_Planet_Explored_Flags(game::current_state);
     Set_Filters(6);
     Check_List({2, 3, 4});
     Set_Filters(7);
@@ -247,7 +247,7 @@ DOCTEST_TEST_CASE("Galactic Lore alone reproduces the whole-system exclusion reg
     Check_List({});
 
     test_stars::Record(0).visited = game::player_bitmap::From_Byte(1);
-    PLNTSUM::Set_Planet_Explored_Flags();
+    PLNTSUM::Set_Planet_Explored_Flags(game::current_state);
     Set_Filters(7);
     Check_List({2, 3, 4});
 }

@@ -15,6 +15,7 @@ namespace HACCESS {
     game::id_star Relocation(const game::s_game_state& state, game::id_star source, game::id_player player);
 
     game::owner_slot __cdecl Ship_Owner(int16_t ship_idx);
+    game::owner_slot Ship_Owner(const game::s_game_state& world, int16_t ship_idx);
     int16_t __cdecl Ship_Stack_From_Saved_Array();
     int16_t __cdecl Node_Ptr_From_Ship_Stack(int16_t index);
 
@@ -27,6 +28,7 @@ namespace HACCESS {
      * @param icon_idx Ship icon index.
      */
     game::owner_slot __cdecl Ship_Icon_Owner(int16_t icon_idx);
+    game::owner_slot Ship_Icon_Owner(const game::s_game_state& world, int16_t icon_idx);
 
     /** Returns the selected design name in the shared temporary buffer.
      * @param player_idx Owning player index.
@@ -97,6 +99,7 @@ namespace HACCESS {
     int16_t __cdecl Ship_Stack_Y(int16_t node_idx);
 
     int16_t __cdecl Ship_Icon_Star_Id(int16_t ship_icon_idx);
+    int16_t Ship_Icon_Star_Id(const game::s_game_state& world, int16_t ship_icon_idx);
 
     int16_t __cdecl Ship_Icon_Ship_Id(int16_t icon_idx);
 

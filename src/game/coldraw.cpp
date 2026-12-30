@@ -44,18 +44,18 @@ namespace COLDRAW {
 
                     if (morale_div2 > 0) {
                         if (is_mini != 0) {
-                            anim = COLONY::C_Anims(8);
+                            anim = COLONY::C_Anims(game::current_state, 8);
                             draw_y = y + 1;
                         } else {
-                            anim = COLONY::C_Anims(5);
+                            anim = COLONY::C_Anims(game::current_state, 5);
                             draw_y = y + 2;
                         }
                     } else {
                         if (is_mini != 0) {
-                            anim = COLONY::C_Anims(9);
+                            anim = COLONY::C_Anims(game::current_state, 9);
                             draw_y = y + 1;
                         } else {
-                            anim = COLONY::C_Anims(6);
+                            anim = COLONY::C_Anims(game::current_state, 6);
                             draw_y = y + 2;
                         }
                     }
@@ -88,14 +88,14 @@ namespace COLDRAW {
         graphics::Set_Window(0, 0, 639 /* 0x27F */, 479 /* 0x1DF */);
         video::Clip_On();
 
-        s_animation_header* anim_35 = COLONY::C_Anims(35 /* 0x23 */);
+        s_animation_header* anim_35 = COLONY::C_Anims(game::current_state, 35 /* 0x23 */);
         animate::Set_Animation_Frame(anim_35, (int32_t)frame1);
-        anim_35 = COLONY::C_Anims(35 /* 0x23 */);
+        anim_35 = COLONY::C_Anims(game::current_state, 35 /* 0x23 */);
         animate::Draw(x, y, anim_35);
 
-        s_animation_header* anim_34 = COLONY::C_Anims(34 /* 0x22 */);
+        s_animation_header* anim_34 = COLONY::C_Anims(game::current_state, 34 /* 0x22 */);
         animate::Set_Animation_Frame(anim_34, (int32_t)frame2);
-        anim_34 = COLONY::C_Anims(34 /* 0x22 */);
+        anim_34 = COLONY::C_Anims(game::current_state, 34 /* 0x22 */);
 
         int16_t y_final = (int16_t)(combined_y_offset + (int32_t)y + 10);
         animate::Draw(x, y_final, anim_34);
@@ -168,7 +168,7 @@ namespace COLDRAW {
                                                             }
                                                         }
                                                         {
-                                                            s_animation_header* anim = COLONY::Colony_Pop_Anim(colony, pop_idx);
+                                                            s_animation_header* anim = COLONY::Colony_Pop_Anim(game::current_state, colony, pop_idx);
                                                             animate::Draw((30 - COLONY::step_squish) * pop_draw_index + left_x, top_y, anim);
                                                         }
                                                         break;

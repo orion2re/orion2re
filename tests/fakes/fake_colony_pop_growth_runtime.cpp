@@ -591,6 +591,8 @@ namespace COLONY {
 }
 
 namespace game_random {
+    uint32_t Random(game::s_game_state&, uint32_t max_val) { return Random(max_val); }
+
     uint32_t __cdecl Random(uint32_t) {
         return 1;
     }
@@ -649,7 +651,7 @@ namespace SHIPS {
 }
 
 namespace MAINSCR {
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {
         ++TEST_COLONY_POP_GROWTH::services.icon_updates;
     }
 }

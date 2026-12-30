@@ -77,7 +77,7 @@ namespace DESIGN {
 
     void __cdecl Print_Ship_Size_Error_Message(int16_t ship_size_index);
 
-    void __cdecl Design_Screen();
+    void Design_Screen(game::s_game& owner);
 
     void __cdecl Draw_Design_Screen();
 

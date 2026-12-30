@@ -107,13 +107,13 @@ namespace COLSUM {
         }
     }
 
-    void __cdecl Draw_Empire_Info() {
+    void Draw_Empire_Info(const game::s_game_state& world) {
         char buffer[200];
 
         COLONY::Set_Colony_Font_To(2);
 
         int16_t player_num = MOX::Legacy_Local_Player_Slot();
-        s_player* player = &game::current_state.players[player_num];
+        const auto* player = &world.players[player_num];
 
         // Part 0: BC
         ERIC::String_Builder2(buffer, sizeof(buffer), 0, ESTRINGS::E_Strings(0x76 /* 118 */), ESTRINGS::s_0_0055110c, ESTRINGS::s_1_00551110, player->bc);
@@ -227,7 +227,7 @@ namespace COLSUM {
         return cmp(turns1, turns2);
     }
 
-    void __cdecl Draw_Colony_Scan_Info(void) {
+    void Draw_Colony_Scan_Info(game::s_game_state& world) {
         int16_t total_roundoff;
         int16_t total_growth;
         game::id_planet planet_idx;
@@ -238,13 +238,13 @@ namespace COLSUM {
         total_growth = 0;
 
         if (COLONY::g_colony_n != game::NO_COLONY) {
-            s_colony* colony = &game::current_state.colonies.at(COLONY::g_colony_n);
+            auto* colony = &world.colonies.at(COLONY::g_colony_n);
             climate_idx = (uint8_t)colony->climate;
             planet_idx = colony->planet_id;
 
             int16_t y_pos = 349 /* 0x15d */;
             for (int16_t i = 0; i < ECON_COUNT; ++i) {
-                COLDRAW::Draw_Colony_Wee_Prod(COLONY::g_colony_n, i, 106, y_pos, 366, 20);
+                COLDRAW::Draw_Colony_Wee_Prod(*colony, i, 106, y_pos, 366, 20);
                 y_pos += 18;
             }
 
@@ -257,7 +257,7 @@ namespace COLSUM {
             }
 
             int32_t inbound_population = 0;
-            s_player* owner = &game::current_state.players.at(colony->owner.id);
+            const auto* owner = &world.players.at(colony->owner.id);
             for (int16_t i = 0; i < owner->settlers_freighted; ++i) {
                 if (owner->settlers[i].destination == colony->planet_id) {
                     inbound_population++;
@@ -283,8 +283,8 @@ namespace COLSUM {
                            "2";
             }
 
-            s_planet_data* planet = &game::current_state.planets.at(planet_idx);
-            int16_t max_pop = COLCALC::Planet_Max_Population_For_Player(planet, MOX::local_player);
+            const auto* planet = &world.planets.at(planet_idx);
+            int16_t max_pop = COLCALC::Planet_Max_Population_For_Player(world, planet, MOX::local_player);
             const char* format = ESTRINGS::E_Strings(74 /* 0x4a */);
             if (strstr(format, "%s%d") == nullptr) {
                 uint8_t language = MOX::settings.language;

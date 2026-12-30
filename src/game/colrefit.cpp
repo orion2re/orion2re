@@ -25,9 +25,9 @@ namespace COLREFIT {
                 ship.position.star_id == MOX::screen_star_id && ship.d.ship_type == SHIP_TYPE_COMBAT;
         }
 
-        s_ship_data* Find_Refit_Ship(game::id_ship key) {
-            const auto ship_entry = game::current_state.ships.find(key);
-            auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
+        s_ship_data* Find_Refit_Ship(game::s_game_state& world, game::id_ship key) {
+            const auto ship_entry = world.ships.find(key);
+            auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             return ship && Can_List_Ship(*ship) ? ship : nullptr;
         }
 
@@ -55,9 +55,8 @@ namespace COLREFIT {
         }
     }
 
-    void __cdecl Build_Ship_List() {
+    void Build_Ship_List(const game::s_game_state& state) {
         refit_choices.clear();
-        const auto& state = game::current_state;
         int16_t rows[MAX_SHIPS];
         int16_t count = 0;
         for (int16_t row = 0; row < std::ssize(state.ship_slots); ++row) {
@@ -65,12 +64,12 @@ namespace COLREFIT {
             const auto& ship = ship_slots::At(state, row);
             if (Can_List_Ship(ship)) rows[count++] = row;
         }
-        SHIPSTAK::Sort_Combat_Ship_List(rows, count);
+        SHIPSTAK::Sort_Combat_Ship_List(state, rows, count);
         for (int16_t i = 0; i < count; ++i) refit_choices.push_back(state.ship_slots[rows[i]]);
         n_ships_in_list = static_cast<int16_t>(refit_choices.size());
     }
 
-    game::id_ship Colony_Refit_Popup() {
+    game::id_ship Colony_Refit_Popup(game::s_game& owner) {
         int16_t hovered_field_id;
         int16_t selected_field_id;
         s_scroll_state scroll_data = {0};
@@ -82,7 +81,7 @@ namespace COLREFIT {
         g_scroll_ptr = &scroll_data;
         g_ship_field_list_ptr = ship_field_list;
 
-        Build_Ship_List();
+        Build_Ship_List(owner.world);
 
         first_ship = 0;
         slider_bar_position = (((n_ships_in_list + 5) / 5) - 3) * 5;
@@ -103,20 +102,20 @@ namespace COLREFIT {
 
         graphics::Set_Window(0, 0, 0x27f, 0x1df);
         video::Clip_On();
-        Draw_Refit_Popup();
+        Draw_Refit_Popup(owner);
         video::Set_Refresh_Stencil();
 
         COLONY::full_draw = 1;
 
         do {
-            selected_field_id = ::fields::Get_Input();
+            selected_field_id = ::fields::Get_Input(owner);
             hovered_field_id = ::fields::Scan_Input();
 
-            Draw_Refit_Popup();
+            Draw_Refit_Popup(owner);
 
-            popup_result = Evaluate_Input(&selected_field_id, &hovered_field_id);
+            popup_result = Evaluate_Input(owner.world, &selected_field_id, &hovered_field_id);
 
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
         } while (esc == 0);
 
         ::fields::Clear_Fields();
@@ -131,17 +130,18 @@ namespace COLREFIT {
         video::Clip_Off();
 
         refit_choices.clear();
-        return Find_Refit_Ship(popup_result) ? popup_result : game::NO_SHIP;
+        return Find_Refit_Ship(owner.world, popup_result) ? popup_result : game::NO_SHIP;
     }
 
-    int16_t Colony_Refit2_Popup(game::id_ship key) {
-        const auto* ship = Find_Refit_Ship(key);
+    int16_t Colony_Refit2_Popup(game::s_game& owner, game::id_ship key) {
+        auto& world = owner.world;
+        const auto* ship = Find_Refit_Ship(world, key);
         if (!ship) return -1;
         int16_t match_count = 0;
         int16_t selected_field_id = 0;
         int16_t hovered_field_id;
         for (int16_t design_idx = 0; design_idx < SHIP_SIZE_COUNT; ++design_idx) {
-            if (game::current_state.players.at(MOX::local_player.id).ship_designs[design_idx].size == ship->d.size) {
+            if (world.players.at(MOX::local_player.id).ship_designs[design_idx].size == ship->d.size) {
                 match_count++;
             }
         }
@@ -160,21 +160,21 @@ namespace COLREFIT {
         MOX2::Get_Auto_Function(&saved_autofunction);
         ::fields::Deactivate_Auto_Function();
         ::fields::Assign_Auto_Function(Draw_Refit2_Popup, 1);
-        Do_Add2_Fields();
+        Do_Add2_Fields(world);
 
         graphics::Set_Window(0, 0, 0x27f, 0x1df);
         video::Clip_On();
-        Draw_Refit2_Popup();
+        Draw_Refit2_Popup(owner);
         video::Set_Refresh_Stencil();
         COLONY::full_draw = 1;
 
         int16_t popup_result = 0;
         do {
-            selected_field_id = ::fields::Get_Input();
+            selected_field_id = ::fields::Get_Input(owner);
             hovered_field_id = ::fields::Scan_Input();
-            Draw_Refit2_Popup();
-            popup_result = Evaluate2_Input(key, &selected_field_id, &hovered_field_id);
-            RUSS::Mox_Sync_Update();
+            Draw_Refit2_Popup(owner);
+            popup_result = Evaluate2_Input(world, key, &selected_field_id, &hovered_field_id);
+            RUSS::Mox_Sync_Update(owner);
         } while (esc == 0);
 
         ::fields::Clear_Fields();
@@ -187,14 +187,14 @@ namespace COLREFIT {
         video::Clip_Off();
 
         refit_target = game::NO_SHIP;
-        if (!Find_Refit_Ship(key)) {
+        if (!Find_Refit_Ship(world, key)) {
             COLBLDG::Clear_Pending_Refit_Design();
             return -1;
         }
         return popup_result;
     }
 
-    game::id_ship Evaluate_Input(int16_t* selected_field_id, int16_t* hovered_field_id) {
+    game::id_ship Evaluate_Input(game::s_game_state& world, int16_t* selected_field_id, int16_t* hovered_field_id) {
         char text[500];
 
         COLREFIT::scanned_ship_index = -1;
@@ -202,15 +202,15 @@ namespace COLREFIT {
         for (int16_t i = 0; i < 15; i++) {
             const auto key = Choice_At(first_ship + i);
             if (g_ship_field_list_ptr[i] != *selected_field_id) continue;
-            auto* ship = Find_Refit_Ship(key);
+            auto* ship = Find_Refit_Ship(world, key);
 
             if (ship) {
                 if (ship->d.picture_num == 44) {
                     GENDRAW::Help(ESTRINGS::E_Strings(0x23F));
                     COLONY::full_draw = 1;
                 } else {
-                    const auto colony = game::current_state.colonies.find(COLONY::screen_colony_id);
-                    if (colony != game::current_state.colonies.end() && COLCALC::Colony_Can_Build_Product(&colony->second, game::Queued_Ship_Product(key))) {
+                    const auto colony = world.colonies.find(COLONY::screen_colony_id);
+                    if (colony != world.colonies.end() && COLCALC::Colony_Can_Build_Product(world, &colony->second, game::Queued_Ship_Product(key))) {
                         if (factions::Legacy_Code(ship->d.previous_owner) == MOX::Legacy_Local_Player_Slot()) {
                             const auto officer = ship->officer_id;
                             if (officer == game::NO_LEADER) {
@@ -222,7 +222,7 @@ namespace COLREFIT {
                                 snprintf(text, sizeof(text), format_str, leader_name);
 
                                 const bool move_officer = GENDRAW::Do_Confirmation_Box(text) != 0;
-                                ship = Find_Refit_Ship(key);
+                                ship = Find_Refit_Ship(world, key);
                                 COLREFIT::esc = 1;
                                 if (!ship || ship->officer_id != officer || factions::Legacy_Code(ship->d.previous_owner) != MOX::Legacy_Local_Player_Slot()) {
                                     return game::NO_SHIP;
@@ -246,7 +246,7 @@ namespace COLREFIT {
         }
 
         for (int16_t i = 0; i < 15; i++) {
-            if (g_ship_field_list_ptr[i] == *hovered_field_id && Find_Refit_Ship(Choice_At(first_ship + i))) {
+            if (g_ship_field_list_ptr[i] == *hovered_field_id && Find_Refit_Ship(world, Choice_At(first_ship + i))) {
                 ERIC::Pulsing_Box((i % 5) * 60 + 161, (i / 5) * 61 + 49, 55, 56, 1, 1, 2);
                 COLREFIT::scanned_ship_index = COLREFIT::first_ship + i;
             }
@@ -287,22 +287,23 @@ namespace COLREFIT {
         return game::NO_SHIP;
     }
 
-    void __cdecl Draw_Refit2_Popup() {
+    void __cdecl Draw_Refit2_Popup(game::s_game& owner) {
+        auto& world = owner.world;
         if (COLONY::full_draw == 0) {
-            Draw_Ship_D_List();
+            Draw_Ship_D_List(world);
         } else {
             COLONY::Set_Colony_Font();
             video::Set_Page_Off();
-            MOX2::Execute_Auto_Function(&saved_autofunction);
+            MOX2::Execute_Auto_Function(owner, saved_autofunction);
             COLONY::full_draw = 1;
             animate::Draw(0x93, 6, anims[0]);
-            Draw_Ship_D_List();
+            Draw_Ship_D_List(world);
             video::Copy_Off_To_Back();
             COLONY::full_draw = 0;
         }
 
         if (scanned_ship_d_index != -1) {
-            Show_Ship_Design(&game::current_state.players.at(MOX::local_player.id).ship_designs[scanned_ship_d_index]);
+            Show_Ship_Design(&world.players.at(MOX::local_player.id).ship_designs[scanned_ship_d_index]);
         }
 
         if (lscanned_field == fields[11]) {
@@ -312,26 +313,26 @@ namespace COLREFIT {
         }
     }
 
-    void __cdecl Draw_Refit_Popup() {
+    void __cdecl Draw_Refit_Popup(game::s_game& owner) {
         COLONY::full_draw = 1;
         if (COLONY::full_draw == 0) {
             Draw_Bar_Indicator();
             if (scanned_ship_index != -1) {
-                Scan_Ship_Info(Choice_At(scanned_ship_index));
+                Scan_Ship_Info(owner.world, Choice_At(scanned_ship_index));
             }
         } else {
             COLONY::Set_Colony_Font();
             video::Set_Page_Off();
-            MOX2::Execute_Auto_Function(&saved_autofunction);
+            MOX2::Execute_Auto_Function(owner, saved_autofunction);
             COLONY::full_draw = 1;
             animate::Draw(0x93, 6, anims[0]);
             Draw_Bar_Indicator();
-            Draw_Ship_List();
+            Draw_Ship_List(owner.world);
             video::Copy_Off_To_Back();
             COLONY::full_draw = 0;
 
             if (scanned_ship_index != -1) {
-                Scan_Ship_Info(Choice_At(scanned_ship_index));
+                Scan_Ship_Info(owner.world, Choice_At(scanned_ship_index));
             }
         }
     }
@@ -359,9 +360,9 @@ namespace COLREFIT {
         BILL::Squeeze_Print_Formatted_Paragraph(168, 248, 305, 169, buffer, 0);
     }
 
-    void __cdecl Do_Add2_Fields() {
+    void Do_Add2_Fields(game::s_game_state& world) {
         ::fields::Clear_Fields();
-        Add2_Fields();
+        Add2_Fields(world);
     }
 
     void __cdecl Add_Fields() {
@@ -427,16 +428,16 @@ namespace COLREFIT {
         }
     }
 
-    void Draw_Ship2(game::id_ship key, int16_t slot_idx) {
-        const auto* ship = Find_Refit_Ship(key);
+    void Draw_Ship2(game::s_game_state& world, game::id_ship key, int16_t slot_idx) {
+        const auto* ship = Find_Refit_Ship(world, key);
         if (!ship) return;
         int16_t y_offset = (slot_idx / 5) * 61;
         int16_t x_offset = (slot_idx % 5) * 60;
 
         COLONY::Remap_Draw_Ship_Centered(x_offset + 188, y_offset + 77, *ship);
 
-        const auto colony = game::current_state.colonies.find(COLONY::screen_colony_id);
-        if (colony == game::current_state.colonies.end() || !COLCALC::Colony_Can_Build_Product(&colony->second, game::Queued_Ship_Product(key))) {
+        const auto colony = world.colonies.find(COLONY::screen_colony_id);
+        if (colony == world.colonies.end() || !COLCALC::Colony_Can_Build_Product(world, &colony->second, game::Queued_Ship_Product(key))) {
             COLONY::Set_Colony_Font_To_Red(1, 1);
             char* text = ESTRINGS::E_Strings(0x18B);
             BILL::Squeeze_Paragraph_Centered(x_offset + 161, y_offset + 49, 55, 56, text, 2);
@@ -457,8 +458,8 @@ namespace COLREFIT {
         }
     }
 
-    void Scan_Ship_Info(game::id_ship key) {
-        auto* ship = Find_Refit_Ship(key);
+    void Scan_Ship_Info(game::s_game_state& world, game::id_ship key) {
+        auto* ship = Find_Refit_Ship(world, key);
         if (!ship) return;
         char buffer[10000];
         STRBUILD::s_builder builder = STRBUILD::Init(buffer, sizeof(buffer));
@@ -468,18 +469,18 @@ namespace COLREFIT {
         BILL::Squeeze_Print_Formatted_Paragraph(168, 248, 283, 169, buffer, 0);
     }
 
-    void __cdecl Draw_Ship_List() {
+    void Draw_Ship_List(game::s_game_state& world) {
         COLONY::Set_Colony_Font_To(1);
 
         for (int16_t i = 0; i < 15; ++i) {
             if (COLONY::full_draw != 0) {
-                Draw_Ship2(Choice_At(first_ship + i), i);
+                Draw_Ship2(world, Choice_At(first_ship + i), i);
             }
         }
     }
 
-    void __cdecl Draw_Ship_D_List() {
-        const auto* ship = Find_Refit_Ship(refit_target);
+    void Draw_Ship_D_List(game::s_game_state& world) {
+        const auto* ship = Find_Refit_Ship(world, refit_target);
         if (!ship) return;
         char buffer[476];
         int16_t player_num = MOX::Legacy_Local_Player_Slot();
@@ -487,7 +488,7 @@ namespace COLREFIT {
         for (int16_t design_idx = 0; design_idx < SHIP_SIZE_COUNT; ++design_idx) {
             int32_t font_color = 0;
 
-            if (game::current_state.players[player_num].ship_designs[design_idx].size == ship->d.size) {
+            if (world.players[player_num].ship_designs[design_idx].size == ship->d.size) {
                 if (fields[5 + design_idx] == lscanned_field) {
                     font_color = 1;
                 }
@@ -497,15 +498,16 @@ namespace COLREFIT {
             COLONY::Set_Colony_Font_To_Reg_Blue(4, font_color);
 
             char* empty_str = ESTRINGS::E_Strings(12);
-            char* selection_name = COLBLDG::Selection_Name(COLBLDG::Colony_Production_From_Ship_Design_Index(design_idx));
+            const auto product = COLBLDG::Colony_Production_From_Ship_Design_Index(design_idx);
+            char* selection_name = COLBLDG::Selection_Name(world, COLONY::colony_handle, product);
 
             if (strcmp(selection_name, empty_str) != 0) {
                 int32_t y = ((179 * (design_idx + 1)) / 8) + 49;
 
-                char* name_to_print = COLBLDG::Selection_Name(COLBLDG::Colony_Production_From_Ship_Design_Index(design_idx));
+                char* name_to_print = COLBLDG::Selection_Name(world, COLONY::colony_handle, product);
                 fonts::Print(183, (int16_t)y, name_to_print);
 
-                char* hull_name = TECHDATA::hull_data[game::current_state.players[player_num].ship_designs[design_idx].size].name;
+                char* hull_name = TECHDATA::hull_data[world.players[player_num].ship_designs[design_idx].size].name;
                 fonts::Print_Right(457, (int16_t)y, hull_name);
 
                 fonts::Print_Centered(320, (int16_t)y, ":");
@@ -530,14 +532,14 @@ namespace COLREFIT {
         fonts::Print_Centered(320, 20, buffer);
     }
 
-    int16_t Evaluate2_Input(game::id_ship key, int16_t* selected_field_id, int16_t* hovered_field_id) {
+    int16_t Evaluate2_Input(game::s_game_state& world, game::id_ship key, int16_t* selected_field_id, int16_t* hovered_field_id) {
         char buffer[500];
 
         scanned_ship_d_index = -1;
         lscanned_field = -1000;
 
         for (int16_t design_idx = 0; design_idx < SHIP_SIZE_COUNT; design_idx++) {
-            const auto* ship = Find_Refit_Ship(key);
+            const auto* ship = Find_Refit_Ship(world, key);
             if (!ship) {
                 esc = 1;
                 return -1;
@@ -547,10 +549,10 @@ namespace COLREFIT {
                 scanned_ship_d_index = design_idx;
             }
             if (*selected_field_id == fields[design_idx + 5]) {
-                if (game::current_state.players.at(MOX::local_player.id).ship_designs[design_idx].size == ship->d.size) {
+                if (world.players.at(MOX::local_player.id).ship_designs[design_idx].size == ship->d.size) {
                     COLBLDG::Set_Pending_Refit_Design(
                         key,
-                        &game::current_state.players.at(MOX::local_player.id).ship_designs[design_idx]);
+                        &world.players.at(MOX::local_player.id).ship_designs[design_idx]);
                     MOX::temp_star_handle = SHIP_SIZE_DOOM_STAR;
                     esc = 1;
                     return -3;
@@ -564,7 +566,7 @@ namespace COLREFIT {
                     sizeof(buffer),
                     ESTRINGS::E_Strings(0x324),
                     ship,
-                    &game::current_state.players.at(MOX::local_player.id).ship_designs[design_idx]);
+                    &world.players.at(MOX::local_player.id).ship_designs[design_idx]);
                 TEXTBOX::Text_Box(ESTRINGS::E_Strings(0x325), buffer);
             }
         }
@@ -596,12 +598,13 @@ namespace COLREFIT {
         return -1;
     }
 
-    void __cdecl Add2_Fields() {
+    void Add2_Fields(game::s_game_state& world) {
         fields[3] = ::fields::Add_Button_Field(
             0x112, 0x1B8, ESTRINGS::E_Strings(0xC), anims[3], ESTRINGS::E_Strings(0xC), 0x28);
 
         for (int16_t design_idx = 0; design_idx < SHIP_SIZE_COUNT; ++design_idx) {
-            if (strcmp(ESTRINGS::E_Strings(0xC), COLBLDG::Selection_Name(COLBLDG::Colony_Production_From_Ship_Design_Index(design_idx))) == 0) {
+            const auto product = COLBLDG::Colony_Production_From_Ship_Design_Index(design_idx);
+            if (strcmp(ESTRINGS::E_Strings(0xC), COLBLDG::Selection_Name(world, COLONY::colony_handle, product)) == 0) {
                 fields[5 + design_idx] = -1000;
             } else {
                 fields[5 + design_idx] = ::fields::Add_Hidden_Field(

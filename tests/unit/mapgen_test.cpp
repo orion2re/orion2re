@@ -18,6 +18,7 @@
 
 namespace TEST_MAPGEN {
     void Reset_();
+    void Use_Seeded_Random_();
     void Set_Planet_(int16_t planet_idx, int16_t star_idx, int8_t orbit,
                      int8_t planet_type, game::id_colony colony_idx);
     void Set_Weighted_Choices_(const int16_t* choices, int16_t count);
@@ -49,13 +50,13 @@ DOCTEST_TEST_CASE("planet size thresholds and mineral climate modifiers use thei
     const uint8_t thresholds[] = {2, 4, 6, 8, 10};
     memcpy(MOX::planet_size_table, thresholds, sizeof(thresholds));
     TEST_MAPGEN::Set_Random_Result_(6);
-    DOCTEST_CHECK(MAPGEN::Generate_Size() == PLANET_SIZE_MEDIUM);
+    DOCTEST_CHECK(MAPGEN::Generate_Size(game::current_state) == PLANET_SIZE_MEDIUM);
     TEST_MAPGEN::Set_Random_Result_(11);
-    DOCTEST_CHECK(MAPGEN::Generate_Size() == 0xff);
+    DOCTEST_CHECK(MAPGEN::Generate_Size(game::current_state) == 0xff);
     MOX::climate_modifier_table[MINERAL_RESOURCE_ABUNDANT] = -3;
-    DOCTEST_CHECK(MAPGEN::Get_Climate_Modifier(MINERAL_RESOURCE_ABUNDANT) == -3);
-    DOCTEST_CHECK(MAPGEN::Get_Climate_Modifier(-1) == 0);
-    DOCTEST_CHECK(MAPGEN::Get_Climate_Modifier(MINERAL_RESOURCE_COUNT) == 0);
+    DOCTEST_CHECK(MAPGEN::Get_Climate_Modifier(game::current_state, MINERAL_RESOURCE_ABUNDANT) == -3);
+    DOCTEST_CHECK(MAPGEN::Get_Climate_Modifier(game::current_state, -1) == 0);
+    DOCTEST_CHECK(MAPGEN::Get_Climate_Modifier(game::current_state, MINERAL_RESOURCE_COUNT) == 0);
 }
 
 DOCTEST_TEST_CASE("satellite count uses the spectral column and one-based random row") {
@@ -63,32 +64,33 @@ DOCTEST_TEST_CASE("satellite count uses the spectral column and one-based random
     test_stars::Record(0).spectral_class = STAR_CLASS_G;
     MOX::class_to_num_satellites[4][STAR_CLASS_G] = 3;
     TEST_MAPGEN::Set_Random_Result_(5);
-    DOCTEST_CHECK(MAPGEN::Generate_Number_Of_Satellites(0) == 3);
+    DOCTEST_CHECK(MAPGEN::Generate_Number_Of_Satellites(game::current_state, test_stars::Record(0)) == 3);
     test_stars::Record(0).spectral_class = STAR_CLASS_BLACK_HOLE;
-    DOCTEST_CHECK(MAPGEN::Generate_Number_Of_Satellites(0) == 0);
+    DOCTEST_CHECK(MAPGEN::Generate_Number_Of_Satellites(game::current_state, test_stars::Record(0)) == 0);
     DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 2);
 }
 
 DOCTEST_TEST_CASE("satellite type rejects impossible inner gas giants and creates companion stars") {
     TEST_MAPGEN::Reset_();
     bool companion = false;
-    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, -1, companion) == MAPGEN_SATELLITE_ASTEROID);
-    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, 5, companion) == MAPGEN_SATELLITE_ASTEROID);
+    const auto star = [&] { return game::Star_Key_At_Slot(game::current_state, 0); };
+    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(game::current_state, star(), -1, companion) == MAPGEN_SATELLITE_ASTEROID);
+    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(game::current_state, star(), 5, companion) == MAPGEN_SATELLITE_ASTEROID);
     for (int roll = 0; roll < 10; ++roll) {
         MOX::orbit_to_satellite_type[roll][0] = MAPGEN_SATELLITE_GAS_GIANT;
     }
-    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, 0, companion) == MAPGEN_SATELLITE_ASTEROID);
+    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(game::current_state, star(), 0, companion) == MAPGEN_SATELLITE_ASTEROID);
     DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 0);
     test_stars::Record(0).spectral_class = STAR_CLASS_B;
     MOX::orbit_to_satellite_type[1][0] = MAPGEN_SATELLITE_COMPANION_STAR;
     TEST_MAPGEN::Set_Random_Result_(2);
-    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, 0, companion) == 5);
+    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(game::current_state, star(), 0, companion) == 5);
     DOCTEST_CHECK(companion);
     DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 2);
     MOX::orbit_to_satellite_type[0][4] = MAPGEN_SATELLITE_INVALID;
     TEST_MAPGEN::Set_Random_Result_(1);
     bool next_star_companion = false;
-    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, 4, next_star_companion) == MAPGEN_SATELLITE_ASTEROID);
+    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(game::current_state, star(), 4, next_star_companion) == MAPGEN_SATELLITE_ASTEROID);
     DOCTEST_CHECK_FALSE(next_star_companion);
 }
 
@@ -96,7 +98,7 @@ DOCTEST_TEST_CASE("legacy planet pruning chooses positions but returns sparse id
     TEST_MAPGEN::Reset_();
     TEST_MAPGEN::Set_Random_Result_(1);
     const game::id_planet first{17}, middle{70000}, last{190001};
-    const auto removed = MAPGEN::Choose_Planets_To_Prune({first, middle, last}, 4, 3);
+    const auto removed = MAPGEN::Choose_Planets_To_Prune(game::current_state, {first, middle, last}, 4, 3);
     DOCTEST_REQUIRE(removed.size() == 2);
     DOCTEST_CHECK(removed[0] == first);
     DOCTEST_CHECK(removed[1] == last);
@@ -105,7 +107,7 @@ DOCTEST_TEST_CASE("legacy planet pruning chooses positions but returns sparse id
 
 DOCTEST_TEST_CASE("pruning a keyed roster preserves surviving IDs, order, and high water mark") {
     TEST_MAPGEN::Reset_();
-    TEST_MAPGEN::Set_Random_Result_(1);
+    TEST_MAPGEN::Use_Seeded_Random_();
     auto state_storage = std::make_unique<game::s_game_state>();
     auto& state = *state_storage;
     game::Create_Star(state);
@@ -157,6 +159,7 @@ namespace {
             static_cast<int16_t>(game::current_state.ship_slots.size()),
         };
         DOCTEST_REQUIRE(orion2re::lua::game::Capture_Ship_Generation_State(
+            game::current_state,
             snapshot.ship_generations.data(), MAX_SHIPS));
         return snapshot;
     }
@@ -176,6 +179,7 @@ namespace {
         DOCTEST_CHECK(game::current_state.player_count == expected.player_count);
         std::vector<uint64_t> ship_generations(MAX_SHIPS);
         DOCTEST_REQUIRE(orion2re::lua::game::Capture_Ship_Generation_State(
+            game::current_state,
             ship_generations.data(), MAX_SHIPS));
         DOCTEST_CHECK(ship_generations == expected.ship_generations);
     }
@@ -239,7 +243,7 @@ DOCTEST_TEST_CASE("planet trimming preserves generated Orion and stable referenc
     test_colonies::Record(0).planet_id = game::id_planet{2};
     const int16_t food_worlds[] = {3};
 
-    MAPGEN::Enforce_Planet_Max(5, food_worlds);
+    MAPGEN::Enforce_Planet_Max(game::current_state, 5, food_worlds);
 
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == 4);
     DOCTEST_CHECK_FALSE(game::current_state.planets.contains(game::id_planet{0}));
@@ -271,7 +275,7 @@ DOCTEST_TEST_CASE("planet trimming counts and removes gas giants at the threshol
         game::current_state.players[0].home_planet_id = game::id_planet{1};
         test_colonies::Record(0).planet_id = game::id_planet{1};
 
-        MAPGEN::Enforce_Planet_Max(limit, {});
+        MAPGEN::Enforce_Planet_Max(game::current_state, limit, {});
 
         const bool trimmed = limit <= 3;
         DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == (trimmed ? 2 : 3));
@@ -298,7 +302,7 @@ DOCTEST_TEST_CASE("planet trimming retains gas giants in protected systems") {
     test_colonies::Record(0).planet_id = game::id_planet{2};
     const int16_t food_worlds[] = {2};
 
-    MAPGEN::Enforce_Planet_Max(2, food_worlds);
+    MAPGEN::Enforce_Planet_Max(game::current_state, 2, food_worlds);
 
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == 5);
     DOCTEST_CHECK(test_stars::Record(3).orbit_planet_ids[1] == game::NO_PLANET);
@@ -322,7 +326,7 @@ DOCTEST_TEST_CASE("planet trimming does not protect star zero when Orion is disa
     game::current_state.players[0].home_planet_id = game::id_planet{1};
     test_colonies::Record(0).planet_id = game::id_planet{1};
 
-    MAPGEN::Enforce_Planet_Max(2, {});
+    MAPGEN::Enforce_Planet_Max(game::current_state, 2, {});
 
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == 1);
     DOCTEST_CHECK_FALSE(game::current_state.planets.contains(game::id_planet{0}));
@@ -345,7 +349,7 @@ DOCTEST_TEST_CASE("planet trimming protects only the supplied food worlds") {
         test_planets::Resize_Dense(2);
         const int16_t food_worlds[] = {protected_star, -1};
 
-        MAPGEN::Enforce_Planet_Max(2, food_worlds);
+        MAPGEN::Enforce_Planet_Max(game::current_state, 2, food_worlds);
 
         DOCTEST_REQUIRE(game::current_state.planets.size() == 1);
         DOCTEST_CHECK(game::current_state.planets.begin()->second.star_id == game::id_star{static_cast<uint32_t>(protected_star)});
@@ -390,7 +394,7 @@ DOCTEST_TEST_CASE("configured planet threshold allows crowded classic galaxies")
                 planet, planet / 5, planet % 5, types[planet % 3], game::NO_COLONY);
         }
 
-        MAPGEN::Enforce_Configured_Planet_Max({});
+        MAPGEN::Enforce_Configured_Planet_Max(game::current_state, {});
 
         DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == test_case.retained);
         for (const auto& [id, body] : game::current_state.planets) {
@@ -403,7 +407,6 @@ DOCTEST_TEST_CASE("configured planet threshold allows crowded classic galaxies")
 
 DOCTEST_TEST_CASE("forced food climate retries the configured weighted distribution") {
     TEST_MAPGEN::Reset_();
-    MOX::g_galaxy_age = GALAXY_AGE_YOUNG;
     MOX::normal_gal_climate_roll_table[
         PLANET_CLIMATE_TOXIC][PLANET_GROUP_LIFE_SUPPORTING] = 1;
     MOX::normal_gal_climate_roll_table[
@@ -418,12 +421,12 @@ DOCTEST_TEST_CASE("forced food climate retries the configured weighted distribut
     };
     TEST_MAPGEN::Set_Weighted_Choices_(choices, 2);
 
-    DOCTEST_CHECK(MAPGEN::Generate_Climate(PLANET_GROUP_LIFE_SUPPORTING, true) ==
+    DOCTEST_CHECK(MAPGEN::Generate_Climate(game::current_state, GALAXY_AGE_YOUNG, PLANET_GROUP_LIFE_SUPPORTING, true) ==
                   PLANET_CLIMATE_TERRAN);
     DOCTEST_CHECK(TEST_MAPGEN::Weighted_Choice_Count_() == 2);
 
     TEST_MAPGEN::Set_Weighted_Choices_(choices, 2);
-    DOCTEST_CHECK(MAPGEN::Generate_Climate(PLANET_GROUP_LIFE_SUPPORTING, false) ==
+    DOCTEST_CHECK(MAPGEN::Generate_Climate(game::current_state, GALAXY_AGE_YOUNG, PLANET_GROUP_LIFE_SUPPORTING, false) ==
                   PLANET_CLIMATE_TOXIC);
     DOCTEST_CHECK(TEST_MAPGEN::Weighted_Choice_Count_() == 1);
 }
@@ -431,11 +434,10 @@ DOCTEST_TEST_CASE("forced food climate retries the configured weighted distribut
 DOCTEST_TEST_CASE("forced food climate uses its unique configured choice directly") {
     for (int group = 0; group < PLANET_GROUP_COUNT; ++group) {
         TEST_MAPGEN::Reset_();
-        MOX::g_galaxy_age = GALAXY_AGE_AVERAGE;
         MOX::normal_gal_climate_roll_table[
             PLANET_CLIMATE_GAIA][group] = UINT8_MAX;
         MOX::food_per_farmer_table[PLANET_CLIMATE_GAIA] = UINT8_MAX;
-        DOCTEST_CHECK(MAPGEN::Generate_Climate(group, true) == PLANET_CLIMATE_GAIA);
+        DOCTEST_CHECK(MAPGEN::Generate_Climate(game::current_state, GALAXY_AGE_AVERAGE, group, true) == PLANET_CLIMATE_GAIA);
         DOCTEST_CHECK(TEST_MAPGEN::Weighted_Choice_Count_() == 0);
     }
 }
@@ -446,7 +448,7 @@ DOCTEST_TEST_CASE("mineral generation uses the one-based random roll") {
     MAPGEN::mineral_class[9][STAR_CLASS_F] = MINERAL_RESOURCE_RICH;
     TEST_MAPGEN::Set_Random_Result_(10);
 
-    DOCTEST_CHECK(MAPGEN::Generate_Mineral_Class(0) ==
+    DOCTEST_CHECK(MAPGEN::Generate_Mineral_Class(game::current_state, test_stars::Record(0)) ==
                   MINERAL_RESOURCE_RICH);
 }
 
@@ -464,8 +466,9 @@ DOCTEST_TEST_CASE("planet-special selection ignores no-special and keeps unused 
 
     int16_t wormhole = 0;
     int8_t special = SYSTEM_SPECIAL_NO_SPECIAL;
-    MAPGEN::Get_A_Planet_Or_Star_Special(
-        0, &wormhole, &special, 0, 0);
+    MAPGEN::s_generation_rolls rolls;
+    MAPGEN::Get_A_Planet_Or_Star_Special(game::current_state,
+        0, &wormhole, &special, 0, 0, rolls, false);
 
     const uint16_t* weights = TEST_MAPGEN::Last_Short_Weights_();
     DOCTEST_CHECK(weights[SYSTEM_SPECIAL_NO_SPECIAL] == 0);
@@ -503,7 +506,7 @@ DOCTEST_TEST_CASE("Marooned Hero eligibility follows galaxy size instead of loca
         int16_t wormhole = 0;
         int8_t special = SYSTEM_SPECIAL_NO_SPECIAL;
         MAPGEN::Get_A_Planet_Or_Star_Special(game::current_state,
-            0, &wormhole, &special, 0, 0, exhausted);
+            0, &wormhole, &special, 0, 0, exhausted, false);
 
         DOCTEST_CHECK(TEST_MAPGEN::Last_Short_Weights_()
                           [SYSTEM_SPECIAL_MAROONED_HERO] == 0);
@@ -512,7 +515,7 @@ DOCTEST_TEST_CASE("Marooned Hero eligibility follows galaxy size instead of loca
         eligible.marooned_heroes = test_case.maximum_heroes;
         TEST_MAPGEN::Set_Weighted_Choices_(&choice, 1);
         MAPGEN::Get_A_Planet_Or_Star_Special(game::current_state,
-            0, &wormhole, &special, 0, 0, eligible);
+            0, &wormhole, &special, 0, 0, eligible, false);
 
         DOCTEST_CHECK(TEST_MAPGEN::Last_Short_Weights_()
                           [SYSTEM_SPECIAL_MAROONED_HERO] == 37);
@@ -535,12 +538,12 @@ DOCTEST_TEST_CASE("star-special gate uses its independent threshold") {
     auto& state = *state_storage;
     const auto star = game::Create_Star(state);
     DOCTEST_REQUIRE(star);
-    MAPGEN::Generate_Star_Special(state, 0, rolls);
+    MAPGEN::Generate_Star_Special(state, 0, rolls, true);
     DOCTEST_CHECK(TEST_MAPGEN::Weighted_Choice_Count_() == 0);
     DOCTEST_CHECK(state.stars.at(*star).system_special == SYSTEM_SPECIAL_NO_SPECIAL);
 
     TEST_MAPGEN::Set_Random_Result_(65);
-    MAPGEN::Generate_Star_Special(state, 0, rolls);
+    MAPGEN::Generate_Star_Special(state, 0, rolls, true);
     DOCTEST_CHECK(TEST_MAPGEN::Weighted_Choice_Count_() == 1);
     DOCTEST_CHECK(state.stars.at(*star).system_special == SYSTEM_SPECIAL_SPACE_DEBRIS);
 }
@@ -561,7 +564,8 @@ DOCTEST_TEST_CASE("detached special selection resolves and updates both records 
     TEST_MAPGEN::Set_Weighted_Choices_(choices, 2);
     int16_t wormhole = 0;
     int8_t special = SYSTEM_SPECIAL_NO_SPECIAL;
-    MAPGEN::Get_A_Planet_Or_Star_Special(*world, 0, &wormhole, &special, 1, 0);
+    MAPGEN::s_generation_rolls rolls;
+    MAPGEN::Get_A_Planet_Or_Star_Special(*world, 0, &wormhole, &special, 1, 0, rolls, true);
     DOCTEST_CHECK(special == SYSTEM_SPECIAL_ANCIENT_ARTIFACTS);
     DOCTEST_CHECK(world->stars.at(*star).system_special == special);
     DOCTEST_CHECK(world->planets.at(*planet).planet_special == special);
@@ -588,7 +592,7 @@ DOCTEST_TEST_CASE("planet generated event applies after native transformations")
         test_stars::Record(size).system_special = planet.planet_special;
     }
 
-    DOCTEST_CHECK_FALSE(MAPGEN::Finalize_Configured_New_Game());
+    DOCTEST_CHECK_FALSE(MAPGEN::Finalize_Configured_New_Game(game::current_game));
 
     const int16_t expected_minerals[PLANET_SIZE_COUNT] = {
         MINERAL_RESOURCE_RICH,
@@ -627,7 +631,7 @@ DOCTEST_TEST_CASE(
     MOX::planet_max_farms[PLANET_SIZE_HUGE] = 7;
     MOX::food_per_farmer_table[PLANET_CLIMATE_GAIA] = 6;
 
-    DOCTEST_CHECK_FALSE(MAPGEN::Finalize_Configured_New_Game());
+    DOCTEST_CHECK_FALSE(MAPGEN::Finalize_Configured_New_Game(game::current_game));
 
     DOCTEST_CHECK(TEST_MAPGEN::Home_System_Event_Calls_() == 1);
     DOCTEST_CHECK(TEST_MAPGEN::First_Generated_Planet_Event_Order_() == 1);
@@ -662,7 +666,7 @@ DOCTEST_TEST_CASE("finalization preserves soil enrichment after planet refresh")
     test_planets::Record(0).food_per_farmer = 6;
     test_planets::Record(1).food_per_farmer = 4;
 
-    DOCTEST_CHECK_FALSE(MAPGEN::Finalize_Configured_New_Game());
+    DOCTEST_CHECK_FALSE(MAPGEN::Finalize_Configured_New_Game(game::current_game));
     DOCTEST_CHECK(test_planets::Record(0).food_per_farmer == 6);
     DOCTEST_CHECK(test_planets::Record(1).food_per_farmer == 4);
     DOCTEST_CHECK(test_planets::Record(0).environmental_alterations == 0x2);
@@ -685,7 +689,7 @@ DOCTEST_TEST_CASE("soil enrichment survives a home-system climate change") {
     MOX::food_per_farmer_table[PLANET_CLIMATE_TERRAN] = 4;
     MOX::food_per_farmer_table[PLANET_CLIMATE_GAIA] = 6;
 
-    DOCTEST_CHECK_FALSE(MAPGEN::Finalize_Configured_New_Game());
+    DOCTEST_CHECK_FALSE(MAPGEN::Finalize_Configured_New_Game(game::current_game));
     DOCTEST_CHECK(test_planets::Record(0).climate == PLANET_CLIMATE_GAIA);
     DOCTEST_CHECK(test_planets::Record(0).food_per_farmer == 8);
     DOCTEST_CHECK(test_planets::Record(0).environmental_alterations == 0x2);
@@ -697,7 +701,7 @@ DOCTEST_TEST_CASE("galaxy generator fallback leaves native state untouched") {
     const s_galaxy_snapshot before = Capture_Galaxy_();
     std::string diagnostic = "stale";
 
-    DOCTEST_REQUIRE(MAPGEN::Apply_Lua_Galaxy_Generator(&diagnostic));
+    DOCTEST_REQUIRE(MAPGEN::Apply_Lua_Galaxy_Generator(game::current_game, &diagnostic));
 
     DOCTEST_CHECK(diagnostic.empty());
     DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 0);
@@ -718,7 +722,7 @@ DOCTEST_TEST_CASE("compacting a draft preserves a leader originally assigned by 
     leader.location = game::Star_Row(state, retained);
     TEST_MAPGEN::Enable_Galaxy_Provider_(false, false);
     std::string diagnostic;
-    const auto applied = MAPGEN::Apply_Lua_Galaxy_Generator(&diagnostic);
+    const auto applied = MAPGEN::Apply_Lua_Galaxy_Generator(game::current_game, &diagnostic);
     DOCTEST_CAPTURE(diagnostic);
     DOCTEST_REQUIRE(applied);
     DOCTEST_CHECK_FALSE(state.stars.contains(removed));
@@ -740,7 +744,7 @@ DOCTEST_TEST_CASE(
         std::string diagnostic;
         {
             orion2re::lua::game::s_network_new_game_host_scope host_setup;
-            DOCTEST_REQUIRE(MAPGEN::Apply_Lua_Galaxy_Generator(&diagnostic));
+            DOCTEST_REQUIRE(MAPGEN::Apply_Lua_Galaxy_Generator(game::current_game, &diagnostic));
         }
         DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 1);
         DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 1);
@@ -753,7 +757,7 @@ DOCTEST_TEST_CASE(
         MOX::game_type = game_type;
         const s_galaxy_snapshot client_before_transfer = Capture_Galaxy_();
 
-        DOCTEST_REQUIRE(MAPGEN::Apply_Lua_Galaxy_Generator(&diagnostic));
+        DOCTEST_REQUIRE(MAPGEN::Apply_Lua_Galaxy_Generator(game::current_game, &diagnostic));
         DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 0);
         DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 0);
         Check_Galaxy_Equals_(client_before_transfer);
@@ -783,7 +787,7 @@ DOCTEST_TEST_CASE(
     std::ranges::copy(expected.ship_generations, expected.state->ship_generations.begin());
     std::string diagnostic;
 
-    DOCTEST_REQUIRE(MAPGEN::Apply_Lua_Galaxy_Generator(&diagnostic));
+    DOCTEST_REQUIRE(MAPGEN::Apply_Lua_Galaxy_Generator(game::current_game, &diagnostic));
 
     DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 1);
     DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Topology_Generation_() ==
@@ -803,7 +807,7 @@ DOCTEST_TEST_CASE(
     const s_galaxy_snapshot before = Capture_Galaxy_();
     std::string diagnostic;
 
-    DOCTEST_CHECK_FALSE(MAPGEN::Apply_Lua_Galaxy_Generator(&diagnostic));
+    DOCTEST_CHECK_FALSE(MAPGEN::Apply_Lua_Galaxy_Generator(game::current_game, &diagnostic));
 
     DOCTEST_CHECK(diagnostic == "provider failed");
     DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Topology_Generation_() ==
@@ -829,8 +833,8 @@ DOCTEST_TEST_CASE("galaxy draft exceptions restore the world and its identity bi
             bool invoked = false;
             const auto apply = [&] {
                 return postprocess
-                    ? MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic)
-                    : MAPGEN::Apply_Lua_Galaxy_Generator(&diagnostic);
+                    ? MAPGEN::Apply_Lua_New_Game_Postprocess(game::current_game, &invoked, &diagnostic)
+                    : MAPGEN::Apply_Lua_Galaxy_Generator(game::current_game, &diagnostic);
             };
 
             DOCTEST_CHECK_THROWS_AS(apply(), std::out_of_range);
@@ -857,7 +861,7 @@ DOCTEST_TEST_CASE("galaxy generator rejects a leader assigned to a vacant ship r
     const s_galaxy_snapshot before = Capture_Galaxy_();
     std::string diagnostic;
 
-    DOCTEST_CHECK_FALSE(MAPGEN::Apply_Lua_Galaxy_Generator(&diagnostic));
+    DOCTEST_CHECK_FALSE(MAPGEN::Apply_Lua_Galaxy_Generator(game::current_game, &diagnostic));
     DOCTEST_CHECK(diagnostic.find("invalid construction state") != std::string::npos);
     Check_Galaxy_Equals_(before);
 }
@@ -869,7 +873,7 @@ DOCTEST_TEST_CASE("galaxy generator validation rejects invalid candidate") {
     const s_galaxy_snapshot before = Capture_Galaxy_();
     std::string diagnostic;
 
-    DOCTEST_CHECK_FALSE(MAPGEN::Apply_Lua_Galaxy_Generator(&diagnostic));
+    DOCTEST_CHECK_FALSE(MAPGEN::Apply_Lua_Galaxy_Generator(game::current_game, &diagnostic));
 
     DOCTEST_CHECK(diagnostic.find("invalid construction state") !=
         std::string::npos);
@@ -891,7 +895,7 @@ DOCTEST_TEST_CASE("configured new games reveal nearby stars before publishing th
     const auto old_radius = MAPGEN::starting_reveal_radius;
     MAPGEN::starting_reveal_radius = 1;
     bool succeeded = false;
-    MAPGEN::Finalize_Configured_New_Game(&succeeded);
+    MAPGEN::Finalize_Configured_New_Game(game::current_game, &succeeded);
     MAPGEN::starting_reveal_radius = old_radius;
     DOCTEST_REQUIRE(succeeded);
     DOCTEST_CHECK(test_stars::Record(0).visited.test(game::id_player{0}));
@@ -915,7 +919,7 @@ DOCTEST_TEST_CASE("home-system events dispatch in ascending player order") {
         test_planets::Record(player_idx).mineral_class = MINERAL_RESOURCE_ABUNDANT;
     }
 
-    DOCTEST_CHECK_FALSE(MAPGEN::Finalize_Configured_New_Game());
+    DOCTEST_CHECK_FALSE(MAPGEN::Finalize_Configured_New_Game(game::current_game));
 
     REQUIRE(TEST_MAPGEN::Home_System_Event_Calls_() == 2);
     DOCTEST_CHECK(TEST_MAPGEN::Home_System_Event_Player_(0) == 0);
@@ -934,7 +938,7 @@ DOCTEST_TEST_CASE("new-game postprocessing observes native hero removal and plan
     MAPGEN::special_generation_config.remove_marooned_heroes = 1;
     bool succeeded = false;
 
-    DOCTEST_CHECK(MAPGEN::Finalize_Configured_New_Game(&succeeded));
+    DOCTEST_CHECK(MAPGEN::Finalize_Configured_New_Game(game::current_game, &succeeded));
 
     MAPGEN::special_generation_config = prior_specials;
     DOCTEST_CHECK(succeeded);
@@ -954,14 +958,14 @@ DOCTEST_TEST_CASE("new-game postprocessing requires LAN and Online host authorit
         bool invoked = true;
         std::string diagnostic;
         DOCTEST_REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(
-            &invoked, &diagnostic));
+            game::current_game, &invoked, &diagnostic));
         DOCTEST_CHECK_FALSE(invoked);
         Check_Galaxy_Equals_(before);
         DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 0);
         {
             orion2re::lua::game::s_network_new_game_host_scope host_setup;
             DOCTEST_REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(
-                &invoked, &diagnostic));
+                game::current_game, &invoked, &diagnostic));
         }
         DOCTEST_CHECK(invoked);
         DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 1);
@@ -979,7 +983,7 @@ DOCTEST_TEST_CASE("new-game postprocessing discards failed and invalid candidate
         std::string diagnostic;
 
         DOCTEST_CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(
-            &invoked, &diagnostic));
+            game::current_game, &invoked, &diagnostic));
 
         DOCTEST_CHECK(invoked);
         DOCTEST_CHECK(diagnostic.find(invalid
@@ -997,7 +1001,7 @@ DOCTEST_TEST_CASE("new-game postprocessing without callbacks leaves state untouc
     bool invoked = true;
     std::string diagnostic = "stale";
     DOCTEST_REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(
-        &invoked, &diagnostic));
+        game::current_game, &invoked, &diagnostic));
     DOCTEST_CHECK_FALSE(invoked);
     DOCTEST_CHECK(diagnostic.empty());
     DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 0);
@@ -1029,7 +1033,7 @@ DOCTEST_TEST_CASE("planet generated event failure leaves native planets unchange
     test_stars::Record(0).system_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
 
     DOCTEST_CHECK_THROWS_AS(
-        MAPGEN::Finalize_Configured_New_Game(), std::runtime_error);
+        MAPGEN::Finalize_Configured_New_Game(game::current_game), std::runtime_error);
 
     for (int16_t planet_idx = 0; planet_idx < static_cast<int16_t>(game::current_state.planets.size());
          ++planet_idx) {

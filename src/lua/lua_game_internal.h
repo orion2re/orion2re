@@ -134,7 +134,7 @@ namespace orion2re::lua::game::internal {
     void Push_Leader_Collection(lua_State* lua_state);
     void Push_Ship_Leader(lua_State* lua_state, ::game::id_ship ship_id);
     void Push_Nebula_Collection(lua_State* lua_state);
-    s_ship_destroyed_record Snapshot_Ship_Destroyed_Event(
+    s_ship_destroyed_record Snapshot_Ship_Destroyed_Event(const ::game::s_game_state& world,
         const s_ship_destroyed_event* event, std::uint64_t sequence);
     int Build_Ship_Destroyed_Event(lua_State* lua_state, void* user_data);
 

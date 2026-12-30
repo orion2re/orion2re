@@ -8,7 +8,7 @@
 #include "config/config_lifecycle.h"
 #include "config/mod_manifest.h"
 
-namespace game { struct s_game_state; }
+namespace game { struct s_game; struct s_game_state; }
 
 namespace orion2re::lua {
     struct s_lua_registry;
@@ -33,7 +33,7 @@ namespace config {
     using t_mount_transaction_commit = int8_t (*)(s_vfs_mount_transaction* transaction);
     using t_lua_save_stager = bool (*)(const orion2re::lua::s_lua_save_snapshot*, std::string*);
 
-    bool Apply_Config_With_Mods(const s_cfg_document& base_document,
+    bool Apply_Config_With_Mods(game::s_game& owner, const s_cfg_document& base_document,
         const char* package_id,
         s_effective_config* effective,
         s_cfg_diagnostic* diagnostic,
@@ -53,7 +53,7 @@ namespace config {
         s_effective_config* candidate,
         s_cfg_diagnostic* diagnostic,
         t_config_document_loader load_document);
-    bool Stage_Config_With_Mods_Transaction(const s_cfg_document& base_document,
+    bool Stage_Config_With_Mods_Transaction(const game::s_game_state& source_world, const s_cfg_document& base_document,
         const char* package_id,
         s_cfg_diagnostic* diagnostic,
         t_config_document_loader load_document,
@@ -64,18 +64,18 @@ namespace config {
         const s_effective_config* prepared_base = nullptr);
     const orion2re::lua::s_lua_registry* Get_Staged_Config_Registry(
         const s_config_with_mods_transaction* transaction);
-    bool Restore_Lua_Save_To_Config_Transaction(
+    bool Restore_Lua_Save_To_Config_Transaction(game::s_game& owner,
         s_config_with_mods_transaction* transaction,
         const orion2re::lua::s_lua_save_snapshot* snapshot,
         const s_config_state* prior_state,
         std::string* diagnostic, ::game::s_game_state* world = nullptr);
-    bool Commit_Config_With_Mods_Transaction(
+    bool Commit_Config_With_Mods_Transaction(game::s_game& owner,
         s_config_with_mods_transaction** transaction,
         s_effective_config* effective,
         std::vector<std::string>* package_order,
         std::vector<s_mod_requirement>* resolved_packages,
         s_cfg_diagnostic* diagnostic, ::game::s_game_state* world = nullptr);
-    bool Commit_Reconstructed_Lua_Runtimes_Transaction(
+    bool Commit_Reconstructed_Lua_Runtimes_Transaction(game::s_game& owner,
         s_config_with_mods_transaction** transaction,
         s_cfg_diagnostic* diagnostic);
     void Discard_Config_With_Mods_Transaction(

@@ -28,11 +28,6 @@ namespace REPORT {
         }
     }
 
-    game::id_colony __cdecl Player_Colony_Base_At_Star(game::id_player player_key, int16_t star_idx) {
-        const auto& state = game::current_state;
-        return Player_Colony_Base_At_Star(state, player_key, game::Star_Key_At_Row(state, star_idx));
-    }
-
     game::id_colony Player_Colony_Base_At_Star(const game::s_game_state& state, game::id_player player_key, game::id_star star) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         for (const auto planet_idx : state.stars.at(star).orbit_planet_ids) {
@@ -51,10 +46,6 @@ namespace REPORT {
         }
 
         return game::NO_COLONY;
-    }
-
-    s_ship_data* __cdecl Player_Ship_Type_At_Star(game::id_player owner_key, int16_t ship_type, int16_t location, int8_t include_just_built) {
-        return Player_Ship_Type_At_Star(game::current_state, owner_key, ship_type, location, include_just_built);
     }
 
     s_ship_data* Player_Ship_Type_At_Star(game::s_game_state& state, game::id_player owner_key, int16_t ship_type, int16_t location, int8_t include_just_built) {
@@ -116,21 +107,21 @@ namespace REPORT {
         }
     }
 
-    int8_t __cdecl Has_Msg(game::id_player player_key, int8_t show_summary) {
+    int8_t Has_Msg(const game::s_game_state& state, game::id_player player_key, int8_t show_summary) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int8_t result = 0;
 
         // Check if the summary for this player hasn't been displayed yet
         if (!REPORT::displayed_msgs.test(player_key)) {
-            int16_t num_msgs = MSG_::N_Msgs_For_Player(game::current_state, player_key);
+            int16_t num_msgs = MSG_::N_Msgs_For_Player(state, player_key);
 
             if (num_msgs > 0 && MOX::settings.end_of_turn_summary != 0) {
-                int16_t first_idx = MSG_::First_Msg_For_Player(game::current_state, player_key);
+                int16_t first_idx = MSG_::First_Msg_For_Player(state, player_key);
                 bool should_show = false;
 
                 // Scan messages backwards from newest to oldest
                 for (int i = num_msgs - 1; i >= 0; --i) {
-                    const auto view = game::current_state.messages[first_idx + i].View();
+                    const auto view = state.messages[first_idx + i].View();
                     const auto* msg = &view;
 
                     switch (msg->msg_type) {
@@ -260,17 +251,17 @@ namespace REPORT {
         return result::founded;
     }
 
-    int8_t __cdecl Colonization(game::id_player player_key, int8_t show_dialog) {
+    int8_t Colonization(game::s_game& owner, game::id_player player_key, int8_t show_dialog) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        auto& state = game::current_state;
+        auto& state = owner.world;
         for (int16_t star_idx = 0; star_idx < std::ssize(state.star_order); ++star_idx) {
             const auto star_id_ = state.star_order[star_idx];
             auto& star_record = state.stars.at(star_id_);
             if (factions::Legacy_Code(star_record.colonize_player) == player_idx) {
-                if (struct_::Test_Bit_Field(game::current_state.report_progress.done_colonize_check, star_idx) == 0) {
-                    auto colony_base_id = Player_Colony_Base_At_Star(player_key, star_idx);
+                if (struct_::Test_Bit_Field(state.report_progress.done_colonize_check, star_idx) == 0) {
+                    auto colony_base_id = Player_Colony_Base_At_Star(state, player_key, game::Star_Key_At_Row(state, star_idx));
                     const auto select_ship_key = [&](int16_t type) {
-                        const auto* ship = Player_Ship_Type_At_Star(player_key, type, star_idx, 0);
+                        const auto* ship = Player_Ship_Type_At_Star(state, player_key, type, star_idx, 0);
                         return ship ? ship->id : game::NO_SHIP;
                     };
                     const auto colony_key = select_ship_key(SHIP_TYPE_COLONY);
@@ -294,22 +285,22 @@ namespace REPORT {
                                 if (colony_base_id == game::NO_COLONY && (colony_prompt_ship == nullptr || outpost_ship != nullptr)) {
                                     planet_id = PLNTSUM::Colony_Ship_Auto_Colonization(outpost_ship);
                                     if (planet_id == game::NO_PLANET) {
-                                        planet_id = MAINPUPS::New_Outpost_Selection_Popup(star_idx);
-                                    } else if (const auto planet = game::current_state.planets.find(planet_id);
-                                        planet != game::current_state.planets.end() && planet->second.colony_id == game::NO_COLONY) {
+                                        planet_id = MAINPUPS::New_Outpost_Selection_Popup(owner, star_idx);
+                                    } else if (const auto planet = state.planets.find(planet_id);
+                                        planet != state.planets.end() && planet->second.colony_id == game::NO_COLONY) {
                                         char msg[200];
-                                        snprintf(msg, sizeof(msg), outpost_preselected_planet_fmt, HACCESS::Get_Planet_Name(game::current_state, planet_id));
+                                        snprintf(msg, sizeof(msg), outpost_preselected_planet_fmt, HACCESS::Get_Planet_Name(state, planet_id));
                                         if (GENDRAW::Do_Confirmation_Box(msg) == 0) {
                                             planet_id = game::NO_PLANET;
                                         } else {
-                                            if (namestar::Can_Change_Star_Name(star_idx) != 0 && MOX::settings.animations_on == 0) {
+                                            if (namestar::Can_Change_Star_Name(owner.world, star_idx) != 0 && MOX::settings.animations_on == 0) {
                                                 int16_t y = namestar::Star_Name_Popup_Screen_Center_Y();
                                                 int16_t x = namestar::Star_Name_Popup_Screen_Center_X();
-                                                namestar::Change_Star_Name_Popup(x, y, star_idx, 0);
+                                                namestar::Change_Star_Name_Popup(owner, x, y, star_idx, 0);
                                             }
                                         }
                                     } else {
-                                        planet_id = MAINPUPS::New_Outpost_Selection_Popup(star_idx);
+                                        planet_id = MAINPUPS::New_Outpost_Selection_Popup(owner, star_idx);
                                     }
                                 } else {
                                     is_colony = true;
@@ -317,25 +308,25 @@ namespace REPORT {
 
                                     if (colony_base_id == game::NO_COLONY && PLNTSUM::Colony_Ship_Auto_Colonization(colony_prompt_ship) != game::NO_PLANET) {
                                         planet_id = PLNTSUM::Colony_Ship_Auto_Colonization(colony_prompt_ship);
-                                        if (const auto planet = game::current_state.planets.find(planet_id);
-                                            planet != game::current_state.planets.end() && planet->second.colony_id == game::NO_COLONY) {
+                                        if (const auto planet = state.planets.find(planet_id);
+                                            planet != state.planets.end() && planet->second.colony_id == game::NO_COLONY) {
                                             auto_colonized = true;
                                             char msg[200];
-                                            snprintf(msg, sizeof(msg), colonize_preselected_planet_fmt, HACCESS::Get_Planet_Name(game::current_state, planet_id));
+                                            snprintf(msg, sizeof(msg), colonize_preselected_planet_fmt, HACCESS::Get_Planet_Name(state, planet_id));
                                             if (GENDRAW::Do_Confirmation_Box(msg) == 0) {
                                                 planet_id = game::NO_PLANET;
                                             } else {
-                                                if (namestar::Can_Change_Star_Name(star_idx) != 0 && MOX::settings.animations_on == 0) {
+                                                if (namestar::Can_Change_Star_Name(owner.world, star_idx) != 0 && MOX::settings.animations_on == 0) {
                                                     int16_t y = namestar::Star_Name_Popup_Screen_Center_Y();
                                                     int16_t x = namestar::Star_Name_Popup_Screen_Center_X();
-                                                    namestar::Change_Star_Name_Popup(x, y, star_idx, 0);
+                                                    namestar::Change_Star_Name_Popup(owner, x, y, star_idx, 0);
                                                 }
                                             }
                                         }
                                     }
 
                                     if (!auto_colonized) {
-                                        planet_id = MAINPUPS::New_Colony_Selection_Popup(star_idx, colony_base_id == game::NO_COLONY);
+                                        planet_id = MAINPUPS::New_Colony_Selection_Popup(owner, star_idx, colony_base_id == game::NO_COLONY);
                                     }
 
                                     while (colony_base_id != game::NO_COLONY && planet_id == game::NO_PLANET) {
@@ -343,7 +334,7 @@ namespace REPORT {
                                         char msg[200];
                                         snprintf(msg, sizeof(msg), really_trash_colony_base_fmt, refund);
                                         if (GENDRAW::Do_Confirmation_Box(msg) == 0) {
-                                            planet_id = MAINPUPS::New_Colony_Selection_Popup(star_idx, colony_base_id == game::NO_COLONY);
+                                            planet_id = MAINPUPS::New_Colony_Selection_Popup(owner, star_idx, colony_base_id == game::NO_COLONY);
                                         } else {
                                             if (state.stardate != date || !Has_Colony_Base(state, player_key, star_id_, colony_base_id)) break;
                                             Scrap_Reported_Bases(state, player_key, star_id_, colony_base_id);
@@ -357,7 +348,7 @@ namespace REPORT {
                                 const auto result = Apply_Colonization_Decision(state,
                                     {player_key, star_id_, planet_id, colony_base_id, colony_key, outpost_key, !is_colony});
                                 if (result != e_colonization_result::founded) break;
-                                if (colony_base_id == game::NO_COLONY) MAINSCR::Update_Ship_Icons_In_Between_Turns();
+                                if (colony_base_id == game::NO_COLONY) MAINSCR::Update_Ship_Icons_In_Between_Turns(state);
                                 if (is_colony) {
                                     if (MOX::settings.animations_on != 0) {
                                         MOX::current_screen = 0x21; /* SCR_COLONIZE */
@@ -373,7 +364,7 @@ namespace REPORT {
                         }
                         return 1;
                     } else {
-                        struct_::Set_Bit_Field(game::current_state.report_progress.done_colonize_check, star_idx);
+                        struct_::Set_Bit_Field(state.report_progress.done_colonize_check, star_idx);
                     }
                 }
             }
@@ -381,7 +372,7 @@ namespace REPORT {
         return 0;
     }
 
-    int8_t __cdecl Display_Report_Aux(game::id_player player_key, uint8_t show_ui) {
+    int8_t Display_Report_Aux(game::s_game& owner, game::id_player player_key, uint8_t show_ui) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int8_t status;
 
@@ -389,43 +380,42 @@ namespace REPORT {
             return 0;
         }
 
-        if (game::current_state.stardate == 35000) {
+        if (owner.world.stardate == 35000) {
             return 0;
         }
 
-        if ((status = Antarans(player_key, (int8_t)show_ui)) != 0) return status;
+        auto& state = owner.world;
+        if ((status = Antarans(state, player_key, (int8_t)show_ui)) != 0) return status;
         if ((status = Has_GNN(player_key, show_ui != 0)) != 0) return status;
-        if ((status = Set_Initial_Tech(player_key, (int8_t)show_ui)) != 0) return status;
-        if ((status = Has_Report(player_key, show_ui != 0)) != 0) return status;
-        if ((status = Has_Research_Breakthrough(player_key, (int8_t)show_ui)) != 0) return status;
-        if ((status = Has_Evolutionary_Upgrade(player_key, (int8_t)show_ui)) != 0) return status;
-        if ((status = Explored_New_Star(player_key, (int8_t)show_ui)) != 0) return status;
-        if ((status = Colonization(player_key, (int8_t)show_ui)) != 0) return status;
-        if ((status = Has_Officer_For_Hire(player_key, (int8_t)show_ui)) != 0) return status;
-        if ((status = OFFICER::Officer_Made_Level_Report(player_key, (int8_t)show_ui)) != 0) return status;
-        if ((status = Has_Diplomacy_Messages(player_key, show_ui != 0)) != 0) return status;
-        if ((status = Has_Msg(player_key, (int8_t)show_ui)) != 0) return status;
-        if ((status = Empty_Colony_Queue(player_key, (int8_t)show_ui)) != 0) return status;
-        if ((status = Need_To_Set_Occupation_Policy(player_key, (int8_t)show_ui)) != 0) return status;
+        if ((status = Set_Initial_Tech(state, player_key, (int8_t)show_ui)) != 0) return status;
+        if ((status = Has_Report(state, player_key, show_ui != 0)) != 0) return status;
+        if ((status = Has_Research_Breakthrough(state, player_key, (int8_t)show_ui)) != 0) return status;
+        if ((status = Has_Evolutionary_Upgrade(owner, player_key, (int8_t)show_ui)) != 0) return status;
+        if ((status = Explored_New_Star(owner, player_key, (int8_t)show_ui)) != 0) return status;
+        if ((status = Colonization(owner, player_key, (int8_t)show_ui)) != 0) return status;
+        if ((status = Has_Officer_For_Hire(owner, player_key, (int8_t)show_ui)) != 0) return status;
+        if ((status = OFFICER::Officer_Made_Level_Report(owner, player_key, (int8_t)show_ui)) != 0) return status;
+        if ((status = Has_Diplomacy_Messages(owner, player_key, show_ui != 0)) != 0) return status;
+        if ((status = Has_Msg(state, player_key, (int8_t)show_ui)) != 0) return status;
+        if ((status = Empty_Colony_Queue(state, player_key, (int8_t)show_ui)) != 0) return status;
+        if ((status = Need_To_Set_Occupation_Policy(owner, player_key, (int8_t)show_ui)) != 0) return status;
 
         done_player_reports.set(player_key);
 
         return 0;
     }
 
-    uint8_t __cdecl Display_Report(game::id_player player_key) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        return (uint8_t)REPORT::Display_Report_Aux(player_key, 1);
+    uint8_t Display_Report(game::s_game& owner, game::id_player player_key) {
+        return (uint8_t)REPORT::Display_Report_Aux(owner, player_key, 1);
     }
 
-    void __cdecl sprintf_report(char* buffer, uint32_t buffer_size, const s_report* report) {
+    void sprintf_report(const game::s_game_state& state, char* buffer, uint32_t buffer_size, const s_report* report) {
         if (buffer == nullptr || buffer_size == 0 || report == nullptr) {
             return;
         }
 
         buffer[0] = '\0';
 
-        const auto& state = game::current_state;
         auto framed = game::NO_PLAYER;
         if (const auto* theft = std::get_if<s_report_steal>(&report->payload)) {
             framed = theft->framed;
@@ -519,20 +509,20 @@ namespace REPORT {
         return status;
     }
 
-    uint8_t __cdecl Must_Display_Reports(game::id_player player_key) {
+    uint8_t Must_Display_Reports(game::s_game& owner, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int8_t displayed = 0;
 
-        if (game::current_state.players[player_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
-            displayed = REPORT::Display_Report_Aux(player_key, 0);
+        if (owner.world.players[player_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
+            displayed = REPORT::Display_Report_Aux(owner, player_key, 0);
         }
 
         if (displayed == 0) {
-            REPORT::Redirect_Newly_Built_Ships(player_key);
+            REPORT::Redirect_Newly_Built_Ships(owner.world, player_key);
 
             if (displayed == 0) {
                 if (MOX::game_type >= 2 && MOX::game_type <= 3) {
-                    NEXTTURN::Do_Autosave();
+                    NEXTTURN::Do_Autosave(owner);
                 }
             }
         }
@@ -540,13 +530,13 @@ namespace REPORT {
         return displayed;
     }
 
-    int8_t __cdecl Set_Initial_Tech(game::id_player player_key, int8_t select_tech) {
+    int8_t Set_Initial_Tech(const game::s_game_state& state, game::id_player player_key, int8_t select_tech) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        if (initial_tech_prompt != 0 && game::current_state.stardate > 35000) {
-            uint8_t field_idx = (uint8_t)game::current_state.players[player_idx].current_research_field;
+        if (initial_tech_prompt != 0 && state.stardate > 35000) {
+            uint8_t field_idx = (uint8_t)state.players[player_idx].current_research_field;
 
             // Check if current research field progress is at state 3 and field is 0
-            if (game::current_state.players[player_idx].tech_fields[field_idx] == 3 && field_idx == TECH_FIELD_STARTING_TECH) {
+            if (state.players[player_idx].tech_fields[field_idx] == 3 && field_idx == TECH_FIELD_STARTING_TECH) {
                 if (select_tech != 0) {
                     TECH::Tech_Select();
                 }
@@ -556,18 +546,18 @@ namespace REPORT {
         return 0;
     }
 
-    int8_t __cdecl Has_Officer_For_Hire(game::id_player player_key, int8_t hire_flag) {
+    int8_t Has_Officer_For_Hire(game::s_game& owner, game::id_player player_key, int8_t hire_flag) {
+        auto& world = owner.world;
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int8_t has_officer = 0;
-        const auto offer = game::current_state.players[player_idx].officer_for_hire;
+        const auto offer = world.players[player_idx].officer_for_hire;
 
         if (offer.id < MAX_LEADERS) {
             has_officer = 1;
 
             if (hire_flag != 0) {
-                auto& world = game::current_state;
                 if (const auto plan = OFFICER::Plan_Hire(world, player_key, offer, true)) {
-                    const bool accepted = MAINPUPS::Random_New_Officer_Popup(player_key);
+                    const bool accepted = MAINPUPS::Random_New_Officer_Popup(owner, player_key);
                     OFFICER::Apply_Hire(world, *plan, accepted, MOX::Tech_Grant_Context());
                 }
             }
@@ -576,16 +566,16 @@ namespace REPORT {
         return has_officer;
     }
 
-    int8_t __cdecl Has_Research_Breakthrough(game::id_player player_key, int8_t do_select) {
+    int8_t Has_Research_Breakthrough(game::s_game_state& state, game::id_player player_key, int8_t do_select) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int8_t status = 0;
 
-        if (game::current_state.players[player_idx].research_breakthrough != 0) {
+        if (state.players[player_idx].research_breakthrough != 0) {
             status = 1;
             if (do_select != 0) {
-                const auto date = game::current_state.stardate;
+                const auto date = state.stardate;
                 TECH::Tech_Select();
-                player_orders::Acknowledge_Breakthrough(game::current_state, player_key, date);
+                player_orders::Acknowledge_Breakthrough(state, player_key, date);
                 status = 2;
             }
         }
@@ -593,10 +583,10 @@ namespace REPORT {
         return status;
     }
 
-    int8_t __cdecl Has_Evolutionary_Upgrade(game::id_player player_key, int8_t do_setup) {
+    int8_t Has_Evolutionary_Upgrade(game::s_game& owner, game::id_player player_key, int8_t do_setup) {
         if (player_key.id >= MAX_PLAYERS) return 0;
         int8_t result = 0;
-        s_player* plr = &game::current_state.players[player_key.id];
+        s_player* plr = &owner.world.players[player_key.id];
 
         // Check if player has researched Evolutionary Mutation (Tech App 62)
         // and hasn't picked the upgrade yet.
@@ -605,7 +595,7 @@ namespace REPORT {
             result = 1;
 
             if (do_setup != 0) {
-                raceopt::Setup_Evolutionary_Upgrade(*plr);
+                raceopt::Setup_Evolutionary_Upgrade(owner, *plr);
             }
         }
 
@@ -672,31 +662,32 @@ namespace REPORT {
         return true;
     }
 
-    int8_t __cdecl Explored_New_Star(game::id_player player_key, int8_t show_popup) {
+    int8_t Explored_New_Star(game::s_game& owner, game::id_player player_key, int8_t show_popup) {
+        auto& state = owner.world;
         if (player_key.id >= MAX_PLAYERS) return 0;
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        for (const auto star_id : game::current_state.star_order) {
-            s_star_data* star = &game::current_state.stars.at(star_id);
+        for (const auto star_id : state.star_order) {
+            s_star_data* star = &state.stars.at(star_id);
             int8_t has_special = REPORT::Star_Has_Special_For_Player(star, player_key);
 
             // Check if player just visited this star or it contains a relevant special
             if ((star->just_visited.test_slot(player_idx)) != 0 || has_special != 0) {
                 // If telepathic and the star discovery is not a special, clear discovery flag and skip report
-                if (game::current_state.players[player_idx].traits[27] != 0 && has_special == 0) {
-                    Acknowledge_Discovery(game::current_state, game::current_state.stardate, star_id, player_key, star->system_special, false);
+                if (state.players[player_idx].traits[27] != 0 && has_special == 0) {
+                    Acknowledge_Discovery(state, state.stardate, star_id, player_key, star->system_special, false);
                     return 0;
                 }
 
                 if (show_popup != 0) {
-                    const auto date = game::current_state.stardate;
+                    const auto date = state.stardate;
                     const auto displayed_special = star->system_special;
                     MOVEBOX::Remove_Box_Check();
                     char special_type = REPORT::Draw_Special(star, player_key);
-                    int16_t star_idx = game::Star_Row(game::current_state, star->id);
-                    MAINPUPS::New_System_Discovery_Popup(star_idx, (int16_t)special_type);
+                    int16_t star_idx = game::Star_Row(state, star->id);
+                    MAINPUPS::New_System_Discovery_Popup(owner, star_idx, (int16_t)special_type);
 
                     // Mark as no longer "just visited" after reporting
-                    Acknowledge_Discovery(game::current_state, date, star_id, player_key, displayed_special, has_special != 0);
+                    Acknowledge_Discovery(state, date, star_id, player_key, displayed_special, has_special != 0);
                 }
                 return 1;
             }
@@ -704,22 +695,23 @@ namespace REPORT {
         return 0;
     }
 
-    int8_t __cdecl Has_Diplomacy_Messages(game::id_player receiver, bool show_messages) {
+    int8_t Has_Diplomacy_Messages(game::s_game& owner, game::id_player receiver, bool show_messages) {
         if (receiver.id >= MAX_PLAYERS) return 0;
+        auto& world = owner.world;
         const auto receiver_idx = receiver.id;
         int8_t has_messages = 0;
 
-        for (int16_t player_idx = 0; player_idx < game::current_state.player_count; ++player_idx) {
+        for (int16_t player_idx = 0; player_idx < world.player_count; ++player_idx) {
             // A player doesn't send messages to themselves
-            const auto sender = game::current_state.players[player_idx].id;
+            const auto sender = world.players[player_idx].id;
             if (sender == receiver) {
                 continue;
             }
 
             // Check if the receiver is ignoring the sender
-            if (!game::current_state.players[receiver_idx].ignoring.test(sender)) {
+            if (!world.players[receiver_idx].ignoring.test(sender)) {
                 // Check if player_idx has a message for receiver_idx
-                uint8_t msg_id = game::current_state.players[player_idx].diplomacy_message[receiver_idx];
+                uint8_t msg_id = world.players[player_idx].diplomacy_message[receiver_idx];
                 if (msg_id != 0) {
                     has_messages = 5;
 
@@ -727,19 +719,19 @@ namespace REPORT {
                         // Check for multiplayer/interactive diplomacy requirements
                         if ((MOX::game_type == 2 || MOX::game_type == 3) &&
                             DIP_SCRN::Diplomacy_Message_Is_Interactive((uint16_t)msg_id)) {
-                            NETMOX::Net_Request_AI_Diplomacy(sender);
+                            NETMOX::Net_Request_AI_Diplomacy(owner, sender);
 
                             while (!NETMOX::Net_May_Begin_AI_Diplomacy()) {
-                                RUSS::Mox_Update();
+                                RUSS::Mox_Update(owner);
                             }
 
-                            DIP_SCRN::Npc_Diplomacy_Screen(sender, 0);
-                            game::current_state.players[player_idx].diplomacy_message[receiver_idx] = 0;
-                            NETMOX::Net_End_AI_Diplomacy();
+                            DIP_SCRN::Npc_Diplomacy_Screen(owner, sender, 0);
+                            world.players[player_idx].diplomacy_message[receiver_idx] = 0;
+                            NETMOX::Net_End_AI_Diplomacy(owner);
                         } else {
                             // Standard single-player or non-interactive message display
-                            DIP_SCRN::Npc_Diplomacy_Screen(sender, 0);
-                            game::current_state.players[player_idx].diplomacy_message[receiver_idx] = 0;
+                            DIP_SCRN::Npc_Diplomacy_Screen(owner, sender, 0);
+                            world.players[player_idx].diplomacy_message[receiver_idx] = 0;
                         }
                     }
                 }
@@ -756,14 +748,14 @@ namespace REPORT {
      * @param show_notification Flag indicating if notification logic should proceed beyond basic state check.
      * @return int8_t 0 if no notification, 6 if stardate matches but logic skipped, 1 if attack movie played.
      */
-    int8_t __cdecl Antarans(game::id_player unused_player_key, int8_t show_notification) {
+    int8_t Antarans(game::s_game_state& state, game::id_player unused_player_key, int8_t show_notification) {
         int unused_player_idx = legacy_world::Encode_Player_Slot(unused_player_key);
         int8_t result = 0;
         (void)unused_player_idx;
 
         // Check if stardate is exactly one day past invasion date
-        auto& antaran = game::current_state.antarans;
-        if ((antaran.invasion_stardate - game::current_state.stardate) == -1) {
+        auto& antaran = state.antarans;
+        if ((antaran.invasion_stardate - state.stardate) == -1) {
             // Check if current player was already notified
             if (!antaran.attack_notified_mask.test(MOX::local_player)) {
                 result = 6;
@@ -772,12 +764,12 @@ namespace REPORT {
                     uint8_t max_turns_left = 0;
 
                     // Locate the Antaran ship with the longest remaining travel time to determine target
-                    for (int16_t i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
-                        if (game::current_state.ship_slots[i] == ::game::NO_SHIP) continue;
-                        s_ship_data* ship = &ship_slots::At(game::current_state, i);
+                    for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
+                        if (state.ship_slots[i] == ::game::NO_SHIP) continue;
+                        const auto* ship = &ship_slots::At(state, i);
                         if (factions::Legacy_Code(ship->owner) == 8 /* Antaran */ && ship->status == 1 /* Active */) {
                             if (max_turns_left < (uint8_t)ship->turns_left) {
-                                target_star_idx = game::Ship_Target_Row(game::current_state, ship->position);
+                                target_star_idx = game::Ship_Target_Row(state, ship->position);
                                 max_turns_left = ship->turns_left;
                             }
                         }
@@ -786,8 +778,8 @@ namespace REPORT {
                     bool room_screen_shown = false;
                     if (target_star_idx != -1) {
                         // Check if player has a colony at the target system
-                        if (game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, target_star_idx)).has_colony.test(MOX::local_player)) {
-                            if (game_random::Random(10) <= 4) {
+                        if (state.stars.at(game::Star_Key_At_Row(state, target_star_idx)).has_colony.test(MOX::local_player)) {
+                            if (game_random::Random(state, 10) <= 4) {
                                 ANTAROOM::Main_Antaran_Room_Screen(antaran.invasion_stardate < 35000 /* 0x88B8 */);
                                 room_screen_shown = true;
                             }
@@ -808,10 +800,11 @@ namespace REPORT {
         return result;
     }
 
-    int8_t __cdecl Need_To_Set_Occupation_Policy(game::id_player player_key, int8_t show_screen) {
+    int8_t Need_To_Set_Occupation_Policy(game::s_game& owner, game::id_player player_key, int8_t show_screen) {
+        auto& world = owner.world;
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             s_colony* colony = &roster_colony;
 
             if (legacy_world::Encode_Player_Slot(colony->owner) == (int8_t)player_idx &&
@@ -822,12 +815,12 @@ namespace REPORT {
                     MOX::return_screen = SCREEN_REPORTS;
 
                     const auto planet_idx = colony->planet_id;
-                    s_planet_data* planet = &game::current_state.planets.at(planet_idx);
+                    const auto* planet = &world.planets.at(planet_idx);
 
                     MOX::screen_star_id = planet->star_id;
                     COLONY::screen_colony_id = roster_id;
 
-                    COLONY::Colony_Screen();
+                    COLONY::Colony_Screen(owner);
                 }
                 return 1;
             }
@@ -836,12 +829,12 @@ namespace REPORT {
         return 0;
     }
 
-    void __cdecl Redirect_Newly_Built_Ships(game::id_player player_key) {
+    void Redirect_Newly_Built_Ships(game::s_game_state& state, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         bool any_ships_redirected = false;
-        for (int16_t row = 0; row < static_cast<int16_t>(game::current_state.ship_slots.size()); ++row) {
-            if (game::current_state.ship_slots[row] == ::game::NO_SHIP) continue;
-            auto* ship = &ship_slots::At(game::current_state, row);
+        for (int16_t row = 0; row < static_cast<int16_t>(state.ship_slots.size()); ++row) {
+            if (state.ship_slots[row] == ::game::NO_SHIP) continue;
+            auto* ship = &ship_slots::At(state, row);
                 if (factions::Legacy_Code(ship->owner) == (int8_t)player_idx && ship->just_built != 0) {
                     any_ships_redirected = true;
                     ship->just_built = 0;
@@ -849,15 +842,15 @@ namespace REPORT {
                     // If ship is active (not destroyed/refitting)
                     if (ship->status == 0) {
                         const auto star = ships::Orbit_Star(ship->position);
-                        const auto target_star = star ? HACCESS::Relocation(game::current_state, *star, player_key) : game::NO_STAR;
+                        const auto target_star = star ? HACCESS::Relocation(state, *star, player_key) : game::NO_STAR;
                         if (target_star != game::NO_STAR) {
 
                             const game::id_ship keys[] = {ship->id};
                             const game::s_star_destination destination{game::e_star_destination::star, target_star};
                             s_ship_move_info move_info{};
-                            SHIPMOVE::Evaluate_Fleet_Move(game::current_state, keys, destination, &move_info);
+                            SHIPMOVE::Evaluate_Fleet_Move(state, keys, destination, &move_info);
                             if (move_info.moving != 0) {
-                                SHIPMOVE::Order_Fleet_Move(game::current_state, keys, destination, &move_info);
+                                SHIPMOVE::Order_Fleet_Move(state, keys, destination, &move_info);
                             }
                         }
                     }
@@ -865,7 +858,7 @@ namespace REPORT {
         }
 
         if (any_ships_redirected) {
-            COLCALC::Do_Player_Colony_Calculations(player_key);
+            COLCALC::Do_Player_Colony_Calculations(state, player_key);
         }
     }
 
@@ -882,11 +875,10 @@ namespace REPORT {
         return true;
     }
 
-    int8_t __cdecl Has_Report(game::id_player player_key, bool show_messages) {
+    int8_t Has_Report(game::s_game_state& state, game::id_player player_key, bool show_messages) {
         int8_t status = 0;
         char buf[200];
 
-        auto& state = game::current_state;
         if (state.report_count > 0) {
             for (int16_t i = 0; i < state.report_count; ++i) {
                 const auto report = state.reports[i];
@@ -912,7 +904,7 @@ namespace REPORT {
                         }
 
                         if (!report_handled) {
-                            REPORT::sprintf_report(buf, sizeof(buf), &report);
+                            REPORT::sprintf_report(state, buf, sizeof(buf), &report);
                             GENDRAW::Message_Box(buf);
                         }
 
@@ -925,12 +917,12 @@ namespace REPORT {
         return status;
     }
 
-    int8_t __cdecl Empty_Colony_Queue(game::id_player player_key, int8_t do_jump) {
+    int8_t Empty_Colony_Queue(const game::s_game_state& state, game::id_player player_key, int8_t do_jump) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        s_colony* target_colony = nullptr;
+        const s_colony* target_colony = nullptr;
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
-            s_colony* colony = &roster_colony;
+        for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
+            const auto* colony = &roster_colony;
             // Check if colony belongs to player, is not an outpost, and its production queue is empty.
             if (legacy_world::Encode_Player_Slot(colony->owner) == player_idx && colony->outpost_flag == 0 && colony->producing[0] == COLONY_PRODUCTION_NONE) {
                 target_colony = colony;
@@ -948,7 +940,7 @@ namespace REPORT {
             MOX::current_screen = SCREEN_COLONY;
 
             // Set up planet specific data for the colony screen jump
-            MOX::screen_star_id = game::current_state.planets.at(target_colony->planet_id).star_id;
+            MOX::screen_star_id = state.planets.at(target_colony->planet_id).star_id;
             COLONY::screen_colony_id = target_colony->id;
             MOX::global_esc = 1;
         }

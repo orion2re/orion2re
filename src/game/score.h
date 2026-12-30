@@ -99,7 +99,7 @@ namespace SCORE {
     void __cdecl Draw_Hall_Of_Fame_Screen();
 
     /** Runs the end-of-game high-score screen and returns the final score. */
-    int16_t __cdecl Hi_Score_Screen(game::id_player player);
+    int16_t Hi_Score_Screen(game::s_game& owner, game::id_player player);
 
     /** Builds a sortable {score,index} list from the current hall-of-fame data. */
     void __cdecl Sort_HOF_Scores(int16_t sort_list[10][2]);
@@ -193,13 +193,13 @@ namespace SCORE {
     void __cdecl Build_Captured_Colonists_Array(game::id_player player);
 
     /** Updates the hall of fame after the end-of-game score screen completes. */
-    void __cdecl End_Of_Game_Hi_Score(game::id_player player);
+    void End_Of_Game_Hi_Score(game::s_game& owner, game::id_player player);
 
     /** Runs the hall-of-fame screen, optionally flashing the specified entry. */
     void __cdecl Hall_Of_Fame_Screen(int16_t entry_to_flash_idx);
 
     /** Calculates a player's final score without opening the score UI. */
-    int16_t __cdecl Do_Calculate_Hi_Score(game::id_player player);
+    int16_t Do_Calculate_Hi_Score(const game::s_game_state& world, game::id_player player);
 
     /** Calculates and stores all high-score components for the specified player. */
     void Calculate_Hi_Scores(const game::s_game_state& world, game::id_player player, s_hiscore& score);

@@ -28,10 +28,6 @@ namespace COMBAT1 {
             (!time_warp_only || COMBINIT::Has_Operational_Combat_Special(ship, SPECIAL_TIME_WARP_FACILITATOR));
     }
 
-    int16_t __cdecl Calc_Current_Speed(int16_t ship_idx) {
-        return Calc_Current_Speed(game::current_state, game::current_combat, ship_idx);
-    }
-
     int16_t Calc_Current_Speed(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx) {
         const auto& ship = combat.combat_data[ship_idx];
         int16_t speed = 0;

@@ -54,8 +54,8 @@ namespace orion2re::lua {
     struct s_lua_save_snapshot;
     struct s_lua_network_state_transaction;
 
-    bool Network_Lua_Enabled();
-    bool Write_Lua_Network_Setup_Offer(
+    bool Network_Lua_Enabled(const ::game::s_game& owner);
+    bool Write_Lua_Network_Setup_Offer(const ::game::s_game& owner,
         void* buffer,
         uint32_t capacity,
         e_lua_network_setup_kind kind,
@@ -65,7 +65,7 @@ namespace orion2re::lua {
         uint32_t* size,
         s_lua_network_digest* digest,
         std::string* diagnostic);
-    bool Begin_Lua_Network_Setup_Offer(
+    bool Begin_Lua_Network_Setup_Offer(const ::game::s_game& owner,
         void* buffer,
         uint32_t capacity,
         e_lua_network_setup_kind kind,
@@ -101,7 +101,7 @@ namespace orion2re::lua {
         bool accepted,
         const std::string& diagnostic,
         uint32_t* size);
-    bool Process_Lua_Network_Setup_Offer(
+    bool Process_Lua_Network_Setup_Offer(const ::game::s_game& owner,
         const void* payload,
         uint32_t payload_size,
         e_lua_network_setup_kind expected_kind,
@@ -117,10 +117,11 @@ namespace orion2re::lua {
         uint32_t* size);
     void Reset_Lua_Network_Session();
     bool Prepare_Lua_Gameplay_Host_Authority(
+        ::game::s_game& owner,
         int32_t elected_network_id,
         int32_t local_network_id,
         std::string* diagnostic);
-    bool Commit_Lua_Network_Setup(
+    bool Commit_Lua_Network_Setup(::game::s_game& owner,
         e_lua_network_setup_kind expected_kind,
         const void* payload,
         uint32_t payload_size,
@@ -138,13 +139,14 @@ namespace orion2re::lua {
     void Clear_Queued_Lua_Network_Load_State();
     bool Has_Queued_Lua_Network_Load_State();
     bool Capture_Lua_Network_Payload(
+        const ::game::s_game& owner,
         void* buffer,
         uint32_t capacity,
         uint32_t* size,
         uint32_t* flags,
         std::string* diagnostic);
     inline constexpr uint32_t LUA_NETWORK_PAYLOAD_SAVED_STATE = 1;
-    bool Prepare_Lua_Network_Payload(
+    bool Prepare_Lua_Network_Payload(::game::s_game& owner,
         const void* buffer,
         uint32_t size,
         uint32_t flags,
@@ -152,20 +154,15 @@ namespace orion2re::lua {
         s_lua_network_state_transaction** transaction,
         bool* committed,
         std::string* diagnostic);
-    bool Capture_Lua_Network_State(
-        void* buffer,
-        uint32_t capacity,
-        uint32_t* size,
-        std::string* diagnostic);
     bool Capture_Lua_Network_State(const ::game::s_game& owner,
         void* buffer, uint32_t capacity, uint32_t* size, std::string* diagnostic);
-    bool Prepare_Lua_Network_State(
+    bool Prepare_Lua_Network_State(const ::game::s_game& owner,
         const void* buffer,
         uint32_t size,
         uint32_t native_ship_count,
         s_lua_network_state_transaction** transaction,
         std::string* diagnostic);
-    void Commit_Lua_Network_State(
+    void Commit_Lua_Network_State(::game::s_game_state& world,
         s_lua_network_state_transaction** transaction);
     void Discard_Lua_Network_State(
         s_lua_network_state_transaction** transaction);

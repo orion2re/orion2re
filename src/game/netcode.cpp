@@ -38,7 +38,7 @@ namespace netcode {
             return mode == 0 || mode == 1;
         }
 
-        void Handle_Game_Ended(const netadapter::s_game_packet& packet) {
+        void Handle_Game_Ended(const game::s_game_state& world, const netadapter::s_game_packet& packet) {
             if (netInitialized == 0 || (MOX::game_type != 2 && MOX::game_type != 3) ||
                 NETMOX::net.is_network_active == 0 || packet.payload.size() != sizeof(uint16_t)) {
                 return;
@@ -46,7 +46,7 @@ namespace netcode {
             SERIAL::Reader_ reader(packet.payload.data(), sizeof(uint16_t), "Invalid game-ended notice");
             const uint16_t dropped_id = reader.Read_Uint16();
             if (dropped_id == 0 || netadapter::Is_Session_Member(&router_adapter, dropped_id) ||
-                !NETMOX::Is_Disconnect_Recovery_Host(NETMOX::Net_Id_To_Player_Id(dropped_id), packet.sender_network_id)) {
+                !NETMOX::Is_Disconnect_Recovery_Host(world, NETMOX::Net_Id_To_Player_Id(world, dropped_id), packet.sender_network_id)) {
                 SDL_Log("Ignoring game-ended notice from network player %u", (unsigned)packet.sender_network_id);
                 return;
             }
@@ -71,7 +71,7 @@ namespace netcode {
             return false;
         }
 
-        void Handle_Admission_Offer(const netadapter::s_game_packet& packet) {
+        void Handle_Admission_Offer(const game::s_game& owner, const netadapter::s_game_packet& packet) {
             if (admission_host || admission_state != ADMISSION_WAITING ||
                 packet.sender_network_id !=
                     netadapter::Session_Owner_Network_Id(&router_adapter)) {
@@ -92,7 +92,7 @@ namespace netcode {
             }
             uint8_t result[1100] = {};
             uint32_t result_size = 0;
-            if (!orion2re::lua::Process_Lua_Network_Setup_Offer(
+            if (!orion2re::lua::Process_Lua_Network_Setup_Offer(owner,
                     packet.payload.data(),
                     static_cast<uint32_t>(packet.payload.size()),
                     offer.kind,
@@ -180,7 +180,7 @@ namespace netcode {
             admission_state = ADMISSION_REJECTED;
         }
 
-        bool Build_Admission_Offer() {
+        bool Build_Admission_Offer(const game::s_game& owner) {
             try {
                 admission_offer.resize(
                     orion2re::lua::LUA_NETWORK_MAX_BYTES);
@@ -196,6 +196,7 @@ namespace netcode {
             uint32_t size = 0;
             std::string diagnostic;
             if (!orion2re::lua::Begin_Lua_Network_Setup_Offer(
+                    owner,
                     admission_offer.data(),
                     static_cast<uint32_t>(admission_offer.size()),
                     kind,
@@ -211,7 +212,7 @@ namespace netcode {
             return true;
         }
 
-        void __cdecl Pump_Router_Packets() {
+        void Pump_Router_Packets(game::s_game& owner) {
             netadapter::Pump(&router_adapter);
 
             if (netInitialized != 0 &&
@@ -223,7 +224,7 @@ namespace netcode {
             netadapter::s_game_packet packet;
             while (netadapter::Poll_Game_Packet(&router_adapter, &packet)) {
                 if (packet.message_type == NET_PACKET_LUA_SETUP_OFFER) {
-                    Handle_Admission_Offer(packet);
+                    Handle_Admission_Offer(owner, packet);
                     continue;
                 }
                 if (packet.message_type == NET_PACKET_LUA_SETUP_RESULT) {
@@ -237,7 +238,7 @@ namespace netcode {
                 // The router may deliver the host's departure in the same batch as this notice.
                 // Authenticate against the assigned game slots, not the updated membership list.
                 if (packet.message_type == NET_PACKET_GAME_ENDED) {
-                    Handle_Game_Ended(packet);
+                    Handle_Game_Ended(owner.world, packet);
                     continue;
                 }
                 if (!netadapter::Is_Member_Accepted(
@@ -248,7 +249,7 @@ namespace netcode {
                     continue;
                 }
                 if (recv_fn != nullptr) {
-                    recv_fn(
+                    recv_fn(owner,
                         (int16_t)packet.sender_network_id,
                         packet.message_type,
                         (uint32_t)packet.payload.size(),
@@ -268,9 +269,9 @@ namespace netcode {
                     }
                 } else if (event.kind == netadapter::EVENT_MEMBER_LEFT) {
                     SDL_Log("Router member left: %u", (unsigned)event.network_id);
-                    const auto player = NETMOX::Net_Id_To_Player_Id((int32_t)event.network_id);
+                    const auto player = NETMOX::Net_Id_To_Player_Id(owner.world, (int32_t)event.network_id);
                     if (player != game::NO_PLAYER) {
-                        NETMOX::Handle_Network_Player_Disconnected(player);
+                        NETMOX::Handle_Network_Player_Disconnected(owner, player);
                     } else if (event.accepted_member) {
                         orion2re::lua::Reset_Lua_Network_Session();
                     }
@@ -314,10 +315,10 @@ namespace netcode {
             }
         }
 
-        void __cdecl Pump_Router_Until(bool (*predicate)(), uint32_t timeout_ms) {
+        void Pump_Router_Until(game::s_game& owner, bool (*predicate)(), uint32_t timeout_ms) {
             uint64_t start_time = SDL_GetTicks();
             while (!predicate()) {
-                Pump_Router_Packets();
+                Pump_Router_Packets(owner);
                 if ((uint32_t)(SDL_GetTicks() - start_time) >= timeout_ms) {
                     break;
                 }
@@ -342,7 +343,7 @@ namespace netcode {
                 admission_state == ADMISSION_REJECTED;
         }
 
-        int32_t __cdecl Refresh_Router_Game_List(uint32_t timeout_ms) {
+        int32_t Refresh_Router_Game_List(game::s_game& owner, uint32_t timeout_ms) {
             if (!Is_Router_Mode((uint32_t)connection_type)) {
                 return 0;
             }
@@ -351,7 +352,7 @@ namespace netcode {
             if (!netadapter::Refresh_Game_List(&router_adapter)) {
                 return netadapter::Game_Count(&router_adapter);
             }
-            Pump_Router_Until(Router_Session_List_Ready, timeout_ms);
+            Pump_Router_Until(owner, Router_Session_List_Ready, timeout_ms);
             return netadapter::Game_Count(&router_adapter);
         }
 
@@ -438,14 +439,14 @@ namespace netcode {
         return join_error.c_str();
     }
 
-    int32_t __cdecl Do_Net_Init(uint32_t mode, recv_callback_fn recv_fn_ptr, s_network* network) {
-        RUSS::Mox_Update();
-        int32_t result = Net_Init(mode, recv_fn_ptr, network);
-        RUSS::Mox_Update();
+    int32_t Do_Net_Init(game::s_game& owner, uint32_t mode, recv_callback_fn recv_fn_ptr, s_network* network) {
+        RUSS::Mox_Update(owner);
+        int32_t result = Net_Init(owner, mode, recv_fn_ptr, network);
+        RUSS::Mox_Update(owner);
         return result;
     }
 
-    int32_t __cdecl Net_Init(uint32_t mode, recv_callback_fn recv_fn_ptr, s_network* network) {
+    int32_t Net_Init(game::s_game& owner, uint32_t mode, recv_callback_fn recv_fn_ptr, s_network* network) {
         int32_t result = 0;
         connection_type = mode;
         initialization_error = "";
@@ -475,7 +476,7 @@ namespace netcode {
             netadapter::Init(&router_adapter, &config);
             result = Connect_Router_With_Retry(&config);
             if (result != 0 && netadapter::Is_Connected(&router_adapter)) {
-                Pump_Router_Until(Router_Local_Id_Ready, 5000);
+                Pump_Router_Until(owner, Router_Local_Id_Ready, 5000);
                 result = Router_Local_Id_Ready() ? 1 : 0;
                 if (result == 0) {
                     SDL_Log("Router connected but WELCOME was not received within timeout");
@@ -484,7 +485,7 @@ namespace netcode {
                 }
             }
             if (result != 0) {
-                Refresh_Router_Game_List(1000);
+                Refresh_Router_Game_List(owner, 1000);
             }
             if (result == 0) {
                 netadapter::Shutdown(&router_adapter);
@@ -507,37 +508,29 @@ namespace netcode {
         return result;
     }
 
-    int32_t __cdecl Net_Get_Game_Count() {
+    int32_t Net_Get_Game_Count(game::s_game& owner) {
         if (Is_Router_Mode((uint32_t)connection_type)) {
-            Pump_Router_Packets();
+            Pump_Router_Packets(owner);
             return netadapter::Game_Count(&router_adapter);
         }
         return 0;
     }
 
-    int32_t __cdecl Net_Refresh_Game_List() {
-        return Refresh_Router_Game_List(1000);
+    int32_t Net_Refresh_Game_List(game::s_game& owner) {
+        return Refresh_Router_Game_List(owner, 1000);
     }
 
-    int32_t __cdecl Get_Player_Count() {
+    char* Net_Get_Game_Name(game::s_game& owner, uint32_t session_idx) {
         if (Is_Router_Mode((uint32_t)connection_type)) {
-            Pump_Router_Packets();
-            return netadapter::Get_Users(&router_adapter, nullptr, 0);
-        }
-        return 0;
-    }
-
-    char* __cdecl Net_Get_Game_Name(uint32_t session_idx) {
-        if (Is_Router_Mode((uint32_t)connection_type)) {
-            Pump_Router_Packets();
+            Pump_Router_Packets(owner);
             return const_cast<char*>(netadapter::Game_Name(&router_adapter, session_idx));
         }
         return nullptr;
     }
 
-    uint32_t __cdecl Net_Get_Game_Session_Id(uint32_t session_idx) {
+    uint32_t Net_Get_Game_Session_Id(game::s_game& owner, uint32_t session_idx) {
         if (Is_Router_Mode((uint32_t)connection_type)) {
-            Pump_Router_Packets();
+            Pump_Router_Packets(owner);
             return netadapter::Game_Session_Id(&router_adapter, session_idx);
         }
         return 0;
@@ -563,15 +556,15 @@ namespace netcode {
         connection_type = -1;
     }
 
-    void Net_End_Game_After_Save(game::id_player dropped_player) {
+    void Net_End_Game_After_Save(const game::s_game_state& world, game::id_player dropped_player) {
         if (netInitialized == 0 || !Is_Router_Mode(static_cast<uint32_t>(connection_type))) {
             return;
         }
         netadapter::Pump(&router_adapter);
-        if (!NETMOX::Is_Disconnect_Recovery_Host(dropped_player, netadapter::Local_Network_Id(&router_adapter))) {
+        if (!NETMOX::Is_Disconnect_Recovery_Host(world, dropped_player, netadapter::Local_Network_Id(&router_adapter))) {
             return;
         }
-        const auto dropped_id = static_cast<uint16_t>(game::current_state.players[dropped_player.id].network_player_id);
+        const auto dropped_id = static_cast<uint16_t>(world.players[dropped_player.id].network_player_id);
         if (netadapter::Is_Session_Member(&router_adapter, dropped_id)) {
             return;
         }
@@ -606,7 +599,7 @@ namespace netcode {
         return (int32_t)netcode::tpSending;
     }
 
-    int32_t __cdecl Net_Join_Game(uint32_t session_id, const char* password, const char* player_name) {
+    int32_t Net_Join_Game(game::s_game& owner, uint32_t session_id, const char* password, const char* player_name) {
         (void)password;
         join_error.clear();
         admission_host = false;
@@ -622,7 +615,7 @@ namespace netcode {
             return 0;
         }
 
-        Pump_Router_Until(Router_Join_Finished, 5000);
+        Pump_Router_Until(owner, Router_Join_Finished, 5000);
         if (!Router_Session_Ready()) {
             admission_state = ADMISSION_REJECTED;
             return 0;
@@ -631,7 +624,7 @@ namespace netcode {
         const uint64_t started = SDL_GetTicks();
         while (admission_state == ADMISSION_WAITING &&
             SDL_GetTicks() - started < ADMISSION_TIMEOUT_MS) {
-            Pump_Router_Packets();
+            Pump_Router_Packets(owner);
             SDL_Delay(1);
         }
         if (admission_state != ADMISSION_ACCEPTED) {
@@ -650,9 +643,9 @@ namespace netcode {
         return 1;
     }
 
-    int32_t __cdecl Net_Get_Users(int16_t* users) {
+    int32_t Net_Get_Users(game::s_game& owner, int16_t* users) {
         if (Is_Router_Mode((uint32_t)connection_type)) {
-            Pump_Router_Packets();
+            Pump_Router_Packets(owner);
             uint32_t router_users[256]{};
             int32_t player_count = netadapter::Get_Users(&router_adapter, router_users, 256);
             if (users != nullptr && player_count > 0) {
@@ -673,11 +666,11 @@ namespace netcode {
         }
     }
 
-    void __cdecl Net_Disable_New_Players() {
+    void Net_Disable_New_Players(game::s_game& owner) {
         if (Is_Router_Mode((uint32_t)connection_type)) {
             admission_open = false;
             netadapter::Set_New_Players_Enabled(&router_adapter, false);
-            Pump_Router_Packets();
+            Pump_Router_Packets(owner);
             return;
         }
     }
@@ -689,25 +682,25 @@ namespace netcode {
         return thisHost;
     }
 
-    uint32_t __cdecl Net_Session_Owner_ID() {
+    uint32_t Net_Session_Owner_ID(game::s_game& owner) {
         if (Is_Router_Mode((uint32_t)connection_type)) {
-            Pump_Router_Packets();
+            Pump_Router_Packets(owner);
             return netadapter::Session_Owner_Network_Id(&router_adapter);
         }
         return 0;
     }
 
-    void __cdecl Net_Update() {
+    void Net_Update(game::s_game& owner) {
         if (Is_Router_Mode((uint32_t)connection_type) && inComms == 0) {
             inComms = 1;
             if (netInitialized != 0) {
-                Pump_Router_Packets();
+                Pump_Router_Packets(owner);
             }
             inComms = 0;
         }
     }
 
-    uint32_t __cdecl Net_Send_Message(int32_t target_id, int16_t msg_type, void* packet, uint32_t size) {
+    uint32_t Net_Send_Message(game::s_game& owner, int32_t target_id, int16_t msg_type, void* packet, uint32_t size) {
         uint8_t* data = (uint8_t*)packet;
 
         if (in_send_message == 0) {
@@ -719,7 +712,7 @@ namespace netcode {
         if (Is_Router_Mode((uint32_t)connection_type)) {
             router_last_send_successful = netadapter::Send_Game_Message(&router_adapter, (uint32_t)target_id, (uint16_t)msg_type, data, size) ? 1 : 0;
             const bool send_failed = router_last_send_successful == 0;
-            Pump_Router_Packets();
+            Pump_Router_Packets(owner);
             if (send_failed && netInitialized != 0) {
                 SDL_Log("Router send failed: %s", netadapter::Last_Error_Message(&router_adapter));
                 throw session_lost{};
@@ -752,13 +745,13 @@ namespace netcode {
         return netadapter::Get_Traffic_Stats(&router_adapter, stats) ? 1 : 0;
     }
 
-    int32_t __cdecl Net_Create_Game(const char* name, int32_t max_players, const char* password, const char* player_name) {
+    int32_t Net_Create_Game(game::s_game& owner, const char* name, int32_t max_players, const char* password, const char* player_name) {
         (void)password;
         join_error.clear();
         admission_host = true;
         admission_open = true;
         admission_state = ADMISSION_ACCEPTED;
-        if (!Build_Admission_Offer()) {
+        if (!Build_Admission_Offer(owner)) {
             admission_host = false;
             admission_state = ADMISSION_REJECTED;
             return 0;
@@ -771,7 +764,7 @@ namespace netcode {
             return 0;
         }
 
-        Pump_Router_Until(Router_Session_Ready, 5000);
+        Pump_Router_Until(owner, Router_Session_Ready, 5000);
         if (!Router_Session_Ready()) {
             admission_offer.clear();
             admission_host = false;

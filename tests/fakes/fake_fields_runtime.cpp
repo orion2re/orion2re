@@ -906,7 +906,8 @@ namespace platform {
     void __cdecl Toggle_Pages_Stub() {
     }
 
-    int Run_Main_Loop(bool) {
+    int Run_Main_Loop(game::s_game&, const char* command_line) {
+        (void)command_line;
         return 0;
     }
 

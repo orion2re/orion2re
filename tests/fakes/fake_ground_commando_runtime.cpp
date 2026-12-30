@@ -293,6 +293,8 @@ namespace RUSS {
 } // namespace RUSS
 
 namespace game_random {
+    uint32_t Random(game::s_game_state&, uint32_t bound) { return Random(bound); }
+
     uint32_t __cdecl Get_Random_Seed() {
         ++test_ground_commando_runtime::seed_queries;
         return test_ground_commando_runtime::random_seed;
@@ -319,7 +321,7 @@ namespace SHIPS {
 }
 
 namespace MAINSCR {
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {
         ++test_ground_commando_runtime::icon_updates;
         test_ground_commando_runtime::owner_at_icon_update = legacy_world::Encode_Player_Slot(test_colonies::Record(0).owner);
     }

@@ -151,7 +151,7 @@ namespace RUSS {
             RUSS::all_ai_game = 1;
 
             if (game::current_state.players.at(MOX::local_player.id).objectives == PLAYER_OBJECTIVE_HUMAN) {
-                Make_Player_Into_AI(MOX::local_player);
+                Make_Player_Into_AI(game::current_state, MOX::local_player);
             }
 
             NETMOX::net.all_ai_game_sync_flag = 1;
@@ -269,29 +269,37 @@ namespace RUSS {
     }
 
     void __cdecl Mox_Update() {
+        Mox_Update(game::current_game);
+    }
+
+    void __cdecl Mox_Update(game::s_game& owner) {
         platform::Check_Exit();
         sound::Sound_Update();
-        NETMOX::Mox_Net_Update();
+        NETMOX::Mox_Net_Update(owner);
     }
 
     void __cdecl Mox_Sync_Update() {
-        Mox_Update();
+        Mox_Sync_Update(game::current_game);
+    }
+
+    void Mox_Sync_Update(game::s_game& owner) {
+        Mox_Update(owner);
         platform::Toggle_Pages_Stub();
     }
 
-    void __cdecl Make_Player_Into_AI(game::id_player player) {
+    void Make_Player_Into_AI(game::s_game_state& world, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
-        game::current_state.players[player.id].objectives = (uint8_t)game_random::Random(5);
+        world.players[player.id].objectives = (uint8_t)game_random::Random(world, 5);
 
-        INITSHIP::Update_Player_Ship_Designs(player);
+        INITSHIP::Update_Player_Ship_Designs(world, player, MOX::Tech_Grant_Context());
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : world.colonies) {
             if (roster_colony.owner == player) {
-                COLBLDG::Clear_Colony_Queue(game::current_state, roster_id);
+                COLBLDG::Clear_Colony_Queue(world, roster_id);
             }
         }
 
-        COLCALC::Do_Player_Colony_Calculations(player);
+        COLCALC::Do_Player_Colony_Calculations(world, player);
     }
 
     int32_t __cdecl Compare_Ratios(uint32_t first_numerator, uint32_t first_denominator, uint32_t second_numerator, uint32_t second_denominator) {

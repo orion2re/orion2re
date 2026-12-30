@@ -645,13 +645,13 @@ namespace TECHINIT {
         return true;
     }
 
-    bool Finalize_Configured_New_Game_Technology(
+    bool Finalize_Configured_New_Game_Technology(game::s_game& owner,
         std::string* diagnostic) {
         if (diagnostic == nullptr) {
             return false;
         }
         const orion2re::lua::game::s_technology_setup_event event = {1};
-        if (!orion2re::lua::game::Technology_Setup(&event, diagnostic)) {
+        if (!orion2re::lua::game::Technology_Setup(owner, &event, diagnostic)) {
             return false;
         }
         return Validate_And_Rebuild_Technology(

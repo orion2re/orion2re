@@ -36,11 +36,12 @@ namespace TEST_LUA_NETWORK {
 namespace orion2re::lua {
     struct s_lua_network_state_transaction {};
 
-    bool Network_Lua_Enabled() {
+    bool Network_Lua_Enabled(const ::game::s_game&) {
         return TEST_LUA_NETWORK::network_lua_enabled;
     }
 
     bool Capture_Lua_Network_Payload(
+        const ::game::s_game&,
         void* buffer,
         uint32_t capacity,
         uint32_t* size,
@@ -93,7 +94,7 @@ namespace orion2re::lua {
         TEST_LUA_NETWORK::authority_local = -1;
     }
 
-    bool Prepare_Lua_Gameplay_Host_Authority(int32_t host, int32_t local, std::string* diagnostic) {
+    bool Prepare_Lua_Gameplay_Host_Authority(::game::s_game&, int32_t host, int32_t local, std::string* diagnostic) {
         ++TEST_LUA_NETWORK::authority_calls;
         TEST_LUA_NETWORK::authority_host = host;
         TEST_LUA_NETWORK::authority_local = local;
@@ -103,7 +104,7 @@ namespace orion2re::lua {
         return TEST_LUA_NETWORK::authority_allowed;
     }
 
-    bool Process_Lua_Network_Setup_Offer(const void*,
+    bool Process_Lua_Network_Setup_Offer(const ::game::s_game&, const void*,
         uint32_t,
         e_lua_network_setup_kind,
         void*,
@@ -112,7 +113,7 @@ namespace orion2re::lua {
         return false;
     }
 
-    bool Commit_Lua_Network_Setup(e_lua_network_setup_kind,
+    bool Commit_Lua_Network_Setup(::game::s_game&, e_lua_network_setup_kind,
         const void*,
         uint32_t,
         uint32_t,
@@ -127,7 +128,7 @@ namespace orion2re::lua {
 
     void Discard_Pending_Lua_Network_Setup() {}
 
-    const s_lua_mod_runtime_set* Get_Active_Mod_Runtimes() {
+    const s_lua_mod_runtime_set* Get_Active_Mod_Runtimes(const ::game::s_game&) {
         return nullptr;
     }
 
@@ -136,7 +137,7 @@ namespace orion2re::lua {
         return false;
     }
 
-    bool Prepare_Lua_Network_Payload(
+    bool Prepare_Lua_Network_Payload(::game::s_game&,
         const void* buffer,
         uint32_t size,
         uint32_t flags,
@@ -160,7 +161,7 @@ namespace orion2re::lua {
         return true;
     }
 
-    void Commit_Lua_Network_State(
+    void Commit_Lua_Network_State(::game::s_game_state&,
         s_lua_network_state_transaction** transaction) {
         if (transaction != nullptr && *transaction != nullptr) {
             TEST_LUA_NETWORK::world_date_at_commit = ::game::current_state.stardate;

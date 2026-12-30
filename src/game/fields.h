@@ -167,7 +167,8 @@ namespace fields {
     static_assert(MAX_FIELDS_COUNT <= INT16_MAX, "field indices do not fit in int16_t");
     static_assert(MAX_FIELDS_COUNT < -INPUT_HOME, "navigation commands overlap right-click field IDs");
 
-    extern MOX2::action_func_t update_function;
+    using update_function_t = void(__cdecl*)(game::s_game&);
+    extern update_function_t update_function;
     extern uint16_t auto_active_flag;
     extern uint16_t list_field_on;
     extern int16_t auto_function_delay;
@@ -380,7 +381,7 @@ namespace fields {
         return Field_Data_Multi_Hot_Key(const_cast<s_field*>(field));
     }
 
-    void __cdecl Assign_Update_Function(MOX2::action_func_t fn);
+    void __cdecl Assign_Update_Function(update_function_t fn);
     void __cdecl Save_Auto_Function();
     void __cdecl Deactivate_Auto_Function();
     void __cdecl Activate_Auto_Function();
@@ -392,11 +393,12 @@ namespace fields {
     void __cdecl Assign_Auto_Function(MOX2::action_func_t fn, int16_t delay);
 
     int16_t __cdecl Get_Input();
+    int16_t Get_Input(game::s_game& owner);
 
     void __cdecl Enable_Mouse_Wait();
     void __cdecl Disable_Mouse_Wait();
 
-    int16_t __cdecl Interpret_Mouse_Input();
+    int16_t Interpret_Mouse_Input(game::s_game& owner);
 
     int16_t __cdecl Scan_Input();
 
@@ -474,7 +476,8 @@ namespace fields {
     void __cdecl Set_Help_List(s_help_box* help_data, int16_t count);
 
     void __cdecl Invoke_Auto_Function();
-    void __cdecl Invoke_Saved_Auto_Function();
+    void Invoke_Auto_Function(game::s_game& owner);
+    void Invoke_Saved_Auto_Function(game::s_game& owner);
 
     void __cdecl F11_Key();
 
@@ -518,13 +521,13 @@ namespace fields {
 
     void __cdecl Draw_Field(int16_t field_idx, int16_t action);
 
-    void __cdecl Call_Auto_Function();
+    void Call_Auto_Function(game::s_game& owner);
 
     int16_t __cdecl Scan_Field();
 
     void __cdecl Clear_Mouse_Buffer();
 
-    void __cdecl Quick_Call_Auto_Function();
+    void Quick_Call_Auto_Function(game::s_game& owner);
 
     void __cdecl Timed_Wait_For_Input(uint32_t timeout);
 

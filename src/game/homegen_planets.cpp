@@ -2,7 +2,7 @@
 
 namespace HOMEGEN {
 
-    static void Add_Planet_To_System(game::s_game_state& state, int16_t star_idx, bool companion_star) {
+    static void Add_Planet_To_System(game::s_game_state& state, int16_t star_idx, int climate_age, bool companion_star) {
         int16_t orbit = Usable_Orbit(state, star_idx);
         const auto star_id = game::Star_Key_At_Row(state, star_idx);
         auto& link = state.stars.at(star_id).orbit_planet_ids[orbit];
@@ -10,7 +10,7 @@ namespace HOMEGEN {
 
         if (existing == game::NO_PLANET) {
             if (state.planets.size() >= MAX_PLANETS) return;
-            const auto id = game::Create_Planet(state, Make_One_Planet(state, star_idx, orbit, 0, companion_star));
+            const auto id = game::Create_Planet(state, Make_One_Planet(state, star_idx, orbit, 0, climate_age, companion_star));
             if (id) link = *id;
             return;
         }
@@ -18,10 +18,10 @@ namespace HOMEGEN {
         auto& planet = state.planets.at(existing);
         planet.orbit = (int8_t)orbit;
         planet.planet_type = PLANET_TYPE_PLANET;
-        MAPGEN::Generate_Satellite(state, planet, star_id, false, companion_star);
+        MAPGEN::Generate_Satellite(state, planet, star_id, climate_age, false, companion_star);
     }
 
-    static void Generate_Normal_Satellites(game::s_game_state& state, int16_t star_idx, bool* companion_star) {
+    static void Generate_Normal_Satellites(game::s_game_state& state, int16_t star_idx, int climate_age, bool* companion_star) {
         const auto star_id = game::Star_Key_At_Row(state, star_idx);
         auto& star = state.stars.at(star_id);
         int16_t satellite_count = MAPGEN::Generate_Number_Of_Satellites(state, star);
@@ -42,7 +42,7 @@ namespace HOMEGEN {
             }
 
             bool local = false;
-            MAPGEN::Planet_Generation(state, star_id, companion_star ? *companion_star : local);
+            MAPGEN::Planet_Generation(state, star_id, climate_age, companion_star ? *companion_star : local);
         }
     }
 
@@ -69,19 +69,11 @@ namespace HOMEGEN {
         return planet_found;
     }
 
-    bool __cdecl Star_Has_Planet(int16_t star_index) {
-        return Star_Has_Planet(game::current_state, star_index);
-    }
-
-    void __cdecl Guarantee_A_Planet_At_Min_Dist(int16_t origin_star_idx, int16_t min_dist, int16_t* player_home_stars) {
-        Guarantee_A_Planet_At_Min_Dist(game::current_state, origin_star_idx, min_dist, player_home_stars);
-    }
-
     void Guarantee_A_Planet_At_Min_Dist(game::s_game_state& state, int16_t origin_star_idx, int16_t min_dist,
-        const int16_t* player_home_stars, bool* companion_star) {
+        const int16_t* player_home_stars, int climate_age, bool* companion_star) {
         std::vector<s_star_dist> scratch;
         const auto count = std::ssize(state.stars);
-        auto* star_list = &state == &game::current_state
+        auto* star_list = MOX::global_data_seg
             ? static_cast<s_star_dist*>(allocate::Allocate_First_Block(MOX::global_data_seg, sizeof(s_star_dist) * MAX_STARS))
             : (scratch.resize(count), scratch.data());
 
@@ -139,7 +131,7 @@ namespace HOMEGEN {
                     target_star->spectral_class = STAR_CLASS_M;
                 }
                 if (generate_normal_satellites) {
-                    Generate_Normal_Satellites(state, target_star_idx, companion_star);
+                    Generate_Normal_Satellites(state, target_star_idx, climate_age, companion_star);
                 }
 
                 int32_t r_size = game_random::Random(state, 10) - 1;
@@ -154,7 +146,7 @@ namespace HOMEGEN {
 
                 int32_t planets_to_add = 2 - (int32_t)HAROLD::N_Planets_In_System(state, target_star_idx);
                 for (int32_t j = 0; j < planets_to_add; ++j) {
-                    Add_Planet_To_System(state, target_star_idx, companion_star && *companion_star);
+                    Add_Planet_To_System(state, target_star_idx, climate_age, companion_star && *companion_star);
                 }
             }
 
@@ -179,12 +171,8 @@ namespace HOMEGEN {
         return (left->dist > right->dist) ? 1 : -1;
     }
 
-    s_planet_data __cdecl Make_One_Planet(int16_t star_idx, int16_t orbit_idx, int8_t is_food_planet) {
-        return Make_One_Planet(game::current_state, star_idx, orbit_idx, is_food_planet);
-    }
-
     s_planet_data Make_One_Planet(game::s_game_state& state, int16_t star_idx, int16_t orbit_idx,
-        int8_t is_food_planet, bool companion_star) {
+        int8_t is_food_planet, int climate_age, bool companion_star) {
         const auto star_id = game::Star_Key_At_Row(state, star_idx);
         auto& star = state.stars.at(star_id);
 
@@ -199,13 +187,9 @@ namespace HOMEGEN {
         planet.orbit = (int8_t)orbit_idx;
         planet.planet_type = PLANET_TYPE_PLANET;
 
-        MAPGEN::Generate_Satellite(state, planet, star_id, is_food_planet != 0, companion_star);
+        MAPGEN::Generate_Satellite(state, planet, star_id, climate_age, is_food_planet != 0, companion_star);
 
         return planet;
-    }
-
-    int16_t __cdecl Usable_Orbit(int16_t star_idx) {
-        return Usable_Orbit(game::current_state, star_idx);
     }
 
     int16_t Usable_Orbit(game::s_game_state& state, int16_t star_idx) {
@@ -255,21 +239,10 @@ namespace HOMEGEN {
         return result_orbit;
     }
 
-    void __cdecl Set_Special_For_Star_Guarded_By_Monster(s_star_data* star, int16_t monster_type) {
-        MAPGEN::s_generation_rolls local;
-        Set_Special_For_Star_Guarded_By_Monster(game::current_state, *star, monster_type,
-            local, MOX2::user_wants_n_space_monsters != 0);
-    }
-
     void Set_Special_For_Star_Guarded_By_Monster(game::s_game_state& state, s_star_data& star,
         int16_t monster_type, MAPGEN::s_generation_rolls& rolls, bool allow_monsters) {
         const auto star_idx = game::Star_Row(state, star.id);
         int16_t need_new_special = 0;
-
-        if (&state == &game::current_state) {
-            char race_name[200];
-            HACCESS::Race_Name(factions::From_Legacy(monster_type), race_name, sizeof(race_name));
-        }
 
         int32_t monster_mask = 2;
         if (monster_type == 12) {
@@ -307,11 +280,7 @@ namespace HOMEGEN {
         }
     }
 
-    void __cdecl Enforce_3_Planet_Minimum(int16_t star_idx) {
-        Enforce_3_Planet_Minimum(game::current_state, star_idx);
-    }
-
-    void Enforce_3_Planet_Minimum(game::s_game_state& state, int16_t star_idx, bool* companion_star) {
+    void Enforce_3_Planet_Minimum(game::s_game_state& state, int16_t star_idx, int climate_age, bool* companion_star) {
         int8_t planets_in_system = HAROLD::N_Planets_In_System(state, star_idx);
         auto& star = state.stars.at(game::Star_Key_At_Row(state, star_idx));
 
@@ -324,20 +293,16 @@ namespace HOMEGEN {
                     if (star.spectral_class < STAR_CLASS_BLACK_HOLE) break;
                 }
                 if (star.spectral_class >= STAR_CLASS_BLACK_HOLE) star.spectral_class = STAR_CLASS_M;
-                Generate_Normal_Satellites(state, star_idx, companion_star);
+                Generate_Normal_Satellites(state, star_idx, climate_age, companion_star);
             }
 
             planets_in_system = HAROLD::N_Planets_In_System(state, star_idx);
 
             int32_t planets_to_add = minimum_planets - (int32_t)planets_in_system;
             for (int32_t i = 0; i < planets_to_add; ++i) {
-                Add_Planet_To_System(state, star_idx, companion_star && *companion_star);
+                Add_Planet_To_System(state, star_idx, climate_age, companion_star && *companion_star);
             }
         }
-    }
-
-    void __cdecl Enforce_Mineral_Richness(s_planet_data& planet, int16_t mineral_class) {
-        Enforce_Mineral_Richness(game::current_state, planet, mineral_class);
     }
 
     void Enforce_Mineral_Richness(game::s_game_state& state, s_planet_data& planet, int16_t mineral_class) {

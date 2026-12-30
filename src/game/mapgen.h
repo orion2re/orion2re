@@ -47,17 +47,12 @@ namespace MAPGEN {
 
 
     uint8_t Generate_Max_Farms(const s_planet_data& planet, const s_star_data& star);
-    int8_t Generate_Orbit(const s_star_data& star);
-    int8_t Generate_Mineral_Class(const s_star_data& star);
     int8_t Generate_Mineral_Class(game::s_game_state& state, const s_star_data& star);
-    uint8_t Generate_Satellite_Type(const s_star_data& star, int8_t orbit, bool& companion_star);
-    void Generate_Satellite(s_planet_data& planet, const s_star_data& star, bool food_planet, bool companion_star);
     void Set_Secondary_Planet_Data(s_planet_data& planet, const s_star_data& star);
     int16_t Get_Planet_Group(const s_planet_data& planet, const s_star_data& star, bool companion_star);
-    int16_t Generate_Number_Of_Satellites(const s_star_data& star);
     int16_t Generate_Number_Of_Satellites(game::s_game_state& state, const s_star_data& star);
     void Black_Hole_Fix(game::s_game_state& state, int16_t galaxy_age, std::span<const s_nebula> nebulas,
-        bool* companion_star = nullptr);
+        int climate_age, bool* companion_star = nullptr);
     constexpr int32_t STAR_NAME_COUNT = 829;
     struct s_map_layout {
         uint8_t automatic;
@@ -139,38 +134,24 @@ namespace MAPGEN {
     extern const char s_starname_lbx[13];
     extern uint8_t MAPGEN_TRACE;
 
-    void __cdecl Clear_Planets_In_Star_Structure();
+    int16_t Gas_Giants(const game::s_game_state& world);
 
-    int16_t __cdecl Gas_Giants();
-
-    int16_t __cdecl Home_Planet(game::id_planet planet_id);
-
-    int8_t __cdecl Generate_Spectral_Class(int16_t star_type_index);
     int8_t Generate_Spectral_Class(game::s_game_state& state, int16_t galaxy_age);
     /** Generates an age-weighted spectral class that is not a black hole. */
-    int8_t __cdecl Generate_Non_Black_Hole_Spectral_Class(int16_t star_type_index);
     int8_t Generate_Non_Black_Hole_Spectral_Class(game::s_game_state& state, int16_t galaxy_age);
-    uint8_t __cdecl Generate_Food_Per_Farmer(const s_planet_data& planet, int16_t star_index);
     uint8_t Generate_Food_Per_Farmer(const s_planet_data& planet, const s_star_data& star);
-    uint8_t __cdecl Generate_Max_Farms(const s_planet_data& planet, int16_t star_idx);
-    int8_t __cdecl Generate_Orbit(int16_t star_id);
-    uint8_t Generate_Satellite_Type(int16_t star_idx, int8_t orbit, bool& companion_star);
-    void Generate_Satellite(s_planet_data& planet, int16_t star_idx, bool food_planet = false);
+    uint8_t Generate_Satellite_Type(game::s_game_state& state, game::id_star star, int8_t orbit, bool& companion_star);
     void Generate_Satellite(game::s_game_state& state, s_planet_data& planet, game::id_star star,
-        bool food_planet = false, bool companion_star = false);
-    uint8_t __cdecl Generate_Size();
+        int climate_age, bool food_planet, bool companion_star);
+    uint8_t Generate_Size(game::s_game_state& state);
 
-    int8_t __cdecl Generate_Mineral_Class(int16_t star_index);
-
-    int8_t __cdecl Get_Climate_Modifier(int8_t climate_index);
+    int8_t Get_Climate_Modifier(const game::s_game_state& state, int8_t climate_index);
 
     int8_t __cdecl Generate_Gravity_Class(const s_planet_data& planet);
 
-    int16_t __cdecl Get_Planet_Group(const s_planet_data& planet);
-
     void __cdecl Update_Planet_Group_Cache();
 
-    int8_t Generate_Climate(int16_t planet_group, bool food_planet);
+    int8_t Generate_Climate(game::s_game_state& state, int climate_age, int16_t planet_group, bool food_planet);
 
     /**
      * Generates a full galaxy map for the requested size, age, and nebula frequency.
@@ -178,64 +159,49 @@ namespace MAPGEN {
      * @param gal_age Requested galaxy age preset.
      * @param nebula_freq Requested nebula frequency setting.
      */
-    void Universe_Generation(s_map_generation& generation, uint8_t gal_size, uint8_t gal_age, int8_t nebula_freq);
+    void Universe_Generation(game::s_game_state& world, s_map_generation& generation, uint8_t gal_size, uint8_t gal_age);
 
     /** Shuffles the star-name index table in place. */
-    void __cdecl Randomize_Star_Names(uint16_t* star_name_indices);
     void Randomize_Star_Names(game::s_game_state& state, uint16_t* star_name_indices);
     /** Saves the shuffled vocabulary before screen allocations are reused. */
     void Prepare_Generated_Star_Names(s_map_generation& generation, const void* name_table, const uint16_t* name_indices);
 
     /** Initializes map bounds and zoom settings for the current galaxy size. */
-    void __cdecl Init_Main_Screen(uint8_t gal_size);
+    void Init_Main_Screen(game::s_game_state& world, uint8_t gal_size);
 
-    void __cdecl Generate_Number_Of_Nebulas(int16_t galaxy_size, int16_t unused_nebula_freq);
 
-    void __cdecl Generate_Nebulas();
 
     /** Copies a name from the current galaxy's shuffled vocabulary. */
     bool Copy_Generated_Star_Name(const s_map_generation& generation, int16_t star_idx, char* name, size_t name_size);
-    int16_t __cdecl Generate_Number_Of_Satellites(int16_t star_idx);
-    void __cdecl Planet_Generation(int16_t star_idx);
     void Planet_Generation(game::s_game_state& state, game::id_star star);
-    void Planet_Generation(game::s_game_state& state, game::id_star star, bool& companion_star);
+    void Planet_Generation(game::s_game_state& state, game::id_star star, int climate_age, bool& companion_star);
     /** Assigns one generated special and updates the current generation's limits. */
-    void Generate_Star_Special(game::s_game_state& state, int16_t star_idx, s_generation_rolls& rolls);
+    void Generate_Star_Special(game::s_game_state& state, int16_t star_idx, s_generation_rolls& rolls, bool allow_monsters);
     // Populate one already laid-out, empty system. This does not assign homeworlds.
     void Populate_Planetary_System(game::s_game_state& state, int16_t row, s_generation_rolls& rolls,
-        bool allow_monster_specials);
-    /** Re-rolls black holes that overlap nebulae into habitable stars. */
-    void Black_Hole_Fix(game::s_game_state& state, int16_t galaxy_age);
+        int climate_age, bool allow_monster_specials);
 
     /** Removes excess non-home, non-gas-giant planets until the map reaches the requested cap. */
-    void Enforce_Planet_Max(int16_t max_planets, std::span<const int16_t> food_worlds);
     void Enforce_Planet_Max(game::s_game_state& state, int16_t max_planets, std::span<const int16_t> food_worlds);
 
     /** Applies the configured classic-galaxy threshold or the extended capacity. */
-    void Enforce_Configured_Planet_Max(std::span<const int16_t> food_worlds);
     void Enforce_Configured_Planet_Max(game::s_game_state& state, std::span<const int16_t> food_worlds);
 
-    void __cdecl Set_Black_Hole_Visited_Flags();
     void Set_Black_Hole_Visited_Flags(game::s_game_state& state);
 
-    void Generate_Wormhole_Links(uint8_t wormholes);
     void Generate_Wormhole_Links(game::s_game_state& state, uint8_t wormholes);
 
-    void __cdecl Assign_Marooned_Heroes();
     void Assign_Marooned_Heroes(game::s_game_state& state);
 
     /** Applies configured transformations that require a completed new-game galaxy. */
-    bool __cdecl Finalize_Configured_New_Game(bool* succeeded = nullptr, const s_map_generation* generation = nullptr);
+    bool Finalize_Configured_New_Game(game::s_game& owner, bool* succeeded = nullptr, const s_map_generation* generation = nullptr);
 
     /** Runs the selected galaxy generator over disposable construction state. */
-    bool __cdecl Apply_Lua_Galaxy_Generator(
+    bool Apply_Lua_Galaxy_Generator(game::s_game& owner,
         std::string* diagnostic = nullptr, const s_map_generation* generation = nullptr);
 
-    bool __cdecl Apply_Lua_New_Game_Postprocess(
+    bool Apply_Lua_New_Game_Postprocess(game::s_game& owner,
         bool* invoked, std::string* diagnostic = nullptr, const s_map_generation* generation = nullptr);
-
-    /** Recomputes dependent farm, food, and colony fields for a generated planet. */
-    void __cdecl Set_Secondary_Planet_Data(s_planet_data& planet, int16_t star_idx);
 
     /**
      * Chooses an eligible planet or system special for a star.
@@ -245,14 +211,9 @@ namespace MAPGEN {
      * @param commit_changes Non-zero to write the special back into map state.
      * @param excluded_mask Bitmask of specials to skip during selection.
      */
-    void __cdecl Get_A_Planet_Or_Star_Special(int16_t star_idx, int16_t* wormhole_out, int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask);
-    void Get_A_Planet_Or_Star_Special(game::s_game_state& state, int16_t star_idx, int16_t* wormhole_out,
-        int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask);
-    void Get_A_Planet_Or_Star_Special(game::s_game_state& state, int16_t star_idx, int16_t* wormhole_out,
-        int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask, s_generation_rolls& rolls);
     void Get_A_Planet_Or_Star_Special(game::s_game_state& state, int16_t star_idx, int16_t* wormhole_out,
         int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask, s_generation_rolls& rolls, bool allow_monsters);
 
     /** Loads animation frames for each generated nebula type. */
-    void __cdecl Load_Nebula_Pictures();
+    void Load_Nebula_Pictures(const game::s_game_state& world);
 } // namespace MAPGEN

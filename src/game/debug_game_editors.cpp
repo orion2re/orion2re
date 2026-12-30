@@ -57,7 +57,7 @@ namespace debug_game_editors {
 
         void Request_Relationship_Refresh() {
             COLCALC::Compute_All_Star_Colony_Stuff();
-            MAINSCR::Update_Star_Owners();
+            MAINSCR::Update_Star_Owners(game::current_state);
             Request_Redraw();
         }
 
@@ -79,7 +79,7 @@ namespace debug_game_editors {
                 return PLANET_OPERATION_NO_COLONY_CAPACITY;
             }
 
-            COLONIZE::Make_Debug_Colony(planet_index, legacy_world::Decode_Player_Slot(player_index));
+            COLONIZE::Make_Debug_Colony(game::current_state, planet_index, legacy_world::Decode_Player_Slot(player_index));
             const auto colony = game::current_state.colonies.find(planet.colony_id);
             if (colony == game::current_state.colonies.end() || colony->second.planet_id != planet_index ||
                 legacy_world::Encode_Player_Slot(colony->second.owner) != player_index) {
@@ -889,7 +889,7 @@ namespace debug_game_editors {
             return PLANET_OPERATION_NO_CAPACITY;
         }
 
-        const auto planet = HOMEGEN::Make_One_Planet(star_index, orbit, 0);
+        const auto planet = HOMEGEN::Make_One_Planet(game::current_state, star_index, orbit, 0, MOX::g_galaxy_age);
         if (game::Star_Row(game::current_state, planet.star_id) != star_index || planet.orbit != orbit) {
             return PLANET_OPERATION_INVALID_RELATION;
         }

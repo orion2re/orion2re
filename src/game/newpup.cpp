@@ -6,7 +6,7 @@ namespace NEWPUP {
     s_animation_header* anims;
     uint8_t rebel_display;
 
-    void __cdecl Troop_Popup() {
+    void Troop_Popup(game::s_game& owner) {
         COLONY::full_draw = 1;
         fonts::Set_Font_Style_Shadow_Down(1, &COLONY::font_color_array);
 
@@ -16,17 +16,17 @@ namespace NEWPUP {
 
         ERICHELP::Set_Transport_Popup_Help_List();
 
-        NEWPUP::Draw_Troop_Popup();
+        NEWPUP::Draw_Troop_Popup(owner);
         video::Set_Refresh_Stencil();
-        NEWPUP::Reset_Fields();
-        RUSS::Mox_Sync_Update();
+        NEWPUP::Reset_Fields(owner.world);
+        RUSS::Mox_Sync_Update(owner);
 
         int16_t input;
         do {
-            input = fields::Get_Input();
-            NEWPUP::Draw_Troop_Popup();
-            NEWPUP::Reset_Fields();
-            RUSS::Mox_Sync_Update();
+            input = fields::Get_Input(owner);
+            NEWPUP::Draw_Troop_Popup(owner);
+            NEWPUP::Reset_Fields(owner.world);
+            RUSS::Mox_Sync_Update(owner);
         } while (input == 0);
 
         fields::Clear_Fields();
@@ -35,7 +35,7 @@ namespace NEWPUP {
         MOX2::Put_Auto_Function(&NEWPUP::saved_autofunction);
     }
 
-    void __cdecl Draw_Troop_Popup() {
+    void __cdecl Draw_Troop_Popup(game::s_game& owner) {
         int16_t summary_row;
         s_invasion_side_info invasion_info;
 
@@ -43,7 +43,7 @@ namespace NEWPUP {
 
         if (COLONY::full_draw != 0) {
             COLONY::full_draw = 1;
-            MOX2::Execute_Auto_Function(&NEWPUP::saved_autofunction);
+            MOX2::Execute_Auto_Function(owner, NEWPUP::saved_autofunction);
 
             s_animation_header* anim = (s_animation_header*)buffer::Buffer_Reload(COLONY::COLGCBT_LBX, 0x15, MOX::global_cache_seg);
             graphics::Darken_Fill(3, 0x14A, (int16_t)(animate::Get_Width(anim) + 1), 0x1D9);
@@ -54,7 +54,7 @@ namespace NEWPUP {
             summary_row = 0;
             const auto colony_id = COLONY::colony_handle;
             invasion::Compute_Colony_Ground_Combat_Info(
-                colony_id, &game::current_state.colonies.at(colony_id),
+                colony_id, &owner.world.colonies.at(colony_id),
                 &invasion_info,
                 rebel_display != 0);
 
@@ -62,7 +62,7 @@ namespace NEWPUP {
             Print_Race_Summary(&invasion_info, &summary_row);
 
             ++summary_row;
-            Print_Troop_Totals(2, summary_row * 11 + 0x153, &invasion_info);
+            Print_Troop_Totals(owner.world, 2, summary_row * 11 + 0x153, &invasion_info);
 
             video::Copy_Off_To_Back();
             COLONY::full_draw = 0;
@@ -188,13 +188,13 @@ namespace NEWPUP {
         }
     }
 
-    void __cdecl Reset_Fields() {
+    void Reset_Fields(const game::s_game_state& world) {
         fields::Clear_Fields();
-        COLXPORT::N_Colonies(MOX::local_player);
+        COLXPORT::N_Colonies(world, MOX::local_player);
         fields::Add_Hidden_Field(0, 0, 0x27F, 0x1DF, "", 0);
     }
 
-    void __cdecl Print_Troop_Totals(int16_t x_base, int16_t unused_y_base, s_invasion_side_info* invasion_side) {
+    void Print_Troop_Totals(const game::s_game_state& world, int16_t x_base, int16_t unused_y_base, s_invasion_side_info* invasion_side) {
         (void)unused_y_base;
 
         int16_t troop_type = 0;
@@ -203,7 +203,7 @@ namespace NEWPUP {
 
         do {
             const auto player = factions::Player(invasion_side->faction.get());
-            const uint16_t race = game::current_state.players.at(player.id).race;
+            const uint16_t race = world.players.at(player.id).race;
             s_animation_header* troop_anim =
                 COLONY::Player_Troop_Anim(factions::From_Player(player), troop_type, race);
             const int16_t displayed_column = (int16_t)(displayed_column_base + 1);

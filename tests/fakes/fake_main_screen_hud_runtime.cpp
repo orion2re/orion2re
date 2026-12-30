@@ -3,7 +3,6 @@
 #include "fake_main_screen_hud_runtime.h"
 
 namespace {
-    auto& player = game::current_state.players[0];
     int16_t fitted_style;
     int16_t spacing;
     s_colors current_colors;
@@ -14,7 +13,7 @@ namespace TEST_MAIN_SCREEN_HUD {
     std::vector<s_draw> draws;
     std::vector<s_fit> fits;
 
-    void Reset() {
+    void Reset(s_player& player) {
         player = {};
         player.bc = 500;
         player.surplus_bc = 120;
@@ -147,11 +146,11 @@ namespace line {
 }
 
 namespace COLCALC {
-    int16_t __cdecl Player_N_Turns_Until_Research_Complete(s_player*) {
+    int16_t __cdecl Player_N_Turns_Until_Research_Complete(const s_player*) {
         return 3;
     }
 
-    int32_t __cdecl Chance_For_Research_Breakthrough(s_player*) {
+    int32_t __cdecl Chance_For_Research_Breakthrough(const s_player*) {
         return 20;
     }
 }

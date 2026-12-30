@@ -43,12 +43,13 @@ namespace NEWGAME {
 
     } // namespace
 
-    int16_t __cdecl Newgame_Screen(void) {
+    int16_t Newgame_Screen(game::s_game& owner) {
+        auto& world = owner.world;
         memcpy(NEWGAME::color_ken.colors, "y{z|||||", sizeof(NEWGAME::color_ken.colors));
 
         auto draft = std::make_unique<game::s_game_state>();
-        draft->random_seed = game::current_state.random_seed;
-        game::current_state = std::move(*draft);
+        draft->random_seed = world.random_seed;
+        world = std::move(*draft);
 
         int16_t result = 0;
 
@@ -98,9 +99,9 @@ namespace NEWGAME {
                     result = 1;
                     exit_screen = true;
                 } else {
-                    result = RACESEL::Race_Selection_Screen(game::current_state.players.data());
+                    result = RACESEL::Race_Selection_Screen(owner, world.players.data());
                     if (result == 1) {
-                        game::current_state.players.data()->objectives = 100 /* 0x64 */;
+                        world.players.data()->objectives = 100 /* 0x64 */;
                         exit_screen = true;
                     } else {
                         NEWGAME::Reload_Newgame_Screen();

@@ -6,6 +6,7 @@ namespace {
     uint32_t random_bounds[16];
     int random_result_count;
     int random_call_count;
+    bool use_seeded_random;
     int16_t level_leaders[MAX_LEADERS];
     int level_call_count;
 }
@@ -23,6 +24,7 @@ namespace TEST_SPY {
         memset(level_leaders, 0, sizeof(level_leaders));
         random_result_count = 0;
         random_call_count = 0;
+        use_seeded_random = false;
         level_call_count = 0;
         for (int index = 0; index < MAX_LEADERS; ++index) {
             game::current_state.leaders.at(index).id = game::id_leader{static_cast<uint32_t>(index)};
@@ -56,6 +58,8 @@ namespace TEST_SPY {
     int Random_Call_Count_() {
         return random_call_count;
     }
+
+    void Use_Seeded_Random_() { use_seeded_random = true; }
 
     uint32_t Random_Bound_(int index) {
         return random_bounds[index];
@@ -93,6 +97,10 @@ namespace OFFICER {
 }
 
 namespace game_random {
+    uint32_t Random(game::s_game_state& world, uint32_t bound) {
+        return use_seeded_random ? Random_From_Seed(world.random_seed, bound) : Random(bound);
+    }
+
     uint32_t __cdecl Random(uint32_t bound) {
         random_bounds[random_call_count] = bound;
         if (random_call_count >= random_result_count) {

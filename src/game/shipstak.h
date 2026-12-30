@@ -58,13 +58,12 @@ namespace SHIPSTAK {
 
     // Returns the star/location id for the ship referenced by a stack node.
     // node_idx: Ship-stack node index to resolve.
-    int16_t __cdecl Ship_Stack_Star_Id(int16_t node_idx);
 
     // Builds ship stacks from active ships and sorts each resulting stack.
-    void __cdecl Find_Ship_Stacks();
+    void Find_Ship_Stacks(const game::s_game_state& world);
 
     // Removes enemy ships from stacks when the current player cannot detect them.
-    void __cdecl Remove_Non_Detected_Ships();
+    void Remove_Non_Detected_Ships(const game::s_game_state& world);
 
     // Unlinks one node from a stack.
     // stack_idx: Stack containing the node.
@@ -76,22 +75,10 @@ namespace SHIPSTAK {
     // stack_idx: Stack list index to delete.
     void __cdecl Delete_Ship_Stack(int16_t stack_idx);
 
-    // Builds interleaved {ship_idx, sort_key} entries for a ship stack.
-    // node_idx: First node in the stack.
-    // stack_array: Output array of interleaved ship indexes and sort keys.
-    // count_ptr: Receives the number of entries written.
-    void __cdecl Build_Ship_Type_Array(int16_t node_idx, int16_t* stack_array, int16_t* count_ptr);
-
-    // Orders interleaved {ship_idx, sort_key} entries by descending sort key,
-    // then by descending crew experience for combat ships of the same hull and picture.
-    // left_entry: First qsort record.
-    // right_entry: Second qsort record.
-    int __cdecl qsort_ships_by_type(const void* left_entry, const void* right_entry);
-
     // Sorts the ships in one stack by the generated type key.
     // stack_start_idx: First node in the stack to sort.
-    void __cdecl Sort_Ships_In_Stack(int16_t stack_start_idx);
+    void Sort_Ships_In_Stack(const game::s_game_state& world, int16_t stack_start_idx);
 
     // Sorts a list of combat ship indexes in fleet-stack order.
-    void Sort_Combat_Ship_List(int16_t* ship_list, int16_t ship_count);
+    void Sort_Combat_Ship_List(const game::s_game_state& world, int16_t* ship_list, int16_t ship_count);
 } // namespace SHIPSTAK

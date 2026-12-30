@@ -1640,7 +1640,8 @@ namespace DIP_SCRN {
         Get_Human_Form_Treaty_Message(net_diplomacy_treaty_type, 3);
     }
 
-    void __cdecl Get_Net_Diplomacy_Choices() {
+    void Get_Net_Diplomacy_Choices(game::s_game& owner) {
+        auto& world = owner.world;
         int8_t selected;
         int16_t tech_count;
         int16_t done_flag;
@@ -1717,8 +1718,8 @@ namespace DIP_SCRN {
                             net_diplomacy_message.arg2 = choice;
                             net_diplomacy_message.sender_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(talker_ambassador));
                             net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
-                            NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
-                            RUSS::Mox_Update();
+                            NETPROTO::Send_Diplomacy_Message(world.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
+                            RUSS::Mox_Update(owner);
                             response_message = 0;
                             old_response_message = 0;
 
@@ -1774,23 +1775,23 @@ namespace DIP_SCRN {
                                 response_message = 0;
                                 old_response_message = 0;
                                 const auto gift_star = net_diplomacy_message.arg1 == 4
-                                    ? game::Star_Key_At_Slot(game::current_state, net_diplomacy_message.arg2) : game::NO_STAR;
+                                    ? game::Star_Key_At_Slot(world, net_diplomacy_message.arg2) : game::NO_STAR;
                                 Get_Human_Offer_Gift_Message(talker_ambassador, net_diplomacy_message.arg1, net_diplomacy_message.arg2);
                                 response_message = 0;
                                 old_response_message = 0;
                                 switch (net_diplomacy_message.arg1) {
                                     case 1:
-                                        game::current_state.players.at(talker_ambassador.id).bc -= net_diplomacy_message.arg2;
-                                        game::current_state.players.at(listen_ambassador.id).bc += net_diplomacy_message.arg2;
+                                        world.players.at(talker_ambassador.id).bc -= net_diplomacy_message.arg2;
+                                        world.players.at(listen_ambassador.id).bc += net_diplomacy_message.arg2;
                                         break;
                                     case 2:
                                         diplomac::Start_Tribute_Treaty(talker_ambassador, listen_ambassador, net_diplomacy_message.arg2);
                                         break;
                                     case 3:
-                                        COLCALC::Player_Gets_Tech_App(&game::current_state.players.at(listen_ambassador.id), net_diplomacy_message.arg2);
+                                        COLCALC::Player_Gets_Tech_App(world, &world.players.at(listen_ambassador.id), net_diplomacy_message.arg2, MOX::Tech_Grant_Context());
                                         break;
                                     case 4:
-                                        Commit_System_Offer(game::current_state, gift_star, talker_ambassador, listen_ambassador);
+                                        Commit_System_Offer(world, gift_star, talker_ambassador, listen_ambassador);
                                         break;
                                 }
                                 break;
@@ -1798,7 +1799,7 @@ namespace DIP_SCRN {
                             case DIP_NET_MSG_DEMAND: {
                                 const auto type = net_diplomacy_message.arg1;
                                 const auto argument = net_diplomacy_message.arg2;
-                                const auto selected = type == 7 ? game::Star_Key_At_Slot(game::current_state, argument) : game::NO_STAR;
+                                const auto selected = type == 7 ? game::Star_Key_At_Slot(world, argument) : game::NO_STAR;
                                 int16_t demand_choice = 0;
                                 if (type != 7 || selected != game::NO_STAR) {
                                     Get_Human_Demand_Message(talker_ambassador, type, argument);
@@ -1814,29 +1815,29 @@ namespace DIP_SCRN {
                                 net_diplomacy_message.arg2 = demand_choice;
                                 net_diplomacy_message.sender_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(talker_ambassador));
                                 net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
-                                NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
-                                RUSS::Mox_Update();
+                                NETPROTO::Send_Diplomacy_Message(world.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
+                                RUSS::Mox_Update(owner);
                                 Get_Listen_Mode_Message(talker_ambassador);
                                 break;
                             }
                             case DIP_NET_MSG_BETTER_OFFER_SYSTEM: {
                                 response_message = old_response_message;
-                                const auto selected = game::Star_Key_At_Slot(game::current_state, net_diplomacy_message.arg1);
+                                const auto selected = game::Star_Key_At_Slot(world, net_diplomacy_message.arg1);
                                 int16_t list_choice = selected == game::NO_STAR ? -1
                                     : Diplomacy_Generic_System_List(net_diplomacy_message.arg1, talker_ambassador, listen_ambassador, 0);
                                 if (list_choice == -1) {
                                     Get_Listen_Mode_Message(talker_ambassador);
                                     list_choice = 0;
                                 } else {
-                                    list_choice = Commit_System_Offer(game::current_state, selected, talker_ambassador, listen_ambassador) ? 1 : 0;
+                                    list_choice = Commit_System_Offer(world, selected, talker_ambassador, listen_ambassador) ? 1 : 0;
                                     if (list_choice == 1) Start_Net_Treaty();
                                 }
                                 net_diplomacy_message.msg_type = response_message;
                                 net_diplomacy_message.arg2 = list_choice;
                                 net_diplomacy_message.sender_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(talker_ambassador));
                                 net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
-                                NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
-                                RUSS::Mox_Update();
+                                NETPROTO::Send_Diplomacy_Message(world.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
+                                RUSS::Mox_Update(owner);
                                 response_message = 0;
                                 old_response_message = 0;
                                 break;
@@ -1851,7 +1852,7 @@ namespace DIP_SCRN {
                                     Get_Listen_Mode_Message(talker_ambassador);
                                     list_choice = 0;
                                 } else {
-                                    COLCALC::Player_Gets_Tech_App(&game::current_state.players.at(listen_ambassador.id), net_diplomacy_message.arg1);
+                                    COLCALC::Player_Gets_Tech_App(world, &world.players.at(listen_ambassador.id), net_diplomacy_message.arg1, MOX::Tech_Grant_Context());
                                     Start_Net_Treaty();
                                     list_choice = 1;
                                 }
@@ -1859,8 +1860,8 @@ namespace DIP_SCRN {
                                 net_diplomacy_message.arg2 = list_choice;
                                 net_diplomacy_message.sender_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(talker_ambassador));
                                 net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
-                                NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
-                                RUSS::Mox_Update();
+                                NETPROTO::Send_Diplomacy_Message(world.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
+                                RUSS::Mox_Update(owner);
                                 response_message = 0;
                                 old_response_message = 0;
                                 break;
@@ -1880,8 +1881,8 @@ namespace DIP_SCRN {
                                 net_diplomacy_message.arg2 = exch_choice;
                                 net_diplomacy_message.sender_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(talker_ambassador));
                                 net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
-                                NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
-                                RUSS::Mox_Update();
+                                NETPROTO::Send_Diplomacy_Message(world.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
+                                RUSS::Mox_Update(owner);
                                 Get_Listen_Mode_Message(talker_ambassador);
                                 break;
                             }
@@ -1891,8 +1892,8 @@ namespace DIP_SCRN {
                                 if (net_diplomacy_message.arg1 == -1) {
                                     Get_Human_Tech_Exchange_Decline_Message();
                                 } else {
-                                    COLCALC::Player_Gets_Tech_App(&game::current_state.players.at(talker_ambassador.id), net_diplomacy_tech_offered);
-                                    COLCALC::Player_Gets_Tech_App(&game::current_state.players.at(listen_ambassador.id), net_diplomacy_message.arg2);
+                                    COLCALC::Player_Gets_Tech_App(world, &world.players.at(talker_ambassador.id), net_diplomacy_tech_offered, MOX::Tech_Grant_Context());
+                                    COLCALC::Player_Gets_Tech_App(world, &world.players.at(listen_ambassador.id), net_diplomacy_message.arg2, MOX::Tech_Grant_Context());
                                     Get_Human_Tech_Exchange_Accept_Message();
                                 }
                                 response_message = 0;
@@ -1914,8 +1915,8 @@ namespace DIP_SCRN {
                                     Get_Listen_Mode_Message(talker_ambassador);
                                     list_choice = 0;
                                 } else {
-                                    game::current_state.players.at(talker_ambassador.id).bc -= net_diplomacy_message.arg1;
-                                    game::current_state.players.at(listen_ambassador.id).bc += net_diplomacy_message.arg1;
+                                    world.players.at(talker_ambassador.id).bc -= net_diplomacy_message.arg1;
+                                    world.players.at(listen_ambassador.id).bc += net_diplomacy_message.arg1;
                                     Start_Net_Treaty();
                                     list_choice = 1;
                                 }
@@ -1923,8 +1924,8 @@ namespace DIP_SCRN {
                                 net_diplomacy_message.arg2 = list_choice;
                                 net_diplomacy_message.sender_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(talker_ambassador));
                                 net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
-                                NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
-                                RUSS::Mox_Update();
+                                NETPROTO::Send_Diplomacy_Message(world.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
+                                RUSS::Mox_Update(owner);
                                 response_message = 0;
                                 old_response_message = 0;
                                 break;
@@ -1935,7 +1936,7 @@ namespace DIP_SCRN {
             } else {
                 chat_mode_flag = 0;
 
-                if (game::current_state.players.at(talker_ambassador.id).traits[TRAIT_REPULSIVE] == 1 || game::current_state.players.at(listen_ambassador.id).traits[TRAIT_REPULSIVE] == 1) {
+                if (world.players.at(talker_ambassador.id).traits[TRAIT_REPULSIVE] == 1 || world.players.at(listen_ambassador.id).traits[TRAIT_REPULSIVE] == 1) {
                     Get_Main_Repulsive_Diplomacy_Choices(talker_ambassador, listen_ambassador, 1);
                     fields::Clear_Fields();
                 } else {
@@ -2021,8 +2022,8 @@ namespace DIP_SCRN {
                             net_diplomacy_message.arg2 = -1;
                             net_diplomacy_message.msg_type = 0x82;
                             done_flag = 1;
-                            NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(listen_ambassador.id).network_player_id, net_diplomacy_message);
-                            RUSS::Mox_Update();
+                            NETPROTO::Send_Diplomacy_Message(world.players.at(listen_ambassador.id).network_player_id, net_diplomacy_message);
+                            RUSS::Mox_Update(owner);
                             fields::Clear_Fields();
                             break;
                         default:

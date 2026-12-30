@@ -149,17 +149,17 @@ namespace raceopt {
         }
     }
 
-    void __cdecl Setup_Evolutionary_Upgrade(s_player& plr) {
+    void Setup_Evolutionary_Upgrade(game::s_game& owner, s_player& plr) {
         int8_t original_traits0 = plr.traits[TRAIT_CURRENT_GOVERNMENT];
 
         if (plr.objectives == PLAYER_OBJECTIVE_HUMAN) {
-            auto& world = game::current_state;
+            auto& world = owner.world;
             const auto player = plr.id;
             const auto date = world.stardate;
             const auto expected = std::to_array(plr.traits);
             auto choices = expected;
             choices[TRAIT_CURRENT_GOVERNMENT] = original_traits0 & 0x0E;
-            Evolutionary_Mutation_Screen(choices.data());
+            Evolutionary_Mutation_Screen(owner, choices.data());
             player_orders::Select_Evolution(world, player, date, expected, choices);
             return;
         } else {
@@ -172,7 +172,7 @@ namespace raceopt {
         plr.picked_evolutionary_upgrade = 1;
     }
 
-    void __cdecl Evolutionary_Mutation_Screen(int8_t* traits) {
+    void Evolutionary_Mutation_Screen(game::s_game& owner, int8_t* traits) {
         MOX2::action_func_t previous_auto_function;
         int16_t previous_button_values[10];
         int8_t baseline_flags[TRAIT_COUNT];
@@ -378,7 +378,7 @@ namespace raceopt {
         MOX2::Put_Auto_Function(&previous_auto_function);
         fields::Clear_Fields();
         allocate::Pop_Block(MOX::screen_seg);
-        MISC::Fade_Into_Screen(MAINSCR::Draw_Mini_Main_Screen, &MOX::draw_main_screen_to_back, 0);
+        MISC::Fade_Into_Screen(owner, static_cast<MOX2::owned_action_func_t>(MAINSCR::Draw_Mini_Main_Screen), &MOX::draw_main_screen_to_back, 0);
     }
 
     int16_t Player_Score_Modifier(const s_player& record) {

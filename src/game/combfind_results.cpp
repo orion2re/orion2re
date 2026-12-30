@@ -1,7 +1,7 @@
 #include "pch.h"
 
 namespace COMBFIND {
-    void __cdecl Bomb_Results_Popups(s_battle_results* res) {
+    void Bomb_Results_Popups(game::s_game& owner, s_battle_results* res) {
         if (res->outpost_destroyed_flag == 0) {
             if (res->info.planet_destroyed_flag == 0) {
                 if (res->bomb.damage_occurred != 0) {
@@ -22,16 +22,16 @@ namespace COMBFIND {
         }
 
         if (res->info.attacker_invasion.unit_counts[1] != 0) {
-            uint32_t seed = game_random::Get_Random_Seed();
+            uint32_t seed = owner.world.random_seed;
 
             COLGCBT::Colony_Combat_Screen(
                 &res->info.attacker_invasion,
                 &res->info.defender_invasion,
                 res->info.ground_defense_strength,
-                game::current_state.planets.at(res->player_info.combat_planet_id.get()).colony_id);
+                owner.world.planets.at(res->player_info.combat_planet_id.get()).colony_id);
 
-            MULTPLAY::Load_Net_Next_Turn_Screen(1);
-            game_random::Set_Random_Seed(seed);
+            MULTPLAY::Load_Net_Next_Turn_Screen(owner, 1);
+            owner.world.random_seed = seed;
         }
 
         if (res->info.is_mind_controlled != 0) {

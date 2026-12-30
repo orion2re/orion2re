@@ -118,7 +118,7 @@ namespace MAINMENU {
     /**
      * Runs the load-game screen until the popup finishes.
      */
-    int8_t __cdecl Do_Mainmenu_Load_Screen();
+    int8_t Do_Mainmenu_Load_Screen(game::s_game& owner);
 
     /**
      * Loads the artwork used by the main menu load-game popup.
@@ -129,12 +129,12 @@ namespace MAINMENU {
      * Displays the main menu load-game popup and returns its result.
      * @param save_game_list Storage used by the popup load/save code.
      */
-    int8_t __cdecl Mainmenu_Load_Game_Popup(int16_t* save_game_list);
+    int8_t Mainmenu_Load_Game_Popup(game::s_game& owner, int16_t* save_game_list);
 
     /**
      * Runs the main menu screen loop until the user leaves it.
      */
-    void __cdecl Main_Menu_Screen();
+    void Main_Menu_Screen(game::s_game& owner);
 
     /**
      * Returns the scratch-buffer size required for the current file-animation block.

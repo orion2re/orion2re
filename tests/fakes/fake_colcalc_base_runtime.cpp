@@ -55,7 +55,7 @@ namespace COLCALC {
         return (uint8_t)colony->research_per_scientist;
     }
 
-    int32_t __cdecl Chance_For_Research_Breakthrough(s_player*) {
+    int32_t __cdecl Chance_For_Research_Breakthrough(const s_player*) {
         return breakthrough_chance;
     }
 
@@ -63,12 +63,14 @@ namespace COLCALC {
         give_player_field_calls++;
     }
 
-    int __cdecl Player_Research_Cost(s_player*, int16_t) {
+    int __cdecl Player_Research_Cost(const s_player*, int16_t) {
         return research_cost;
     }
 }
 
 namespace game_random {
+    uint32_t Random(game::s_game_state&, uint32_t max_val) { return Random(max_val); }
+
     uint32_t __cdecl Random(uint32_t) {
         return random_value;
     }

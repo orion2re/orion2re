@@ -558,7 +558,7 @@ namespace COMBAT1 {
         int16_t is_dead = CMBTFIRE::Is_Combat_Ship_Dead(ship_idx);
         int16_t speed = 0;
         if (is_dead == 0) {
-            speed = Calc_Current_Speed(ship_idx);
+            speed = Calc_Current_Speed(game::current_state, game::current_combat, ship_idx);
         }
 
         if (is_dead != 0 || speed <= 0 || ship->is_retreating != 1) {

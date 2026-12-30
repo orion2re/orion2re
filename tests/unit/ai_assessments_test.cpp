@@ -342,7 +342,7 @@ DOCTEST_TEST_CASE("planetary population and pruning use the supplied layout, age
     const auto populate = [](game::s_game_state& world, int orbit, int climate) {
         MAPGEN::s_generation_rolls rolls{};
         for (int16_t row = 0; row < 3; ++row) {
-            MAPGEN::Populate_Planetary_System(world, row, rolls, false);
+            MAPGEN::Populate_Planetary_System(world, row, rolls, world.rules.galaxy_age, false);
             const auto& star = world.stars.at(world.star_order[row]);
             const auto key = star.orbit_planet_ids[orbit];
             DOCTEST_REQUIRE(key == game::id_planet{71000u + static_cast<unsigned>(row)});
@@ -476,12 +476,13 @@ DOCTEST_TEST_CASE("native homeworld generation founds separated empires and rese
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     std::array<int16_t, MAX_PLAYERS> food{}, repeated_food{};
-    DOCTEST_CHECK(HOMEGEN::Generate_Home_Worlds(*crowded, 30, food) == 0);
+    const auto classic_size = Galaxy_Size_For_Classic_Rules_(world->rules.galaxy_size);
+    DOCTEST_CHECK(HOMEGEN::Generate_Home_Worlds(*crowded, 30, classic_size, food, crowded->rules.galaxy_age) == 0);
     DOCTEST_CHECK(crowded->colonies.empty());
     DOCTEST_CHECK(crowded->ships.empty());
     DOCTEST_CHECK(crowded->random_seed == 0);
-    DOCTEST_REQUIRE(HOMEGEN::Generate_Home_Worlds(*world, 30, food) == 1);
-    DOCTEST_REQUIRE(HOMEGEN::Generate_Home_Worlds(*repeated, 30, repeated_food) == 1);
+    DOCTEST_REQUIRE(HOMEGEN::Generate_Home_Worlds(*world, 30, classic_size, food, world->rules.galaxy_age) == 1);
+    DOCTEST_REQUIRE(HOMEGEN::Generate_Home_Worlds(*repeated, 30, classic_size, repeated_food, repeated->rules.galaxy_age) == 1);
     DOCTEST_CHECK(food == repeated_food);
     DOCTEST_CHECK(*world == *repeated);
     DOCTEST_REQUIRE(world->colonies.size() == 2);
@@ -540,7 +541,7 @@ DOCTEST_TEST_CASE("black hole repair uses the supplied roster and nebula probes"
         const s_nebula geometry[]{{static_cast<int16_t>(100 + dx), static_cast<int16_t>(200 + dy), 0}};
         game_random::Set_Random_Seed(1);
         world->random_seed = 1;
-        MAPGEN::Black_Hole_Fix(*world, 0, geometry);
+        MAPGEN::Black_Hole_Fix(*world, 0, geometry, world->rules.galaxy_age);
         DOCTEST_CHECK(system.spectral_class < STAR_CLASS_BLACK_HOLE);
         DOCTEST_REQUIRE(world->planets.size() == 1);
         const auto& planet = world->planets.begin()->second;
@@ -557,7 +558,7 @@ DOCTEST_TEST_CASE("black hole repair uses the supplied roster and nebula probes"
     world->stars.at(*star).spectral_class = STAR_CLASS_BLACK_HOLE;
     world->stars.at(*star).x = 100;
     world->stars.at(*star).y = 200;
-    MAPGEN::Black_Hole_Fix(*world, 0, {});
+    MAPGEN::Black_Hole_Fix(*world, 0, {}, world->rules.galaxy_age);
     DOCTEST_CHECK(world->stars.at(*star).spectral_class == STAR_CLASS_BLACK_HOLE);
     DOCTEST_CHECK(world->planets.empty());
 }
@@ -593,14 +594,18 @@ DOCTEST_TEST_CASE("monster setup assigns RNG draws and allocations in draft rost
         DOCTEST_REQUIRE(SHIPS::Build_Nonplayer_Ship(static_cast<int16_t>(type), static_cast<int16_t>(row), 0) != game::NO_SHIP);
         star.system_special = star.twinkling1;
         star.twinkling1 = 0;
-        HOMEGEN::Upgrade_Planet_Guarded_By_Monster(&world.planets.at(planet), static_cast<int16_t>(type));
+        MAPGEN::s_generation_rolls rolls;
+        HOMEGEN::Upgrade_Planet_Guarded_By_Monster(world, world.planets.at(planet), static_cast<int16_t>(type),
+            rolls, MOX2::user_wants_n_space_monsters != 0);
         ++row;
     }
     const auto expected = std::make_unique<game::s_game_state>(world);
     const auto expected_seed = game_random::Get_Random_Seed();
     world = *original;
     game_random::Set_Random_Seed(1);
-    INITGAME::Make_System_Monsters_Into_Ships();
+    MAPGEN::s_generation_rolls rolls;
+    INITGAME::Make_System_Monsters_Into_Ships(world, rolls, MOX2::user_wants_n_space_monsters != 0,
+        SHIPS::Live_Nonplayer_Placement());
     DOCTEST_CHECK(world.ship_slots == expected->ship_slots);
     DOCTEST_CHECK(world.ships == expected->ships);
     DOCTEST_CHECK(world.planets == expected->planets);
@@ -842,9 +847,9 @@ DOCTEST_TEST_CASE("system offers and strategic queries retain sparse star keys a
     game::owner_bitmap pending[MAX_STARS + 1]{};
     pending[game::Star_Slot(world, *keeper)].set(0);
     pending[game::ANTARES_POSITION].set(NONPLAYER_SHIP_TYPE_ANTARAN);
-    DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star({game::e_star_destination::star, *keeper}, pending) == game::owner_slot{0});
-    DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star({game::e_star_destination::antares, game::NO_STAR}, pending) == game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
-    DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star({}, pending) == game::NO_OWNER);
+    DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star(world, {game::e_star_destination::star, *keeper}, pending) == game::owner_slot{0});
+    DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star(world, {game::e_star_destination::antares, game::NO_STAR}, pending) == game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
+    DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star(world, {}, pending) == game::NO_OWNER);
 }
 
 DOCTEST_TEST_CASE("combat presence packets keep the legacy fields and decode only into the selected row") {

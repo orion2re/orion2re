@@ -101,11 +101,11 @@ namespace DIP_SCRN {
     void __cdecl Get_Human_Propose_Treaty_Message(int16_t treaty_type);
 
 
-    void Diplomacy_Screen(game::id_player player);
+    void Diplomacy_Screen(game::s_game& owner, game::id_player player);
 
-    void __cdecl Diplomacy_Fade_In();
+    void Diplomacy_Fade_In(game::s_game& owner);
 
-    void __cdecl Get_Net_Diplomacy_Choices();
+    void Get_Net_Diplomacy_Choices(game::s_game& owner);
     void __cdecl Get_Main_Diplomacy_Choices(diplomac::s_conversation& conversation);
     void __cdecl Get_Main_Repulsive_Diplomacy_Choices(game::id_player speaker, game::id_player listener, int8_t net_mode,
         diplomac::s_conversation* conversation = nullptr);
@@ -153,7 +153,7 @@ namespace DIP_SCRN {
 
     void __cdecl Setup_Ambassador_Pic(int16_t is_animated);
 
-    void Npc_Diplomacy_Screen(game::id_player player, int8_t is_sneak_attack);
+    void Npc_Diplomacy_Screen(game::s_game& owner, game::id_player player, int8_t is_sneak_attack);
 
     int16_t __cdecl Diplomacy_Generic_Exchange_Tech_List(game::id_player player, char* list_title, uint8_t* tech_ids, int16_t num_techs, int8_t mode);
 
@@ -162,7 +162,7 @@ namespace DIP_SCRN {
     void __cdecl Accepted_Npc_Demand_Resolution(game::id_player player, game::id_player ambassador);
     void __cdecl Npc_Give_Gift(game::id_player player, game::id_player target);
 
-    void __cdecl Show_Sneak_Attack_Message(game::id_player attacker);
+    void Show_Sneak_Attack_Message(game::s_game& owner, game::id_player attacker);
 
     void __cdecl Setup_Diplomacy_Help(int16_t count, int16_t* help_ids);
 

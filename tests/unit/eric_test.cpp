@@ -88,7 +88,7 @@ DOCTEST_TEST_CASE("cinematic setup installs its frame callback and restores the 
     DOCTEST_CHECK(test_eric_runtime::draw_y == 232);
     DOCTEST_CHECK(test_eric_runtime::block_pushed);
     DOCTEST_CHECK(test_eric_runtime::assignment_delay == 1);
-    DOCTEST_CHECK(test_eric_runtime::auto_function == ERIC::Cinematic_Autofunction);
+    DOCTEST_CHECK(test_eric_runtime::auto_function == MOX2::action_func_t{ERIC::Cinematic_Autofunction});
     DOCTEST_CHECK(MOX::settings.music_level == 55);
     ERIC::Do_Cinematic_Popup_Cleanup();
     DOCTEST_CHECK(test_eric_runtime::auto_function == saved_auto);

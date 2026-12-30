@@ -198,5 +198,5 @@ namespace RACESCRN {
     void __cdecl Update_Spy_Stuff(s_racescrn_race_display* race_displays);
 
     /** Runs the race screen until the player exits. */
-    void __cdecl Race_Screen();
+    void Race_Screen(game::s_game& owner);
 } // namespace RACESCRN

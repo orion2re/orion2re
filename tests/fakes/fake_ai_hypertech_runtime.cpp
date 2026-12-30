@@ -1,7 +1,6 @@
 #include "pch.h"
 
 namespace {
-    auto& players = game::current_state.players;
     int16_t selected_tech_application;
     int32_t hypertech_choices[MAX_PLAYERS];
     int32_t hypertech_choice_count;
@@ -10,16 +9,11 @@ namespace {
 
 namespace TEST_AI_HYPERTECH {
     void Reset_() {
-        players = ::player_roster::Make_Roster();
         memset(TECHDATA::technology_applications, 0, sizeof(TECHDATA::technology_applications));
         memset(aitech::rules.hypertech_threshold, 0, sizeof(aitech::rules.hypertech_threshold));
         selected_tech_application = TECH_APP_NO_TECH;
         hypertech_choice_count = 0;
         hypertech_choice_index = 0;
-    }
-
-    s_player* Player_() {
-        return &players[0];
     }
 
     void Set_Selected_Tech_Application_(int16_t tech_application) {

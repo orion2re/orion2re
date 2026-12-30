@@ -142,17 +142,17 @@ namespace orion2re::lua {
     bool Planet_State_Mutation_Allowed();
     bool Galaxy_State_Mutation_Allowed();
     bool Rule_Modifier_Active();
-    bool Stage_Mod_Runtimes(
+    bool Stage_Mod_Runtimes(const ::game::s_game_state& source_world,
         const std::vector<config::s_mod_manifest>* packages_high_to_low_priority,
         const s_lua_mod_limits* limits,
         s_lua_registry* registry,
         s_lua_mod_runtime_set** candidate,
         config::s_cfg_diagnostic* diagnostic);
     void Destroy_Mod_Runtime_Set(s_lua_mod_runtime_set* runtime_set);
-    void Commit_Mod_Runtimes(s_lua_mod_runtime_set** candidate, ::game::s_game_state* world = nullptr);
+    void Commit_Mod_Runtimes(::game::s_game& owner, s_lua_mod_runtime_set** candidate, ::game::s_game_state* world = nullptr);
     uint64_t* Get_Mod_Runtime_Ship_Generations(
         s_lua_mod_runtime_set* runtime_set);
-    const s_lua_mod_runtime_set* Get_Active_Mod_Runtimes();
+    const s_lua_mod_runtime_set* Get_Active_Mod_Runtimes(const ::game::s_game& owner);
     size_t Get_Mod_Runtime_Count(const s_lua_mod_runtime_set* runtime_set);
     const s_lua_mod_runtime* Get_Mod_Runtime(
         const s_lua_mod_runtime_set* runtime_set, size_t index);
@@ -174,12 +174,12 @@ namespace orion2re::lua {
     bool Serialize_Mod_Storage(s_lua_mod_runtime* runtime,
         std::vector<uint8_t>* bytes,
         std::string* diagnostic);
-    bool Restore_Mod_Storage(s_lua_mod_runtime* runtime,
+    bool Restore_Mod_Storage(const ::game::s_game& owner, s_lua_mod_runtime* runtime,
         uint32_t saved_version,
         const uint8_t* bytes,
         size_t size,
         std::string* diagnostic, ::game::s_game_state* world = nullptr);
-    bool Prepare_Active_Mod_Storage_Restore(s_lua_mod_runtime* runtime,
+    bool Prepare_Active_Mod_Storage_Restore(const ::game::s_game& owner, s_lua_mod_runtime* runtime,
         uint32_t saved_version,
         const uint8_t* bytes,
         size_t size,
@@ -189,30 +189,30 @@ namespace orion2re::lua {
         s_lua_storage_restore_transaction** transaction);
     void Discard_Active_Mod_Storage_Restore(
         s_lua_storage_restore_transaction** transaction);
-    bool Dispatch_Active_Initialized_Event(std::string* diagnostic);
-    bool Dispatch_Active_Loaded_Event(std::string* diagnostic);
-    bool Dispatch_Configuration_Changed_Event(
+    bool Dispatch_Active_Initialized_Event(::game::s_game& owner, std::string* diagnostic);
+    bool Dispatch_Active_Loaded_Event(::game::s_game& owner, std::string* diagnostic);
+    bool Dispatch_Configuration_Changed_Event(const ::game::s_game& owner,
         s_lua_mod_runtime_set* runtime_set,
         const std::vector<s_lua_configuration_change>* changes,
         std::string* diagnostic, ::game::s_game_state* world = nullptr);
-    bool Dispatch_Active_Configuration_Reloaded_Event(
+    bool Dispatch_Active_Configuration_Reloaded_Event(::game::s_game& owner,
         const std::vector<std::string>* changed_groups,
         std::string* diagnostic);
-    bool Has_Active_Galaxy_Generator();
-    bool Dispatch_Active_Galaxy_Generator(
+    bool Has_Active_Galaxy_Generator(const ::game::s_game& owner);
+    bool Dispatch_Active_Galaxy_Generator(::game::s_game& owner,
         bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation = nullptr,
         ::game::s_game_state* world = nullptr, game::internal::s_topology_identity* topology = nullptr);
-    bool Has_Active_New_Game_Postprocess();
-    bool Dispatch_Active_New_Game_Postprocess(
+    bool Has_Active_New_Game_Postprocess(const ::game::s_game& owner);
+    bool Dispatch_Active_New_Game_Postprocess(::game::s_game& owner,
         bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation = nullptr,
         ::game::s_game_state* world = nullptr, game::internal::s_topology_identity* topology = nullptr);
-    bool Dispatch_Loaded_Event(s_lua_mod_runtime_set* runtime_set,
+    bool Dispatch_Loaded_Event(const ::game::s_game& owner, s_lua_mod_runtime_set* runtime_set,
         std::string* diagnostic, ::game::s_game_state* world = nullptr);
     s_lua_game_traits* Get_Game_Traits(
         s_lua_mod_runtime_set* runtime_set);
-    s_lua_game_traits* Get_Active_Game_Traits();
-    void Reset_Mod_Runtimes();
-    void Shutdown_Lua();
+    s_lua_game_traits* Get_Active_Game_Traits(const ::game::s_game& owner);
+    void Reset_Mod_Runtimes(::game::s_game& owner);
+    void Shutdown_Lua(::game::s_game& owner);
 
 } // namespace orion2re::lua
 

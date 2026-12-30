@@ -60,11 +60,11 @@ namespace COLONY {
         return count;
     }
 
-    s_animation_header* __cdecl C_Anims(int16_t) {
+    s_animation_header* C_Anims(const game::s_game_state&, int16_t) {
         return nullptr;
     }
 
-    s_animation_header* __cdecl Colony_Pop_Anim(const s_colony&, int16_t) {
+    s_animation_header* Colony_Pop_Anim(const game::s_game_state&, const s_colony&, int16_t) {
         return nullptr;
     }
 
@@ -76,7 +76,7 @@ namespace COLONY {
         return help_message;
     }
 
-    char* __cdecl Pop_Race_String(game::id_colony, int16_t) {
+    const char* Pop_Race_String(const game::s_game_state&, game::id_colony, int16_t) {
         return help_message;
     }
 
@@ -90,7 +90,7 @@ namespace COLONY {
     void __cdecl Clear_Mouse_Picture() {
     }
 
-    void __cdecl Col_Calc_Wrapper(game::id_colony) {
+    void Col_Calc_Wrapper(game::s_game_state&, game::id_colony) {
     }
 
     void __cdecl Reset_Field_Mode() {
@@ -127,7 +127,7 @@ namespace HAROLD {
 }
 
 namespace COLCALC {
-    void __cdecl Colony_Calculation(game::id_colony) {
+    void Recalculate_Colony_And_Player(game::s_game_state&, game::id_colony) {
     }
 }
 

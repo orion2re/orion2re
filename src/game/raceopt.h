@@ -173,13 +173,13 @@ namespace raceopt {
      * Prepares and applies the evolutionary-upgrade selection flow for a player.
      * @param player_idx Index of the player receiving the upgrade.
      */
-    void __cdecl Setup_Evolutionary_Upgrade(s_player& player);
+    void Setup_Evolutionary_Upgrade(game::s_game& owner, s_player& player);
 
     /**
      * Displays the evolutionary mutation picker and writes back the chosen traits.
      * @param traits Trait buffer edited by the mutation screen.
      */
-    void __cdecl Evolutionary_Mutation_Screen(int8_t* traits);
+    void Evolutionary_Mutation_Screen(game::s_game& owner, int8_t* traits);
 
     /**
      * Calculates the score modifier implied by a player's current race picks.

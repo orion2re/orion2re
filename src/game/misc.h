@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mox2.h"
+
 struct s_animation_header;
 
 namespace MISC {
@@ -11,7 +13,7 @@ namespace MISC {
 
     void __cdecl Fade_To_Black();
 
-    void __cdecl Fade_Into_Screen(void (*draw_callback)(), uint8_t* status_flag, int16_t palette_id);
+    void Fade_Into_Screen(game::s_game& owner, const MOX2::action_func_t& draw_callback, uint8_t* status_flag, int16_t palette_id);
 
     void __cdecl Change_Font_Style(int16_t font_id);
 

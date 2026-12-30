@@ -6,25 +6,25 @@ namespace COLMOVE {
     game::id_colony cluster_colony_n = game::NO_COLONY;
     uint8_t g_hacky_dont_draw_cluster_flag;
 
-    void __cdecl Clear_Cluster() {
-        int16_t unemployed_idx = cluster_colony_n == game::NO_COLONY ? -1 : Get_First_Unemployed(cluster_colony_n);
+    void Clear_Cluster(game::s_game_state& world) {
+        int16_t unemployed_idx = cluster_colony_n == game::NO_COLONY ? -1 : Get_First_Unemployed(world, cluster_colony_n);
 
         while (unemployed_idx != -1) {
-            s_colony_pop* pop_flags = &game::current_state.colonies.at(cluster_colony_n).pop[unemployed_idx];
+            s_colony_pop* pop_flags = &world.colonies.at(cluster_colony_n).pop[unemployed_idx];
 
             if (!pop_flags->assigned) {
                 pop_flags->assigned = true;
             }
 
-            unemployed_idx = Get_First_Unemployed(cluster_colony_n);
+            unemployed_idx = Get_First_Unemployed(world, cluster_colony_n);
         }
 
         cluster_colony_n = game::NO_COLONY;
         COLONY::Reset_Mouse_Picture();
     }
 
-    void __cdecl Get_Cluster(game::id_colony colony_idx, int16_t start_pop_idx) {
-        s_colony* colony = &game::current_state.colonies.at(colony_idx);
+    void Get_Cluster(game::s_game_state& world, game::id_colony colony_idx, int16_t start_pop_idx) {
+        s_colony* colony = &world.colonies.at(colony_idx);
 
         if (POP::Is_Native(colony->pop[start_pop_idx]) && !native_population_transfer) {
             char* message = ESTRINGS::E_Strings(0x17e /* ESTR_NATIVES_CANNOT_BE_MOVED_TO_ANOTHER_JOB_OR_PLANET */);
@@ -36,17 +36,17 @@ namespace COLMOVE {
         cluster_colony_n = colony_idx;
 
         for (int16_t i = start_pop_idx; i < (int16_t)(uint8_t)colony->n_pops; ++i) {
-            if (Pops_Identical(colony_idx, start_pop_idx, colony_idx, i)) {
+            if (Pops_Identical(world, colony_idx, start_pop_idx, colony_idx, i)) {
                 colony->pop[i].assigned = false;
             }
         }
 
-        COLCALC::Colony_Calculation(colony_idx);
+        COLCALC::Recalculate_Colony_And_Player(world, colony_idx);
         COLONY::Clear_Mouse_Picture();
     }
 
-    int16_t __cdecl Get_First_Unemployed(game::id_colony colony_idx) {
-        s_colony& colony = game::current_state.colonies.at(colony_idx);
+    int16_t Get_First_Unemployed(const game::s_game_state& world, game::id_colony colony_idx) {
+        const auto& colony = world.colonies.at(colony_idx);
         uint8_t n_pops = (uint8_t)colony.n_pops;
 
         if (n_pops != 0) {
@@ -60,22 +60,9 @@ namespace COLMOVE {
         return -1;
     }
 
-    int16_t __cdecl Get_Num_Unemployed(game::id_colony colony_idx) {
-        int16_t unemployed_count = 0;
-        int16_t n_pops = (uint8_t)game::current_state.colonies.at(colony_idx).n_pops;
-
-        for (int16_t i = 0; i < n_pops; ++i) {
-            if (!game::current_state.colonies.at(colony_idx).pop[i].assigned) {
-                unemployed_count++;
-            }
-        }
-
-        return unemployed_count;
-    }
-
-    bool __cdecl Pops_Identical(game::id_colony source_colony_idx, int16_t source_pop_idx, game::id_colony dest_colony_idx, int16_t dest_pop_idx) {
-        auto pop1 = game::current_state.colonies.at(source_colony_idx).pop[source_pop_idx];
-        auto pop2 = game::current_state.colonies.at(dest_colony_idx).pop[dest_pop_idx];
+    bool Pops_Identical(const game::s_game_state& world, game::id_colony source_colony_idx, int16_t source_pop_idx, game::id_colony dest_colony_idx, int16_t dest_pop_idx) {
+        auto pop1 = world.colonies.at(source_colony_idx).pop[source_pop_idx];
+        auto pop2 = world.colonies.at(dest_colony_idx).pop[dest_pop_idx];
 
         if (pop1.profession != pop2.profession) {
             return false;
@@ -281,8 +268,7 @@ namespace COLMOVE {
         }
     }
 
-    void __cdecl Send_Cluster(game::id_colony colony_idx, int16_t requested_job) {
-        auto& world = game::current_state;
+    void Send_Cluster(game::s_game_state& world, game::id_colony colony_idx, int16_t requested_job) {
         const auto source = cluster_colony_n;
         if (!world.colonies.contains(colony_idx)) {
             GENDRAW::Help(ESTRINGS::E_Strings(0x210));
@@ -300,7 +286,7 @@ namespace COLMOVE {
 
         s_settler_settle_result transfer{};
         char pop_string[52]{};
-        if (count) Colony_Pop_String(source, rows.front(), pop_string, sizeof(pop_string));
+        if (count) Colony_Pop_String(world, source, rows.front(), pop_string, sizeof(pop_string));
         const auto result = Apply_Population_Order(world, source, colony_idx, std::span(rows).first(count),
             requested_job, transfer);
         switch (result.stop) {
@@ -316,25 +302,25 @@ namespace COLMOVE {
         }
 
         if (cluster_colony_n != source || !world.colonies.contains(source) || !world.colonies.contains(colony_idx)) return;
-        COLONY::Col_Calc_Wrapper(source);
+        COLONY::Col_Calc_Wrapper(world, source);
         if (colony_idx != source) {
-            COLONY::Col_Calc_Wrapper(colony_idx);
+            COLONY::Col_Calc_Wrapper(world, colony_idx);
             if (result.processed) {
                 Show_Transfer_Success(world, source, colony_idx, result, transfer, pop_string);
-                if (world.colonies.contains(source)) COLCALC::Colony_Calculation(source);
-                if (world.colonies.contains(colony_idx)) COLCALC::Colony_Calculation(colony_idx);
+                if (world.colonies.contains(source)) COLCALC::Recalculate_Colony_And_Player(world, source);
+                if (world.colonies.contains(colony_idx)) COLCALC::Recalculate_Colony_And_Player(world, colony_idx);
             }
         }
 
-        if (cluster_colony_n == source && world.colonies.contains(source) && Get_First_Unemployed(source) == -1) {
+        if (cluster_colony_n == source && world.colonies.contains(source) && Get_First_Unemployed(world, source) == -1) {
             COLONY::Reset_Mouse_Picture();
             COLONY::Reset_Field_Mode();
             cluster_colony_n = game::NO_COLONY;
         }
     }
 
-    uint8_t __cdecl Give_Colonist_New_Job(game::id_colony colony_idx, int16_t pop_idx, int16_t new_job, bool inter_colony_transfer) {
-        auto& colony = game::current_state.colonies.at(colony_idx);
+    uint8_t Give_Colonist_New_Job(game::s_game_state& world, game::id_colony colony_idx, int16_t pop_idx, int16_t new_job, bool inter_colony_transfer) {
+        auto& colony = world.colonies.at(colony_idx);
         if (pop_idx < 0 || pop_idx >= colony.n_pops || colony.n_pops > MAX_COLONY_POPULATION ||
             new_job < ECON_FOOD || new_job > ECON_RESEARCH) return 0;
         const auto result = Assign_Job(colony, pop_idx, new_job, inter_colony_transfer);
@@ -343,18 +329,18 @@ namespace COLMOVE {
         return 0;
     }
 
-    void __cdecl Colony_Pop_String(game::id_colony colony_idx, int16_t pop_idx, char* output_buffer, size_t output_buffer_size) {
+    void Colony_Pop_String(const game::s_game_state& world, game::id_colony colony_idx, int16_t pop_idx, char* output_buffer, size_t output_buffer_size) {
         if (output_buffer_size == 0) {
             return;
         }
 
-        auto pop_value = game::current_state.colonies.at(colony_idx).pop[pop_idx];
+        auto pop_value = world.colonies.at(colony_idx).pop[pop_idx];
 
         if (MOX::settings.language == 4) {
             int16_t pop_state = COLONY::Pop_To_Pop_State(pop_value);
             char* pop_state_string = COLONY::Pop_State_String(pop_state);
             char* conquered_string = COLONY::Conquered_String(pop_value.conquered);
-            char* pop_race_string = COLONY::Pop_Race_String(colony_idx, pop_idx);
+            const char* pop_race_string = COLONY::Pop_Race_String(world, colony_idx, pop_idx);
             char* job_string = COLONY::Job_String(pop_value.profession);
             char* format = ESTRINGS::E_Strings(0x4C);
 
@@ -365,7 +351,7 @@ namespace COLMOVE {
         char* job_string = COLONY::Job_String(pop_value.profession);
         int16_t pop_state = COLONY::Pop_To_Pop_State(pop_value);
         char* pop_state_string = COLONY::Pop_State_String(pop_state);
-        char* pop_race_string = COLONY::Pop_Race_String(colony_idx, pop_idx);
+        const char* pop_race_string = COLONY::Pop_Race_String(world, colony_idx, pop_idx);
         char* conquered_string = COLONY::Conquered_String(pop_value.conquered);
         char* format = ESTRINGS::E_Strings(0x4C);
 

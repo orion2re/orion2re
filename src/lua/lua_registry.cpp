@@ -6,8 +6,6 @@
 
 namespace orion2re::lua {
     namespace {
-        auto& active_registry_ = ::game::Ensure_Game_Runtime(::game::current_game).lua.registry;
-
         bool Fail(const std::string& source, const std::string& message, config::s_cfg_diagnostic* diagnostic) {
             diagnostic->location = {};
             diagnostic->location.source = source;
@@ -66,18 +64,18 @@ namespace orion2re::lua {
         return true;
     }
 
-    void Commit_Registry(s_lua_registry* candidate) {
+    void Commit_Registry(::game::s_game& owner, s_lua_registry* candidate) {
         if (candidate != nullptr) {
-            active_registry_ = std::move(*candidate);
+            ::game::Ensure_Game_Runtime(owner).lua.registry = std::move(*candidate);
         }
     }
 
-    const s_lua_registry* Get_Active_Registry() {
-        return &active_registry_;
+    const s_lua_registry* Get_Active_Registry(const ::game::s_game& owner) {
+        return owner.runtime ? &owner.runtime->lua.registry : nullptr;
     }
 
-    void Reset_Registry() {
-        active_registry_ = {};
+    void Reset_Registry(::game::s_game& owner) {
+        if (owner.runtime) owner.runtime->lua.registry = {};
     }
 
 } // namespace orion2re::lua

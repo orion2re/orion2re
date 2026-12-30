@@ -38,6 +38,6 @@ namespace TEST_COLBLDG {
         COLBLDG::field_mode = 0;
         MOX::local_player = game::id_player{0};
         ship_slots::Resize(game::current_state, 0);
-        orion2re::lua::game::Reset_Ship_Generations();
+        orion2re::lua::game::Reset_Ship_Generations(game::current_state);
     }
 }

@@ -66,8 +66,8 @@ namespace {
         }
 
         ~s_config_test_directory() {
-            orion2re::lua::Reset_Mod_Runtimes();
-            orion2re::lua::Reset_Registry();
+            orion2re::lua::Reset_Mod_Runtimes(::game::current_game);
+            orion2re::lua::Reset_Registry(game::current_game);
             config::internal::Reset_Loaded_Mods();
             vfs::Shutdown();
             std::error_code error;
@@ -176,12 +176,12 @@ namespace {
     }
 
     void Check_Active_Caches_() {
-        const config::s_active_config* active = config::Get_Active_Config();
+        const config::s_active_config* active = config::Get_Active_Config(::game::current_game);
         DOCTEST_REQUIRE(active != nullptr);
         config::s_cfg_diagnostic diagnostic;
         for (const auto* descriptor : {&config::saved_config_snapshot, &config::synchronized_config_snapshot}) {
             const config::s_prepared_config_snapshot* cached = nullptr;
-            DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(descriptor, &cached, &diagnostic));
+            DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(::game::current_game, descriptor, &cached, &diagnostic));
             config::s_prepared_config_snapshot fresh;
             DOCTEST_REQUIRE(config::Prepare_Config_Snapshot(descriptor,
                 &active->baseline.effective.state,
@@ -190,7 +190,7 @@ namespace {
             DOCTEST_CHECK(cached->bytes == fresh.bytes);
         }
         const std::vector<uint8_t>* cached_identity = nullptr;
-        DOCTEST_REQUIRE(config::Get_Canonical_Active_Config_Identity(&cached_identity, &diagnostic));
+        DOCTEST_REQUIRE(config::Get_Canonical_Active_Config_Identity(::game::current_game, &cached_identity, &diagnostic));
         std::vector<uint8_t> fresh_identity;
         std::string identity_diagnostic;
         DOCTEST_REQUIRE(config::Build_Sparse_Config_Identity(&config::synchronized_config_snapshot,
@@ -298,7 +298,7 @@ namespace {
     std::int64_t Dispatch_Test_Growth_Rule_() {
         auto* runtime = const_cast<orion2re::lua::s_lua_mod_runtime*>(
             orion2re::lua::Find_Mod_Runtime(
-                orion2re::lua::Get_Active_Mod_Runtimes(),
+                orion2re::lua::Get_Active_Mod_Runtimes(::game::current_game),
                 "handoff_runtime"));
         DOCTEST_REQUIRE(runtime != nullptr);
         std::int64_t value = 5;
@@ -462,14 +462,14 @@ DOCTEST_TEST_CASE("all shipped mods load their configuration and Lua successfull
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         DOCTEST_INFO(diagnostic.message);
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(config::Find_Loaded_Mod(package_id) != nullptr);
         for (const auto& mod : config::Get_Loaded_Mods()) {
             if (mod.manifest.has_lua_runtime) {
                 DOCTEST_CAPTURE(mod.manifest.id);
                 DOCTEST_CHECK(orion2re::lua::Find_Mod_Runtime(
-                                  orion2re::lua::Get_Active_Mod_Runtimes(),
+                                  orion2re::lua::Get_Active_Mod_Runtimes(::game::current_game),
                                   mod.manifest.id.c_str()) != nullptr);
             }
         }
@@ -490,12 +490,12 @@ DOCTEST_TEST_CASE("active config dump writes effective fields to redirected port
     config::s_cfg_diagnostic diagnostic;
     bool loaded = false;
     DOCTEST_REQUIRE(config::Load_Startup_Config(
-        "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+        game::current_game, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
     DOCTEST_REQUIRE(loaded);
 
     const fs::path output = files.Root_Path() / "data/logs/effective-config.txt";
     std::string message;
-    DOCTEST_REQUIRE(config::Save_Active_Config_Dump(&message));
+    DOCTEST_REQUIRE(config::Save_Active_Config_Dump(game::current_game, &message));
     DOCTEST_CHECK(message == "Config dump saved to logs/effective-config.txt.");
     DOCTEST_CHECK_FALSE(fs::exists(files.Root_Path() / "logs/effective-config.txt"));
     {
@@ -509,7 +509,7 @@ DOCTEST_TEST_CASE("active config dump writes effective fields to redirected port
 
     fs::remove(output);
     fs::create_directory(output);
-    DOCTEST_CHECK_FALSE(config::Save_Active_Config_Dump(&message));
+    DOCTEST_CHECK_FALSE(config::Save_Active_Config_Dump(game::current_game, &message));
     DOCTEST_CHECK(message == "Could not open logs/effective-config.txt for writing.");
     DOCTEST_CHECK(fs::is_directory(output));
 }
@@ -562,7 +562,7 @@ DOCTEST_TEST_CASE("network debug logging is local default-off and reloadable") {
     config::s_effective_config effective;
     config::s_cfg_diagnostic diagnostic;
     bool loaded = false;
-    DOCTEST_REQUIRE(config::Load_Startup_Config(
+    DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
         "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
     DOCTEST_REQUIRE(loaded);
     DOCTEST_CHECK_FALSE(NETMOX::net_debug_enabled);
@@ -570,36 +570,36 @@ DOCTEST_TEST_CASE("network debug logging is local default-off and reloadable") {
     DOCTEST_CHECK(config::Get_Variable_Group(variable) == config::CONFIG_GROUP_INTERFACE);
 
     const config::s_prepared_config_snapshot* prepared = nullptr;
-    DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(
+    DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(::game::current_game,
         &config::synchronized_config_snapshot, &prepared, &diagnostic));
     const auto synchronized_before = prepared->bytes;
-    DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(
+    DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(::game::current_game,
         &config::saved_config_snapshot, &prepared, &diagnostic));
     const auto saved_before = prepared->bytes;
 
     files.Write("data/orion2re.cfg", "interface net_debug_enabled = true;\n");
-    DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(true, &diagnostic));
+    DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(::game::current_game, true, &diagnostic));
     DOCTEST_CHECK(NETMOX::net_debug_enabled);
-    DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(
+    DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(::game::current_game,
         &config::synchronized_config_snapshot, &prepared, &diagnostic));
     DOCTEST_CHECK(prepared->bytes == synchronized_before);
-    DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(
+    DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(::game::current_game,
         &config::saved_config_snapshot, &prepared, &diagnostic));
     DOCTEST_CHECK(prepared->bytes == saved_before);
 
     files.Write("data/orion2re.cfg", "");
-    DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(true, &diagnostic));
+    DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(::game::current_game, true, &diagnostic));
     DOCTEST_CHECK_FALSE(NETMOX::net_debug_enabled);
-    DOCTEST_CHECK_FALSE(config::Get_Active_Config()->baseline.effective.state.values.Read(variable).bool_value);
+    DOCTEST_CHECK_FALSE(config::Get_Active_Config(::game::current_game)->baseline.effective.state.values.Read(variable).bool_value);
 
     files.Write("data/orion2re.cfg", "interface net_debug_enabled = true;\n");
-    DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(true, &diagnostic));
+    DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(::game::current_game, true, &diagnostic));
     DOCTEST_CHECK(NETMOX::net_debug_enabled);
 
     files.Write("data/orion2re.cfg", "interface net_debug_enabled = false;\n");
-    DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(true, &diagnostic));
+    DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(::game::current_game, true, &diagnostic));
     DOCTEST_CHECK_FALSE(NETMOX::net_debug_enabled);
-    DOCTEST_CHECK_FALSE(config::Get_Active_Config()->baseline.effective.state.values.Read(variable).bool_value);
+    DOCTEST_CHECK_FALSE(config::Get_Active_Config(::game::current_game)->baseline.effective.state.values.Read(variable).bool_value);
 }
 
 DOCTEST_TEST_CASE("multiplayer initializes config Lua and negotiated state with AI slots") {
@@ -631,14 +631,14 @@ DOCTEST_TEST_CASE("multiplayer initializes config Lua and negotiated state with 
             }
         } cleanup;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "host.cfg", "base_game", &effective, &loaded, &config_diagnostic));
         DOCTEST_REQUIRE(loaded);
-        DOCTEST_REQUIRE(Network_Lua_Enabled());
+        DOCTEST_REQUIRE(Network_Lua_Enabled(::game::current_game));
         DOCTEST_REQUIRE(Check_Network_Mod_Runtime_Compatibility(
-            Get_Active_Mod_Runtimes(), &diagnostic));
-        const auto host_registry = *Get_Active_Registry();
-        const auto host_requirements = config::Get_Active_Config()->required_mods;
+            Get_Active_Mod_Runtimes(::game::current_game), &diagnostic));
+        const auto host_registry = *Get_Active_Registry(::game::current_game);
+        const auto host_requirements = config::Get_Active_Config(::game::current_game)->required_mods;
 
         // A second lobby may contain stale transport IDs in unoccupied slots.
         auto players = player_roster::Make_Roster();
@@ -656,7 +656,7 @@ DOCTEST_TEST_CASE("multiplayer initializes config Lua and negotiated state with 
 
         std::vector<uint8_t> offer_bytes(LUA_NETWORK_MAX_BYTES);
         uint32_t offer_size = 0;
-        DOCTEST_REQUIRE(Begin_Lua_Network_Setup_Offer(offer_bytes.data(),
+        DOCTEST_REQUIRE(Begin_Lua_Network_Setup_Offer(::game::current_game, offer_bytes.data(),
             static_cast<uint32_t>(offer_bytes.size()),
             LUA_NETWORK_SETUP_NEW_GAME,
             &offer_size,
@@ -679,10 +679,10 @@ DOCTEST_TEST_CASE("multiplayer initializes config Lua and negotiated state with 
         writer.Write_Bytes(commit, commit_size);
         writer.Write_Bytes(offer.configuration, offer.configuration_size);
 
-        DOCTEST_REQUIRE(Dispatch_Active_Initialized_Event(&diagnostic));
+        DOCTEST_REQUIRE(Dispatch_Active_Initialized_Event(::game::current_game, &diagnostic));
         std::vector<uint8_t> host_state(LUA_NETWORK_MAX_BYTES);
         uint32_t host_state_size = 0;
-        DOCTEST_REQUIRE(Capture_Lua_Network_State(host_state.data(),
+        DOCTEST_REQUIRE(Capture_Lua_Network_State(::game::current_game, host_state.data(),
             static_cast<uint32_t>(host_state.size()),
             &host_state_size,
             &diagnostic));
@@ -690,12 +690,12 @@ DOCTEST_TEST_CASE("multiplayer initializes config Lua and negotiated state with 
 
         // Run the client from a vanilla configuration, with the required mods installed.
         Reset_Lua_Network_Session();
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "client.cfg", "base_game", &effective, &loaded, &config_diagnostic));
-        DOCTEST_REQUIRE_FALSE(Network_Lua_Enabled());
+        DOCTEST_REQUIRE_FALSE(Network_Lua_Enabled(::game::current_game));
         uint8_t result_bytes[2048] = {};
         uint32_t result_size = 0;
-        DOCTEST_REQUIRE(Process_Lua_Network_Setup_Offer(offer_bytes.data(),
+        DOCTEST_REQUIRE(Process_Lua_Network_Setup_Offer(::game::current_game, offer_bytes.data(),
             offer_size,
             LUA_NETWORK_SETUP_NEW_GAME,
             result_bytes,
@@ -705,30 +705,30 @@ DOCTEST_TEST_CASE("multiplayer initializes config Lua and negotiated state with 
         DOCTEST_REQUIRE(Read_Lua_Network_Result(result_bytes, result_size, &result));
         DOCTEST_INFO(result.diagnostic);
         DOCTEST_REQUIRE(result.accepted);
-        DOCTEST_REQUIRE_FALSE(Network_Lua_Enabled());
-        DOCTEST_REQUIRE(Commit_Lua_Network_Setup(LUA_NETWORK_SETUP_NEW_GAME,
+        DOCTEST_REQUIRE_FALSE(Network_Lua_Enabled(::game::current_game));
+        DOCTEST_REQUIRE(Commit_Lua_Network_Setup(::game::current_game, LUA_NETWORK_SETUP_NEW_GAME,
             start_bytes.data(),
             static_cast<uint32_t>(start_bytes.size()),
             sizeof(start),
             &diagnostic));
         DOCTEST_CHECK_FALSE(Has_Pending_Lua_Network_Setup());
-        DOCTEST_REQUIRE(Network_Lua_Enabled());
-        DOCTEST_CHECK(config::Get_Active_Config()->required_mods == host_requirements);
-        DOCTEST_CHECK(Get_Active_Registry()->fingerprint == host_registry.fingerprint);
-        DOCTEST_CHECK(Get_Active_Registry()->synchronized_config_hash ==
+        DOCTEST_REQUIRE(Network_Lua_Enabled(::game::current_game));
+        DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)->required_mods == host_requirements);
+        DOCTEST_CHECK(Get_Active_Registry(::game::current_game)->fingerprint == host_registry.fingerprint);
+        DOCTEST_CHECK(Get_Active_Registry(::game::current_game)->synchronized_config_hash ==
             host_registry.synchronized_config_hash);
         Check_Active_Caches_();
 
         s_lua_network_state_transaction* transaction = nullptr;
-        DOCTEST_REQUIRE(Prepare_Lua_Network_State(host_state.data(),
+        DOCTEST_REQUIRE(Prepare_Lua_Network_State(::game::current_game, host_state.data(),
             host_state_size,
             static_cast<uint32_t>(static_cast<int16_t>(::game::current_state.ship_slots.size())),
             &transaction,
             &diagnostic));
-        Commit_Lua_Network_State(&transaction);
+        Commit_Lua_Network_State(::game::current_state, &transaction);
         std::vector<uint8_t> client_state(LUA_NETWORK_MAX_BYTES);
         uint32_t client_state_size = 0;
-        DOCTEST_REQUIRE(Capture_Lua_Network_State(client_state.data(),
+        DOCTEST_REQUIRE(Capture_Lua_Network_State(::game::current_game, client_state.data(),
             static_cast<uint32_t>(client_state.size()),
             &client_state_size,
             &diagnostic));
@@ -745,7 +745,7 @@ DOCTEST_TEST_CASE("cycle detection follows case-insensitive VFS path identity") 
     config::Initialize_Effective_Config(&effective);
     config::s_cfg_diagnostic diagnostic;
 
-    DOCTEST_CHECK_FALSE(config::Load_Config_File(
+    DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
         "CONFIG/A.CFG", "base_game", &effective, &diagnostic));
     DOCTEST_CHECK(diagnostic.message ==
         "include cycle: config/a.cfg -> config/a.cfg");
@@ -783,17 +783,17 @@ DOCTEST_TEST_CASE("persistent Lua activation is atomic and identity-bearing") {
     config::s_effective_config effective;
     config::s_cfg_diagnostic diagnostic;
 
-    DOCTEST_REQUIRE(config::Load_Config_File(
+    DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
         "valid.cfg", "base_game", &effective, &diagnostic));
     const orion2re::lua::s_lua_mod_runtime_set* active_runtimes =
-        orion2re::lua::Get_Active_Mod_Runtimes();
+        orion2re::lua::Get_Active_Mod_Runtimes(::game::current_game);
     DOCTEST_REQUIRE(orion2re::lua::Get_Mod_Runtime_Count(active_runtimes) == 1);
     const orion2re::lua::s_lua_mod_runtime* stable_runtime =
         orion2re::lua::Find_Mod_Runtime(active_runtimes, "stable_runtime");
     DOCTEST_REQUIRE(stable_runtime != nullptr);
     DOCTEST_CHECK(orion2re::lua::Get_Mod_Callback_Count(stable_runtime) == 1);
     const orion2re::lua::s_lua_registry* active_registry =
-        orion2re::lua::Get_Active_Registry();
+        orion2re::lua::Get_Active_Registry(::game::current_game);
     DOCTEST_REQUIRE(active_registry->runtime_packages.size() == 1);
     DOCTEST_REQUIRE(active_registry->runtime_packages[0].sources.size() == 1);
     DOCTEST_CHECK(active_registry->runtime_packages[0].sources[0].path ==
@@ -802,27 +802,27 @@ DOCTEST_TEST_CASE("persistent Lua activation is atomic and identity-bearing") {
         active_registry->runtime_packages[0].sources[0].source_hash.empty());
     const std::string fingerprint = active_registry->fingerprint;
 
-    DOCTEST_CHECK_FALSE(config::Load_Config_File(
+    DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
         "invalid.cfg", "base_game", &effective, &diagnostic));
     DOCTEST_CHECK(diagnostic.message.find("persistent setup failed") !=
         std::string::npos);
     DOCTEST_CHECK(COMBINIT::scroll_interval == 74);
     DOCTEST_CHECK(Read_Vfs_Text_("stable.dat") == "stable");
     DOCTEST_CHECK(vfs::File_Exists("broken.dat") == 0);
-    active_runtimes = orion2re::lua::Get_Active_Mod_Runtimes();
+    active_runtimes = orion2re::lua::Get_Active_Mod_Runtimes(::game::current_game);
     DOCTEST_REQUIRE(orion2re::lua::Get_Mod_Runtime_Count(active_runtimes) == 1);
     DOCTEST_CHECK(orion2re::lua::Find_Mod_Runtime(
                       active_runtimes, "stable_runtime") == stable_runtime);
-    DOCTEST_CHECK(orion2re::lua::Get_Active_Registry()->fingerprint ==
+    DOCTEST_CHECK(orion2re::lua::Get_Active_Registry(::game::current_game)->fingerprint ==
         fingerprint);
 
     files.Write(fs::path("data") / "mods" / "stable_runtime" / "main.lua",
         "events.on('game.initialized', function()\n"
         "  local changed = true\n"
         "end)\n");
-    DOCTEST_REQUIRE(config::Load_Config_File(
+    DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
         "valid.cfg", "base_game", &effective, &diagnostic));
-    DOCTEST_CHECK(orion2re::lua::Get_Active_Registry()->fingerprint !=
+    DOCTEST_CHECK(orion2re::lua::Get_Active_Registry(::game::current_game)->fingerprint !=
         fingerprint);
 }
 
@@ -844,15 +844,15 @@ DOCTEST_TEST_CASE("persistent Lua setup follows low-to-high package priority") {
     config::s_effective_config effective;
     config::s_cfg_diagnostic diagnostic;
 
-    DOCTEST_REQUIRE(config::Load_Config_File(
+    DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
         "main.cfg", "base_game", &effective, &diagnostic));
     const orion2re::lua::s_lua_registry* registry =
-        orion2re::lua::Get_Active_Registry();
+        orion2re::lua::Get_Active_Registry(::game::current_game);
     DOCTEST_REQUIRE(registry->runtime_packages.size() == 2);
     DOCTEST_CHECK(registry->runtime_packages[0].package_id == "low_runtime");
     DOCTEST_CHECK(registry->runtime_packages[1].package_id == "high_runtime");
     const orion2re::lua::s_lua_mod_runtime_set* runtimes =
-        orion2re::lua::Get_Active_Mod_Runtimes();
+        orion2re::lua::Get_Active_Mod_Runtimes(::game::current_game);
     DOCTEST_REQUIRE(orion2re::lua::Get_Mod_Runtime_Count(runtimes) == 2);
     DOCTEST_CHECK(orion2re::lua::Find_Mod_Runtime(
                       runtimes, "low_runtime") != nullptr);
@@ -888,27 +888,27 @@ DOCTEST_TEST_CASE(
     config::s_effective_config effective;
     config::s_cfg_diagnostic diagnostic;
 
-    DOCTEST_REQUIRE(config::Load_Config_File(
+    DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
         "main.cfg", "base_game", &effective, &diagnostic));
     const std::string original =
-        orion2re::lua::Get_Active_Registry()->fingerprint;
+        orion2re::lua::Get_Active_Registry(::game::current_game)->fingerprint;
 
     write_manifest("0");
-    DOCTEST_REQUIRE(config::Load_Config_File(
+    DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
         "main.cfg", "base_game", &effective, &diagnostic));
     const std::string changed_edge =
-        orion2re::lua::Get_Active_Registry()->fingerprint;
+        orion2re::lua::Get_Active_Registry(::game::current_game)->fingerprint;
     DOCTEST_CHECK(changed_edge == original);
 
     files.Write(fs::path("data") / "mods" / "identity_runtime" /
             "main.lua",
         "services.register('galaxy_generator', 2, function() end)\n"
         "events.on('game.initialized', function() end)\n");
-    DOCTEST_CHECK_FALSE(config::Load_Config_File(
+    DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
         "main.cfg", "base_game", &effective, &diagnostic));
     DOCTEST_CHECK(diagnostic.message.find(
                       "unsupported Lua service") != std::string::npos);
-    DOCTEST_CHECK(orion2re::lua::Get_Active_Registry()->fingerprint ==
+    DOCTEST_CHECK(orion2re::lua::Get_Active_Registry(::game::current_game)->fingerprint ==
         changed_edge);
 
     files.Write(fs::path("data") / "mods" / "identity_runtime" /
@@ -918,9 +918,9 @@ DOCTEST_TEST_CASE(
     files.Write(fs::path("data") / "mods" / "identity_runtime" /
             "migrate.lua",
         "return nil\n");
-    DOCTEST_REQUIRE(config::Load_Config_File(
+    DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
         "main.cfg", "base_game", &effective, &diagnostic));
-    DOCTEST_CHECK(orion2re::lua::Get_Active_Registry()->fingerprint !=
+    DOCTEST_CHECK(orion2re::lua::Get_Active_Registry(::game::current_game)->fingerprint !=
         changed_edge);
 }
 
@@ -942,7 +942,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 1);
         DOCTEST_CHECK(TEST_CONFIG_REFRESH::observed_committed_state);
@@ -958,7 +958,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(config::Initialize_Effective_Config(&effective));
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 0);
     }
@@ -987,7 +987,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "config/main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(effective.state.values[no_outpost_prompt].bool_value);
         DOCTEST_CHECK(effective.state.values[scroll_interval].integer_value == 80);
@@ -1027,7 +1027,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(effective.state.values[scroll_interval].integer_value == 75);
         DOCTEST_CHECK(effective.state.values[beam_offense].integer_value == 30);
@@ -1042,7 +1042,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Initialize_Effective_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "config/a.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "include cycle: config/a.cfg -> config/sub/b.cfg -> config/a.cfg");
@@ -1068,7 +1068,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "missing-main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "configuration file not found: 'absent.cfg'");
@@ -1076,7 +1076,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(effective.state.values[scroll_interval].integer_value == 1);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 1);
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "malformed-main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message == "malformed numeric value '0x'");
         DOCTEST_CHECK(diagnostic.location.source == "malformed.cfg");
@@ -1100,7 +1100,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(config::Read_Effective_Native_Config(&effective));
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.location.source == "airaces.cfg");
         DOCTEST_CHECK(diagnostic.location.line == 2);
@@ -1126,9 +1126,9 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(config::Read_Effective_Native_Config(&effective));
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "bad-evolution.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.location.source == "bad-evolution.cfg");
         DOCTEST_CHECK(diagnostic.message ==
@@ -1145,11 +1145,11 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Initialize_Effective_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "config/main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message == "invalid include path '../../outside.cfg'");
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "absolute.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message == "invalid include path '/outside.cfg'");
     }
@@ -1168,7 +1168,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message == "Required mod 'balance_mod' was not found.");
         DOCTEST_CHECK(effective.state.values[scroll_interval].integer_value == 1);
@@ -1199,7 +1199,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(effective.state.values[scroll_interval].integer_value == 62);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 62);
@@ -1231,7 +1231,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game, "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 44);
         DOCTEST_CHECK(effective.state.values[beam_offense].integer_value == 42);
         const auto& provenance = effective.provenance[scroll_interval];
@@ -1246,7 +1246,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(history[3].provenance.package_id == "parent");
 
         // Re-evaluation must use the same execution order, including on a cache hit.
-        DOCTEST_REQUIRE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game, "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 44);
         DOCTEST_CHECK(effective.prior_values[scroll_interval].size() == 4);
     }
@@ -1264,7 +1264,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         files.Initialize_Vfs();
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
-        DOCTEST_REQUIRE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game, "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 88);
         const auto& mods = config::Get_Loaded_Mods();
         DOCTEST_REQUIRE(mods.size() == 3);
@@ -1284,7 +1284,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         files.Initialize_Vfs();
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
-        DOCTEST_REQUIRE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game, "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 58);
         DOCTEST_CHECK(effective.provenance[Variable_Id_("interface.scroll_interval")].package_id == "nested");
     }
@@ -1301,7 +1301,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_cfg_diagnostic diagnostic;
         for (bool is_dependency : {false, true, false}) {
             files.Write("data/mods/parent/mod.json5", Manifest_("parent", is_dependency ? "dependencies: [{ id: 'nested', version: '1.0.0' }],\n" : ""));
-            DOCTEST_REQUIRE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+            DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game, "main.cfg", "base_game", &effective, &diagnostic));
             DOCTEST_CHECK(COMBINIT::scroll_interval == (is_dependency ? 79 : 58));
             const auto& mods = config::Get_Loaded_Mods();
             DOCTEST_REQUIRE(mods.size() == 2);
@@ -1323,7 +1323,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         Set_Native_Defaults_();
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
-        DOCTEST_CHECK_FALSE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game, "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message == "mod activation cycle: first -> second -> first");
         DOCTEST_CHECK(diagnostic.location.source == "mods/second/config/main.cfg");
         DOCTEST_CHECK(COMBINIT::scroll_interval == 1);
@@ -1356,7 +1356,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
 
         const config::t_loaded_mod_list& loaded_mods =
@@ -1394,7 +1394,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         const config::t_loaded_mod_list& loaded_mods =
             config::Get_Loaded_Mods();
@@ -1440,7 +1440,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(effective.state.values[scroll_interval].integer_value == 76);
         config::s_mod_manifest manifest;
@@ -1465,15 +1465,15 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_cfg_diagnostic diagnostic;
         DOCTEST_INFO(diagnostic.message);
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         const std::vector<std::string> expected_order = {"parent", "improved"};
-        DOCTEST_CHECK(config::Get_Active_Config()->package_order == expected_order);
+        DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)->package_order == expected_order);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 8);
         DOCTEST_CHECK(vfs::File_Exists("mods/v150i/mod.json5") == 0);
 
         const std::vector<config::s_mod_requirement> wrong_version = {{"parent", "1.0.0"}, {"v150i", "2.0.0"}};
-        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(wrong_version,
+        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(::game::current_game, wrong_version,
             &config::saved_config_snapshot, &effective.state, &diagnostic));
         DOCTEST_CHECK(diagnostic.message.find("Mod 'improved' is incompatible with the recorded version") != std::string::npos);
     }
@@ -1486,12 +1486,12 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         files.Initialize_Vfs();
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
-        DOCTEST_CHECK_FALSE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game, "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message == "Mod alias 'old_id' is ambiguous. Claimed by: 'alpha', 'beta'.");
 
         files.Write("data/mods/old_id/mod.json5", Manifest_("old_id"));
         files.Write("data/mods/old_id/config/main.cfg", "");
-        DOCTEST_REQUIRE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game, "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_REQUIRE(config::Get_Loaded_Mods().size() == 1);
         DOCTEST_CHECK(config::Get_Loaded_Mods().front().manifest.id == "old_id");
     }
@@ -1510,7 +1510,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             files.Write("data/mods/current_id/mod.json5", Manifest_("current_id", "  aliases: " + aliases + ",\n"));
             config::s_effective_config effective;
             config::s_cfg_diagnostic diagnostic;
-            DOCTEST_CHECK_FALSE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+            DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game, "main.cfg", "base_game", &effective, &diagnostic));
             DOCTEST_CHECK(diagnostic.message == message);
         }
     }
@@ -1525,7 +1525,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "unknown manifest property 'integrations'");
@@ -1555,7 +1555,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(effective.state.values[scroll_interval].integer_value == 77);
         DOCTEST_CHECK(effective.state.values[beam_offense].integer_value == 42);
@@ -1592,7 +1592,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(effective.state.values[scroll_interval].integer_value == 69);
         DOCTEST_CHECK(effective.provenance[scroll_interval].package_id == "explicit_mod");
@@ -1619,7 +1619,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(effective.state.values[scroll_interval].integer_value == 79);
     }
@@ -1641,7 +1641,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(effective.state.values[scroll_interval].integer_value == 73);
         DOCTEST_CHECK(Read_Vfs_Text_("zipped.dat") == "zip-resource");
@@ -1658,7 +1658,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Initialize_Effective_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             std::string("Mod 'future' requires a different game version.\nRequired version: >=3.0.0.\nInstalled game version: ") +
@@ -1676,7 +1676,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "invalid compatible version range '^1.0.0'");
@@ -1700,7 +1700,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "mod dependency cycle: alpha -> beta -> alpha");
@@ -1722,7 +1722,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Initialize_Effective_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "Mods 'alpha' and 'beta' cannot be active together. Mod 'alpha' declares them incompatible.");
@@ -1742,7 +1742,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 64);
     }
@@ -1761,7 +1761,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Initialize_Effective_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "Cannot enable mod 'parent': the installed version of 'old' does not meet its requirements.\n"
@@ -1796,20 +1796,20 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Initialize_Effective_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "malformed.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message.find("invalid mod manifest:") == 0);
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "duplicate.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message == "duplicate manifest property 'id'");
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "mismatch.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "manifest ID 'other' does not match package 'mismatch'");
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "capabilities.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message == "unknown manifest property 'capabilities'");
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "description.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "manifest property 'description' must be a non-empty string");
@@ -1829,10 +1829,10 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Initialize_Effective_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         files.Write("main.cfg", "enable second;\nenable first;\n");
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "Mod 'second' requires higher priority than 'first', but the current priority is reversed.\n"
@@ -1859,12 +1859,12 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "valid.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_REQUIRE(config::Get_Loaded_Mods().size() == 1);
         DOCTEST_CHECK(config::Get_Loaded_Mods()[0].manifest.id == "stable");
         DOCTEST_CHECK(Read_Vfs_Text_("stable.dat") == "stable");
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "invalid.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 74);
         DOCTEST_CHECK(Read_Vfs_Text_("stable.dat") == "stable");
@@ -1874,7 +1874,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         const auto committed = effective;
         files.Write("data/mods/broken/config/main.cfg", "interface scroll_interval = 60;\n");
         files.Write("invalid.cfg", "enable broken;\ninterface scroll_interval = 256;\n");
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "invalid.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.location.source == "invalid.cfg");
         DOCTEST_CHECK(diagnostic.location.line == 2);
@@ -1903,9 +1903,9 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             files.Initialize_Vfs();
             config::s_effective_config effective;
             config::s_cfg_diagnostic diagnostic;
-            DOCTEST_REQUIRE(config::Load_Config_File(
+            DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
                 "main.cfg", "base_game", &effective, &diagnostic));
-            directory_registry = *orion2re::lua::Get_Active_Registry();
+            directory_registry = *orion2re::lua::Get_Active_Registry(::game::current_game);
             DOCTEST_REQUIRE_FALSE(directory_registry.fingerprint.empty());
             DOCTEST_CHECK(directory_registry.fingerprint_serialization.size() > 32);
             DOCTEST_CHECK(directory_registry.fingerprint_serialization[0] == 'O');
@@ -1924,10 +1924,10 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         files.Initialize_Vfs();
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "main.cfg", "base_game", &effective, &diagnostic));
         const orion2re::lua::s_lua_registry* archive_registry =
-            orion2re::lua::Get_Active_Registry();
+            orion2re::lua::Get_Active_Registry(::game::current_game);
         DOCTEST_CHECK(archive_registry->fingerprint == directory_registry.fingerprint);
         DOCTEST_CHECK(archive_registry->fingerprint_serialization ==
             directory_registry.fingerprint_serialization);
@@ -1955,33 +1955,33 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "first.cfg", "base_game", &effective, &diagnostic));
         const orion2re::lua::s_lua_registry first =
-            *orion2re::lua::Get_Active_Registry();
-        DOCTEST_REQUIRE(config::Load_Config_File(
+            *orion2re::lua::Get_Active_Registry(::game::current_game);
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "second.cfg", "base_game", &effective, &diagnostic));
         const orion2re::lua::s_lua_registry reordered =
-            *orion2re::lua::Get_Active_Registry();
+            *orion2re::lua::Get_Active_Registry(::game::current_game);
         DOCTEST_CHECK(first.fingerprint == reordered.fingerprint);
         DOCTEST_CHECK(Lua_Fingerprint_Mismatch_(&first, &reordered) ==
             "Mod priority differs from the required configuration.\nRequired priority (highest first): 'second', 'first'.\n"
             "Loaded priority (highest first): 'first', 'second'.");
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "configured.cfg", "base_game", &effective, &diagnostic));
         const orion2re::lua::s_lua_registry configured =
-            *orion2re::lua::Get_Active_Registry();
+            *orion2re::lua::Get_Active_Registry(::game::current_game);
         DOCTEST_CHECK(first.fingerprint == configured.fingerprint);
         DOCTEST_CHECK(Lua_Fingerprint_Mismatch_(&first, &configured) ==
             "Gameplay rules differ from the required configuration. Use matching mod versions and gameplay settings.");
 
         files.Write(fs::path("data") / "mods" / "first" / "main.lua",
             "events.on('game.initialized', function() return 1 end)\n");
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "first.cfg", "base_game", &effective, &diagnostic));
         const orion2re::lua::s_lua_registry changed_source =
-            *orion2re::lua::Get_Active_Registry();
+            *orion2re::lua::Get_Active_Registry(::game::current_game);
         DOCTEST_CHECK(first.fingerprint != changed_source.fingerprint);
         DOCTEST_CHECK(Lua_Fingerprint_Mismatch_(&first, &changed_source)
                           .find("Scripts in mod 'first' differ") != std::string::npos);
@@ -2135,12 +2135,12 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "stable.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_REQUIRE(loaded);
 
         const config::s_effective_config prior_effective = effective;
-        const config::s_active_config* active = config::Get_Active_Config();
+        const config::s_active_config* active = config::Get_Active_Config(::game::current_game);
         DOCTEST_REQUIRE(active != nullptr);
         const std::vector<std::string> prior_package_order = active->package_order;
         char* prior_tech_name = TECHDATA::shields[0].name;
@@ -2154,14 +2154,14 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(config::Parse_Cfg(
             "candidate.cfg", candidate_source, sizeof(candidate_source) - 1, &candidate_document, &diagnostic));
         DOCTEST_CHECK_FALSE(config::Apply_Config_With_Mods(
-            candidate_document, "base_game", &effective, &diagnostic, Unused_Document_Loader_, nullptr, Fail_Mount_Commit_));
+            ::game::current_game, candidate_document, "base_game", &effective, &diagnostic, Unused_Document_Loader_, nullptr, Fail_Mount_Commit_));
 
         DOCTEST_CHECK(diagnostic.message == "unable to commit VFS mount transaction");
         DOCTEST_CHECK(COMBINIT::scroll_interval == 74);
         Check_Effective_Config_Equals_(effective, prior_effective);
         DOCTEST_CHECK(Read_Vfs_Text_("stable.dat") == "stable");
         DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 0);
-        active = config::Get_Active_Config();
+        active = config::Get_Active_Config(::game::current_game);
         DOCTEST_REQUIRE(active != nullptr);
         DOCTEST_CHECK(active->package_order == prior_package_order);
         DOCTEST_CHECK(TECHDATA::shields[0].name == prior_tech_name);
@@ -2190,12 +2190,12 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Read_Effective_Native_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "modded.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 74);
         DOCTEST_CHECK(Read_Vfs_Text_("stable.dat") == "stable");
 
-        DOCTEST_REQUIRE(config::Load_Config_File(
+        DOCTEST_REQUIRE(config::Load_Config_File(::game::current_game,
             "plain.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 1);
         DOCTEST_CHECK(CMBTFIR2::combat_bonus.battle_scanner_beam_offense == 31);
@@ -2221,11 +2221,11 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::Initialize_Effective_Config(&effective);
         config::s_cfg_diagnostic diagnostic;
 
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "ambiguous.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "package 'ambiguous' has both directory and ZIP forms");
-        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game,
             "unsafe.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "unsafe path in package ZIP: '../outside.dat'");
@@ -2238,7 +2238,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_cfg_diagnostic diagnostic;
         bool loaded = true;
 
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_CHECK_FALSE(loaded);
     }
@@ -2255,7 +2255,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
 
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_CHECK(loaded);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 60);
@@ -2279,33 +2279,33 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         const auto morale = Variable_Id_("colony.android_morale");
         DOCTEST_REQUIRE(morale != config::CONFIG_NO_VARIABLE);
         const auto saved = effective.state;
-        const auto requirements = config::Get_Active_Config()->required_mods;
-        const auto order = config::Get_Active_Config()->package_order;
+        const auto requirements = config::Get_Active_Config(::game::current_game)->required_mods;
+        const auto order = config::Get_Active_Config(::game::current_game)->package_order;
         DOCTEST_CHECK(saved.values[morale].integer_value == 6);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 75);
 
         files.Write("data/orion2re.cfg",
             "enable first;\nenable second;\n"
             "colony android_morale = all_droids;\ninterface scroll_interval = 80;\n");
-        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(::game::current_game, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 80);
-        DOCTEST_CHECK(config::Get_Active_Config()->baseline.effective.state.values[morale].integer_value == 6);
+        DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)->baseline.effective.state.values[morale].integer_value == 6);
 
         // Local selection and gameplay changes cannot replace recorded save/host state.
         files.Write("data/orion2re.cfg",
             "enable second;\nenable first;\nenable not_installed;\n"
             "colony android_morale = none;\ninterface scroll_interval = 85;\n");
         for (int attempt = 0; attempt < 2; ++attempt) {
-            DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(requirements,
+            DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(::game::current_game, requirements,
                 &config::saved_config_snapshot,
                 &saved,
                 &diagnostic));
-            const auto* active = config::Get_Active_Config();
+            const auto* active = config::Get_Active_Config(::game::current_game);
             DOCTEST_CHECK(active->baseline.effective.state.values[morale].integer_value == 6);
             DOCTEST_CHECK(active->package_order == order);
             DOCTEST_CHECK(active->required_mods == requirements);
@@ -2318,17 +2318,17 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             &requirements,
             &network));
         config::s_network_config_candidate* candidate = nullptr;
-        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(network.bytes.data(),
+        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(::game::current_game, network.bytes.data(),
             static_cast<uint32_t>(network.bytes.size()),
             &candidate,
             &diagnostic));
-        DOCTEST_REQUIRE(config::Commit_Network_Config_Snapshot(&candidate, &diagnostic));
-        DOCTEST_CHECK(config::Get_Active_Config()->baseline.effective.state.values[morale].integer_value == 6);
-        DOCTEST_CHECK(config::Get_Active_Config()->package_order == order);
+        DOCTEST_REQUIRE(config::Commit_Network_Config_Snapshot(::game::current_game, &candidate, &diagnostic));
+        DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)->baseline.effective.state.values[morale].integer_value == 6);
+        DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)->package_order == order);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 85);
-        DOCTEST_REQUIRE(config::Restore_Launch_Config(&diagnostic));
+        DOCTEST_REQUIRE(config::Restore_Launch_Config(::game::current_game, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 75);
-        DOCTEST_CHECK(config::Get_Active_Config()->baseline.effective.state.values[morale].integer_value == 6);
+        DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)->baseline.effective.state.values[morale].integer_value == 6);
     }
 
     DOCTEST_TEST_CASE("main and user configs validate their combined final state") {
@@ -2352,7 +2352,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
 
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "configs/main.cfg", "base_game", &effective, &loaded, &diagnostic, true));
         DOCTEST_CHECK(loaded);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 75);
@@ -2362,7 +2362,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
         files.Write("data/preferences/display.cfg",
             "interface scroll_interval = 80;\nmap star_count huge = 70;\n");
-        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(::game::current_game, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 80);
     }
 
@@ -2382,27 +2382,27 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config("orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_CHECK(loaded);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 40);
 
         // An earlier layer is parsed even when a later file sets the same field.
         files.Write("data/user.cfg", "interface scroll_interval = 256;\n");
-        DOCTEST_CHECK_FALSE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_CHECK_FALSE(config::Reload_All_Active_Config_Groups(::game::current_game, &diagnostic));
         DOCTEST_CHECK(diagnostic.location.source == "data/user.cfg");
         DOCTEST_CHECK(COMBINIT::scroll_interval == 40);
 
         files.Write("data/user.cfg", "interface scroll_interval = 31;\n");
         fs::remove(root / "personal/user.cfg");
-        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(::game::current_game, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 31);
         fs::remove(root / "data/user.cfg");
-        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(::game::current_game, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 20);
 
         fs::remove(root / "data/orion2re.cfg");
         files.Write("personal/user.cfg", "interface scroll_interval = 41;\n");
-        DOCTEST_REQUIRE(config::Load_Startup_Config("orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_CHECK(loaded);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 41);
     }
@@ -2414,25 +2414,25 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
 
         files.Write("data/user.cfg", "interface scroll_interval = 75;\n");
-        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(::game::current_game, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 75);
         files.Write("data/user.cfg",
             "interface scroll_interval = 80;\ninterface scroll_interval = 256;\n");
-        DOCTEST_CHECK_FALSE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_CHECK_FALSE(config::Reload_All_Active_Config_Groups(::game::current_game, &diagnostic));
         DOCTEST_CHECK(diagnostic.location.source == "data/user.cfg");
         DOCTEST_CHECK(diagnostic.location.line == 2);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 75);
-        DOCTEST_CHECK_FALSE(config::Load_Startup_Config(
+        DOCTEST_CHECK_FALSE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_CHECK_FALSE(loaded);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 75);
 
         files.Write("data/user.cfg", "");
-        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(::game::current_game, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 20);
     }
 
@@ -2443,15 +2443,15 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         const auto snapshot_state = effective.state;
-        DOCTEST_REQUIRE(config::Reapply_Config_Snapshot({},
+        DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(::game::current_game, {},
             &config::saved_config_snapshot,
             &snapshot_state,
             &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 75);
-        DOCTEST_REQUIRE(config::Restore_Launch_Config(&diagnostic));
+        DOCTEST_REQUIRE(config::Restore_Launch_Config(::game::current_game, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 75);
 
         config::s_prepared_config_snapshot network;
@@ -2461,11 +2461,11 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             &required_mods,
             &network));
         config::s_network_config_candidate* candidate = nullptr;
-        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(network.bytes.data(),
+        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(::game::current_game, network.bytes.data(),
             static_cast<uint32_t>(network.bytes.size()),
             &candidate,
             &diagnostic));
-        DOCTEST_REQUIRE(config::Commit_Network_Config_Snapshot(&candidate, &diagnostic));
+        DOCTEST_REQUIRE(config::Commit_Network_Config_Snapshot(::game::current_game, &candidate, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 75);
     }
 
@@ -2478,7 +2478,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         bool loaded = true;
         const auto original = COMBINIT::scroll_interval;
 
-        DOCTEST_CHECK_FALSE(config::Load_Startup_Config(
+        DOCTEST_CHECK_FALSE(config::Load_Startup_Config(::game::current_game,
             "configs/missing.cfg", "base_game", &effective, &loaded, &diagnostic, true));
         DOCTEST_CHECK_FALSE(loaded);
         DOCTEST_CHECK(diagnostic.location.source == "configs/missing.cfg");
@@ -2496,17 +2496,17 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
 
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "configs/test.cfg", "base_game", &effective, &loaded, &diagnostic, true));
         DOCTEST_CHECK(loaded);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 75);
-        DOCTEST_REQUIRE(config::Get_Active_Config() != nullptr);
-        DOCTEST_CHECK(config::Get_Active_Config()->entry_path == "configs/test.cfg");
+        DOCTEST_REQUIRE(config::Get_Active_Config(::game::current_game) != nullptr);
+        DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)->entry_path == "configs/test.cfg");
 
         files.Write("configs/test.cfg", "include common.cfg;\ninterface scroll_interval = 80;\n");
-        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(::game::current_game, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 80);
-        DOCTEST_CHECK(config::Get_Active_Config()->entry_path == "configs/test.cfg");
+        DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)->entry_path == "configs/test.cfg");
     }
 
     DOCTEST_TEST_CASE("explicit startup config rejects absolute and escaping paths") {
@@ -2517,7 +2517,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             config::s_effective_config effective;
             config::s_cfg_diagnostic diagnostic;
             bool loaded = true;
-            DOCTEST_CHECK_FALSE(config::Load_Startup_Config(
+            DOCTEST_CHECK_FALSE(config::Load_Startup_Config(::game::current_game,
                 path, "base_game", &effective, &loaded, &diagnostic, true));
             DOCTEST_CHECK_FALSE(loaded);
             DOCTEST_CHECK(diagnostic.message == "invalid configuration entry path");
@@ -2534,7 +2534,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_cfg_diagnostic diagnostic;
         bool loaded = true;
 
-        DOCTEST_CHECK_FALSE(config::Load_Startup_Config(
+        DOCTEST_CHECK_FALSE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_CHECK_FALSE(loaded);
         DOCTEST_CHECK(diagnostic.location.source == "data/orion2re.cfg");
@@ -2549,7 +2549,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
 
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_CHECK(loaded);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 75);
@@ -2588,7 +2588,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_REQUIRE(loaded);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 2);
@@ -2600,14 +2600,14 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             "interface scroll_interval = 3;\n"
             "colony build_queue 1 = prepend design2 end;\n"
             "map star_count maximum = 101;\n");
-        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(false, &diagnostic));
+        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(::game::current_game, false, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 3);
         DOCTEST_CHECK(MAPGEN::maximum_star_count == 100);
         DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 1);
         DOCTEST_CHECK(TEST_CONFIG_REFRESH::group_refresh_count[config::CONFIG_GROUP_INTERFACE] == 1);
         DOCTEST_CHECK(TEST_CONFIG_REFRESH::group_refresh_count[config::CONFIG_GROUP_TECHNOLOGY] == 0);
 
-        const config::s_active_config* active = config::Get_Active_Config();
+        const config::s_active_config* active = config::Get_Active_Config(::game::current_game);
         DOCTEST_REQUIRE(active != nullptr);
         const config::t_variable_id queue_instruction =
             Variable_Id_("colony.build_queue.1.1");
@@ -2621,9 +2621,9 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             Variable_Id_("map.star_count.4");
         DOCTEST_CHECK(active->baseline.effective.state.values[maximum_star_count].integer_value == 100);
 
-        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(::game::current_game, &diagnostic));
         DOCTEST_CHECK(MAPGEN::maximum_star_count == 101);
-        active = config::Get_Active_Config();
+        active = config::Get_Active_Config(::game::current_game);
         DOCTEST_REQUIRE(active != nullptr);
         DOCTEST_CHECK(active->baseline.effective.state.values[maximum_star_count].integer_value == 101);
     }
@@ -2660,23 +2660,23 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_REQUIRE(loaded);
 
         files.Write("data/orion2re.cfg",
             "interface scroll_interval = 3;\n"
             "enable reload_listener;\n");
-        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(
+        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(::game::current_game,
             false, &diagnostic));
-        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(
+        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(::game::current_game,
             false, &diagnostic));
-        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(
+        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(::game::current_game,
             false, &diagnostic, Merge_With_Inactive_Value_Change_));
         files.Write("data/orion2re.cfg",
             "interface scroll_interval = 4;\n"
             "enable reload_listener;\n");
-        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(
+        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(::game::current_game,
             false, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 4);
     }
@@ -2689,7 +2689,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_REQUIRE(loaded);
 
@@ -2699,16 +2699,16 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             Variable_Id_("map.star_count.4");
         DOCTEST_REQUIRE(maximum_star_count != config::CONFIG_NO_VARIABLE);
         host_state.values[maximum_star_count].integer_value = 101;
-        DOCTEST_REQUIRE(config::Commit_Config_Snapshot(
+        DOCTEST_REQUIRE(config::Commit_Config_Snapshot(::game::current_game,
             &config::synchronized_config_snapshot, &host_state, &diagnostic));
         DOCTEST_CHECK(MAPGEN::maximum_star_count == 101);
 
         TEST_CONFIG_REFRESH::Reset_();
         files.Write("data/orion2re.cfg", "interface scroll_interval = 3;\n");
-        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(true, &diagnostic));
+        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(::game::current_game, true, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 3);
         DOCTEST_CHECK(MAPGEN::maximum_star_count == 101);
-        const config::s_active_config* active = config::Get_Active_Config();
+        const config::s_active_config* active = config::Get_Active_Config(::game::current_game);
         DOCTEST_REQUIRE(active != nullptr);
         DOCTEST_CHECK(active->baseline.effective.state.values[maximum_star_count].integer_value == 101);
     }
@@ -2721,10 +2721,10 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_REQUIRE(loaded);
-        const config::s_active_config* active = config::Get_Active_Config();
+        const config::s_active_config* active = config::Get_Active_Config(::game::current_game);
         DOCTEST_REQUIRE(active != nullptr);
         const config::s_effective_config prior_effective = active->baseline.effective;
         char* prior_tech_name = TECHDATA::shields[0].name;
@@ -2734,12 +2734,12 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
         files.Write("data/orion2re.cfg", "interface scroll_interval = 3;\n");
         TEST_CONFIG_REFRESH::Reset_();
-        DOCTEST_CHECK_FALSE(config::Reload_Active_Config_Groups(
+        DOCTEST_CHECK_FALSE(config::Reload_Active_Config_Groups(::game::current_game,
             false, &diagnostic, Fail_After_Group_Merge_, Reload_All_Groups_));
         DOCTEST_CHECK(diagnostic.message == "unable to commit configuration group");
         DOCTEST_CHECK(COMBINIT::scroll_interval == 2);
         DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 0);
-        active = config::Get_Active_Config();
+        active = config::Get_Active_Config(::game::current_game);
         DOCTEST_REQUIRE(active != nullptr);
         Check_Effective_Config_Equals_(active->baseline.effective, prior_effective);
         DOCTEST_CHECK(TECHDATA::shields[0].name == prior_tech_name);
@@ -2757,10 +2757,10 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = true;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_CHECK_FALSE(loaded);
-        const config::s_active_config snapshot = *config::Get_Active_Config();
+        const config::s_active_config snapshot = *config::Get_Active_Config(::game::current_game);
         const config::t_variable_id variable_id =
             Variable_Id_("interface.scroll_interval");
         DOCTEST_REQUIRE(variable_id != config::CONFIG_NO_VARIABLE);
@@ -2780,8 +2780,8 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         writes.writes.push_back(write);
 
         TEST_CONFIG_REFRESH::Reset_();
-        DOCTEST_REQUIRE(config::Commit_Active_Config_Writes(&writes, &diagnostic));
-        const config::s_active_config* active = config::Get_Active_Config();
+        DOCTEST_REQUIRE(config::Commit_Active_Config_Writes(::game::current_game, &writes, &diagnostic));
+        const config::s_active_config* active = config::Get_Active_Config(::game::current_game);
         DOCTEST_REQUIRE(active != nullptr);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 9);
         DOCTEST_CHECK(active->baseline.effective.provenance[variable_id].package_id ==
@@ -2799,8 +2799,8 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(active->baseline.effective.prior_values[variable_id][1]
                           .provenance.package_id == "example");
 
-        DOCTEST_REQUIRE(config::Restore_Active_Config(&snapshot, &diagnostic));
-        active = config::Get_Active_Config();
+        DOCTEST_REQUIRE(config::Restore_Active_Config(::game::current_game, &snapshot, &diagnostic));
+        active = config::Get_Active_Config(::game::current_game);
         DOCTEST_REQUIRE(active != nullptr);
         DOCTEST_CHECK(COMBINIT::scroll_interval ==
             snapshot.baseline.effective.state.values[variable_id].integer_value);
@@ -2809,9 +2809,9 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_active_config malformed = snapshot;
         malformed.baseline.effective.provenance.pop_back();
         TEST_CONFIG_REFRESH::Reset_();
-        DOCTEST_CHECK_FALSE(config::Restore_Active_Config(&malformed, &diagnostic));
+        DOCTEST_CHECK_FALSE(config::Restore_Active_Config(::game::current_game, &malformed, &diagnostic));
         Check_Effective_Config_Equals_(
-            config::Get_Active_Config()->baseline.effective, snapshot.baseline.effective);
+            config::Get_Active_Config(::game::current_game)->baseline.effective, snapshot.baseline.effective);
         DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 0);
     }
 
@@ -2822,7 +2822,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = true;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_CHECK_FALSE(loaded);
         const config::t_variable_id variable_id =
@@ -2830,16 +2830,16 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(variable_id != config::CONFIG_NO_VARIABLE);
 
         COMBINIT::scroll_interval = 7;
-        DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(variable_id));
-        const config::s_active_config* active = config::Get_Active_Config();
+        DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(::game::current_game, variable_id));
+        const config::s_active_config* active = config::Get_Active_Config(::game::current_game);
         DOCTEST_REQUIRE(active != nullptr);
         DOCTEST_CHECK(active->baseline.effective.state.values[variable_id].integer_value == 7);
         DOCTEST_CHECK(config::State_Value_Is_Non_Default(
             &active->baseline.effective.state, variable_id));
 
         COMBINIT::scroll_interval = 1;
-        DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(variable_id));
-        active = config::Get_Active_Config();
+        DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(::game::current_game, variable_id));
+        active = config::Get_Active_Config(::game::current_game);
         DOCTEST_REQUIRE(active != nullptr);
         DOCTEST_CHECK_FALSE(config::State_Value_Is_Non_Default(
             &active->baseline.effective.state, variable_id));
@@ -2852,25 +2852,25 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = true;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
 
         const config::s_prepared_config_snapshot* first_snapshot = nullptr;
         const config::s_prepared_config_snapshot* repeated_snapshot = nullptr;
         const std::vector<uint8_t>* first_identity = nullptr;
         const std::vector<uint8_t>* repeated_identity = nullptr;
-        DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(
+        DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(::game::current_game,
             &config::synchronized_config_snapshot,
             &first_snapshot,
             &diagnostic));
-        DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(
+        DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(::game::current_game,
             &config::synchronized_config_snapshot,
             &repeated_snapshot,
             &diagnostic));
         DOCTEST_CHECK(first_snapshot == repeated_snapshot);
-        DOCTEST_REQUIRE(config::Get_Canonical_Active_Config_Identity(
+        DOCTEST_REQUIRE(config::Get_Canonical_Active_Config_Identity(::game::current_game,
             &first_identity, &diagnostic));
-        DOCTEST_REQUIRE(config::Get_Canonical_Active_Config_Identity(
+        DOCTEST_REQUIRE(config::Get_Canonical_Active_Config_Identity(::game::current_game,
             &repeated_identity, &diagnostic));
         DOCTEST_CHECK(first_identity == repeated_identity);
         const std::vector<uint8_t> first_snapshot_bytes = first_snapshot->bytes;
@@ -2881,20 +2881,20 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(picks != config::CONFIG_NO_VARIABLE);
         config::s_config_write write;
         write.variable_id = picks;
-        write.value = config::Get_Active_Config()->baseline.effective.state.values[picks];
+        write.value = config::Get_Active_Config(::game::current_game)->baseline.effective.state.values[picks];
         write.value.integer_value = 12;
         config::s_config_write_set writes;
         writes.writes.push_back(write);
-        DOCTEST_REQUIRE(config::Commit_Active_Config_Writes(
+        DOCTEST_REQUIRE(config::Commit_Active_Config_Writes(::game::current_game,
             &writes, &diagnostic));
 
         const config::s_prepared_config_snapshot* changed_snapshot = nullptr;
         const std::vector<uint8_t>* changed_identity = nullptr;
-        DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(
+        DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(::game::current_game,
             &config::synchronized_config_snapshot,
             &changed_snapshot,
             &diagnostic));
-        DOCTEST_REQUIRE(config::Get_Canonical_Active_Config_Identity(
+        DOCTEST_REQUIRE(config::Get_Canonical_Active_Config_Identity(::game::current_game,
             &changed_identity, &diagnostic));
         DOCTEST_CHECK(changed_snapshot->bytes != first_snapshot_bytes);
         DOCTEST_CHECK(*changed_identity != first_identity_bytes);
@@ -2907,30 +2907,30 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
-        const config::s_active_config original = *config::Get_Active_Config();
+        const config::s_active_config original = *config::Get_Active_Config(::game::current_game);
         const config::t_variable_id maximum = Variable_Id_("map.star_count.4");
         DOCTEST_REQUIRE(maximum != config::CONFIG_NO_VARIABLE);
         Check_Active_Caches_();
 
         MAPGEN::maximum_star_count = 101;
-        DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(maximum));
+        DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(::game::current_game, maximum));
         Check_Active_Caches_();
-        DOCTEST_REQUIRE(config::Restore_Active_Config(&original, &diagnostic));
+        DOCTEST_REQUIRE(config::Restore_Active_Config(::game::current_game, &original, &diagnostic));
         Check_Active_Caches_();
 
         config::s_config_state snapshot = original.baseline.effective.state;
         config::s_typed_value value = snapshot.values[maximum];
         value.integer_value = 102;
         DOCTEST_REQUIRE(config::Set_State_Value(&snapshot, maximum, value));
-        DOCTEST_REQUIRE(config::Commit_Config_Snapshot(&config::saved_config_snapshot, &snapshot, &diagnostic));
+        DOCTEST_REQUIRE(config::Commit_Config_Snapshot(::game::current_game, &config::saved_config_snapshot, &snapshot, &diagnostic));
         Check_Active_Caches_();
-        DOCTEST_REQUIRE(config::Reapply_Config_Snapshot({}, &config::saved_config_snapshot, &original.baseline.effective.state, &diagnostic));
+        DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(::game::current_game, {}, &config::saved_config_snapshot, &original.baseline.effective.state, &diagnostic));
         Check_Active_Caches_();
 
         files.Write("data/orion2re.cfg", "map star_count maximum = 103;\n");
-        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(::game::current_game, &diagnostic));
         Check_Active_Caches_();
 
         config::s_prepared_config_snapshot network;
@@ -2940,31 +2940,31 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             &required_mods,
             &network));
         config::s_network_config_candidate* candidate = nullptr;
-        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(network.bytes.data(),
+        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(::game::current_game, network.bytes.data(),
             static_cast<uint32_t>(network.bytes.size()),
             &candidate,
             &diagnostic));
         Check_Active_Caches_();
-        DOCTEST_REQUIRE(config::Commit_Network_Config_Snapshot(&candidate, &diagnostic));
+        DOCTEST_REQUIRE(config::Commit_Network_Config_Snapshot(::game::current_game, &candidate, &diagnostic));
         DOCTEST_CHECK(candidate == nullptr);
         DOCTEST_CHECK(MAPGEN::maximum_star_count == 102);
         Check_Active_Caches_();
 
-        DOCTEST_REQUIRE(config::Restore_Active_Config(&original, &diagnostic));
+        DOCTEST_REQUIRE(config::Restore_Active_Config(::game::current_game, &original, &diagnostic));
         Check_Active_Caches_();
-        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(network.bytes.data(),
+        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(::game::current_game, network.bytes.data(),
             static_cast<uint32_t>(network.bytes.size()),
             &candidate,
             &diagnostic));
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         std::string lua_diagnostic;
-        DOCTEST_REQUIRE(orion2re::lua::Capture_Lua_Save_Snapshot(&lua_snapshot, &lua_diagnostic));
+        DOCTEST_REQUIRE(orion2re::lua::Capture_Lua_Save_Snapshot(game::current_game, &lua_snapshot, &lua_diagnostic));
         DOCTEST_REQUIRE(orion2re::lua::Finalize_Registry_Fingerprint(
             &lua_snapshot.registry, &snapshot, &lua_diagnostic));
         std::vector<uint8_t> lua_bytes(orion2re::lua::Lua_Save_Snapshot_Size(&lua_snapshot));
         SERIAL::Writer_ writer(lua_bytes.data(), static_cast<uint32_t>(lua_bytes.size()), "Lua snapshot overflow");
         orion2re::lua::Write_Lua_Save_Snapshot(&writer, &lua_snapshot);
-        DOCTEST_REQUIRE(config::Finalize_Network_Config_Snapshot(&candidate,
+        DOCTEST_REQUIRE(config::Finalize_Network_Config_Snapshot(::game::current_game, &candidate,
             lua_bytes.data(),
             writer.Length(),
             &lua_diagnostic));
@@ -2972,7 +2972,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         Check_Active_Caches_();
 
         files.Write("data/orion2re.cfg", "map star_count huge = 72;\n");
-        DOCTEST_CHECK_FALSE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_CHECK_FALSE(config::Reload_All_Active_Config_Groups(::game::current_game, &diagnostic));
         DOCTEST_CHECK_FALSE(diagnostic.message.empty());
         Check_Active_Caches_();
     }
@@ -2985,7 +2985,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_REQUIRE(loaded);
         DOCTEST_REQUIRE(COMBINIT::scroll_interval == 2);
@@ -3002,7 +3002,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         }
 
         DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(
-            {}, &config::saved_config_snapshot, &effective.state, &diagnostic));
+            ::game::current_game, {}, &config::saved_config_snapshot, &effective.state, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 3);
     }
 
@@ -3012,14 +3012,14 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         const config::s_config_state saved = effective.state;
         files.Write("data/orion2re.cfg", "map star_count huge = 72;\n");
 
         DOCTEST_SUBCASE("saved overlay") {
-            DOCTEST_REQUIRE(config::Reapply_Config_Snapshot({}, &config::saved_config_snapshot, &saved, &diagnostic));
-            Check_Effective_Config_Equals_(config::Get_Active_Config()->baseline.effective, effective);
+            DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(::game::current_game, {}, &config::saved_config_snapshot, &saved, &diagnostic));
+            Check_Effective_Config_Equals_(config::Get_Active_Config(::game::current_game)->baseline.effective, effective);
         }
         DOCTEST_SUBCASE("network overlay") {
             config::s_prepared_config_snapshot network;
@@ -3029,15 +3029,15 @@ DOCTEST_TEST_SUITE("configuration include loader") {
                 &required_mods,
                 &network));
             config::s_network_config_candidate* candidate = nullptr;
-            DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(network.bytes.data(),
+            DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(::game::current_game, network.bytes.data(),
                 static_cast<uint32_t>(network.bytes.size()),
                 &candidate,
                 &diagnostic));
-            DOCTEST_REQUIRE(config::Commit_Network_Config_Snapshot(&candidate, &diagnostic));
-            Check_Effective_Config_Equals_(config::Get_Active_Config()->baseline.effective, effective);
+            DOCTEST_REQUIRE(config::Commit_Network_Config_Snapshot(::game::current_game, &candidate, &diagnostic));
+            Check_Effective_Config_Equals_(config::Get_Active_Config(::game::current_game)->baseline.effective, effective);
         }
         DOCTEST_SUBCASE("without overlay validation still fails with diagnostic") {
-            DOCTEST_CHECK_FALSE(config::Load_Startup_Config(
+            DOCTEST_CHECK_FALSE(config::Load_Startup_Config(::game::current_game,
                 "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
             DOCTEST_CHECK(diagnostic.message == "unable to validate configuration state");
         }
@@ -3048,9 +3048,9 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             config::s_typed_value value = invalid.values[huge];
             value.integer_value = 72;
             DOCTEST_REQUIRE(config::Set_State_Value(&invalid, huge, value));
-            DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot({}, &config::saved_config_snapshot, &invalid, &diagnostic));
+            DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(::game::current_game, {}, &config::saved_config_snapshot, &invalid, &diagnostic));
             DOCTEST_CHECK_FALSE(diagnostic.message.empty());
-            Check_Effective_Config_Equals_(config::Get_Active_Config()->baseline.effective, effective);
+            Check_Effective_Config_Equals_(config::Get_Active_Config(::game::current_game)->baseline.effective, effective);
         }
     }
 
@@ -3060,7 +3060,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         const config::t_variable_id shield_class = Variable_Id_("design.shield.0.shield_class");
         DOCTEST_REQUIRE(shield_class != config::CONFIG_NO_VARIABLE);
@@ -3122,13 +3122,14 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
 
-        files.Write("data/orion2re.cfg",
-            "enable added;\nenable not_installed;\ninterface scroll_interval = 3;\n");
-        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(false, &diagnostic));
-        DOCTEST_CHECK(COMBINIT::scroll_interval == 3);
+        files.Write("data/orion2re.cfg", "enable added;\n");
+        DOCTEST_CHECK_FALSE(config::Reload_Active_Config_Groups(::game::current_game, false, &diagnostic));
+        DOCTEST_CHECK(diagnostic.message ==
+            "active package order changed; restart or perform a full load");
+        DOCTEST_CHECK(COMBINIT::scroll_interval == 2);
         DOCTEST_CHECK(Read_Vfs_Text_("resource.txt") == "base");
         DOCTEST_CHECK(config::Get_Active_Config()->package_order.empty());
     }
@@ -3153,7 +3154,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_REQUIRE(loaded);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 4);
@@ -3171,11 +3172,11 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         TEST_CONFIG_REFRESH::Reset_();
         for (int application = 0; application < 2; ++application) {
             DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(
-                required_mods, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
+                ::game::current_game, required_mods, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
             DOCTEST_CHECK(COMBINIT::scroll_interval == 9);
             DOCTEST_CHECK(MAPGEN::maximum_star_count == 101);
             DOCTEST_CHECK(Read_Vfs_Text_("resource.txt") == "saved");
-            const config::s_active_config* active = config::Get_Active_Config();
+            const config::s_active_config* active = config::Get_Active_Config(::game::current_game);
             DOCTEST_REQUIRE(active != nullptr);
             DOCTEST_CHECK(active->required_mods == required_mods);
         }
@@ -3190,12 +3191,11 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
         const std::vector<config::s_mod_requirement> no_required_mods;
         DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(
-            no_required_mods, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
-        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+            ::game::current_game, no_required_mods, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 1);
         DOCTEST_CHECK(vfs::File_Exists("resource.txt") == 0);
-        DOCTEST_CHECK(config::Get_Active_Config()->package_order.empty());
-        DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 5);
+        DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)->package_order.empty());
+        DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 3);
     }
 
     DOCTEST_TEST_CASE("snapshot reapplication preserves local Lua hash override") {
@@ -3204,7 +3204,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = true;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_CHECK_FALSE(loaded);
 
@@ -3218,19 +3218,19 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         write.value.bool_value = true;
         config::s_config_write_set writes;
         writes.writes.push_back(write);
-        DOCTEST_REQUIRE(config::Commit_Active_Config_Writes(
+        DOCTEST_REQUIRE(config::Commit_Active_Config_Writes(::game::current_game,
             &writes, &diagnostic));
         DOCTEST_REQUIRE(orion2re::lua::allow_source_hash_mismatch);
 
         config::s_config_state snapshot_state;
         DOCTEST_REQUIRE(config::Initialize_Defaults(&snapshot_state));
         const std::vector<config::s_mod_requirement> no_required_mods;
-        DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(no_required_mods,
+        DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(::game::current_game, no_required_mods,
             &config::synchronized_config_snapshot,
             &snapshot_state,
             &diagnostic));
         DOCTEST_CHECK(orion2re::lua::allow_source_hash_mismatch);
-        DOCTEST_CHECK(config::Get_Active_Config()
+        DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)
                           ->baseline.effective.state.values[variable_id]
                           .bool_value);
         orion2re::lua::allow_source_hash_mismatch = false;
@@ -3256,14 +3256,14 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config("orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
-        const auto recorded = config::Get_Active_Config()->required_mods;
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+        const auto recorded = config::Get_Active_Config(::game::current_game)->required_mods;
         DOCTEST_REQUIRE(recorded == std::vector<config::s_mod_requirement>{{"parent", "1.0.0"}});
         files.Write("data/mods/shared/mod.json5", Manifest_("shared"));
         files.Write("data/mods/shared/config/main.cfg", "interface scroll_interval = 9;\n");
         if (relationship == "dependencies") files.Write("data/mods/parent/mod.json5", Manifest_("parent", dependency));
         if (relationship == "enable") files.Write("data/mods/parent/config/main.cfg", "enable shared;\n");
-        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(recorded, &config::saved_config_snapshot, &effective.state, &diagnostic));
+        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(::game::current_game, recorded, &config::saved_config_snapshot, &effective.state, &diagnostic));
         std::string reason = "Mod 'parent' activates 'shared' as a required dependency.";
         if (relationship == "optional_dependencies") reason = "Mod 'parent' activates 'shared' as an installed optional dependency.";
         if (relationship == "enable") reason = "Mod 'parent' enables 'shared'.";
@@ -3273,7 +3273,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
                 reason);
         DOCTEST_CHECK(diagnostic.message.find("mods/") == std::string::npos);
         DOCTEST_CHECK(diagnostic.message.find("order") == std::string::npos);
-        DOCTEST_CHECK(config::Get_Active_Config()->required_mods == recorded);
+        DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)->required_mods == recorded);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 7);
     }
 
@@ -3285,7 +3285,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         files.Initialize_Vfs();
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
-        DOCTEST_CHECK_FALSE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(::game::current_game, "main.cfg", "base_game", &effective, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "Required mod 'missing' was not found.\nRequired version: >=2.0.0.\nRequired by mod 'parent'.");
     }
@@ -3300,23 +3300,23 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config launch;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config("orion2re.cfg", "base_game", &launch, &loaded, &diagnostic));
-        const auto requirements = config::Get_Active_Config()->required_mods;
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game, "orion2re.cfg", "base_game", &launch, &loaded, &diagnostic));
+        const auto requirements = config::Get_Active_Config(::game::current_game)->required_mods;
         config::s_config_state saved;
         DOCTEST_REQUIRE(config::Initialize_Tracked_Defaults(&saved));
         for (int repeat = 0; repeat < 2; ++repeat) {
-            DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(requirements, &config::saved_config_snapshot, &saved, &diagnostic));
+            DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(::game::current_game, requirements, &config::saved_config_snapshot, &saved, &diagnostic));
             DOCTEST_CHECK(COMBINIT::scroll_interval == 7);
             const auto picks = Variable_Id_("race.picks.starting");
-            DOCTEST_CHECK(config::Get_Active_Config()->baseline.effective.state.values[picks].integer_value == saved.values.Read(picks).integer_value);
+            DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)->baseline.effective.state.values[picks].integer_value == saved.values.Read(picks).integer_value);
         }
-        DOCTEST_REQUIRE(config::Restore_Launch_Config(&diagnostic));
-        Check_Effective_Config_Equals_(config::Get_Active_Config()->baseline.effective, launch);
+        DOCTEST_REQUIRE(config::Restore_Launch_Config(::game::current_game, &diagnostic));
+        Check_Effective_Config_Equals_(config::Get_Active_Config(::game::current_game)->baseline.effective, launch);
         files.Write(fs::path("data/mods/cached/config/local.cfg"), "interface scroll_interval = 9;\n");
-        DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(requirements, &config::saved_config_snapshot, &saved, &diagnostic));
+        DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(::game::current_game, requirements, &config::saved_config_snapshot, &saved, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 9);
         files.Write(fs::path("data/mods/cached/mod.json5"), Manifest_("cached", "conflicts: [\"cached\"],\n"));
-        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(requirements, &config::saved_config_snapshot, &saved, &diagnostic));
+        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(::game::current_game, requirements, &config::saved_config_snapshot, &saved, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 9);
     }
 
@@ -3346,7 +3346,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
 
         config::s_config_state snapshot_state;
@@ -3358,26 +3358,26 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         const std::vector<config::s_mod_requirement> installed = {
             {"compatible", "1.3.0"},
         };
-        DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(installed,
+        DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(::game::current_game, installed,
             &config::synchronized_config_snapshot,
             &snapshot_state,
             &diagnostic));
         std::string lua_diagnostic;
         DOCTEST_REQUIRE(orion2re::lua::Capture_Lua_Save_Snapshot(
-            &lua_snapshot, &lua_diagnostic));
+            game::current_game, &lua_snapshot, &lua_diagnostic));
         DOCTEST_REQUIRE(lua_snapshot.registry.runtime_packages.size() == 1);
         lua_snapshot.registry.packages_high_to_low_priority[0].version =
             "1.2.0";
         lua_snapshot.registry.runtime_packages[0].package_version = "1.2.0";
         DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(
-            compatible,
+            ::game::current_game, compatible,
             &config::synchronized_config_snapshot,
             &snapshot_state,
             &diagnostic,
             &lua_snapshot));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 8);
         DOCTEST_CHECK(Read_Vfs_Text_("resource.txt") == "compatible");
-        DOCTEST_CHECK(config::Get_Active_Config()->required_mods ==
+        DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)->required_mods ==
             std::vector<config::s_mod_requirement>{{"compatible", "1.3.0"}});
 
         TEST_CONFIG_REFRESH::Reset_();
@@ -3385,7 +3385,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             {"compatible", "1.3.1"},
         };
         DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(
-            incompatible, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
+            ::game::current_game, incompatible, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "Mod 'compatible' is incompatible with the recorded version.\nRecorded version: 1.3.1.\nInstalled version: 1.3.0.\n"
             "The installed version does not declare compatibility with the recorded version.");
@@ -3397,7 +3397,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             {"missing", "1.0.0"},
         };
         DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(
-            missing, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
+            ::game::current_game, missing, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
         DOCTEST_CHECK(diagnostic.message == "Required mod 'missing' was not found.\nRequired version: 1.0.0.");
         DOCTEST_CHECK(COMBINIT::scroll_interval == 8);
         DOCTEST_CHECK(Read_Vfs_Text_("resource.txt") == "compatible");
@@ -3470,27 +3470,27 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
-        const auto saved_config = config::Get_Active_Config()->baseline.effective.state;
-        const auto saved_mods = config::Get_Active_Config()->required_mods;
+        const auto saved_config = config::Get_Active_Config(::game::current_game)->baseline.effective.state;
+        const auto saved_mods = config::Get_Active_Config(::game::current_game)->required_mods;
         s_lua_save_snapshot saved;
         std::string error;
-        DOCTEST_REQUIRE(Capture_Lua_Save_Snapshot(&saved, &error));
+        DOCTEST_REQUIRE(Capture_Lua_Save_Snapshot(::game::current_game, &saved, &error));
         DOCTEST_REQUIRE(saved.registry.runtime_packages.size() == 1);
         const auto& old_services = saved.registry.runtime_packages[0].services;
         DOCTEST_REQUIRE(old_services.size() == 1);
         DOCTEST_CHECK(old_services[0].name == "galaxy_generator");
 
         files.Copy_Tree(fs::path(LUA_SOURCE_PACKAGE_DIR) / "mirror_exhw", mod);
-        DOCTEST_REQUIRE_MESSAGE(config::Reapply_Config_Snapshot(saved_mods,
+        DOCTEST_REQUIRE_MESSAGE(config::Reapply_Config_Snapshot(::game::current_game, saved_mods,
             &config::saved_config_snapshot, &saved_config, &diagnostic, &saved,
             &Queue_Lua_Network_Load_State), diagnostic.message);
 
-        const auto& current_mods = config::Get_Active_Config()->required_mods;
+        const auto& current_mods = config::Get_Active_Config(::game::current_game)->required_mods;
         DOCTEST_REQUIRE(current_mods ==
             std::vector<config::s_mod_requirement>{{"mirror_exhw", "26.11"}});
-        const auto& runtimes = Get_Active_Registry()->runtime_packages;
+        const auto& runtimes = Get_Active_Registry(::game::current_game)->runtime_packages;
         DOCTEST_REQUIRE(runtimes.size() == 1);
         DOCTEST_CHECK(runtimes[0].services.empty());
         DOCTEST_CHECK(std::any_of(runtimes[0].callbacks.begin(), runtimes[0].callbacks.end(),
@@ -3498,18 +3498,18 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
         config::s_prepared_config_snapshot network;
         DOCTEST_REQUIRE(config::Prepare_Config_Snapshot(&config::synchronized_config_snapshot,
-            &config::Get_Active_Config()->baseline.effective.state, &current_mods, &network));
+            &config::Get_Active_Config(::game::current_game)->baseline.effective.state, &current_mods, &network));
         std::vector<uint8_t> payload(Lua_Save_Snapshot_Size(&saved));
         uint32_t payload_size = 0;
         uint32_t flags = 0;
-        DOCTEST_REQUIRE(Capture_Lua_Network_Payload(payload.data(),
+        DOCTEST_REQUIRE(Capture_Lua_Network_Payload(::game::current_game, payload.data(),
             static_cast<uint32_t>(payload.size()), &payload_size, &flags, &error));
         DOCTEST_CHECK(flags != 0);
         config::s_network_config_candidate* candidate = nullptr;
-        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(network.bytes.data(),
+        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(::game::current_game, network.bytes.data(),
             static_cast<uint32_t>(network.bytes.size()), &candidate, &diagnostic));
         DOCTEST_CHECK_MESSAGE(config::Finalize_Network_Config_Snapshot(
-            &candidate, payload.data(), payload_size, &error), error);
+            ::game::current_game, &candidate, payload.data(), payload_size, &error), error);
         config::Discard_Network_Config_Snapshot(&candidate);
 
         // The host's current offer is valid, but 26.12 is not covered by <26.11.
@@ -3518,10 +3518,10 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         SERIAL::Writer_ writer(payload.data(), static_cast<uint32_t>(payload.size()),
             "test Lua overflow");
         Write_Lua_Save_Snapshot(&writer, &saved);
-        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(network.bytes.data(),
+        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(::game::current_game, network.bytes.data(),
             static_cast<uint32_t>(network.bytes.size()), &candidate, &diagnostic));
         DOCTEST_CHECK_FALSE(config::Finalize_Network_Config_Snapshot(
-            &candidate, payload.data(), writer.Length(), &error));
+            ::game::current_game, &candidate, payload.data(), writer.Length(), &error));
         DOCTEST_CHECK(error.find("does not declare compatibility") != std::string::npos);
         config::Discard_Network_Config_Snapshot(&candidate);
     }
@@ -3546,18 +3546,18 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_REQUIRE(loaded);
         DOCTEST_REQUIRE(orion2re::lua::Get_Mod_Runtime_Count(
-                            orion2re::lua::Get_Active_Mod_Runtimes()) == 1);
+                            orion2re::lua::Get_Active_Mod_Runtimes(::game::current_game)) == 1);
         const std::string active_fingerprint =
-            orion2re::lua::Get_Active_Registry()->fingerprint;
+            orion2re::lua::Get_Active_Registry(::game::current_game)->fingerprint;
 
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         std::string lua_diagnostic;
         DOCTEST_REQUIRE(orion2re::lua::Capture_Lua_Save_Snapshot(
-            &lua_snapshot, &lua_diagnostic));
+            game::current_game, &lua_snapshot, &lua_diagnostic));
         DOCTEST_REQUIRE(lua_snapshot.registry.runtime_packages.size() == 1);
         DOCTEST_REQUIRE(
             lua_snapshot.registry.runtime_packages[0].sources.size() == 1);
@@ -3572,7 +3572,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             {"persistent", "1.0.0"},
         };
         TEST_CONFIG_REFRESH::Reset_();
-        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(required_mods,
+        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(::game::current_game, required_mods,
             &config::saved_config_snapshot,
             &snapshot_state,
             &diagnostic,
@@ -3581,15 +3581,15 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             std::string::npos);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 8);
         DOCTEST_CHECK(Read_Vfs_Text_("resource.txt") == "persistent");
-        DOCTEST_CHECK(orion2re::lua::Get_Active_Registry()->fingerprint ==
+        DOCTEST_CHECK(orion2re::lua::Get_Active_Registry(::game::current_game)->fingerprint ==
             active_fingerprint);
         DOCTEST_CHECK(orion2re::lua::Get_Mod_Runtime_Count(
-                          orion2re::lua::Get_Active_Mod_Runtimes()) == 1);
+                          orion2re::lua::Get_Active_Mod_Runtimes(::game::current_game)) == 1);
         DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 0);
 
         lua_snapshot.registry.runtime_packages[0].sources[0].source_hash =
             "changed source hash";
-        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(required_mods,
+        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(::game::current_game, required_mods,
             &config::saved_config_snapshot,
             &snapshot_state,
             &diagnostic,
@@ -3599,13 +3599,13 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             std::string::npos);
 
         lua_snapshot.registry.runtime_packages[0].sources[0].source_hash =
-            orion2re::lua::Get_Active_Registry()
+            orion2re::lua::Get_Active_Registry(::game::current_game)
                 ->runtime_packages[0]
                 .sources[0]
                 .source_hash;
         lua_snapshot.registry.synchronized_config_hash =
             "unrelated config hash";
-        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(required_mods,
+        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(::game::current_game, required_mods,
             &config::saved_config_snapshot,
             &snapshot_state,
             &diagnostic,
@@ -3631,14 +3631,14 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_REQUIRE(loaded);
 
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         std::string lua_diagnostic;
         DOCTEST_REQUIRE(orion2re::lua::Capture_Lua_Save_Snapshot(
-            &lua_snapshot, &lua_diagnostic));
+            game::current_game, &lua_snapshot, &lua_diagnostic));
 
         config::s_config_state candidate_state;
         DOCTEST_REQUIRE(config::Read_Current_State(&candidate_state));
@@ -3672,13 +3672,13 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             &required_mods);
 
         config::s_network_config_candidate* candidate = nullptr;
-        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(
+        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(::game::current_game,
             config_bytes.data(),
             config_writer.Length(),
             &candidate,
             &diagnostic));
         DOCTEST_CHECK_FALSE(config::Finalize_Network_Config_Snapshot(
-            &candidate,
+            ::game::current_game, &candidate,
             lua_bytes.data(),
             lua_writer.Length(),
             &lua_diagnostic));
@@ -3719,7 +3719,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config("orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         const auto maximum = Variable_Id_("map.star_count.4");
         auto target = effective.state;
         auto value = target.values.Read(maximum);
@@ -3727,10 +3727,10 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(config::Set_State_Value(&target, maximum, value));
         config::s_prepared_config_snapshot network;
         DOCTEST_REQUIRE(config::Prepare_Config_Snapshot(&config::synchronized_config_snapshot, &target,
-            &config::Get_Active_Config()->required_mods, &network));
+            &config::Get_Active_Config(::game::current_game)->required_mods, &network));
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         std::string error;
-        DOCTEST_REQUIRE(orion2re::lua::Capture_Lua_Save_Snapshot(&lua_snapshot, &error));
+        DOCTEST_REQUIRE(orion2re::lua::Capture_Lua_Save_Snapshot(game::current_game, &lua_snapshot, &error));
         auto recorded = target;
         if (config_mismatch) {
             value.integer_value = 103;
@@ -3756,28 +3756,28 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         SERIAL::Writer_ writer(lua_bytes.data(), static_cast<uint32_t>(lua_bytes.size()), "test Lua overflow");
         orion2re::lua::Write_Lua_Save_Snapshot(&writer, &lua_snapshot);
         config::s_network_config_candidate* candidate = nullptr;
-        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(network.bytes.data(), static_cast<uint32_t>(network.bytes.size()), &candidate, &diagnostic));
+        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(::game::current_game, network.bytes.data(), static_cast<uint32_t>(network.bytes.size()), &candidate, &diagnostic));
         // This happens after staging: rollback must use the latest active state,
         // not the state that was current when the network offer arrived.
         MAPGEN::maximum_star_count = 102;
-        DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(maximum));
-        const auto prior = config::Get_Active_Config()->baseline.effective;
+        DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(::game::current_game, maximum));
+        const auto prior = config::Get_Active_Config(::game::current_game)->baseline.effective;
         const bool success = !reject && !config_mismatch;
         const auto live_rng = game_random::Get_Random_Seed();
         auto world = std::make_unique<game::s_game_state>(game::current_state);
         world->geometry.max_x = 987;
         world->random_seed = 0x12342134;
-        const bool finalized = config::Finalize_Network_Config_Snapshot(&candidate, lua_bytes.data(), writer.Length(), &error, world.get());
+        const bool finalized = config::Finalize_Network_Config_Snapshot(::game::current_game, &candidate, lua_bytes.data(), writer.Length(), &error, world.get());
         DOCTEST_CHECK_MESSAGE(finalized == success, error);
         DOCTEST_CHECK(game_random::Get_Random_Seed() == live_rng);
         DOCTEST_CHECK(MAPGEN::maximum_star_count == (success ? 101 : 102));
         if (!success) {
-            Check_Effective_Config_Equals_(config::Get_Active_Config()->baseline.effective, prior);
+            Check_Effective_Config_Equals_(config::Get_Active_Config(::game::current_game)->baseline.effective, prior);
             DOCTEST_CHECK(error.find(config_mismatch ? "Gameplay rules differ" : "reject network restore") != std::string::npos);
         } else {
             DOCTEST_CHECK(candidate == nullptr);
-            DOCTEST_CHECK(config::Get_Active_Config()->baseline.effective.state.values[maximum].integer_value == 101);
-            DOCTEST_CHECK(orion2re::lua::Get_Active_Registry()->synchronized_config_hash.starts_with("v3:"));
+            DOCTEST_CHECK(config::Get_Active_Config(::game::current_game)->baseline.effective.state.values[maximum].integer_value == 101);
+            DOCTEST_CHECK(orion2re::lua::Get_Active_Registry(::game::current_game)->synchronized_config_hash.starts_with("v3:"));
         }
         config::Discard_Network_Config_Snapshot(&candidate);
     }
@@ -3792,22 +3792,22 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config("orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         const auto maximum = Variable_Id_("map.star_count.4");
         MAPGEN::maximum_star_count = 102;
-        DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(maximum));
+        DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(::game::current_game, maximum));
         files.Write("data/orion2re.cfg", "interface scroll_interval = 9;\nenable persistent;\n");
-        const auto prior = config::Get_Active_Config()->baseline.effective;
+        const auto prior = config::Get_Active_Config(::game::current_game)->baseline.effective;
         std::string error;
-        DOCTEST_REQUIRE(config::Reconstruct_Active_Lua_Runtimes(&error));
+        DOCTEST_REQUIRE(config::Reconstruct_Active_Lua_Runtimes(game::current_game, &error));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 2);
         DOCTEST_CHECK(MAPGEN::maximum_star_count == 102);
-        Check_Effective_Config_Equals_(config::Get_Active_Config()->baseline.effective, prior);
+        Check_Effective_Config_Equals_(config::Get_Active_Config(::game::current_game)->baseline.effective, prior);
         files.Write("data/mods/persistent/main.lua", "error('changed source')\n");
-        DOCTEST_CHECK_FALSE(config::Reconstruct_Active_Lua_Runtimes(&error));
+        DOCTEST_CHECK_FALSE(config::Reconstruct_Active_Lua_Runtimes(game::current_game, &error));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 2);
         DOCTEST_CHECK(MAPGEN::maximum_star_count == 102);
-        Check_Effective_Config_Equals_(config::Get_Active_Config()->baseline.effective, prior);
+        Check_Effective_Config_Equals_(config::Get_Active_Config(::game::current_game)->baseline.effective, prior);
     }
 
     DOCTEST_TEST_CASE("gameplay host promotion reconstructs clean exact state before next turn") {
@@ -3845,11 +3845,11 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_REQUIRE(loaded);
         std::string lua_diagnostic;
-        DOCTEST_REQUIRE(orion2re::lua::Dispatch_Active_Initialized_Event(
+        DOCTEST_REQUIRE(orion2re::lua::Dispatch_Active_Initialized_Event(::game::current_game,
             &lua_diagnostic));
         DOCTEST_CHECK(Dispatch_Test_Growth_Rule_() == 32);
 
@@ -3857,21 +3857,21 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             orion2re::lua::LUA_NETWORK_MAX_BYTES);
         uint32_t transferred_state_size = 0;
         DOCTEST_REQUIRE(orion2re::lua::Capture_Lua_Network_State(
-            transferred_state.data(),
+            game::current_game, transferred_state.data(),
             static_cast<uint32_t>(transferred_state.size()),
             &transferred_state_size,
             &lua_diagnostic));
-        DOCTEST_REQUIRE(orion2re::lua::Dispatch_Active_Initialized_Event(
+        DOCTEST_REQUIRE(orion2re::lua::Dispatch_Active_Initialized_Event(::game::current_game,
             &lua_diagnostic));
         DOCTEST_CHECK(Dispatch_Test_Growth_Rule_() == 203);
         orion2re::lua::s_lua_network_state_transaction* transaction = nullptr;
-        DOCTEST_REQUIRE(orion2re::lua::Prepare_Lua_Network_State(
+        DOCTEST_REQUIRE(orion2re::lua::Prepare_Lua_Network_State(::game::current_game,
             transferred_state.data(),
             transferred_state_size,
             0,
             &transaction,
             &lua_diagnostic));
-        orion2re::lua::Commit_Lua_Network_State(&transaction);
+        orion2re::lua::Commit_Lua_Network_State(game::current_state, &transaction);
         DOCTEST_CHECK(transaction == nullptr);
         DOCTEST_CHECK(Dispatch_Test_Growth_Rule_() == 111);
 
@@ -3893,29 +3893,29 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         netturn_growth_result = -1;
         orion2re::lua::Reset_Lua_Network_Session();
 
-        NETTURN::Net_Next_Turn();
+        NETTURN::Net_Next_Turn(::game::current_game);
 
         DOCTEST_CHECK(TEST_CONFIG_NETTURN::next_turn_calls == 1);
         DOCTEST_CHECK(netturn_growth_result == 19);
         const auto* reconstructed_runtime =
             orion2re::lua::Find_Mod_Runtime(
-                orion2re::lua::Get_Active_Mod_Runtimes(),
+                orion2re::lua::Get_Active_Mod_Runtimes(::game::current_game),
                 "handoff_runtime");
         DOCTEST_REQUIRE(reconstructed_runtime != nullptr);
         const std::string fingerprint =
-            orion2re::lua::Get_Active_Registry()->fingerprint;
+            orion2re::lua::Get_Active_Registry(::game::current_game)->fingerprint;
 
         files.Write(source_path, source + "local changed = true\n");
         orion2re::lua::Reset_Lua_Network_Session();
         TEST_CONFIG_NETTURN::next_turn_calls = 0;
-        DOCTEST_CHECK_THROWS_WITH_AS(NETTURN::Net_Next_Turn(),
+        DOCTEST_CHECK_THROWS_WITH_AS(NETTURN::Net_Next_Turn(::game::current_game),
             doctest::Contains("Scripts in mod 'handoff_runtime' differ"),
             std::runtime_error);
         DOCTEST_CHECK(TEST_CONFIG_NETTURN::next_turn_calls == 0);
         DOCTEST_CHECK(orion2re::lua::Find_Mod_Runtime(
-                          orion2re::lua::Get_Active_Mod_Runtimes(),
+                          orion2re::lua::Get_Active_Mod_Runtimes(::game::current_game),
                           "handoff_runtime") == reconstructed_runtime);
-        DOCTEST_CHECK(orion2re::lua::Get_Active_Registry()->fingerprint ==
+        DOCTEST_CHECK(orion2re::lua::Get_Active_Registry(::game::current_game)->fingerprint ==
             fingerprint);
         DOCTEST_CHECK(Dispatch_Test_Growth_Rule_() == 19);
 
@@ -3944,7 +3944,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             &Release_Client_Next_Turn_Wait_;
         netturn_growth_result = -1;
 
-        NETTURN::Net_Next_Turn();
+        NETTURN::Net_Next_Turn(::game::current_game);
 
         DOCTEST_CHECK(TEST_CONFIG_NETTURN::next_turn_calls == 0);
         DOCTEST_CHECK(netturn_growth_result == -1);
@@ -3967,7 +3967,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE(config::Load_Startup_Config(::game::current_game,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
 
         config::s_config_state snapshot_state;
@@ -3976,18 +3976,18 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             {"strict", "2.0.0"},
         };
         DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(
-            exact, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
+            ::game::current_game, exact, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
         const std::vector<config::s_mod_requirement> equivalent = {
             {"strict", "2"},
         };
         DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(
-            equivalent, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
+            ::game::current_game, equivalent, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
 
         const std::vector<config::s_mod_requirement> different = {
             {"strict", "1.9.0"},
         };
         DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(
-            different, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
+            ::game::current_game, different, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "Mod 'strict' is incompatible with the recorded version.\nRecorded version: 1.9.0.\nInstalled version: 2.0.0.\n"
             "The installed version does not declare compatibility with the recorded version.");

@@ -433,7 +433,7 @@ DOCTEST_TEST_CASE("live tactical round preserves pass, collapse, winner and fini
         TEST_COMBINIT::Set_Black_Hole_Target_(1, MAX_PLAYERS, false);
         const auto antaran = std::to_string(MAX_PLAYERS);
 
-        DOCTEST_CHECK(COMBINIT::Run_Live_Tactical_Round() == 0);
+        DOCTEST_CHECK(COMBINIT::Run_Live_Tactical_Round(game::current_game) == 0);
         const std::vector<std::string> expected{
             "service", "service", "pass " + antaran, "winner", "plasma 1", "show", "winner",
             "pass 1", "winner", "plasma " + antaran, "show", "winner", "pass warp " + antaran,
@@ -449,7 +449,7 @@ DOCTEST_TEST_CASE("live tactical round preserves pass, collapse, winner and fini
         TEST_COMBINIT::Set_Maintenance_Ship_(1, true);
         TEST_COMBINIT::Set_Maintenance_Ship_(2, false);
 
-        DOCTEST_CHECK(COMBINIT::Run_Live_Tactical_Round() == 0);
+        DOCTEST_CHECK(COMBINIT::Run_Live_Tactical_Round(game::current_game) == 0);
         const auto all = std::to_string(game::NO_OWNER.code);
         const std::vector<std::string> expected{
             "service", "service", "pass 0", "plasma " + all, "winner", "maintain warp", "service",
@@ -464,7 +464,7 @@ DOCTEST_TEST_CASE("live tactical round preserves pass, collapse, winner and fini
         TEST_COMBINIT::Enable_Initiative_();
         TEST_COMBINIT::Set_Black_Hole_Target_(1, 1, true);
 
-        DOCTEST_CHECK(COMBINIT::Run_Live_Tactical_Round() == 1);
+        DOCTEST_CHECK(COMBINIT::Run_Live_Tactical_Round(game::current_game) == 1);
         const std::vector<std::string> expected{
             "service", "service", "pass 0", "collapse 1", "plasma " + std::to_string(game::NO_OWNER.code),
             "winner", "show", "finish 1"};

@@ -65,7 +65,7 @@ namespace {
         }));
 
         snprintf(MULTPLAY::router_endpoint, sizeof(MULTPLAY::router_endpoint), "127.0.0.1:%u", (unsigned)port);
-        DOCTEST_REQUIRE(netcode::Net_Init(1, nullptr, nullptr));
+        DOCTEST_REQUIRE(netcode::Net_Init(game::current_game, 1, nullptr, nullptr));
 
         // Start at the admission decision; this test is about an already joined client.
         const orion2re::lua::s_lua_network_digest digest{};
@@ -87,7 +87,7 @@ namespace {
                 return false;
             });
         });
-        const bool joined = netcode::Net_Join_Game(session_id, "", "Client") != 0;
+        const bool joined = netcode::Net_Join_Game(game::current_game, session_id, "", "Client") != 0;
         DOCTEST_REQUIRE(admission.get());
         DOCTEST_REQUIRE(joined);
     }
@@ -116,7 +116,7 @@ namespace {
 
     bool Poll_Game_Ended(netcode::e_session_end_reason expected_reason) {
         try {
-            netcode::Net_Update();
+            netcode::Net_Update(game::current_game);
             return false;
         } catch (const netcode::session_lost& ended) {
             DOCTEST_CHECK(ended.reason == expected_reason);
@@ -135,7 +135,7 @@ DOCTEST_TEST_CASE("an established client reports router loss and can join anothe
     Join_Test_Session(router, &host);
     router.Stop();
     DOCTEST_CHECK_THROWS_AS(Wait_For([] {
-        netcode::Net_Update();
+        netcode::Net_Update(game::current_game);
         return false;
     }), netcode::session_lost);
     netcode::Net_Uninit();
@@ -145,9 +145,9 @@ DOCTEST_TEST_CASE("an established client reports router loss and can join anothe
     netadapter::s_adapter next_host;
     Join_Test_Session(next_router, &next_host);
     const uint32_t owner = netadapter::Local_Network_Id(&next_host);
-    DOCTEST_CHECK(netcode::Net_Send_Message(owner, NET_PACKET_CHAT, nullptr, 0) != 0);
+    DOCTEST_CHECK(netcode::Net_Send_Message(game::current_game, owner, NET_PACKET_CHAT, nullptr, 0) != 0);
     netcode::Net_Uninit();
-    DOCTEST_CHECK_NOTHROW(netcode::Net_Update());
+    DOCTEST_CHECK_NOTHROW(netcode::Net_Update(game::current_game));
 }
 
 DOCTEST_TEST_CASE("a saved match ends for remaining players only on notice from the recovery host") {
@@ -170,10 +170,10 @@ DOCTEST_TEST_CASE("a saved match ends for remaining players only on notice from 
     const uint32_t peer_b_id = netadapter::Local_Network_Id(&peer_b);
     const uint32_t local_id = netcode::Net_Host_ID();
     DOCTEST_REQUIRE(Wait_For([&] {
-        netcode::Net_Update();
+        netcode::Net_Update(game::current_game);
         netcode::Net_Accept_Member(peer_a_id);
         netcode::Net_Accept_Member(peer_b_id);
-        return netcode::Net_Get_Users(nullptr) == 4;
+        return netcode::Net_Get_Users(game::current_game, nullptr) == 4;
     }));
 
     auto& players = game::current_state.players;
@@ -194,10 +194,10 @@ DOCTEST_TEST_CASE("a saved match ends for remaining players only on notice from 
         // Observe the loss before entering the in-game handler that would show the prompt.
         NETMOX::net.is_network_active = 0;
         netadapter::Shutdown(&owner);
-        DOCTEST_REQUIRE(Wait_For([] { return netcode::Net_Session_Owner_ID() == 0; }));
+        DOCTEST_REQUIRE(Wait_For([] { return netcode::Net_Session_Owner_ID(game::current_game) == 0; }));
         NETMOX::net.is_network_active = 1;
 
-        netcode::Net_End_Game_After_Save(game::id_player{0});
+        netcode::Net_End_Game_After_Save(game::current_state, game::id_player{0});
         netcode::Net_Uninit();
         for (auto* peer : {&peer_a, &peer_b}) {
             netadapter::s_game_packet packet;
@@ -226,12 +226,12 @@ DOCTEST_TEST_CASE("a saved match ends for remaining players only on notice from 
         };
         // Use a marker on the same TCP connection to prove the rejected notice has been processed.
         static bool received_marker;
-        netcode::recv_fn = [](int16_t, uint16_t type, uint32_t, uint8_t*) {
+        netcode::recv_fn = [](game::s_game&, int16_t, uint16_t type, uint32_t, uint8_t*) {
             if (type == NET_PACKET_CHAT) received_marker = true;
         };
         received_marker = false;
         send_notice_and_marker(&peer_a); // Cannot claim the still-connected owner has dropped.
-        DOCTEST_REQUIRE(Wait_For([] { netcode::Net_Update(); return received_marker; }));
+        DOCTEST_REQUIRE(Wait_For([] { netcode::Net_Update(game::current_game); return received_marker; }));
 
         netadapter::Shutdown(&owner);
         DOCTEST_REQUIRE(Wait_For([&] {
@@ -240,7 +240,7 @@ DOCTEST_TEST_CASE("a saved match ends for remaining players only on notice from 
         }));
         received_marker = false;
         send_notice_and_marker(&peer_b); // Not the elected coordinator for this drop.
-        DOCTEST_REQUIRE(Wait_For([] { netcode::Net_Update(); return received_marker; }));
+        DOCTEST_REQUIRE(Wait_For([] { netcode::Net_Update(game::current_game); return received_marker; }));
 
         DOCTEST_REQUIRE(netadapter::Send_Game_Message(&peer_a, local_id, NET_PACKET_GAME_ENDED, payload, sizeof(payload)));
         DOCTEST_REQUIRE(netadapter::Leave_Game(&peer_a));

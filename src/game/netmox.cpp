@@ -68,9 +68,9 @@ namespace NETMOX {
             RUSS::Mox_Update();
         }
 
-        std::optional<game::s_star_destination> Read_Combat_Destination(NETPROTO::Packet_Reader_& reader) {
+        std::optional<game::s_star_destination> Read_Combat_Destination(const game::s_game_state& world, NETPROTO::Packet_Reader_& reader) {
             const auto destination = SERIAL::Read_Star_Destination(reader);
-            return game::Destination_Row(game::current_state, destination) < 0 ? std::nullopt : std::optional{destination};
+            return game::Destination_Row(world, destination) < 0 ? std::nullopt : std::optional{destination};
         }
 
         struct Scoped_Net_Update_Suspension_ {
@@ -91,24 +91,24 @@ namespace NETMOX {
 #pragma pack(pop)
 
 
-        bool Is_Connected_Game_Player(game::id_player player) {
-            const auto* record = player_roster::Find(game::current_state, player);
+        bool Is_Connected_Game_Player(const game::s_game_state& world, game::id_player player) {
+            const auto* record = player_roster::Find(world, player);
             return record && record->network_player_id != -1;
         }
 
-        game::id_player Elect_Disconnect_Recovery_Coordinator(game::id_player disconnected) {
-            const auto slot = Determine_Host_Player(game::current_state.players.data(), game::current_state.player_count,
+        game::id_player Elect_Disconnect_Recovery_Coordinator(const game::s_game_state& world, game::id_player disconnected) {
+            const auto slot = Determine_Host_Player(world.players.data(), world.player_count,
                 net.host_election_id, legacy_world::Encode_Player_Slot(disconnected));
-            return slot < 0 ? game::NO_PLAYER : game::current_state.players[slot].id;
+            return slot < 0 ? game::NO_PLAYER : world.players[slot].id;
         }
 
-        void Promote_Recovery_Coordinator_If_Needed(game::id_player disconnected, int16_t disconnected_network_id) {
-            const auto coordinator = Elect_Disconnect_Recovery_Coordinator(disconnected);
+        void Promote_Recovery_Coordinator_If_Needed(const game::s_game_state& world, game::id_player disconnected, int16_t disconnected_network_id) {
+            const auto coordinator = Elect_Disconnect_Recovery_Coordinator(world, disconnected);
             if (coordinator == game::NO_PLAYER) {
                 return;
             }
 
-            int16_t coordinator_network_id = game::current_state.players[coordinator.id].network_player_id;
+            int16_t coordinator_network_id = world.players[coordinator.id].network_player_id;
             if (coordinator_network_id == -1) {
                 return;
             }
@@ -124,10 +124,10 @@ namespace NETMOX {
             }
         }
 
-        void Apply_Drop_Out_Bookkeeping(game::id_player player, int16_t disconnected_network_id, bool promote_recovery_coordinator) {
+        void Apply_Drop_Out_Bookkeeping(const game::s_game_state& world, game::id_player player, int16_t disconnected_network_id, bool promote_recovery_coordinator) {
             const auto player_idx = player.id;
             if (promote_recovery_coordinator) {
-                Promote_Recovery_Coordinator_If_Needed(player, disconnected_network_id);
+                Promote_Recovery_Coordinator_If_Needed(world, player, disconnected_network_id);
             }
 
             if (net.num_connected_players > 0) {
@@ -155,51 +155,51 @@ namespace NETMOX {
                     net.host_sync_counter++;
                 }
 
-                if (net.host_sync_counter >= game::current_state.player_count) {
+                if (net.host_sync_counter >= world.player_count) {
                     net.sync_state = NET_SYNC_STATE_HOST_BEGIN_TURN;
                 }
             }
         }
 
-        void Build_Drop_Out_Info_From_Local_State(game::id_player player, s_net_pack_drop_out_info* packet) {
+        void Build_Drop_Out_Info_From_Local_State(game::s_game_state& world, game::id_player player, s_net_pack_drop_out_info* packet) {
             const auto player_idx = player.id;
-            game::current_state.players[player_idx].network_player_id = -1;
-            RUSS::Make_Player_Into_AI(player);
+            world.players[player_idx].network_player_id = -1;
+            RUSS::Make_Player_Into_AI(world, player);
 
-            packet->player_data = NETPROTO::Encode_Player(game::current_state.players[player_idx], game::current_state);
+            packet->player_data = NETPROTO::Encode_Player(world.players[player_idx], world);
 
-            NETPROTO::Write_Star_Surrender(packet->star_surrender_to, game::current_state, player);
+            NETPROTO::Write_Star_Surrender(packet->star_surrender_to, world, player);
         }
 
-        void Apply_Drop_Out_Info(game::id_player player, s_net_pack_drop_out_info* drop_out_info, bool promote_recovery_coordinator) {
-            if (!player_roster::Contains(game::current_state, player) || drop_out_info == nullptr) {
+        void Apply_Drop_Out_Info(game::s_game_state& world, game::id_player player, s_net_pack_drop_out_info* drop_out_info, bool promote_recovery_coordinator) {
+            if (!player_roster::Contains(world, player) || drop_out_info == nullptr) {
                 return;
             }
             const auto player_idx = player.id;
 
             s_player decoded;
-            if (!NETPROTO::Decode_Player(&drop_out_info->player_data, sizeof(drop_out_info->player_data), decoded, game::current_state)) return;
+            if (!NETPROTO::Decode_Player(&drop_out_info->player_data, sizeof(drop_out_info->player_data), decoded, world)) return;
             NETPROTO::star_surrender_updates surrender;
-            if (!NETPROTO::Read_Star_Surrender(drop_out_info->star_surrender_to, game::current_state, surrender)) return;
-            int16_t disconnected_network_id = game::current_state.players[player_idx].network_player_id;
-            if (game::current_state.players[player_idx].network_player_id == net.host_election_winner_id) {
+            if (!NETPROTO::Read_Star_Surrender(drop_out_info->star_surrender_to, world, surrender)) return;
+            int16_t disconnected_network_id = world.players[player_idx].network_player_id;
+            if (world.players[player_idx].network_player_id == net.host_election_winner_id) {
                 net.host_election_winner_id = -1;
             }
 
-            RUSS::Make_Player_Into_AI(player);
+            RUSS::Make_Player_Into_AI(world, player);
 
-            player_roster::Install(game::current_state, player_idx, decoded);
+            player_roster::Install(world, player_idx, decoded);
 
-            NETPROTO::Apply_Star_Surrender(game::current_state, player, surrender);
+            NETPROTO::Apply_Star_Surrender(world, player, surrender);
 
-            Apply_Drop_Out_Bookkeeping(player, disconnected_network_id, promote_recovery_coordinator);
+            Apply_Drop_Out_Bookkeeping(world, player, disconnected_network_id, promote_recovery_coordinator);
         }
     } // namespace
 
-    game::id_player __cdecl Net_Id_To_Player_Id(int32_t network_id) {
-        for (int32_t i = 0; i < game::current_state.player_count; ++i) {
-            if (game::current_state.players[i].network_player_id == network_id) {
-                return game::current_state.players[i].id;
+    game::id_player Net_Id_To_Player_Id(const game::s_game_state& world, int32_t network_id) {
+        for (int32_t i = 0; i < world.player_count; ++i) {
+            if (world.players[i].network_player_id == network_id) {
+                return world.players[i].id;
             }
         }
         return game::NO_PLAYER;
@@ -247,12 +247,12 @@ namespace NETMOX {
         return 0;
     }
 
-    void __cdecl Human_Abdicates(game::id_player player) {
-        Send_Drop_Out_Info(player, 0x37);
+    void Human_Abdicates(game::s_game& owner, game::id_player player) {
+        Send_Drop_Out_Info(owner, player, 0x37);
     }
 
-    void __cdecl Human_Surrenders(game::id_player player) {
-        Send_Drop_Out_Info(player, 0x38);
+    void Human_Surrenders(game::s_game& owner, game::id_player player) {
+        Send_Drop_Out_Info(owner, player, 0x38);
     }
 
     void Ditch_Leader(game::s_game_state& state, game::id_leader key) {
@@ -280,14 +280,14 @@ namespace NETMOX {
         return net.diplomacy_target_id.get();
     }
 
-    void __cdecl Net_Cancel_Human_Diplomacy_Request() {
+    void Net_Cancel_Human_Diplomacy_Request(game::s_game& owner) {
         if (MOX::game_type >= 2 && MOX::game_type <= 3) {
-            const auto* target = player_roster::Find(game::current_state, net.diplomacy_target_id.get());
+            const auto* target = player_roster::Find(owner.world, net.diplomacy_target_id.get());
             net.diplomacy_target_id = game::NO_PLAYER;
             net.sync_state = NET_SYNC_STATE_READY;
 
             if (target && target->network_player_id != -1) {
-                Mox_Send_Message(target->network_player_id, NET_PACKET_CANCEL_HUMAN_DIPLOMACY, nullptr, 0);
+                Mox_Send_Message(owner, target->network_player_id, NET_PACKET_CANCEL_HUMAN_DIPLOMACY, nullptr, 0);
             }
         }
     }
@@ -342,39 +342,40 @@ namespace NETMOX {
         return net.sync_state == NET_SYNC_STATE_READY;
     }
 
-    void __cdecl Net_End_AI_Diplomacy() {
+    void Net_End_AI_Diplomacy(game::s_game& owner) {
         if (MOX::game_type >= 2 && MOX::game_type <= 3) {
+            const auto& world = owner.world;
             NETPROTO::s_diplomacy_state msg{};
 
             const auto target = net.diplomacy_target_id.get();
-            const auto* target_record = player_roster::Find(game::current_state, target);
-            const auto* local_record = player_roster::Find(game::current_state, MOX::local_player);
+            const auto* target_record = player_roster::Find(world, target);
+            const auto* local_record = player_roster::Find(world, MOX::local_player);
             net.diplomacy_target_id = game::NO_PLAYER;
             net.sync_state = NET_SYNC_STATE_READY;
             if (!target_record || !local_record) return;
             const auto target_player_id = target.id;
             msg.first_slot = target_player_id;
-            msg.first_player = NETPROTO::Encode_Player(*target_record, game::current_state);
+            msg.first_player = NETPROTO::Encode_Player(*target_record, world);
 
             msg.second_slot = MOX::local_player.id;
-            msg.second_player = NETPROTO::Encode_Player(*local_record, game::current_state);
+            msg.second_player = NETPROTO::Encode_Player(*local_record, world);
 
-            NETPROTO::Write_Star_Surrender(msg.surrender_to, game::current_state, target);
+            NETPROTO::Write_Star_Surrender(msg.surrender_to, world, target);
 
             if (net.host_election_winner_id != -1) {
                 auto bytes = NETPROTO::Encode_Diplomacy_State(msg);
-                Mox_Send_Message(net.host_election_winner_id, NET_PACKET_AI_DIPLOMACY_END_STATE, bytes.data(), bytes.size());
+                Mox_Send_Message(owner, net.host_election_winner_id, NET_PACKET_AI_DIPLOMACY_END_STATE, bytes.data(), bytes.size());
             }
         }
     }
 
-    void __cdecl Net_Cancel_AI_Diplomacy_Request() {
+    void Net_Cancel_AI_Diplomacy_Request(game::s_game& owner) {
         if (MOX::game_type >= 2 && MOX::game_type <= 3) {
             net.diplomacy_target_id = game::NO_PLAYER;
             net.sync_state = NET_SYNC_STATE_AI_DIPLOMACY_CANCEL_PENDING;
             if (net.host_election_winner_id != -1) {
                 int8_t legacy_target = -1;
-                Mox_Send_Message(net.host_election_winner_id, NET_PACKET_AI_DIPLOMACY_CANCEL_REQUEST, &legacy_target, sizeof(legacy_target));
+                Mox_Send_Message(owner, net.host_election_winner_id, NET_PACKET_AI_DIPLOMACY_CANCEL_REQUEST, &legacy_target, sizeof(legacy_target));
             }
         }
     }
@@ -387,19 +388,19 @@ namespace NETMOX {
         return false;
     }
 
-    void __cdecl Net_Request_AI_Diplomacy(game::id_player player) {
+    void Net_Request_AI_Diplomacy(game::s_game& owner, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
         net.sync_state = NET_SYNC_STATE_AI_DIPLOMACY_REQUESTED;
         net.diplomacy_target_id = player;
 
         if (net.host_election_winner_id != -1) {
             auto player_idx = static_cast<uint8_t>(player.id);
-            Mox_Send_Message(net.host_election_winner_id, NET_PACKET_AI_DIPLOMACY_REQUEST, &player_idx, sizeof(player_idx));
+            Mox_Send_Message(owner, net.host_election_winner_id, NET_PACKET_AI_DIPLOMACY_REQUEST, &player_idx, sizeof(player_idx));
         }
     }
 
-    void __cdecl Receive_Message(int16_t net_id, uint16_t packet_id, uint32_t len, uint8_t* packet) {
-        const auto player = Net_Id_To_Player_Id(net_id & 0xFFFF);
+    void __cdecl Receive_Message(game::s_game& owner, int16_t net_id, uint16_t packet_id, uint32_t len, uint8_t* packet) {
+        const auto player = Net_Id_To_Player_Id(owner.world, net_id & 0xFFFF);
         const auto player_id = legacy_world::Encode_Player_Slot(player);
         Net_Debug_Log(
             "recv packet=%u bytes=%u sender_net_id=%d sender_player=%d local_net_id=%d sync=%u",
@@ -440,16 +441,17 @@ namespace NETMOX {
                 CMBTMOV1::Tactical_Combat_Receive_Message(net_id, packet_id, len, &message);
             }
         } else {
-            MAINSCR::Main_Receive_Message(player, net_id, packet_id, len, packet);
+            MAINSCR::Main_Receive_Message(owner, player, net_id, packet_id, len, packet);
         }
 
         in_receive_message = 0;
     }
 
-    void __cdecl Russ_Change_Relations(int16_t change, game::id_player attacker, game::id_player defender, int16_t reason, int16_t star_idx, int16_t incident_value) {
+    void Russ_Change_Relations(game::s_game_state& world, int16_t change, game::id_player attacker, game::id_player defender,
+        int16_t reason, int16_t star_idx, int16_t incident_value) {
         if (attacker.id >= MAX_PLAYERS || defender.id >= MAX_PLAYERS) return;
         if (MOX::game_type != 2 && MOX::game_type != 3) {
-            diplomac::Change_Relations(change, attacker, defender, reason, star_idx, incident_value);
+            diplomac::Change_Relations(world, change, attacker, defender, reason, star_idx, incident_value);
         } else {
             uint8_t bytes[CHANGE_RELATIONS_BYTES];
             SERIAL::Writer_ writer(bytes, sizeof(bytes), "change relations overflow");
@@ -457,7 +459,7 @@ namespace NETMOX {
             writer.Write_Int16(legacy_world::Encode_Player_Slot(attacker));
             writer.Write_Int16(legacy_world::Encode_Player_Slot(defender));
             writer.Write_Int16(reason);
-            SERIAL::Write_Star_Destination(writer, game::Destination_At_Row(game::current_state, star_idx));
+            SERIAL::Write_Star_Destination(writer, game::Destination_At_Row(world, star_idx));
             writer.Write_Int16(incident_value);
             Mox_Send_Message(net.local_net_id, NET_PACKET_CHANGE_RELATIONS, bytes, writer.Length());
         }
@@ -467,16 +469,16 @@ namespace NETMOX {
         return net.players_active_mask;
     }
 
-    game::id_player __cdecl Human_Requesting_Diplomacy() {
+    game::id_player Human_Requesting_Diplomacy(game::s_game_state& world) {
         auto target = game::NO_PLAYER;
         int32_t ready_count = 0;
 
         if (net.human_diplomacy_request_mask.any()) {
-            for (int32_t i = 0; i < (int32_t)game::current_state.player_count; ++i) {
+            for (int32_t i = 0; i < (int32_t)world.player_count; ++i) {
                 if (net.human_diplomacy_request_mask.test_slot(i)) {
                     ++ready_count;
-                    if (game_random::Random(ready_count) == 1) {
-                        target = game::current_state.players[i].id;
+                    if (game_random::Random(world, ready_count) == 1) {
+                        target = world.players[i].id;
                     }
                 }
             }
@@ -487,7 +489,13 @@ namespace NETMOX {
         return target;
     }
 
+    static void Update(game::s_game& owner);
+
     int32_t __cdecl Mox_Send_Message(int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len) {
+        return Mox_Send_Message(game::current_game, recipient_net_id, msg_type, packet, packet_len);
+    }
+
+    int32_t Mox_Send_Message(game::s_game& owner, int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len) {
         uint8_t dummy_packet;
         uint8_t skip_send;
         int32_t result = 1;
@@ -516,23 +524,23 @@ namespace NETMOX {
             packet = &dummy_packet;
         }
 
-        Update();
+        Update(owner);
 
         if (net.net_host_id == recipient_net_id) {
             Net_Debug_Log("send loopback packet=%u", (unsigned int)msg_type);
-            Receive_Message(recipient_net_id, msg_type, packet_len, (uint8_t*)packet);
+            Receive_Message(owner, recipient_net_id, msg_type, packet_len, (uint8_t*)packet);
         } else {
             skip_send = 0;
             do {
-                Update();
+                Update(owner);
             } while (netcode::Net_Is_Sending() != 0);
 
             if (recipient_net_id == (int16_t)netadapter::NETADAPTER_BROADCAST_EXCLUDING_SELF) {
-                for (int32_t i = 0; i < game::current_state.player_count; i++) {
-                    int16_t net_id = game::current_state.players[i].network_player_id;
+                for (int32_t i = 0; i < owner.world.player_count; i++) {
+                    int16_t net_id = owner.world.players[i].network_player_id;
                     if (net_id != -1 && net.net_host_id != net_id) {
                         result = netcode::Net_Send_Message(
-                            net_id, msg_type, packet, packet_len);
+                            owner, net_id, msg_type, packet, packet_len);
                         if (result == 0) {
                             break;
                         }
@@ -542,7 +550,7 @@ namespace NETMOX {
             }
 
             if (skip_send == 0) {
-                result = netcode::Net_Send_Message(recipient_net_id, msg_type, packet, packet_len);
+                result = netcode::Net_Send_Message(owner, recipient_net_id, msg_type, packet, packet_len);
             }
             Net_Debug_Log("send complete packet=%u recipient_net_id=%d skipped=%u result=%d",
                 (unsigned int)msg_type,
@@ -563,25 +571,25 @@ namespace NETMOX {
      * @brief Refuses a diplomacy request from another player and updates network state.
      * @param player_idx The index of the player whose request is being refused.
      */
-    void __cdecl Refuse_Diplomacy_Request(game::id_player player) {
+    void Refuse_Diplomacy_Request(game::s_game& owner, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
         // Mark the player as being ignored in our local player data
-        game::current_state.players.at(MOX::local_player.id).ignoring.set(player);
+        owner.world.players.at(MOX::local_player.id).ignoring.set(player);
 
         // Remove player from active and ready masks in network state
         NETMOX::net.players_active_mask.reset(player);
         NETMOX::net.human_diplomacy_request_mask.reset(player);
 
         // Notify the remote player that the diplomacy request was refused
-        NETMOX::Mox_Send_Message(game::current_state.players[player.id].network_player_id, NET_PACKET_HUMAN_DIPLOMACY_IGNORED, nullptr, 0);
+        NETMOX::Mox_Send_Message(owner, owner.world.players[player.id].network_player_id, NET_PACKET_HUMAN_DIPLOMACY_IGNORED, nullptr, 0);
     }
 
-    void __cdecl Tell_Diplomacy_Requester_To_Wait(game::id_player player) {
+    void Tell_Diplomacy_Requester_To_Wait(game::s_game& owner, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
-        Mox_Send_Message(game::current_state.players[player.id].network_player_id, NET_PACKET_HUMAN_DIPLOMAT_WAIT, nullptr, 0);
+        Mox_Send_Message(owner, owner.world.players[player.id].network_player_id, NET_PACKET_HUMAN_DIPLOMAT_WAIT, nullptr, 0);
     }
 
-    void __cdecl Accept_Diplomacy_Request(game::id_player player) {
+    void Accept_Diplomacy_Request(game::s_game& owner, game::id_player player) {
         if (!net.players_active_mask.test(player)) {
             GENDRAW::Message_Box(ambassador_left_before_you_arrived_fmt);
             return;
@@ -598,32 +606,32 @@ namespace NETMOX {
         net.diplomacy_active_flag = 1;
         net.is_diplomacy_initiator = 0;
 
-        auto player_packet = NETPROTO::Encode_Player(game::current_state.players.at(MOX::local_player.id), game::current_state);
-        Mox_Send_Message(
-            game::current_state.players[player.id].network_player_id,
+        auto player_packet = NETPROTO::Encode_Player(owner.world.players.at(MOX::local_player.id), owner.world);
+        Mox_Send_Message(owner,
+            owner.world.players[player.id].network_player_id,
             NET_PACKET_ACCEPT_HUMAN_DIPLOMACY,
             &player_packet,
             sizeof(player_packet));
 
         while (net.sync_state == NET_SYNC_STATE_HUMAN_DIPLOMACY_REQUESTED || net.sync_state == NET_SYNC_STATE_HUMAN_DIPLOMACY_CONNECTING) {
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
 
         if (Net_May_Begin_Human_Diplomacy()) {
-            DIP_SCRN::Diplomacy_Screen(player);
+            DIP_SCRN::Diplomacy_Screen(owner, player);
             Net_End_Human_Diplomacy();
         } else {
             GENDRAW::Message_Box(ambassador_left_before_you_arrived_fmt);
-            Net_Cancel_Human_Diplomacy_Request();
+            Net_Cancel_Human_Diplomacy_Request(owner);
         }
     }
 
-    void __cdecl Update() {
+    static void Update(game::s_game& owner) {
         sound::Sound_Update();
 
         // Prevent recursive updates if currently processing messages
         if (NETMOX::in_receive_message == 0 && suspended_net_update_depth == 0) {
-            netcode::Net_Update();
+            netcode::Net_Update(owner);
         }
     }
 
@@ -645,10 +653,10 @@ namespace NETMOX {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "netdbg: %s", buffer);
     }
 
-    void __cdecl Russ_Event_Monster_Update(game::owner_slot monster, game::id_planet target_planet_id, game::owner_slot victor) {
+    void Russ_Event_Monster_Update(game::s_game_state& world, game::owner_slot monster, game::id_planet target_planet_id, game::owner_slot victor) {
         if (MOX::game_type != 2 /* GAME_TYPE_NETWORK_HOST */ &&
             MOX::game_type != 3 /* GAME_TYPE_NETWORK_CLIENT */) {
-            EVENTS::Event_Monster_Update(game::current_state, monster, target_planet_id, victor);
+            EVENTS::Event_Monster_Update(world, monster, target_planet_id, victor);
             return;
         }
 
@@ -660,8 +668,9 @@ namespace NETMOX {
         NETMOX::Mox_Send_Message(net.local_net_id, NET_PACKET_MONSTER_UPDATE, msg, sizeof(msg));
     }
 
-    void __cdecl Send_Pick_Your_Position(int16_t network_player_id) {
-        int32_t num_players = game::current_state.player_count;
+    void Send_Pick_Your_Position(game::s_game& owner, int16_t network_player_id) {
+        const auto& world = owner.world;
+        int32_t num_players = world.player_count;
         if (num_players < 0 || num_players > MAX_PLAYERS) {
             return;
         }
@@ -671,13 +680,13 @@ namespace NETMOX {
         s_net_pack_pick_your_position* packet =
             (s_net_pack_pick_your_position*)allocate::Allocate_Next_Block(MOX::screen_seg, sizeof(s_net_pack_pick_your_position));
 
-        packet->num_players = game::current_state.player_count;
+        packet->num_players = world.player_count;
 
-        for (int i = 0; i < num_players; ++i) packet->players[i] = NETPROTO::Encode_Player(game::current_state.players[i], game::current_state);
+        for (int i = 0; i < num_players; ++i) packet->players[i] = NETPROTO::Encode_Player(world.players[i], world);
 
         uint32_t msg_size = (uint32_t)sizeof(packet->num_players) +
             (uint32_t)num_players * (uint32_t)sizeof(packet->players[0]);
-        NETMOX::Mox_Send_Message(network_player_id, NET_PACKET_PICK_YOUR_POSITION, packet, msg_size);
+        NETMOX::Mox_Send_Message(owner, network_player_id, NET_PACKET_PICK_YOUR_POSITION, packet, msg_size);
 
         allocate::Pop_Block(MOX::screen_seg);
     }
@@ -787,7 +796,7 @@ namespace NETMOX {
             owner.world, host_id, origin, bytes + O2GD_HEADER_SIZE, len - O2GD_HEADER_SIZE);
         uint32_t lua_state_size = 0;
         uint32_t flags = 0;
-        const bool captured = use_queued_load ? orion2re::lua::Capture_Lua_Network_Payload(
+        const bool captured = use_queued_load ? orion2re::lua::Capture_Lua_Network_Payload(owner,
             bytes + O2GD_HEADER_SIZE + native_size,
             len - O2GD_HEADER_SIZE - native_size,
             &lua_state_size,
@@ -820,23 +829,23 @@ namespace NETMOX {
         return Encode_Snapshot(owner, host_id, origin, lua_enabled, false, buffer, len);
     }
 
-    uint32_t __cdecl Encode_Broadcast_Game_Data_Snapshot(void* buffer, uint32_t len) {
-        return Encode_Snapshot(game::current_game, net.host_election_id, game_origin::state,
-            orion2re::lua::Network_Lua_Enabled(), true, buffer, len);
+    uint32_t Encode_Broadcast_Game_Data_Snapshot(const game::s_game& owner, void* buffer, uint32_t len) {
+        return Encode_Snapshot(owner, net.host_election_id, game_origin::state,
+            orion2re::lua::Network_Lua_Enabled(owner), true, buffer, len);
     }
 
-    void __cdecl Broadcast_Game_Data_Differential(uint8_t use_diff) {
+    void Broadcast_Game_Data_Differential(game::s_game& owner, uint8_t use_diff) {
         Scoped_Net_Update_Suspension_ suspend_net_updates;
         allocate::Push_Block(MOX::screen_seg);
         uint8_t* block = (uint8_t*)allocate::Allocate_Next_Block(MOX::screen_seg, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
         uint8_t* send_ptr;
         int32_t send_size = 0;
-        uint32_t block_size = Encode_Broadcast_Game_Data_Snapshot(block, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
+        uint32_t block_size = Encode_Broadcast_Game_Data_Snapshot(owner, block, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
 
         Net_Debug_Log(
             "Broadcast_Game_Data_Differential_: player=%d stardate=%u use_diff=%u block_size=%u sync=%u",
             (int)MOX::Legacy_Local_Player_Slot(),
-            (unsigned int)game::current_state.stardate,
+            (unsigned int)owner.world.stardate,
             (unsigned int)use_diff,
             (unsigned int)block_size,
             (unsigned int)net.sync_state);
@@ -863,7 +872,7 @@ namespace NETMOX {
                 "Broadcast_Game_Data_Differential_: sending payload bytes=%d use_diff=%u",
                 send_size,
                 (unsigned int)use_diff);
-            Mox_Send_Message(0x7ffe, NET_PACKET_GAME_DATA_PAYLOAD, send_ptr, (uint32_t)send_size);
+            Mox_Send_Message(owner, 0x7ffe, NET_PACKET_GAME_DATA_PAYLOAD, send_ptr, (uint32_t)send_size);
         }
 
         allocate::Pop_Block(MOX::screen_seg);
@@ -1071,8 +1080,9 @@ namespace NETMOX {
         return host_election_id;
     }
 
-    int8_t __cdecl Decode_Broadcast_Game_Data_Differential(
-        void* buf, size_t size, uint8_t flag) {
+    int8_t Decode_Broadcast_Game_Data_Differential(
+        game::s_game& owner, void* buf, size_t size, uint8_t flag) {
+        auto& world = owner.world;
         if (buf == nullptr || size == 0 ||
             size > NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES) {
             exitm::Exit_With_Message("invalid broadcast game data payload");
@@ -1094,7 +1104,7 @@ namespace NETMOX {
             full_size = static_cast<size_t>(decoded);
         }
 
-        const bool lua_enabled = orion2re::lua::Network_Lua_Enabled() ||
+        const bool lua_enabled = orion2re::lua::Network_Lua_Enabled(owner) ||
             orion2re::lua::Has_Pending_Lua_Network_Setup();
         uint8_t* native = full;
         size_t native_size = full_size;
@@ -1129,7 +1139,7 @@ namespace NETMOX {
         }
 
         // Preserve local world fields that are not part of the snapshot.
-        auto candidate = std::make_unique<game::s_game_state>(game::current_state);
+        auto candidate = std::make_unique<game::s_game_state>(world);
         auto origin = game_origin::state;
         int8_t connected_players = 0;
         const auto host_election_id = Decode_Native_Game_Data_Snapshot(*candidate, native, native_size,
@@ -1143,8 +1153,8 @@ namespace NETMOX {
         }
 
         const auto publish_native = [&] {
-            game::current_state = std::move(*candidate);
-            MOX::Write_Rules(MOX::settings, game::current_state.rules);
+            world = std::move(*candidate);
+            MOX::Write_Rules(MOX::settings, world.rules);
             net.host_election_id = host_election_id;
             net.num_connected_players = connected_players;
             game_origin::state = origin;
@@ -1154,14 +1164,14 @@ namespace NETMOX {
         bool committed_config = false;
         if (lua_enabled) {
             std::string diagnostic;
-            if (!orion2re::lua::Prepare_Lua_Network_Payload(lua_state, static_cast<uint32_t>(lua_state_size),
+            if (!orion2re::lua::Prepare_Lua_Network_Payload(owner, lua_state, static_cast<uint32_t>(lua_state_size),
                     lua_flags, *candidate, &transaction, &committed_config, &diagnostic)) {
                 orion2re::lua::Discard_Lua_Network_State(&transaction);
                 exitm::Exit_With_Message(diagnostic.c_str());
             }
         }
         publish_native();
-        orion2re::lua::Commit_Lua_Network_State(&transaction);
+        orion2re::lua::Commit_Lua_Network_State(world, &transaction);
         if (committed_config) CONFIG_REFRESH::Refresh_After_Config_Reload();
 
         Service_Before_Snapshot_Baseline_Store();
@@ -1170,7 +1180,8 @@ namespace NETMOX {
         return 1;
     }
 
-    void __cdecl Mox_Net_Update() {
+    void Mox_Net_Update(game::s_game& owner) {
+        const auto& world = owner.world;
         if (MOX::game_type != 2 && MOX::game_type != 3) {
             return;
         }
@@ -1181,7 +1192,7 @@ namespace NETMOX {
 
         NETMOX::is_updating = 1;
 
-        netcode::Net_Update();
+        netcode::Net_Update(owner);
 
         if (!NETMOX::net.is_network_active) {
             NETMOX::is_updating = 0;
@@ -1189,8 +1200,8 @@ namespace NETMOX {
         }
 
         int current_player_idx;
-        if (game::current_state.player_count != 0) {
-            current_player_idx = NETMOX::next_update_player_counter % game::current_state.player_count;
+        if (world.player_count != 0) {
+            current_player_idx = NETMOX::next_update_player_counter % world.player_count;
         } else {
             current_player_idx = -1;
         }
@@ -1209,9 +1220,9 @@ namespace NETMOX {
         if ((NETMOX::net.sync_state == NET_SYNC_STATE_READY || NETMOX::net.sync_state == NET_SYNC_STATE_NEXT_TURN_READY) &&
             !NETMOX::net.player_phase_ready_sent_flags[current_player_idx]) {
             NETMOX::net.player_phase_ready_sent_flags[current_player_idx] = 1;
-            if (game::current_state.players[current_player_idx].network_player_id != -1) {
+            if (world.players[current_player_idx].network_player_id != -1) {
                 message_sent = true;
-                NETMOX::Mox_Send_Message(game::current_state.players[current_player_idx].network_player_id, NET_PACKET_PLAYER_PHASE_READY, nullptr, 0);
+                NETMOX::Mox_Send_Message(owner, world.players[current_player_idx].network_player_id, NET_PACKET_PLAYER_PHASE_READY, nullptr, 0);
             }
         }
 
@@ -1219,34 +1230,34 @@ namespace NETMOX {
             int8_t remote_player_id = legacy_world::Encode_Player_Slot(NETMOX::net.player_net_info[current_player_idx].diplomacy_target_id.get());
             NETMOX::net.ai_diplomacy_done_mask.reset_slot(current_player_idx);
             message_sent = true;
-            NETMOX::Mox_Send_Message(game::current_state.players[current_player_idx].network_player_id, NET_PACKET_AI_DIPLOMACY_DONE, &remote_player_id, sizeof(remote_player_id));
+            NETMOX::Mox_Send_Message(owner, world.players[current_player_idx].network_player_id, NET_PACKET_AI_DIPLOMACY_DONE, &remote_player_id, sizeof(remote_player_id));
         }
 
-        for (int i = 0; i < game::current_state.player_count; ++i) {
+        for (int i = 0; i < world.player_count; ++i) {
             if (NETMOX::net.players_sync_mask[i].test_slot(current_player_idx)) {
                 NETPROTO::s_diplomacy_state sync_pkt{};
 
                 sync_pkt.first_slot = i;
-                sync_pkt.first_player = NETPROTO::Encode_Player(game::current_state.players[i], game::current_state);
+                sync_pkt.first_player = NETPROTO::Encode_Player(world.players[i], world);
 
-                NETPROTO::Write_Star_Surrender(sync_pkt.surrender_to, game::current_state, game::current_state.players[i].id);
+                NETPROTO::Write_Star_Surrender(sync_pkt.surrender_to, world, world.players[i].id);
 
                 const auto target = NETMOX::net.diplomacy_sync_target[i].get();
-                const auto* record = player_roster::Find(game::current_state, target);
+                const auto* record = player_roster::Find(world, target);
                 if (!record) {
                     NETMOX::net.players_sync_mask[i].reset_slot(current_player_idx);
                     continue;
                 }
                 const auto sync_target_idx = target.id;
                 sync_pkt.second_slot = sync_target_idx;
-                sync_pkt.second_player = NETPROTO::Encode_Player(*record, game::current_state);
+                sync_pkt.second_player = NETPROTO::Encode_Player(*record, world);
 
                 if (MOX::Legacy_Local_Player_Slot() != current_player_idx && sync_target_idx != current_player_idx) {
-                    if (game::current_state.players[current_player_idx].objectives == PLAYER_OBJECTIVE_HUMAN &&
+                    if (world.players[current_player_idx].objectives == PLAYER_OBJECTIVE_HUMAN &&
                         !message_sent && NETMOX::net.player_race_selected_flags[current_player_idx]) {
                         message_sent = true;
                         auto bytes = NETPROTO::Encode_Diplomacy_State(sync_pkt);
-                        NETMOX::Mox_Send_Message(game::current_state.players[current_player_idx].network_player_id, NET_PACKET_SYNC_PLAYER_STATE, bytes.data(), bytes.size());
+                        NETMOX::Mox_Send_Message(owner, world.players[current_player_idx].network_player_id, NET_PACKET_SYNC_PLAYER_STATE, bytes.data(), bytes.size());
                     }
                 }
                 NETMOX::net.players_sync_mask[i].reset_slot(current_player_idx);
@@ -1256,13 +1267,13 @@ namespace NETMOX {
         if (!message_sent) {
             if (NETMOX::net.ai_diplomacy_active_mask.test_slot(current_player_idx)) {
                 const auto target = NETMOX::net.player_net_info[current_player_idx].diplomacy_target_id.get();
-                if (!player_roster::Contains(game::current_state, target)) {
+                if (!player_roster::Contains(world, target)) {
                     NETMOX::net.ai_diplomacy_active_mask.reset_slot(current_player_idx);
                 } else if (!NETMOX::net.players_sync_mask[target.id].test_slot(current_player_idx)) {
                     int8_t remote_player_id = static_cast<int8_t>(target.id);
                     message_sent = true;
                     NETMOX::net.ai_diplomacy_active_mask.reset_slot(current_player_idx);
-                    NETMOX::Mox_Send_Message(game::current_state.players[current_player_idx].network_player_id, NET_PACKET_AI_DIPLOMACY_BEGIN, &remote_player_id, sizeof(remote_player_id));
+                    NETMOX::Mox_Send_Message(owner, world.players[current_player_idx].network_player_id, NET_PACKET_AI_DIPLOMACY_BEGIN, &remote_player_id, sizeof(remote_player_id));
                 }
             }
         }
@@ -1272,7 +1283,7 @@ namespace NETMOX {
                 int8_t remote_player_id = legacy_world::Encode_Player_Slot(NETMOX::net.player_net_info[current_player_idx].diplomacy_target_id.get());
                 NETMOX::net.ai_diplomacy_cancel_mask.reset_slot(current_player_idx);
                 message_sent = true;
-                NETMOX::Mox_Send_Message(game::current_state.players[current_player_idx].network_player_id, NET_PACKET_AI_DIPLOMACY_CANCELLED, &remote_player_id, sizeof(remote_player_id));
+                NETMOX::Mox_Send_Message(owner, world.players[current_player_idx].network_player_id, NET_PACKET_AI_DIPLOMACY_CANCELLED, &remote_player_id, sizeof(remote_player_id));
             }
         }
 
@@ -1280,7 +1291,7 @@ namespace NETMOX {
             if (NETMOX::net.human_diplomacy_ignored_mask.test_slot(current_player_idx)) {
                 message_sent = true;
                 NETMOX::net.human_diplomacy_ignored_mask.reset_slot(current_player_idx);
-                NETMOX::Mox_Send_Message(game::current_state.players[current_player_idx].network_player_id, NET_PACKET_HUMAN_DIPLOMACY_IGNORED, nullptr, 0);
+                NETMOX::Mox_Send_Message(owner, world.players[current_player_idx].network_player_id, NET_PACKET_HUMAN_DIPLOMACY_IGNORED, nullptr, 0);
             }
         }
 
@@ -1288,7 +1299,7 @@ namespace NETMOX {
             int32_t player_num = MOX::Legacy_Local_Player_Slot();
             int8_t* player_rank_sync_flags = NETMOX::net.host_election_rank_sync_cache;
 
-            if (current_player_idx != player_num && game::current_state.players[current_player_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
+            if (current_player_idx != player_num && world.players[current_player_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
                 int8_t local_rank = NETMOX::net.host_election_player_rank[player_num];
                 if (player_rank_sync_flags[current_player_idx] != local_rank) {
                     message_sent = true;
@@ -1297,7 +1308,7 @@ namespace NETMOX {
                     rank_msg.hit_next_turn = NETMOX::net.players_hit_next_turn[player_num];
                     player_rank_sync_flags[current_player_idx] = local_rank;
                     auto bytes = NETPROTO::Encode_Election_Rank(rank_msg.rank, rank_msg.hit_next_turn);
-                    NETMOX::Mox_Send_Message(game::current_state.players[current_player_idx].network_player_id, NET_PACKET_HOST_ELECTION_RANK, bytes.data(), bytes.size());
+                    NETMOX::Mox_Send_Message(owner, world.players[current_player_idx].network_player_id, NET_PACKET_HOST_ELECTION_RANK, bytes.data(), bytes.size());
                 }
             }
         }
@@ -1305,7 +1316,7 @@ namespace NETMOX {
         if (!message_sent && network_session.combat_search && network_session.combat_targets) {
             if (NETMOX::net.local_net_id == NETMOX::net.net_host_id &&
                 NETMOX::net.sync_state >= NET_SYNC_STATE_COMBAT_READY && NETMOX::net.sync_state < NET_SYNC_STATE_COMBAT_COMPLETE) {
-                COMBFIND::Do_Net_Combat_Update(*network_session.combat_search, *network_session.combat_targets);
+                COMBFIND::Do_Net_Combat_Update(owner, *network_session.combat_search, *network_session.combat_targets);
             }
         }
 
@@ -1314,9 +1325,9 @@ namespace NETMOX {
                 message_sent = true;
                 NETMOX::net.player_color_selected_flags[current_player_idx] = 0;
                 s_NET_MSG_COLOR color_msg;
-                color_msg.color = game::current_state.players[current_player_idx].color;
+                color_msg.color = world.players[current_player_idx].color;
                 color_msg.player_idx = (int8_t)current_player_idx;
-                NETMOX::Mox_Send_Message((int16_t)netadapter::NETADAPTER_BROADCAST_EXCLUDING_SELF, NET_PACKET_PLAYER_COLOR_SELECTED, &color_msg, sizeof(color_msg));
+                NETMOX::Mox_Send_Message(owner, (int16_t)netadapter::NETADAPTER_BROADCAST_EXCLUDING_SELF, NET_PACKET_PLAYER_COLOR_SELECTED, &color_msg, sizeof(color_msg));
             }
         }
 
@@ -1325,9 +1336,9 @@ namespace NETMOX {
                 message_sent = true;
                 NETMOX::net.player_race_selected_alt_flags[current_player_idx] = 0;
                 s_NET_MSG_RACE race_msg;
-                race_msg.race = game::current_state.players[current_player_idx].race;
+                race_msg.race = world.players[current_player_idx].race;
                 race_msg.player_idx = (int8_t)current_player_idx;
-                NETMOX::Mox_Send_Message((int16_t)netadapter::NETADAPTER_BROADCAST_EXCLUDING_SELF, NET_PACKET_PLAYER_RACE_SELECTED, &race_msg, sizeof(race_msg));
+                NETMOX::Mox_Send_Message(owner, (int16_t)netadapter::NETADAPTER_BROADCAST_EXCLUDING_SELF, NET_PACKET_PLAYER_RACE_SELECTED, &race_msg, sizeof(race_msg));
             }
         }
 
@@ -1336,8 +1347,8 @@ namespace NETMOX {
                 message_sent = true;
                 NETMOX::net.player_race_deselected_flags[current_player_idx] = 0;
                 NETMOX::net.player_race_selection_sync_pending[current_player_idx] = 1;
-                uint8_t race = game::current_state.players[current_player_idx].race;
-                NETMOX::Mox_Send_Message((int16_t)netadapter::NETADAPTER_BROADCAST_EXCLUDING_SELF, NET_PACKET_PLAYER_RACE_DESELECTED, &race, sizeof(race));
+                uint8_t race = world.players[current_player_idx].race;
+                NETMOX::Mox_Send_Message(owner, (int16_t)netadapter::NETADAPTER_BROADCAST_EXCLUDING_SELF, NET_PACKET_PLAYER_RACE_DESELECTED, &race, sizeof(race));
             }
         }
 
@@ -1345,18 +1356,18 @@ namespace NETMOX {
             if (NETMOX::net.player_race_selection_sync_pending[current_player_idx]) {
                 message_sent = true;
                 NETMOX::net.player_race_selection_sync_pending[current_player_idx] = 0;
-                NETMOX::Mox_Send_Message(game::current_state.players[current_player_idx].network_player_id, NET_PACKET_RACE_SELECTION_SYNCED, nullptr, 0);
+                NETMOX::Mox_Send_Message(owner, world.players[current_player_idx].network_player_id, NET_PACKET_RACE_SELECTION_SYNCED, nullptr, 0);
             }
         }
 
         if (!message_sent) {
             if (NETMOX::net.diplomacy_initiator_id.get() != game::NO_PLAYER) {
-                const auto* target = player_roster::Find(game::current_state, NETMOX::net.diplomacy_target_id.get());
-                const auto* local = player_roster::Find(game::current_state, MOX::local_player);
+                const auto* target = player_roster::Find(world, NETMOX::net.diplomacy_target_id.get());
+                const auto* local = player_roster::Find(world, MOX::local_player);
                 NETMOX::net.diplomacy_initiator_id = game::NO_PLAYER;
                 if (target && local) {
-                    auto packet = NETPROTO::Encode_Player(*local, game::current_state);
-                    NETMOX::Mox_Send_Message(target->network_player_id, NET_PACKET_HUMAN_DIPLOMACY_READY_DATA, &packet, sizeof(packet));
+                    auto packet = NETPROTO::Encode_Player(*local, world);
+                    NETMOX::Mox_Send_Message(owner, target->network_player_id, NET_PACKET_HUMAN_DIPLOMACY_READY_DATA, &packet, sizeof(packet));
                 }
             }
         }
@@ -1439,9 +1450,9 @@ namespace NETMOX {
         return Write_Game_Orders_Impl(world, sender, writer, leader_deassignments, e_order_path::codec);
     }
 
-    void __cdecl Send_Game_Orders() {
+    void Send_Game_Orders(game::s_game& owner) {
+        const auto& world = owner.world;
         Scoped_Net_Update_Suspension_ suspend_net_updates;
-        auto& world = game::current_state;
         const auto sender = MOX::local_player;
         allocate::Push_Block(MOX::screen_seg);
         uint8_t* packet = reinterpret_cast<uint8_t*>(allocate::Allocate_Next_Block(MOX::screen_seg, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES));
@@ -1463,40 +1474,41 @@ namespace NETMOX {
             (int)MOX::Legacy_Local_Player_Slot(),
             packet_size,
             (unsigned int)net.sync_state);
-        NETMOX::Mox_Send_Message(net.local_net_id, NET_PACKET_GAME_ORDERS_PAYLOAD, packet, (uint32_t)packet_size);
+        NETMOX::Mox_Send_Message(owner, net.local_net_id, NET_PACKET_GAME_ORDERS_PAYLOAD, packet, (uint32_t)packet_size);
 
         allocate::Pop_Block(MOX::screen_seg);
     }
 
-    void __cdecl Send_Drop_Out_Info(game::id_player player, uint16_t msg_type) {
+    void Send_Drop_Out_Info(game::s_game& owner, game::id_player player, uint16_t msg_type) {
         if (player.id >= MAX_PLAYERS) return;
+        auto& world = owner.world;
         const auto player_idx = player.id;
         uint8_t any_processed;
         uint8_t player_process_flags[MAX_PLAYERS];
         s_net_pack_drop_out_info packet{};
 
-        game::current_state.players[player_idx].network_player_id = -1;
-        RUSS::Make_Player_Into_AI(player);
+        world.players[player_idx].network_player_id = -1;
+        RUSS::Make_Player_Into_AI(world, player);
 
-        packet.player_data = NETPROTO::Encode_Player(game::current_state.players[player_idx], game::current_state);
+        packet.player_data = NETPROTO::Encode_Player(world.players[player_idx], world);
 
-        NETPROTO::Write_Star_Surrender(packet.star_surrender_to, game::current_state, player);
+        NETPROTO::Write_Star_Surrender(packet.star_surrender_to, world, player);
 
-        memset(player_process_flags, 1, game::current_state.player_count);
+        memset(player_process_flags, 1, world.player_count);
         player_process_flags[MOX::Legacy_Local_Player_Slot()] = 0;
 
         do {
             any_processed = 0;
-            if (game::current_state.player_count > 0) {
-                for (int i = 0; i < game::current_state.player_count; ++i) {
+            if (world.player_count > 0) {
+                for (int i = 0; i < world.player_count; ++i) {
                     if (player_process_flags[i] != 0) {
                         any_processed = 1;
-                        if (game::current_state.players[i].network_player_id == -1) {
+                        if (world.players[i].network_player_id == -1) {
                             player_process_flags[i] = 0;
                         } else if (net.player_race_selected_flags[i] != 0) {
-                            Mox_Send_Message(game::current_state.players[i].network_player_id, msg_type, &packet, sizeof(s_net_pack_drop_out_info));
+                            Mox_Send_Message(owner, world.players[i].network_player_id, msg_type, &packet, sizeof(s_net_pack_drop_out_info));
                             do {
-                                RUSS::Mox_Update();
+                                RUSS::Mox_Update(owner);
                             } while (netcode::Net_Is_Sending() != 0);
                             player_process_flags[i] = 0;
                         }
@@ -1506,15 +1518,15 @@ namespace NETMOX {
         } while (any_processed != 0);
     }
 
-    void __cdecl Host_Send_Player_Disconnected_Info(game::id_player player) {
+    void Host_Send_Player_Disconnected_Info(game::s_game& owner, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
         const auto player_idx = player.id;
-        if (!Is_Connected_Game_Player(player)) {
+        if (!Is_Connected_Game_Player(owner.world, player)) {
             return;
         }
 
         const auto state = net.sync_state;
-        const auto& record = game::current_state.players[player_idx];
+        const auto& record = owner.world.players[player_idx];
         if (!MULTPLAY::silent_player_drop && !record.eliminated &&
             record.objectives == PLAYER_OBJECTIVE_HUMAN &&
             (state == NET_SYNC_STATE_READY ||
@@ -1522,35 +1534,35 @@ namespace NETMOX {
                 (state >= NET_SYNC_STATE_AI_DIPLOMACY_REQUESTED && state <= NET_SYNC_STATE_HUMAN_DIPLOMACY_READY) ||
                 state == NET_SYNC_STATE_HUMAN_DIPLOMACY_CONNECTING || state == NET_SYNC_STATE_HUMAN_DIPLOMACY_BLOCKED)) {
             Scoped_Net_Update_Suspension_ suspend_net_updates;
-            NETTURN::Confirm_Player_Drop(player);
+            NETTURN::Confirm_Player_Drop(owner, player);
         }
 
-        int16_t disconnected_network_id = game::current_state.players[player_idx].network_player_id;
+        int16_t disconnected_network_id = owner.world.players[player_idx].network_player_id;
         s_net_pack_player_disconnected_info_ packet{};
         packet.player_idx = (int16_t)player_idx;
-        Build_Drop_Out_Info_From_Local_State(player, &packet.drop_out_info);
-        Apply_Drop_Out_Bookkeeping(player, disconnected_network_id, true);
+        Build_Drop_Out_Info_From_Local_State(owner.world, player, &packet.drop_out_info);
+        Apply_Drop_Out_Bookkeeping(owner.world, player, disconnected_network_id, true);
 
-        Mox_Send_Message((int16_t)netadapter::NETADAPTER_BROADCAST_EXCLUDING_SELF, NET_PACKET_PLAYER_DISCONNECTED, &packet, (uint16_t)sizeof(packet));
+        Mox_Send_Message(owner, (int16_t)netadapter::NETADAPTER_BROADCAST_EXCLUDING_SELF, NET_PACKET_PLAYER_DISCONNECTED, &packet, (uint16_t)sizeof(packet));
     }
 
-    void __cdecl Handle_Network_Player_Disconnected(game::id_player player) {
-        if (net.is_network_active == 0 || !Is_Connected_Game_Player(player) || player == MOX::local_player) {
+    void Handle_Network_Player_Disconnected(game::s_game& owner, game::id_player player) {
+        if (net.is_network_active == 0 || !Is_Connected_Game_Player(owner.world, player) || player == MOX::local_player) {
             return;
         }
 
-        const auto coordinator = Elect_Disconnect_Recovery_Coordinator(player);
+        const auto coordinator = Elect_Disconnect_Recovery_Coordinator(owner.world, player);
         if (coordinator != game::NO_PLAYER && coordinator == MOX::local_player) {
-            Host_Send_Player_Disconnected_Info(player);
+            Host_Send_Player_Disconnected_Info(owner, player);
         }
     }
 
-    bool Is_Disconnect_Recovery_Host(game::id_player dropped_player, int32_t sender_network_id) {
-        if (net.is_network_active == 0 || !Is_Connected_Game_Player(dropped_player)) {
+    bool Is_Disconnect_Recovery_Host(const game::s_game_state& world, game::id_player dropped_player, int32_t sender_network_id) {
+        if (net.is_network_active == 0 || !Is_Connected_Game_Player(world, dropped_player)) {
             return false;
         }
-        const auto coordinator = Elect_Disconnect_Recovery_Coordinator(dropped_player);
-        return coordinator != game::NO_PLAYER && game::current_state.players[coordinator.id].network_player_id == sender_network_id;
+        const auto coordinator = Elect_Disconnect_Recovery_Coordinator(world, dropped_player);
+        return coordinator != game::NO_PLAYER && world.players[coordinator.id].network_player_id == sender_network_id;
     }
 
     int Decode_Difference_Buffer(std::span<const uint8_t> baseline, uint8_t* out_buffer, int max_out_len, const uint8_t* diff_buffer, int diff_len) {
@@ -1651,8 +1663,9 @@ namespace NETMOX {
         RUSS::Mox_Update();
     }
 
-    void __cdecl Net_Request_Human_Diplomacy(game::id_player player) {
+    void Net_Request_Human_Diplomacy(game::s_game& owner, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
+        const auto& world = owner.world;
         const auto target_player_id = player.id;
         net.diplomacy_target_id = player;
 
@@ -1666,9 +1679,9 @@ namespace NETMOX {
             net.human_diplomacy_request_mask &= mask;
             net.is_diplomacy_initiator = 0;
 
-            auto player_packet = NETPROTO::Encode_Player(game::current_state.players.at(MOX::local_player.id), game::current_state);
-            Mox_Send_Message(
-                game::current_state.players[target_player_id].network_player_id,
+            auto player_packet = NETPROTO::Encode_Player(world.players.at(MOX::local_player.id), world);
+            Mox_Send_Message(owner,
+                world.players[target_player_id].network_player_id,
                 NET_PACKET_ACCEPT_HUMAN_DIPLOMACY,
                 &player_packet,
                 sizeof(player_packet));
@@ -1679,12 +1692,12 @@ namespace NETMOX {
             if (Human_Hit_Next_Turn(player) == 0) {
                 s_net_pack_req_human_diplomacy packet{};
 
-                packet.player = NETPROTO::Encode_Player(game::current_state.players.at(MOX::local_player.id), game::current_state);
+                packet.player = NETPROTO::Encode_Player(world.players.at(MOX::local_player.id), world);
 
-                NETPROTO::Write_Star_Surrender(packet.surrender_to, game::current_state, MOX::local_player);
+                NETPROTO::Write_Star_Surrender(packet.surrender_to, world, MOX::local_player);
 
-                Mox_Send_Message(
-                    game::current_state.players[target_player_id].network_player_id,
+                Mox_Send_Message(owner,
+                    world.players[target_player_id].network_player_id,
                     NET_PACKET_REQUEST_HUMAN_DIPLOMACY,
                     &packet,
                     sizeof(packet));
@@ -2031,46 +2044,45 @@ namespace NETMOX {
         return Apply_Game_Orders_Impl(world, sender, data, len, diagnostic, e_order_path::codec);
     }
 
-    static bool Decode_Live_Game_Orders(const void* data, uint32_t len, game::id_player sender, std::string* diagnostic) {
+    static bool Decode_Live_Game_Orders(game::s_game_state& world, const void* data, uint32_t len, game::id_player sender, std::string* diagnostic) {
         Scoped_Net_Update_Suspension_ suspend_net_updates;
-        auto& world = game::current_state;
         Net_Debug_Log("Decode_Game_Orders_: local_player=%d sender_player=%u len=%u stardate=%u",
             (int)MOX::Legacy_Local_Player_Slot(), (unsigned int)sender.id, (unsigned int)len, (unsigned int)world.stardate);
         return Apply_Game_Orders_Impl(world, sender, data, len, diagnostic, e_order_path::network);
     }
 
-    bool __cdecl Decode_Game_Orders(const void* data, uint32_t len, game::id_player expected_player) {
-        return Decode_Live_Game_Orders(data, len, expected_player, nullptr);
+    bool Decode_Game_Orders(game::s_game_state& world, const void* data, uint32_t len, game::id_player expected_player) {
+        return Decode_Live_Game_Orders(world, data, len, expected_player, nullptr);
     }
 
-    static bool Process_Reported_Game_Orders(const void* data, uint32_t len, bool apply, std::string* diagnostic) {
+    static std::optional<game::id_player> Reported_Game_Orders_Player(const void* data, uint32_t len, std::string* diagnostic) {
         if (diagnostic) *diagnostic = "Invalid game orders payload.";
-        if (data == nullptr || len < sizeof(uint32_t) + sizeof(uint8_t)) return false;
+        if (data == nullptr || len < sizeof(uint32_t) + sizeof(uint8_t)) return std::nullopt;
         SERIAL::Reader_ reader(data, len, "invalid game orders header", true);
         reader.Read_Uint32();
-        const game::id_player player{reader.Read_Uint8()};
-        return apply ? Decode_Live_Game_Orders(data, len, player, diagnostic)
-                     : Validate_Game_Orders(game::current_state, player, data, len, diagnostic);
+        return game::id_player{reader.Read_Uint8()};
     }
 
-    bool Validate_Game_Orders(const void* data, uint32_t len, std::string* diagnostic) {
-        return Process_Reported_Game_Orders(data, len, false, diagnostic);
+    bool Validate_Game_Orders(const game::s_game_state& world, const void* data, uint32_t len, std::string* diagnostic) {
+        const auto player = Reported_Game_Orders_Player(data, len, diagnostic);
+        return player && Validate_Game_Orders(world, *player, data, len, diagnostic);
     }
 
-    bool Try_Decode_Game_Orders(void* data, uint32_t len, std::string* diagnostic) {
-        return Process_Reported_Game_Orders(data, len, true, diagnostic);
+    bool Try_Decode_Game_Orders(game::s_game_state& world, void* data, uint32_t len, std::string* diagnostic) {
+        const auto player = Reported_Game_Orders_Player(data, len, diagnostic);
+        return player && Decode_Live_Game_Orders(world, data, len, *player, diagnostic);
     }
 
-    game::id_player __cdecl Get_Next_AI_Talker(game::id_player target) {
+    game::id_player Get_Next_AI_Talker(game::s_game_state& world, game::id_player target) {
         uint8_t weights[MAX_PLAYERS] = {0};
         uint8_t max_weight = 0;
         bool already_talking = false;
 
-        if (target.id >= MAX_PLAYERS || game::current_state.player_count <= 0) {
+        if (target.id >= MAX_PLAYERS || world.player_count <= 0) {
             return game::NO_PLAYER;
         }
 
-        const int16_t player_count = std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
+        const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
         for (int16_t i = 0; i < player_count; ++i) {
             if (NETMOX::net.player_net_info[i].diplomacy_target_id.get() == target) {
                 if (NETMOX::net.player_net_info[i].player_state == NET_PLAYER_STATE_AI_DIPLOMACY_ACTIVE) {
@@ -2078,11 +2090,11 @@ namespace NETMOX {
                 } else {
                     // Preserve assembly logic exactly:
                     // TRAIT_CHARISMATIC != 0 => 3, else TRAIT_REPULSIVE == 0 => 2, else 1
-                    if (game::current_state.players[i].traits[TRAIT_CHARISMATIC] != 0) {
+                    if (world.players[i].traits[TRAIT_CHARISMATIC] != 0) {
                         weights[i] = 3;
                     } else {
                         weights[i] = 1;
-                        if (game::current_state.players[i].traits[TRAIT_REPULSIVE] == 0) {
+                        if (world.players[i].traits[TRAIT_REPULSIVE] == 0) {
                             weights[i] = 2;
                         }
                     }
@@ -2105,18 +2117,19 @@ namespace NETMOX {
             }
         }
 
-        const auto slot = RUSS::Get_Weighted_Choice_Char(weights, player_count);
-        return slot >= 0 && slot < player_count ? game::current_state.players[slot].id : game::NO_PLAYER;
+        const auto slot = RUSS::Get_Weighted_Choice_Char(world, weights, player_count);
+        return slot >= 0 && slot < player_count ? world.players[slot].id : game::NO_PLAYER;
     }
 
-    void __cdecl Decode_Pick_Target_Info(void* packet_data, uint32_t len) {
+    void Decode_Pick_Target_Info(game::s_game& owner, void* packet_data, uint32_t len) {
+        auto& state = owner.world;
         NETPROTO::Packet_Reader_ reader(packet_data, len, "invalid combat payload");
 
         // 1. Read Combat Star ID
         reader.Require(COMBAT_DESTINATION_BYTES + TARGET_LIST_BYTES);
-        const auto destination = Read_Combat_Destination(reader);
+        const auto destination = Read_Combat_Destination(state, reader);
         if (!destination) return;
-        const auto combat_star_id = game::Destination_Row(game::current_state, *destination);
+        const auto combat_star_id = game::Destination_Row(state, *destination);
 
         NETMOX::net.combat_attacker_id = factions::From_Legacy(static_cast<int8_t>(MOX::Legacy_Local_Player_Slot()));
         NETMOX::net.combat_destination = *destination;
@@ -2130,7 +2143,7 @@ namespace NETMOX {
         if (target_info.num_colony_targets < 0 || target_info.num_colony_targets > 5 ||
             target_info.num_player_targets < 0 || target_info.num_player_targets > 15) return;
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         // If we are not the host, unpack the state data
         if (NETMOX::net.local_net_id != NETMOX::net.net_host_id) {
@@ -2139,15 +2152,14 @@ namespace NETMOX {
             COMBFIND::Decode_Star_Player_Presence(&reader, network_session.Combat_Presence(-1));
 
             // 3. Read Player Technology State
-            if (game::current_state.player_count > 0) {
-                for (int i = 0; i < game::current_state.player_count; ++i) {
-                    reader.Read_Bytes(game::current_state.players[i].tech_fields, sizeof(game::current_state.players[i].tech_fields));
-                    reader.Read_Bytes(game::current_state.players[i].tech_applications, sizeof(game::current_state.players[i].tech_applications));
+            if (state.player_count > 0) {
+                for (int i = 0; i < state.player_count; ++i) {
+                    reader.Read_Bytes(state.players[i].tech_fields, sizeof(state.players[i].tech_fields));
+                    reader.Read_Bytes(state.players[i].tech_applications, sizeof(state.players[i].tech_applications));
                 }
             }
 
             // 4. Read Leaders
-            auto& state = game::current_state;
             for (auto& leader : state.leaders) {
                 leader.employer = game::NO_PLAYER;
             }
@@ -2157,17 +2169,17 @@ namespace NETMOX {
                 if (!SERIAL::Read_Leader_Update(reader, leader)) exitm::Exit_With_Message("invalid combat leader record");
                 if (leader.id == game::NO_LEADER) break;
                 state.leaders.at(leader.id.id) = leader;
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             // 5. Read Star Officer Indexes
-            if (game::current_state.player_count > 0) {
-                for (int i = 0; i < game::current_state.player_count; ++i) {
+            if (state.player_count > 0) {
+                for (int i = 0; i < state.player_count; ++i) {
                     game::Destination_Record_At_Row(state, combat_star_id).officer_id[i] = leader_slots::Decode(reader.Read_Int8());
                 }
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             // 6. Read Planets and Colonies
             const auto next_colony_id = reader.Read_Uint32();
@@ -2199,7 +2211,7 @@ namespace NETMOX {
                     planet.climate = p_climate;
                 }
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             // 7. Read Ships
             std::optional<combat_ship_sync::s_host_allocation> host_allocation;
@@ -2219,23 +2231,23 @@ namespace NETMOX {
 
         // 8. Finalize synchronization state
         for (int i = 0; i < target_info.num_colony_targets; ++i) {
-            if (!game::current_state.colonies.contains(target_info.colony_targets[i].get())) return;
+            if (!state.colonies.contains(target_info.colony_targets[i].get())) return;
         }
         if (network_session.combat_targets) *network_session.combat_targets = target_info;
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        MAINSCR::Update_Ship_Icons_In_Between_Turns(state);
 
         NETMOX::net.player_net_info[MOX::Legacy_Local_Player_Slot()].player_state = NET_PLAYER_STATE_PICK_TARGET_INFO;
         NETMOX::net.sync_state = NET_SYNC_STATE_PICKING_COMBAT_TARGET;
     }
 
-    void __cdecl Decode_You_Are_Target_Info(void* packet_data, uint32_t len) {
+    void Decode_You_Are_Target_Info(game::s_game_state& state, void* packet_data, uint32_t len) {
         NETPROTO::Packet_Reader_ reader(packet_data, len, "invalid combat payload");
 
         // 1. Read Header
         reader.Require(sizeof(s_packet_0x12));
-        const auto destination = Read_Combat_Destination(reader);
+        const auto destination = Read_Combat_Destination(state, reader);
         if (!destination) return;
-        const auto star_id = game::Destination_Row(game::current_state, *destination);
+        const auto star_id = game::Destination_Row(state, *destination);
         int16_t attacker_id = reader.Read_Int16();
         int16_t defender_id = reader.Read_Int16();
         const game::id_colony target_colony_id{reader.Read_Uint32()};
@@ -2253,17 +2265,16 @@ namespace NETMOX {
 
             // 2. Read Player Technology State
             if (attacker_id < MAX_PLAYERS) {
-                reader.Read_Bytes(game::current_state.players[attacker_id].tech_fields, sizeof(game::current_state.players[attacker_id].tech_fields));
-                reader.Read_Bytes(game::current_state.players[attacker_id].tech_applications, sizeof(game::current_state.players[attacker_id].tech_applications));
+                reader.Read_Bytes(state.players[attacker_id].tech_fields, sizeof(state.players[attacker_id].tech_fields));
+                reader.Read_Bytes(state.players[attacker_id].tech_applications, sizeof(state.players[attacker_id].tech_applications));
             }
 
             if (MOX::Legacy_Local_Player_Slot() < MAX_PLAYERS) {
-                reader.Read_Bytes(game::current_state.players.at(MOX::local_player.id).tech_fields, sizeof(game::current_state.players.at(MOX::local_player.id).tech_fields));
-                reader.Read_Bytes(game::current_state.players.at(MOX::local_player.id).tech_applications, sizeof(game::current_state.players.at(MOX::local_player.id).tech_applications));
+                reader.Read_Bytes(state.players.at(MOX::local_player.id).tech_fields, sizeof(state.players.at(MOX::local_player.id).tech_fields));
+                reader.Read_Bytes(state.players.at(MOX::local_player.id).tech_applications, sizeof(state.players.at(MOX::local_player.id).tech_applications));
             }
 
             // 3. Read Leaders
-            auto& state = game::current_state;
             for (auto& leader : state.leaders) {
                 int16_t owner = legacy_world::Encode_Player_Slot(leader.employer);
                 if (owner == attacker_id || owner == MOX::Legacy_Local_Player_Slot()) {
@@ -2289,7 +2300,6 @@ namespace NETMOX {
 
             // 5. Read Targeted Colony Data
             if (target_colony_id != game::NO_COLONY) {
-                auto& state = game::current_state;
                 const auto next_colony_id = reader.Read_Uint32();
                 state.next_colony_id = std::max(state.next_colony_id, next_colony_id);
 
@@ -2335,13 +2345,13 @@ namespace NETMOX {
         }
 
         // 7. Finalize synchronization state
-        const auto& colonies = game::current_state.colonies;
+        const auto& colonies = state.colonies;
         const auto target_colony = colonies.find(target_colony_id);
         NETMOX::net.combat_planet_id = target_colony == colonies.end() ? game::NO_PLANET : target_colony->second.planet_id;
         NETMOX::net.sync_state = NET_SYNC_STATE_COMBAT_RESOLUTION_DISPATCH;
     }
 
-    void __cdecl Decode_Pick_Your_Position(s_net_pack_pick_your_position* packet, uint32_t len) {
+    void Decode_Pick_Your_Position(game::s_game_state& world, s_net_pack_pick_your_position* packet, uint32_t len) {
         if (packet == nullptr || len < sizeof(packet->num_players)) {
             return;
         }
@@ -2355,13 +2365,14 @@ namespace NETMOX {
 
         std::array<s_player, MAX_PLAYERS> players;
         for (int i = 0; i < num_players; ++i) {
-            if (!NETPROTO::Decode_Player(&packet->players[i], sizeof(packet->players[i]), players[i], game::current_state)) return;
+            if (!NETPROTO::Decode_Player(&packet->players[i], sizeof(packet->players[i]), players[i], world)) return;
         }
-        game::current_state.player_count = (int16_t)num_players;
-        for (int i = 0; i < num_players; ++i) ::player_roster::Install(game::current_state, i, players[i]);
+        world.player_count = (int16_t)num_players;
+        for (int i = 0; i < num_players; ++i) ::player_roster::Install(world, i, players[i]);
     }
 
-    void __cdecl Decode_Battle_Results(void* packet_data, uint32_t len) {
+    void Decode_Battle_Results(game::s_game& owner, void* packet_data, uint32_t len) {
+        auto& state = owner.world;
         NETPROTO::Packet_Reader_ reader(packet_data, len, "invalid combat payload");
 
         // 1. Read Header
@@ -2374,7 +2385,7 @@ namespace NETMOX {
         NETMOX::net.player_net_info[attacker_id].combat_result = (int8_t)combat_status;
         NETMOX::net.player_net_info[defender_id].combat_result = (int8_t)combat_status;
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         // 2. Filter: Only unpack if we aren't the reporter
         if (MOX::Legacy_Local_Player_Slot() != reporting_player_id) {
@@ -2382,16 +2393,16 @@ namespace NETMOX {
             // Do not unpack if the reporter is the defender, the attacker is a valid player,
             // and the attacker is a human player (objective == 100 / 'd')
             if (defender_id == reporting_player_id && attacker_id < MAX_PLAYERS) {
-                if (game::current_state.players[attacker_id].objectives == PLAYER_OBJECTIVE_HUMAN) {
+                if (state.players[attacker_id].objectives == PLAYER_OBJECTIVE_HUMAN) {
                     skip_unpack = true;
                 }
             }
 
             if (!skip_unpack) {
                 reader.Require(COMBAT_DESTINATION_BYTES + COMBFIND::STAR_PRESENCE_WIRE_BYTES + sizeof(int16_t) * 2);
-                const auto destination = Read_Combat_Destination(reader);
+                const auto destination = Read_Combat_Destination(state, reader);
                 if (!destination) return;
-                const auto combat_star_id = game::Destination_Row(game::current_state, *destination);
+                const auto combat_star_id = game::Destination_Row(state, *destination);
 
                 COMBFIND::Decode_Star_Player_Presence(&reader, network_session.Combat_Presence(combat_star_id));
 
@@ -2399,32 +2410,30 @@ namespace NETMOX {
 
                 const game::id_planet combat_planet_idx{reader.Read_Uint32()};
 
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
 
                 // 3. Unpack Tech Applications and Officer Indexes
                 if (attacker_id < MAX_PLAYERS) {
-                    reader.Read_Bytes(game::current_state.players[attacker_id].tech_applications, sizeof(game::current_state.players[attacker_id].tech_applications));
-                    game::Destination_Record_At_Row(game::current_state, combat_star_id).officer_id[attacker_id] = leader_slots::Decode(reader.Read_Int8());
+                    reader.Read_Bytes(state.players[attacker_id].tech_applications, sizeof(state.players[attacker_id].tech_applications));
+                    game::Destination_Record_At_Row(state, combat_star_id).officer_id[attacker_id] = leader_slots::Decode(reader.Read_Int8());
                 }
 
                 if (defender_id < MAX_PLAYERS) {
-                    reader.Read_Bytes(game::current_state.players[defender_id].tech_applications, sizeof(game::current_state.players[defender_id].tech_applications));
-                    game::Destination_Record_At_Row(game::current_state, combat_star_id).officer_id[defender_id] = leader_slots::Decode(reader.Read_Int8());
+                    reader.Read_Bytes(state.players[defender_id].tech_applications, sizeof(state.players[defender_id].tech_applications));
+                    game::Destination_Record_At_Row(state, combat_star_id).officer_id[defender_id] = leader_slots::Decode(reader.Read_Int8());
                 }
 
                 // 4. Unpack Surviving Leaders
-                auto& state = game::current_state;
                 while (true) {
                     s_leader_data leader{};
                     if (!SERIAL::Read_Leader_Update(reader, leader)) exitm::Exit_With_Message("invalid combat leader record");
                     if (leader.id == game::NO_LEADER) break;
                     state.leaders.at(leader.id.id) = leader;
                 }
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
 
                 // 5. Unpack Colony Fate
                 if (combat_planet_idx != game::NO_PLANET) {
-                    auto& state = game::current_state;
                     auto& planet = state.planets.at(combat_planet_idx);
                     const auto old_colony = planet.colony_id;
                     const auto next_colony_id = reader.Read_Uint32();
@@ -2461,84 +2470,83 @@ namespace NETMOX {
                         state.colonies.insert_or_assign(colony.id, colony);
                         for (auto& queue : state.colony_reservations) std::erase(queue, new_colony);
                         planet.colony_id = new_colony;
-                        COLCALC::Compute_Star_Colony_Stuff(&game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, combat_star_id)));
+                        COLCALC::Compute_Star_Colony_Stuff(state, state.stars.at(game::Star_Key_At_Row(state, combat_star_id)));
                     }
                 }
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
 
                 // 6. Unpack Ships and Process Casualties
-                auto& ship_state = game::current_state;
                 std::set<game::id_ship> replaceable;
-                for (const auto key : game::Ships_In_Battle_Orbit(ship_state, combat_star_id, nullptr)) {
-                    const auto owner = ship_state.ships.at(key).owner;
-                    if (owner == factions::From_Legacy(attacker_id) || owner == factions::From_Legacy(defender_id)) replaceable.insert(key);
+                for (const auto key : game::Ships_In_Battle_Orbit(state, combat_star_id, nullptr)) {
+                    const auto faction = state.ships.at(key).owner;
+                    if (faction == factions::From_Legacy(attacker_id) || faction == factions::From_Legacy(defender_id)) replaceable.insert(key);
                 }
                 combat_ship_sync::s_batch survivors;
-                if (!combat_ship_sync::Read_Batch(reader, ship_state, survivors,
+                if (!combat_ship_sync::Read_Batch(reader, state, survivors,
                         game::id_player{static_cast<uint32_t>(reporting_player_id)}, nullptr, &replaceable))
                     exitm::Exit_With_Message("invalid combat survivor list");
-                for (const auto key : combat_ship_sync::Casualty_Keys(ship_state, survivors, combat_star_id, factions::From_Legacy(attacker_id), factions::From_Legacy(defender_id))) {
-                    if (const auto ship_entry = ship_state.ships.find(key); ship_entry != ship_state.ships.end()) {
+                for (const auto key : combat_ship_sync::Casualty_Keys(state, survivors, combat_star_id, factions::From_Legacy(attacker_id), factions::From_Legacy(defender_id))) {
+                    if (const auto ship_entry = state.ships.find(key); ship_entry != state.ships.end()) {
                         auto* ship = &ship_entry->second;
                         ship->officer_id = game::NO_LEADER;
-                        SHIPS::Kill_Ship(ship_state, *ship);
+                        SHIPS::Kill_Ship(state, *ship);
                     }
                 }
-                combat_ship_sync::Apply_Batch(ship_state, survivors);
-                RUSS::Mox_Update();
+                combat_ship_sync::Apply_Batch(state, survivors);
+                RUSS::Mox_Update(owner);
             }
         }
 
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        MAINSCR::Update_Ship_Icons_In_Between_Turns(state);
         NETMOX::net.player_net_info[reporting_player_id].player_state = NET_PLAYER_STATE_HUMAN_DIPLOMACY_ACTIVE;
     }
 
-    void __cdecl Decode_Dragon_Info(const void* payload, uint32_t len) {
+    void Decode_Dragon_Info(const game::s_game_state& state, const void* payload, uint32_t len) {
         if (payload == nullptr || len != sizeof(uint32_t)) return;
         SERIAL::Reader_ reader(payload, len, "invalid dragon target");
-        const auto& state = game::current_state;
         const auto colony = state.colonies.find(game::id_colony{reader.Read_Uint32()});
         if (colony == state.colonies.end()) return;
         const auto planet_idx = colony->second.planet_id;
 
         net.combat_planet_id = planet_idx;
-        net.combat_destination = {game::e_star_destination::star, game::current_state.planets.at(planet_idx).star_id};
+        net.combat_destination = {game::e_star_destination::star, state.planets.at(planet_idx).star_id};
     }
 
-    void __cdecl Send_Dragon_Info(game::id_colony colony_id) {
+    void Send_Dragon_Info(game::s_game& owner, game::id_colony colony_id) {
         std::array<uint8_t, sizeof(uint32_t)> packet{};
         SERIAL::Writer_ writer(packet.data(), packet.size(), "invalid dragon target");
         writer.Write_Uint32(colony_id.id);
 
-        int8_t owner = legacy_world::Encode_Player_Slot(game::current_state.colonies.at(colony_id).owner);
-        int16_t network_player_id = game::current_state.players[owner].network_player_id;
+        const int8_t colony_owner = legacy_world::Encode_Player_Slot(owner.world.colonies.at(colony_id).owner);
+        int16_t network_player_id = owner.world.players[colony_owner].network_player_id;
 
-        Mox_Send_Message(network_player_id, NET_PACKET_DRAGON_INFO, packet.data(), writer.Length());
+        Mox_Send_Message(owner, network_player_id, NET_PACKET_DRAGON_INFO, packet.data(), writer.Length());
     }
 
-    void __cdecl Decode_Drop_Out_Info(game::id_player player, s_net_pack_drop_out_info* drop_out_info) {
-        Apply_Drop_Out_Info(player, drop_out_info, false);
+    void Decode_Drop_Out_Info(game::s_game_state& world, game::id_player player, s_net_pack_drop_out_info* drop_out_info) {
+        Apply_Drop_Out_Info(world, player, drop_out_info, false);
     }
 
-    void __cdecl Decode_Player_Disconnected_Info(void* data, uint32_t len) {
+    void Decode_Player_Disconnected_Info(game::s_game_state& world, void* data, uint32_t len) {
         if (data == nullptr || len != sizeof(s_net_pack_player_disconnected_info_)) {
             return;
         }
 
         s_net_pack_player_disconnected_info_* packet = (s_net_pack_player_disconnected_info_*)data;
-        Apply_Drop_Out_Info(legacy_world::Decode_Player_Slot(packet->player_idx), &packet->drop_out_info, true);
+        Apply_Drop_Out_Info(world, legacy_world::Decode_Player_Slot(packet->player_idx), &packet->drop_out_info, true);
     }
 
-    void __cdecl Send_Battle_Results(game::s_star_destination destination, game::owner_slot attacker, game::owner_slot target,
+    void Send_Battle_Results(game::s_game& owner, game::s_star_destination destination, game::owner_slot attacker, game::owner_slot target,
         game::owner_slot defender, game::id_planet combat_planet_id, int16_t combat_result,
         const COMBFIND::s_star_presence* presence) {
         Scoped_Net_Update_Suspension_ suspend_net_updates;
+        const auto& state = owner.world;
         const auto attacking_player = factions::Player(attacker);
         const auto target_player = factions::Player(target);
         bool include_remote_state =
             net.local_net_id != net.net_host_id &&
             (factions::From_Player(MOX::local_player) != target || attacking_player == game::NO_PLAYER ||
-                game::current_state.players[attacking_player.id].objectives != PLAYER_OBJECTIVE_HUMAN);
+                state.players[attacking_player.id].objectives != PLAYER_OBJECTIVE_HUMAN);
 
         allocate::Push_Block(MOX::screen_seg);
         uint32_t alloc_size = include_remote_state ? NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES : sizeof(int16_t) * 4;
@@ -2560,24 +2568,22 @@ namespace NETMOX {
             writer.Write_Int16(defender.code);
             writer.Write_Uint32(combat_planet_id.id);
 
-            RUSS::Mox_Update();
-
-            const auto& state = game::current_state;
+            RUSS::Mox_Update(owner);
             const auto& star = destination.kind == game::e_star_destination::antares
                 ? state.antares_destination : state.stars.at(destination.star_id.get());
             if (attacking_player != game::NO_PLAYER) {
                 const auto player_id = attacking_player.id;
-                writer.Write_Bytes(game::current_state.players[player_id].tech_applications, sizeof(game::current_state.players[player_id].tech_applications));
+                writer.Write_Bytes(state.players[player_id].tech_applications, sizeof(state.players[player_id].tech_applications));
                 writer.Write_Int8(leader_slots::Encode(star.officer_id[player_id]));
             }
 
             if (target_player != game::NO_PLAYER) {
                 const auto target_player_id = target_player.id;
-                writer.Write_Bytes(game::current_state.players[target_player_id].tech_applications, sizeof(game::current_state.players[target_player_id].tech_applications));
+                writer.Write_Bytes(state.players[target_player_id].tech_applications, sizeof(state.players[target_player_id].tech_applications));
                 writer.Write_Int8(leader_slots::Encode(star.officer_id[target_player_id]));
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             for (int16_t i = 0; i < MAX_LEADERS; i++) {
                 const auto& leader = state.leaders.at(i);
@@ -2588,11 +2594,11 @@ namespace NETMOX {
 
             writer.Write_Int16(-1);
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             if (combat_planet_id != game::NO_PLANET) {
-                const auto& planet = game::current_state.planets.at(combat_planet_id);
-                writer.Write_Uint32(game::current_state.next_colony_id);
+                const auto& planet = state.planets.at(combat_planet_id);
+                writer.Write_Uint32(state.next_colony_id);
                 writer.Write_Uint32(planet.colony_id.id);
                 writer.Write_Int8(planet.planet_type);
                 writer.Write_Char(planet.climate);
@@ -2602,7 +2608,7 @@ namespace NETMOX {
                 }
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             writer.Write_Int16(static_cast<int16_t>(state.ship_slots.size()));
             const auto* order = game::Received_Combat_Order(state, game::Destination_Row(state, destination));
@@ -2621,16 +2627,16 @@ namespace NETMOX {
 
             writer.Write_Int16(-1);
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
 
         int32_t size = (int32_t)writer.Length();
-        NETMOX::Mox_Send_Message(net.local_net_id, NET_PACKET_BATTLE_RESULTS, packet, (uint32_t)size);
+        NETMOX::Mox_Send_Message(owner, net.local_net_id, NET_PACKET_BATTLE_RESULTS, packet, (uint32_t)size);
 
         allocate::Pop_Block(MOX::screen_seg);
     }
 
-    void __cdecl Send_You_Are_Target_Info(
+    void Send_You_Are_Target_Info(game::s_game& owner,
         game::id_player target,
         game::owner_slot other,
         game::owner_slot defender,
@@ -2638,7 +2644,8 @@ namespace NETMOX {
         game::s_star_destination destination,
         const COMBFIND::s_battle_search& search) {
         Scoped_Net_Update_Suspension_ suspend_net_updates;
-        const auto star_idx = game::Destination_Row(game::current_state, destination);
+        const auto& state = owner.world;
+        const auto star_idx = game::Destination_Row(state, destination);
         if (target.id >= MAX_PLAYERS || star_idx < 0) return;
         const auto target_player_idx = target.id;
         const auto other_player = factions::Player(other);
@@ -2654,25 +2661,23 @@ namespace NETMOX {
         writer.Write_Int16(defender.code);
         writer.Write_Uint32(colony_id.id);
 
-        if (game::current_state.players[target_player_idx].network_player_id != net.local_net_id) {
+        if (state.players[target_player_idx].network_player_id != net.local_net_id) {
             writer.Require(COMBFIND::STAR_PRESENCE_WIRE_BYTES);
             COMBFIND::Send_Star_Player_Presence(&writer, search.stars[star_idx]);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             if (other_player != game::NO_PLAYER) {
                 const auto other_player_idx = other_player.id;
-                writer.Write_Bytes(game::current_state.players[other_player_idx].tech_fields, sizeof(game::current_state.players[other_player_idx].tech_fields));
-                writer.Write_Bytes(game::current_state.players[other_player_idx].tech_applications, sizeof(game::current_state.players[other_player_idx].tech_applications));
+                writer.Write_Bytes(state.players[other_player_idx].tech_fields, sizeof(state.players[other_player_idx].tech_fields));
+                writer.Write_Bytes(state.players[other_player_idx].tech_applications, sizeof(state.players[other_player_idx].tech_applications));
             }
 
             if (target_player_idx < MAX_PLAYERS) {
-                writer.Write_Bytes(game::current_state.players[target_player_idx].tech_fields, sizeof(game::current_state.players[target_player_idx].tech_fields));
-                writer.Write_Bytes(game::current_state.players[target_player_idx].tech_applications, sizeof(game::current_state.players[target_player_idx].tech_applications));
+                writer.Write_Bytes(state.players[target_player_idx].tech_fields, sizeof(state.players[target_player_idx].tech_fields));
+                writer.Write_Bytes(state.players[target_player_idx].tech_applications, sizeof(state.players[target_player_idx].tech_applications));
             }
 
-            RUSS::Mox_Update();
-
-            const auto& state = game::current_state;
+            RUSS::Mox_Update(owner);
             for (int16_t i = 0; i < MAX_LEADERS; ++i) {
                 const auto& leader = state.leaders.at(i);
                 if (leader.employer != game::NO_PLAYER && (leader.employer == other_player || leader.employer == target)) {
@@ -2692,33 +2697,33 @@ namespace NETMOX {
                 writer.Write_Int8(leader_slots::Encode(star.officer_id[target_player_idx]));
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             if (colony_id != game::NO_COLONY) {
-                const auto& colony = game::current_state.colonies.at(colony_id);
+                const auto& colony = state.colonies.at(colony_id);
                 const auto planet_idx = colony.planet_id;
 
-                writer.Write_Uint32(game::current_state.next_colony_id);
+                writer.Write_Uint32(state.next_colony_id);
                 writer.Write_Uint32(planet_idx.id);
-                writer.Write_Int8(game::current_state.planets.at(planet_idx).planet_type);
-                writer.Write_Char(game::current_state.planets.at(planet_idx).climate);
+                writer.Write_Int8(state.planets.at(planet_idx).planet_type);
+                writer.Write_Char(state.planets.at(planet_idx).climate);
                 SERIAL::Write_Colony_Packet_Fields(writer, state, colony);
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             if (state.creation_budget.enabled) combat_ship_sync::Write_Host_Allocation(writer, state);
-            writer.Write_Int16((int16_t)static_cast<int16_t>(game::current_state.ship_slots.size()));
+            writer.Write_Int16((int16_t)static_cast<int16_t>(state.ship_slots.size()));
 
-            if (static_cast<int16_t>(game::current_state.ship_slots.size()) > 0) {
-                for (int16_t i = 0; i < std::ssize(game::current_state.ship_slots); ++i) {
-                    if (game::current_state.ship_slots[i] == game::NO_SHIP) continue;
+            if (static_cast<int16_t>(state.ship_slots.size()) > 0) {
+                for (int16_t i = 0; i < std::ssize(state.ship_slots); ++i) {
+                    if (state.ship_slots[i] == game::NO_SHIP) continue;
                     const auto& ship = ship_slots::At(state, i);
                     if (ship.status != 5 && ship.position.kind == game::e_ship_location::at_star && ships::Destination(ship.position) == destination) {
                         const auto owner = ship.owner;
                         if (owner == other || owner == factions::From_Player(target)) {
                             writer.Write_Int16(i);
-                            SERIAL::Write_Ship_Packet(writer, ship_slots::At(game::current_state, i));
+                            SERIAL::Write_Ship_Packet(writer, ship_slots::At(state, i));
                         }
                     }
                 }
@@ -2726,19 +2731,20 @@ namespace NETMOX {
 
             writer.Write_Int16(-1);
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
 
         int32_t msg_len = (int32_t)writer.Length();
-        NETMOX::Mox_Send_Message(game::current_state.players[target_player_idx].network_player_id, NET_PACKET_YOU_ARE_TARGET_INFO, packet, (uint32_t)msg_len);
+        NETMOX::Mox_Send_Message(owner, state.players[target_player_idx].network_player_id, NET_PACKET_YOU_ARE_TARGET_INFO, packet, (uint32_t)msg_len);
 
         allocate::Pop_Block(MOX::screen_seg);
     }
 
-    void __cdecl Send_Pick_Target_Info(game::id_player player, game::s_star_destination destination,
+    void Send_Pick_Target_Info(game::s_game& owner, game::id_player player, game::s_star_destination destination,
         const s_combfind_target& target_info, const COMBFIND::s_star_presence& presence) {
         Scoped_Net_Update_Suspension_ suspend_net_updates;
-        const auto star_idx = game::Destination_Row(game::current_state, destination);
+        const auto& state = owner.world;
+        const auto star_idx = game::Destination_Row(state, destination);
         if (player.id >= MAX_PLAYERS || star_idx < 0) return;
         const auto player_idx = player.id;
         allocate::Push_Block(MOX::screen_seg);
@@ -2754,43 +2760,41 @@ namespace NETMOX {
         for (const auto& faction : target_info.faction_targets) writer.Write_Int16(static_cast<int16_t>(faction.get().code));
         writer.Write_Int16(target_info.num_player_targets);
 
-        if (game::current_state.players[player_idx].network_player_id != net.local_net_id) {
+        if (state.players[player_idx].network_player_id != net.local_net_id) {
             writer.Require(COMBFIND::STAR_PRESENCE_WIRE_BYTES);
             COMBFIND::Send_Star_Player_Presence(&writer, presence);
 
-            if (game::current_state.player_count > 0) {
-                for (int16_t i = 0; i < game::current_state.player_count; i++) {
-                    writer.Write_Bytes(game::current_state.players[i].tech_fields, sizeof(game::current_state.players[i].tech_fields));
-                    writer.Write_Bytes(game::current_state.players[i].tech_applications, sizeof(game::current_state.players[i].tech_applications));
+            if (state.player_count > 0) {
+                for (int16_t i = 0; i < state.player_count; i++) {
+                    writer.Write_Bytes(state.players[i].tech_fields, sizeof(state.players[i].tech_fields));
+                    writer.Write_Bytes(state.players[i].tech_applications, sizeof(state.players[i].tech_applications));
                 }
             }
 
-            RUSS::Mox_Update();
-
-            const auto& state = game::current_state;
+            RUSS::Mox_Update(owner);
             for (int16_t i = 0; i < MAX_LEADERS; i++) {
                 SERIAL::Write_Leader_Update(writer, state.leaders.at(i));
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
             }
 
             writer.Write_Int16(-1);
 
             const auto& star = destination.kind == game::e_star_destination::antares
                 ? state.antares_destination : state.stars.at(destination.star_id.get());
-            if (game::current_state.player_count > 0) {
-                for (int16_t i = 0; i < game::current_state.player_count; i++) {
+            if (state.player_count > 0) {
+                for (int16_t i = 0; i < state.player_count; i++) {
                     writer.Write_Int8(leader_slots::Encode(star.officer_id[i]));
                 }
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
-            writer.Write_Uint32(game::current_state.next_colony_id);
+            writer.Write_Uint32(state.next_colony_id);
 
             for (int i = 0; i < 5; i++) {
                 const auto planet_idx = star.orbit_planet_ids[i];
                 if (planet_idx != game::NO_PLANET) {
-                    const auto& planet = game::current_state.planets.at(planet_idx);
+                    const auto& planet = state.planets.at(planet_idx);
                     writer.Write_Uint32(planet.colony_id.id);
                     writer.Write_Int8(planet.planet_type);
                     writer.Write_Char(planet.climate);
@@ -2801,19 +2805,19 @@ namespace NETMOX {
                 }
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             if (state.creation_budget.enabled) combat_ship_sync::Write_Host_Allocation(writer, state);
-            writer.Write_Int16((int16_t)static_cast<int16_t>(game::current_state.ship_slots.size()));
+            writer.Write_Int16((int16_t)static_cast<int16_t>(state.ship_slots.size()));
 
-            if (static_cast<int16_t>(game::current_state.ship_slots.size()) > 0) {
-                for (int16_t i = 0; i < std::ssize(game::current_state.ship_slots); ++i) {
-                    if (game::current_state.ship_slots[i] == game::NO_SHIP) continue;
+            if (static_cast<int16_t>(state.ship_slots.size()) > 0) {
+                for (int16_t i = 0; i < std::ssize(state.ship_slots); ++i) {
+                    if (state.ship_slots[i] == game::NO_SHIP) continue;
                     const auto& ship = ship_slots::At(state, i);
                     if (ship.status != 5 && ship.position.kind == game::e_ship_location::at_star && ships::Destination(ship.position) == destination) {
                         writer.Write_Int16(i);
-                        SERIAL::Write_Ship_Packet(writer, ship_slots::At(game::current_state, i));
-                        RUSS::Mox_Update();
+                        SERIAL::Write_Ship_Packet(writer, ship_slots::At(state, i));
+                        RUSS::Mox_Update(owner);
                     }
                 }
             }
@@ -2821,10 +2825,10 @@ namespace NETMOX {
             writer.Write_Int16(-1);
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         int32_t diff = static_cast<int32_t>(writer.Length());
-        NETMOX::Mox_Send_Message(game::current_state.players[player_idx].network_player_id, NET_PACKET_PICK_TARGET_INFO, packet, (uint32_t)diff);
+        NETMOX::Mox_Send_Message(owner, state.players[player_idx].network_player_id, NET_PACKET_PICK_TARGET_INFO, packet, (uint32_t)diff);
 
         allocate::Pop_Block(MOX::screen_seg);
     }

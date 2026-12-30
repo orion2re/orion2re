@@ -421,7 +421,7 @@ namespace debug_game_editors {
             COLCALC::Update_Player_Stats(&player);
             SHIPMOVE::Update_All_Ship_Ranges(game::current_state);
             SHIPMOVE::Recalculate_All_Moving_Fleets();
-            SHIPS::Build_Ship_Icons();
+            SHIPS::Build_Ship_Icons(game::current_state);
             Request_Redraw_();
         }
 

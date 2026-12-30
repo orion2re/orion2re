@@ -30,7 +30,7 @@ namespace GEO {
      * @param out_y Output y coordinate relative to the star.
      * @param orbit_pos Output orbit animation frame.
      */
-    void __cdecl Get_Orbit_Display_X_Y(int16_t star_idx, int32_t orbit_idx, int32_t* out_x, int32_t* out_y, int32_t* orbit_pos);
+    void Get_Orbit_Display_X_Y(int32_t stardate, int16_t star_idx, int32_t orbit_idx, int32_t* out_x, int32_t* out_y, int32_t* orbit_pos);
     /** Returns the nearest orbit slot for a display-space orbit coordinate.
      * @param x Relative x coordinate.
      * @param y Relative y coordinate.

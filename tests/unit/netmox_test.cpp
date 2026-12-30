@@ -463,7 +463,7 @@ DOCTEST_TEST_CASE("host target selection refreshes ship icons before entering co
     writer.Write_Int16(0);
     const int previous_refreshes = TEST_NETMOX_UI::ship_icon_refresh_count;
 
-    NETMOX::Decode_Pick_Target_Info(packet.data(), static_cast<uint32_t>(packet.size()));
+    NETMOX::Decode_Pick_Target_Info(game::current_game, packet.data(), static_cast<uint32_t>(packet.size()));
 
     DOCTEST_CHECK(TEST_NETMOX_UI::ship_icon_refresh_count == previous_refreshes + 1);
     DOCTEST_CHECK(TEST_NETMOX_UI::last_refresh_sync_state == NET_SYNC_STATE_READY);
@@ -476,7 +476,7 @@ DOCTEST_TEST_CASE("host target selection refreshes ship icons before entering co
     roster.colonies.erase(wide_target);
     targets->num_colony_targets = 0;
     NETMOX::net.sync_state = NET_SYNC_STATE_READY;
-    NETMOX::Decode_Pick_Target_Info(packet.data(), static_cast<uint32_t>(packet.size()));
+    NETMOX::Decode_Pick_Target_Info(game::current_game, packet.data(), static_cast<uint32_t>(packet.size()));
     DOCTEST_CHECK(NETMOX::net.sync_state == NET_SYNC_STATE_READY);
     DOCTEST_CHECK(targets->num_colony_targets == 0);
 }
@@ -741,11 +741,11 @@ DOCTEST_TEST_CASE("combat target header preserves a wide colony ID") {
     writer.Write_Int16(1);
     writer.Write_Uint32(colony->id);
     DOCTEST_REQUIRE(writer.Length() == packet.size());
-    NETMOX::Decode_You_Are_Target_Info(packet.data(), packet.size());
+    NETMOX::Decode_You_Are_Target_Info(game::current_state, packet.data(), packet.size());
     DOCTEST_CHECK(NETMOX::net.combat_planet_id.get() == *planet);
 
     NETMOX::net.combat_planet_id = game::NO_PLANET;
-    NETMOX::Decode_Dragon_Info(packet.data() + NETMOX::COMBAT_DESTINATION_BYTES + 2 * sizeof(int16_t), sizeof(uint32_t));
+    NETMOX::Decode_Dragon_Info(game::current_state, packet.data() + NETMOX::COMBAT_DESTINATION_BYTES + 2 * sizeof(int16_t), sizeof(uint32_t));
     DOCTEST_CHECK(NETMOX::net.combat_planet_id.get() == *planet);
 }
 
@@ -810,7 +810,7 @@ DOCTEST_TEST_CASE("pick-position packet preserves expanded freight storage") {
 
     g_pick_position_payload.clear();
     netcode::g_net_send_hook = &Capture_Pick_Position_;
-    NETMOX::Send_Pick_Your_Position(123);
+    NETMOX::Send_Pick_Your_Position(game::current_game, 123);
     netcode::g_net_send_hook = nullptr;
 
     constexpr uint32_t expected_size =
@@ -819,7 +819,7 @@ DOCTEST_TEST_CASE("pick-position packet preserves expanded freight storage") {
     DOCTEST_REQUIRE(g_pick_position_payload.size() == expected_size);
 
     game::current_state.players = player_roster::Make_Roster();
-    NETMOX::Decode_Pick_Your_Position(
+    NETMOX::Decode_Pick_Your_Position(game::current_state,
             (s_net_pack_pick_your_position*)g_pick_position_payload.data(),
             (uint32_t)g_pick_position_payload.size());
     DOCTEST_CHECK((
@@ -832,7 +832,7 @@ DOCTEST_TEST_CASE("pick-position packet preserves expanded freight storage") {
     DOCTEST_CHECK(game::current_state.players[0].opportunity_planet_id[MAX_PLAYERS - 1] == game::NO_PLANET);
 
     game::current_state.player_count = 3;
-    NETMOX::Decode_Pick_Your_Position(
+    NETMOX::Decode_Pick_Your_Position(game::current_state,
             (s_net_pack_pick_your_position*)g_pick_position_payload.data(),
             (uint32_t)g_pick_position_payload.size() - 1);
     DOCTEST_CHECK(game::current_state.player_count == 3);
@@ -840,7 +840,7 @@ DOCTEST_TEST_CASE("pick-position packet preserves expanded freight storage") {
     s_net_pack_pick_your_position* packet =
             (s_net_pack_pick_your_position*)g_pick_position_payload.data();
     packet->num_players = MAX_PLAYERS + 1;
-    NETMOX::Decode_Pick_Your_Position(
+    NETMOX::Decode_Pick_Your_Position(game::current_state,
             packet, (uint32_t)g_pick_position_payload.size());
     DOCTEST_CHECK(game::current_state.player_count == 3);
 }
@@ -945,7 +945,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     std::ranges::copy(state.message_count, expected_n_msgs.begin());
 
     std::vector<uint8_t> payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const uint32_t payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), (uint32_t)payload.size());
+    const uint32_t payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, payload.data(), (uint32_t)payload.size());
     SERIAL::Reader_ prefix(payload.data(), payload_len, "invalid test snapshot prefix");
     DOCTEST_CHECK(prefix.Read_Int16() == expected_net.host_election_id);
     DOCTEST_CHECK(prefix.Read_Uint32() == expected_stardate);
@@ -979,7 +979,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     game::current_session.map.cur_map_y = -21;
     game::current_session.map.cur_map_scale = 42;
     const auto guest_session = game::current_session;
-    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(payload.data(), payload_len, 1) == 1);
+    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(game::current_game, payload.data(), payload_len, 1) == 1);
     DOCTEST_CHECK(game::current_session == guest_session);
 
 
@@ -1048,7 +1048,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     DOCTEST_CHECK(game::current_state.history_metadata == expected_history);
 
     std::vector<uint8_t> payload_roundtrip(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const uint32_t payload_roundtrip_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload_roundtrip.data(), (uint32_t)payload_roundtrip.size());
+    const uint32_t payload_roundtrip_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, payload_roundtrip.data(), (uint32_t)payload_roundtrip.size());
     DOCTEST_CHECK(payload_roundtrip_len == payload_len);
     DOCTEST_CHECK(std::memcmp(payload_roundtrip.data(), payload.data(), payload_len) == 0);
 
@@ -1059,7 +1059,7 @@ DOCTEST_TEST_CASE("explicit snapshots use their owner without borrowing the live
     Fill_Netmox_Roundtrip_State_();
     const auto encode_live = [] {
         std::vector<uint8_t> bytes(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
-        bytes.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(bytes.data(), bytes.size()));
+        bytes.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, bytes.data(), bytes.size()));
         return bytes;
     };
     const auto before = encode_live();
@@ -1084,7 +1084,7 @@ DOCTEST_TEST_CASE("explicit snapshots use their owner without borrowing the live
         payload.data(), payload.size());
     DOCTEST_CHECK(encode_live() == before);
     DOCTEST_CHECK(std::memcmp(&prior_transport, &NETMOX::net, sizeof(prior_transport)) == 0);
-    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(payload.data(), size, 1));
+    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(game::current_game, payload.data(), size, 1));
     DOCTEST_CHECK(game::current_session == prior_session);
     const auto& live = game::current_state;
     DOCTEST_CHECK(live.stardate == world.stardate);
@@ -1123,7 +1123,7 @@ DOCTEST_TEST_CASE("rejected snapshots preserve native state, peer session and ba
     const auto sent_stardate = world.stardate;
     const auto sent_ship_count = world.ship_slots.size();
     DOCTEST_SUBCASE("late native rejection") {
-        size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), payload.size());
+        size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, payload.data(), payload.size());
         // A trailing byte is rejected after the native records have been read.
         payload[size++] = 0;
     }
@@ -1131,7 +1131,7 @@ DOCTEST_TEST_CASE("rejected snapshots preserve native state, peer session and ba
         lua_payload = true;
         TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(true);
         TEST_LUA_NETWORK::Set_Capture_Regular_State_(true);
-        size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), payload.size());
+        size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, payload.data(), payload.size());
         payload[size - 1] = 0;
     }
     DOCTEST_SUBCASE("late saved-game Lua rejection") {
@@ -1139,7 +1139,7 @@ DOCTEST_TEST_CASE("rejected snapshots preserve native state, peer session and ba
         saved_state = true;
         TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(true);
         TEST_LUA_NETWORK::Set_Queued_Load_State_(true);
-        size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), payload.size());
+        size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, payload.data(), payload.size());
         payload[size - 1] = 0;
     }
     TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(false);
@@ -1162,7 +1162,7 @@ DOCTEST_TEST_CASE("rejected snapshots preserve native state, peer session and ba
     const std::vector<uint8_t> baseline{1, 2, 3};
     NETMOX::Store_Snapshot_Baseline(baseline);
     std::vector<uint8_t> before(payload.size());
-    before.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(before.data(), before.size()));
+    before.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, before.data(), before.size()));
     for (const bool differential : {false, true}) {
         DOCTEST_CAPTURE(differential);
         std::vector<uint8_t> received(payload.size());
@@ -1172,7 +1172,7 @@ DOCTEST_TEST_CASE("rejected snapshots preserve native state, peer session and ba
         if (!differential) std::copy_n(payload.begin(), size, received.begin());
         TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(lua_payload);
         DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(
-            received.data(), received_size, differential ? 0 : 1));
+            game::current_game, received.data(), received_size, differential ? 0 : 1));
         if (lua_payload) {
             DOCTEST_CHECK(TEST_LUA_NETWORK::world_date_at_prepare == prior_world->stardate);
             DOCTEST_CHECK(TEST_LUA_NETWORK::candidate_date_at_prepare == sent_stardate);
@@ -1181,7 +1181,7 @@ DOCTEST_TEST_CASE("rejected snapshots preserve native state, peer session and ba
         DOCTEST_CHECK(&world.stars.at(first_star) == prior_star);
         TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(false);
         std::vector<uint8_t> after(payload.size());
-        after.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(after.data(), after.size()));
+        after.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, after.data(), after.size()));
         DOCTEST_CHECK(after == before);
         DOCTEST_CHECK(world == *prior_world);
         DOCTEST_CHECK(game::current_session == prior_session);
@@ -1217,7 +1217,7 @@ DOCTEST_TEST_CASE("Lua state extends the current native snapshot") {
 
     std::vector<uint8_t> payload(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
     const uint32_t payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(
-        payload.data(), static_cast<uint32_t>(payload.size()));
+        game::current_game, payload.data(), static_cast<uint32_t>(payload.size()));
     SERIAL::Reader_ envelope(
         payload.data(), payload_len, "invalid test Lua network envelope");
     envelope.Skip(sizeof(uint32_t) + sizeof(uint16_t) * 2);
@@ -1264,7 +1264,7 @@ DOCTEST_TEST_CASE("Lua state extends the current native snapshot") {
     game::current_state.players[0].network_player_id = -1;
     game::current_state.players[1].bc = 0;
     DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(
-        payload.data(), payload_len, 1) == 1);
+        game::current_game, payload.data(), payload_len, 1) == 1);
     DOCTEST_CHECK(game::current_state.stardate == 35200);
     DOCTEST_CHECK((game::current_state.players[0].network_player_id == 306));
     DOCTEST_CHECK((game::current_state.players[1].bc == expected_player_bc));
@@ -1284,7 +1284,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     strlcpy(game_origin::state.player_names, "_ir_tom", sizeof(game_origin::state.player_names));
 
     std::vector<uint8_t> base_payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const uint32_t base_payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(base_payload.data(), (uint32_t)base_payload.size());
+    const uint32_t base_payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, base_payload.data(), (uint32_t)base_payload.size());
 
     NETMOX::Store_Snapshot_Baseline({base_payload.data(), base_payload_len});
 
@@ -1347,7 +1347,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     std::ranges::copy(game::current_state.message_count, expected_n_msgs.begin());
 
     std::vector<uint8_t> next_payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const uint32_t next_payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(next_payload.data(), (uint32_t)next_payload.size());
+    const uint32_t next_payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, next_payload.data(), (uint32_t)next_payload.size());
 
     std::vector<uint8_t> diff_payload(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES - next_payload_len);
     const int32_t diff_payload_len = NETMOX::Make_Difference_Buffer(
@@ -1373,7 +1373,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     game::current_state.history_metadata = {};
     game_random::Set_Random_Seed(0);
 
-    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(diff_payload.data(), (size_t)diff_payload_len, 0) == 1);
+    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(game::current_game, diff_payload.data(), (size_t)diff_payload_len, 0) == 1);
 
     DOCTEST_CHECK(game_origin::state.date.year == 2026);
     DOCTEST_CHECK(game_origin::state.date.month == 11);
@@ -1407,7 +1407,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     DOCTEST_CHECK(game::current_state.history_metadata == expected_history);
 
     std::vector<uint8_t> payload_roundtrip(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const uint32_t payload_roundtrip_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload_roundtrip.data(), (uint32_t)payload_roundtrip.size());
+    const uint32_t payload_roundtrip_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, payload_roundtrip.data(), (uint32_t)payload_roundtrip.size());
     DOCTEST_CHECK(payload_roundtrip_len == next_payload_len);
     DOCTEST_CHECK(std::memcmp(payload_roundtrip.data(), next_payload.data(), next_payload_len) == 0);
 }
@@ -1478,7 +1478,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode suppresses live network updates whi
 
     std::vector<uint8_t> payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
     const int32_t expected_bc = game::current_state.players[1].bc;
-    const uint32_t payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), (uint32_t)payload.size());
+    const uint32_t payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, payload.data(), (uint32_t)payload.size());
 
     DOCTEST_CHECK(payload_len > 0);
     DOCTEST_CHECK(g_net_update_hook_invocations == 0);
@@ -1495,10 +1495,10 @@ DOCTEST_TEST_CASE("client snapshots retain host creation allowances regardless o
     const auto expected = state.creation_budget;
     const auto count = state.ship_slots.size();
     std::vector<uint8_t> payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const uint32_t size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), payload.size());
+    const uint32_t size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, payload.data(), payload.size());
     MOX::local_player = game::id_player{2};
     state.creation_budget.ships.fill(0);
-    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(payload.data(), size, 1) == 1);
+    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(game::current_game, payload.data(), size, 1) == 1);
     DOCTEST_CHECK(state.ship_slots.size() == count);
     DOCTEST_CHECK(state.creation_budget.ships == expected.ships);
     DOCTEST_CHECK(state.creation_budget.nonplayer_ships == expected.nonplayer_ships);
@@ -1603,8 +1603,8 @@ DOCTEST_TEST_CASE("independent reserved ship orders merge without aliasing eithe
     std::string diagnostic;
     for (uint32_t peer = 1; peer <= 2; ++peer) {
         auto& packet = orders[peer - 1];
-        DOCTEST_REQUIRE(NETMOX::Validate_Game_Orders(packet.data(), packet.size(), &diagnostic));
-        DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(packet.data(), packet.size(), game::id_player{peer}));
+        DOCTEST_REQUIRE(NETMOX::Validate_Game_Orders(game::current_state, packet.data(), packet.size(), &diagnostic));
+        DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_state, packet.data(), packet.size(), game::id_player{peer}));
     }
     DOCTEST_CHECK(keys[0] != keys[1]);
     DOCTEST_CHECK(test_colonies::Record(0).producing[0] == game::Queued_Ship_Product(keys[0]));
@@ -1637,9 +1637,9 @@ DOCTEST_TEST_CASE("ship slot collisions are rejected before any orders mutate ho
     auto orders = Ship_Orders_(sender, {static_cast<int16_t>(colony_idx)}, {static_cast<int16_t>(target)});
     state = *before;
     std::string diagnostic;
-    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(orders.data(), orders.size(), &diagnostic));
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(game::current_state, orders.data(), orders.size(), &diagnostic));
     DOCTEST_CHECK(diagnostic.find("collision") != std::string::npos);
-    DOCTEST_CHECK_FALSE(NETMOX::Try_Decode_Game_Orders(orders.data(), orders.size(), &diagnostic));
+    DOCTEST_CHECK_FALSE(NETMOX::Try_Decode_Game_Orders(game::current_state, orders.data(), orders.size(), &diagnostic));
     DOCTEST_CHECK(state == *before);
 }
 
@@ -1650,12 +1650,12 @@ DOCTEST_TEST_CASE("queued ship orders require a live unique owned construction r
     DOCTEST_SUBCASE("valid refit") {
         ship_slots::At(game::current_state, 0).status = 4;
         const auto orders = Ship_Orders_(1, {0}, {0});
-        DOCTEST_CHECK(NETMOX::Validate_Game_Orders(orders.data(), orders.size(), &diagnostic));
+        DOCTEST_CHECK(NETMOX::Validate_Game_Orders(game::current_state, orders.data(), orders.size(), &diagnostic));
         return;
     }
     DOCTEST_SUBCASE("missing ship") {
         const auto orders = Ship_Orders_(1, {0}, {});
-        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(orders.data(), orders.size(), &diagnostic));
+        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(game::current_state, orders.data(), orders.size(), &diagnostic));
         return;
     }
     DOCTEST_SUBCASE("already completed ship") { ship_slots::At(game::current_state, 0).status = 0; }
@@ -1666,7 +1666,7 @@ DOCTEST_TEST_CASE("queued ship orders require a live unique owned construction r
     DOCTEST_SUBCASE("out of range queue reference") { test_colonies::Record(0).producing[0] = INT16_MIN; }
     DOCTEST_SUBCASE("duplicate queue reference") { test_colonies::Record(0).producing[1] = test_colonies::Record(0).producing[0]; }
     const auto orders = Ship_Orders_(1, {0}, {0});
-    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(orders.data(), orders.size(), &diagnostic));
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(game::current_state, orders.data(), orders.size(), &diagnostic));
     DOCTEST_CHECK_FALSE(diagnostic.empty());
     DOCTEST_CHECK(diagnostic.find("Tom - Jacob IV") != std::string::npos);
 }
@@ -1705,13 +1705,13 @@ DOCTEST_TEST_CASE("game orders preflight rejects truncated and duplicate records
     std::string diagnostic;
     for (uint32_t length : {0u, 4u, 5u, static_cast<uint32_t>(5 + sizeof(s_player)),
                             static_cast<uint32_t>(orders.size() - 1)}) {
-        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(orders.data(), length, &diagnostic));
+        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(game::current_state, orders.data(), length, &diagnostic));
         DOCTEST_CHECK_FALSE(diagnostic.empty());
     }
     const auto duplicate_ships = Ship_Orders_(1, {0}, {0, 0});
-    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(duplicate_ships.data(), duplicate_ships.size(), &diagnostic));
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(game::current_state, duplicate_ships.data(), duplicate_ships.size(), &diagnostic));
     const auto duplicate_colonies = Ship_Orders_(1, {0, 0}, {0});
-    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(duplicate_colonies.data(), duplicate_colonies.size(), &diagnostic));
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(game::current_state, duplicate_colonies.data(), duplicate_colonies.size(), &diagnostic));
     DOCTEST_CHECK(ship_slots::At(game::current_state, 0).status == 6);
     DOCTEST_CHECK(test_colonies::Record(0).producing[0] == game::Queued_Ship_Product(game::id_ship{0}));
 }
@@ -1742,7 +1742,7 @@ DOCTEST_TEST_CASE("only live peer-order entry points service the game, including
 
     g_game_orders_payload.clear();
     netcode::g_net_send_hook = &Capture_Game_Orders_;
-    NETMOX::Send_Game_Orders();
+    NETMOX::Send_Game_Orders(game::current_game);
     netcode::g_net_send_hook = nullptr;
     DOCTEST_REQUIRE(g_game_orders_payload == bytes);
     // Player, star, colony, and ship sections, plus the pre-send update.
@@ -1751,12 +1751,12 @@ DOCTEST_TEST_CASE("only live peer-order entry points service the game, including
 
     DOCTEST_REQUIRE(NETMOX::Apply_Game_Orders(world, sender, bytes.data(), bytes.size(), nullptr));
     DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == after_send);
-    DOCTEST_CHECK_FALSE(NETMOX::Decode_Game_Orders(bytes.data(), bytes.size() - 1, sender));
+    DOCTEST_CHECK_FALSE(NETMOX::Decode_Game_Orders(game::current_state, bytes.data(), bytes.size() - 1, sender));
     DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == after_send);
 
     world.colonies.at(game::id_colony{0}).production_spent = 0;
     world.colonies.at(game::id_colony{1}).production_spent = 0;
-    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(bytes.data(), bytes.size(), sender));
+    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_state, bytes.data(), bytes.size(), sender));
     // Five section boundaries and one update per colony.
     DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count - after_send == 7);
     DOCTEST_CHECK((world.colonies.at(game::id_colony{0}).production_spent == 10));
@@ -1785,7 +1785,7 @@ DOCTEST_TEST_CASE("game orders preserve expanded freight storage") {
 
     g_game_orders_payload.clear();
     netcode::g_net_send_hook = &Capture_Game_Orders_;
-    NETMOX::Send_Game_Orders();
+    NETMOX::Send_Game_Orders(game::current_game);
     netcode::g_net_send_hook = nullptr;
 
     DOCTEST_REQUIRE(!g_game_orders_payload.empty());
@@ -1794,7 +1794,7 @@ DOCTEST_TEST_CASE("game orders preserve expanded freight storage") {
     std::memset(player->settlers, 0, sizeof(player->settlers));
 
     DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(
-        g_game_orders_payload.data(),
+        game::current_state, g_game_orders_payload.data(),
         static_cast<uint32_t>(g_game_orders_payload.size()), game::id_player{1}));
 
     DOCTEST_CHECK(player->settlers_freighted == MAX_FREIGHTED_SETTLERS);
@@ -1829,7 +1829,7 @@ DOCTEST_TEST_CASE("game orders preserve the advanced XP of a deassigned leader")
 
     g_game_orders_payload.clear();
     netcode::g_net_send_hook = &Capture_Game_Orders_;
-    NETMOX::Send_Game_Orders();
+    NETMOX::Send_Game_Orders(game::current_game);
     netcode::g_net_send_hook = nullptr;
 
     DOCTEST_REQUIRE(!g_game_orders_payload.empty());
@@ -1839,7 +1839,7 @@ DOCTEST_TEST_CASE("game orders preserve the advanced XP of a deassigned leader")
     leader.xp = 59;
 
     DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(
-        g_game_orders_payload.data(),
+        game::current_state, g_game_orders_payload.data(),
         static_cast<uint32_t>(g_game_orders_payload.size()), game::id_player{1}));
 
     DOCTEST_CHECK(leader.xp == 60);
@@ -1873,7 +1873,7 @@ DOCTEST_TEST_CASE("rejected game orders do not apply earlier sections") {
 
     g_game_orders_payload.clear();
     netcode::g_net_send_hook = &Capture_Game_Orders_;
-    NETMOX::Send_Game_Orders();
+    NETMOX::Send_Game_Orders(game::current_game);
     netcode::g_net_send_hook = nullptr;
     DOCTEST_REQUIRE(!g_game_orders_payload.empty());
 
@@ -1889,7 +1889,7 @@ DOCTEST_TEST_CASE("rejected game orders do not apply earlier sections") {
         test_stars::Record(0).ignore_colony_ships &= game::player_bitmap::From_Byte(~2);
         const auto before = state;
         const auto bytes = static_cast<uint32_t>(g_game_orders_payload.size());
-        DOCTEST_CHECK_FALSE(NETMOX::Decode_Game_Orders(g_game_orders_payload.data(),
+        DOCTEST_CHECK_FALSE(NETMOX::Decode_Game_Orders(game::current_state, g_game_orders_payload.data(),
             mode == 1 ? bytes - 1 : bytes, game::id_player{mode == 2 ? 2u : 1u}));
         DOCTEST_CHECK(state == before);
         DOCTEST_CHECK((game::current_state.players[1].bc == 17));
@@ -1922,14 +1922,14 @@ DOCTEST_TEST_CASE("game orders require both ship identity and a valid wide desti
         game::current_state.players[1].bc = 800;
         g_game_orders_payload.clear();
         netcode::g_net_send_hook = &Capture_Game_Orders_;
-        NETMOX::Send_Game_Orders();
+        NETMOX::Send_Game_Orders(game::current_game);
         netcode::g_net_send_hook = nullptr;
         DOCTEST_REQUIRE(!g_game_orders_payload.empty());
         test_ships::Rows(state).Set_Key_At_Row(0, ship_key);
         test_ships::Rows(game::current_state)[0].position.Set({game::e_ship_location::at_star, game::id_star{0}});
         game::current_state.players[1].bc = 17;
         const auto before = state;
-        const bool decoded = NETMOX::Decode_Game_Orders(g_game_orders_payload.data(),
+        const bool decoded = NETMOX::Decode_Game_Orders(game::current_state, g_game_orders_payload.data(),
             static_cast<uint32_t>(g_game_orders_payload.size()), game::id_player{1});
         if (mode == 0) {
             DOCTEST_CHECK(decoded);
@@ -1968,20 +1968,20 @@ DOCTEST_TEST_CASE("orders reconcile a collision between peer ship rows by stable
     test_ships::Rows(state)[0].position.Set({game::e_ship_location::at_star, state.planets.at(queue.planet_id).star_id});
     g_game_orders_payload.clear();
     netcode::g_net_send_hook = &Capture_Game_Orders_;
-    NETMOX::Send_Game_Orders();
+    NETMOX::Send_Game_Orders(game::current_game);
     netcode::g_net_send_hook = nullptr;
     DOCTEST_REQUIRE(!g_game_orders_payload.empty());
 
     test_ships::Rows(game::current_state)[0].owner = factions::From_Legacy(0);
     test_ships::Rows(game::current_state).Set_Key_At_Row(0, host_ship);
     const auto bytes = static_cast<uint32_t>(g_game_orders_payload.size());
-    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(g_game_orders_payload.data(), bytes, game::id_player{1}));
+    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_state, g_game_orders_payload.data(), bytes, game::id_player{1}));
     DOCTEST_CHECK(state.ship_slots.size() == 2);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].id == host_ship);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[1].id == peer_ship);
     DOCTEST_CHECK(game::Queued_Ship_Key(state.colonies.at(game::id_colony{1}).producing[0]) == peer_ship);
     DOCTEST_CHECK(game::Queued_Ship_Key(state.colonies.at(game::id_colony{1}).just_produced) == peer_ship);
-    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(g_game_orders_payload.data(), bytes, game::id_player{1}));
+    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_state, g_game_orders_payload.data(), bytes, game::id_player{1}));
     DOCTEST_CHECK(state.ship_slots.size() == 2);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[1].id == peer_ship);
 }
@@ -1994,10 +1994,10 @@ DOCTEST_TEST_CASE("compact snapshots scale with records, preserve ordering, and 
     std::array<size_t, MAX_PLAYERS> demand{};
     entity_allocation::Refresh_Colonies(state, game::id_player{0}, state.stardate, demand);
     std::vector<uint8_t> bytes(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
-    const auto small_size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(bytes.data(), bytes.size());
+    const auto small_size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, bytes.data(), bytes.size());
     DOCTEST_CHECK(small_size < MAX_SHIPS * SERIAL::SHIP_PACKET_BYTES / 2);
     ship_slots::Grow(state, MAX_SHIPS);
-    const auto size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(bytes.data(), bytes.size());
+    const auto size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, bytes.data(), bytes.size());
     DOCTEST_CHECK(size == small_size);
     bytes.resize(size);
     const auto ships_offset = Snapshot_Ships_Offset_(bytes);
@@ -2009,7 +2009,7 @@ DOCTEST_TEST_CASE("compact snapshots scale with records, preserve ordering, and 
     DOCTEST_SUBCASE("restore the host projection without materializing vacancies") {
         MOX::local_player = game::id_player{2};
         state = {};
-        DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(bytes.data(), bytes.size(), 1));
+        DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(game::current_game, bytes.data(), bytes.size(), 1));
         DOCTEST_CHECK(state.ships == expected->ships);
         DOCTEST_CHECK(state.ship_slots == expected->ship_slots);
         DOCTEST_CHECK(state.creation_budget.ships == expected->creation_budget.ships);
@@ -2021,28 +2021,28 @@ DOCTEST_TEST_CASE("compact snapshots scale with records, preserve ordering, and 
     DOCTEST_SUBCASE("reject more records than projected slots") {
         bytes[ships_offset + 6] = 0xff;
         bytes[ships_offset + 7] = 0xff;
-        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(bytes.data(), bytes.size(), 1));
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(game::current_game, bytes.data(), bytes.size(), 1));
     }
     DOCTEST_SUBCASE("reject repeated row positions") {
         const auto second = ships_offset + 8 + sizeof(uint16_t) + SERIAL::SHIP_PACKET_BYTES;
         bytes[second] = bytes[ships_offset + 8];
         bytes[second + 1] = bytes[ships_offset + 9];
-        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(bytes.data(), bytes.size(), 1));
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(game::current_game, bytes.data(), bytes.size(), 1));
     }
     DOCTEST_SUBCASE("reject a record outside the projection") {
         bytes[ships_offset + 8] = 0xff;
         bytes[ships_offset + 9] = 0xff;
-        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(bytes.data(), bytes.size(), 1));
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(game::current_game, bytes.data(), bytes.size(), 1));
     }
     DOCTEST_SUBCASE("reject vacant records disguised as real ships") {
         const auto key = ships_offset + 8 + sizeof(uint16_t) + SERIAL::SHIP_RECORD_BYTES;
         std::fill_n(bytes.begin() + key, sizeof(uint32_t), 0xff);
-        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(bytes.data(), bytes.size(), 1));
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(game::current_game, bytes.data(), bytes.size(), 1));
     }
     DOCTEST_SUBCASE("reject overcommitted creation allowances") {
         const auto credit = bytes.size() - SERIAL::CREATION_ALLOWANCES_BYTES + 1 + 2 * sizeof(uint32_t);
         bytes[credit] = bytes[credit + 1] = 0xff;
-        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(bytes.data(), bytes.size(), 1));
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(game::current_game, bytes.data(), bytes.size(), 1));
     }
 }
 
@@ -2108,7 +2108,7 @@ DOCTEST_TEST_CASE("online orders admit only current-lane creations within host-i
     }
     g_game_orders_payload.clear();
     netcode::g_net_send_hook = &Capture_Game_Orders_;
-    NETMOX::Send_Game_Orders();
+    NETMOX::Send_Game_Orders(game::current_game);
     netcode::g_net_send_hook = nullptr;
     DOCTEST_REQUIRE(!g_game_orders_payload.empty());
     state = *host;
@@ -2151,7 +2151,7 @@ DOCTEST_TEST_CASE("online orders admit only current-lane creations within host-i
     }
     const auto before = std::make_unique<game::s_game_state>(state);
     const auto decode = [&]() {
-        return NETMOX::Decode_Game_Orders(g_game_orders_payload.data(), g_game_orders_payload.size(), game::id_player{1});
+        return NETMOX::Decode_Game_Orders(game::current_state, g_game_orders_payload.data(), g_game_orders_payload.size(), game::id_player{1});
     };
     DOCTEST_CHECK(decode() == valid);
     if (valid) {

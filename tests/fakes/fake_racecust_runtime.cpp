@@ -40,6 +40,8 @@ namespace MOX {
 }
 
 namespace game_random {
+    uint32_t Random(game::s_game_state&, uint32_t max_val) { return Random(max_val); }
+
     uint32_t __cdecl Random(uint32_t max_val) {
         random_max = max_val;
         return random_result;

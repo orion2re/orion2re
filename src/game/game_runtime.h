@@ -12,6 +12,9 @@ namespace orion2re::lua {
 namespace game {
     struct s_ruleset_context {
         config::s_active_config config;
+        config::s_active_config launch_config;
+        config::s_cfg_document launch_document;
+        bool loaded_game_config = false;
         bool ready = false;
         mutable config::s_prepared_config_snapshot save_cache;
         mutable config::s_prepared_config_snapshot sync_cache;

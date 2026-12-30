@@ -74,7 +74,7 @@ namespace COMBFIND {
     extern char* really_risk_war_msg;
     extern char* trade_treaty_msg;
 
-    void __cdecl Search_For_Battles();
+    void Search_For_Battles(game::s_game& owner, AIDATA::s_state& ai);
 
     struct s_scheduled_encounter {
         game::s_star_destination destination;
@@ -85,7 +85,6 @@ namespace COMBFIND {
     };
 
     enum class e_search_progress { continue_search, stop_search };
-    void __cdecl Process_Retreating_Ships();
     void Process_Retreating_Ships(game::s_game_state& world);
 
     bool Wandering_Monster_Retires(
@@ -122,11 +121,11 @@ namespace COMBFIND {
     bool Apply_Dragon_Bribe(game::s_game_state& world, game::id_player player, game::s_star_destination origin,
         game::s_star_destination destination);
 
-    void Client_Combat_Loop(s_combfind_target& targets, s_star_presence* received_presence, s_battle_search* search = nullptr);
+    void Client_Combat_Loop(game::s_game& owner, s_combfind_target& targets, s_star_presence* received_presence, s_battle_search* search = nullptr);
 
-    void __cdecl Bomb_Results_Popups(s_battle_results* res);
+    void Bomb_Results_Popups(game::s_game& owner, s_battle_results* res);
 
-    void __cdecl Strategic_Results_Popup(s_battle_results* battle_results);
+    void Strategic_Results_Popup(game::s_game& owner, s_battle_results* battle_results);
 
     /**
      * Marks a defeated fleet to retreat or be destroyed when no colony can shelter it.
@@ -142,9 +141,7 @@ namespace COMBFIND {
 
     bool __cdecl Planet_Has_Splinter_Colony(s_planet_data* planet);
 
-    game::id_colony __cdecl Target_Planet_To_Colony(game::id_planet planet_idx);
-
-    game::id_planet __cdecl Target_Colony_To_Planet(game::id_colony colony_idx);
+    game::id_planet Target_Colony_To_Planet(const game::s_game_state& world, game::id_colony colony_idx);
 
     /**
      * Resolves one combat and optionally fills a battle-results record.
@@ -156,11 +153,9 @@ namespace COMBFIND {
      * @param is_sneak_attack Nonzero when sneak-attack handling applies.
      */
 
-    int8_t __cdecl AI_Can_Retreat(game::id_player player, game::id_colony excluded_colony_idx);
+    int8_t AI_Can_Retreat(const game::s_game_state& world, game::id_player player, game::id_colony excluded_colony_idx);
 
 
-    game::owner_slot Pick_Attacker_At_Star(game::s_star_destination destination,
-        std::span<const game::owner_bitmap, MAX_STARS + 1> pending);
     game::owner_slot Pick_Attacker_At_Star(game::s_game_state& world, game::s_star_destination destination,
         std::span<const game::owner_bitmap, MAX_STARS + 1> pending);
 
@@ -171,11 +166,11 @@ namespace COMBFIND {
 
 
 
-    void __cdecl GNN_Reports_Combat(game::owner_slot first, game::owner_slot second);
+    void GNN_Reports_Combat(game::s_game& owner, game::owner_slot first, game::owner_slot second);
 
 
     /** Advances multiplayer combat synchronization state. */
-    void Do_Net_Combat_Update(s_battle_search& search, s_combfind_target& targets);
+    void Do_Net_Combat_Update(game::s_game& owner, s_battle_search& search, s_combfind_target& targets);
 
     void Send_Star_Player_Presence(SERIAL::Writer_* writer, const s_star_presence& presence);
 } // namespace COMBFIND

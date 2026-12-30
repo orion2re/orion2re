@@ -26,16 +26,11 @@ namespace orion2re::lua {
 
     void Clear_Queued_Lua_Network_Load_State() {}
 
-    bool Capture_Lua_Save_Snapshot(s_lua_save_snapshot* snapshot,
+    bool Capture_Lua_Save_Snapshot(const ::game::s_game&, s_lua_save_snapshot* snapshot,
         std::string* diagnostic) {
         *snapshot = {};
         diagnostic->clear();
         return true;
-    }
-
-    bool Capture_Lua_Save_Snapshot(const ::game::s_game&, s_lua_save_snapshot* snapshot,
-        std::string* diagnostic) {
-        return Capture_Lua_Save_Snapshot(snapshot, diagnostic);
     }
 
     bool Finalize_Registry_Fingerprint(s_lua_registry*,
@@ -64,7 +59,7 @@ namespace orion2re::lua {
             reader->Read_Uint32() == 0;
     }
 
-    bool Restore_Lua_Save_Snapshot(const s_lua_save_snapshot*,
+    bool Restore_Lua_Save_Snapshot(::game::s_game&, const s_lua_save_snapshot*,
         const s_lua_registry*,
         s_lua_mod_runtime_set*,
         std::string*,

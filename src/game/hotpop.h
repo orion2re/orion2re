@@ -26,5 +26,5 @@ namespace HOTPOP {
     void __cdecl Draw_Hotseat_Screen(void);
 
     /* Runs the hotseat setup loop until the player cancels or starts a new game. */
-    void __cdecl Hotseat_Screen(void);
+    void Hotseat_Screen(game::s_game& owner);
 } // namespace HOTPOP

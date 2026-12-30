@@ -34,5 +34,5 @@ namespace COLONIZE {
     bool Order_Settlement(game::s_game_state& world, game::id_ship key, game::id_planet site,
         game::id_player player, const s_ship_move_info& route);
     bool Found_From_Ship(game::s_game_state& state, game::id_ship key, game::id_star source, game::id_planet site, game::id_player player_idx, bool outpost);
-    void Make_Debug_Colony(game::id_planet planet_id, game::id_player player_idx);
+    void Make_Debug_Colony(game::s_game_state& world, game::id_planet planet_id, game::id_player player_idx);
 } // namespace COLONIZE

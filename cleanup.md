@@ -1,13 +1,16 @@
 # Game-state refactor cleanup
 
-Use **Behavior-preserving callback and binding cleanup** below to choose the
-next patch for this pass. The broader work queue and record-by-record checklist
-are separate follow-ups and preserve migration history and compatibility notes.
+The current finish line is to delete `game::current_game` and
+`game::current_state` after migrating their production and test callers. The
+driver will own one `game::s_game` and pass it or its world to callers. Do not
+replace either singleton with an ambient binding. `game::current_session` and
+`game::current_combat` are outside this removal. The inventory and individual
+batch receipts below record migration history, not completion of this goal.
 
 ## Behavior-preserving callback and binding cleanup
 
-The active cleanup scope is C01–C05 below. The broader state/world propagation
-queue and historical migration checklist are not part of this cleanup pass.
+The C01–C05 queue below records the earlier callback cleanup. The remaining
+state/world propagation now feeds the singleton removal described above.
 
 Baseline: `53f223dc` (branch audit against `471ef282`). This queue supersedes
 any earlier recommendation to leave a temporary gameplay callback or ambient

@@ -1,8 +1,6 @@
 #include "pch.h"
-#include "../fixtures/colony_roster.h"
 
 namespace {
-    test_colonies::Slots<MAX_COLONIES> colonies;
     uint8_t production_animation;
     uint8_t import_animation;
     uint8_t shortage_animation;
@@ -13,7 +11,6 @@ namespace {
 
 namespace TEST_COLDRAW {
     void Reset_() {
-        colonies.Reset();
         COLONY::step_squish = 0;
         short_anim_calls = 0;
         draw_calls = 0;

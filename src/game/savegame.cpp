@@ -1034,12 +1034,12 @@ namespace SAVEGAME {
         Read_Settings(&reader, &settings);
     }
 
-    std::string Consume_Loaded_Config_Message() {
+    std::string Consume_Loaded_Config_Message(const game::s_game& owner) {
         if (!pending_loaded_config_message) return {};
         pending_loaded_config_message = false;
 
         std::string message = "Loaded config";
-        const config::s_active_config* active_config = config::Get_Active_Config();
+        const config::s_active_config* active_config = config::Get_Active_Config(owner);
         if (active_config == nullptr) return message;
 
         if (!active_config->required_mods.empty()) {
@@ -1069,11 +1069,6 @@ namespace SAVEGAME {
             return location - legacy_wormhole_offset + SHIP_LOCATION_WORMHOLE_OFFSET;
         }
         return location;
-    }
-
-    bool Write_Game(SERIAL::Writer_* writer, const char* description, uint32_t random_seed, std::string* error_text) {
-        return Write_Game(game::current_game, game::current_session, MOX::settings, game_origin::state,
-            writer, description, random_seed, error_text);
     }
 
     bool Write_Game(const game::s_game& game, const game::s_session_state& session,
@@ -1186,7 +1181,7 @@ namespace SAVEGAME {
         return true;
     }
 
-    bool Read_Game(SERIAL::Reader_* reader, s_metadata* metadata, s_settings* saved_settings, uint32_t* random_seed, std::string* error_text) {
+    bool Read_Game(game::s_game& owner, SERIAL::Reader_* reader, s_metadata* metadata, s_settings* saved_settings, uint32_t* random_seed, std::string* error_text) {
         pending_loaded_config_message = false;
         if (error_text != nullptr) error_text->clear();
         if (reader == nullptr || metadata == nullptr || saved_settings == nullptr || random_seed == nullptr) return false;
@@ -1212,23 +1207,23 @@ namespace SAVEGAME {
         if (prior_state == nullptr) return false;
         SERIAL::Writer_ prior_writer(
             prior_state, BUFFER_CAPACITY, "native load rollback overflow");
+        auto& world = owner.world;
         const auto prior_session = game::current_session;
-        Write_Game_State(game::current_state, prior_session, &prior_writer, &MOX::settings,
-            game::current_state.random_seed, e_state_stream::rollback);
+        Write_Game_State(world, prior_session, &prior_writer, &MOX::settings,
+            world.random_seed, e_state_stream::rollback);
         const uint32_t prior_state_size = prior_writer.Length();
-        const auto prior_stardate = game::current_state.stardate;
-        const auto prior_random_seed = game::current_state.random_seed;
-        const auto prior_rules = game::current_state.rules;
-        const auto prior_spare_ship_owners = game::current_state.spare_ship_owners;
+        const auto prior_stardate = world.stardate;
+        const auto prior_random_seed = world.random_seed;
+        const auto prior_rules = world.rules;
+        const auto prior_spare_ship_owners = world.spare_ship_owners;
         const auto prior_ship_generations =
-            std::make_unique<decltype(game::current_state.ship_generations)>(game::current_state.ship_generations);
-        const auto prior_creation = game::current_state.creation_budget;
+            std::make_unique<decltype(world.ship_generations)>(world.ship_generations);
+        const auto prior_creation = world.creation_budget;
         // A load from the menu can replace a world with no leader catalog yet.
-        const auto prior_leaders = game::current_state.leaders;
+        const auto prior_leaders = world.leaders;
         orion2re::lua::game::s_semantic_state_replacement
             semantic_state_replacement;
         bool queued_network_lua_state = false;
-        auto& world = game::current_game.world;
         const auto restore_prior_state = [&]() {
             SERIAL::Reader_ prior_reader(prior_state, prior_state_size, "native load rollback underflow");
             s_settings ignored_settings = {};
@@ -1292,7 +1287,7 @@ namespace SAVEGAME {
         }
         if (metadata->version == LEGACY_VERSION) {
             for (int16_t slot = 0; slot < MAX_PLAYERS; ++slot) {
-                auto& design = game::current_state.players[slot].ship_designs[SHIP_SIZE_DOOM_STAR];
+                auto& design = world.players[slot].ship_designs[SHIP_SIZE_DOOM_STAR];
                 if (design.ship_type != SHIP_TYPE_COMBAT) {
                     INITSHIP::Load_Doom_Star_Ship_Design(legacy_world::Decode_Player_Slot(slot), &design, saved_settings->strategic_combat_flag != 0);
                 }
@@ -1477,14 +1472,14 @@ namespace SAVEGAME {
         {
             config::s_cfg_diagnostic diagnostic;
             const bool applied = snapshot.has_required_mods
-                ? config::Reapply_Config_Snapshot(
+                ? config::Reapply_Config_Snapshot(owner,
                       snapshot.required_mods,
                       &config::saved_config_snapshot,
                       &snapshot.state,
                       &diagnostic,
                       lua_snapshot_ptr,
                       queued_network_lua_state ? &orion2re::lua::Queue_Lua_Network_Load_State : nullptr)
-                : config::Commit_Config_Snapshot(
+                : config::Commit_Config_Snapshot(owner,
                       &config::saved_config_snapshot, &snapshot.state, &diagnostic);
             if (!applied) {
                 if (error_text != nullptr) {
@@ -1501,35 +1496,35 @@ namespace SAVEGAME {
         pending_loaded_config_message =
             config_snapshot_applied && loaded_config_prompt;
         if (metadata->version < LUA_SAVE_SNAPSHOT_VERSION) {
-            orion2re::lua::game::Restore_Legacy_Ship_Generations();
+            orion2re::lua::game::Restore_Legacy_Ship_Generations(world);
         }
         orion2re::lua::game::Commit_Semantic_State_Replacement(
             &semantic_state_replacement);
         game_origin::state = found_origin ? loaded_origin :
-            game_origin::Capture(game::current_state.players.data(), game::current_state.player_count, game_origin::Local_Date());
+            game_origin::Capture(world.players.data(), world.player_count, game_origin::Local_Date());
         // V0 stores a fixed block; versioned saves store only the live extent.
         const auto saved_ship_extent = metadata->version == LEGACY_VERSION
-            ? size_t{ORIGINAL_MAX_SHIPS} : game::current_state.ship_slots.size();
+            ? size_t{ORIGINAL_MAX_SHIPS} : world.ship_slots.size();
         if (found_creation) {
-            game::current_state.creation_budget = loaded_creation;
-            game::Clear_Colony_Reservations(game::current_state);
+            world.creation_budget = loaded_creation;
+            game::Clear_Colony_Reservations(world);
         } else if (!legacy_ship_reservations || metadata->game_type == 2 || metadata->game_type == 3) {
-            ship_slots::Allocate_Reservations(game::current_state, game::current_session.local_player,
+            ship_slots::Allocate_Reservations(world, game::current_session.local_player,
                 metadata->game_type, metadata->stardate, saved_ship_extent);
-            if (game::current_state.creation_budget.enabled) {
-                game::Fill_Colony_Reservations(game::current_state, game::current_state.player_count, metadata->stardate);
+            if (world.creation_budget.enabled) {
+                game::Fill_Colony_Reservations(world, world.player_count, metadata->stardate);
             }
         }
         if (legacy_ship_reservations) {
             for (size_t row = saved_ship_extent; row < MAX_SHIPS; ++row) {
-                game::current_state.spare_ship_owners[row] = factions::From_Legacy(
+                world.spare_ship_owners[row] = factions::From_Legacy(
                     static_cast<int8_t>(legacy_ship_reservations[row - saved_ship_extent]));
             }
             metadata->has_ship_slot_reservations = true;
         }
-        game::current_state.stardate = metadata->stardate;
-        game::current_state.random_seed = *random_seed;
-        game::current_state.rules = MOX::Read_Rules(*saved_settings);
+        world.stardate = metadata->stardate;
+        world.random_seed = *random_seed;
+        world.rules = MOX::Read_Rules(*saved_settings);
         free(prior_state);
         return true;
     }

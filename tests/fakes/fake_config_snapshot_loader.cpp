@@ -15,7 +15,7 @@ namespace TEST_CONFIG_SNAPSHOT {
 
 namespace config {
 
-    bool Commit_Config_Snapshot(const s_config_snapshot_descriptor*,
+    bool Commit_Config_Snapshot(game::s_game&, const s_config_snapshot_descriptor*,
         const s_config_state* state,
         s_cfg_diagnostic*) {
         ++TEST_CONFIG_SNAPSHOT::commit_count;
@@ -23,7 +23,7 @@ namespace config {
         return true;
     }
 
-    bool Reapply_Config_Snapshot(const std::vector<s_mod_requirement>& required_mods,
+    bool Reapply_Config_Snapshot(game::s_game&, const std::vector<s_mod_requirement>& required_mods,
         const s_config_snapshot_descriptor*,
         const s_config_state* state,
         s_cfg_diagnostic* diagnostic,
@@ -39,11 +39,11 @@ namespace config {
         return true;
     }
 
-    const s_active_config* Get_Active_Config() {
+    const s_active_config* Get_Active_Config(const game::s_game&) {
         return &TEST_CONFIG_SNAPSHOT::active_config;
     }
 
-    bool Get_Prepared_Active_Config_Snapshot(
+    bool Get_Prepared_Active_Config_Snapshot(const game::s_game&,
         const s_config_snapshot_descriptor* descriptor,
         const s_prepared_config_snapshot** snapshot,
         s_cfg_diagnostic* diagnostic) {
@@ -65,7 +65,7 @@ namespace config {
         return true;
     }
 
-    bool Get_Canonical_Active_Config_Identity(
+    bool Get_Canonical_Active_Config_Identity(const game::s_game&,
         const std::vector<uint8_t>** identity,
         s_cfg_diagnostic* diagnostic) {
         return Get_Canonical_Config_Identity(game::current_game.runtime->ruleset, identity, diagnostic);

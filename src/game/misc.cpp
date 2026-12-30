@@ -195,7 +195,7 @@ namespace MISC {
         }
     }
 
-    void __cdecl Fade_Into_Screen(void (*draw_callback)(), uint8_t* status_flag, int16_t palette_id) {
+    void Fade_Into_Screen(game::s_game& owner, const MOX2::action_func_t& draw_callback, uint8_t* status_flag, int16_t palette_id) {
         fields::Disable_Draw_All_Fields();
 
         *status_flag = 1;
@@ -212,7 +212,7 @@ namespace MISC {
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         video::Set_Page_Off();
 
-        draw_callback();
+        MOX2::Execute_Auto_Function(owner, draw_callback);
 
         palette::Clear_Palette_Changes(0, 0xff);
 
@@ -223,7 +223,7 @@ namespace MISC {
             palstore::Darken_Palette(0);
         }
 
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         MOX::reloaded_ship_palette = 0;
 
         fields::Enable_Draw_All_Fields();

@@ -29,7 +29,7 @@ namespace SHIPS {
         game::s_star_destination destination, uint8_t variant, const s_nonplayer_placement& placement);
 
     /** Rebuilds the cached ship-icon list for the current map state. */
-    void __cdecl Build_Ship_Icons();
+    void Build_Ship_Icons(const game::s_game_state& world);
 
     /**
      * Compares two ship-icon records by stack slot for qsort ordering.
@@ -39,7 +39,7 @@ namespace SHIPS {
     int __cdecl qsort_ship_icon(const void* a, const void* b);
 
     /** Refreshes cached screen coordinates for every ship icon. */
-    void __cdecl Set_Ship_Icon_XYs();
+    void Set_Ship_Icon_XYs(const game::s_game_state& world);
 
     /**
      * Draws a directional multi-colored line between two map points.
@@ -58,7 +58,7 @@ namespace SHIPS {
      * @param x Receives the screen X coordinate.
      * @param y Receives the screen Y coordinate.
      */
-    void __cdecl Get_Ship_Icon_Coords(int16_t ship_icon_idx, int16_t* x, int16_t* y);
+    void Get_Ship_Icon_Coords(const game::s_game_state& world, int16_t ship_icon_idx, int16_t* x, int16_t* y);
 
     /**
      * Resolves a moving ship icon's in-space screen position.
@@ -66,7 +66,7 @@ namespace SHIPS {
      * @param x Receives the screen X coordinate.
      * @param y Receives the screen Y coordinate.
      */
-    void __cdecl Get_Ship_Icon_Coords_In_Space(int16_t ship_icon_idx, int16_t* x, int16_t* y);
+    void Get_Ship_Icon_Coords_In_Space(const game::s_game_state& world, int16_t ship_icon_idx, int16_t* x, int16_t* y);
 
     /**
      * Computes orbiting-icon anchor points around a star.
@@ -79,7 +79,7 @@ namespace SHIPS {
      * @param out_arr_x Receives stacked orbit X coordinates.
      * @param out_arr_y Receives stacked orbit Y coordinates.
      */
-    void __cdecl Get_XYs_For_Orbiting_Ships(int16_t star_idx, game::owner_slot owner, int16_t* out_x1, int16_t* out_y1, int16_t* out_x2, int16_t* out_y2, int16_t* out_arr_x, int16_t* out_arr_y);
+    void Get_XYs_For_Orbiting_Ships(const game::s_game_state& world, int16_t star_idx, game::owner_slot owner, int16_t* out_x1, int16_t* out_y1, int16_t* out_x2, int16_t* out_y2, int16_t* out_arr_x, int16_t* out_arr_y);
 
     /**
      * Loads the current ship-icon dimensions for a zoom level.
@@ -95,6 +95,7 @@ namespace SHIPS {
      * @param is_highlighted Non-zero to load the highlighted variant.
      */
     s_animation_header* __cdecl Get_Ship_Icon_Pict_Seg(game::owner_slot owner, uint8_t is_highlighted);
+    s_animation_header* Get_Ship_Icon_Pict_Seg(const game::s_game_state& world, game::owner_slot owner, uint8_t is_highlighted);
 
     /**
      * Draws a destination line from a ship icon toward its target.

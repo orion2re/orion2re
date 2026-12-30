@@ -148,7 +148,7 @@ namespace COLBLDG {
     void Clear_Pending_Refit_Design();
 
     /** Opens the colony build-queue popup and runs its input loop. */
-    void __cdecl Build_Queue_Popup();
+    void Build_Queue_Popup(game::s_game& owner);
 
     game::id_ship Colbldg_Create_Ship(int16_t design_slot);
 
@@ -310,7 +310,6 @@ namespace COLBLDG {
      * @param selected_field_id In/out selected field identifier.
      * @param scanned_field_id In/out scanned field identifier.
      */
-    void __cdecl Evaluate_Input(int16_t* selected_field_id, int16_t* scanned_field_id);
 
     void __cdecl Print_Selection_Centered(const char* text);
 

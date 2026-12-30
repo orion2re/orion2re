@@ -525,7 +525,7 @@ namespace TECHDATA {
 }
 
 namespace COMBAT1 {
-    int16_t __cdecl Calc_Current_Speed(int16_t) {
+    int16_t Calc_Current_Speed(const game::s_game_state&, const game::s_combat_context&, int16_t) {
         speed_calc_count++;
         return 0;
     }
@@ -534,7 +534,7 @@ namespace COMBAT1 {
         Trace_Round(warp ? "maintain warp" : "finish " + std::to_string(MOX::combat_turn));
     }
 
-    void __cdecl Do_Combat_Turn(game::owner_slot owner, int16_t warp) {
+    void Do_Combat_Turn(game::s_game&, game::owner_slot owner, int16_t warp) {
         Trace_Round(std::string(warp ? "pass warp " : "pass ") + std::to_string(owner.code));
     }
 
@@ -577,6 +577,7 @@ namespace CMBTDRW1 {
 
 namespace RUSS {
     void __cdecl Mox_Update() { Trace_Round("service"); }
+    void __cdecl Mox_Update(game::s_game&) { Mox_Update(); }
     void __cdecl Mox_Sync_Update() {
     }
 }
@@ -695,8 +696,8 @@ namespace OFFICER {
 }
 
 namespace NETMOX {
-    void __cdecl Russ_Change_Relations(
-        int16_t, game::id_player, game::id_player, int16_t, int16_t, int16_t) {
+    void Russ_Change_Relations(
+        game::s_game_state&, int16_t, game::id_player, game::id_player, int16_t, int16_t, int16_t) {
     }
 }
 
@@ -730,6 +731,8 @@ namespace BOMB {
 }
 
 namespace game_random {
+    uint32_t Random(game::s_game_state&, uint32_t max_val) { return Random(max_val); }
+
     uint32_t __cdecl Random(uint32_t) {
         return 1;
     }

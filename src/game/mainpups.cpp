@@ -113,7 +113,8 @@ namespace MAINPUPS {
         g_y = 0xF0 - (animate::Get_Height(anim) / 2);
     }
 
-    void __cdecl Do_Popup_Setup(int16_t star_idx, s_animation_header* popup_anim) {
+    void Do_Popup_Setup(game::s_game& owner, int16_t star_idx, s_animation_header* popup_anim) {
+        const auto& world = owner.world;
         if (MOX::current_screen != SCREEN_MAIN) {
             explode_flag = 0;
         }
@@ -124,14 +125,14 @@ namespace MAINPUPS {
 
         if (star_idx == -1) {
             star_idx = 0;
-            const auto home = game::current_state.players.at(MOX::local_player.id).home_planet_id;
+            const auto home = world.players.at(MOX::local_player.id).home_planet_id;
             if (home != game::NO_PLANET && home.id > 0) {
-                star_idx = game::Star_Row(current_state, current_state.planets.at(home).star_id);
+                star_idx = game::Star_Row(world, world.planets.at(home).star_id);
             }
         }
 
         g_star_n = star_idx;
-        COLONY::sys_disp_star_handle = game::Star_Key_At_Row(game::current_state, star_idx);
+        COLONY::sys_disp_star_handle = game::Star_Key_At_Row(world, star_idx);
 
         fields::Clear_Mouse_Buffer();
         fields::Set_Input_Delay(3);
@@ -142,33 +143,34 @@ namespace MAINPUPS {
         video::Set_Page_Off();
 
         if (explode_flag != 0) {
-            if (MAINSCR::Star_On_Screen(star_idx)) {
-                MAINSCR::Center_Map(game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).x, game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).y);
+            if (MAINSCR::Star_On_Screen(world, star_idx)) {
+                const auto& star = world.stars.at(game::Star_Key_At_Row(world, star_idx));
+                MAINSCR::Center_Map(star.x, star.y);
             }
         }
 
         if (autofunction_ctr == 0) {
             MOX2::Get_Auto_Function(&eric_saved_autofunction);
-            MOX2::Execute_Auto_Function(&eric_saved_autofunction);
+            MOX2::Execute_Auto_Function(owner, eric_saved_autofunction);
 
             bool skip_update = false;
             if (explode_flag != 0) {
-                if (MAINSCR::Star_On_Screen(star_idx)) {
+                if (MAINSCR::Star_On_Screen(world, star_idx)) {
                     skip_update = true;
                 }
             }
 
             if (!skip_update && no_flicker_between_mainpups_flag == 0) {
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 COLONY::full_draw = 1;
-                MOX2::Execute_Auto_Function(&eric_saved_autofunction);
+                MOX2::Execute_Auto_Function(owner, eric_saved_autofunction);
             }
         } else if (autofunction_ctr == 1) {
             MOX2::Get_Auto_Function(&eric_saved_autofunction2);
             COLONY::full_draw = 1;
-            MOX2::Execute_Auto_Function(&eric_saved_autofunction);
+            MOX2::Execute_Auto_Function(owner, eric_saved_autofunction);
             COLONY::full_draw = 1;
-            MOX2::Execute_Auto_Function(&eric_saved_autofunction2);
+            MOX2::Execute_Auto_Function(owner, eric_saved_autofunction2);
         }
 
         if (autofunction_ctr == 0 || autofunction_ctr == 1) {
@@ -177,14 +179,15 @@ namespace MAINPUPS {
 
         if (explode_flag != 0) {
             int16_t draw_x, draw_y;
-            MAINSCR::Get_Star_Draw_Coords(star_idx, &draw_x, &draw_y);
+            MAINSCR::Get_Star_Draw_Coords(world, star_idx, &draw_x, &draw_y);
             fields::Draw_Visible_Fields();
 
             if (MOX::settings.expanding_help != 0 && num_field_saves < 1) {
                 if (MOX::cur_map_scale != MOX::max_map_scale) {
-                    if (!MAINSCR::Star_On_Screen(star_idx)) {
-                        MAINSCR::Center_Map(game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).x, game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).y);
-                        MAINSCR::Get_Star_Draw_Coords(star_idx, &draw_x, &draw_y);
+                    if (!MAINSCR::Star_On_Screen(world, star_idx)) {
+                        const auto& star = world.stars.at(game::Star_Key_At_Row(world, star_idx));
+                        MAINSCR::Center_Map(star.x, star.y);
+                        MAINSCR::Get_Star_Draw_Coords(world, star_idx, &draw_x, &draw_y);
                     }
                 }
 
@@ -231,10 +234,10 @@ namespace MAINPUPS {
             0x165, 0xc6, ESTRINGS::E_Strings(0xc), anims[32], &g_temp_tax_rate, 50, ESTRINGS::E_Strings(0x9b), 0x29);
     }
 
-    void __cdecl Draw_Tax_Rate_Popup() {
+    void __cdecl Draw_Tax_Rate_Popup(game::s_game& owner) {
         if (COLONY::full_draw != 0 || MOX::FULL_DRAW_SCREEN_FLAG != 0) {
             MOX::draw_main_screen_to_back = 1;
-            Mainpups_Tested_Execute_Autofunction();
+            Mainpups_Tested_Execute_Autofunction(owner);
             COLONY::full_draw = 1;
             animate::Draw(0, 0, anims[36]);
             video::Copy_Off_To_Back();
@@ -495,8 +498,8 @@ namespace MAINPUPS {
         }
     }
 
-    game::id_star Dragon_New_Star_Popup(game::id_player player, game::id_star origin) {
-        const auto star_idx = game::Star_Row(current_state, origin);
+    game::id_star Dragon_New_Star_Popup(game::s_game& owner, game::id_player player, game::id_star origin) {
+        const auto star_idx = game::Star_Row(owner.world, origin);
         if (star_idx < 0) return game::NO_STAR;
         auto ret_val = game::NO_STAR;
         int16_t scanned_input;
@@ -523,12 +526,12 @@ namespace MAINPUPS {
 
         fonts::Set_Font_Style_Shadow_Down(1, &colors);
         Load_Dragon_New_Star_Popup();
-        Do_Popup_Setup(star_idx, anims[37]);
+        Do_Popup_Setup(owner, star_idx, anims[37]);
         fields::Deactivate_Auto_Function();
         fields::Assign_Auto_Function(Draw_Dragon_New_Star_Popup, 1);
         ERICHELP::Set_Dragon_New_Star_Popup_Help_List();
         Update_Dragon_New_Star_Fields();
-        Draw_Dragon_New_Star_Popup();
+        Draw_Dragon_New_Star_Popup(owner);
         RUSS::Mox_Sync_Update();
         video::Set_Refresh_Differential();
 
@@ -536,7 +539,7 @@ namespace MAINPUPS {
             input_val = fields::Get_Input();
             scanned_input = fields::Scan_Input();
             ret_val = Evaluate_Dragon_New_Star_Input(input_val, scanned_input, &flag, origin);
-            Draw_Dragon_New_Star_Popup();
+            Draw_Dragon_New_Star_Popup(owner);
             RUSS::Mox_Sync_Update();
         } while (flag == 0);
 
@@ -611,7 +614,7 @@ namespace MAINPUPS {
         MOX2::Put_Auto_Function(&eric_saved_autofunction);
     }
 
-    defense_selection __cdecl Defense_Colony_Selection_Popup(int16_t star_idx, game::id_player player) {
+    defense_selection Defense_Colony_Selection_Popup(game::s_game& owner, int16_t star_idx, game::id_player player) {
         defense_selection selected_defense;
         s_animation_header* popup_buffer;
         int16_t scanned_field = 0;
@@ -629,7 +632,7 @@ namespace MAINPUPS {
         colors.colors[7] = 0;
 
         last_scanned_field = -1;
-        COLONY::sys_disp_star_handle = game::Star_Key_At_Row(game::current_state, star_idx);
+        COLONY::sys_disp_star_handle = game::Star_Key_At_Row(owner.world, star_idx);
         MOX::local_player = player;
         popup_player = player;
 
@@ -637,7 +640,7 @@ namespace MAINPUPS {
         Load_Colony_Defense_Selection_Popup();
 
         popup_buffer = (s_animation_header*)buffer::Buffer_Reload("BUFFER0.LBX", 0x49, MOX::global_cache_seg);
-        Do_Popup_Setup(star_idx, popup_buffer);
+        Do_Popup_Setup(owner, star_idx, popup_buffer);
 
         fields::Deactivate_Auto_Function();
         fields::Assign_Auto_Function(Draw_Defense_Selection_Popup, 1);
@@ -645,7 +648,7 @@ namespace MAINPUPS {
         Update_Colony_Defense_Fields();
         last_scanned_field = mp_fields[1];
 
-        Draw_Defense_Selection_Popup();
+        Draw_Defense_Selection_Popup(owner);
         RUSS::Mox_Sync_Update();
 
         do {
@@ -655,9 +658,9 @@ namespace MAINPUPS {
             input_event = fields::Get_Input();
             scanned_field = fields::Scan_Input();
 
-            selected_defense = Evaluate_Defense_Selection_Input(&input_event, &scanned_field, &leave_popup);
+            selected_defense = Evaluate_Defense_Selection_Input(owner, &input_event, &scanned_field, &leave_popup);
 
-            Draw_Defense_Selection_Popup();
+            Draw_Defense_Selection_Popup(owner);
             RUSS::Mox_Sync_Update();
         } while (leave_popup == 0);
 
@@ -743,7 +746,7 @@ namespace MAINPUPS {
         Add_Slider_Fields(g_min, g_max, &g_var);
     }
 
-    int16_t __cdecl Slider_Popup(int16_t min, int16_t max, int16_t initial_value, char* msg, int16_t popup_style) {
+    int16_t Slider_Popup(game::s_game& owner, int16_t min, int16_t max, int16_t initial_value, char* msg, int16_t popup_style) {
         int16_t input = 0;
         last_scanned_field = -1;
         int16_t done = 0;
@@ -755,18 +758,18 @@ namespace MAINPUPS {
         g_var = initial_value;
 
         Load_SLIDER_Popup();
-        Do_Popup_Setup(popup_style, anims[14]);
+        Do_Popup_Setup(owner, popup_style, anims[14]);
         remap::Calculate_Picture_Remap_Colors(anims[14]);
         fields::Deactivate_Auto_Function();
         fields::Assign_Auto_Function(Draw_Slider_Popup, 1);
         Load_Slider_Fields();
-        Draw_Slider_Popup();
+        Draw_Slider_Popup(owner);
         RUSS::Mox_Sync_Update();
 
         do {
             input = fields::Get_Input();
             scanned_field = fields::Scan_Input();
-            Draw_Slider_Popup();
+            Draw_Slider_Popup(owner);
             RUSS::Mox_Sync_Update();
             Evaluate_Slider_Input(&input, &scanned_field, &done);
         } while (done == 0);
@@ -775,7 +778,7 @@ namespace MAINPUPS {
         return g_var;
     }
 
-    game::id_planet __cdecl New_Colony_Selection_Popup(int16_t star_idx, uint8_t using_colony_ship) {
+    game::id_planet New_Colony_Selection_Popup(game::s_game& owner, int16_t star_idx, uint8_t using_colony_ship) {
         s_colors colors;
         colors.colors[0] = 0x9f;
         colors.colors[1] = 0xa0;
@@ -800,14 +803,14 @@ namespace MAINPUPS {
         Clear_System_Special_Slots();
 
         s_animation_header* popup_bg = (s_animation_header*)buffer::Buffer_Reload("BUFFER0.LBX", 0x49, MOX::global_cache_seg);
-        Do_Popup_Setup(star_idx, popup_bg);
+        Do_Popup_Setup(owner, star_idx, popup_bg);
 
         fields::Deactivate_Help_List();
         fields::Deactivate_Auto_Function();
         fields::Assign_Auto_Function(Draw_Selection_Popup, 1);
 
         Update_Selection_Fields();
-        Draw_Selection_Popup();
+        Draw_Selection_Popup(owner);
         RUSS::Mox_Sync_Update();
 
         game::id_planet result;
@@ -816,17 +819,17 @@ namespace MAINPUPS {
             timer::Mark_Time();
             input = fields::Get_Input();
             scan_input = fields::Scan_Input();
-            result = Evaluate_Selection_Input(&input, &scan_input, &done);
-            Draw_Selection_Popup();
+            result = Evaluate_Selection_Input(owner, &input, &scan_input, &done);
+            Draw_Selection_Popup(owner);
             RUSS::Mox_Sync_Update();
         } while (done == 0);
 
-        if (namestar::Can_Change_Star_Name(star_idx) != 0 &&
+        if (namestar::Can_Change_Star_Name(owner.world, star_idx) != 0 &&
             MOX::settings.animations_on == 0 &&
             result != game::NO_PLANET) {
             int16_t y = namestar::Star_Name_Popup_Screen_Center_Y();
             int16_t x = namestar::Star_Name_Popup_Screen_Center_X();
-            namestar::Change_Star_Name_Popup(x, y, star_idx, 0);
+            namestar::Change_Star_Name_Popup(owner, x, y, star_idx, 0);
         }
 
         Do_Popup_Cleanup();
@@ -834,21 +837,21 @@ namespace MAINPUPS {
         return result;
     }
 
-    game::id_planet __cdecl New_Outpost_Selection_Popup(int16_t star_id) {
+    game::id_planet New_Outpost_Selection_Popup(game::s_game& owner, int16_t star_id) {
         selection_state_flag = 1;
-        game::id_planet result = New_Colony_Selection_Popup(star_id, 0);
+        game::id_planet result = New_Colony_Selection_Popup(owner, star_id, 0);
         selection_state_flag = 0;
         return result;
     }
 
-    game::id_planet __cdecl Drop_Troops_Selection_Popup(int16_t target_idx) {
+    game::id_planet Drop_Troops_Selection_Popup(game::s_game& owner, int16_t target_idx) {
         selection_state_flag = 2;
-        game::id_planet result = New_Colony_Selection_Popup(target_idx, 0);
+        game::id_planet result = New_Colony_Selection_Popup(owner, target_idx, 0);
         selection_state_flag = 0;
         return result;
     }
 
-    bool __cdecl Random_New_Officer_Popup(game::id_player player) {
+    bool Random_New_Officer_Popup(game::s_game& owner, game::id_player player) {
         const auto capital_colony = ERIC::Player_Capitol_World(player);
         int16_t star_idx = capital_colony != game::NO_COLONY
             ? game::Star_Row(current_state, current_state.planets.at(game::current_state.colonies.at(capital_colony).planet_id).star_id)
@@ -895,7 +898,7 @@ namespace MAINPUPS {
             Load_New_Officer_Popup();
         }
 
-        Do_Popup_Setup(star_idx, anims[10]);
+        Do_Popup_Setup(owner, star_idx, anims[10]);
 
         fields::Deactivate_Auto_Function();
         fields::Assign_Auto_Function(Draw_Random_New_Officer_Popup, 1);
@@ -906,7 +909,7 @@ namespace MAINPUPS {
         video::Set_Refresh_Stencil();
         video::Set_Page_Off();
 
-        Draw_Random_New_Officer_Popup();
+        Draw_Random_New_Officer_Popup(owner);
         RUSS::Mox_Sync_Update();
 
         bool done = false;
@@ -994,7 +997,7 @@ namespace MAINPUPS {
                 done = true;
             }
 
-            Draw_Random_New_Officer_Popup();
+            Draw_Random_New_Officer_Popup(owner);
             RUSS::Mox_Sync_Update();
 
         } while (!done);
@@ -1005,7 +1008,7 @@ namespace MAINPUPS {
         return accepted;
     }
 
-    void __cdecl New_System_Discovery_Popup(int16_t star_idx, uint8_t special_flag) {
+    void New_System_Discovery_Popup(game::s_game& owner, int16_t star_idx, uint8_t special_flag) {
         int16_t input_val = 0;
         int16_t scanned_val = 0;
         auto leader = game::NO_LEADER;
@@ -1029,7 +1032,7 @@ namespace MAINPUPS {
         Clear_System_Special_Slots();
 
         s_animation_header* anim = (s_animation_header*)buffer::Buffer_Reload("BUFFER0.LBX", 0x49, MOX::global_cache_seg);
-        Do_Popup_Setup(star_idx, anim);
+        Do_Popup_Setup(owner, star_idx, anim);
 
         video::Copy_Off_To_Back();
         fields::Deactivate_Auto_Function();
@@ -1039,7 +1042,7 @@ namespace MAINPUPS {
 
         last_scanned_field = mp_fields[1];
 
-        Draw_Discovery_Popup();
+        Draw_Discovery_Popup(owner);
         RUSS::Mox_Sync_Update();
 
         do {
@@ -1062,8 +1065,8 @@ namespace MAINPUPS {
                         game::Star_Key_At_Slot(current_state, star_idx), &leader, MOX::local_player);
 
                     if (leader != game::NO_LEADER) {
-                        if (can_join == 0) Marooned_Officer_Fails_Popup(star_idx, leader_slots::Encode(leader));
-                        else Marooned_Officer_Joins_Popup(star_idx, leader_slots::Encode(leader));
+                        if (can_join == 0) Marooned_Officer_Fails_Popup(owner, star_idx, leader_slots::Encode(leader));
+                        else Marooned_Officer_Joins_Popup(owner, star_idx, leader_slots::Encode(leader));
                     }
 
                     input_val = 0;
@@ -1084,7 +1087,7 @@ namespace MAINPUPS {
                 }
             }
 
-            Draw_Discovery_Popup();
+            Draw_Discovery_Popup(owner);
             RUSS::Mox_Sync_Update();
 
         } while (input_val < 1 || g_special != SYSTEM_SPECIAL_NO_SPECIAL);
@@ -1092,7 +1095,7 @@ namespace MAINPUPS {
         Do_Popup_Cleanup();
     }
 
-    void __cdecl Officer_Gains_Level_Popup(int16_t star_handle, int16_t officer_idx) {
+    void Officer_Gains_Level_Popup(game::s_game& owner, int16_t star_handle, int16_t officer_idx) {
         s_colors colors;
         int16_t input;
 
@@ -1111,7 +1114,7 @@ namespace MAINPUPS {
 
         Clear_New_Officer_Slots();
         Load_Officer_Gains_Level_Popup();
-        Do_Popup_Setup(star_handle, anims[10]);
+        Do_Popup_Setup(owner, star_handle, anims[10]);
 
         fields::Deactivate_Auto_Function();
         fields::Assign_Auto_Function(Draw_Officer_Gains_Level_Popup, 1);
@@ -1120,13 +1123,13 @@ namespace MAINPUPS {
         last_scanned_field = mp_fields[1];
 
         video::Set_Page_Off();
-        Draw_Officer_Gains_Level_Popup();
+        Draw_Officer_Gains_Level_Popup(owner);
         RUSS::Mox_Sync_Update();
 
         do {
             input = fields::Get_Input();
             fields::Scan_Input();
-            Draw_Officer_Gains_Level_Popup();
+            Draw_Officer_Gains_Level_Popup(owner);
             RUSS::Mox_Sync_Update();
         } while (input == 0);
 
@@ -1190,7 +1193,7 @@ namespace MAINPUPS {
         BILL::_Print_Paragraph(x + 0x78, y + 0x17, 0xCD, text, 2);
     }
 
-    int16_t __cdecl Colony_Selection_Popup(
+    int16_t Colony_Selection_Popup(game::s_game& owner,
         s_invasion_side_info* attacker,
         s_invasion_side_info* defender,
         int32_t random_seed,
@@ -1202,11 +1205,12 @@ namespace MAINPUPS {
         g_data_ptr = &data;
 
         MOX2::Get_Auto_Function(&temp_af);
-        MOX2::Execute_Auto_Function(&temp_af);
+        MOX2::Execute_Auto_Function(owner, temp_af);
 
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
 
         Update_CCP_Display_Data_Invasion(
+            owner.world,
             g_data_ptr,
             attacker,
             defender,
@@ -1215,10 +1219,10 @@ namespace MAINPUPS {
             bombardment_result,
             has_stellar_converter);
 
-        return Colony_Combat_Popup(&data, 0);
+        return Colony_Combat_Popup(owner, &data, 0);
     }
 
-    void __cdecl Update_CCP_Display_Data_Invasion(
+    void Update_CCP_Display_Data_Invasion(const game::s_game_state& world,
         s_colony_combat_popup_data* ccp_data,
         s_invasion_side_info* attacker,
         s_invasion_side_info* defender,
@@ -1240,12 +1244,14 @@ namespace MAINPUPS {
             ccp_data->defender_unit_counts[i] = defender->unit_counts[i];
         }
 
-        ccp_data->n_pops = static_cast<int16_t>(static_cast<uint8_t>(game::current_state.colonies.at(colony_idx).n_pops));
+        const auto& colony = world.colonies.at(colony_idx);
+        ccp_data->n_pops = static_cast<int16_t>(static_cast<uint8_t>(colony.n_pops));
         ccp_data->n_bldgs = COLONY::N_Bldgs(colony_idx);
-        ccp_data->best_shield_bldg = Get_Colony_Best_Shield_Bldg(colony_idx);
+        ccp_data->best_shield_bldg = Get_Colony_Best_Shield_Bldg(colony);
     }
 
-    int16_t __cdecl Colony_Combat_Popup(s_colony_combat_popup_data* popup_data, int16_t popup_mode) {
+    int16_t Colony_Combat_Popup(game::s_game& owner, s_colony_combat_popup_data* popup_data, int16_t popup_mode) {
+        auto& world = owner.world;
         bool invasion_started = false;
         int16_t done = 0;
         int16_t var_1C = 0;
@@ -1277,18 +1283,18 @@ namespace MAINPUPS {
         MAINPUPS::Load_Colony_Combat_Popup();
         FLCQUEUE::Free_Flic_Queue_And_Pointers();
 
-        s_animation_header* anim = COLONY::C_Anims(0xD);
+        s_animation_header* anim = COLONY::C_Anims(world, 0xD);
         remap::Calculate_Picture_Remap_Colors(anim);
 
-        int16_t star_idx = game::Star_Row(current_state, current_state.planets.at(game::current_state.colonies.at(MAINPUPS::g_data_ptr->colony_idx).planet_id).star_id);
-        MAINPUPS::Do_Popup_Setup(star_idx, anims[3]);
+        int16_t star_idx = game::Star_Row(world, world.planets.at(world.colonies.at(MAINPUPS::g_data_ptr->colony_idx).planet_id).star_id);
+        MAINPUPS::Do_Popup_Setup(owner, star_idx, anims[3]);
 
         fields::Deactivate_Auto_Function();
         fields::Assign_Auto_Function(MAINPUPS::Draw_Colony_Combat_Popup, 1);
 
         MAINPUPS::Update_Colony_Combat_Fields(popup_mode, &var_1C);
-        MAINPUPS::Draw_Colony_Combat_Popup();
-        RUSS::Mox_Sync_Update();
+        MAINPUPS::Draw_Colony_Combat_Popup(owner);
+        RUSS::Mox_Sync_Update(owner);
         video::Set_Refresh_Stencil();
 
         if (popup_mode == 2) {
@@ -1297,7 +1303,7 @@ namespace MAINPUPS {
             MAINPUPS::Setup_To_Apply_Bomb_Hits(MAINPUPS::g_data_ptr->bomb, &bomb_hit_val1, &bomb_hit_val2);
         }
 
-        game_random::Set_Random_Seed(MAINPUPS::g_data_ptr->random_seed);
+        world.random_seed = MAINPUPS::g_data_ptr->random_seed;
         MAINPUPS::g_state = popup_mode;
 
         while (true) {
@@ -1306,7 +1312,7 @@ namespace MAINPUPS {
             MAINPUPS::Eric_Pop_Fields();
             MAINPUPS::Update_Colony_Combat_Fields(popup_mode, &var_1C);
 
-            input_val = fields::Get_Input();
+            input_val = fields::Get_Input(owner);
             scan_val = fields::Scan_Input();
 
             if (popup_mode == 2) {
@@ -1322,12 +1328,13 @@ namespace MAINPUPS {
                             break;
                         }
                         invasion::Ground_Combat_Round(
-                            game::current_state, MAINPUPS::g_data_ptr->attacker, MAINPUPS::g_data_ptr->defender, invasion::settings.roll_random_bonus);
+                            world, MAINPUPS::g_data_ptr->attacker, MAINPUPS::g_data_ptr->defender, invasion::settings.roll_random_bonus);
                         MAINPUPS::Update_CCP_Display_Data_Invasion(
+                            world,
                             MAINPUPS::g_data_ptr,
                             MAINPUPS::g_data_ptr->attacker,
                             MAINPUPS::g_data_ptr->defender,
-                            game_random::Get_Random_Seed(),
+                            world.random_seed,
                             MAINPUPS::g_data_ptr->colony_idx,
                             MAINPUPS::g_data_ptr->bombardment_result,
                             MAINPUPS::g_data_ptr->has_stellar_converter);
@@ -1352,12 +1359,12 @@ namespace MAINPUPS {
                     }
                 }
             } else if (popup_mode == 1) {
-                MAINPUPS::Apply_Next_Bomb_Hit(MAINPUPS::g_data_ptr->bomb, &var_1C, &bomb_hit_val1, &bomb_hit_val2);
+                MAINPUPS::Apply_Next_Bomb_Hit(world, MAINPUPS::g_data_ptr->bomb, &var_1C, &bomb_hit_val1, &bomb_hit_val2);
             }
 
             int16_t result = MAINPUPS::Evaluate_Colony_Combat_Input(&input_val, &scan_val, &done, &var_1C);
-            MAINPUPS::Draw_Colony_Combat_Popup();
-            RUSS::Mox_Sync_Update();
+            MAINPUPS::Draw_Colony_Combat_Popup(owner);
+            RUSS::Mox_Sync_Update(owner);
 
             if (popup_mode == 2) {
                 s_invasion_side_info* attacker = MAINPUPS::g_data_ptr->attacker;
@@ -1373,8 +1380,8 @@ namespace MAINPUPS {
                         str_id = 0x3C;
                     }
 
-                    char* race_name = game::current_state.players.at(player.id).race_name;
-                    char* planet_name = HACCESS::Get_Planet_Name(game::current_state, game::current_state.colonies.at(MAINPUPS::g_data_ptr->colony_idx).planet_id);
+                    char* race_name = world.players.at(player.id).race_name;
+                    char* planet_name = HACCESS::Get_Planet_Name(world, world.colonies.at(MAINPUPS::g_data_ptr->colony_idx).planet_id);
 
                     char* fmt = ESTRINGS::E_Strings(str_id);
                     snprintf(buffer, sizeof(buffer), fmt, planet_name, race_name);
@@ -1405,7 +1412,7 @@ namespace MAINPUPS {
         Add_Colony_Combat_Fields(popup_mode, combat_state_ptr);
     }
 
-    void __cdecl Update_CCP_Display_Data_Bombing(
+    void Update_CCP_Display_Data_Bombing(const game::s_game_state& world,
         s_colony_combat_popup_data* ccp_data,
         s_combat_bomb_result* bomb,
         s_invasion_side_info* attacker,
@@ -1417,6 +1424,7 @@ namespace MAINPUPS {
         ccp_data->bomb = bomb;
 
         Update_CCP_Display_Data_Invasion(
+            world,
             g_data_ptr,
             attacker,
             defender,
@@ -1429,7 +1437,7 @@ namespace MAINPUPS {
         ccp_data->defender_unit_counts[0] -= g_data_ptr->bomb->tanks_killed;
     }
 
-    int16_t __cdecl Colony_Bombing_Popup(
+    int16_t Colony_Bombing_Popup(game::s_game& owner,
         s_combat_bomb_result* bomb,
         s_invasion_side_info* attacker,
         s_invasion_side_info* defender,
@@ -1442,6 +1450,7 @@ namespace MAINPUPS {
         g_data_ptr = &popup_data;
 
         Update_CCP_Display_Data_Bombing(
+            owner.world,
             &popup_data,
             bomb,
             attacker,
@@ -1453,7 +1462,7 @@ namespace MAINPUPS {
 
         explode_flag = 0;
 
-        return Colony_Combat_Popup(&popup_data, 1);
+        return Colony_Combat_Popup(owner, &popup_data, 1);
     }
 
     int8_t __cdecl Player_Has_Colony_Or_Outpost_At_Star(game::id_player player, game::id_star star) {
@@ -1470,8 +1479,8 @@ namespace MAINPUPS {
         return 0;
     }
 
-    void __cdecl Apply_Next_Bomb_Hit(s_combat_bomb_result* bomb, int16_t* state, int16_t* bomb_hits, int16_t* bio_hits) {
-        s_colony* colony = &game::current_state.colonies.at(bomb->colony_id.get());
+    void Apply_Next_Bomb_Hit(game::s_game_state& world, s_combat_bomb_result* bomb, int16_t* state, int16_t* bomb_hits, int16_t* bio_hits) {
+        s_colony* colony = &world.colonies.at(bomb->colony_id.get());
 
         if (*state == 1 || *state == 3 || COLGCBT::g_ctr % 5 != 0) {
             return;
@@ -1486,7 +1495,7 @@ namespace MAINPUPS {
                 *state = 3;
             } else {
                 if (*bio_hits == 0) {
-                    int32_t hits_processed = BOMB::Resolve_Bomb_Hit(game::current_state, colony, bomb, *bomb_hits);
+                    int32_t hits_processed = BOMB::Resolve_Bomb_Hit(world, colony, bomb, *bomb_hits);
                     if (hits_processed == 0) {
                         *bomb_hits = 0;
                     } else {
@@ -1513,34 +1522,35 @@ namespace MAINPUPS {
 
                             int anim3_h = animate::Get_Height(anims[3]);
                             int base_y = (anim3_h + g_y * 2 - 30) / 2;
-                            int rand_y = base_y + game_random::Random(abs_diff * 2) - abs_diff;
+                            int rand_y = base_y + game_random::Random(world, abs_diff * 2) - abs_diff;
 
                             int anim3_w = animate::Get_Width(anims[3]);
                             int base_x = (anim3_w + g_x * 2 - 30) / 2;
-                            int rand_x = base_x + game_random::Random(abs_diff * 2) - abs_diff;
+                            int rand_x = base_x + game_random::Random(world, abs_diff * 2) - abs_diff;
 
                             FLCQUEUE::Add_Flic_To_End_Of_Queue(rand_x, rand_y, anims[25], 1, 0);
                             ERICNET::Mox_Play_Sound(24 /* 0x18 */);
                         }
                     }
                 } else {
-                    BOMB::Resolve_Biological_Hit(game::current_state, colony, bomb);
+                    BOMB::Resolve_Biological_Hit(world, colony, bomb);
                     (*bio_hits)--;
                     g_data_ptr->bombardment_result--;
 
                     int anim3_h = animate::Get_Height(anims[3]);
                     int base_y = (anim3_h + g_y * 2 - 30) / 2;
-                    int rand_y = base_y + game_random::Random(40) - 20;
+                    int rand_y = base_y + game_random::Random(world, 40) - 20;
 
                     int anim3_w = animate::Get_Width(anims[3]);
                     int base_x = (anim3_w + g_x * 2 - 30) / 2;
-                    int rand_x = base_x + game_random::Random(40) - 20;
+                    int rand_x = base_x + game_random::Random(world, 40) - 20;
 
                     FLCQUEUE::Add_Flic_To_End_Of_Queue(rand_x, rand_y, anims[26], 1, 0);
                     ERICNET::Mox_Play_Sound(32 /* 0x20 */);
                 }
 
                 Update_CCP_Display_Data_Bombing(
+                    world,
                     g_data_ptr,
                     g_data_ptr->bomb,
                     g_data_ptr->attacker,
@@ -1587,7 +1597,7 @@ namespace MAINPUPS {
         mp_fields[0] = fields::Add_Hidden_Field(0, 0, 639, 479, hotkey, 0);
     }
 
-    void __cdecl Draw_Discovery_Popup() {
+    void __cdecl Draw_Discovery_Popup(game::s_game& owner) {
         char msg_buffer[500];
         s_star_data* star_ptr;
         const char* format;
@@ -1596,7 +1606,7 @@ namespace MAINPUPS {
         video::Set_Page_Off();
 
         if (COLONY::full_draw != 0 || MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-            MAINPUPS::Mainpups_Tested_Execute_Autofunction();
+            MAINPUPS::Mainpups_Tested_Execute_Autofunction(owner);
             video::Copy_Off_To_Back();
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
             COLONY::full_draw = 0;
@@ -1637,7 +1647,7 @@ namespace MAINPUPS {
         ERICHELP::Set_Planet_Selection_Popup_Help_List();
     }
 
-    game::id_planet __cdecl Evaluate_Selection_Input(int16_t* selected_field, int16_t* field_data, int16_t* refresh_flag) {
+    game::id_planet Evaluate_Selection_Input(game::s_game& owner, int16_t* selected_field, int16_t* field_data, int16_t* refresh_flag) {
         int16_t saved_x = g_x;
         int16_t saved_y = g_y;
         auto selection_result = game::NO_PLANET;
@@ -1647,7 +1657,7 @@ namespace MAINPUPS {
                 selection_result = game::NO_PLANET;
                 *refresh_flag = 1;
             } else {
-                selection_result = Check_System_Display_Fields_Selection(selected_field, field_data, refresh_flag);
+                selection_result = Check_System_Display_Fields_Selection(owner, selected_field, field_data, refresh_flag);
             }
         } else if (g_special == SYSTEM_SPECIAL_MAROONED_HERO) {
             game::id_leader hero;
@@ -1656,8 +1666,8 @@ namespace MAINPUPS {
             g_special = SYSTEM_SPECIAL_NO_SPECIAL;
             can_join = OFFICER::Marooned_Hero_At_Star_Can_Join(game::Star_Key_At_Slot(current_state, g_star_n), &hero, MOX::local_player);
             if (hero != game::NO_LEADER) {
-                if (can_join == 0) Marooned_Officer_Fails_Popup(g_star_n, leader_slots::Encode(hero));
-                else Marooned_Officer_Joins_Popup(g_star_n, leader_slots::Encode(hero));
+                if (can_join == 0) Marooned_Officer_Fails_Popup(owner, g_star_n, leader_slots::Encode(hero));
+                else Marooned_Officer_Joins_Popup(owner, g_star_n, leader_slots::Encode(hero));
             }
             g_x = saved_x;
             COLONY::full_draw = 1;
@@ -1665,7 +1675,7 @@ namespace MAINPUPS {
             Eric_Pop_Fields();
             Update_Selection_Fields();
             video::Copy_Back_To_Off();
-            Draw_Selection_Popup();
+            Draw_Selection_Popup(owner);
             fields::Assign_Auto_Function(Draw_Selection_Popup, 1);
             ERICHELP::Set_New_System_Discovery_Popup_Help_List();
         } else if (*selected_field != 0) {
@@ -1702,7 +1712,7 @@ namespace MAINPUPS {
         }
     }
 
-    void __cdecl Draw_Selection_Popup() {
+    void __cdecl Draw_Selection_Popup(game::s_game& owner) {
         char popup_text[500];
         bool draw_selection_popup = false;
         int16_t string_id = 0;
@@ -1710,7 +1720,7 @@ namespace MAINPUPS {
         fonts::Set_Font_Style(4, &main_scr_font_colors);
 
         if (COLONY::full_draw != 0 || MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-            Mainpups_Tested_Execute_Autofunction();
+            Mainpups_Tested_Execute_Autofunction(owner);
             video::Copy_Off_To_Back();
             COLONY::full_draw = 0;
         }
@@ -1845,23 +1855,23 @@ namespace MAINPUPS {
         }
     }
 
-    void __cdecl Mainpups_Tested_Execute_Autofunction() {
+    void Mainpups_Tested_Execute_Autofunction(game::s_game& owner) {
         if (MAINPUPS::autofunction_ctr == 1) {
             MOX::FULL_DRAW_SCREEN_FLAG = 1;
             COLONY::full_draw = 1;
             MOX::dont_draw_main_screen_to_back = 1;
-            MOX2::Execute_Auto_Function(&MAINPUPS::eric_saved_autofunction);
+            MOX2::Execute_Auto_Function(owner, MAINPUPS::eric_saved_autofunction);
         } else if (MAINPUPS::autofunction_ctr == 2) {
             MOX::FULL_DRAW_SCREEN_FLAG = 1;
             COLONY::full_draw = 1;
             MAINPUPS::autofunction_ctr = 0;
             MOX::dont_draw_main_screen_to_back = 1;
-            MOX2::Execute_Auto_Function(&MAINPUPS::eric_saved_autofunction);
+            MOX2::Execute_Auto_Function(owner, MAINPUPS::eric_saved_autofunction);
 
             MOX::FULL_DRAW_SCREEN_FLAG = 1;
             COLONY::full_draw = 1;
             MOX::dont_draw_main_screen_to_back = 1;
-            MOX2::Execute_Auto_Function(&MAINPUPS::eric_saved_autofunction2);
+            MOX2::Execute_Auto_Function(owner, MAINPUPS::eric_saved_autofunction2);
             MAINPUPS::autofunction_ctr = 2;
         }
 
@@ -1869,7 +1879,7 @@ namespace MAINPUPS {
         MOX::dont_draw_main_screen_to_back = 0;
     }
 
-    void __cdecl Draw_Random_New_Officer_Popup() {
+    void __cdecl Draw_Random_New_Officer_Popup(game::s_game& owner) {
         char message_buffer[500];
         char tech_buffer[500];
         char* leader_name;
@@ -1882,7 +1892,7 @@ namespace MAINPUPS {
         }
 
         MOX::draw_main_screen_to_back = 1;
-        Mainpups_Tested_Execute_Autofunction();
+        Mainpups_Tested_Execute_Autofunction(owner);
 
         animate::Draw(MAINPUPS::g_x, MAINPUPS::g_y, anims[10]);
         OFFICER::Wrapper_For_Colony_Officer_Popup_Data(MAINPUPS::g_x,
@@ -1977,15 +1987,15 @@ namespace MAINPUPS {
         }
     }
 
-    void __cdecl Marooned_Officer_Fails_Popup(int16_t star_idx, int16_t officer_idx) {
+    void Marooned_Officer_Fails_Popup(game::s_game& owner, int16_t star_idx, int16_t officer_idx) {
         officer_gains_level_state = 2;
-        Officer_Gains_Level_Popup(star_idx, officer_idx);
+        Officer_Gains_Level_Popup(owner, star_idx, officer_idx);
         officer_gains_level_state = 0;
     }
 
-    void __cdecl Marooned_Officer_Joins_Popup(int16_t star_idx, int16_t officer_idx) {
+    void Marooned_Officer_Joins_Popup(game::s_game& owner, int16_t star_idx, int16_t officer_idx) {
         officer_gains_level_state = 1;
-        Officer_Gains_Level_Popup(star_idx, officer_idx);
+        Officer_Gains_Level_Popup(owner, star_idx, officer_idx);
         officer_gains_level_state = 0;
     }
 
@@ -2058,11 +2068,11 @@ namespace MAINPUPS {
             &mp_fields[6]);
     }
 
-    void __cdecl Draw_Defense_Selection_Popup() {
+    void __cdecl Draw_Defense_Selection_Popup(game::s_game& owner) {
         char buffer[500];
 
         if (COLONY::full_draw != 0 || MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-            MAINPUPS::Mainpups_Tested_Execute_Autofunction();
+            MAINPUPS::Mainpups_Tested_Execute_Autofunction(owner);
             video::Copy_Off_To_Back();
             COLONY::full_draw = 0;
         }
@@ -2085,16 +2095,16 @@ namespace MAINPUPS {
             47);
     }
 
-    defense_selection __cdecl Evaluate_Defense_Selection_Input(int16_t* field_idx, int16_t* mouse_status, int16_t* selection_made) {
+    defense_selection Evaluate_Defense_Selection_Input(game::s_game& owner, int16_t* field_idx, int16_t* mouse_status, int16_t* selection_made) {
         if (*field_idx == mp_fields[6]) {
             *selection_made = 1;
             return {};
         }
 
-        return Check_System_Display_Fields_Defense_Selection(field_idx, mouse_status, selection_made);
+        return Check_System_Display_Fields_Defense_Selection(owner, field_idx, mouse_status, selection_made);
     }
 
-    void __cdecl Draw_Officer_Gains_Level_Popup() {
+    void __cdecl Draw_Officer_Gains_Level_Popup(game::s_game& owner) {
         char message_buffer[500];
 
         if (COLONY::full_draw == 0 && MOX::FULL_DRAW_SCREEN_FLAG == 0) {
@@ -2105,7 +2115,7 @@ namespace MAINPUPS {
         MOX::dont_draw_main_screen_to_back = 1;
         MOX::FULL_DRAW_SCREEN_FLAG = 1;
 
-        Mainpups_Tested_Execute_Autofunction();
+        Mainpups_Tested_Execute_Autofunction(owner);
         Get_Picture_Draw_XY(anims[10]);
 
         animate::Draw(g_x, g_y, anims[10]);
@@ -2137,40 +2147,40 @@ namespace MAINPUPS {
         COLONY::full_draw = 0;
     }
 
-    int16_t __cdecl Get_Colony_Best_Shield_Bldg(game::id_colony colony_idx) {
+    int16_t Get_Colony_Best_Shield_Bldg(const s_colony& colony) {
         int16_t best_shield_id = -1;
 
-        if (game::current_state.colonies.at(colony_idx).buildings[BUILDING_RADIATION_SHIELD] != 0) {
+        if (colony.buildings[BUILDING_RADIATION_SHIELD] != 0) {
             best_shield_id = BUILDING_RADIATION_SHIELD;
         }
 
-        if (game::current_state.colonies.at(colony_idx).buildings[BUILDING_FLUX_SHIELD] != 0) {
+        if (colony.buildings[BUILDING_FLUX_SHIELD] != 0) {
             best_shield_id = BUILDING_FLUX_SHIELD;
         }
 
-        if (game::current_state.colonies.at(colony_idx).buildings[BUILDING_BARRIER_SHIELD] != 0) {
+        if (colony.buildings[BUILDING_BARRIER_SHIELD] != 0) {
             best_shield_id = BUILDING_BARRIER_SHIELD;
         }
 
         return best_shield_id;
     }
 
-    game::id_planet __cdecl Check_System_Display_Fields_Selection(int16_t* mouse_x, int16_t* mouse_y, int16_t* selection_confirmed) {
+    game::id_planet Check_System_Display_Fields_Selection(game::s_game& owner, int16_t* mouse_x, int16_t* mouse_y, int16_t* selection_confirmed) {
         game::id_planet planet_idx;
         int16_t icon_scanned;
         int16_t ship_scanned;
         int16_t dummy_8;
 
-        auto redraw_selection_popup = []() {
+        auto redraw_selection_popup = [](game::s_game& owner) {
             Eric_Pop_Fields();
             Update_Selection_Fields();
             video::Copy_Back_To_Off();
-            Draw_Selection_Popup();
+            Draw_Selection_Popup(owner);
             fields::Assign_Auto_Function(Draw_Selection_Popup, 1);
         };
 
         auto fail_selection = [&]() -> game::id_planet {
-            redraw_selection_popup();
+            redraw_selection_popup(owner);
             return game::NO_PLANET;
         };
 
@@ -2180,7 +2190,7 @@ namespace MAINPUPS {
                 COLONY::full_draw = 1;
             }
             if (redraw_twice) {
-                redraw_selection_popup();
+                redraw_selection_popup(owner);
             }
             return fail_selection();
         };
@@ -2253,7 +2263,7 @@ namespace MAINPUPS {
         return game::NO_PLANET;
     }
 
-    void __cdecl Draw_Slider_Popup() {
+    void __cdecl Draw_Slider_Popup(game::s_game& owner) {
         uint8_t font_style[8];
         int16_t slider_offset;
         int16_t draw_x;
@@ -2266,7 +2276,7 @@ namespace MAINPUPS {
         fonts::Set_Remap_Font_Style(2, (s_colors*)font_style);
 
         if (COLONY::full_draw != 0 || MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-            MAINPUPS::Mainpups_Tested_Execute_Autofunction();
+            MAINPUPS::Mainpups_Tested_Execute_Autofunction(owner);
 
             s_animation_header* anim = anims[14];
             animate::Remap_Draw(MAINPUPS::g_x, MAINPUPS::g_y, anim);
@@ -2441,7 +2451,7 @@ namespace MAINPUPS {
         return 0;
     }
 
-    void __cdecl Draw_Dragon_New_Star_Popup() {
+    void __cdecl Draw_Dragon_New_Star_Popup(game::s_game& owner) {
         char msg_buffer[300];
 
         if (g_scanned_star != g_old_scanned_star) {
@@ -2451,13 +2461,13 @@ namespace MAINPUPS {
 
         if (COLONY::full_draw != 0 || MOX::FULL_DRAW_SCREEN_FLAG != 0) {
             MOX::draw_main_screen_to_back = 1;
-            Mainpups_Tested_Execute_Autofunction();
+            Mainpups_Tested_Execute_Autofunction(owner);
             COLONY::full_draw = 1;
 
             animate::Draw(0, 0, anims[37]);
 
-            s_animation_header* anim_c = COLONY::C_Anims(12);
-            s_animation_header* anim_b = COLONY::C_Anims(11);
+            s_animation_header* anim_c = COLONY::C_Anims(game::current_state, 12);
+            s_animation_header* anim_b = COLONY::C_Anims(game::current_state, 11);
 
             MOVEBOX::Draw_Galaxy_Map_Box(anim_b, anim_c, 302, 156, 148, 94, 0, 0, 0, 0, 0, 0);
 
@@ -2600,7 +2610,8 @@ namespace MAINPUPS {
         return result;
     }
 
-    void __cdecl Draw_Colony_Combat_Popup() {
+    void __cdecl Draw_Colony_Combat_Popup(game::s_game& owner) {
+        const auto& world = owner.world;
         s_colors colors_cfg = {0};
         colors_cfg.colors[1] = 0x11;
         colors_cfg.colors[2] = 0x13;
@@ -2608,7 +2619,7 @@ namespace MAINPUPS {
         char text_buffer[500];
 
         if (COLONY::full_draw != 0 || MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-            Mainpups_Tested_Execute_Autofunction();
+            Mainpups_Tested_Execute_Autofunction(owner);
 
             int16_t anim_w = animate::Get_Width(anims[3]);
             int16_t anim_h = animate::Get_Height(anims[3]);
@@ -2620,15 +2631,15 @@ namespace MAINPUPS {
             int16_t y_center = (g_y * 2 + anim_h) / 2;
             ERIC::Draw_Centered(x_center, y_center, MOX::combat_planet_seg);
 
-            s_animation_header* c_anims = COLONY::C_Anims(13);
+            s_animation_header* c_anims = COLONY::C_Anims(world, 13);
             remap::Calculate_Picture_Remap_Colors(c_anims);
             fonts::Set_Font_Style(3, &colors_cfg);
 
             if (g_state == 0 || g_state == 1) {
-                char* planet_name = HACCESS::Get_Planet_Name(game::current_state, game::current_state.colonies.at(g_data_ptr->colony_idx).planet_id);
+                char* planet_name = HACCESS::Get_Planet_Name(world, world.colonies.at(g_data_ptr->colony_idx).planet_id);
                 snprintf(text_buffer, sizeof(text_buffer), ESTRINGS::E_Strings(458), planet_name);
             } else if (g_state == 2) {
-                char* planet_name = HACCESS::Get_Planet_Name(game::current_state, game::current_state.colonies.at(g_data_ptr->colony_idx).planet_id);
+                char* planet_name = HACCESS::Get_Planet_Name(world, world.colonies.at(g_data_ptr->colony_idx).planet_id);
                 snprintf(text_buffer, sizeof(text_buffer), ESTRINGS::E_Strings(337), planet_name);
             }
 
@@ -2662,9 +2673,9 @@ namespace MAINPUPS {
         if (g_data_ptr->n_pops > 0) {
             int16_t y_offs = list_idx * 30;
 
-            auto pop_val = game::current_state.colonies.at(g_data_ptr->colony_idx).pop[0];
+            auto pop_val = world.colonies.at(g_data_ptr->colony_idx).pop[0];
             int16_t anim_idx = pop_val.profession;
-            uint8_t race = game::current_state.players.at(factions::Player(g_data_ptr->defending_faction).id).race;
+            uint8_t race = world.players.at(factions::Player(g_data_ptr->defending_faction).id).race;
 
             s_animation_header* pop_anim = COLONY::People_Anim(anim_idx, 2, race);
             animate::Remap_Draw(g_x + 20, g_y + y_offs + 50, pop_anim);
@@ -2678,7 +2689,7 @@ namespace MAINPUPS {
         for (int16_t unit_idx = 1; unit_idx >= 0; unit_idx--) {
             if (g_data_ptr->defender_unit_counts[unit_idx] > 0) {
                 const auto defender = factions::Player(g_data_ptr->defending_faction);
-                uint8_t race = game::current_state.players.at(defender.id).race;
+                uint8_t race = world.players.at(defender.id).race;
                 s_animation_header* unit_anim = COLONY::Player_Troop_Anim(factions::From_Player(defender), unit_idx, race);
 
                 animate::Remap_Draw(g_x + 20, g_y + y_offs + 50, unit_anim);
@@ -2699,7 +2710,7 @@ namespace MAINPUPS {
         int16_t right_list_idx = 0;
         if (g_data_ptr->attacker_unit_counts[1] > 0) {
             const auto attacker = factions::Player(g_data_ptr->attacking_faction);
-            uint8_t attacker_race = game::current_state.players.at(attacker.id).race;
+            uint8_t attacker_race = world.players.at(attacker.id).race;
             s_animation_header* att_anim = COLONY::Player_Troop_Anim(factions::From_Player(attacker), 1, attacker_race);
 
             int16_t anim_w = animate::Get_Width(anims[3]);
@@ -2853,7 +2864,7 @@ namespace MAINPUPS {
         mp_fields[0] = fields::Add_Hidden_Field(0, 0, 0x27F, 0x1DF, ESTRINGS::E_Strings(0xC), 0);
     }
 
-    defense_selection __cdecl Check_System_Display_Fields_Defense_Selection(int16_t* mouse_x, int16_t* mouse_y, int16_t* selection_made) {
+    defense_selection Check_System_Display_Fields_Defense_Selection(game::s_game& owner, int16_t* mouse_x, int16_t* mouse_y, int16_t* selection_made) {
         game::id_planet planet_id;
         int16_t scanned_ship_field;
         int16_t scanned_ship_icon;
@@ -2875,7 +2886,7 @@ namespace MAINPUPS {
             MAINPUPS::Eric_Pop_Fields();
             MAINPUPS::Update_Colony_Defense_Fields();
             video::Copy_Back_To_Off();
-            MAINPUPS::Draw_Defense_Selection_Popup();
+            MAINPUPS::Draw_Defense_Selection_Popup(owner);
             fields::Assign_Auto_Function(MAINPUPS::Draw_Defense_Selection_Popup, 1);
         }
 
@@ -2900,7 +2911,7 @@ namespace MAINPUPS {
                     MAINPUPS::Eric_Pop_Fields();
                     MAINPUPS::Update_Colony_Defense_Fields();
                     video::Copy_Back_To_Off();
-                    MAINPUPS::Draw_Defense_Selection_Popup();
+                    MAINPUPS::Draw_Defense_Selection_Popup(owner);
                     fields::Assign_Auto_Function(MAINPUPS::Draw_Defense_Selection_Popup, 1);
                 } else {
                     if (colony->second.owner != popup_player) {
@@ -2913,7 +2924,7 @@ namespace MAINPUPS {
                     MAINPUPS::Eric_Pop_Fields();
                     MAINPUPS::Update_Colony_Defense_Fields();
                     video::Copy_Back_To_Off();
-                    MAINPUPS::Draw_Defense_Selection_Popup();
+                    MAINPUPS::Draw_Defense_Selection_Popup(owner);
                     fields::Assign_Auto_Function(MAINPUPS::Draw_Defense_Selection_Popup, 1);
                 }
             }
@@ -2921,24 +2932,24 @@ namespace MAINPUPS {
             if (scanned_ship_icon > -1) {
                 int16_t ship_id = HACCESS::System_Ship_Scanned_To_Ship_Id(scanned_ship_icon);
                 const auto owner_slot = ship_slots::At(game::current_state, ship_id).owner;
-                const auto owner = factions::Player(owner_slot);
+                const auto ship_owner = factions::Player(owner_slot);
 
-                if (popup_player == owner) {
+                if (popup_player == ship_owner) {
                     GENDRAW::Help(ESTRINGS::E_Strings(0x253));
                     COLONY::full_draw = 1;
                     MAINPUPS::Eric_Pop_Fields();
                     MAINPUPS::Update_Colony_Defense_Fields();
                     video::Copy_Back_To_Off();
-                    MAINPUPS::Draw_Defense_Selection_Popup();
+                    MAINPUPS::Draw_Defense_Selection_Popup(owner);
                     fields::Assign_Auto_Function(MAINPUPS::Draw_Defense_Selection_Popup, 1);
                 } else {
-                    if (MAINPUPS::Player_Has_Colony_Or_Outpost_At_Star(owner, COLONY::sys_disp_star_handle) != 0) {
+                    if (MAINPUPS::Player_Has_Colony_Or_Outpost_At_Star(ship_owner, COLONY::sys_disp_star_handle) != 0) {
                         GENDRAW::Help(ESTRINGS::E_Strings(0x24E));
                         COLONY::full_draw = 1;
                         MAINPUPS::Eric_Pop_Fields();
                         MAINPUPS::Update_Colony_Defense_Fields();
                         video::Copy_Back_To_Off();
-                        MAINPUPS::Draw_Defense_Selection_Popup();
+                        MAINPUPS::Draw_Defense_Selection_Popup(owner);
                         fields::Assign_Auto_Function(MAINPUPS::Draw_Defense_Selection_Popup, 1);
                         return {};
                     } else {

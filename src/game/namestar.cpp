@@ -21,7 +21,7 @@ namespace namestar {
         return 0x92;
     }
 
-    void __cdecl Setup_Input_Box_Popup() {
+    void Setup_Input_Box_Popup(game::s_game& owner) {
         fields::Clear_Fields();
 
         allocate::Push_Block(MOX::screen_seg);
@@ -30,9 +30,9 @@ namespace namestar {
         input_box.pic = (s_animation_header*)farload::Far_Reload_Next("inbox.lbx", 1, MOX::screen_seg);
 
         video::Set_Page_Off();
-        fields::Invoke_Saved_Auto_Function();
+        fields::Invoke_Saved_Auto_Function(owner);
         video::Copy_Off_To_Back();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         video::Set_Refresh_Stencil();
         video::Set_Page_Off();
 
@@ -82,7 +82,7 @@ namespace namestar {
         fonts::Print(text_x, text_y, input_box.prompt_text);
 
         video::Copy_Off_To_Back();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         video::Set_Page_Off();
 
         input_box.colors2.colors[0] = 1;
@@ -137,26 +137,26 @@ namespace namestar {
         fields::Assign_Auto_Function(Draw_Input_Box_Popup, 1);
     }
 
-    void __cdecl Draw_Input_Box_Popup() {
+    void __cdecl Draw_Input_Box_Popup(game::s_game& owner) {
         if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
             allocate::Pop_Block(MOX::screen_seg);
-            Setup_Input_Box_Popup();
+            Setup_Input_Box_Popup(owner);
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
         }
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
     }
 
-    void __cdecl Change_Star_Name_Popup(int16_t x, int16_t y, int16_t star_idx, int8_t use_animated_popup) {
+    void Change_Star_Name_Popup(game::s_game& owner, int16_t x, int16_t y, int16_t star_idx, int8_t use_animated_popup) {
         char* prompt_text = (char*)HAROLD::H_Message(HESTR_100_ENTER_STAR_NAME);
-        Do_Change_Star_Name(x, y, star_idx, use_animated_popup, prompt_text);
+        Do_Change_Star_Name(owner, x, y, star_idx, use_animated_popup, prompt_text);
     }
 
-    void __cdecl Change_Home_Star_Name_Popup(int16_t x, int16_t y, int16_t star_idx) {
+    void Change_Home_Star_Name_Popup(game::s_game& owner, int16_t x, int16_t y, int16_t star_idx) {
         char* prompt_text = (char*)HAROLD::H_Message(HESTR_101_ENTER_HOME_STAR_NAME);
-        Do_Change_Star_Name(x, y, star_idx, 0, prompt_text);
+        Do_Change_Star_Name(owner, x, y, star_idx, 0, prompt_text);
     }
 
-    int16_t __cdecl Max_Pixel_Width_Star_Name_Can_Be(int16_t star_idx) {
+    int16_t Max_Pixel_Width_Star_Name_Can_Be(const game::s_game_state& world, int16_t star_idx) {
         int16_t target_x;
         int16_t target_y;
         int16_t target_w;
@@ -170,7 +170,7 @@ namespace namestar {
         int16_t right_star_idx = -1;
         int16_t left_star_width = 0;
 
-        for (int16_t i = 0; i < std::ssize(game::current_state.stars); ++i) {
+        for (int16_t i = 0; i < std::ssize(world.stars); ++i) {
             if (i != star_idx) {
                 int16_t i_x;
                 int16_t i_y;
@@ -230,9 +230,9 @@ namespace namestar {
         return max_w;
     }
 
-    int8_t __cdecl Do_Change_Star_Name(int16_t x, int16_t y, int16_t star_idx, int8_t use_animated_popup, char* prompt_text) {
+    int8_t Do_Change_Star_Name(game::s_game& owner, int16_t x, int16_t y, int16_t star_idx, int8_t use_animated_popup, char* prompt_text) {
         s_colors colors;
-        auto& world = game::current_state;
+        auto& world = owner.world;
         const auto star = game::Star_Key_At_Row(world, star_idx);
         const auto entry = world.stars.find(star);
         if (entry == world.stars.end()) return 0;
@@ -243,9 +243,9 @@ namespace namestar {
 
         fonts::Set_Font_Style(3, &colors);
 
-        int16_t current_name_width = fonts::Get_String_Width(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).name);
+        int16_t current_name_width = fonts::Get_String_Width(world.stars.at(game::Star_Key_At_Row(world, star_idx)).name);
         int16_t max_placeholder_width = fonts::Get_String_Width("WWWWWWW");
-        int16_t max_name_width = Max_Pixel_Width_Star_Name_Can_Be(star_idx);
+        int16_t max_name_width = Max_Pixel_Width_Star_Name_Can_Be(world, star_idx);
 
         if (current_name_width > max_name_width) {
             max_name_width = current_name_width;
@@ -261,9 +261,9 @@ namespace namestar {
 
         int8_t result;
         if (use_animated_popup != 0) {
-            result = Input_Box_Popup_Animated(proposed, sizeof(proposed), 15, max_name_width, prompt_text, x, y);
+            result = Input_Box_Popup_Animated(owner, proposed, sizeof(proposed), 15, max_name_width, prompt_text, x, y);
         } else {
-            result = Input_Box_Popup(proposed, sizeof(proposed), 15, max_name_width, prompt_text, x, y, 0);
+            result = Input_Box_Popup(owner, proposed, sizeof(proposed), 15, max_name_width, prompt_text, x, y, 0);
         }
         if (result) player_orders::Rename_Star(world, star, date, expected, proposed);
         if (const auto live = world.stars.find(star); live != world.stars.end()) fonts::Get_String_Width(live->second.name);
@@ -271,7 +271,7 @@ namespace namestar {
         return result;
     }
 
-    int8_t __cdecl Can_Change_Star_Name(int16_t star_idx) {
+    int8_t Can_Change_Star_Name(const game::s_game_state& world, int16_t star_idx) {
         int8_t can_change = 1;
         bool found = false;
         int16_t i = 0;
@@ -281,9 +281,9 @@ namespace namestar {
                 break;
             }
 
-            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
             if (planet_idx != game::NO_PLANET) {
-                if (game::current_state.planets.at(planet_idx).colony_id != game::NO_COLONY) {
+                if (world.planets.at(planet_idx).colony_id != game::NO_COLONY) {
                     can_change = 0;
                     found = true;
                 }
@@ -295,7 +295,7 @@ namespace namestar {
         return can_change;
     }
 
-    int8_t __cdecl Input_Box_Popup(char* input_text, uint32_t input_text_size, int16_t max_input_length, int16_t max_length, char* prompt_text, int16_t x, int16_t y, int8_t show_cancel_anim) {
+    int8_t Input_Box_Popup(game::s_game& owner, char* input_text, uint32_t input_text_size, int16_t max_input_length, int16_t max_length, char* prompt_text, int16_t x, int16_t y, int8_t show_cancel_anim) {
         if (input_text == nullptr || input_text_size == 0 || prompt_text == nullptr) {
             return 0;
         }
@@ -347,7 +347,7 @@ namespace namestar {
         char original_input_text[sizeof(input_box.input_text)];
         strlcpy(original_input_text, input_box.input_text, sizeof(original_input_text));
 
-        Setup_Input_Box_Popup();
+        Setup_Input_Box_Popup(owner);
 
         int8_t accepted = 1;
         int16_t popup_action = 0;
@@ -355,7 +355,7 @@ namespace namestar {
 
         do {
             popup_action = 0;
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
 
             if (input == input_box.accept_field_id) {
                 if (accept_count > 0) {
@@ -376,15 +376,15 @@ namespace namestar {
 
             if (popup_action == 0) {
                 video::Set_Page_Off();
-                Draw_Input_Box_Popup();
-                RUSS::Mox_Sync_Update();
+                Draw_Input_Box_Popup(owner);
+                RUSS::Mox_Sync_Update(owner);
             } else if (popup_action == 2) {
                 if (show_cancel_anim != 0) {
                     video::Set_Page_Off();
                     animate::Set_Animation_Frame(input_box.pic, 1);
                     animate::Remap_Draw(input_box.cancel_x, input_box.cancel_y, input_box.pic);
-                    Draw_Input_Box_Popup();
-                    RUSS::Mox_Sync_Update();
+                    Draw_Input_Box_Popup(owner);
+                    RUSS::Mox_Sync_Update(owner);
                 }
             }
         } while (popup_action == 0);
@@ -402,8 +402,8 @@ namespace namestar {
         return accepted;
     }
 
-    int8_t __cdecl Input_Box_Popup_Animated(char* input_text, uint32_t input_text_size, int16_t max_input_length, int16_t max_length, char* prompt_text, int16_t x, int16_t y) {
-        return Input_Box_Popup(input_text, input_text_size, max_input_length, max_length, prompt_text, x, y, 1);
+    int8_t Input_Box_Popup_Animated(game::s_game& owner, char* input_text, uint32_t input_text_size, int16_t max_input_length, int16_t max_length, char* prompt_text, int16_t x, int16_t y) {
+        return Input_Box_Popup(owner, input_text, input_text_size, max_input_length, max_length, prompt_text, x, y, 1);
     }
 
 } // namespace namestar

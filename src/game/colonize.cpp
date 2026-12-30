@@ -250,7 +250,7 @@ namespace COLONIZE {
                                     }
                                 }
                                 SHIPS::Kill_Ship(state, *colony_ship_ptr);
-                                MAINSCR::Update_Ship_Icons_In_Between_Turns();
+                                MAINSCR::Update_Ship_Icons_In_Between_Turns(state);
                             } else {
                                 // Consumed an existing colony base building
                                 ERICNET::Remove_Building(state, colony_base_id, BUILDING_COLONY_BASE);
@@ -384,7 +384,7 @@ namespace COLONIZE {
         return true;
     }
 
-    void Make_Debug_Colony(game::id_planet planet_id, game::id_player player_key) {
-        Make_New_Colony_Or_Outpost(game::current_state, planet_id, player_key, false, false);
+    void Make_Debug_Colony(game::s_game_state& world, game::id_planet planet_id, game::id_player player_key) {
+        Make_New_Colony_Or_Outpost(world, planet_id, player_key, false, false);
     }
 } // namespace COLONIZE

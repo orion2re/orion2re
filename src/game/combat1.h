@@ -182,7 +182,7 @@ namespace COMBAT1 {
 
     // Validates and resolves a boarding attempt against the selected target.
     // attacker_idx/defender_idx: combat ship indices.
-    void __cdecl Initiate_Boarding_Action(int16_t attacker_idx, int16_t defender_idx);
+    void Initiate_Boarding_Action(const game::s_game_state& world, int16_t attacker_idx, int16_t defender_idx);
 
     // Advances and resolves seeking missiles for the current combat pass.
     // player_idx: player whose pass is being processed.
@@ -190,14 +190,13 @@ namespace COMBAT1 {
 
     // Runs one tactical-combat turn pass.
     // active_player_id: side being processed; time_warp_only: nonzero limits work to the special-gated pass.
-    void __cdecl Do_Combat_Turn(game::owner_slot active_owner, int16_t time_warp_only);
+    void Do_Combat_Turn(game::s_game& owner, game::owner_slot active_owner, int16_t time_warp_only);
     // Restores an eligible ordinary cloak after its configured firing delay.
     // ship_idx: combat ship index whose ordinary cloak state should be maintained.
     void Update_Ordinary_Cloak(int16_t ship_idx);
     // Applies end-of-round phasing-cloak timer countdown and reversion for all combat ships.
     void Update_Phasing_Cloak_Timers(game::s_combat_context& combat, bool time_warp_only);
     int16_t __cdecl Check_For_Winner();
-    int16_t __cdecl Calc_Current_Speed(int16_t ship_idx);
     int16_t Calc_Current_Speed(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx);
     int16_t Get_Number_Of_Ships_In_Stasis(const game::s_combat_context& combat, int16_t source_ship_idx);
     bool Enemy_Dissipator_Exists(const game::s_combat_context& combat, game::owner_slot owner);

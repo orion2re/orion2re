@@ -29,7 +29,7 @@ namespace CMBTAI {
             target_idx == 0 ||
             factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) == factions::Legacy_Code(MOX::combat_data[target_idx].owner) ||
             dist > reach ||
-            (!has_transporters && COMBAT1::Calc_Current_Speed(target_idx) > 0) ||
+            (!has_transporters && COMBAT1::Calc_Current_Speed(game::current_state, game::current_combat, target_idx) > 0) ||
             MOX::combat_data[MOX::cur_ship].marine_count == 0) {
             can_board = false;
         } else if (has_transporters) {

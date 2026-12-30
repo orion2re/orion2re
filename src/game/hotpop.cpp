@@ -72,7 +72,7 @@ namespace HOTPOP {
         fields::Assign_Auto_Function(HOTPOP::Draw_Hotseat_Screen, 2);
     }
 
-    void __cdecl Hotseat_Screen(void) {
+    void Hotseat_Screen(game::s_game& owner) {
         int16_t btn_join;
         int16_t btn_accept;
         int16_t btn_cancel;
@@ -146,7 +146,7 @@ namespace HOTPOP {
 
             if (input == btn_join) {
                 MOX::local_player = legacy_world::Decode_Player_Slot(player_idx);
-                if (RACESEL::Race_Selection_Screen(temp_player) == 0) {
+                if (RACESEL::Race_Selection_Screen(owner, temp_player) == 0) {
                     EVANHELP::Set_Hotseat_Setup_Screen_Help_List(center_x, center_y);
                     if (HOTPOP::hotseat_human_players == 0) {
                         MOX::current_screen = SCREEN_MULTI_PLAYER;
@@ -154,8 +154,8 @@ namespace HOTPOP {
                     }
                 } else {
                     EVANHELP::Set_Hotseat_Setup_Screen_Help_List(center_x, center_y);
-                    player_roster::Install(game::current_state, player_idx, *temp_player);
-                    game::current_state.players[player_idx].objectives = 100;
+                    player_roster::Install(owner.world, player_idx, *temp_player);
+                    owner.world.players[player_idx].objectives = 100;
                     player_idx++;
                     HOTPOP::hotseat_human_players++;
                 }
@@ -172,7 +172,7 @@ namespace HOTPOP {
                 fields::Deactivate_Auto_Function();
 
                 if (exit_code == 2) {
-                    if (INITGAME::Init_New_Game(
+                    if (INITGAME::Init_New_Game(owner,
                         MOX::settings.game_difficulty,
                         MOX::settings.galaxy_size,
                         MOX::settings.galaxy_age,

@@ -80,38 +80,38 @@ namespace NETMOX {
 
     extern char* net_send_error;
 
-    game::id_player __cdecl Human_Requesting_Diplomacy();
+    game::id_player Human_Requesting_Diplomacy(game::s_game_state& world);
 
-    void __cdecl Accept_Diplomacy_Request(game::id_player player);
+    void Accept_Diplomacy_Request(game::s_game& owner, game::id_player player);
 
-    void __cdecl Refuse_Diplomacy_Request(game::id_player player);
+    void Refuse_Diplomacy_Request(game::s_game& owner, game::id_player player);
 
-    void __cdecl Tell_Diplomacy_Requester_To_Wait(game::id_player player);
+    void Tell_Diplomacy_Requester_To_Wait(game::s_game& owner, game::id_player player);
 
     game::player_bitmap Humans_Requesting_Diplomacy();
 
-    void __cdecl Russ_Change_Relations(int16_t change, game::id_player attacker, game::id_player defender, int16_t reason, int16_t star_idx, int16_t incident_value);
+    void Russ_Change_Relations(game::s_game_state& world, int16_t change, game::id_player attacker, game::id_player defender,
+        int16_t reason, int16_t star_idx, int16_t incident_value);
 
     constexpr uint16_t NET_MSG_PLAYER_DISCONNECTED = 0x45;
 
-    void __cdecl Send_Drop_Out_Info(game::id_player player, uint16_t msg_type);
+    void Send_Drop_Out_Info(game::s_game& owner, game::id_player player, uint16_t msg_type);
 
-    void __cdecl Host_Send_Player_Disconnected_Info(game::id_player player);
+    void Host_Send_Player_Disconnected_Info(game::s_game& owner, game::id_player player);
 
-    void __cdecl Handle_Network_Player_Disconnected(game::id_player player);
-    bool Is_Disconnect_Recovery_Host(game::id_player dropped_player, int32_t sender_network_id);
+    void Handle_Network_Player_Disconnected(game::s_game& owner, game::id_player player);
+    bool Is_Disconnect_Recovery_Host(const game::s_game_state& world, game::id_player dropped_player, int32_t sender_network_id);
 
-    void __cdecl Russ_Event_Monster_Update(game::owner_slot monster, game::id_planet target, game::owner_slot victor = game::NO_OWNER);
+    void Russ_Event_Monster_Update(game::s_game_state& world, game::owner_slot monster, game::id_planet target, game::owner_slot victor = game::NO_OWNER);
 
-    game::id_player __cdecl Net_Id_To_Player_Id(int32_t network_id);
+    game::id_player Net_Id_To_Player_Id(const game::s_game_state& world, int32_t network_id);
 
-    void __cdecl Send_Pick_Your_Position(int16_t network_player_id);
+    void Send_Pick_Your_Position(game::s_game& owner, int16_t network_player_id);
 
     char* __cdecl Load_Netmox_Strings(char* strings);
 
-    void __cdecl Update();
 
-    void __cdecl Mox_Net_Update();
+    void Mox_Net_Update(game::s_game& owner);
 
     inline bool net_debug_enabled = false;
 
@@ -119,7 +119,7 @@ namespace NETMOX {
 
     void __cdecl Net_Debug_Log(const char* format, ...);
 
-    void __cdecl Send_You_Are_Target_Info(
+    void Send_You_Are_Target_Info(game::s_game& owner,
         game::id_player target,
         game::owner_slot other,
         game::owner_slot defender,
@@ -127,7 +127,7 @@ namespace NETMOX {
         game::s_star_destination destination,
         const COMBFIND::s_battle_search& search);
 
-    void __cdecl Send_Pick_Target_Info(game::id_player player, game::s_star_destination destination,
+    void Send_Pick_Target_Info(game::s_game& owner, game::id_player player, game::s_star_destination destination,
         const s_combfind_target& target_info, const COMBFIND::s_star_presence& presence);
 
     void Ditch_Leader(game::s_game_state& state, game::id_leader key);
@@ -137,10 +137,11 @@ namespace NETMOX {
     void __cdecl Clear_Leader_Deassignments();
 
     int32_t __cdecl Mox_Send_Message(int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len);
+    int32_t Mox_Send_Message(game::s_game& owner, int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len);
 
-    bool __cdecl Decode_Game_Orders(const void* data, uint32_t len, game::id_player expected_player);
-    bool Validate_Game_Orders(const void* data, uint32_t len, std::string* diagnostic);
-    bool Try_Decode_Game_Orders(void* data, uint32_t len, std::string* diagnostic);
+    bool Decode_Game_Orders(game::s_game_state& world, const void* data, uint32_t len, game::id_player expected_player);
+    bool Validate_Game_Orders(const game::s_game_state& world, const void* data, uint32_t len, std::string* diagnostic);
+    bool Try_Decode_Game_Orders(game::s_game_state& world, void* data, uint32_t len, std::string* diagnostic);
 
     // Encode the ordinary peer orders payload without touching the live session.
     bool Write_Game_Orders(const game::s_game_state& world, game::id_player sender, SERIAL::Writer_& writer,
@@ -150,14 +151,14 @@ namespace NETMOX {
     bool Apply_Game_Orders(game::s_game_state& world, game::id_player sender,
         const void* data, uint32_t len, std::string* diagnostic);
 
-    uint32_t __cdecl Encode_Broadcast_Game_Data_Snapshot(void* buffer, uint32_t len);
+    uint32_t Encode_Broadcast_Game_Data_Snapshot(const game::s_game& owner, void* buffer, uint32_t len);
     /** Captures the supplied owner without consuming the live session's queued Lua load state. */
     uint32_t Encode_Broadcast_Game_Data_Snapshot(const game::s_game& owner,
         int16_t host_id, const game_origin::s_origin& origin, bool lua_enabled, void* buffer, uint32_t len);
 
-    void __cdecl Broadcast_Game_Data_Differential(uint8_t use_diff);
+    void Broadcast_Game_Data_Differential(game::s_game& owner, uint8_t use_diff);
 
-    int8_t __cdecl Decode_Broadcast_Game_Data_Differential(void* buffer, size_t size, uint8_t flag);
+    int8_t Decode_Broadcast_Game_Data_Differential(game::s_game& owner, void* buffer, size_t size, uint8_t flag);
 
     int Decode_Difference_Buffer(std::span<const uint8_t> baseline, uint8_t* out_buffer, int max_out_len, const uint8_t* diff_buffer, int diff_len);
 
@@ -165,23 +166,23 @@ namespace NETMOX {
 
     void Store_Snapshot_Baseline(std::span<const uint8_t> snapshot);
 
-    void __cdecl Send_Game_Orders();
+    void Send_Game_Orders(game::s_game& owner);
 
-    void __cdecl Receive_Message(int16_t net_id, uint16_t packet_id, uint32_t len, uint8_t* packet);
+    void __cdecl Receive_Message(game::s_game& owner, int16_t net_id, uint16_t packet_id, uint32_t len, uint8_t* packet);
 
-    void __cdecl Net_Request_AI_Diplomacy(game::id_player player);
+    void Net_Request_AI_Diplomacy(game::s_game& owner, game::id_player player);
 
     int8_t __cdecl Net_May_Begin_AI_Diplomacy();
 
     bool __cdecl No_AI_Diplomacy_Allowed();
 
-    void __cdecl Net_Cancel_AI_Diplomacy_Request();
+    void Net_Cancel_AI_Diplomacy_Request(game::s_game& owner);
 
     bool __cdecl Net_Cancel_AI_Diplomacy_Confirmed();
 
-    void __cdecl Net_End_AI_Diplomacy();
+    void Net_End_AI_Diplomacy(game::s_game& owner);
 
-    void __cdecl Net_Request_Human_Diplomacy(game::id_player player);
+    void Net_Request_Human_Diplomacy(game::s_game& owner, game::id_player player);
 
     int8_t __cdecl Net_May_Begin_Human_Diplomacy();
 
@@ -195,37 +196,37 @@ namespace NETMOX {
 
     void __cdecl Net_End_Human_Diplomacy();
 
-    void __cdecl Net_Cancel_Human_Diplomacy_Request();
+    void Net_Cancel_Human_Diplomacy_Request(game::s_game& owner);
 
     game::id_player __cdecl Net_Diplomacy_With();
 
-    void __cdecl Human_Abdicates(game::id_player player);
+    void Human_Abdicates(game::s_game& owner, game::id_player player);
 
-    void __cdecl Human_Surrenders(game::id_player player);
+    void Human_Surrenders(game::s_game& owner, game::id_player player);
 
-    game::id_player __cdecl Get_Next_AI_Talker(game::id_player target);
+    game::id_player Get_Next_AI_Talker(game::s_game_state& world, game::id_player target);
 
-    void __cdecl Decode_Pick_Target_Info(void* packet_data, uint32_t len);
+    void Decode_Pick_Target_Info(game::s_game& owner, void* packet_data, uint32_t len);
 
-    void __cdecl Decode_You_Are_Target_Info(void* packet_data, uint32_t len);
+    void Decode_You_Are_Target_Info(game::s_game_state& world, void* packet_data, uint32_t len);
 
-    void __cdecl Decode_Battle_Results(void* packet_data, uint32_t len);
+    void Decode_Battle_Results(game::s_game& owner, void* packet_data, uint32_t len);
 
-    void __cdecl Decode_Pick_Your_Position(s_net_pack_pick_your_position* packet, uint32_t len);
+    void Decode_Pick_Your_Position(game::s_game_state& world, s_net_pack_pick_your_position* packet, uint32_t len);
 
-    void __cdecl Decode_Dragon_Info(const void* payload, uint32_t len);
+    void Decode_Dragon_Info(const game::s_game_state& world, const void* payload, uint32_t len);
 
-    void __cdecl Send_Dragon_Info(game::id_colony colony_id);
+    void Send_Dragon_Info(game::s_game& owner, game::id_colony colony_id);
 
     inline constexpr size_t TARGET_LIST_BYTES = 5 * sizeof(uint32_t) + 17 * sizeof(int16_t);
     inline constexpr size_t COMBAT_DESTINATION_BYTES = sizeof(uint8_t) + sizeof(uint32_t);
     inline constexpr size_t CHANGE_RELATIONS_BYTES = 5 * sizeof(int16_t) + COMBAT_DESTINATION_BYTES;
 
-    void __cdecl Decode_Drop_Out_Info(game::id_player player, s_net_pack_drop_out_info* drop_out_info);
+    void Decode_Drop_Out_Info(game::s_game_state& world, game::id_player player, s_net_pack_drop_out_info* drop_out_info);
 
-    void __cdecl Decode_Player_Disconnected_Info(void* data, uint32_t len);
+    void Decode_Player_Disconnected_Info(game::s_game_state& world, void* data, uint32_t len);
 
-    void __cdecl Send_Battle_Results(game::s_star_destination destination, game::owner_slot attacker, game::owner_slot target,
+    void Send_Battle_Results(game::s_game& owner, game::s_star_destination destination, game::owner_slot attacker, game::owner_slot target,
         game::owner_slot defender, game::id_planet combat_planet_id, int16_t combat_result,
         const COMBFIND::s_star_presence* presence);
 

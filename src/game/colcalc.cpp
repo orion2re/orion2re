@@ -478,7 +478,7 @@ namespace COLCALC {
         return;
     }
 
-    int16_t __cdecl Player_N_Turns_Until_Research_Complete(s_player* plr) {
+    int16_t __cdecl Player_N_Turns_Until_Research_Complete(const s_player* plr) {
         uint8_t field_idx = (uint8_t)plr->current_research_field;
 
         if (plr->tech_fields[field_idx] == 3) {
@@ -506,7 +506,7 @@ namespace COLCALC {
         return turns;
     }
 
-    int32_t __cdecl Chance_For_Research_Breakthrough(s_player* plr) {
+    int32_t __cdecl Chance_For_Research_Breakthrough(const s_player* plr) {
         int64_t cost = Player_Research_Cost(plr, (uint16_t)(uint8_t)plr->current_research_field);
 
         int64_t produced = plr->research_produced;
@@ -589,7 +589,7 @@ namespace COLCALC {
         Pass_Out_Imports(state, colony.owner, colony_id);
     }
 
-    int __cdecl Player_Research_Cost(s_player* plr, int16_t tech_field) {
+    int __cdecl Player_Research_Cost(const s_player* plr, int16_t tech_field) {
         uint32_t total_cost = 0;
 
         if (tech_field > 0) {
@@ -2030,11 +2030,11 @@ namespace COLCALC {
         }
     }
 
-    int16_t N_Living_Human_Players() {
+    int16_t N_Living_Human_Players(const game::s_game_state& world) {
         int16_t human_count = 0;
 
-        for (int32_t i = 0; i < static_cast<int32_t>(game::current_state.player_count); ++i) {
-            s_player& player = game::current_state.players[i];
+        for (int32_t i = 0; i < static_cast<int32_t>(world.player_count); ++i) {
+            const auto& player = world.players[i];
 
             if (player.eliminated == 0 && player.objectives == PLAYER_OBJECTIVE_HUMAN) {
                 human_count++;
@@ -2044,12 +2044,12 @@ namespace COLCALC {
         return human_count;
     }
 
-    int16_t N_Living_Players() {
+    int16_t N_Living_Players(const game::s_game_state& world) {
         int16_t living_count = 0;
-        int32_t num_players = (int32_t)game::current_state.player_count;
+        int32_t num_players = (int32_t)world.player_count;
 
         for (int32_t i = 0; i < num_players; ++i) {
-            if (game::current_state.players[i].eliminated == 0) {
+            if (world.players[i].eliminated == 0) {
                 living_count++;
             }
         }
@@ -2244,7 +2244,7 @@ namespace COLCALC {
             }
         }
 
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        MAINSCR::Update_Ship_Icons_In_Between_Turns(state);
 
         for (int i = TECH_APP_ZORTRIUM_ARMOR; i >= 0; --i) {
             if (surrender_plr->tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
@@ -2954,10 +2954,6 @@ namespace COLCALC {
         return false;
     }
 
-    void __cdecl Check_For_Eliminated_Players() {
-        Check_For_Eliminated_Players(current_state);
-    }
-
     void Check_For_Eliminated_Players(game::s_game_state& state) {
         uint8_t has_colonies[MAX_PLAYERS];
         memset(has_colonies, 0, sizeof(has_colonies));
@@ -3117,7 +3113,7 @@ namespace COLCALC {
             }
         }
 
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        MAINSCR::Update_Ship_Icons_In_Between_Turns(state);
 
         // Clean up diplomatic relations and spies for/against this player
         for (int i = 0; i < (int)state.player_count; ++i) {
@@ -3150,9 +3146,9 @@ namespace COLCALC {
         }
     }
 
-    const char* __cdecl Combatant_Name(game::owner_slot owner) {
+    const char* Combatant_Name(const game::s_game_state& world, game::owner_slot owner) {
         if (const auto player = factions::Player(owner); player != game::NO_PLAYER) {
-            return game::current_state.players[player.id].race_name;
+            return world.players[player.id].race_name;
         }
         if (owner.code >= MAX_PLAYERS && owner.code < 15) return MOX::race_names[owner.code + 5];
         return "";

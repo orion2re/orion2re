@@ -80,7 +80,7 @@ namespace orion2re::lua::game {
         std::uint16_t beam_count = 0;
     };
 
-    bool Set_Player_Race_Trait(
+    bool Set_Player_Race_Trait(const ::game::s_game& owner,
         ::game::id_player player_id, const char* trait_id, bool enabled);
     void Reset_Semantic_State();
     void Begin_Semantic_State_Replacement(
@@ -89,12 +89,12 @@ namespace orion2re::lua::game {
         s_semantic_state_replacement* replacement);
     void Abort_Semantic_State_Replacement(
         s_semantic_state_replacement* replacement);
-    bool Technology_Setup(const s_technology_setup_event* event,
+    bool Technology_Setup(::game::s_game& owner, const s_technology_setup_event* event,
         std::string* diagnostic);
-    void Player_Setup(const s_player_setup_event* event);
-    void Home_System_Generated(::game::s_game_state& world, const s_home_system_generated_event* event);
-    void Planet_Generated(::game::s_game_state& world, const s_planet_generated_event* event);
-    void Ship_Destroyed(const s_ship_destroyed_event* event);
+    void Player_Setup(::game::s_game& owner, const s_player_setup_event* event);
+    void Home_System_Generated(const ::game::s_game& owner, ::game::s_game_state& world, const s_home_system_generated_event* event);
+    void Planet_Generated(const ::game::s_game& owner, ::game::s_game_state& world, const s_planet_generated_event* event);
+    void Ship_Destroyed(::game::s_game_state& world, const s_ship_destroyed_event* event);
     std::int16_t Modify_Population_Growth(
         const s_population_growth_context* context, std::int64_t growth);
     std::int16_t Modify_Combat_Beam_Damage(

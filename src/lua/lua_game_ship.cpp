@@ -8,7 +8,6 @@ using game::NO_SHIP_LOCATION;
 using game::NO_SHIP;
 using game::id_ship;
 
-using game::current_state;
 
 #include "lua/lua_game_internal.h"
 #include "game/legacy_ids.h"
@@ -516,7 +515,7 @@ namespace orion2re::lua::game::internal {
 
     } // namespace
 
-    s_ship_destroyed_record Snapshot_Ship_Destroyed_Event(
+    s_ship_destroyed_record Snapshot_Ship_Destroyed_Event(const ::game::s_game_state& world,
         const s_ship_destroyed_event* source, std::uint64_t sequence) {
         s_ship_destroyed_record event;
         event.sequence = sequence;
@@ -529,7 +528,6 @@ namespace orion2re::lua::game::internal {
             destroyed.name,
             sizeof(event.destroyed_ship.name));
         event.destroyed_ship.name[sizeof(event.destroyed_ship.name) - 1] = '\0';
-        auto& world = current_state;
         if (const auto ship_entry = world.ships.find(destroyed.ship_id); ship_entry != world.ships.end()) {
             const auto* ship = &ship_entry->second;
             event.destroyed_ship.cost = ship->d.cost;

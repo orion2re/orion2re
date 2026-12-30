@@ -122,7 +122,7 @@ namespace SYS {
                 }
 
                 int32_t x_out, y_out, orbit_pos_out;
-                GEO::Get_Orbit_Display_X_Y(star_idx, (int32_t)planet->orbit, &x_out, &y_out, &orbit_pos_out);
+                GEO::Get_Orbit_Display_X_Y(game::current_state.stardate, star_idx, (int32_t)planet->orbit, &x_out, &y_out, &orbit_pos_out);
 
                 uint8_t dim = MOX::rot_plan_dim[planet_size];
                 int32_t offset = dim >> 1;
@@ -1755,6 +1755,7 @@ namespace SYS {
             }
 
             GEO::Get_Orbit_Display_X_Y(
+                game::current_state.stardate,
                 star_idx,
                 static_cast<int32_t>(planet.orbit),
                 &orbit_display_x,

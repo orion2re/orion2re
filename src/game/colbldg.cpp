@@ -580,16 +580,19 @@ namespace COLBLDG {
         pending_refit_design_valid_ = false;
     }
 
-    void __cdecl Build_Queue_Popup() {
-        uint32_t original_seed = game_random::Get_Random_Seed();
+    static void Evaluate_Input(game::s_game& owner, int16_t* selected_field_id, int16_t* scanned_field_id);
+
+    void Build_Queue_Popup(game::s_game& owner) {
+        auto& world = owner.world;
+        const auto original_seed = world.random_seed;
         const auto previous_colony = COLONY::colony_handle;
-        if (!COLONY::Resolve_Colony_Screen_Target()) {
+        if (!COLONY::Resolve_Colony_Screen_Target(world)) {
             MOX::current_screen = MOX::return_screen;
             return;
         }
-        const auto slots = game::Colony_Slots(game::current_state);
+        const auto slots = game::Colony_Slots(world);
         const auto previous_row = previous_colony == game::NO_COLONY ? slots.end() : std::ranges::find(slots, previous_colony);
-        game_random::Set_Random_Seed(previous_row == slots.end() ? UINT32_MAX : static_cast<uint32_t>(previous_row - slots.begin()));
+        world.random_seed = previous_row == slots.end() ? UINT32_MAX : static_cast<uint32_t>(previous_row - slots.begin());
         const auto planet_idx = COLONY::planet_handle;
         const auto colony_idx = COLONY::colony_handle;
         COLBLDG::last_app = -1;
@@ -603,13 +606,13 @@ namespace COLBLDG {
         COLBLDG::Clear_Last_App_Desc();
         fonts::Set_Font_Style_Shadow_Down(4, &COLBLDG::l_font_color_array);
         fonts::Set_Font_Spacing(1);
-        COLONY::Load_Colony_Screen_Seg();
+        COLONY::Load_Colony_Screen_Seg(world);
         COLONY::Load_Planet_Screen();
         ERICHELP::Set_Building_Queue_Screen_Help_List();
 
         if (COLBLDG::return_to_build_popup_from_custom_design == 0) {
             for (int i = 0; i < 7; ++i) {
-                COLBLDG::current_item[i] = game::current_state.colonies.at(colony_idx).producing[i];
+                COLBLDG::current_item[i] = world.colonies.at(colony_idx).producing[i];
             }
             COLBLDG::active_prod[0] = -1;
         }
@@ -618,10 +621,10 @@ namespace COLBLDG {
 
         if (COLBLDG::return_to_build_popup_from_custom_design == 0) {
             COLBLDG::colony_auto_building =
-                game::current_state.colonies.at(colony_idx).auto_building != 0;
+                world.colonies.at(colony_idx).auto_building != 0;
         }
 
-        COLONY::Make_Bldg_Array_For_Colony(COLONY::colony_handle, 0);
+        COLONY::Make_Bldg_Array_For_Colony(world, COLONY::colony_handle, 0);
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
             ERIC::Fast_Fade_Out();
@@ -641,10 +644,10 @@ namespace COLBLDG {
         int16_t scan_code;
         do {
             COLBLDG::Draw_Build_Queue_Popup();
-            RUSS::Mox_Sync_Update();
-            field_id = ::fields::Get_Input();
+            RUSS::Mox_Sync_Update(owner);
+            field_id = ::fields::Get_Input(owner);
             scan_code = ::fields::Scan_Input();
-            COLBLDG::Evaluate_Input(&field_id, &scan_code);
+            Evaluate_Input(owner, &field_id, &scan_code);
 
             if (field_id == COLBLDG::fields[3] ||
                 field_id == COLBLDG::fields[0] ||
@@ -685,7 +688,7 @@ namespace COLBLDG {
             }
         }
 
-        game_random::Set_Random_Seed(original_seed);
+        world.random_seed = original_seed;
     }
 
     int16_t __cdecl Star_N_Uncolonized_Worlds(int16_t star_index) {
@@ -1109,7 +1112,7 @@ namespace COLBLDG {
         if (COLONY::full_draw != 0) {
             graphics::Fill(0, 0, 640, 479, 0);
 
-            s_animation_header* anim = COLONY::C_Anims(0);
+            s_animation_header* anim = COLONY::C_Anims(game::current_state, 0);
             animate::Draw(0, 0, anim);
 
             COLDRAW::Draw_Road_List();
@@ -1594,7 +1597,8 @@ namespace COLBLDG {
         }
     }
 
-    void __cdecl Evaluate_Input(int16_t* selected_field_id, int16_t* scanned_field_id) {
+    static void Evaluate_Input(game::s_game& owner, int16_t* selected_field_id, int16_t* scanned_field_id) {
+        auto& world = owner.world;
         const int16_t previous_military_count = n_military_indexes;
         scanned_prod = -1;
         scanned_field = *scanned_field_id;
@@ -1630,13 +1634,13 @@ namespace COLBLDG {
         if (input_field == automatic_design_command) {
             const int16_t player_idx = MOX::Legacy_Local_Player_Slot();
             const uint8_t saved_civilization_level =
-                game::current_state.rules.starting_civilization_level;
-            if (game::current_state.players[player_idx].tech_applications[TECH_APP_DOOM_STAR_CONSTRUCTION] ==
+                world.rules.starting_civilization_level;
+            if (world.players[player_idx].tech_applications[TECH_APP_DOOM_STAR_CONSTRUCTION] ==
                 TECH_RESEARCH_STATUS_RESEARCHED) {
-                game::current_state.rules.starting_civilization_level = 2;
+                world.rules.starting_civilization_level = 2;
             }
-            INITSHIP::Init_Ship_Designs(game::current_state, MOX::local_player);
-            game::current_state.rules.starting_civilization_level = saved_civilization_level;
+            INITSHIP::Init_Ship_Designs(world, MOX::local_player);
+            world.rules.starting_civilization_level = saved_civilization_level;
             active_prod[0] = -1;
             field_mode = 0;
             Build_Arrays();
@@ -1647,7 +1651,7 @@ namespace COLBLDG {
 
         if (input_field == dump_config_command) {
             std::string message;
-            if (config::Save_Active_Config_Dump(&message)) {
+            if (config::Save_Active_Config_Dump(owner, &message)) {
                 GENDRAW::Message_Box(message.c_str());
             } else {
                 GENDRAW::Warning_Box(message.c_str());
@@ -1665,9 +1669,9 @@ namespace COLBLDG {
                 GENDRAW::Warning_Box(
                     "You may not reload config in a multiplayer game.");
             } else if (!(reload_all
-                               ? config::Reload_All_Active_Config_Groups(
+                               ? config::Reload_All_Active_Config_Groups(owner,
                                      &diagnostic)
-                               : config::Reload_Active_Config_Groups(
+                               : config::Reload_Active_Config_Groups(owner,
                                      network_game, &diagnostic))) {
                 GENDRAW::Warning_Box(diagnostic.message.c_str());
             } else if (reload_all) {
@@ -1680,7 +1684,7 @@ namespace COLBLDG {
         }
 
         if (input_field == crunch_command) {
-            game::current_state.colonies.at(COLONY::colony_handle).production_spent = 32000;
+            world.colonies.at(COLONY::colony_handle).production_spent = 32000;
             MAINSCR::Set_Player_Cheated_Flag(MOX::local_player, 7);
             Do_Draw_Build_Queue();
             *selected_field_id = 0;
@@ -1693,14 +1697,14 @@ namespace COLBLDG {
         }
 
         if (fields[2] == input_field && BUILD_QUEUE::autobuild_settings.enabled != 0) {
-            if (game::current_state.colonies.at(COLONY::colony_handle).auto_building !=
+            if (world.colonies.at(COLONY::colony_handle).auto_building !=
                 BUILD_QUEUE::AUTOBUILD_DISABLED) {
-                game::current_state.colonies.at(COLONY::colony_handle).auto_building =
+                world.colonies.at(COLONY::colony_handle).auto_building =
                     BUILD_QUEUE::AUTOBUILD_DISABLED;
             } else {
-                if (COLONY::Prompt_For_Autobuild_Queue(COLONY::colony_handle)) {
+                if (COLONY::Prompt_For_Autobuild_Queue(owner, COLONY::colony_handle)) {
                     memcpy(current_item,
-                        game::current_state.colonies.at(COLONY::colony_handle).producing,
+                        world.colonies.at(COLONY::colony_handle).producing,
                         sizeof(current_item));
                     active_prod[0] = -1;
                     field_mode = 0;
@@ -1708,7 +1712,7 @@ namespace COLBLDG {
                 }
             }
             colony_auto_building =
-                game::current_state.colonies.at(COLONY::colony_handle).auto_building != 0;
+                world.colonies.at(COLONY::colony_handle).auto_building != 0;
             Do_Draw_Build_Queue();
             *selected_field_id = 0;
             return;
@@ -1729,8 +1733,8 @@ namespace COLBLDG {
                     }
                     game::colony_product item = current_item[i];
                     if (COLBLDG::Colony_Production_Is_Queued_Ship(item)) {
-                        if ((std::ranges::find(game::current_state.colonies.at(COLONY::colony_handle).producing, item) != std::end(game::current_state.colonies.at(COLONY::colony_handle).producing)) == 0) {
-                            const auto* ship = game::Find_Queued_Ship(std::as_const(game::current_state), item);
+                        if ((std::ranges::find(world.colonies.at(COLONY::colony_handle).producing, item) != std::end(world.colonies.at(COLONY::colony_handle).producing)) == 0) {
+                            const auto* ship = game::Find_Queued_Ship(std::as_const(world), item);
                             if (ship && ship->status == 4) {
                                 if (GENDRAW::Do_Confirmation_Box(ESTRINGS::E_Strings(0x1dc)) == 0) {
                                     *selected_field_id = 0;
@@ -1764,22 +1768,22 @@ namespace COLBLDG {
             field_mode = 2;
             mouse::Set_Mouse_List(&mouse_list_what, 1);
         } else if (fields[4] == input_field) {
-            int owner = legacy_world::Encode_Player_Slot(game::current_state.colonies.at(COLONY::colony_handle).owner);
-            if (game::current_state.players[owner].tech_fields[TECH_FIELD_CHEMISTRY] == TECH_RESEARCH_STATUS_RESEARCHED &&
-                game::current_state.players[owner].tech_fields[TECH_FIELD_NUCLEAR_FISSION] == TECH_RESEARCH_STATUS_RESEARCHED) {
+            const int colony_owner = legacy_world::Encode_Player_Slot(world.colonies.at(COLONY::colony_handle).owner);
+            if (world.players[colony_owner].tech_fields[TECH_FIELD_CHEMISTRY] == TECH_RESEARCH_STATUS_RESEARCHED &&
+                world.players[colony_owner].tech_fields[TECH_FIELD_NUCLEAR_FISSION] == TECH_RESEARCH_STATUS_RESEARCHED) {
                 field_mode = 0;
                 COLONY::Reset_Mouse_Picture();
 
-                const auto refit_ship = COLREFIT::Colony_Refit_Popup();
+                const auto refit_ship = COLREFIT::Colony_Refit_Popup(owner);
                 if (refit_ship != game::NO_SHIP) {
                     Do_Draw_Build_Queue();
-                    int16_t popup2 = COLREFIT::Colony_Refit2_Popup(refit_ship);
+                    int16_t popup2 = COLREFIT::Colony_Refit2_Popup(owner, refit_ship);
                     if (popup2 == -3) {
                         MOX::temp_star_handle = 1;
                         MOX::refit_ship = 1;
                         hacky_speed_refitted_ship_flag = 1;
                     } else if (popup2 == -2) {
-                        if (const auto ship_entry = game::current_state.ships.find(refit_ship); ship_entry != game::current_state.ships.end()) {
+                        if (const auto ship_entry = world.ships.find(refit_ship); ship_entry != world.ships.end()) {
                             const auto* ship = &ship_entry->second;
                             Set_Pending_Refit_Design(refit_ship, &ship->d);
                             MOX::refit_ship = 1;
@@ -1798,27 +1802,27 @@ namespace COLBLDG {
         } else if (fields[2] != input_field) {
             if (fields[10] == input_field) {
                 Do_Exit_Screen_Cleanup();
-                COLONY::Tested_Colony_Buys_Outright(COLONY::colony_handle);
+                COLONY::Tested_Colony_Buys_Outright(world, COLONY::colony_handle);
                 active_prod[0] = -1;
                 Do_Draw_Build_Queue();
                 ::fields::Clear_Mouse_Buffer();
                 ::fields::Set_Input_Delay(3);
             } else if (fields[8] == input_field) {
                 Handle_Queue_Blockers();
-                game::id_colony next_colony = COLONY::Get_Next_Colony(COLONY::colony_handle, 0);
+                game::id_colony next_colony = COLONY::Get_Next_Colony(world, COLONY::colony_handle, 0);
                 field_mode = 0;
                 COLONY::Reset_Mouse_Picture();
                 Commit_Autobuild_State();
                 Do_Exit_Screen_Cleanup();
                 if (next_colony != COLONY::colony_handle) {
-                    COLONY::Set_Colony_Screen_To_New_Colony(next_colony);
+                    COLONY::Set_Colony_Screen_To_New_Colony(world, next_colony);
                 }
                 COLONY::full_draw = 1;
             } else if (fields[9] == input_field) {
                 Handle_Queue_Blockers();
-                game::id_colony next_colony = COLONY::Get_Next_Colony(COLONY::colony_handle, 1);
+                game::id_colony next_colony = COLONY::Get_Next_Colony(world, COLONY::colony_handle, 1);
                 if (next_colony != COLONY::colony_handle) {
-                    COLONY::Set_Colony_Screen_To_New_Colony(next_colony);
+                    COLONY::Set_Colony_Screen_To_New_Colony(world, next_colony);
                 }
                 field_mode = 0;
                 COLONY::Reset_Mouse_Picture();
@@ -1841,7 +1845,7 @@ namespace COLBLDG {
                     int16_t bidx = building_indexes[i];
                     if (Has_Prod_In_Queue(bidx)) {
                         int16_t first_slot = First_Prod_Queue_Slot(bidx);
-                        if (game::current_state.colonies.at(COLONY::colony_handle).bought_outright != 0 && first_slot == 0) {
+                        if (world.colonies.at(COLONY::colony_handle).bought_outright != 0 && first_slot == 0) {
                             GENDRAW::Help(ESTRINGS::E_Strings(0x23a));
                             Do_Draw_Build_Queue();
                             active_prod[0] = -1;
@@ -1874,7 +1878,7 @@ namespace COLBLDG {
                 }
 
                 if (military_indexes[i] == BUILDING_COLONY_BASE) {
-                    int16_t star_idx = game::Star_Row(game::current_state, game::current_state.planets.at(game::current_state.colonies.at(COLONY::colony_handle).planet_id).star_id);
+                    int16_t star_idx = game::Star_Row(world, world.planets.at(world.colonies.at(COLONY::colony_handle).planet_id).star_id);
                     int16_t uncolonized = Star_N_Uncolonized_Worlds(star_idx);
                     int16_t in_queue = N_Prods_In_Queue(BUILDING_COLONY_BASE);
 
@@ -1913,7 +1917,7 @@ namespace COLBLDG {
                         current_item[selected_idx] == COLONY_PRODUCTION_REPEAT) {
                         selected_idx--;
                     }
-                    if (game::current_state.colonies.at(COLONY::colony_handle).bought_outright != 0 &&
+                    if (world.colonies.at(COLONY::colony_handle).bought_outright != 0 &&
                         selected_idx == 0) {
                         GENDRAW::Help(ESTRINGS::E_Strings(0x23a));
                         Do_Draw_Build_Queue();
@@ -1924,7 +1928,7 @@ namespace COLBLDG {
                     int16_t active_idx = active_prod[0] - BUILDING_COUNT;
                     bool do_delete = false;
 
-                    if (game::current_state.colonies.at(COLONY::colony_handle).bought_outright != 0) {
+                    if (world.colonies.at(COLONY::colony_handle).bought_outright != 0) {
                         if (i == 0 || active_idx == 0 ||
                             (i == 1 && current_item[i] == COLONY_PRODUCTION_REPEAT)) {
                             GENDRAW::Help(ESTRINGS::E_Strings(0x23a));
@@ -2166,7 +2170,7 @@ namespace COLBLDG {
             GENDRAW::Help(ESTRINGS::E_Strings(ESTR_NO_ROOM_IN_QUEUE_SHIP_NOT_REFITTED));
             Clear_Pending_Refit_Design();
             Do_Draw_Build_Queue();
-            MAINSCR::Update_Ship_Icons_In_Between_Turns();
+            MAINSCR::Update_Ship_Icons_In_Between_Turns(game::current_state);
             return;
         }
 
@@ -2175,7 +2179,7 @@ namespace COLBLDG {
             if (COLONY::colony_handle == colony) std::ranges::copy(queue_before, current_item);
         }
         Clear_Pending_Refit_Design();
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        MAINSCR::Update_Ship_Icons_In_Between_Turns(game::current_state);
     }
 
     void __cdecl Do_Draw_Build_Queue() {

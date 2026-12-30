@@ -305,7 +305,8 @@ namespace aitech {
         }
     }
 
-    void All_AI_Tech_Select(AIDATA::s_state* ai, game::s_game_state& world, const newtech::s_research_context& context) {
+    void All_AI_Tech_Select(AIDATA::s_state* ai, game::s_game& owner, const newtech::s_research_context& context) {
+        auto& world = owner.world;
         aitech::Compute_AI_Tech_Info(ai, world, world.rules.game_difficulty, world.rules.strategic_combat_flag != 0);
 
         for (int i = 0; i < world.player_count; ++i) {
@@ -315,7 +316,7 @@ namespace aitech {
                 aitech::AI_Tech_Select(world, plr, context);
 
                 if (plr->tech_applications[TECH_APP_EVOLUTIONARY_MUTATION] == TECH_RESEARCH_STATUS_RESEARCHED && plr->picked_evolutionary_upgrade == 0) {
-                    raceopt::Setup_Evolutionary_Upgrade(*plr);
+                    raceopt::Setup_Evolutionary_Upgrade(owner, *plr);
                 }
             }
         }

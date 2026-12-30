@@ -32,12 +32,6 @@ namespace config {
         constexpr size_t CONFIG_MAX_INCLUDE_DEPTH = 64;
         constexpr size_t CONFIG_MAX_FILE_SIZE = 16 * 1024 * 1024;
         constexpr size_t CONFIG_MAX_PATH = 1024;
-        auto& active_ruleset = game::Ensure_Game_Runtime(game::current_game).ruleset;
-        auto& active_config = active_ruleset.config;
-        s_active_config launch_config;
-        s_cfg_document launch_document;
-        bool loaded_game_config = false;
-        auto& active_config_ready = active_ruleset.ready;
         struct s_document_cache {
             s_cfg_document document;
             std::vector<std::pair<std::string, std::string>> sources;
@@ -284,13 +278,9 @@ namespace config {
             return descriptor != nullptr;
         }
 
-        void Invalidate_Snapshot_Cache() {
-            active_ruleset.Invalidate_Caches();
-        }
-
     } // namespace
 
-    bool Load_Config_File(const char* entry_path, const char* package_id, s_effective_config* effective, s_cfg_diagnostic* diagnostic) {
+    bool Load_Config_File(game::s_game& owner, const char* entry_path, const char* package_id, s_effective_config* effective, s_cfg_diagnostic* diagnostic) {
         if (entry_path == nullptr || package_id == nullptr ||
             effective == nullptr || diagnostic == nullptr) {
             return false;
@@ -307,10 +297,10 @@ namespace config {
         if (!Load_Document(normalized_entry, &document, diagnostic)) {
             return false;
         }
-        return Apply_Config_With_Mods(document, package_id, effective, diagnostic, Load_Document);
+        return Apply_Config_With_Mods(owner, document, package_id, effective, diagnostic, Load_Document);
     }
 
-    bool Load_Startup_Config(const char* entry_path, const char* package_id, s_effective_config* effective, bool* loaded, s_cfg_diagnostic* diagnostic, bool require_file) {
+    bool Load_Startup_Config(game::s_game& owner, const char* entry_path, const char* package_id, s_effective_config* effective, bool* loaded, s_cfg_diagnostic* diagnostic, bool require_file) {
         s_config_profile profile("startup");
         if (entry_path == nullptr || package_id == nullptr || effective == nullptr ||
             loaded == nullptr || diagnostic == nullptr) {
@@ -331,6 +321,8 @@ namespace config {
         s_cfg_document document;
         bool found_files = false;
         if (!Load_Startup_Document(normalized_entry, &document, diagnostic, require_file, &found_files)) return false;
+        auto& ruleset = game::Ensure_Game_Runtime(owner).ruleset;
+        auto& active_config = ruleset.config;
         if (!found_files) {
             if (!Commit_Initial_State(&effective->state)) {
                 diagnostic->message = "unable to commit configuration defaults";
@@ -341,16 +333,16 @@ namespace config {
             active_config.baseline.effective = *effective;
             active_config.entry_path = normalized_entry;
             active_config.base_package = package_id;
-            active_config_ready = true;
-            launch_config = active_config;
-            launch_document = {};
-            loaded_game_config = false;
-            Invalidate_Snapshot_Cache();
+            ruleset.ready = true;
+            ruleset.launch_config = active_config;
+            ruleset.launch_document = {};
+            ruleset.loaded_game_config = false;
+            ruleset.Invalidate_Caches();
             return true;
         }
         std::vector<std::string> package_order;
         std::vector<s_mod_requirement> required_mods;
-        if (!Apply_Config_With_Mods(document, package_id, effective, diagnostic, Load_Document, &package_order, nullptr, nullptr, nullptr, nullptr, &required_mods)) {
+        if (!Apply_Config_With_Mods(owner, document, package_id, effective, diagnostic, Load_Document, &package_order, nullptr, nullptr, nullptr, nullptr, &required_mods)) {
             return false;
         }
         active_config = {};
@@ -359,20 +351,22 @@ namespace config {
         active_config.base_package = package_id;
         active_config.package_order = std::move(package_order);
         active_config.required_mods = std::move(required_mods);
-        launch_config = active_config;
-        launch_document = document;
-        loaded_game_config = false;
-        active_config_ready = true;
-        Invalidate_Snapshot_Cache();
+        ruleset.launch_config = active_config;
+        ruleset.launch_document = document;
+        ruleset.loaded_game_config = false;
+        ruleset.ready = true;
+        ruleset.Invalidate_Caches();
         *loaded = true;
         return true;
     }
 
-    bool Commit_Active_Config_Writes(const s_config_write_set* writes,
+    bool Commit_Active_Config_Writes(game::s_game& owner, const s_config_write_set* writes,
         s_cfg_diagnostic* diagnostic) {
-        if (writes == nullptr || diagnostic == nullptr || !active_config_ready) {
+        if (writes == nullptr || diagnostic == nullptr || !owner.runtime || !owner.runtime->ruleset.ready) {
             return false;
         }
+        auto& ruleset = owner.runtime->ruleset;
+        auto& active_config = ruleset.config;
         *diagnostic = {};
         s_active_config candidate = active_config;
         for (const s_config_write& write : writes->writes) {
@@ -419,33 +413,36 @@ namespace config {
             return false;
         }
         active_config = std::move(candidate);
-        if (!loaded_game_config) launch_config = active_config;
-        Invalidate_Snapshot_Cache();
+        if (!ruleset.loaded_game_config) ruleset.launch_config = active_config;
+        ruleset.Invalidate_Caches();
         CONFIG_REFRESH::Refresh_After_Config_Reload();
         return true;
     }
 
-    bool Record_Active_Native_Config_Write(t_variable_id variable_id) {
-        if (!active_config_ready || variable_id >= variable_count) return false;
+    bool Record_Active_Native_Config_Write(game::s_game& owner, t_variable_id variable_id) {
+        if (!owner.runtime || !owner.runtime->ruleset.ready || variable_id >= variable_count) return false;
+        auto& ruleset = owner.runtime->ruleset;
         s_typed_value value;
         if (!generated::Get_Current_Value(variable_id, &value) ||
             !Set_State_Value(
-                &active_config.baseline.effective.state, variable_id, value)) {
+                &ruleset.config.baseline.effective.state, variable_id, value)) {
             return false;
         }
-        Invalidate_Snapshot_Cache();
+        ruleset.Invalidate_Caches();
         return true;
     }
 
-    bool Restore_Active_Config(const s_active_config* snapshot,
+    bool Restore_Active_Config(game::s_game& owner, const s_active_config* snapshot,
         s_cfg_diagnostic* diagnostic) {
-        if (snapshot == nullptr || diagnostic == nullptr || !active_config_ready ||
+        if (snapshot == nullptr || diagnostic == nullptr || !owner.runtime || !owner.runtime->ruleset.ready ||
             snapshot->baseline.effective.state.values.size() != variable_count ||
             snapshot->baseline.effective.provenance.size() != variable_count ||
             snapshot->baseline.effective.prior_values.size() != variable_count) {
             return false;
         }
         *diagnostic = {};
+        auto& ruleset = owner.runtime->ruleset;
+        auto& active_config = ruleset.config;
         static_assert(CONFIG_GROUP_COUNT <= 32);
         const uint32_t group_mask = CONFIG_GROUP_COUNT == 32
             ? UINT32_MAX
@@ -457,23 +454,26 @@ namespace config {
             return false;
         }
         active_config = *snapshot;
-        Invalidate_Snapshot_Cache();
+        ruleset.Invalidate_Caches();
         CONFIG_REFRESH::Refresh_After_Config_Reload();
         return true;
     }
 
-    const s_active_config* Get_Active_Config() {
-        return active_config_ready ? &active_config : nullptr;
+    const s_active_config* Get_Active_Config(const game::s_game& owner) {
+        return owner.runtime && owner.runtime->ruleset.ready ? &owner.runtime->ruleset.config : nullptr;
     }
 
-    bool Restore_Launch_Config(s_cfg_diagnostic* diagnostic) {
+    bool Restore_Launch_Config(game::s_game& owner, s_cfg_diagnostic* diagnostic) {
         if (diagnostic == nullptr) return false;
         *diagnostic = {};
-        if (!loaded_game_config || !active_config_ready) return true;
+        if (!owner.runtime || !owner.runtime->ruleset.ready || !owner.runtime->ruleset.loaded_game_config) return true;
+        auto& ruleset = owner.runtime->ruleset;
+        auto& active_config = ruleset.config;
+        const auto& launch_config = ruleset.launch_config;
         s_effective_config restored;
         std::vector<std::string> order;
         std::vector<s_mod_requirement> requirements;
-        if (!Apply_Config_With_Mods(launch_document, launch_config.base_package.c_str(),
+        if (!Apply_Config_With_Mods(owner, ruleset.launch_document, launch_config.base_package.c_str(),
                 &restored, diagnostic, Load_Document, &order, nullptr,
                 &launch_config.required_mods, nullptr, nullptr, &requirements, nullptr,
                 &active_config.baseline.effective.state, &launch_config.baseline.effective)) return false;
@@ -481,27 +481,30 @@ namespace config {
         active_config.baseline.effective = std::move(restored);
         active_config.package_order = std::move(order);
         active_config.required_mods = std::move(requirements);
-        loaded_game_config = false;
-        Invalidate_Snapshot_Cache();
+        ruleset.loaded_game_config = false;
+        ruleset.Invalidate_Caches();
         return true;
     }
 
-    void Shutdown_Config_Loader() {
+    void Shutdown_Config_Loader(game::s_game& owner) {
         document_cache.clear();
-        launch_config = {};
-        launch_document = {};
-        loaded_game_config = false;
-        active_config = {};
-        active_config_ready = false;
+        if (owner.runtime) {
+            auto& ruleset = owner.runtime->ruleset;
+            ruleset.launch_config = {};
+            ruleset.launch_document = {};
+            ruleset.loaded_game_config = false;
+            ruleset.config = {};
+            ruleset.ready = false;
+            ruleset.Invalidate_Caches();
+        }
         internal::Reset_Loaded_Mods();
-        Invalidate_Snapshot_Cache();
     }
 
-    bool Get_Prepared_Active_Config_Snapshot(
+    bool Get_Prepared_Active_Config_Snapshot(const game::s_game& owner,
         const s_config_snapshot_descriptor* descriptor,
         const s_prepared_config_snapshot** snapshot,
         s_cfg_diagnostic* diagnostic) {
-        return Get_Prepared_Config_Snapshot(active_ruleset, descriptor, snapshot, diagnostic);
+        return owner.runtime && Get_Prepared_Config_Snapshot(owner.runtime->ruleset, descriptor, snapshot, diagnostic);
     }
 
     bool Get_Prepared_Config_Snapshot(const game::s_ruleset_context& ruleset,
@@ -534,10 +537,10 @@ namespace config {
         return true;
     }
 
-    bool Get_Canonical_Active_Config_Identity(
+    bool Get_Canonical_Active_Config_Identity(const game::s_game& owner,
         const std::vector<uint8_t>** identity,
         s_cfg_diagnostic* diagnostic) {
-        return Get_Canonical_Config_Identity(active_ruleset, identity, diagnostic);
+        return owner.runtime && Get_Canonical_Config_Identity(owner.runtime->ruleset, identity, diagnostic);
     }
 
     bool Get_Canonical_Config_Identity(const game::s_ruleset_context& ruleset,
@@ -564,7 +567,7 @@ namespace config {
         return true;
     }
 
-    bool Commit_Config_Snapshot(const s_config_snapshot_descriptor* descriptor,
+    bool Commit_Config_Snapshot(game::s_game& owner, const s_config_snapshot_descriptor* descriptor,
         const s_config_state* state,
         s_cfg_diagnostic* diagnostic) {
         if (descriptor == nullptr || state == nullptr || diagnostic == nullptr ||
@@ -584,12 +587,14 @@ namespace config {
                 return false;
             }
         }
-        if (!active_config_ready) {
+        if (!owner.runtime || !owner.runtime->ruleset.ready) {
             if (!Commit_Config_Groups(descriptor->group_mask, state)) {
                 diagnostic->message = "unable to commit configuration snapshot";
                 return false;
             }
         } else {
+            auto& ruleset = owner.runtime->ruleset;
+            auto& active_config = ruleset.config;
             s_active_config merged = active_config;
             if (!Overlay_Config_State(descriptor,
                     state,
@@ -609,8 +614,8 @@ namespace config {
                 return false;
             }
             active_config = std::move(merged);
-            loaded_game_config = true;
-            Invalidate_Snapshot_Cache();
+            ruleset.loaded_game_config = true;
+            ruleset.Invalidate_Caches();
         }
 
         bool refreshed_groups[CONFIG_GROUP_COUNT] = {};
@@ -622,7 +627,7 @@ namespace config {
         return true;
     }
 
-    bool Reapply_Config_Snapshot(const std::vector<s_mod_requirement>& required_mods,
+    bool Reapply_Config_Snapshot(game::s_game& owner, const std::vector<s_mod_requirement>& required_mods,
         const s_config_snapshot_descriptor* descriptor,
         const s_config_state* state,
         s_cfg_diagnostic* diagnostic,
@@ -633,10 +638,12 @@ namespace config {
             return false;
         }
         *diagnostic = {};
-        if (!active_config_ready) {
+        if (!owner.runtime || !owner.runtime->ruleset.ready) {
             diagnostic->message = "active configuration is not initialized";
             return false;
         }
+        auto& ruleset = owner.runtime->ruleset;
+        auto& active_config = ruleset.config;
         constexpr char HASH_MISMATCH_SETTING[] =
             "interface.allow_lua_source_hash_mismatch";
         t_variable_id hash_mismatch_id = CONFIG_NO_VARIABLE;
@@ -665,7 +672,7 @@ namespace config {
         s_effective_config effective;
         std::vector<std::string> package_order;
         std::vector<s_mod_requirement> resolved_packages;
-        if (!Apply_Config_With_Mods(
+        if (!Apply_Config_With_Mods(owner,
                 document, active_config.base_package.c_str(), &effective, diagnostic, Load_Document, &package_order, nullptr, &required_mods, descriptor, state, &resolved_packages, lua_snapshot, &active_config.baseline.effective.state, nullptr, stage_lua_save)) {
             return false;
         }
@@ -688,12 +695,12 @@ namespace config {
         active_config.baseline.effective = std::move(effective);
         active_config.package_order = std::move(package_order);
         active_config.required_mods = std::move(resolved_packages);
-        loaded_game_config = true;
-        Invalidate_Snapshot_Cache();
+        ruleset.loaded_game_config = true;
+        ruleset.Invalidate_Caches();
         return true;
     }
 
-    bool Stage_Network_Config_Snapshot(const void* bytes,
+    bool Stage_Network_Config_Snapshot(const game::s_game& owner, const void* bytes,
         uint32_t size,
         s_network_config_candidate** candidate,
         s_cfg_diagnostic* diagnostic) {
@@ -703,7 +710,8 @@ namespace config {
         }
         *candidate = nullptr;
         *diagnostic = {};
-        if (!active_config_ready) {
+        const auto* active_config = Get_Active_Config(owner);
+        if (!active_config) {
             diagnostic->message = "active configuration is not initialized";
             return false;
         }
@@ -722,7 +730,7 @@ namespace config {
             return false;
         }
         s_cfg_document document;
-        if (!Load_Startup_Document(active_config.entry_path, &document, diagnostic)) {
+        if (!Load_Startup_Document(active_config->entry_path, &document, diagnostic)) {
             return false;
         }
         auto* staged = new (std::nothrow) s_network_config_candidate;
@@ -730,8 +738,8 @@ namespace config {
             diagnostic->message = "unable to allocate network configuration";
             return false;
         }
-        if (!Stage_Config_With_Mods_Transaction(document,
-                active_config.base_package.c_str(),
+        if (!Stage_Config_With_Mods_Transaction(owner.world, document,
+                active_config->base_package.c_str(),
                 diagnostic,
                 Load_Document,
                 &snapshot.required_mods,
@@ -752,30 +760,32 @@ namespace config {
             : Get_Staged_Config_Registry(candidate->transaction);
     }
 
-    bool Finalize_Network_Config_Snapshot(
+    bool Finalize_Network_Config_Snapshot(game::s_game& owner,
         s_network_config_candidate** candidate,
         const void* lua_snapshot,
         uint32_t lua_snapshot_size,
         std::string* diagnostic, ::game::s_game_state* world) {
         if (candidate == nullptr || *candidate == nullptr ||
             lua_snapshot == nullptr ||
-            lua_snapshot_size == 0 || diagnostic == nullptr || !active_config_ready) {
+            lua_snapshot_size == 0 || diagnostic == nullptr || !owner.runtime || !owner.runtime->ruleset.ready) {
             return false;
         }
+        auto& ruleset = owner.runtime->ruleset;
+        auto& active_config = ruleset.config;
         SERIAL::Reader_ reader(lua_snapshot,
             lua_snapshot_size,
             "invalid network Lua save snapshot");
         orion2re::lua::s_lua_save_snapshot snapshot;
         if (!orion2re::lua::Read_Lua_Save_Snapshot(
-                &reader, (world ? *world : game::current_state).ship_slots.size(), &snapshot, diagnostic) ||
+                &reader, (world ? *world : owner.world).ship_slots.size(), &snapshot, diagnostic) ||
             reader.Remaining() != 0 ||
-            !Restore_Lua_Save_To_Config_Transaction(
+            !Restore_Lua_Save_To_Config_Transaction(owner,
                 (*candidate)->transaction, &snapshot,
                 &active_config.baseline.effective.state, diagnostic, world)) {
             return false;
         }
         s_cfg_diagnostic config_diagnostic;
-        if (!Commit_Config_With_Mods_Transaction(
+        if (!Commit_Config_With_Mods_Transaction(owner,
                 &(*candidate)->transaction,
                 &active_config.baseline.effective,
                 &active_config.package_order,
@@ -784,31 +794,33 @@ namespace config {
             *diagnostic = config_diagnostic.message;
             return false;
         }
-        Invalidate_Snapshot_Cache();
+        ruleset.Invalidate_Caches();
         delete *candidate;
-        loaded_game_config = true;
+        ruleset.loaded_game_config = true;
         *candidate = nullptr;
         return true;
     }
 
-    bool Commit_Network_Config_Snapshot(
+    bool Commit_Network_Config_Snapshot(game::s_game& owner,
         s_network_config_candidate** candidate,
         s_cfg_diagnostic* diagnostic) {
         if (candidate == nullptr || *candidate == nullptr ||
-            diagnostic == nullptr) {
+            diagnostic == nullptr || !owner.runtime) {
             return false;
         }
+        auto& ruleset = owner.runtime->ruleset;
+        auto& active_config = ruleset.config;
         s_network_config_candidate* staged = *candidate;
-        if (!Commit_Config_With_Mods_Transaction(&staged->transaction,
+        if (!Commit_Config_With_Mods_Transaction(owner, &staged->transaction,
                 &active_config.baseline.effective,
                 &active_config.package_order,
                 &active_config.required_mods,
                 diagnostic)) {
             return false;
         }
-        Invalidate_Snapshot_Cache();
+        ruleset.Invalidate_Caches();
         delete staged;
-        loaded_game_config = true;
+        ruleset.loaded_game_config = true;
         *candidate = nullptr;
         return true;
     }
@@ -824,38 +836,39 @@ namespace config {
         *candidate = nullptr;
     }
 
-    bool Reconstruct_Active_Lua_Runtimes(std::string* diagnostic) {
+    bool Reconstruct_Active_Lua_Runtimes(game::s_game& owner, std::string* diagnostic) {
         if (diagnostic == nullptr) {
             return false;
         }
         diagnostic->clear();
-        if (!active_config_ready) {
+        if (!owner.runtime || !owner.runtime->ruleset.ready) {
             *diagnostic = "active configuration is not initialized";
             return false;
         }
+        const auto& ruleset_config = owner.runtime->ruleset.config;
         orion2re::lua::s_lua_save_snapshot snapshot;
         if (!orion2re::lua::Capture_Lua_Save_Snapshot(
-                &snapshot, diagnostic)) {
+                owner, &snapshot, diagnostic)) {
             return false;
         }
         s_cfg_document document;
         s_cfg_diagnostic config_diagnostic;
         if (!Load_Startup_Document(
-                active_config.entry_path, &document, &config_diagnostic)) {
+                ruleset_config.entry_path, &document, &config_diagnostic)) {
             *diagnostic = config_diagnostic.message;
             return false;
         }
-        const s_effective_config prior = active_config.baseline.effective;
+        const s_effective_config prior = ruleset_config.baseline.effective;
         // Recorded native writes invalidate the loader identity cache, not the
         // active Lua registry. Compare against the current authoritative values.
         if (!orion2re::lua::Finalize_Registry_Fingerprint(
                 &snapshot.registry, &prior.state, diagnostic)) return false;
         s_config_with_mods_transaction* transaction = nullptr;
-        if (!Stage_Config_With_Mods_Transaction(document,
-                active_config.base_package.c_str(),
+        if (!Stage_Config_With_Mods_Transaction(owner.world, document,
+                ruleset_config.base_package.c_str(),
                 &config_diagnostic,
                 Load_Document,
-                &active_config.required_mods,
+                &ruleset_config.required_mods,
                 nullptr,
                 nullptr,
                 &transaction,
@@ -870,12 +883,12 @@ namespace config {
             Discard_Config_With_Mods_Transaction(&transaction);
             return false;
         }
-        if (!Restore_Lua_Save_To_Config_Transaction(
+        if (!Restore_Lua_Save_To_Config_Transaction(owner,
                 transaction, &snapshot, &prior.state, diagnostic)) {
             Discard_Config_With_Mods_Transaction(&transaction);
             return false;
         }
-        if (!Commit_Reconstructed_Lua_Runtimes_Transaction(
+        if (!Commit_Reconstructed_Lua_Runtimes_Transaction(owner,
                 &transaction, &config_diagnostic)) {
             *diagnostic = config_diagnostic.message;
             Discard_Config_With_Mods_Transaction(&transaction);
@@ -890,16 +903,18 @@ namespace config {
             (!network_game || !descriptor->synchronize);
     }
 
-    bool Reload_Active_Config_Groups(bool network_game,
+    bool Reload_Active_Config_Groups(game::s_game& owner, bool network_game,
         s_cfg_diagnostic* diagnostic,
         t_config_group_merger merge_group,
         t_config_group_reload_policy reload_policy) {
         if (diagnostic == nullptr) return false;
         *diagnostic = {};
-        if (!active_config_ready) {
+        if (!owner.runtime || !owner.runtime->ruleset.ready) {
             diagnostic->message = "active configuration is not initialized";
             return false;
         }
+        auto& ruleset = owner.runtime->ruleset;
+        auto& active_config = ruleset.config;
         s_cfg_document document;
         if (!Load_Startup_Document(active_config.entry_path, &document, diagnostic)) {
             return false;
@@ -953,11 +968,11 @@ namespace config {
             }
         }
         active_config.baseline.effective = std::move(merged);
-        Invalidate_Snapshot_Cache();
+        ruleset.Invalidate_Caches();
         CONFIG_REFRESH::Refresh_After_Config_Reload(reloaded_groups);
         if (!network_game) {
             std::string lua_diagnostic;
-            if (!orion2re::lua::Dispatch_Active_Configuration_Reloaded_Event(
+            if (!orion2re::lua::Dispatch_Active_Configuration_Reloaded_Event(owner,
                     &changed_groups, &lua_diagnostic)) {
                 diagnostic->message = lua_diagnostic;
                 return false;
@@ -966,9 +981,9 @@ namespace config {
         return true;
     }
 
-    bool Reload_All_Active_Config_Groups(s_cfg_diagnostic* diagnostic) {
+    bool Reload_All_Active_Config_Groups(game::s_game& owner, s_cfg_diagnostic* diagnostic) {
         return Reload_Active_Config_Groups(
-            false, diagnostic, nullptr, Reload_All_Config_Groups);
+            owner, false, diagnostic, nullptr, Reload_All_Config_Groups);
     }
 
 } // namespace config

@@ -313,7 +313,7 @@ namespace mouse {
 namespace MAINSCR {
     void Draw_Mini_Main_Screen() {
         test_eric_runtime::redraw_ready = test_eric_runtime::off_selected &&
-            test_eric_runtime::block_popped && test_eric_runtime::auto_function == nullptr &&
+            test_eric_runtime::block_popped && test_eric_runtime::auto_function == MOX2::action_func_t{nullptr} &&
             MOX::FULL_DRAW_SCREEN_FLAG != 0 && MOX::dont_draw_main_screen_to_back == 0;
         memset(test_eric_runtime::cinematic_off, 7, 3);
         if (MOX::dont_draw_main_screen_to_back == 0) {

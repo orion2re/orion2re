@@ -113,7 +113,7 @@ namespace TEST_LUA_GAME {
                 TECHDATA::technology_applications[application_id];
             application.tech_app_id = application_id;
         }
-        orion2re::lua::game::Restore_Legacy_Ship_Generations();
+        orion2re::lua::game::Restore_Legacy_Ship_Generations(game::current_state);
     }
 
 } // namespace TEST_LUA_GAME

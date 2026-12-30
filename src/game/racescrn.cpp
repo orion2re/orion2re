@@ -681,7 +681,7 @@ namespace RACESCRN {
         }
     }
 
-    void __cdecl Race_Screen() {
+    void Race_Screen(game::s_game& owner) {
         int16_t selected_race_idx = -1;
         int16_t old_mission_idx = -1;
         MOX2::action_func_t auto_function = nullptr;
@@ -917,14 +917,14 @@ namespace RACESCRN {
                             game::current_state.players.at(MOX::local_player.id).ignoring.reset_slot(target_player_idx);
 
                             if (MOX::game_type != 2 && MOX::game_type != 3) {
-                                DIP_SCRN::Diplomacy_Screen(target);
+                                DIP_SCRN::Diplomacy_Screen(owner, target);
                                 break;
                             }
 
                             if (game::current_state.players[target_player_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
                                 net_state = 1;
                                 net_cancel_requested = 0;
-                                NETMOX::Net_Request_AI_Diplomacy(target);
+                                NETMOX::Net_Request_AI_Diplomacy(owner, target);
                                 if (NETMOX::Net_May_Begin_AI_Diplomacy() == 0) {
                                     if (net_cancel_requested == 0) {
                                         if (NETMOX::No_AI_Diplomacy_Allowed() == 0) {
@@ -952,11 +952,11 @@ namespace RACESCRN {
                                         JIM::Get_Text_Message("billtex2.lbx", 27, message_buffer, 80);
                                         GENDRAW::Message_Box(message_buffer);
                                     } else {
-                                        DIP_SCRN::Diplomacy_Screen(target);
-                                        NETMOX::Net_End_AI_Diplomacy();
+                                        DIP_SCRN::Diplomacy_Screen(owner, target);
+                                        NETMOX::Net_End_AI_Diplomacy(owner);
                                     }
                                 } else {
-                                    NETMOX::Net_Cancel_AI_Diplomacy_Request();
+                                    NETMOX::Net_Cancel_AI_Diplomacy_Request(owner);
                                     while (NETMOX::Net_Cancel_AI_Diplomacy_Confirmed() == 0) {
                                         RUSS::Mox_Update();
                                     }
@@ -966,7 +966,7 @@ namespace RACESCRN {
                                 human_rejected = 0;
                                 net_cancel_requested = 0;
                                 net_state = 1;
-                                NETMOX::Net_Request_Human_Diplomacy(target);
+                                NETMOX::Net_Request_Human_Diplomacy(owner, target);
                                 if (NETMOX::Net_May_Begin_Human_Diplomacy() == 0) {
                                     if (net_cancel_requested == 0) {
                                         if (NETMOX::Human_Hit_Next_Turn(target) == 0) {
@@ -1009,10 +1009,10 @@ namespace RACESCRN {
                                         NETMOX::Net_End_Human_Diplomacy();
                                     } else {
                                         if (NETMOX::Net_May_Begin_Human_Diplomacy() != 0) {
-                                            DIP_SCRN::Diplomacy_Screen(target);
+                                            DIP_SCRN::Diplomacy_Screen(owner, target);
                                             NETMOX::Net_End_Human_Diplomacy();
                                         } else {
-                                            NETMOX::Net_Cancel_Human_Diplomacy_Request();
+                                            NETMOX::Net_Cancel_Human_Diplomacy_Request(owner);
                                         }
                                     }
                                 }
