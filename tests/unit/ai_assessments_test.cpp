@@ -325,24 +325,28 @@ DOCTEST_TEST_CASE("planetary population and pruning use the supplied layout, age
     MAPGEN::monster_generation_config.natural_chance[GAME_DIFFICULTY_AVERAGE] = 0;
     MAPGEN::special_generation_config.generate_orion = 0;
 
-    auto young = std::make_unique<game::s_game_state>();
+    auto young_owner = std::make_unique<game::s_game>();
+    auto* young = &young_owner->world;
     young->player_count = 1;
     young->rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
     young->rules.galaxy_age = GALAXY_AGE_YOUNG;
     young->next_star_id = 70000;
     young->next_planet_id = 71000;
     for (int i = 0; i < 3; ++i) DOCTEST_REQUIRE(game::Create_Star(*young, {.spectral_class = STAR_CLASS_G}));
-    auto aged = std::make_unique<game::s_game_state>(*young);
+    auto aged_owner = std::make_unique<game::s_game>();
+    auto* aged = &aged_owner->world;
+    *aged = *young;
     aged->rules.galaxy_age = GALAXY_AGE_OLD;
     const auto aged_before = std::make_unique<game::s_game_state>(*aged);
     game::current_state = *young;
     game::current_state.random_seed = 17;
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
-    const auto populate = [](game::s_game_state& world, int orbit, int climate) {
+    const auto populate = [](game::s_game& owner, int orbit, int climate) {
+        auto& world = owner.world;
         MAPGEN::s_generation_rolls rolls{};
         for (int16_t row = 0; row < 3; ++row) {
-            MAPGEN::Populate_Planetary_System(world, row, rolls, world.rules.galaxy_age, false);
+            MAPGEN::Populate_Planetary_System(owner, row, rolls, world.rules.galaxy_age, false);
             const auto& star = world.stars.at(world.star_order[row]);
             const auto key = star.orbit_planet_ids[orbit];
             DOCTEST_REQUIRE(key == game::id_planet{71000u + static_cast<unsigned>(row)});
@@ -352,9 +356,9 @@ DOCTEST_TEST_CASE("planetary population and pruning use the supplied layout, age
         }
         DOCTEST_CHECK(world.random_seed == 88489753u);
     };
-    populate(*young, 1, PLANET_CLIMATE_TERRAN);
+    populate(*young_owner, 1, PLANET_CLIMATE_TERRAN);
     DOCTEST_CHECK(*aged == *aged_before);
-    populate(*aged, 3, PLANET_CLIMATE_BARREN);
+    populate(*aged_owner, 3, PLANET_CLIMATE_BARREN);
 
     young->players[0].home_planet_id = game::id_planet{71000};
     aged->players[0].home_planet_id = game::id_planet{71002};
@@ -431,7 +435,8 @@ DOCTEST_TEST_CASE("native homeworld generation founds separated empires and rese
     MAPGEN::home_system_config.minimum_planets = 3;
     ERICNET::starting_ships = ERICNET::starting_outpost_ship = 1;
 
-    auto world = std::make_unique<game::s_game_state>();
+    auto owner = std::make_unique<game::s_game>();
+    auto* world = &owner->world;
     world->player_count = 2;
     world->stardate = 35000;
     world->rules.galaxy_size = GALAXY_SIZE_SMALL;
@@ -468,8 +473,12 @@ DOCTEST_TEST_CASE("native homeworld generation founds separated empires and rese
         }
     }
 
-    auto repeated = std::make_unique<game::s_game_state>(*world);
-    auto crowded = std::make_unique<game::s_game_state>(*world);
+    auto repeated_owner = std::make_unique<game::s_game>();
+    auto crowded_owner = std::make_unique<game::s_game>();
+    auto* repeated = &repeated_owner->world;
+    auto* crowded = &crowded_owner->world;
+    *repeated = *world;
+    *crowded = *world;
     for (auto& [id, star] : crowded->stars) star.x = 0;
     game::current_state = *world;
     game::current_state.random_seed = 17;
@@ -477,12 +486,12 @@ DOCTEST_TEST_CASE("native homeworld generation founds separated empires and rese
 
     std::array<int16_t, MAX_PLAYERS> food{}, repeated_food{};
     const auto classic_size = Galaxy_Size_For_Classic_Rules_(world->rules.galaxy_size);
-    DOCTEST_CHECK(HOMEGEN::Generate_Home_Worlds(*crowded, 30, classic_size, food, crowded->rules.galaxy_age) == 0);
+    DOCTEST_CHECK(HOMEGEN::Generate_Home_Worlds(*crowded_owner, 30, classic_size, food, crowded->rules.galaxy_age) == 0);
     DOCTEST_CHECK(crowded->colonies.empty());
     DOCTEST_CHECK(crowded->ships.empty());
     DOCTEST_CHECK(crowded->random_seed == 0);
-    DOCTEST_REQUIRE(HOMEGEN::Generate_Home_Worlds(*world, 30, classic_size, food, world->rules.galaxy_age) == 1);
-    DOCTEST_REQUIRE(HOMEGEN::Generate_Home_Worlds(*repeated, 30, classic_size, repeated_food, repeated->rules.galaxy_age) == 1);
+    DOCTEST_REQUIRE(HOMEGEN::Generate_Home_Worlds(*owner, 30, classic_size, food, world->rules.galaxy_age) == 1);
+    DOCTEST_REQUIRE(HOMEGEN::Generate_Home_Worlds(*repeated_owner, 30, classic_size, repeated_food, repeated->rules.galaxy_age) == 1);
     DOCTEST_CHECK(food == repeated_food);
     DOCTEST_CHECK(*world == *repeated);
     DOCTEST_REQUIRE(world->colonies.size() == 2);
@@ -665,7 +674,7 @@ DOCTEST_TEST_CASE("new galaxy seeds guards, paired wormholes and distinct office
 
     const int16_t protected_food_rows[]{4, 5, 6};
     MAPGEN::s_generation_rolls rolls{.wormholes = 1};
-    INITGAME::Seed_Galaxy_Encounters(state, protected_food_rows, rolls);
+    INITGAME::Seed_Galaxy_Encounters(game::current_game, protected_food_rows, rolls);
     DOCTEST_REQUIRE(state.ship_slots.size() == 2);
     DOCTEST_CHECK(state.ships.at(state.ship_slots[0]).position.star_id == guarded.id);
     const auto& guardian = state.ships.at(state.ship_slots[1]);
@@ -2739,7 +2748,8 @@ DOCTEST_TEST_CASE("advanced start balances and founds only complete settlement r
     test::s_game_state fixture;
     test::s_saved_value trace{MAPGEN::MAPGEN_TRACE};
     MAPGEN::MAPGEN_TRACE = 1;
-    auto draft = std::make_unique<game::s_game_state>();
+    auto draft_owner = std::make_unique<game::s_game>();
+    auto* draft = &draft_owner->world;
     draft->player_count = 2;
     draft->rules.galaxy_size = GALAXY_SIZE_SMALL;
     draft->rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
@@ -2767,7 +2777,9 @@ DOCTEST_TEST_CASE("advanced start balances and founds only complete settlement r
         }
     }
 
-    auto limited = std::make_unique<game::s_game_state>(*draft);
+    auto limited_owner = std::make_unique<game::s_game>();
+    auto* limited = &limited_owner->world;
+    *limited = *draft;
     limited->planets.at(planets[6]).planet_type = PLANET_TYPE_ASTEROID;
     game::current_state = *draft;
     game::current_state.random_seed = 17;
@@ -2775,7 +2787,7 @@ DOCTEST_TEST_CASE("advanced start balances and founds only complete settlement r
     const auto limited_before = std::make_unique<game::s_game_state>(*limited);
 
     MAPGEN::s_generation_rolls rolls{};
-    ADVCIV::Advanced_Civilization_Colonies(*draft, rolls, false);
+    ADVCIV::Advanced_Civilization_Colonies(*draft_owner, rolls, false);
     DOCTEST_REQUIRE(draft->colonies.size() == 6);
     for (const int row : {2, 3, 5, 6}) {
         const auto& planet = draft->planets.at(planets[row]);
@@ -2790,7 +2802,7 @@ DOCTEST_TEST_CASE("advanced start balances and founds only complete settlement r
     DOCTEST_CHECK(*limited == *limited_before);
 
     MAPGEN::s_generation_rolls limited_rolls{};
-    ADVCIV::Advanced_Civilization_Colonies(*limited, limited_rolls, false);
+    ADVCIV::Advanced_Civilization_Colonies(*limited_owner, limited_rolls, false);
     DOCTEST_REQUIRE(limited->colonies.size() == 4);
     DOCTEST_CHECK(limited->planets.at(planets[5]).colony_id != game::NO_COLONY);
     DOCTEST_CHECK(limited->planets.at(planets[6]).colony_id == game::NO_COLONY);

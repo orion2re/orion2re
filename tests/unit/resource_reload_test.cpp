@@ -468,10 +468,10 @@ DOCTEST_TEST_CASE("invalid new-game requests fail before resetting game or Lua s
 
 DOCTEST_TEST_CASE("HERODATA imports leader IDs from the fixed catalog slots") {
     Fixture fixture;
-    auto state_storage = std::make_unique<game::s_game_state>();
-    auto& state = *state_storage;
+    auto owner = std::make_unique<game::s_game>();
+    auto& state = owner->world;
     for (const auto& leader : state.leaders) DOCTEST_CHECK(leader.id == game::NO_LEADER);
-    INITGAME::Init_Leaders(state);
+    INITGAME::Init_Leaders(*owner);
     for (uint32_t slot = 0; slot < state.leaders.size(); ++slot) {
         DOCTEST_CHECK(state.leaders[slot].id == game::id_leader{slot});
     }
@@ -1062,7 +1062,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     SERIAL::Writer_ writer(bytes.data(), (uint32_t)bytes.size(), "test save overflow");
     std::string error;
     const char description[sizeof(SAVEGAME::s_metadata::description)] = "resource lifecycle";
-    INITGAME::Init_Leaders(game::current_state);
+    INITGAME::Init_Leaders(game::current_game);
     const bool written = SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
         game_origin::state, &writer, description, 123, &error);
     DOCTEST_INFO(error);

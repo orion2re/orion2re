@@ -18,9 +18,9 @@ namespace MOX2 {
     const char s_language_ini[13] = "language.ini";
     const char s_language_ini_write_mode[3] = "wt";
 
-    void Init_Map_Pictures_Default_(game::s_game_state& world) {
-        MAPGEN::Load_Nebula_Pictures(world);
-        Init_Map_Defaults(world);
+    void Init_Map_Pictures_Default_(game::s_game& owner) {
+        MAPGEN::Load_Nebula_Pictures(owner);
+        Init_Map_Defaults(owner.world);
     }
 
     void Set_Game_Random_Seed(game::s_game_state& world) {

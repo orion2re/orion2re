@@ -16,7 +16,7 @@ namespace ADVCIV {
     using planned_colony_owners = std::map<game::id_star, game::id_player>;
 
     /** Builds and assigns advanced-civilization starting colonies. */
-    void Advanced_Civilization_Colonies(game::s_game_state& state, MAPGEN::s_generation_rolls& rolls,
+    void Advanced_Civilization_Colonies(game::s_game& game_owner, MAPGEN::s_generation_rolls& rolls,
         bool allow_monster_specials, std::optional<game::id_player> allocation_peer = std::nullopt);
 
     /** Appends new candidates from this player's reachable stars. */

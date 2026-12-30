@@ -60,7 +60,7 @@ namespace NETSTART {
 
         if (world.creation_budget.enabled) world.creation_budget.peer = MOX::local_player;
         NETMOX::net.sync_state = NET_SYNC_STATE_READY;
-        MOX2::Init_Map_Pictures_Default_(world);
+        MOX2::Init_Map_Pictures_Default_(owner);
         fields::Clear_Fields();
         fields::Deactivate_Auto_Function();
         MAPGEN::Init_Main_Screen(world, world.rules.galaxy_size);

@@ -152,7 +152,7 @@ namespace INITGAME {
             MOX::local_player = game::id_player{0};
         }
 
-        Init_Leaders(world);
+        Init_Leaders(owner);
         RUSS::Mox_Update(owner);
         Init_Players(owner);
         RUSS::Mox_Update(owner);
@@ -166,10 +166,10 @@ namespace INITGAME {
         int16_t food_worlds[MAX_PLAYERS];
         const auto generation = std::make_unique<MAPGEN::s_map_generation>();
         do {
-            MAPGEN::Universe_Generation(world, *generation, (uint8_t)galaxy_size, (uint8_t)galaxy_age);
+            MAPGEN::Universe_Generation(owner, *generation, (uint8_t)galaxy_size, (uint8_t)galaxy_age);
             RUSS::Mox_Update(owner);
 
-            generation_success = HOMEGEN::Generate_Home_Worlds(world, MOX::cur_map_scale, MOX::g_galaxy_size,
+            generation_success = HOMEGEN::Generate_Home_Worlds(owner, MOX::cur_map_scale, MOX::g_galaxy_size,
                 food_worlds, static_cast<uint8_t>(galaxy_age), &generation->rolls.companion_star,
                 ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
             RUSS::Mox_Update(owner);
@@ -184,7 +184,7 @@ namespace INITGAME {
 
                 if (rules.starting_civilization_level ==
                     STARTING_CIVILIZATION_LEVEL_ADVANCED) {
-                    ADVCIV::Advanced_Civilization_Colonies(world, generation->rolls,
+                    ADVCIV::Advanced_Civilization_Colonies(owner, generation->rolls,
                         MOX2::user_wants_n_space_monsters != 0,
                         ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
                 }
@@ -218,7 +218,7 @@ namespace INITGAME {
             exitm::Exit_With_Message("done");
         }
 
-        Seed_Galaxy_Encounters(world, food_worlds, generation->rolls);
+        Seed_Galaxy_Encounters(owner, food_worlds, generation->rolls);
 
         std::string galaxy_diagnostic;
         if (!MAPGEN::Apply_Lua_Galaxy_Generator(owner, &galaxy_diagnostic, generation.get())) {
@@ -231,7 +231,7 @@ namespace INITGAME {
 
         FILEDEF::Save_Game_Settings();
         RUSS::Mox_Update(owner);
-        MOX2::Init_Map_Pictures_Default_(world);
+        MOX2::Init_Map_Pictures_Default_(owner);
 
         if (MOX::game_type == 0) {
             FILEDEF::Save_Moo_Custom_Player_Data(world.players.data());
@@ -334,7 +334,8 @@ namespace INITGAME {
         return colony_id;
     }
 
-    void __cdecl Init_Leaders(game::s_game_state& state) {
+    void Init_Leaders(game::s_game& owner) {
+        auto& state = owner.world;
         char lbx_filename[20];
         HAROLD::Get_Officer_Data_LBX_Name(lbx_filename);
 
@@ -363,7 +364,7 @@ namespace INITGAME {
             leader.skill_value = OFFICER::Officer_Skill_Value(leader);
 
             // Refresh systems after each leader update.
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
     }
 
@@ -419,24 +420,25 @@ namespace INITGAME {
         }
     }
 
-    void Seed_Galaxy_Encounters(game::s_game_state& state, std::span<const int16_t> food_worlds,
+    void Seed_Galaxy_Encounters(game::s_game& owner, std::span<const int16_t> food_worlds,
         MAPGEN::s_generation_rolls& rolls) {
-        RUSS::Mox_Update();
+        auto& state = owner.world;
+        RUSS::Mox_Update(owner);
         MOX2::user_wants_n_space_monsters = HOMEGEN::Make_System_Monsters(state, food_worlds, rolls.space_monsters,
             MOX2::user_wants_n_space_monsters, MOX::cur_map_scale);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         Make_System_Monsters_Into_Ships(state, rolls, MOX2::user_wants_n_space_monsters != 0,
             SHIPS::Live_Nonplayer_Placement());
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         MAPGEN::Generate_Wormhole_Links(state, rolls.wormholes);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         if (state.rules.starting_civilization_level == STARTING_CIVILIZATION_LEVEL_ADVANCED) {
             OFFICER::Allocate_Adv_Civ_Game_Officers(state);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
         MAPGEN::Assign_Marooned_Heroes(state);
-        RUSS::Mox_Update();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
+        RUSS::Mox_Update(owner);
     }
 
 } // namespace INITGAME

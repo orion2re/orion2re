@@ -570,7 +570,7 @@ namespace MISC {
         *out_end_y = font_height;
     }
 
-    void __cdecl Draw_Advancing_Fill_Message(uint8_t font_style, int16_t* p_frame_index, int16_t total_frames, s_colors* p_colors, s_colors* target_color, int16_t x, int16_t y, char* text, s_animation_header* anim, uint8_t alignment) {
+    void Draw_Advancing_Fill_Message(game::s_game& owner, uint8_t font_style, int16_t* p_frame_index, int16_t total_frames, s_colors* p_colors, s_colors* target_color, int16_t x, int16_t y, char* text, s_animation_header* anim, uint8_t alignment) {
         int16_t rect_x1;
         int16_t rect_y1;
         int16_t rect_x2;
@@ -580,11 +580,11 @@ namespace MISC {
 
         MISC::Get_Advancing_Bitmap_String_Range(*p_frame_index, total_frames, &rect_x1, &rect_y1, &rect_x2, &rect_y2, text, alignment);
 
-        RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
         MISC::Replace_Bitmap_Colors(0, 0, rect_x2, rect_y2, 0, p_colors->colors, target_color->colors, 8, anim);
 
-        RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
         animate::Draw(x, y, anim);
 

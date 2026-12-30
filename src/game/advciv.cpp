@@ -313,8 +313,9 @@ namespace ADVCIV {
         return count ? (total_worth * 10) / count : 0;
     }
 
-    void Advanced_Civilization_Colonies(game::s_game_state& state, MAPGEN::s_generation_rolls& rolls,
+    void Advanced_Civilization_Colonies(game::s_game& game_owner, MAPGEN::s_generation_rolls& rolls,
         bool allow_monster_specials, std::optional<game::id_player> allocation_peer) {
+        auto& state = game_owner.world;
         if (state.player_count <= 0 || state.player_count > MAX_PLAYERS || state.star_order.size() > MAX_STARS ||
             state.planet_order.size() > MAX_PLANETS) return;
         auto plan = std::make_unique<s_colony_plan>();
@@ -345,17 +346,17 @@ namespace ADVCIV {
         }
 
         state.random_seed = state.rules.start_of_game_seed;
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(game_owner);
         Build_Parsec_Star_Distances(state, plan->distances);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(game_owner);
         Choose_Adv_Civ_Planets(state, *plan);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(game_owner);
         Twiddle_Selected_Adv_Civ_Planets(state, *plan, rolls, allow_monster_specials);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(game_owner);
         for (const auto& [planet, owner] : plan->selected) {
             ERICNET::Init_Homeworld_Colony2(state, planet, owner, 0, allocation_peer);
         }
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(game_owner);
     }
 
     /**

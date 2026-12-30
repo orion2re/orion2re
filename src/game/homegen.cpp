@@ -54,10 +54,11 @@ namespace HOMEGEN {
         return (dx * dx) + (dy * dy);
     }
 
-    static void Build_Min_Star_Distances(const game::s_game_state& state, s_good_star* good_stars, int32_t min_dist_sq) {
+    static void Build_Min_Star_Distances(game::s_game& owner, s_good_star* good_stars, int32_t min_dist_sq) {
+        const auto& state = owner.world;
         for (int16_t i = 0; i < std::ssize(state.stars); ++i) {
             if (Should_Update_Generation(state, i)) {
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
             }
 
             s_good_star* current_star = &good_stars[i];
@@ -76,7 +77,8 @@ namespace HOMEGEN {
         }
     }
 
-    static uint8_t Build_Home_Star_List(game::s_game_state& state, s_home_generation_work& work, int16_t* home_stars_out, int32_t min_distance_sq) {
+    static uint8_t Build_Home_Star_List(game::s_game& owner, s_home_generation_work& work, int16_t* home_stars_out, int32_t min_distance_sq) {
+        auto& state = owner.world;
         const bool show_progress = MOX::screen_seg != nullptr;
         s_colors colors1 = show_progress ? *MISC::Font_Colors2(4, 0x77, 0x79) : s_colors{};
         s_colors colors2 = show_progress ? *MISC::Font_Colors2(4, 0x77, 0x7c) : s_colors{};
@@ -91,7 +93,7 @@ namespace HOMEGEN {
             for (int16_t current_star = 1; current_star < std::ssize(state.stars); ++current_star) {
                 bool update_progress = Should_Update_Generation(state, current_star);
                 if (update_progress) {
-                    RUSS::Mox_Update();
+                    RUSS::Mox_Update(owner);
                 }
 
                 CandidateList* list = &candidates[current_star]; // Note: Original code uses index up to NUM_STARS
@@ -101,8 +103,8 @@ namespace HOMEGEN {
                 if (update_progress && work.progress_count < work.progress_max) {
                     fonts::Set_Font_Style(4, &colors1);
                     int16_t width = fonts::Get_String_Width(work.progress_message);
-                    MISC::Draw_Advancing_Fill_Message(4, &work.progress_count, (uint16_t)work.progress_max, &colors1, &colors2, (640 - width) / 2, 215, work.progress_message, work.progress_bitmap, 0);
-                    RUSS::Mox_Sync_Update();
+                    MISC::Draw_Advancing_Fill_Message(owner, 4, &work.progress_count, (uint16_t)work.progress_max, &colors1, &colors2, (640 - width) / 2, 215, work.progress_message, work.progress_bitmap, 0);
+                    RUSS::Mox_Sync_Update(owner);
                 }
 
                 for (int16_t star_j = 1; star_j < std::ssize(state.stars); ++star_j) {
@@ -137,7 +139,7 @@ namespace HOMEGEN {
         int32_t pick_count = 1;
         for (int16_t si = 0; si < MAX_STARS; ++si) {
             if (Should_Update_Generation(state, si)) {
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
             }
             if (candidates[si].count >= state.player_count) {
                 if (game_random::Random(state, pick_count) == 1) {
@@ -186,9 +188,10 @@ namespace HOMEGEN {
         }
     }
 
-    uint16_t Generate_Home_Worlds(game::s_game_state& state, const int16_t& map_scale, const uint8_t& classic_galaxy_size,
+    uint16_t Generate_Home_Worlds(game::s_game& owner, const int16_t& map_scale, const uint8_t& classic_galaxy_size,
         std::span<int16_t, MAX_PLAYERS> food_worlds, int climate_age, bool* companion_star,
         std::optional<game::id_player> allocation_peer) {
+        auto& state = owner.world;
         if (state.player_count <= 0 || state.player_count > MAX_PLAYERS || state.stars.size() > MAX_STARS || map_scale <= 0) return 0;
         const bool show_progress = MOX::screen_seg != nullptr;
         int16_t home_star_ids[MAX_PLAYERS];
@@ -209,7 +212,7 @@ namespace HOMEGEN {
         std::ranges::fill(food_worlds, -1);
 
         if (show_progress) {
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             video::Set_Refresh_Full();
         }
 
@@ -221,12 +224,12 @@ namespace HOMEGEN {
         int16_t max_retries = adj_players + 4;
 
         if (show_progress) {
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             Set_Up_Home_Gen_Msg(state, work);
         }
 
         while (true) {
-            if (show_progress) RUSS::Mox_Update();
+            if (show_progress) RUSS::Mox_Update(owner);
             for (auto& [star_id, star] : state.stars) {
                 star.owner = factions::From_Legacy(-1);
             }
@@ -244,23 +247,23 @@ namespace HOMEGEN {
                 fonts::Set_Font_Style(4, &local_color1);
                 int16_t text_width = fonts::Get_String_Width(work.progress_message);
                 int16_t x_pos = (0x280 - text_width) / 2;
-                MISC::Draw_Advancing_Fill_Message(4, &work.progress_count, (uint16_t)work.progress_max, &local_color1, &local_color2, x_pos, 215, work.progress_message, work.progress_bitmap, 0);
-                RUSS::Mox_Sync_Update();
+                MISC::Draw_Advancing_Fill_Message(owner, 4, &work.progress_count, (uint16_t)work.progress_max, &local_color1, &local_color2, x_pos, 215, work.progress_message, work.progress_bitmap, 0);
+                RUSS::Mox_Sync_Update(owner);
             }
 
-            if (show_progress) RUSS::Mox_Update();
-            Build_Min_Star_Distances(state, work.good_stars, min_dist_sq);
+            if (show_progress) RUSS::Mox_Update(owner);
+            Build_Min_Star_Distances(owner, work.good_stars, min_dist_sq);
 
             if (show_progress && work.progress_count < (uint16_t)work.progress_max) {
                 fonts::Set_Font_Style(4, &local_color1);
                 int16_t text_width = fonts::Get_String_Width(work.progress_message);
                 int16_t x_pos = (0x280 - text_width) / 2;
-                MISC::Draw_Advancing_Fill_Message(4, &work.progress_count, (uint16_t)work.progress_max, &local_color1, &local_color2, x_pos, 215, work.progress_message, work.progress_bitmap, 0);
-                RUSS::Mox_Sync_Update();
+                MISC::Draw_Advancing_Fill_Message(owner, 4, &work.progress_count, (uint16_t)work.progress_max, &local_color1, &local_color2, x_pos, 215, work.progress_message, work.progress_bitmap, 0);
+                RUSS::Mox_Sync_Update(owner);
             }
 
-            uint8_t ok = Build_Home_Star_List(state, work, home_star_ids, min_dist_sq);
-            if (show_progress) RUSS::Mox_Update();
+            uint8_t ok = Build_Home_Star_List(owner, work, home_star_ids, min_dist_sq);
+            if (show_progress) RUSS::Mox_Update(owner);
 
             if (!ok) {
                 break;
@@ -284,8 +287,8 @@ namespace HOMEGEN {
             fonts::Set_Font_Style(4, &local_color1);
             int16_t text_width = fonts::Get_String_Width(work.progress_message);
             int16_t x_pos = (0x280 - text_width) / 2;
-            MISC::Draw_Advancing_Fill_Message(4, &work.progress_count, (uint16_t)work.progress_max, &local_color1, &local_color2, x_pos, 215, work.progress_message, work.progress_bitmap, 1);
-            RUSS::Mox_Sync_Update();
+            MISC::Draw_Advancing_Fill_Message(owner, 4, &work.progress_count, (uint16_t)work.progress_max, &local_color1, &local_color2, x_pos, 215, work.progress_message, work.progress_bitmap, 1);
+            RUSS::Mox_Sync_Update(owner);
         }
 
         if (MAPGEN::special_generation_config.generate_orion) {

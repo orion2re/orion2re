@@ -32,7 +32,7 @@ namespace INITGAME {
     void Init_Colonies_Array(game::s_game_state& world);
 
     /** Loads leader data and refreshes randomized and derived leader fields. */
-    void __cdecl Init_Leaders(game::s_game_state& state);
+    void Init_Leaders(game::s_game& owner);
 
     /** Initializes player records, including race traits, colors, names, and starting tech state. */
     void Init_Players(game::s_game& owner);
@@ -50,7 +50,7 @@ namespace INITGAME {
         bool allow_monsters, const SHIPS::s_nonplayer_placement& placement);
 
     // Seed encounters and leaders after native home/start placement, before Lua galaxy publication.
-    void Seed_Galaxy_Encounters(game::s_game_state& state, std::span<const int16_t> food_worlds,
+    void Seed_Galaxy_Encounters(game::s_game& owner, std::span<const int16_t> food_worlds,
         MAPGEN::s_generation_rolls& rolls);
 
     // Initialize the native opening economy and fleets in a generated world with founded homeworlds.

@@ -649,8 +649,9 @@ namespace MAPGEN {
         }
     }
 
-    void Populate_Planetary_System(game::s_game_state& state, int16_t row, s_generation_rolls& rolls,
+    void Populate_Planetary_System(game::s_game& owner, int16_t row, s_generation_rolls& rolls,
         int climate_age, bool allow_monster_specials) {
+        auto& state = owner.world;
         const auto key = game::Star_Key_At_Row(state, row);
         auto& star = state.stars.at(key);
         star.owner = game::NO_OWNER;
@@ -662,7 +663,7 @@ namespace MAPGEN {
         if (star.spectral_class < STAR_CLASS_BLACK_HOLE) {
             const auto count = Generate_Number_Of_Satellites(state, star);
             for (int16_t i = 0; i < count; ++i) {
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
                 Planet_Generation(state, key, climate_age, rolls.companion_star);
             }
             if (count > 0 && row > 0 && state.stars.at(key).spectral_class != STAR_CLASS_BLACK_HOLE) {

@@ -235,7 +235,7 @@ namespace FILEDEF {
         RUSS::Mox_Update(owner);
 
         if (world.geometry.nebula_count != 0) {
-            MAPGEN::Load_Nebula_Pictures(world);
+            MAPGEN::Load_Nebula_Pictures(owner);
         }
 
         MAINSCR::Update_Ship_Icons_In_Between_Turns(world);

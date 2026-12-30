@@ -159,7 +159,7 @@ namespace MAPGEN {
      * @param gal_age Requested galaxy age preset.
      * @param nebula_freq Requested nebula frequency setting.
      */
-    void Universe_Generation(game::s_game_state& world, s_map_generation& generation, uint8_t gal_size, uint8_t gal_age);
+    void Universe_Generation(game::s_game& owner, s_map_generation& generation, uint8_t gal_size, uint8_t gal_age);
 
     /** Shuffles the star-name index table in place. */
     void Randomize_Star_Names(game::s_game_state& state, uint16_t* star_name_indices);
@@ -178,7 +178,7 @@ namespace MAPGEN {
     /** Assigns one generated special and updates the current generation's limits. */
     void Generate_Star_Special(game::s_game_state& state, int16_t star_idx, s_generation_rolls& rolls, bool allow_monsters);
     // Populate one already laid-out, empty system. This does not assign homeworlds.
-    void Populate_Planetary_System(game::s_game_state& state, int16_t row, s_generation_rolls& rolls,
+    void Populate_Planetary_System(game::s_game& owner, int16_t row, s_generation_rolls& rolls,
         int climate_age, bool allow_monster_specials);
 
     /** Removes excess non-home, non-gas-giant planets until the map reaches the requested cap. */
@@ -215,5 +215,5 @@ namespace MAPGEN {
         int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask, s_generation_rolls& rolls, bool allow_monsters);
 
     /** Loads animation frames for each generated nebula type. */
-    void Load_Nebula_Pictures(const game::s_game_state& world);
+    void Load_Nebula_Pictures(game::s_game& owner);
 } // namespace MAPGEN

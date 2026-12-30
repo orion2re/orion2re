@@ -36,7 +36,7 @@ namespace MISC {
 
     int16_t __cdecl Get_Font_Spacing();
 
-    void __cdecl Draw_Advancing_Fill_Message(uint8_t font_style, int16_t* p_frame_index, int16_t total_frames, s_colors* p_colors, s_colors* target_color, int16_t x, int16_t y, char* text, s_animation_header* anim, uint8_t alignment);
+    void Draw_Advancing_Fill_Message(game::s_game& owner, uint8_t font_style, int16_t* p_frame_index, int16_t total_frames, s_colors* p_colors, s_colors* target_color, int16_t x, int16_t y, char* text, s_animation_header* anim, uint8_t alignment);
 
     void __cdecl Get_Advancing_Bitmap_String_Range(int16_t tick, int16_t max_width, int16_t* out_start_x, int16_t* out_start_y, int16_t* out_end_x, int16_t* out_end_y, const char* text, uint8_t is_full_range);
 
