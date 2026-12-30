@@ -5,9 +5,6 @@
 #include <cstdarg>
 
 namespace {
-    test_colonies::Slots<MAX_COLONIES> colonies;
-
-    auto& players = game::current_state.players;
     char output[1000];
     int32_t product_cost;
     int32_t breakthrough_chance;
@@ -32,10 +29,10 @@ namespace {
 }
 
 namespace TEST_COLONY_SCAN_INFO {
-    void Reset_() {
-        colonies.Reset();
-        test_planets::Reset(0);
-        players = ::player_roster::Make_Roster();
+    void Reset_(game::s_game_state& world) {
+        game::Reset_Colonies(world);
+        game::Reset_Planets(world);
+        world.players = ::player_roster::Make_Roster();
         memset(output, 0, sizeof(output));
         product_cost = 0;
         breakthrough_chance = 0;
