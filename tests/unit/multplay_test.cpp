@@ -8,7 +8,6 @@
 
 namespace {
     s_mp_screen mp_screen;
-    auto& players = game::current_state.players;
     std::vector<std::string> hotkeys;
     int16_t next_field_id;
     int deactivate_help_count;
@@ -71,30 +70,32 @@ namespace animate {
 } // namespace animate
 
 DOCTEST_TEST_CASE("hotseat player status distinguishes eligible and completed turns") {
-    players = ::player_roster::Make_Roster();
+    game::s_game_state world;
+    auto& players = world.players;
     players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
 
-    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::current_state, game::id_player{0}) == 2);
+    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(world, game::id_player{0}) == 2);
 
     players[0].player_done_flags = 1;
-    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::current_state, game::id_player{0}) == 1);
+    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(world, game::id_player{0}) == 1);
 
     players[0].eliminated = 1;
-    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::current_state, game::id_player{0}) == 0);
+    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(world, game::id_player{0}) == 0);
 
     players[0].eliminated = 0;
     players[0].player_done_flags = 0;
     players[0].objectives = PLAYER_OBJECTIVE_MILITARIST;
-    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::current_state, game::id_player{0}) == 0);
-    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(game::current_state, game::NO_PLAYER) == 0);
+    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(world, game::id_player{0}) == 0);
+    DOCTEST_CHECK(MULTPLAY::Hotseat_Player_Status(world, game::NO_PLAYER) == 0);
 }
 
 DOCTEST_TEST_CASE("hotseat fields use actual player digits across visible gaps") {
     memset(&mp_screen, 0, sizeof(mp_screen));
-    players = ::player_roster::Make_Roster();
+    game::s_game_state world;
+    auto& players = world.players;
     hotkeys.clear();
     next_field_id = 1;
-    game::current_state.player_count = 6;
+    world.player_count = 6;
 
     players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
     mp_screen.player_button_status[0] = 2;
@@ -110,7 +111,7 @@ DOCTEST_TEST_CASE("hotseat fields use actual player digits across visible gaps")
     players[5].objectives = PLAYER_OBJECTIVE_HUMAN;
     mp_screen.player_button_status[5] = 2;
 
-    MULTPLAY::Hotseat_Add_Next_Player_Fields(game::current_state);
+    MULTPLAY::Hotseat_Add_Next_Player_Fields(world);
 
     DOCTEST_REQUIRE(hotkeys.size() == 3);
     DOCTEST_CHECK(hotkeys[0] == "1");
@@ -120,17 +121,18 @@ DOCTEST_TEST_CASE("hotseat fields use actual player digits across visible gaps")
 
 DOCTEST_TEST_CASE("completed hotseat turns clear right-click state before advancing") {
     memset(&mp_screen, 0, sizeof(mp_screen));
-    players = ::player_roster::Make_Roster();
+    game::s_game_state world;
+    auto& players = world.players;
     deactivate_help_count = 0;
     disable_cancel_count = 0;
-    game::current_state.player_count = 2;
+    world.player_count = 2;
 
-    for (int16_t i = 0; i < game::current_state.player_count; ++i) {
+    for (int16_t i = 0; i < world.player_count; ++i) {
         players[i].objectives = PLAYER_OBJECTIVE_HUMAN;
         players[i].player_done_flags = 1;
     }
 
-    MULTPLAY::Hotseat_Set_Next_Player_Status(game::current_state);
+    MULTPLAY::Hotseat_Set_Next_Player_Status(world);
 
     DOCTEST_CHECK(mp_screen.exit_screen_flag == 1);
     DOCTEST_CHECK(deactivate_help_count == 1);
@@ -139,18 +141,19 @@ DOCTEST_TEST_CASE("completed hotseat turns clear right-click state before advanc
 
 DOCTEST_TEST_CASE("selectable hotseat turns preserve active input state") {
     memset(&mp_screen, 0, sizeof(mp_screen));
-    players = ::player_roster::Make_Roster();
+    game::s_game_state world;
+    auto& players = world.players;
     deactivate_help_count = 0;
     disable_cancel_count = 0;
-    game::current_state.player_count = 2;
+    world.player_count = 2;
 
-    for (int16_t i = 0; i < game::current_state.player_count; ++i) {
+    for (int16_t i = 0; i < world.player_count; ++i) {
         players[i].objectives = PLAYER_OBJECTIVE_HUMAN;
         players[i].player_done_flags = 1;
     }
     players[1].player_done_flags = 0;
 
-    MULTPLAY::Hotseat_Set_Next_Player_Status(game::current_state);
+    MULTPLAY::Hotseat_Set_Next_Player_Status(world);
 
     DOCTEST_CHECK(mp_screen.exit_screen_flag == 0);
     DOCTEST_CHECK(deactivate_help_count == 0);

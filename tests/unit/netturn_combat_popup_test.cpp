@@ -48,6 +48,7 @@ namespace COLGCBT {
 }
 
 DOCTEST_TEST_CASE("multiplayer battle results preserve retreat and mind-control notifications") {
+    auto owner = std::make_unique<game::s_game>();
     constexpr game::id_player attacker{1};
     constexpr game::owner_slot defender{0};
     constexpr int16_t attacker_net_id = 101;
@@ -82,11 +83,11 @@ DOCTEST_TEST_CASE("multiplayer battle results preserve retreat and mind-control 
         SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test battle results overflow");
         SERIAL::Write_Battle_Results(writer, outgoing);
         DOCTEST_REQUIRE(writer.Length() == bytes.size());
-        MAINSCR::Main_Receive_Message(game::current_game,
+        MAINSCR::Main_Receive_Message(*owner,
             attacker, attacker_net_id, NET_PACKET_STRATEGIC_RESULTS_READY, writer.Length(), bytes.data());
         DOCTEST_REQUIRE(NETMOX::net.sync_state == NET_SYNC_STATE_STRATEGIC_RESULTS_RECEIVED);
         DOCTEST_CHECK(received.player_info.combat_result == outgoing.player_info.combat_result);
-        COMBFIND::Bomb_Results_Popups(game::current_game, &received);
+        COMBFIND::Bomb_Results_Popups(*owner, &received);
     };
 
     DOCTEST_SUBCASE("clean result overwrites a stale byte and shows nothing") {
@@ -108,6 +109,7 @@ DOCTEST_TEST_CASE("multiplayer battle results preserve retreat and mind-control 
 }
 
 DOCTEST_TEST_CASE("multiplayer battle results reject invalid sizes before publishing the result") {
+    auto owner = std::make_unique<game::s_game>();
     test::s_saved_value network(NETMOX::net);
     s_battle_results received{};
     received.info.is_mind_controlled = 1;
@@ -126,25 +128,25 @@ DOCTEST_TEST_CASE("multiplayer battle results reject invalid sizes before publis
         for (uint32_t length : {packet_size - 1, packet_size + 1, 1750u, 1758u}) {
             DOCTEST_CAPTURE(length);
             DOCTEST_CHECK_THROWS_WITH_AS(
-                MAINSCR::Main_Receive_Message(game::current_game, game::id_player{1}, 101, packet_type, length, bytes.data()),
+                MAINSCR::Main_Receive_Message(*owner, game::id_player{1}, 101, packet_type, length, bytes.data()),
                 "Invalid network battle results packet size", std::runtime_error);
             DOCTEST_CHECK(NETMOX::net.sync_state == NET_SYNC_STATE_COMBAT_READY);
             DOCTEST_CHECK(memcmp(&received, &before, sizeof(received)) == 0);
         }
         DOCTEST_CHECK_THROWS_WITH_AS(
-            MAINSCR::Main_Receive_Message(game::current_game, game::id_player{1}, 101, packet_type, packet_size, nullptr),
+            MAINSCR::Main_Receive_Message(*owner, game::id_player{1}, 101, packet_type, packet_size, nullptr),
             "Invalid network battle results packet size", std::runtime_error);
         DOCTEST_CHECK(NETMOX::net.sync_state == NET_SYNC_STATE_COMBAT_READY);
         DOCTEST_CHECK(memcmp(&received, &before, sizeof(received)) == 0);
 
         NETMOX::net.combat_results_data = nullptr;
         DOCTEST_CHECK_THROWS_WITH_AS(
-            MAINSCR::Main_Receive_Message(game::current_game, game::id_player{1}, 101, packet_type, packet_size, bytes.data()),
+            MAINSCR::Main_Receive_Message(*owner, game::id_player{1}, 101, packet_type, packet_size, bytes.data()),
             "Unexpected network battle results outside combat", std::runtime_error);
         DOCTEST_CHECK(NETMOX::net.sync_state == NET_SYNC_STATE_COMBAT_READY);
 
         NETMOX::net.combat_results_data = &received;
-        MAINSCR::Main_Receive_Message(game::current_game, game::id_player{1}, 101, packet_type, packet_size, bytes.data());
+        MAINSCR::Main_Receive_Message(*owner, game::id_player{1}, 101, packet_type, packet_size, bytes.data());
         DOCTEST_CHECK(NETMOX::net.sync_state == (packet_type == NET_PACKET_STRATEGIC_RESULTS_READY
                 ? NET_SYNC_STATE_STRATEGIC_RESULTS_RECEIVED
                 : NET_SYNC_STATE_COMBAT_RESULTS_DISPLAY));
@@ -155,13 +157,14 @@ DOCTEST_TEST_CASE("multiplayer battle results reject invalid sizes before publis
 }
 
 DOCTEST_TEST_CASE("lobby sync status accepts only a four-byte availability flag") {
+    auto owner = std::make_unique<game::s_game>();
     test::s_saved_value network(NETMOX::net);
     NETMOX::net.network_sync_complete_flag = 1;
 
     alignas(uint32_t) uint8_t bytes[9]{};
     uint8_t* payload = bytes + 1; // Packet storage need not be aligned to uint32_t.
-    auto receive = [](uint32_t length, void* data) {
-        MAINSCR::Main_Receive_Message(game::current_game, game::id_player{1}, 101, NET_PACKET_NETWORK_SYNC_STATUS, length, data);
+    auto receive = [&](uint32_t length, void* data) {
+        MAINSCR::Main_Receive_Message(*owner, game::id_player{1}, 101, NET_PACKET_NETWORK_SYNC_STATUS, length, data);
     };
     for (uint32_t length : {3u, 8u}) {
         DOCTEST_CAPTURE(length);
