@@ -136,9 +136,6 @@ namespace TEST_NETMOX_UI {
 }
 
 namespace RUSS {
-    void __cdecl Mox_Update() {
-        Mox_Update(game::current_game);
-    }
     void __cdecl Mox_Update(game::s_game& owner) {
         ++TEST_NETMOX_UI::mox_update_count;
         sound::Sound_Update();

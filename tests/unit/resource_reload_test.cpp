@@ -350,7 +350,7 @@ DOCTEST_TEST_CASE("detached NPC technology refresh uses mounted ship names witho
     COLCALC::Player_Gets_Tech_App(*owner, &player, TECH_APP_LASER_CANNON, context);
     DOCTEST_CHECK(player.tech_applications[TECH_APP_LASER_CANNON] == TECH_RESEARCH_STATUS_RESEARCHED);
     DOCTEST_CHECK(std::string_view(player.ship_designs[SHIP_SIZE_SMALL].name) == "Special hull");
-    INITSHIP::Update_Player_Ship_Designs(*world, npc, {});
+    INITSHIP::Update_Player_Ship_Designs(*owner, npc, {});
     DOCTEST_CHECK(std::string_view(player.ship_designs[SHIP_SIZE_SMALL].name).starts_with("Hull "));
     DOCTEST_CHECK(world->random_seed != 141);
     DOCTEST_CHECK(game::current_state == *live);

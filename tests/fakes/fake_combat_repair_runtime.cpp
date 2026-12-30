@@ -576,11 +576,8 @@ namespace CMBTDRW1 {
 }
 
 namespace RUSS {
-    void __cdecl Mox_Update() { Trace_Round("service"); }
-    void __cdecl Mox_Update(game::s_game&) { Mox_Update(); }
-    void __cdecl Mox_Sync_Update() {
-    }
-    void Mox_Sync_Update(game::s_game&) { Mox_Sync_Update(); }
+    void __cdecl Mox_Update(game::s_game&) { Trace_Round("service"); }
+    void Mox_Sync_Update(game::s_game&) {}
 }
 
 namespace INITSHIP {

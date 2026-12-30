@@ -1,9 +1,5 @@
 #include "pch.h"
 
-namespace JIM {
-    void Read_Text_Message(const char*, int16_t, char* buffer, int16_t, uint8_t) { buffer[0] = '\0'; }
-}
-
 #include "doctest/doctest.h"
 #include "game/aidesign.h"
 #include "game/desbox.h"
@@ -210,7 +206,7 @@ namespace struct_ {
 }
 
 namespace KEN {
-    void __cdecl Ken_Get_Text_Message(int32_t, char* buffer, int16_t) {
+    void Ken_Get_Text_Message(game::s_game&, int32_t, char* buffer, int16_t) {
         buffer[0] = '\0';
     }
 }
@@ -258,13 +254,13 @@ DOCTEST_TEST_CASE("Missile frigate autodesign rejects Improved missiles against 
 
     s_ship_design design{};
     const auto designer_id = legacy_world::Player_Id(kDesigner);
-    aidesign::Auto_Design_Ship(AI_World_(), MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, designer_id, &design, kHull);
+    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, designer_id, &design, kHull);
     for (const auto& weapon : design.ship_weapon) {
         DOCTEST_CHECK(weapon.type == WEAPON_NO_WEAPONS);
     }
 
     TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].max_damage = 14;
-    aidesign::Auto_Design_Ship(AI_World_(), MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, designer_id, &design, kHull);
+    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, designer_id, &design, kHull);
     DOCTEST_CHECK(design.ship_weapon[0].type == WEAPON_MERCULITE_MISSILE);
     DOCTEST_CHECK(design.ship_weapon[0].count > 0);
 }
@@ -522,7 +518,7 @@ DOCTEST_TEST_CASE("Doom Star autodesign uses a race-specific name") {
     TECHDATA::hull_data[SHIP_SIZE_DOOM_STAR].size = 100;
 
     s_ship_design design{};
-    aidesign::Auto_Design_Ship(AI_World_(), MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
+    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
 
     DOCTEST_CHECK(design.picture_num == 0x2b);
     DOCTEST_CHECK(ship_name_requested);
@@ -539,7 +535,7 @@ DOCTEST_TEST_CASE("tactical autodesign clears the unused eighth weapon slot befo
     memset(&profile, -1, sizeof(profile)); // No weapon allocation for combat class 7.
     s_ship_design design{};
     design.ship_weapon[7] = {WEAPON_LASER_CANNON, 4, 3, 1, 2, 6};
-    aidesign::Auto_Design_Ship(AI_World_(), GAME_DIFFICULTY_AVERAGE, 35000, -1000,
+    aidesign::Auto_Design_Ship(game::current_game, GAME_DIFFICULTY_AVERAGE, 35000, -1000,
         game::id_player{kPlayer}, &design, SHIP_SIZE_SMALL);
     profile = saved_profile;
     DOCTEST_CHECK(design.ship_weapon[7] == s_ship_weapons{});
@@ -572,7 +568,7 @@ DOCTEST_TEST_CASE("Megafluxers keeps the Auto Design budget wide through Battle 
     MOX::cur_combat_x = -1000;
 
     s_ship_design design = {};
-    aidesign::Auto_Design_Ship(AI_World_(), MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_SMALL);
+    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_SMALL);
 
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_BATTLE_PODS));
@@ -602,11 +598,11 @@ DOCTEST_TEST_CASE("Black Hole Generator chance selects the special-weapon design
 
     aidesign::rules.black_hole_generator_chance = 0;
     s_ship_design design = {};
-    aidesign::Auto_Design_Ship(AI_World_(), MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_TITAN);
+    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_TITAN);
     DOCTEST_CHECK(design.ship_weapon[0].type == 0);
 
     aidesign::rules.black_hole_generator_chance = 4;
-    aidesign::Auto_Design_Ship(AI_World_(), MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_TITAN);
+    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_TITAN);
     DOCTEST_CHECK(design.ship_weapon[0].type == WEAPON_BLACK_HOLE_GENERATOR);
 }
 
@@ -630,10 +626,10 @@ DOCTEST_TEST_CASE("Stellar Converter chance selects the Doom Star special-weapon
 
     aidesign::rules.stellar_converter_chance = 0;
     s_ship_design design = {};
-    aidesign::Auto_Design_Ship(AI_World_(), MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
+    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
     DOCTEST_CHECK(design.ship_weapon[0].type == 0);
 
     aidesign::rules.stellar_converter_chance = 4;
-    aidesign::Auto_Design_Ship(AI_World_(), MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
+    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
     DOCTEST_CHECK(design.ship_weapon[0].type == WEAPON_STELLAR_CONVERTER);
 }

@@ -96,7 +96,7 @@ namespace TECHINIT {
 }
 
 namespace INITSHIP {
-    void Init_Ship_Designs(game::s_game_state&, game::id_player) {
+    void Init_Ship_Designs(game::s_game&, game::id_player) {
         ship_design_order = next_order++;
     }
 

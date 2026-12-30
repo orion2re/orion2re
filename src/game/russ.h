@@ -50,7 +50,6 @@ namespace RUSS {
     void Mox_Sync_Update(game::s_game& owner);
 
     /** Runs per-frame sound and networking updates. */
-    void __cdecl Mox_Update();
     void __cdecl Mox_Update(game::s_game& owner);
 
     /** Placeholder settings assertion hook; the current implementation is a no-op. */

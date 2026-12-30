@@ -40,7 +40,7 @@ namespace INITSHIP {
     /** Fully repairs a ship and restores its weapon and special-device state. */
     void Repair_Ship_Full(s_ship_data& ship);
 
-    void Init_Ship_Designs(game::s_game_state& state, game::id_player player);
+    void Init_Ship_Designs(game::s_game& owner, game::id_player player);
 
     /** Calculates combat attack and defense bonuses for a ship.
      * @param world Supplies the owner, officer, and combat mode.
@@ -54,7 +54,7 @@ namespace INITSHIP {
 
     int16_t Best_Ship_Fuel(const game::s_game_state& state, game::owner_slot owner);
 
-    void Update_Player_Ship_Designs(game::s_game_state& state, game::id_player player, const game::s_tech_grant_context& context);
+    void Update_Player_Ship_Designs(game::s_game& owner, game::id_player player, const game::s_tech_grant_context& context);
 
 
     void Update_Automatic_Design_Equipment(game::s_game_state& world, game::id_player player);
@@ -134,7 +134,7 @@ namespace INITSHIP {
 
     void Load_Outpost_Ship_Design(const game::s_game_state& state, game::id_player player, s_ship_design* design);
 
-    void Load_Doom_Star_Ship_Design(game::s_game_state& world, game::id_player player, s_ship_design* design,
+    void Load_Doom_Star_Ship_Design(game::s_game& owner, game::id_player player, s_ship_design* design,
         bool strategic_combat, int16_t difficulty, int32_t stardate, int16_t combat_x);
 
 

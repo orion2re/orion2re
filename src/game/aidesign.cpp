@@ -1374,7 +1374,8 @@ namespace aidesign {
         return final_space_coeff * total_missiles_added;
     }
 
-    void Auto_Design_Ship(game::s_game_state* world, int16_t difficulty, int32_t stardate, int16_t combat_x, game::id_player player_idx, s_ship_design* design, int16_t hull_idx) {
+    void Auto_Design_Ship(game::s_game& owner, int16_t difficulty, int32_t stardate, int16_t combat_x, game::id_player player_idx, s_ship_design* design, int16_t hull_idx) {
+        auto* world = &owner.world;
         const auto legacy_player = player_idx.id;
         if (legacy_player >= MAX_PLAYERS) return;
         const auto& design_rules = rules;
@@ -1411,9 +1412,7 @@ namespace aidesign {
         DESIGN::Get_Ship_Design_Name(player_race, hull_idx, (int16_t)(design->picture_num % 8), design->name, sizeof(design->name));
 
         if (ship_class == 7) {
-            if (world == &game::current_state) KEN::Ken_Get_Text_Message(0x54, temp_name, 0xf);
-            // Native detached design has no UI language preference; use the base language entry.
-            else JIM::Read_Text_Message("KENTEXT1.LBX", 0x54 - 0x50, temp_name, 0xf, 0);
+            KEN::Ken_Get_Text_Message(owner, 0x54, temp_name, 0xf);
             strlcpy(design->name, temp_name, sizeof(design->name));
         }
 

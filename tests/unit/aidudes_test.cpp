@@ -111,7 +111,7 @@ DOCTEST_TEST_CASE("AI queued Doom Star updates use strategic designs") {
     TEST_AIDUDES::Reset_Doom_Star_Update_();
 
     auto context = TEST_AIDUDES::Context_();
-    aidudes::Keep_Ship_Designs_Up_To_Date(&context);
+    aidudes::Keep_Ship_Designs_Up_To_Date(game::current_game, &context);
 
     DOCTEST_CHECK(TEST_AIDUDES::Doom_Star_Load_Count_() == 1);
     DOCTEST_CHECK(TEST_AIDUDES::Doom_Star_Strategic_Mode_());
@@ -133,13 +133,13 @@ DOCTEST_TEST_CASE("AI queued design update follows a ship key across row changes
 
     test_ships::Rows(state).Swap_Rows(0, 1);
     const auto unrelated = test_ships::Rows(state)[0];
-    aidudes::Keep_Ship_Designs_Up_To_Date(&context);
+    aidudes::Keep_Ship_Designs_Up_To_Date(game::current_game, &context);
     DOCTEST_CHECK(TEST_AIDUDES::Doom_Star_Load_Count_() == 1);
     DOCTEST_CHECK(test_ships::Rows(state)[0] == unrelated);
 
     test_ships::Rows(state).Set_Key_At_Row(1, game::id_ship{90002});
     const auto replacement = test_ships::Rows(state)[1];
-    aidudes::Keep_Ship_Designs_Up_To_Date(&context);
+    aidudes::Keep_Ship_Designs_Up_To_Date(game::current_game, &context);
     DOCTEST_CHECK(TEST_AIDUDES::Doom_Star_Load_Count_() == 1);
     DOCTEST_CHECK(test_ships::Rows(state)[1] == replacement);
 }
@@ -148,7 +148,7 @@ DOCTEST_TEST_CASE("AI Doom Star upgrade refits use strategic designs") {
     TEST_AIDUDES::Reset_Doom_Star_Refit_();
 
     auto context = TEST_AIDUDES::Context_();
-    aidudes::Do_Ship_Upgrade_Cheats(TEST_AIDUDES::State_(), &context);
+    aidudes::Do_Ship_Upgrade_Cheats(TEST_AIDUDES::State_(), game::current_game, &context);
 
     DOCTEST_CHECK(TEST_AIDUDES::Doom_Star_Load_Count_() == 1);
     DOCTEST_CHECK(TEST_AIDUDES::Doom_Star_Strategic_Mode_());

@@ -380,11 +380,10 @@ namespace EVENTS {
 }
 
 namespace RUSS {
-    void __cdecl Mox_Update() {
+    void __cdecl Mox_Update(game::s_game&) {
         ++TEST_REPORT::update_count;
         TEST_REPORT::diplomacy_ready = true;
     }
-    void __cdecl Mox_Update(game::s_game&) { Mox_Update(); }
 }
 
 namespace NETMOX {

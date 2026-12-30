@@ -118,7 +118,6 @@ namespace RUSS {
         return choice < 0 ? std::nullopt : std::optional<uint32_t>{(uint32_t)choice};
     }
 
-    void __cdecl Mox_Update() {}
 
     int16_t Get_Weighted_Choice_Int(game::s_game_state&, const uint32_t* weights, int16_t count) {
         DOCTEST_REQUIRE(count == 6);
@@ -164,7 +163,7 @@ namespace AIMOVE {
 } // namespace AIMOVE
 
 namespace INITSHIP {
-    void Load_Doom_Star_Ship_Design(game::s_game_state&, game::id_player, s_ship_design*, bool, int16_t, int32_t, int16_t) {
+    void Load_Doom_Star_Ship_Design(game::s_game&, game::id_player, s_ship_design*, bool, int16_t, int32_t, int16_t) {
         DOCTEST_FAIL("Unexpected Doom Star design request");
     }
     void Load_Transport_Ship_Design(const game::s_game_state&, game::id_player, s_ship_design*) {

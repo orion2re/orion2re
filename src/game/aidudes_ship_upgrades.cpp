@@ -5,7 +5,7 @@
 #include "ship_ids.h"
 
 namespace aidudes {
-    void __cdecl Keep_Ship_Designs_Up_To_Date(s_ai_colony_context* ctx) {
+    void Keep_Ship_Designs_Up_To_Date(game::s_game& owner, s_ai_colony_context* ctx) {
         const auto legacy_player = ctx->i_ai.id;
         if (legacy_player >= MAX_PLAYERS) return;
         auto* world = ctx->world;
@@ -28,7 +28,7 @@ namespace aidudes {
                     } else {
                         if (doom_star_design.cost == 0) {
                             INITSHIP::Load_Doom_Star_Ship_Design(
-                                *world, ctx->i_ai, &doom_star_design, ctx->strategic_combat != 0,
+                                owner, ctx->i_ai, &doom_star_design, ctx->strategic_combat != 0,
                                 ctx->difficulty, ctx->stardate, ctx->combat_x);
                         }
                         source_design = &doom_star_design;
@@ -39,7 +39,7 @@ namespace aidudes {
         }
     }
 
-    void __cdecl Do_Ship_Upgrade_Cheats(AIDATA::s_state* ai, s_ai_colony_context* ctx) {
+    void Do_Ship_Upgrade_Cheats(AIDATA::s_state* ai, game::s_game& owner, s_ai_colony_context* ctx) {
         const auto legacy_player = ctx->i_ai.id;
         if (legacy_player >= MAX_PLAYERS) return;
         auto* world = ctx->world;
@@ -109,7 +109,7 @@ namespace aidudes {
                 ship->d = ctx->p_ai->ship_designs[(int)ship->d.size];
             } else {
                 INITSHIP::Load_Doom_Star_Ship_Design(
-                    *world, ctx->i_ai, &ship->d, ctx->strategic_combat != 0,
+                    owner, ctx->i_ai, &ship->d, ctx->strategic_combat != 0,
                     ctx->difficulty, ctx->stardate, ctx->combat_x);
             }
 

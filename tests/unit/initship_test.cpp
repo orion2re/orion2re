@@ -213,9 +213,9 @@ namespace DESIGN {
 } // namespace DESIGN
 
 namespace aidesign {
-    void Auto_Design_Ship(game::s_game_state* world, int16_t difficulty, int32_t stardate, int16_t combat_x,
+    void Auto_Design_Ship(game::s_game& owner, int16_t difficulty, int32_t stardate, int16_t combat_x,
         game::id_player, s_ship_design* design, int16_t hull_idx) {
-        tactical_design_world = world;
+        tactical_design_world = &owner.world;
         tactical_design_difficulty = difficulty;
         tactical_design_combat_x = combat_x;
         memset(design, 0, sizeof(*design));
@@ -351,7 +351,7 @@ DOCTEST_TEST_CASE("tactical initialization fills all six persistent designs") {
     players[kPlayer].objectives = PLAYER_OBJECTIVE_HUMAN;
     game::current_state.rules.starting_civilization_level = 2;
 
-    INITSHIP::Init_Ship_Designs(game::current_state, kPlayerId);
+    INITSHIP::Init_Ship_Designs(game::current_game, kPlayerId);
 
     for (int16_t design_idx = 0; design_idx < SHIP_SIZE_COUNT; ++design_idx) {
         DOCTEST_CHECK(players[kPlayer].ship_designs[design_idx].size == design_idx);
@@ -960,7 +960,7 @@ DOCTEST_TEST_CASE("Doom Star loader follows the requested combat mode") {
     s_ship_design tactical = {};
     const auto load_design = [](s_ship_design& output, bool strategic) {
         auto& world = game::current_state;
-        INITSHIP::Load_Doom_Star_Ship_Design(world, kPlayerId, &output, strategic,
+        INITSHIP::Load_Doom_Star_Ship_Design(game::current_game, kPlayerId, &output, strategic,
             world.rules.game_difficulty, world.stardate, MOX::cur_combat_x);
     };
     load_design(tactical, false);
@@ -978,7 +978,8 @@ DOCTEST_TEST_CASE("Doom Star loader follows the requested combat mode") {
     DOCTEST_CHECK(strategic.ship_weapon[0].type == kStrategicBeamWeapon);
     DOCTEST_CHECK(strategic.ship_weapon[0].count == 7);
 
-    auto detached = std::make_unique<game::s_game_state>(game::current_state);
+    auto detached = std::make_unique<game::s_game>();
+    detached->world = game::current_state;
     s_ship_design first{}, second{};
     const auto original_date = game::current_state.stardate;
     const auto original_combat_x = MOX::cur_combat_x;
@@ -990,7 +991,7 @@ DOCTEST_TEST_CASE("Doom Star loader follows the requested combat mode") {
     INITSHIP::Load_Doom_Star_Ship_Design(*detached, kPlayerId, &second, false, GAME_DIFFICULTY_HARD, 35123, -1000);
     game::current_state.stardate = original_date;
     MOX::cur_combat_x = original_combat_x;
-    DOCTEST_CHECK(tactical_design_world == detached.get());
+    DOCTEST_CHECK(tactical_design_world == &detached->world);
     DOCTEST_CHECK(tactical_design_difficulty == GAME_DIFFICULTY_HARD);
     DOCTEST_CHECK(tactical_design_combat_x == -1000);
     DOCTEST_CHECK(first.date_of_design == 35123);

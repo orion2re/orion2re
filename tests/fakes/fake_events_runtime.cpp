@@ -169,8 +169,7 @@ namespace RUSS {
         return 0;
     }
 
-    void Mox_Sync_Update() {}
-    void __cdecl Mox_Sync_Update(game::s_game&) { Mox_Sync_Update(); }
+    void Mox_Sync_Update(game::s_game&) {}
     void Release_All_Blocks(void* block) {
         ++TEST_EVENTS::release_calls;
         TEST_EVENTS::released_block = block;

@@ -189,10 +189,6 @@ namespace RUSS {
         }
     }
 
-    void __cdecl Mox_Update() {
-        Mox_Update(game::current_game);
-    }
-
     void __cdecl Mox_Update(game::s_game& owner) {
         platform::Check_Exit();
         sound::Sound_Update();
@@ -209,7 +205,7 @@ namespace RUSS {
         if (player.id >= MAX_PLAYERS) return;
         world.players[player.id].objectives = (uint8_t)game_random::Random(world, 5);
 
-        INITSHIP::Update_Player_Ship_Designs(world, player, MOX::Tech_Grant_Context());
+        INITSHIP::Update_Player_Ship_Designs(owner, player, MOX::Tech_Grant_Context());
 
         for (auto& [roster_id, roster_colony] : world.colonies) {
             if (roster_colony.owner == player) {

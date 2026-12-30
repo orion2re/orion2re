@@ -49,7 +49,7 @@ namespace aidudes {
     /**
      * Refreshes ships under construction so they use the current design template.
      */
-    void __cdecl Keep_Ship_Designs_Up_To_Date(s_ai_colony_context* ctx);
+    void Keep_Ship_Designs_Up_To_Date(game::s_game& owner, s_ai_colony_context* ctx);
 
     /**
      * Grants emergency freighters to an AI empire that is short on food logistics.
@@ -60,7 +60,7 @@ namespace aidudes {
     /**
      * Opportunistically upgrades eligible AI ships using the current refit tables.
      */
-    void __cdecl Do_Ship_Upgrade_Cheats(AIDATA::s_state* ai, s_ai_colony_context* ctx);
+    void Do_Ship_Upgrade_Cheats(AIDATA::s_state* ai, game::s_game& owner, s_ai_colony_context* ctx);
 
     /**
      * Runs the colony-allocation passes after tax policy has already been chosen.

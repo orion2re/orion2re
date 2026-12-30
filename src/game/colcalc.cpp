@@ -273,7 +273,7 @@ namespace COLCALC {
                     if (state.ship_slots.size() < MAX_SHIPS) {
                         ship_slots::Reserve(state, state.ship_slots.size(), factions::From_Player(player->id));
                     }
-                    INITSHIP::Update_Player_Ship_Designs(state, player->id, MOX::Tech_Grant_Context());
+                    INITSHIP::Update_Player_Ship_Designs(owner, player->id, MOX::Tech_Grant_Context());
                     COLBLDG::Create_Ship(state, player->id, (int16_t)max_design_idx, first_colony,
                         ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
 
@@ -2596,7 +2596,6 @@ namespace COLCALC {
     }
 
     void Give_Player_Field(game::s_game& owner, s_player* player, int field_id, char get_all_flag, const game::s_tech_grant_context& context) {
-        auto& state = owner.world;
         if (player == nullptr || field_id < 0 || field_id >= TECH_FIELD_COUNT) return;
         if (field_id < 75 /* HYPER_ADVANCED_THRESHOLD */) {
             Advance_Player_Field(player, field_id, false);
@@ -2637,7 +2636,7 @@ namespace COLCALC {
             }
 
             if (DESIGN::rebuild_ship_designs_after_field[field_id]) {
-                INITSHIP::Init_Ship_Designs(state, player->id);
+                INITSHIP::Init_Ship_Designs(owner, player->id);
             }
         } else {
             // Hyper-advanced technology increment

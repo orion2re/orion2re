@@ -130,7 +130,6 @@ namespace allocate {
 } // namespace allocate
 
 namespace RUSS {
-    void __cdecl Mox_Update() {}
     void __cdecl Mox_Update(game::s_game&) {}
 } // namespace RUSS
 

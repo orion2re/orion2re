@@ -440,7 +440,7 @@ namespace aidudes {
                                     if (p->tech_applications[TECH_APP_DOOM_STAR_CONSTRUCTION] == TECH_RESEARCH_STATUS_RESEARCHED && size_9 >= SHIP_SIZE_DOOM_STAR) {
                                         if (ship_design.cost == 0) {
                                             INITSHIP::Load_Doom_Star_Ship_Design(
-                                                *world, player_id, &ship_design, strategic_combat != 0, difficulty, stardate, combat_x);
+                                                owner, player_id, &ship_design, strategic_combat != 0, difficulty, stardate, combat_x);
                                         }
                                         if (ship_design.cost <= (war_level * 2 + 48) * ind_worth) {
                                             ship_weights[SHIP_SIZE_DOOM_STAR] = 150;
@@ -538,7 +538,7 @@ namespace aidudes {
                                 if (s->d.size == SHIP_SIZE_DOOM_STAR) {
                                     if (ship_design.cost == 0) {
                                         INITSHIP::Load_Doom_Star_Ship_Design(
-                                            *world, player_id, &ship_design, strategic_combat != 0, difficulty, stardate, combat_x);
+                                            owner, player_id, &ship_design, strategic_combat != 0, difficulty, stardate, combat_x);
                                     }
                                     refit_design = &ship_design;
                                 } else {

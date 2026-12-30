@@ -135,7 +135,7 @@ namespace INITGAME {
             RUSS::Mox_Update(owner);
             const orion2re::lua::game::s_player_setup_event setup_event{player.id};
             orion2re::lua::game::Player_Setup(owner, &setup_event);
-            INITSHIP::Init_Ship_Designs(state, player.id);
+            INITSHIP::Init_Ship_Designs(owner, player.id);
 
             const int16_t best_fuel_idx = INITSHIP::Best_Ship_Fuel(state, factions::From_Player(player.id));
             player.ship_range = TECHDATA::fuel[best_fuel_idx].ship_range;

@@ -22,7 +22,6 @@ namespace KEN {
      * buffer: Output buffer that receives the decoded text.
      * message_arg: Extra argument forwarded to JIM::Get_Text_Message.
      */
-    void __cdecl Ken_Get_Text_Message(int32_t msg_index, char* buffer, int16_t message_arg);
     void Ken_Get_Text_Message(game::s_game& owner, int32_t msg_index, char* buffer, int16_t message_arg);
 
     extern uint8_t personalities[14][10];

@@ -1037,7 +1037,9 @@ DOCTEST_TEST_CASE("Doom Star refresh and instant upgrade use the detached player
     live.player_count = 1;
     constexpr game::id_player player_id{0};
     const auto live_player = live.players[0];
-    auto world = std::make_unique<game::s_game_state>(live);
+    auto owner = std::make_unique<game::s_game>();
+    auto* world = &owner->world;
+    *world = live;
     auto& player = world->players[0];
     player.traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_DEMOCRACY;
     player.tech_applications[TECH_APP_TRITANIUM_ARMOR] = TECH_RESEARCH_STATUS_RESEARCHED;
@@ -1071,13 +1073,13 @@ DOCTEST_TEST_CASE("Doom Star refresh and instant upgrade use the detached player
     ship_slots::Resize(*world, 1);
     AIDATA::s_state ai{};
     auto& work = ai.players[0].colony_work;
-    aidudes::s_ai_colony_context ctx{player_id, &player, &work, world.get(), GAME_DIFFICULTY_AVERAGE, 1, 35123, -1000};
+    aidudes::s_ai_colony_context ctx{player_id, &player, &work, world, GAME_DIFFICULTY_AVERAGE, 1, 35123, -1000};
     DOCTEST_SUBCASE("queued refresh") {
         ship.status = 6;
         ship_slots::Put(*world, 0, ship);
         world->colonies.at(*colony).producing[0] = game::Queued_Ship_Product(key);
         work.colonies.push_back({.colony_id = *colony});
-        aidudes::Keep_Ship_Designs_Up_To_Date(&ctx);
+        aidudes::Keep_Ship_Designs_Up_To_Date(*owner, &ctx);
     }
     DOCTEST_SUBCASE("instant upgrade") {
         ship_slots::Put(*world, 0, ship);
@@ -1085,7 +1087,7 @@ DOCTEST_TEST_CASE("Doom Star refresh and instant upgrade use the detached player
         ai.players[0].refits.push_back({key, 500});
         const auto seed = game::current_state.random_seed;
         world->random_seed = 1;
-        aidudes::Do_Ship_Upgrade_Cheats(&ai, &ctx);
+        aidudes::Do_Ship_Upgrade_Cheats(&ai, *owner, &ctx);
         DOCTEST_CHECK(world->random_seed == 2524885223u);
         DOCTEST_CHECK(game::current_state.random_seed == seed);
         DOCTEST_CHECK(ai.players[0].refits.empty());

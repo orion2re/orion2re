@@ -330,12 +330,11 @@ namespace MSG_ {
 }
 
 namespace RUSS {
-    void __cdecl Mox_Update(game::s_game&) { Mox_Update(); }
     void __cdecl Assert_Settings() {
         ++TEST_COLONY_POP_GROWTH::services.settings_checks;
     }
 
-    void __cdecl Mox_Update() {
+    void __cdecl Mox_Update(game::s_game&) {
         ++TEST_COLONY_POP_GROWTH::services.screen_updates;
     }
 
@@ -467,11 +466,11 @@ namespace DESIGN {
 }
 
 namespace INITSHIP {
-    void Update_Player_Ship_Designs(game::s_game_state&, game::id_player player, const game::s_tech_grant_context&) {
+    void Update_Player_Ship_Designs(game::s_game&, game::id_player player, const game::s_tech_grant_context&) {
         TEST_COLONY_POP_GROWTH::services.designs.push_back(legacy_world::Encode_Player_Slot(player));
     }
 
-    void Init_Ship_Designs(game::s_game_state&, game::id_player) {
+    void Init_Ship_Designs(game::s_game&, game::id_player) {
         ++init_ship_designs_calls;
     }
 }

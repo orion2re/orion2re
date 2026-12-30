@@ -220,7 +220,7 @@ namespace aidesign {
      * @param design Output ship design structure.
      * @param hull_idx Hull size/type index to build.
      */
-    void Auto_Design_Ship(game::s_game_state* world, int16_t difficulty, int32_t stardate, int16_t combat_x, game::id_player player_idx, s_ship_design* design, int16_t hull_idx);
+    void Auto_Design_Ship(game::s_game& owner, int16_t difficulty, int32_t stardate, int16_t combat_x, game::id_player player_idx, s_ship_design* design, int16_t hull_idx);
 
     /**
      * Checks whether a special can be added without violating exclusion rules on the design.

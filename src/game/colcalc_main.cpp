@@ -595,7 +595,7 @@ namespace COLCALC {
                 Compute_All_Star_Colony_Stuff(state);
                 break;
             default:
-                INITSHIP::Update_Player_Ship_Designs(state, plr->id, context);
+                INITSHIP::Update_Player_Ship_Designs(owner, plr->id, context);
                 SHIPMOVE::Update_All_Ship_Ranges(state);
                 break;
         }

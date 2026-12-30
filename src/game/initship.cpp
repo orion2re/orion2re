@@ -295,7 +295,8 @@ namespace INITSHIP {
 
     static void Auto_Strategic_Design(const game::s_game_state& state, game::id_player player, int16_t index, s_ship_design* design, int32_t stardate);
 
-    void Init_Ship_Designs(game::s_game_state& state, game::id_player player) {
+    void Init_Ship_Designs(game::s_game& owner, game::id_player player) {
+        auto& state = owner.world;
         s_player* plr = &state.players.at(player.id);
         int16_t design_flag = 0;
 
@@ -314,15 +315,15 @@ namespace INITSHIP {
         }
 
         MOX::cur_combat_x = -1000;
-        aidesign::Auto_Design_Ship(&state, state.rules.game_difficulty, state.stardate, -1000, player, &plr->ship_designs[0], 0);
+        aidesign::Auto_Design_Ship(owner, state.rules.game_difficulty, state.stardate, -1000, player, &plr->ship_designs[0], 0);
         MOX::cur_combat_x = 0;
 
         for (int16_t i = 1; i < SHIP_SIZE_COUNT; ++i) {
-            aidesign::Auto_Design_Ship(&state, state.rules.game_difficulty, state.stardate, 0, player, &plr->ship_designs[i], i - design_flag);
+            aidesign::Auto_Design_Ship(owner, state.rules.game_difficulty, state.stardate, 0, player, &plr->ship_designs[i], i - design_flag);
         }
 
         if (plr->objectives != PLAYER_OBJECTIVE_HUMAN) {
-            aidesign::Auto_Design_Ship(&state, state.rules.game_difficulty, state.stardate, 0, player, &plr->ship_designs[SHIP_SIZE_DOOM_STAR], HULL_DOOM_STAR);
+            aidesign::Auto_Design_Ship(owner, state.rules.game_difficulty, state.stardate, 0, player, &plr->ship_designs[SHIP_SIZE_DOOM_STAR], HULL_DOOM_STAR);
 
             int16_t pic_mod_8 = (int16_t)(plr->ship_designs[SHIP_SIZE_DOOM_STAR].picture_num % 8);
             DESIGN::Get_Ship_Design_Name(
@@ -371,7 +372,8 @@ namespace INITSHIP {
         std::ranges::fill(ship.special_device_damage_flags, 0);
     }
 
-    void Update_Player_Ship_Designs(game::s_game_state& state, game::id_player player, const game::s_tech_grant_context& context) {
+    void Update_Player_Ship_Designs(game::s_game& owner, game::id_player player, const game::s_tech_grant_context& context) {
+        auto& state = owner.world;
         if (player.id >= MAX_PLAYERS) return;
         if (state.rules.strategic_combat_flag == 1) {
             Update_Strategic_Designs(state, player, state.stardate);
@@ -387,7 +389,7 @@ namespace INITSHIP {
         Update_Queued_Equipment(state, player);
 
         for (int16_t i = 0; i < SHIP_SIZE_COUNT; ++i) {
-            aidesign::Auto_Design_Ship(&state, state.rules.game_difficulty, state.stardate, context.combat_x,
+            aidesign::Auto_Design_Ship(owner, state.rules.game_difficulty, state.stardate, context.combat_x,
                 player, &state.players[player.id].ship_designs[i], i);
         }
     }
@@ -690,15 +692,15 @@ namespace INITSHIP {
         design->cost = static_cast<int16_t>(COLCALC::Ship_Type_Cost_For_Player(state, SHIP_TYPE_OUTPOST, player));
     }
 
-    void Load_Doom_Star_Ship_Design(game::s_game_state& world, game::id_player player, s_ship_design* design,
+    void Load_Doom_Star_Ship_Design(game::s_game& owner, game::id_player player, s_ship_design* design,
         bool strategic_combat, int16_t difficulty, int32_t stardate, int16_t combat_x) {
         if (strategic_combat) {
             struct_::Clear_Structure(design, sizeof(*design));
-            Auto_Strategic_Design(world, player, HULL_DOOM_STAR, design, stardate);
+            Auto_Strategic_Design(owner.world, player, HULL_DOOM_STAR, design, stardate);
             return;
         }
 
-        aidesign::Auto_Design_Ship(&world, difficulty, stardate, combat_x, player, design, HULL_DOOM_STAR);
+        aidesign::Auto_Design_Ship(owner, difficulty, stardate, combat_x, player, design, HULL_DOOM_STAR);
         strlcpy(design->name, TECHDATA::hull_data[HULL_DOOM_STAR].name, sizeof(design->name));
     }
 

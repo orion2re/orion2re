@@ -102,9 +102,9 @@ namespace aidudes {
             }
         }
 
-        aidudes::Keep_Ship_Designs_Up_To_Date(ctx);
+        aidudes::Keep_Ship_Designs_Up_To_Date(owner, ctx);
         aidudes::Freighter_Cheat(world, difficulty, ctx->i_ai);
-        aidudes::Do_Ship_Upgrade_Cheats(ai, ctx);
+        aidudes::Do_Ship_Upgrade_Cheats(ai, owner, ctx);
         AIBUILD::Empire_Buy_Outright(ai, world, ctx->i_ai);
         aidudes::Colony_AI_Given_Tax(ai, owner, ctx, allocation_peer);
 
