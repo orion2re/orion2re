@@ -253,8 +253,8 @@ namespace TECHDATA {
 }
 
 namespace JIM {
-    void __cdecl Get_Text_Message(const char*, int16_t, char* buffer,
-                                  int16_t buffer_size) {
+    void Get_Text_Message(game::s_game&, const char*, int16_t, char* buffer,
+                          int16_t buffer_size) {
         if (buffer_size > 0) buffer[0] = '\0';
     }
 }

@@ -149,7 +149,7 @@ namespace INFO {
     int16_t Initialize_Maintenance_Values(const game::s_game_state& world, int32_t* values);
 
     /** Builds the maintenance chart bar and label bitmaps from the supplied values. */
-    void Build_Maint_Chart_Bitmaps(const game::s_game_state& world, s_animation_header** sprites, s_animation_header** bars, s_animation_header** labels, int32_t* values);
+    void Build_Maint_Chart_Bitmaps(game::s_game& owner, s_animation_header** sprites, s_animation_header** bars, s_animation_header** labels, int32_t* values);
 
     extern s_colors info_dark_color;
 
@@ -171,7 +171,7 @@ namespace INFO {
     extern bool history_graph_smoothing;
 
     /** Draws the maintenance income chart and summary text for the active player. */
-    void Draw_Maint_Income_Chart(const game::s_game_state& world, s_animation_header** chart_bars, s_animation_header** chart_labels, int16_t visible_bar_count);
+    void Draw_Maint_Income_Chart(game::s_game& owner, s_animation_header** chart_bars, s_animation_header** chart_labels, int16_t visible_bar_count);
 
     /** Runs the history-graph tab until the caller's exit threshold is reached. */
     int16_t History_Subscreen(game::s_game& owner, s_animation_header** lbx_images, int16_t exit_threshold);
@@ -200,7 +200,7 @@ namespace INFO {
 
     void __cdecl Draw_Tech_Review_Subscreen(game::s_game& owner);
 
-    void Init_Tech_Review_List(s_list_state* state, int16_t review_idx, const s_player& subject);
+    void Init_Tech_Review_List(game::s_game& owner, s_list_state* state, int16_t review_idx, const s_player& subject);
 
     /** Runs the tech-review tab for the supplied player until the exit threshold is reached. */
     int16_t _Tech_Review_Subscreen(game::s_game& owner, s_animation_header** anims, int16_t exit_threshold, game::id_player player);

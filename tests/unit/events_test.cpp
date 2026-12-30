@@ -228,7 +228,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_event_fixture, "wormhole event reports Antares witho
 
     TEST_EVENTS::Set_Event_Message_("Fleet arrived at \x8B");
     char text[64];
-    EVENTS::Get_Event_Message(state, EVENT_UNSTABLE_WORMHOLE + 2, 0,
+    EVENTS::Get_Event_Message(owner, EVENT_UNSTABLE_WORMHOLE + 2, 0,
         {.primary_value = 1, .star_row = game::ANTARES_POSITION}, text, sizeof(text));
     DOCTEST_CHECK(doctest::String(text) == "Fleet arrived at Antares");
     Reset_();
@@ -363,12 +363,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_event_fixture, "monster reports use preserved planet
     test_planets::Record(7, state);
 
     char message[64];
-    EVENTS::Get_Event_Message(state,
+    EVENTS::Get_Event_Message(owner,
         EVENT_SPACE_AMOEBA + 2, 3, {.colony = game::id_colony{2}, .planet = game::id_planet{7}},
         message, sizeof(message));
     DOCTEST_CHECK(strcmp(message, "Target Planet 7") == 0);
 
-    EVENTS::Get_Event_Message(state,
+    EVENTS::Get_Event_Message(owner,
         EVENT_SPACE_AMOEBA + 2, 3, {.colony = game::id_colony{70000}},
         message, sizeof(message));
     DOCTEST_CHECK(strcmp(message, "Target ") == 0);

@@ -177,7 +177,7 @@ namespace EVENTS {
         int16_t second_tech_app = 0;
     };
 
-    void Get_Event_Message(const game::s_game_state& world,
+    void Get_Event_Message(game::s_game& owner,
         int16_t event_type,
         int16_t event_subtype,
         const s_gnn_template_inputs& text,

@@ -564,7 +564,7 @@ namespace INFO {
         }
 
         int16_t maint_values_count = Initialize_Maintenance_Values(owner.world, maint_values);
-        Build_Maint_Chart_Bitmaps(owner.world, info_lbx, maint_chart_bars, maint_chart_labels, maint_values);
+        Build_Maint_Chart_Bitmaps(owner, info_lbx, maint_chart_bars, maint_chart_labels, maint_values);
 
         palette::Set_Palette_Changes(0, 255);
         animate::Draw_Palette(info_lbx[1]);
@@ -610,7 +610,7 @@ namespace INFO {
             fonts::Set_Font_Style(4, &info_normal_color);
             fonts::Print_Centered(0x97, 0x1B, stardate_str);
 
-            Draw_Maint_Income_Chart(owner.world, maint_chart_bars, maint_chart_labels, maint_values_count - 1);
+            Draw_Maint_Income_Chart(owner, maint_chart_bars, maint_chart_labels, maint_values_count - 1);
 
             allocate::Push_Block(MOX::screen_seg);
 
@@ -656,7 +656,8 @@ namespace INFO {
         MOX::current_screen = SCREEN_MAIN;
     }
 
-    void Build_Maint_Chart_Bitmaps(const game::s_game_state& world, s_animation_header** sprites, s_animation_header** bars, s_animation_header** labels, int32_t* values) {
+    void Build_Maint_Chart_Bitmaps(game::s_game& owner, s_animation_header** sprites, s_animation_header** bars, s_animation_header** labels, int32_t* values) {
+        const auto& world = owner.world;
         s_animation_header* mask_sprite;
         s_animation_header* bottom_sprite;
         s_animation_header* tall_bg_sprite;
@@ -705,7 +706,7 @@ namespace INFO {
 
             if (i == 0) {
                 snprintf(buffer, sizeof(buffer), "%i", (int)world.players.at(MOX::local_player.id).bc_produced);
-                JIM::Get_Text_Message("billtext.lbx", 19, lbx_msg, 40);
+                JIM::Get_Text_Message(owner, "billtext.lbx", 19, lbx_msg, 40);
                 strlcat(buffer, lbx_msg, sizeof(buffer));
 
                 if (fonts::Get_String_Width(buffer) > 126) {
@@ -735,7 +736,7 @@ namespace INFO {
 
                 text_colors.colors[0] = base_color;
                 fonts::Set_Font_Style(2, &text_colors);
-                JIM::Get_Text_Message("billtext.lbx", (int16_t)(i + 19), lbx_msg, 40);
+                JIM::Get_Text_Message(owner, "billtext.lbx", (int16_t)(i + 19), lbx_msg, 40);
                 fonts::Print_Centered_To_Bitmap(108, 3, lbx_msg, label);
             }
         }
@@ -744,7 +745,8 @@ namespace INFO {
         INFO::info_dark_color.colors[0] = 0xB0;
     }
 
-    void Draw_Maint_Income_Chart(const game::s_game_state& world, s_animation_header** chart_bars, s_animation_header** chart_labels, int16_t visible_bar_count) {
+    void Draw_Maint_Income_Chart(game::s_game& owner, s_animation_header** chart_bars, s_animation_header** chart_labels, int16_t visible_bar_count) {
+        const auto& world = owner.world;
         char msg_top[40];
         char msg_bottom[40];
         char msg_stat[64];
@@ -769,10 +771,10 @@ namespace INFO {
 
         fonts::Set_Font_Style(1, &INFO::info_normal_color);
 
-        JIM::Get_Text_Message("billtext.lbx", 17, msg_top, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 17, msg_top, 40);
         fonts::Print_Centered(42, 324, msg_top);
 
-        JIM::Get_Text_Message("billtext.lbx", 18, msg_bottom, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 18, msg_bottom, 40);
         fonts::Print_Centered(120, 324, msg_bottom);
 
         int32_t net_income = (int32_t)world.players.at(MOX::local_player.id).bc_produced - world.players.at(MOX::local_player.id).total_maintenance;
@@ -786,7 +788,7 @@ namespace INFO {
 
         fonts::Set_Font_Style(2, stat_color);
 
-        JIM::Get_Text_Message("billtext.lbx", 27, msg_stat, 64);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 27, msg_stat, 64);
         JIM::Decode_Text_Stat(world, msg_stat, net_income, 64);
         fonts::Print_Centered(105, 196, msg_stat);
     }
@@ -805,7 +807,7 @@ namespace INFO {
             memcpy(g_header_p, &tech_review_list_header, sizeof(*g_header_p));
             g_header_p->items = reinterpret_cast<s_list_item*>(
                 allocate::Allocate_Next_Block(MOX::screen_seg, list_sizes[i]));
-            Init_Tech_Review_List(g_header_p, i, owner.world.players.at(player.id));
+            Init_Tech_Review_List(owner, g_header_p, i, owner.world.players.at(player.id));
             g_header_p->items[0].is_selectable = 1;
             g_header_p->items[0].current_app_index = 0;
         }
@@ -835,7 +837,7 @@ namespace INFO {
         field_up = fields::Add_Button_Field(410, 65, "", anims[2], "\x1B", 40);
         field_down = fields::Add_Button_Field(410, 395, "", anims[3], "\x1B", 40);
 
-        JIM::Get_Text_Message("billtext.lbx", 6, billtext, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 6, billtext, 40);
         fonts::Print_Centered(416, 31, billtext);
 
         Draw_Multiple_Drop_Areas(tech_review_drops, 4);
@@ -1016,7 +1018,7 @@ namespace INFO {
         (void)unused_exit_code;
 
         Draw_Drop_Area(INFO::category_drops);
-        JIM::Get_Text_Message("billtext.lbx", 12 /* BILL_MSG_CATEGORY_HEADER */, header_text, 80);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 12 /* BILL_MSG_CATEGORY_HEADER */, header_text, 80);
         strlcat(header_text, MOX::help_category_labels[INFO::g_reference_ix], sizeof(header_text));
         fonts::Print_Centered(416, 67, header_text);
 
@@ -1149,7 +1151,7 @@ namespace INFO {
         int16_t player_hist_buttons[4];
         int16_t input;
 
-        JIM::Get_Text_Message("billtext.lbx", 5, msg_buffer, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 5, msg_buffer, 40);
         fonts::Print_Centered(416 /* 0x1a0 */, 31 /* 0x1f */, msg_buffer);
 
         INFO::Set_Up_Player_Colors(world, lbx_images);
@@ -1497,7 +1499,7 @@ namespace INFO {
      * @param state The list state structure to populate.
      * @param review_idx Index into the achievement list pointers.
      */
-    void Init_Tech_Review_List(s_list_state* state, int16_t review_idx, const s_player& subject) {
+    void Init_Tech_Review_List(game::s_game& owner, s_list_state* state, int16_t review_idx, const s_player& subject) {
         s_tech_review_achievement* ach = INFO::review_list[review_idx];
         s_list_item* item = state->items;
         uint16_t review_count = INFO::list_sizes[review_idx] / sizeof(s_list_item);
@@ -1518,7 +1520,7 @@ namespace INFO {
                     item++;
                 }
 
-                JIM::Get_Text_Message("billtex2.lbx", static_cast<int16_t>(ach->group), item->group_name, 0x40);
+                JIM::Get_Text_Message(owner, "billtex2.lbx", static_cast<int16_t>(ach->group), item->group_name, 0x40);
                 item->group_id = ach->group;
                 item->group_color_index = 0;
                 item->app_count = 0;
@@ -1657,10 +1659,10 @@ namespace INFO {
         s_animation_header* player_panels[MAX_PLAYERS];
         s_animation_header* eliminated_banner;
 
-        JIM::Get_Text_Message("billtext.lbx", 14, dead_msg, 40);
-        JIM::Get_Text_Message("billtext.lbx", 15, none_msg, 40);
-        JIM::Get_Text_Message("billtext.lbx", 16, unused_msg, 40);
-        JIM::Get_Text_Message("billtext.lbx", 7, title_msg, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 14, dead_msg, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 15, none_msg, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 16, unused_msg, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 7, title_msg, 40);
 
         fonts::Print_Centered(416, 31, title_msg);
         INFO::Set_Up_Player_Colors(world, anims);
@@ -1805,10 +1807,10 @@ namespace INFO {
 
         INFO::Draw_Multiple_Drop_Areas(INFO::reference_drops, 4);
 
-        JIM::Get_Text_Message("billtext.lbx", 10, header_text, 0x28);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 10, header_text, 0x28);
         fonts::Print(0xe0, 0x43, header_text);
 
-        JIM::Get_Text_Message("billtext.lbx", 11, header_text, 0x28);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 11, header_text, 0x28);
         fonts::Print(0x1a8, 0x43, header_text);
 
         if (MOX::settings.language == 1 || MOX::settings.language == 2) {
@@ -1905,7 +1907,7 @@ namespace INFO {
         loaded_help_text = static_cast<s_help_record*>(farload::Far_Reload_Next_Data(
             help_lbx_name, 0, MOX::screen_seg, (int32_t)INFO::g_reference_ix, 1, sizeof(s_help_record)));
 
-        JIM::Get_Text_Message("billtext.lbx", 13, title_combined, 80);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 13, title_combined, 80);
         strlcat(title_combined, loaded_help_text->title, sizeof(title_combined));
 
         fonts::Print_Centered(414, 67, title_combined);
@@ -1939,7 +1941,7 @@ namespace INFO {
     int16_t Reference_Subscreen(game::s_game& owner, s_animation_header** anims, int16_t exit_threshold) {
         char text_buffer[40];
 
-        JIM::Get_Text_Message("billtext.lbx", 9, text_buffer, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 9, text_buffer, 40);
         fonts::Print_Centered(416, 31, text_buffer);
         fonts::Set_Font_Style(4, &info_normal_color);
 
@@ -2023,10 +2025,10 @@ namespace INFO {
         char str_date[64];
         s_list_item list_items[100];
 
-        JIM::Get_Text_Message("billtext.lbx", 0x10, str_turn_summary, 40);
-        JIM::Get_Text_Message("billtext.lbx", 8, str_year, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x10, str_turn_summary, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 8, str_year, 40);
         fonts::Print_Centered(0x1a0, 0x1f, str_year);
-        JIM::Get_Text_Message("billtext.lbx", 0x1a, str_date, 60);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x1a, str_date, 60);
         JIM::Decode_Text_Year(owner.world, str_date, 60);
 
         const auto& world = owner.world;

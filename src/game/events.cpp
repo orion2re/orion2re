@@ -2258,11 +2258,11 @@ namespace EVENTS {
                 if (current_event == 0) {
                     Start_Main_Event(owner);
                     event_display_seg = 0;
-                    Get_Event_Message(world, 0, (int16_t)(game_random::Random(world, 4) - 1),
+                    Get_Event_Message(owner, 0, (int16_t)(game_random::Random(world, 4) - 1),
                         {.named_player = game::NO_PLAYER, .other_race = game::NO_PLAYER}, event_message, sizeof(event_message));
                 } else {
                     event_display_seg = 0;
-                    Get_Event_Message(world, 1, (int16_t)(game_random::Random(world, 4) - 1),
+                    Get_Event_Message(owner, 1, (int16_t)(game_random::Random(world, 4) - 1),
                         {.named_player = game::NO_PLAYER, .other_race = game::NO_PLAYER}, event_message, sizeof(event_message));
                     event_status_flag = 0;
                 }
@@ -2275,26 +2275,27 @@ namespace EVENTS {
                 Load_Event_Picture(event_id);
             }
 
-            Get_Event_Message(world, event_id + 2, report->subtype, report->text, event_message, sizeof(event_message));
+            Get_Event_Message(owner, event_id + 2, report->subtype, report->text, event_message, sizeof(event_message));
             event_status_flag = 0;
 
             if (MOX::settings.show_gnn_report == 1) {
                 Drive_Event_Screen(owner);
             } else {
                 char text_buffer[40];
-                JIM::Get_Text_Message("jimtext.lbx", 29, text_buffer, sizeof(text_buffer));
+                JIM::Get_Text_Message(owner, "jimtext.lbx", 29, text_buffer, sizeof(text_buffer));
                 MAINSCR::Mini_Main_Screen_Text_Box(owner, text_buffer, event_message);
                 fields::Clear_Fields();
             }
         }
     }
 
-    void Get_Event_Message(const game::s_game_state& world,
+    void Get_Event_Message(game::s_game& owner,
         int16_t event_type,
         int16_t event_subtype,
         const s_gnn_template_inputs& text,
         char* out_str,
         uint32_t out_str_size) {
+        const auto& world = owner.world;
         const auto& [colony_id, planet_idx, val1, val2, first_player, tech_field_idx1,
             second_player, leader_idx, third_player, star_idx, tech_app_idx1, tech_app_idx2] = text;
         if (out_str_size == 0) {
@@ -2397,14 +2398,14 @@ namespace EVENTS {
                 append_str = TECHDATA::technology_applications[tech_app_idx2].name;
             } else if (c == '\x8F') {
                 if (MOX::local_player != first_player) {
-                    JIM::Get_Text_Message("jimtext2.lbx", 0x3d, temp_str, 30);
+                    JIM::Get_Text_Message(owner, "jimtext2.lbx", 0x3d, temp_str, 30);
                     append_str = temp_str;
                 } else {
                     continue;
                 }
             } else if (c == '\x90') {
                 if (first_player != game::NO_PLAYER && MOX::local_player == first_player) {
-                    JIM::Get_Text_Message("jimtext2.lbx", 0x3e, temp_str, 30);
+                    JIM::Get_Text_Message(owner, "jimtext2.lbx", 0x3e, temp_str, 30);
                     append_str = temp_str;
                 } else if (first_player != game::NO_PLAYER) {
                     fetch_player = first_player;
@@ -2413,14 +2414,14 @@ namespace EVENTS {
                 }
             } else if (c == '\x91') {
                 if (MOX::local_player != third_player) {
-                    JIM::Get_Text_Message("jimtext2.lbx", 0x3d, temp_str, 30);
+                    JIM::Get_Text_Message(owner, "jimtext2.lbx", 0x3d, temp_str, 30);
                     append_str = temp_str;
                 } else {
                     continue;
                 }
             } else if (c == '\x92') {
                 if (third_player != game::NO_PLAYER && MOX::local_player == third_player) {
-                    JIM::Get_Text_Message("jimtext2.lbx", 0x3e, temp_str, 30);
+                    JIM::Get_Text_Message(owner, "jimtext2.lbx", 0x3e, temp_str, 30);
                     append_str = temp_str;
                 } else if (third_player != game::NO_PLAYER) {
                     fetch_player = third_player;

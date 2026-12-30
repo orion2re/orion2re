@@ -693,30 +693,30 @@ namespace RACESCRN {
         RUSS::Mox_Update(owner);
 
         for (int i = 0; i < 17; ++i) {
-            JIM::Get_Text_Message("billtext.lbx", 0x21 + i, relation_text[i], sizeof(relation_text[i]));
+            JIM::Get_Text_Message(owner, "billtext.lbx", 0x21 + i, relation_text[i], sizeof(relation_text[i]));
             RUSS::Mox_Update(owner);
         }
 
-        JIM::Get_Text_Message("billtext.lbx", 0x32, ignoring_str, sizeof(ignoring_str));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x32, ignoring_str, sizeof(ignoring_str));
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x33, no_contact_str, sizeof(no_contact_str));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x33, no_contact_str, sizeof(no_contact_str));
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x34, spy_bonus_str, sizeof(spy_bonus_str));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x34, spy_bonus_str, sizeof(spy_bonus_str));
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x35, agent_bonus_str, sizeof(agent_bonus_str));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x35, agent_bonus_str, sizeof(agent_bonus_str));
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x39, research_treaty_buffer, sizeof(research_treaty_buffer));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x39, research_treaty_buffer, sizeof(research_treaty_buffer));
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x3A, trade_treaty_buffer, sizeof(trade_treaty_buffer));
-        JIM::Get_Text_Message("billtext.lbx", 0x3B, giving_treaty_buffer, sizeof(giving_treaty_buffer));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x3A, trade_treaty_buffer, sizeof(trade_treaty_buffer));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x3B, giving_treaty_buffer, sizeof(giving_treaty_buffer));
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x3C, receiving_treaty_buffer, sizeof(receiving_treaty_buffer));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x3C, receiving_treaty_buffer, sizeof(receiving_treaty_buffer));
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x4C, diplomacy_net_requesting_buffer, sizeof(diplomacy_net_requesting_buffer));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x4C, diplomacy_net_requesting_buffer, sizeof(diplomacy_net_requesting_buffer));
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x4D, diplomacy_net_wait_buffer, sizeof(diplomacy_net_wait_buffer));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x4D, diplomacy_net_wait_buffer, sizeof(diplomacy_net_wait_buffer));
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtex2.lbx", 0x1A, declare_war_buffer, sizeof(declare_war_buffer));
+        JIM::Get_Text_Message(owner, "billtex2.lbx", 0x1A, declare_war_buffer, sizeof(declare_war_buffer));
         RUSS::Mox_Update(owner);
 
         ERIC::Fast_Fade_Out(owner);
@@ -950,7 +950,7 @@ namespace RACESCRN {
                                 net_state = 0;
                                 if (net_cancel_requested == 0) {
                                     if (NETMOX::No_AI_Diplomacy_Allowed() != 0) {
-                                        JIM::Get_Text_Message("billtex2.lbx", 27, message_buffer, 80);
+                                        JIM::Get_Text_Message(owner, "billtex2.lbx", 27, message_buffer, 80);
                                         GENDRAW::Message_Box(owner, message_buffer);
                                     } else {
                                         DIP_SCRN::Diplomacy_Screen(owner, target);
@@ -1000,12 +1000,12 @@ namespace RACESCRN {
                                 }
                                 net_state = 0;
                                 if (NETMOX::Human_Hit_Next_Turn(target) != 0) {
-                                    JIM::Get_Text_Message("billtext.lbx", 55, message_buffer, 80);
+                                    JIM::Get_Text_Message(owner, "billtext.lbx", 55, message_buffer, 80);
                                     GENDRAW::Message_Box(owner, message_buffer);
                                     NETMOX::Net_End_Human_Diplomacy();
                                 } else {
                                     if (human_rejected != 0) {
-                                        JIM::Get_Text_Message("billtext.lbx", 56, message_buffer, 80);
+                                        JIM::Get_Text_Message(owner, "billtext.lbx", 56, message_buffer, 80);
                                         GENDRAW::Message_Box(owner, message_buffer);
                                         NETMOX::Net_End_Human_Diplomacy();
                                     } else {
