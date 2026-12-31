@@ -6,7 +6,6 @@
 #include "lua/lua_game.h"
 
 namespace {
-    auto& players = game::current_state.players;
     std::string tech_name_block;
     arena::s_arena* string_arena;
     int reload_count;
@@ -49,7 +48,7 @@ namespace TEST_TECHINIT {
         return grant_coordinates[index];
     }
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         if (string_arena != nullptr) {
             arena::Release(string_arena);
             string_arena = nullptr;
@@ -61,10 +60,10 @@ namespace TEST_TECHINIT {
         grant_count = 0;
         MOX::cur_combat_x = 0;
         memset(granted_apps, 0, sizeof(granted_apps));
-        players = ::player_roster::Make_Roster();
+        world.players = ::player_roster::Make_Roster();
         memset(&MOX::settings, 0, sizeof(MOX::settings));
-        game::current_state.rules = {};
-        game::current_state.player_count = 1;
+        world.rules = {};
+        world.player_count = 1;
     }
 }
 
@@ -139,7 +138,6 @@ namespace MOX {
         0, 18, 55, 57, 29, 7, 22, 28, 10, 74};
 
     s_settings settings = {};
-    [[maybe_unused]] const bool initial_player_count = [] { game::current_state.player_count = 1; return true; }();
     void* techname_seg;
 }
 

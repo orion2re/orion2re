@@ -4,11 +4,6 @@ namespace MOX {
 #ifndef TEST_CONFIG_RUNTIME_EXTERNAL_SETTINGS
     s_settings settings = {};
 #endif
-#ifdef TEST_CONFIG_RUNTIME_EXTERNAL_KEN
-    [[maybe_unused]] const bool initial_player_count = [] { game::current_state.player_count = 1; return true; }();
-    auto& _config_test_players = game::current_state.players;
-
-#endif
 #ifndef TEST_CONFIG_RUNTIME_EXTERNAL_SHIPS
 #endif
     uint8_t food_per_farmer_table[PLANET_CLIMATE_COUNT] = {

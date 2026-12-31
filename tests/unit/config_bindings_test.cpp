@@ -132,18 +132,15 @@ namespace {
         int8_t ship_special_theme;
     };
 
-    s_npc_theme_result NPC_Theme_Result_(TRAIT trait, int8_t value, uint32_t random_seed) {
-        memset(&game::current_state.players[0], 0, sizeof(game::current_state.players[0]));
+    s_npc_theme_result NPC_Theme_Result_(game::s_game_state& world, TRAIT trait, int8_t value, uint32_t random_seed) {
+        auto& player = world.players[0];
+        memset(&player, 0, sizeof(player));
         MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
-        game::current_state.players[0].race = STOCK_RACE_ALKARI;
-        game::current_state.players[0].traits[trait] = value;
-        game::current_state.random_seed = random_seed;
-        KEN::Init_NPC_Personalities_Objectives_Themes(game::current_state);
-        return {
-            game::current_state.players[0].objectives,
-            game::current_state.players[0].ship_design_theme,
-            game::current_state.players[0].ship_special_theme,
-        };
+        player.race = STOCK_RACE_ALKARI;
+        player.traits[trait] = value;
+        world.random_seed = random_seed;
+        KEN::Init_NPC_Personalities_Objectives_Themes(world);
+        return {player.objectives, player.ship_design_theme, player.ship_special_theme};
     }
 
     bool NPC_Theme_Results_Equal_(const s_npc_theme_result& left,
@@ -2211,25 +2208,9 @@ DOCTEST_TEST_CASE("race pick rules bind through named nested choices") {
 }
 
 DOCTEST_TEST_CASE("configured primary trait values drive all NPC theme weights") {
-    struct s_player_scope {
-        s_player& player = game::current_state.players[0];
-        decltype(game::current_state.players) saved_players = game::current_state.players;
-        int16_t saved_count = game::current_state.player_count;
-        s_settings saved_settings = MOX::settings;
-        uint32_t saved_seed = game::current_state.random_seed;
-
-        s_player_scope() {
-            game::current_state.players = player_roster::Make_Roster();
-            game::current_state.player_count = 1;
-        }
-
-        ~s_player_scope() {
-            game::current_state.players = saved_players;
-            game::current_state.player_count = saved_count;
-            MOX::settings = saved_settings;
-            game::current_state.random_seed = saved_seed;
-        }
-    } player_scope;
+    auto world = std::make_unique<game::s_game_state>();
+    world->player_count = 1;
+    test::s_saved_value settings{MOX::settings};
     config::s_config_state state;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
     DOCTEST_REQUIRE(config::Commit_State(&state));
@@ -2267,9 +2248,9 @@ DOCTEST_TEST_CASE("configured primary trait values drive all NPC theme weights")
         s_npc_theme_result original_result = {};
 
         for (uint32_t seed = 1; seed <= 10000; ++seed) {
-            original_result = NPC_Theme_Result_(
+            original_result = NPC_Theme_Result_(*world,
                 test_case.trait, original_value, seed);
-            const s_npc_theme_result unmatched_result = NPC_Theme_Result_(
+            const s_npc_theme_result unmatched_result = NPC_Theme_Result_(*world,
                 test_case.trait, replacement_value, seed);
             if (!NPC_Theme_Results_Equal_(original_result, unmatched_result)) {
                 differentiating_seed = seed;
@@ -2279,7 +2260,7 @@ DOCTEST_TEST_CASE("configured primary trait values drive all NPC theme weights")
 
         DOCTEST_REQUIRE(differentiating_seed != 0);
         configured_value = replacement_value;
-        const s_npc_theme_result configured_result = NPC_Theme_Result_(
+        const s_npc_theme_result configured_result = NPC_Theme_Result_(*world,
             test_case.trait, replacement_value, differentiating_seed);
         configured_value = original_value;
         DOCTEST_CHECK(NPC_Theme_Results_Equal_(
@@ -3448,21 +3429,12 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
     DOCTEST_CHECK(group->save);
     DOCTEST_CHECK(group->synchronize);
 
-    struct s_world_scope {
-        decltype(game::current_state.leaders) saved_leaders = std::exchange(game::current_state.leaders, {});
-        decltype(game::current_state.players) saved_players = std::exchange(game::current_state.players, {});
-        int16_t saved_count = std::exchange(game::current_state.player_count, MAX_PLAYERS);
-        auto& Leaders() { return game::current_state.leaders; }
-
-        ~s_world_scope() {
-            game::current_state.leaders = saved_leaders;
-            game::current_state.players = saved_players;
-            game::current_state.player_count = saved_count;
-        }
-    } world;
+    auto owner = std::make_unique<game::s_game>();
+    owner->world.players = {};
+    owner->world.player_count = MAX_PLAYERS;
 
     const auto check_turn = [&](int16_t instructor_xp, int16_t learner_xp) {
-        auto& leaders = world.Leaders();
+        auto& leaders = owner->world.leaders;
         for (uint32_t i = 0; i < leaders.size(); ++i) {
             auto& leader = leaders[i];
             leader = {};
@@ -3489,7 +3461,7 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
         leaders[6].type = LEADER_TYPE_SHIP;
         leaders[6].xp = 29999;
 
-        OFFICER::Check_For_Officer_Level(game::current_game);
+        OFFICER::Check_For_Officer_Level(*owner);
         DOCTEST_CHECK(static_cast<int>(leaders[0].xp) == instructor_xp);
         DOCTEST_CHECK(static_cast<int>(leaders[1].xp) == learner_xp);
         DOCTEST_CHECK(static_cast<int>(leaders[2].xp) == learner_xp);
@@ -3512,8 +3484,8 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
     DOCTEST_CHECK(OFFICER::instructor_xp_ratio.numerator == 1);
     DOCTEST_CHECK(OFFICER::instructor_xp_ratio.denominator == 2);
     check_turn(151, 2);
-    OFFICER::Give_Officer_XP(game::current_game, game::id_player{0}, leader_slots::Decode(2), 5);
-    DOCTEST_CHECK(static_cast<int>(world.Leaders()[2].xp) == 7); // Explicit awards are not scaled.
+    OFFICER::Give_Officer_XP(*owner, game::id_player{0}, leader_slots::Decode(2), 5);
+    DOCTEST_CHECK(static_cast<int>(owner->world.leaders[2].xp) == 7); // Explicit awards are not scaled.
 
     configure_ratio("leaders instructor_xp_ratio = 32767/1;");
     check_turn(30000, 30000);
@@ -3527,7 +3499,8 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
 }
 
 DOCTEST_TEST_CASE("leader XP ceiling changes stored XP without raising level limits") {
-    test::s_game_state world;
+    test::s_local_game fixture;
+    auto& world = fixture.world;
     config::s_config_state state;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
     DOCTEST_REQUIRE(config::Commit_State(&state));
@@ -3544,21 +3517,21 @@ DOCTEST_TEST_CASE("leader XP ceiling changes stored XP without raising level lim
     DOCTEST_REQUIRE(config::Commit_State(&state));
     DOCTEST_CHECK(OFFICER::xp_cap == 32767);
 
-    auto& leader = game::current_state.leaders[0];
+    auto& leader = world.leaders[0];
     leader.id = game::id_leader{0};
     leader.employer = game::id_player{0};
     leader.type = LEADER_TYPE_SHIP;
     leader.status = 1;
     leader.xp = 30000;
-    OFFICER::Check_For_Officer_Level(game::current_game);
+    OFFICER::Check_For_Officer_Level(fixture.owner);
     DOCTEST_CHECK((leader.xp == 30001));
-    DOCTEST_CHECK(OFFICER::Owned_Officer_Level(game::current_state, 0) == 4); // Level 5.
+    DOCTEST_CHECK(OFFICER::Owned_Officer_Level(world, 0) == 4); // Level 5.
     DOCTEST_CHECK(leader.display_level_popup == 0);
 
-    game::current_state.players[0].traits[TRAIT_WARLORD] = 1;
-    OFFICER::Give_Officer_XP(game::current_game, game::id_player{0}, leader_slots::Decode(0), 4000);
+    world.players[0].traits[TRAIT_WARLORD] = 1;
+    OFFICER::Give_Officer_XP(fixture.owner, game::id_player{0}, leader_slots::Decode(0), 4000);
     DOCTEST_CHECK((leader.xp == 32767));
-    DOCTEST_CHECK(OFFICER::Owned_Officer_Level(game::current_state, 0) == 5); // Level 6.
+    DOCTEST_CHECK(OFFICER::Owned_Officer_Level(world, 0) == 5); // Level 6.
     DOCTEST_CHECK(leader.display_level_popup == 0);
 
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
