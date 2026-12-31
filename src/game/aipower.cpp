@@ -3,8 +3,8 @@
 #include "ship_ids.h"
 
 namespace AIPOWER {
-    static int16_t Base_Generic_Ocv_For_Owner(game::s_game_state* world, game::owner_slot owner);
-    static int16_t Base_Generic_Dcv_For_Owner(game::s_game_state* world, game::owner_slot owner);
+    static int16_t Base_Generic_Ocv_For_Owner(game::s_game_state& world, game::owner_slot owner);
+    static int16_t Base_Generic_Dcv_For_Owner(game::s_game_state& world, game::owner_slot owner);
 
     uint32_t __cdecl Modified_Weapon_Strength(const s_tech_weapon_mod_data* modifications, uint32_t weapon_strength, uint16_t modification_flags) {
         int16_t total_space = 100;
@@ -54,9 +54,9 @@ namespace AIPOWER {
     }
 
 
-    int16_t Ship_Strength_Vs_Shield(game::s_game_state* world, int16_t strategic_combat, game::id_ship ship_id, game::owner_slot target, int16_t shield_strength) {
-        const auto ship_entry = world->ships.find(ship_id);
-        auto* ship = ship_entry == world->ships.end() ? nullptr : &ship_entry->second;
+    int16_t Ship_Strength_Vs_Shield(game::s_game_state& world, int16_t strategic_combat, game::id_ship ship_id, game::owner_slot target, int16_t shield_strength) {
+        const auto ship_entry = world.ships.find(ship_id);
+        auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
         if (!ship) return 0;
         int32_t total_strength = 0;
         int16_t attack_bonus = 0;
@@ -66,9 +66,9 @@ namespace AIPOWER {
 
         if (strategic_combat != 0) {
             attack_bonus = Base_Generic_Ocv_For_Owner(world, ship->owner);
-            INITSHIP::Update_Strategic_Ship(*world, strategic_combat, *ship);
+            INITSHIP::Update_Strategic_Ship(world, strategic_combat, *ship);
         } else {
-            INITSHIP::Get_Ship_Combat_Bonuses(*world, strategic_combat, *ship, &temp_attack, &temp_defense, &attack_bonus);
+            INITSHIP::Get_Ship_Combat_Bonuses(world, strategic_combat, *ship, &temp_attack, &temp_defense, &attack_bonus);
         }
 
         defense_bonus = Base_Generic_Dcv_For_Owner(world, target);
@@ -83,10 +83,10 @@ namespace AIPOWER {
 
             if (!(slot_specials & WEAPON_MOD_FLAG_SHIELD_PIERCING) && weapon_type != 0x22 && weapon_type != 0x0D) {
                 if (weapon_type == 0x1F /* Point Defense */) {
-                    weapon_type = INITSHIP::Best_Point_Defense_Weapon(*world, ship->owner);
+                    weapon_type = INITSHIP::Best_Point_Defense_Weapon(world, ship->owner);
                     count *= 3;
                 } else if (weapon_type == 0x1E || weapon_type == 0x1D /* Bombs */) {
-                    weapon_type = INITSHIP::Best_Bomb_Weapon(*world, strategic_combat, ship->owner);
+                    weapon_type = INITSHIP::Best_Bomb_Weapon(world, strategic_combat, ship->owner);
                     count *= 3;
                 } else if (weapon_type == 0x1C /* Stellar Converter */) {
                     weapon_type = 0x1B;
@@ -144,7 +144,7 @@ namespace AIPOWER {
             total_strength += (uint16_t)mod_strength;
         }
 
-        int16_t best_shield = INITSHIP::Best_Ship_Shield(*world, ship->owner);
+        int16_t best_shield = INITSHIP::Best_Ship_Shield(world, ship->owner);
         int16_t current_shield = ship->d.shield_type;
         int16_t shield_diff = best_shield - current_shield;
         int16_t shield_scale = 100;
@@ -180,10 +180,10 @@ namespace AIPOWER {
         return (int16_t)scaled_strength;
     }
 
-    int16_t __cdecl Max_Ship_Hits(const game::s_game_state* world, int16_t strategic_combat, game::id_ship ship_id) {
-        const auto ship_entry = world->ships.find(ship_id);
-        const auto* ship = ship_entry == world->ships.end() ? nullptr : &ship_entry->second;
-        return ship ? Max_Ship_Hits_For_Record(*world, strategic_combat, *ship) : 0;
+    int16_t __cdecl Max_Ship_Hits(const game::s_game_state& world, int16_t strategic_combat, game::id_ship ship_id) {
+        const auto ship_entry = world.ships.find(ship_id);
+        const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
+        return ship ? Max_Ship_Hits_For_Record(world, strategic_combat, *ship) : 0;
     }
 
     int16_t Max_Ship_Hits_For_Record(const game::s_game_state& world, int16_t strategic_combat, const s_ship_data& ship) {
@@ -198,20 +198,20 @@ namespace AIPOWER {
         return base_hits + static_cast<int16_t>(absorption * base_hits / 100);
     }
 
-    uint16_t Ship_Strength_Vs_Ships(game::s_game_state* world, int16_t strategic_combat, game::id_ship attacker_idx, game::owner_slot target) {
-        int16_t shield_value = Get_Best_Ship_Shield_Value(*world, TECHDATA::shields, target);
+    uint16_t Ship_Strength_Vs_Ships(game::s_game_state& world, int16_t strategic_combat, game::id_ship attacker_idx, game::owner_slot target) {
+        int16_t shield_value = Get_Best_Ship_Shield_Value(world, TECHDATA::shields, target);
         return (uint16_t)Ship_Strength_Vs_Shield(world, strategic_combat, attacker_idx, target, shield_value);
     }
 
-    uint16_t Ship_Strength_Vs_Ships_In_Nebula(game::s_game_state* world, int16_t strategic_combat, game::id_ship attacker_idx, game::owner_slot target) {
+    uint16_t Ship_Strength_Vs_Ships_In_Nebula(game::s_game_state& world, int16_t strategic_combat, game::id_ship attacker_idx, game::owner_slot target) {
         return (uint16_t)AIPOWER::Ship_Strength_Vs_Shield(world, strategic_combat, attacker_idx, target, 0);
     }
 
-    int16_t __cdecl Current_Ship_Hits(const game::s_game_state* world, int16_t strategic_combat, game::id_ship ship_id) {
-        const auto ship_entry = world->ships.find(ship_id);
-        const auto* ship = ship_entry == world->ships.end() ? nullptr : &ship_entry->second;
+    int16_t __cdecl Current_Ship_Hits(const game::s_game_state& world, int16_t strategic_combat, game::id_ship ship_id) {
+        const auto ship_entry = world.ships.find(ship_id);
+        const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
         if (!ship) return 0;
-        auto hits = Max_Ship_Hits_For_Record(*world, strategic_combat, *ship);
+        auto hits = Max_Ship_Hits_For_Record(world, strategic_combat, *ship);
 
         // Subtract structural damage.
         hits -= ship->structural_damage;
@@ -224,9 +224,9 @@ namespace AIPOWER {
         return hits;
     }
 
-    void __cdecl Ship_Strength_Vs_Planetary_Shield(game::s_game_state* world, int16_t strategic_combat, game::id_ship ship_id, uint16_t* shield_strengths) {
-        const auto ship_entry = world->ships.find(ship_id);
-        const auto* ship = ship_entry == world->ships.end() ? nullptr : &ship_entry->second;
+    void __cdecl Ship_Strength_Vs_Planetary_Shield(game::s_game_state& world, int16_t strategic_combat, game::id_ship ship_id, uint16_t* shield_strengths) {
+        const auto ship_entry = world.ships.find(ship_id);
+        const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
         if (!ship) {
             std::fill_n(shield_strengths, PLANETARY_SHIELD_COUNT, 0);
             return;
@@ -288,25 +288,25 @@ namespace AIPOWER {
         }
     }
 
-    int16_t Base_Generic_Ocv(game::s_game_state* world, game::id_player player_id) {
+    int16_t Base_Generic_Ocv(game::s_game_state& world, game::id_player player_id) {
         return Base_Generic_Ocv_For_Owner(world, factions::From_Player(player_id));
     }
 
-    static int16_t Base_Generic_Ocv_For_Owner(game::s_game_state* world, game::owner_slot owner) {
+    static int16_t Base_Generic_Ocv_For_Owner(game::s_game_state& world, game::owner_slot owner) {
         if (!factions::Valid_Design_Owner(owner)) return 0;
         const auto player = factions::Player(owner);
-        const auto computer_idx = INITSHIP::Best_Computer(*world, owner);
+        const auto computer_idx = INITSHIP::Best_Computer(world, owner);
         int16_t bonus = TECHDATA::computers[computer_idx].bonus;
 
         if (player != game::NO_PLAYER) {
-            bonus += world->players[player.id].traits[TRAIT_SHIP_ATTACK];
+            bonus += world.players[player.id].traits[TRAIT_SHIP_ATTACK];
         }
 
         return bonus;
     }
 
-    uint16_t Colony_Space_Strength_Vs_Player(game::s_game_state* world, int16_t strategic_combat, game::id_colony colony_id, game::id_player player_id) {
-        const s_colony* colony = &world->colonies.at(colony_id);
+    uint16_t Colony_Space_Strength_Vs_Player(game::s_game_state& world, int16_t strategic_combat, game::id_colony colony_id, game::id_player player_id) {
+        const s_colony* colony = &world.colonies.at(colony_id);
         int16_t building_type = -1;
 
         if (colony->buildings[BUILDING_STAR_BASE] != 0) {
@@ -320,22 +320,22 @@ namespace AIPOWER {
         return AIPOWER::Satelite_Strength_Vs_Ships(world, strategic_combat, building_type, colony->owner, player_id);
     }
 
-    int16_t Base_Generic_Dcv(game::s_game_state* world, game::id_player player_id) {
+    int16_t Base_Generic_Dcv(game::s_game_state& world, game::id_player player_id) {
         return Base_Generic_Dcv_For_Owner(world, factions::From_Player(player_id));
     }
 
-    static int16_t Base_Generic_Dcv_For_Owner(game::s_game_state* world, game::owner_slot owner) {
+    static int16_t Base_Generic_Dcv_For_Owner(game::s_game_state& world, game::owner_slot owner) {
         if (!factions::Valid_Design_Owner(owner)) return 0;
         const auto player = factions::Player(owner);
-        const int16_t best_drive_idx = INITSHIP::Best_Warp_Drive(*world, owner);
+        const int16_t best_drive_idx = INITSHIP::Best_Warp_Drive(world, owner);
 
         int16_t dcv =
             (int16_t)TECHDATA::drives[best_drive_idx].combat_speed_min[2];
         dcv = (int16_t)(dcv * 5);
 
         if (player != game::NO_PLAYER) {
-            dcv = (int16_t)(dcv + world->players[player.id].traits[TRAIT_SHIP_DEFENSE]);
-            if (world->players[player.id].traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
+            dcv = (int16_t)(dcv + world.players[player.id].traits[TRAIT_SHIP_DEFENSE]);
+            if (world.players[player.id].traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
                 dcv = (int16_t)(dcv + 0x14);
             }
         }
@@ -343,7 +343,7 @@ namespace AIPOWER {
         return dcv;
     }
 
-    uint16_t Satelite_Strength_Vs_Ships(game::s_game_state* world, int16_t strategic_combat, int16_t building_type, game::id_player player_id, game::id_player target_player_id) {
+    uint16_t Satelite_Strength_Vs_Ships(game::s_game_state& world, int16_t strategic_combat, int16_t building_type, game::id_player player_id, game::id_player target_player_id) {
         const uint32_t player_idx = legacy_world::Slot(player_id);
         const auto legacy_player = player_id.id;
         if (legacy_player >= MAX_PLAYERS) return 0;
@@ -362,8 +362,8 @@ namespace AIPOWER {
             }
 
             const auto owner = factions::From_Player(player_id);
-            int16_t best_beam = INITSHIP::Best_Beam_Weapon(*world, owner);
-            int16_t best_missile = INITSHIP::Best_Missile_Weapon_NT(*world, owner);
+            int16_t best_beam = INITSHIP::Best_Beam_Weapon(world, owner);
+            int16_t best_missile = INITSHIP::Best_Missile_Weapon_NT(world, owner);
 
             int16_t beam_count_normal;
             int16_t beam_count_heavy;
@@ -376,19 +376,19 @@ namespace AIPOWER {
                 int16_t rem_size = hull_size - size_div_2;
 
                 // Tactical: Calculate weapon counts based on available hull space
-                int32_t space_normal = DESIGN::Weapon_Space(*world, owner, best_beam, 1, WEAPON_FIRING_ARC_360, 0, 0);
+                int32_t space_normal = DESIGN::Weapon_Space(world, owner, best_beam, 1, WEAPON_FIRING_ARC_360, 0, 0);
                 beam_count_normal = (int16_t)(COMBINIT::Satellite_Allocated_Space(
                                                   size_div_2,
                                                   COMBINIT::satellite_space_allocation.normal) /
                     space_normal);
 
-                int32_t space_heavy = DESIGN::Weapon_Space(*world, owner, best_beam, 1, WEAPON_FIRING_ARC_360, 0, 2 /* MOD_HEAVY_MOUNT */);
+                int32_t space_heavy = DESIGN::Weapon_Space(world, owner, best_beam, 1, WEAPON_FIRING_ARC_360, 0, 2 /* MOD_HEAVY_MOUNT */);
                 beam_count_heavy = (int16_t)(COMBINIT::Satellite_Allocated_Space(
                                                  size_div_2,
                                                  COMBINIT::satellite_space_allocation.heavy) /
                     space_heavy);
 
-                int32_t space_missile = DESIGN::Weapon_Space(*world, owner, best_missile, 1, WEAPON_FIRING_ARC_360, COMBINIT::satellite_ammo_basis, 0);
+                int32_t space_missile = DESIGN::Weapon_Space(world, owner, best_missile, 1, WEAPON_FIRING_ARC_360, COMBINIT::satellite_ammo_basis, 0);
                 missile_count = (int16_t)(COMBINIT::Satellite_Allocated_Space(
                                               rem_size,
                                               COMBINIT::satellite_space_allocation.missile_torp) /
@@ -400,7 +400,7 @@ namespace AIPOWER {
                 missile_count = hull->strat_missile;
             }
 
-            int16_t shield_val = AIPOWER::Get_Best_Ship_Shield_Value(*world, TECHDATA::shields, factions::From_Player(target_player_id));
+            int16_t shield_val = AIPOWER::Get_Best_Ship_Shield_Value(world, TECHDATA::shields, factions::From_Player(target_player_id));
 
             int32_t adj_beam_dmg_heavy = ((TECHDATA::weapons[best_beam].max_damage * 3) / 2) - shield_val;
             if (adj_beam_dmg_heavy < 0) adj_beam_dmg_heavy = 0;

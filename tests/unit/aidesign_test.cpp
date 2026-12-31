@@ -74,7 +74,7 @@ namespace {
         int16_t arcs[3] = {};
 
         aidesign::Determine_Beam_Weapon_Modifications(
-            &world, MOX::settings.game_difficulty,
+            world, MOX::settings.game_difficulty,
             legacy_world::Player_Id(kPlayer), SHIP_SIZE_SMALL,
             &types[0], &specials[0], &arcs[0],
             &types[1], &specials[1], &arcs[1],
@@ -377,7 +377,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "AI special themes use source-owned 
     s_ship_design design = {};
     int16_t weapon_slot = 0;
     aidesign::Add_Theme_Special_To_Design(
-        &world,
+        world,
         legacy_world::Player_Id(kPlayer), &design, 100, &weapon_slot);
 
     DOCTEST_CHECK(struct_::Test_Bit_Field(
@@ -406,7 +406,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "AI armor and shield themes use conf
     int16_t weapon_slot = 0;
     players[kPlayer].ship_special_theme = AI_SHIP_SPECIAL_THEME_ARMOR;
     aidesign::Add_Theme_Special_To_Design(
-        &world,
+        world,
         legacy_world::Player_Id(kPlayer), &design, 100, &weapon_slot);
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_TRANSPORTERS) != 0);
@@ -415,7 +415,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "AI armor and shield themes use conf
     design.shield_type = 1;
     players[kPlayer].ship_special_theme = AI_SHIP_SPECIAL_THEME_SHIELD;
     aidesign::Add_Theme_Special_To_Design(
-        &world,
+        world,
         legacy_world::Player_Id(kPlayer), &design, 100, &weapon_slot);
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_AUGMENTED_ENGINES) != 0);

@@ -156,7 +156,7 @@ DOCTEST_TEST_CASE("production queue removal keeps colony identities and queue po
     auto& world = state;
     game::id_colony queue[] = {game::id_colony{2}, game::id_colony{0}, game::id_colony{1}};
     int32_t count = 3;
-    AIBUILD::Force_Produce(&world, queue, 1, &count, COLONY_PRODUCTION_HOUSING);
+    AIBUILD::Force_Produce(world, queue, 1, &count, COLONY_PRODUCTION_HOUSING);
     DOCTEST_CHECK(count == 2);
     DOCTEST_CHECK(queue[0] == game::id_colony{2});
     DOCTEST_CHECK(queue[1] == game::id_colony{1});

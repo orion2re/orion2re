@@ -167,13 +167,13 @@ namespace AIDATA {
                     for (int p = 0; p < world.player_count; ++p) {
                         if (owner != p && world.players[p].eliminated == 0) {
                             if (ship.d.ship_type == SHIP_TYPE_COMBAT) {
-                                uint16_t str = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(&world, strategic_combat, game::Ship_Key_At_Slot(world, i), factions::From_Player(world.players[p].id));
+                                uint16_t str = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(world, strategic_combat, game::Ship_Key_At_Slot(world, i), factions::From_Player(world.players[p].id));
                                 ai->ships[game::Ship_Key_At_Slot(world, i)].strengths[p] = str;
                                 if (player_owned) {
                                     ai->players[owner].empire.strength_vs_player[p] += str;
                                 }
-                                ai->ships[game::Ship_Key_At_Slot(world, i)].strengths_in_nebula[p] = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships_In_Nebula(&world, strategic_combat, game::Ship_Key_At_Slot(world, i), factions::From_Player(world.players[p].id));
-                                AIPOWER::Ship_Strength_Vs_Planetary_Shield(&world, strategic_combat, game::Ship_Key_At_Slot(world, i), ai->ships[game::Ship_Key_At_Slot(world, i)].bomb_strengths);
+                                ai->ships[game::Ship_Key_At_Slot(world, i)].strengths_in_nebula[p] = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships_In_Nebula(world, strategic_combat, game::Ship_Key_At_Slot(world, i), factions::From_Player(world.players[p].id));
+                                AIPOWER::Ship_Strength_Vs_Planetary_Shield(world, strategic_combat, game::Ship_Key_At_Slot(world, i), ai->ships[game::Ship_Key_At_Slot(world, i)].bomb_strengths);
                                 if (player_owned && turn_idx < FORECAST_TURN_COUNT) {
                                     uint16_t cur_str = in_nebula ? ai->ships[game::Ship_Key_At_Slot(world, i)].strengths_in_nebula[p] : ai->ships[game::Ship_Key_At_Slot(world, i)].strengths[p];
                                     star_assessment.enroute_strengths[owner][p][turn_idx] += cur_str;

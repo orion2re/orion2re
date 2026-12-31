@@ -103,9 +103,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "AI ship strength uses the detached ro
     state.player_count = 2;
     auto& world = state;
 
-    DOCTEST_CHECK(AIPOWER::Ship_Strength_Vs_Ships(&world, settings.strategic_combat_flag, key, game::owner_slot{1}) == 30);
-    DOCTEST_CHECK(AIPOWER::Max_Ship_Hits(&world, settings.strategic_combat_flag, key) == 100);
-    DOCTEST_CHECK(AIPOWER::Ship_Strength_Vs_Ships(&world, settings.strategic_combat_flag, game::id_ship{1}, game::owner_slot{1}) == 0);
+    DOCTEST_CHECK(AIPOWER::Ship_Strength_Vs_Ships(world, settings.strategic_combat_flag, key, game::owner_slot{1}) == 30);
+    DOCTEST_CHECK(AIPOWER::Max_Ship_Hits(world, settings.strategic_combat_flag, key) == 100);
+    DOCTEST_CHECK(AIPOWER::Ship_Strength_Vs_Ships(world, settings.strategic_combat_flag, game::id_ship{1}, game::owner_slot{1}) == 0);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "AI ship strength uses nonplayer computer and drive bonuses") {
@@ -124,8 +124,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "AI ship strength uses nonplayer compu
     ship.d.ship_weapon[0].current_count = 1;
     world->ships.emplace(key, ship);
 
-    DOCTEST_CHECK(AIPOWER::Ship_Strength_Vs_Ships(world.get(), 1, key, game::NO_OWNER) == 90);
-    DOCTEST_CHECK(AIPOWER::Ship_Strength_Vs_Ships(world.get(), 1, key, crystal) == 70);
+    DOCTEST_CHECK(AIPOWER::Ship_Strength_Vs_Ships(*world, 1, key, game::NO_OWNER) == 90);
+    DOCTEST_CHECK(AIPOWER::Ship_Strength_Vs_Ships(*world, 1, key, crystal) == 70);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "Antaran Fortress loader uses configured weapon and special data") {
@@ -984,8 +984,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "odd satellite hull allocation matches
     DOCTEST_CHECK(satellite->weapons[2].count == 1);
     DOCTEST_CHECK(satellite->weapons[3].count == 2);
 
-    int accuracy = AIPOWER::Base_Generic_Ocv(&world, legacy_world::Player_Id(0)) -
-                   AIPOWER::Base_Generic_Dcv(&world, legacy_world::Player_Id(0)) + 100;
+    int accuracy = AIPOWER::Base_Generic_Ocv(world, legacy_world::Player_Id(0)) -
+                   AIPOWER::Base_Generic_Dcv(world, legacy_world::Player_Id(0)) + 100;
     if (accuracy < 10) accuracy = 10;
     if (accuracy > 100) accuracy = 100;
     const int shield = AIPOWER::Get_Best_Ship_Shield_Value(world, TECHDATA::shields, game::owner_slot{0});
@@ -1003,7 +1003,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "odd satellite hull allocation matches
     if (expected_strength <= 1) expected_strength = 1;
     expected_strength = expected_strength * 75 / 100;
 
-    DOCTEST_CHECK(AIPOWER::Satelite_Strength_Vs_Ships(&world, MOX::settings.strategic_combat_flag, 1, legacy_world::Player_Id(0), legacy_world::Player_Id(0)) ==
+    DOCTEST_CHECK(AIPOWER::Satelite_Strength_Vs_Ships(world, MOX::settings.strategic_combat_flag, 1, legacy_world::Player_Id(0), legacy_world::Player_Id(0)) ==
                   expected_strength);
 }
 

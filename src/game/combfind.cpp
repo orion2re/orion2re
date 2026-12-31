@@ -1935,7 +1935,7 @@ namespace COMBFIND {
                         if (player != world.players[p].id) {
                             if (presence.players[p].has_player != 0 ||
                                 presence.players[p].colony_count != 0) {
-                                player_strength[p] += AIPOWER::Ship_Strength_Vs_Ships(&world, world.rules.strategic_combat_flag, key, factions::From_Player(world.players[p].id));
+                                player_strength[p] += AIPOWER::Ship_Strength_Vs_Ships(world, world.rules.strategic_combat_flag, key, factions::From_Player(world.players[p].id));
                             }
                         }
                     }
@@ -1943,18 +1943,18 @@ namespace COMBFIND {
                     for (int16_t np = MAX_PLAYERS; np < 15; ++np) {
                         if (((presence.nonplayer >> (np - MAX_PLAYERS)) & 1) != 0 &&
                             !search.pending[star_idx].test(np)) {
-                            player_strength[np] += AIPOWER::Ship_Strength_Vs_Ships(&world, world.rules.strategic_combat_flag, key, factions::From_Legacy(np));
+                            player_strength[np] += AIPOWER::Ship_Strength_Vs_Ships(world, world.rules.strategic_combat_flag, key, factions::From_Legacy(np));
                         }
                     }
 
                     uint16_t shield[4];
-                    AIPOWER::Ship_Strength_Vs_Planetary_Shield(&world, world.rules.strategic_combat_flag, key, shield);
+                    AIPOWER::Ship_Strength_Vs_Planetary_Shield(world, world.rules.strategic_combat_flag, key, shield);
 
                     for (int j = 0; j < 4; ++j) {
                         shield_strength[j] += shield[j];
                     }
                 } else if (owner >= 0 && owner < 15) {
-                    enemy_strength[owner] += AIPOWER::Ship_Strength_Vs_Ships(&world, world.rules.strategic_combat_flag, key, player_owner);
+                    enemy_strength[owner] += AIPOWER::Ship_Strength_Vs_Ships(world, world.rules.strategic_combat_flag, key, player_owner);
                 }
             }
         }
@@ -1998,10 +1998,10 @@ namespace COMBFIND {
                 uint32_t our_space_str = our_space_str_arr[owner];
                 uint32_t our_ground_str = our_ground_str_arr[shield_val];
 
-                uint32_t enemy_space_str_vs = AIPOWER::Colony_Space_Strength_Vs_Player(&world, world.rules.strategic_combat_flag, colony_idx, player) & 0xFFFF;
+                uint32_t enemy_space_str_vs = AIPOWER::Colony_Space_Strength_Vs_Player(world, world.rules.strategic_combat_flag, colony_idx, player) & 0xFFFF;
                 uint32_t enemy_space_str = enemy_fleet_space_str_arr[owner] + enemy_space_str_vs;
 
-                uint32_t enemy_ground_str_vs = AIPOWER::Colony_Ground_Strength_Vs_Player(&world, world.rules.strategic_combat_flag, colony_idx, player) & 0xFFFF;
+                uint32_t enemy_ground_str_vs = AIPOWER::Colony_Ground_Strength_Vs_Player(world, world.rules.strategic_combat_flag, colony_idx, player) & 0xFFFF;
                 uint32_t enemy_ground_str = enemy_ground_str_vs;
 
                 bool player_is_omni = false;

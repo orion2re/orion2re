@@ -97,7 +97,7 @@ namespace aidudes {
         aidudes::Collect_AI_Colonies(ctx);
 
         if (difficulty > GAME_DIFFICULTY_TUTOR) {
-            if (AIBUILD::Player_War_Level(world, ctx->i_ai) < 3) {
+            if (AIBUILD::Player_War_Level(*world, ctx->i_ai) < 3) {
                 aidudes::Clear_Build_Queues_If_New_Tech(ctx, ctx->p_ai->got_new_app);
             }
         }
@@ -105,7 +105,7 @@ namespace aidudes {
         aidudes::Keep_Ship_Designs_Up_To_Date(owner, ctx);
         aidudes::Freighter_Cheat(world, difficulty, ctx->i_ai);
         aidudes::Do_Ship_Upgrade_Cheats(ai, owner, ctx);
-        AIBUILD::Empire_Buy_Outright(ai, world, ctx->i_ai);
+        AIBUILD::Empire_Buy_Outright(ai, *world, ctx->i_ai);
         aidudes::Colony_AI_Given_Tax(ai, owner, ctx, allocation_peer);
 
         work.complete = true;
@@ -334,7 +334,7 @@ namespace aidudes {
 
     void __cdecl Assign_Buildings(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, const AIDATA::s_colony_workspace* work) {
         for (const auto& colony : work->colonies) {
-            AIBUILD::Assign_Colony_Building(ai, world, difficulty, colony.colony_id, &world->colonies.at(colony.colony_id));
+            AIBUILD::Assign_Colony_Building(ai, *world, difficulty, colony.colony_id, &world->colonies.at(colony.colony_id));
         }
     }
 

@@ -134,7 +134,7 @@ namespace aidesign {
     s_rules rules{.priorities = DEFAULT_PRIORITIES};
 
     void Determine_Beam_Weapon_Modifications(
-        game::s_game_state* world, int16_t difficulty,
+        game::s_game_state& world, int16_t difficulty,
         game::id_player player_idx,
         int16_t hull_size,
         int16_t* type0,
@@ -156,7 +156,7 @@ namespace aidesign {
         int16_t spec1_mods[DESIGN_WEAPON_CODE_COUNT];
 
         for (int16_t i = 1; i <= WEAPON_TRACTOR_BEAM; ++i) {
-            if (TECHDATA::weapons[i].type == WEAPON_TYPE_BEAM && world->players[legacy_world::Slot(player_idx)].tech_applications[TECHDATA::weapons[i].tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+            if (TECHDATA::weapons[i].type == WEAPON_TYPE_BEAM && world.players[legacy_world::Slot(player_idx)].tech_applications[TECHDATA::weapons[i].tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                 weapon_id[weapon_count] = i;
                 spec1_mods[weapon_count] = 0;
                 spec2_mods[weapon_count] = 0;
@@ -195,31 +195,31 @@ namespace aidesign {
         }
 
         int16_t first_living_player = 0;
-        while (world->players[first_living_player].eliminated != 0) {
+        while (world.players[first_living_player].eliminated != 0) {
             first_living_player++;
         }
 
-        int16_t best_comp = INITSHIP::Best_Computer(*world, factions::From_Player(player_idx));
+        int16_t best_comp = INITSHIP::Best_Computer(world, factions::From_Player(player_idx));
         int16_t comp_bonus = TECHDATA::computers[best_comp].bonus;
-        comp_bonus += world->players[legacy_world::Slot(player_idx)].traits[TRAIT_SHIP_ATTACK];
+        comp_bonus += world.players[legacy_world::Slot(player_idx)].traits[TRAIT_SHIP_ATTACK];
 
         int16_t target_defense;
         int16_t target_shield_value;
 
-        if (world->players[legacy_world::Slot(player_idx)].objectives == PLAYER_OBJECTIVE_HUMAN) {
+        if (world.players[legacy_world::Slot(player_idx)].objectives == PLAYER_OBJECTIVE_HUMAN) {
             target_shield_value = 1;
             target_defense = TECHDATA::drives[DRIVE_FUSION_DRIVE].combat_speed_min[HULL_CRUISER] + 20;
         } else {
-            target_shield_value = AIPOWER::Get_Best_Ship_Shield_Value(*world, TECHDATA::shields, factions::From_Player(world->players[first_living_player].id));
-            int16_t best_drive = INITSHIP::Best_Warp_Drive(*world, factions::From_Legacy(first_living_player));
-            target_defense = world->players[first_living_player].traits[TRAIT_SHIP_DEFENSE] + TECHDATA::drives[best_drive].combat_speed_min[2] * 5;
+            target_shield_value = AIPOWER::Get_Best_Ship_Shield_Value(world, TECHDATA::shields, factions::From_Player(world.players[first_living_player].id));
+            int16_t best_drive = INITSHIP::Best_Warp_Drive(world, factions::From_Legacy(first_living_player));
+            target_defense = world.players[first_living_player].traits[TRAIT_SHIP_DEFENSE] + TECHDATA::drives[best_drive].combat_speed_min[2] * 5;
         }
 
         int16_t net_bonus = comp_bonus - target_defense;
 
         for (int16_t i = 0; i < weapon_count; ++i) {
             int16_t w_id = weapon_id[i];
-            int16_t min_lvl = DESIGN::Miniaturization_Level(world->players.at(player_idx.id), TECHDATA::weapons[w_id].tech_app_id);
+            int16_t min_lvl = DESIGN::Miniaturization_Level(world.players.at(player_idx.id), TECHDATA::weapons[w_id].tech_app_id);
             if (min_lvl > 5) min_lvl = 5;
 
             int16_t cur_bonus = net_bonus;
@@ -323,7 +323,7 @@ namespace aidesign {
                 *type1 = weapon_id[0];
                 *spec1 = spec1_mods[0] & 0x7ff9;
             } else {
-                int16_t pd_weapon = INITSHIP::Best_Point_Defense_Weapon_By_Size(*world, factions::From_Player(player_idx));
+                int16_t pd_weapon = INITSHIP::Best_Point_Defense_Weapon_By_Size(world, factions::From_Player(player_idx));
                 int16_t pd_idx = 0;
                 for (pd_idx = 0; pd_idx < weapon_count; pd_idx++) {
                     if (weapon_id[pd_idx] == pd_weapon) {
@@ -348,7 +348,7 @@ namespace aidesign {
                         for (int16_t i = 0; i < weapon_count; i++) {
                             int16_t w_id = weapon_id[i];
                             if (w_id != 0) {
-                                int32_t space = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), w_id, 1, WEAPON_FIRING_ARC_FORWARD, 1, 0);
+                                int32_t space = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), w_id, 1, WEAPON_FIRING_ARC_FORWARD, 1, 0);
                                 uint16_t natural_mods = TECHDATA::weapons[w_id].natural_mods;
                                 int32_t damage = TECHDATA::weapons[w_id].max_damage;
 
@@ -370,7 +370,7 @@ namespace aidesign {
                                 if ((natural_mods & WEAPON_NATURAL_FLAG_ENVELOPING) != 0) {
                                     val *= 2;
                                 }
-                                if ((natural_mods & WEAPON_NATURAL_FLAG_KILLS_MARINES) != 0 && world->players[legacy_world::Slot(player_idx)].ship_special_theme == AI_SHIP_SPECIAL_THEME_CAPTURE) {
+                                if ((natural_mods & WEAPON_NATURAL_FLAG_KILLS_MARINES) != 0 && world.players[legacy_world::Slot(player_idx)].ship_special_theme == AI_SHIP_SPECIAL_THEME_CAPTURE) {
                                     val *= 2;
                                 }
 
@@ -391,7 +391,7 @@ namespace aidesign {
             for (int16_t i = 0; i < weapon_count; i++) {
                 int16_t w_id = weapon_id[i];
                 if (w_id != 0 && (TECHDATA::weapons[w_id].available_mods & WEAPON_MOD_FLAG_HEAVY_MOUNT) != 0) {
-                    int32_t space = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), w_id, 1, WEAPON_FIRING_ARC_FORWARD, 1, 2);
+                    int32_t space = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), w_id, 1, WEAPON_FIRING_ARC_FORWARD, 1, 2);
                     uint16_t natural_mods = TECHDATA::weapons[w_id].natural_mods;
                     int32_t damage = TECHDATA::weapons[w_id].max_damage * 3;
 
@@ -415,7 +415,7 @@ namespace aidesign {
                     if ((natural_mods & WEAPON_NATURAL_FLAG_ENVELOPING) != 0) {
                         val *= 2;
                     }
-                    if ((natural_mods & WEAPON_NATURAL_FLAG_KILLS_MARINES) != 0 && world->players[legacy_world::Slot(player_idx)].ship_special_theme == AI_SHIP_SPECIAL_THEME_CAPTURE) {
+                    if ((natural_mods & WEAPON_NATURAL_FLAG_KILLS_MARINES) != 0 && world.players[legacy_world::Slot(player_idx)].ship_special_theme == AI_SHIP_SPECIAL_THEME_CAPTURE) {
                         val *= 2;
                     }
 
@@ -438,7 +438,7 @@ namespace aidesign {
         *arc2 = WEAPON_FIRING_ARC_FORWARD;
         *arc0 = WEAPON_FIRING_ARC_FORWARD;
 
-        int16_t comp_tech = Get_Competition_Player_Tech_Values(&world->players[0], 0x12);
+        int16_t comp_tech = Get_Competition_Player_Tech_Values(&world.players[0], 0x12);
         int16_t r_base = (int16_t)((0x14 - comp_tech) * hull_size);
 
         int16_t spec0_mod_count = 0;
@@ -463,9 +463,9 @@ namespace aidesign {
         }
 
         int32_t arc0_threshold = (int32_t)r_base + (int32_t)spec0_mod_count * 20;
-                    if ((int32_t)game_random::Random(*world, 100) < arc0_threshold) {
+                    if ((int32_t)game_random::Random(world, 100) < arc0_threshold) {
             int32_t arc0_inner_threshold = (int32_t)(r_base / 2) + (int32_t)spec0_mod_count * 20;
-                        if ((int32_t)game_random::Random(*world, 100) < arc0_inner_threshold) {
+                        if ((int32_t)game_random::Random(world, 100) < arc0_inner_threshold) {
                 *arc0 = WEAPON_FIRING_ARC_360;
             } else {
                 *arc0 = WEAPON_FIRING_ARC_FORWARD_EXTENDED;
@@ -473,17 +473,17 @@ namespace aidesign {
         }
 
         int32_t arc1_threshold = (int32_t)spec1_mod_count * 20 + (int32_t)(r_base / 2);
-                    if ((int32_t)game_random::Random(*world, 100) < arc1_threshold) {
+                    if ((int32_t)game_random::Random(world, 100) < arc1_threshold) {
             *arc1 = WEAPON_FIRING_ARC_FORWARD_EXTENDED;
         }
 
         int32_t arc2_threshold = (int32_t)spec2_mod_count * 20 + (int32_t)(r_base / 4);
-                    if ((int32_t)game_random::Random(*world, 100) < arc2_threshold) {
+                    if ((int32_t)game_random::Random(world, 100) < arc2_threshold) {
             *arc2 = WEAPON_FIRING_ARC_FORWARD_EXTENDED;
         }
     }
 
-    int32_t Add_Specials_To_Design(game::s_game_state* world, const struct s_spcl* list, int16_t count, game::id_player player_idx, struct s_ship_design* design, int32_t space_available, int16_t* weapon_slot_idx_ptr) {
+    int32_t Add_Specials_To_Design(game::s_game_state& world, const struct s_spcl* list, int16_t count, game::id_player player_idx, struct s_ship_design* design, int32_t space_available, int16_t* weapon_slot_idx_ptr) {
         const auto legacy_player = player_idx.id;
         if (legacy_player >= MAX_PLAYERS) return 0;
         int32_t total_space_used = 0;
@@ -495,12 +495,12 @@ namespace aidesign {
             if (list[i].type == AI_SPECIAL_ITEM_SPECIAL) {
                 int16_t tech_app_id = TECHDATA::specials[item_id].tech_app_id;
 
-                if (world->players[legacy_world::Slot(player_idx)].tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[legacy_world::Slot(player_idx)].tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     if (Special_Legal_For_Design(TECHDATA::specials, design, item_id)) {
                         // Check if player has Stealth trait, if so skip Stealth Field device
-                        if (rules.allow_stealth_field || world->players[legacy_world::Slot(player_idx)].traits[TRAIT_STEALTHY_SHIPS] == 0 || item_id != SPECIAL_STEALTH_FIELD) {
+                        if (rules.allow_stealth_field || world.players[legacy_world::Slot(player_idx)].traits[TRAIT_STEALTHY_SHIPS] == 0 || item_id != SPECIAL_STEALTH_FIELD) {
                             int8_t mini_cat = DESIGN::Miniaturization_Category(tech_app_id);
-                            int16_t tech_lvl = DESIGN::Tech_Level(*world, player_idx, tech_app_id);
+                            int16_t tech_lvl = DESIGN::Tech_Level(world, player_idx, tech_app_id);
                             int16_t base_space = TECHDATA::specials[item_id].space_per_ship_type[design->size];
                             int16_t actual_space = (int16_t)DESIGN::Space_Given_M_Level(base_space, tech_lvl, mini_cat);
 
@@ -523,8 +523,8 @@ namespace aidesign {
                     }
 
                     int16_t weapon_tech_app_id = TECHDATA::weapons[item_id].tech_app_id;
-                    if (world->players[legacy_world::Slot(player_idx)].tech_applications[weapon_tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED && !already_has_anti_missile_rocket) {
-                        int32_t weapon_unit_space = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), item_id, 1, WEAPON_FIRING_ARC_360, 1, 0);
+                    if (world.players[legacy_world::Slot(player_idx)].tech_applications[weapon_tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED && !already_has_anti_missile_rocket) {
+                        int32_t weapon_unit_space = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), item_id, 1, WEAPON_FIRING_ARC_360, 1, 0);
                         int16_t max_count = (int16_t)(space_available / weapon_unit_space);
 
                         if (item_id == WEAPON_ANTI_MISSILE_ROCKET) {
@@ -568,7 +568,7 @@ namespace aidesign {
 
                             ++(*weapon_slot_idx_ptr);
 
-                            int16_t space_calc = (int16_t)DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), item_id, 1, WEAPON_FIRING_ARC_360, 1, 0);
+                            int16_t space_calc = (int16_t)DESIGN::Weapon_Space(world, factions::From_Player(player_idx), item_id, 1, WEAPON_FIRING_ARC_360, 1, 0);
                             int32_t used_space = space_calc * items_this_type;
                             total_space_used += used_space;
                             space_available -= used_space;
@@ -581,7 +581,7 @@ namespace aidesign {
         return total_space_used;
     }
 
-    int32_t Add_Beam_Weapon_To_Design(game::s_game_state* world, int16_t difficulty, game::id_player player_idx, struct s_ship_design* design, int16_t* weapon_index_ptr, int32_t space, int16_t weapon_class) {
+    int32_t Add_Beam_Weapon_To_Design(game::s_game_state& world, int16_t difficulty, game::id_player player_idx, struct s_ship_design* design, int16_t* weapon_index_ptr, int32_t space, int16_t weapon_class) {
         const auto legacy_player = player_idx.id;
         if (legacy_player >= MAX_PLAYERS) return 0;
         int16_t types[4] = {0};
@@ -610,7 +610,7 @@ namespace aidesign {
         int16_t weapon_specials = specials[weapon_class];
         int16_t weapon_arc = arcs[weapon_class];
 
-        int32_t unit_space = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), weapon_type, 1, (uint8_t)weapon_arc, 0, weapon_specials);
+        int32_t unit_space = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), weapon_type, 1, (uint8_t)weapon_arc, 0, weapon_specials);
         if (unit_space == 0) {
             return 0;
         }
@@ -654,12 +654,12 @@ namespace aidesign {
 
         (*weapon_index_ptr)++;
 
-            int32_t final_unit_space = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), weapon_type, 1, (uint8_t)weapon_arc, 0, weapon_specials);
+            int32_t final_unit_space = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), weapon_type, 1, (uint8_t)weapon_arc, 0, weapon_specials);
         return final_unit_space * total_added;
     }
 
-    int16_t Get_Ship_Class(game::s_game_state* world, int16_t combat_x, game::id_player player_idx) {
-        const s_player* player = &world->players[legacy_world::Slot(player_idx)];
+    int16_t Get_Ship_Class(game::s_game_state& world, int16_t combat_x, game::id_player player_idx) {
+        const s_player* player = &world.players[legacy_world::Slot(player_idx)];
         int16_t fighters_avail = Fighters_Available(player);
         int16_t special_weapons_avail = Special_Weapons_Available(player);
         int16_t special_devices_avail = Special_Devices_Available(
@@ -682,7 +682,7 @@ namespace aidesign {
         switch ((uint8_t)player->ship_design_theme) {
             case AI_SHIP_DESIGN_THEME_BALANCED:
             case AI_SHIP_DESIGN_THEME_HUMAN: {
-            switch ((int16_t)game_random::Random(*world, 20)) {
+            switch ((int16_t)game_random::Random(world, 20)) {
                     case 1:
                     case 2:
                     case 3:
@@ -716,7 +716,7 @@ namespace aidesign {
             }
 
             case AI_SHIP_DESIGN_THEME_CARRIER: {
-            switch ((int16_t)game_random::Random(*world, 20)) {
+            switch ((int16_t)game_random::Random(world, 20)) {
                     case 1:
                         return get_default_class();
                     case 2:
@@ -749,7 +749,7 @@ namespace aidesign {
             }
 
             case AI_SHIP_DESIGN_THEME_MISSILE:
-            switch ((int16_t)game_random::Random(*world, 20)) {
+            switch ((int16_t)game_random::Random(world, 20)) {
                     case 1:
                         result = get_default_class();
                         break;
@@ -788,7 +788,7 @@ namespace aidesign {
                 [[fallthrough]];
 
             case AI_SHIP_DESIGN_THEME_SPECIAL:
-            switch ((int16_t)game_random::Random(*world, 20)) {
+            switch ((int16_t)game_random::Random(world, 20)) {
                     case 1:
                         return get_default_class();
                     case 2:
@@ -862,10 +862,10 @@ namespace aidesign {
         return beam_tech_value <= comparison_tech_value;
     }
 
-    int32_t Add_Theme_Special_To_Design(game::s_game_state* world, game::id_player player_idx, struct s_ship_design* design, int32_t space, int16_t* weapon_index_ptr) {
+    int32_t Add_Theme_Special_To_Design(game::s_game_state& world, game::id_player player_idx, struct s_ship_design* design, int32_t space, int16_t* weapon_index_ptr) {
         const auto& priorities = rules.priorities;
         int32_t result = 0;
-        uint8_t theme = (uint8_t)world->players[legacy_world::Slot(player_idx)].ship_special_theme;
+        uint8_t theme = (uint8_t)world.players[legacy_world::Slot(player_idx)].ship_special_theme;
 
         switch (theme) {
             case AI_SHIP_SPECIAL_THEME_BEAM_DEFENSE:
@@ -945,7 +945,7 @@ namespace aidesign {
         return 0;
     }
 
-    int32_t Add_Fighters_To_Design(game::s_game_state* world, game::id_player player_idx, s_ship_design* design, int16_t* weapon_slot_idx, int32_t available_space) {
+    int32_t Add_Fighters_To_Design(game::s_game_state& world, game::id_player player_idx, s_ship_design* design, int16_t* weapon_slot_idx, int32_t available_space) {
         const auto legacy_player = player_idx.id;
         if (legacy_player >= MAX_PLAYERS) return 0;
         int16_t weapon_type;
@@ -953,16 +953,16 @@ namespace aidesign {
         int16_t total_fighters = 0;
         int32_t total_space_used = 0;
 
-        if (world->players[legacy_world::Slot(player_idx)].tech_applications[TECH_APP_HEAVY_FIGHTER_BAYS] == TECH_RESEARCH_STATUS_RESEARCHED) {
-            space_per_weapon = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), WEAPON_HEAVY_FIGHTER, 1, WEAPON_FIRING_ARC_360, 1, 0);
+        if (world.players[legacy_world::Slot(player_idx)].tech_applications[TECH_APP_HEAVY_FIGHTER_BAYS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+            space_per_weapon = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), WEAPON_HEAVY_FIGHTER, 1, WEAPON_FIRING_ARC_360, 1, 0);
             if (available_space / space_per_weapon > 0) {
                 weapon_type = WEAPON_HEAVY_FIGHTER;
                 goto calculate_fighters;
             }
         }
 
-        if (world->players[legacy_world::Slot(player_idx)].tech_applications[TECH_APP_BOMBER_BAYS] == TECH_RESEARCH_STATUS_RESEARCHED) {
-            space_per_weapon = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), WEAPON_BOMBER, 1, WEAPON_FIRING_ARC_360, 1, 0);
+        if (world.players[legacy_world::Slot(player_idx)].tech_applications[TECH_APP_BOMBER_BAYS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+            space_per_weapon = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), WEAPON_BOMBER, 1, WEAPON_FIRING_ARC_360, 1, 0);
             if (available_space / space_per_weapon > 0) {
                 weapon_type = WEAPON_BOMBER;
                 goto calculate_fighters;
@@ -972,7 +972,7 @@ namespace aidesign {
         weapon_type = WEAPON_INTERCEPTOR;
 
     calculate_fighters:
-        space_per_weapon = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), weapon_type, 1, WEAPON_FIRING_ARC_360, 1, 0);
+        space_per_weapon = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), weapon_type, 1, WEAPON_FIRING_ARC_360, 1, 0);
         int num_fighters = (int)available_space / space_per_weapon;
 
         if (num_fighters > 0 && weapon_type != 0 && *weapon_slot_idx < 8) {
@@ -1013,14 +1013,14 @@ namespace aidesign {
         finalize_count:
             *weapon_slot_idx = *weapon_slot_idx + 1;
 
-            int fighter_unit_space = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), weapon_type, 1, WEAPON_FIRING_ARC_360, 1, 0);
+            int fighter_unit_space = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), weapon_type, 1, WEAPON_FIRING_ARC_360, 1, 0);
             total_space_used = fighter_unit_space * total_fighters;
         }
 
         return total_space_used;
     }
 
-    void Determine_Bomb_Weapon(game::s_game_state* world, game::id_player player_idx, int16_t* out_weapon_idx) {
+    void Determine_Bomb_Weapon(game::s_game_state& world, game::id_player player_idx, int16_t* out_weapon_idx) {
         const auto legacy_player = player_idx.id;
         if (legacy_player >= MAX_PLAYERS) return;
         int16_t candidates[DESIGN_WEAPON_CODE_COUNT];
@@ -1030,7 +1030,7 @@ namespace aidesign {
         for (int i = 1; i <= WEAPON_TRACTOR_BEAM; ++i) {
             if (TECHDATA::weapons[i].type == WEAPON_TYPE_BOMB && (TECHDATA::weapons[i].natural_mods & WEAPON_NATURAL_FLAG_BIOLOGICAL) == 0) {
                 int16_t tech_app_id = TECHDATA::weapons[i].tech_app_id;
-                if (world->players[legacy_world::Slot(player_idx)].tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[legacy_world::Slot(player_idx)].tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     candidates[num_candidates] = i;
                     int16_t field_id = TECHDATA::technology_applications[tech_app_id].tech_field_id;
                     scores[num_candidates] = TECHDATA::technology_fields[field_id].ai_tier;
@@ -1061,14 +1061,14 @@ namespace aidesign {
             }
         } while (swapped);
 
-        uint16_t miniaturization_tech_value = Get_Competition_Player_Tech_Values(&world->players[0], 0x21 /* AI_GROUP_MINIATURIZATION */);
-        uint16_t force_field_tech_value = Get_Competition_Player_Tech_Values(&world->players[0], 10 /* AI_GROUP_FORCE_FIELDS */);
+        uint16_t miniaturization_tech_value = Get_Competition_Player_Tech_Values(&world.players[0], 0x21 /* AI_GROUP_MINIATURIZATION */);
+        uint16_t force_field_tech_value = Get_Competition_Player_Tech_Values(&world.players[0], 10 /* AI_GROUP_FORCE_FIELDS */);
         int threshold = (miniaturization_tech_value * 2 + 2) / 3 + force_field_tech_value;
 
         int i = 0;
         for (; i < num_candidates; ++i) {
             int16_t tech_app_id = TECHDATA::weapons[candidates[i]].tech_app_id;
-            int16_t min_lvl = DESIGN::Miniaturization_Level(world->players.at(player_idx.id), tech_app_id);
+            int16_t min_lvl = DESIGN::Miniaturization_Level(world.players.at(player_idx.id), tech_app_id);
             if (min_lvl > 5) min_lvl = 5;
 
             if (scores[i] + min_lvl >= threshold) {
@@ -1083,7 +1083,7 @@ namespace aidesign {
         }
     }
 
-    int32_t Add_Bomb_Weapon_To_Design(game::s_game_state* world, game::id_player player_idx, s_ship_design* design, int16_t* weapon_slot_idx, int32_t space_available) {
+    int32_t Add_Bomb_Weapon_To_Design(game::s_game_state& world, game::id_player player_idx, s_ship_design* design, int16_t* weapon_slot_idx, int32_t space_available) {
         const auto legacy_player = player_idx.id;
         if (legacy_player >= MAX_PLAYERS) return 0;
         int16_t bomb_type = 0;
@@ -1091,7 +1091,7 @@ namespace aidesign {
 
         Determine_Bomb_Weapon(world, player_idx, &bomb_type);
 
-        int32_t space_per_bomb = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), bomb_type, 1, WEAPON_FIRING_ARC_FORWARD, 0, 0);
+        int32_t space_per_bomb = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), bomb_type, 1, WEAPON_FIRING_ARC_FORWARD, 0, 0);
 
         if (space_per_bomb == 0) {
             return 0;
@@ -1134,13 +1134,13 @@ namespace aidesign {
             *weapon_slot_idx += 1;
         }
 
-            int32_t final_space_per_bomb = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), bomb_type, 1, WEAPON_FIRING_ARC_FORWARD, 0, 0);
+            int32_t final_space_per_bomb = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), bomb_type, 1, WEAPON_FIRING_ARC_FORWARD, 0, 0);
 
         return final_space_per_bomb * total_bombs_added;
     }
 
     void Determine_Missile_Weapon_Modifications(
-        game::s_game_state* world, int16_t difficulty,
+        game::s_game_state& world, int16_t difficulty,
         game::id_player player_idx,
         uint16_t* out_weapon_id,
         uint16_t* out_weapon_mods,
@@ -1158,7 +1158,7 @@ namespace aidesign {
             uint8_t type = TECHDATA::weapons[i].type;
             if (type == WEAPON_TYPE_MISSILE || type == WEAPON_TYPE_TORPEDO) {
                 uint16_t tech_app_id = TECHDATA::weapons[i].tech_app_id;
-                if (world->players[legacy_world::Slot(player_idx)].tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[legacy_world::Slot(player_idx)].tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     weapon_indices[count] = i;
                     weapon_mods[count] = 0;
                     int16_t tech_field_id = TECHDATA::technology_applications[tech_app_id].tech_field_id;
@@ -1196,12 +1196,12 @@ namespace aidesign {
         } while (swapped == 1);
 
         int16_t competitor_idx = 0;
-        while (world->players[competitor_idx].eliminated != 0) {
+        while (world.players[competitor_idx].eliminated != 0) {
             competitor_idx++;
         }
 
-        int16_t max_shield = AIPOWER::Get_Best_Ship_Shield_Value(*world, TECHDATA::shields, factions::From_Player(world->players[competitor_idx].id));
-        int16_t comp_tech = (int16_t)Get_Competition_Player_Tech_Values(&world->players[0], 0x1C);
+        int16_t max_shield = AIPOWER::Get_Best_Ship_Shield_Value(world, TECHDATA::shields, factions::From_Player(world.players[competitor_idx].id));
+        int16_t comp_tech = (int16_t)Get_Competition_Player_Tech_Values(&world.players[0], 0x1C);
 
         if (count > 0) {
             for (int16_t i = 0; i < count; ++i) {
@@ -1211,7 +1211,7 @@ namespace aidesign {
                     sort_keys[i] = 0;
                     weapon_mods[i] = 0;
                 } else {
-                    int16_t mini_level = DESIGN::Miniaturization_Level(world->players.at(player_idx.id), TECHDATA::weapons[w_idx].tech_app_id);
+                    int16_t mini_level = DESIGN::Miniaturization_Level(world.players.at(player_idx.id), TECHDATA::weapons[w_idx].tech_app_id);
                     if (mini_level > 5) {
                         mini_level = 5;
                     }
@@ -1227,7 +1227,7 @@ namespace aidesign {
                         weapon_mods[i] += WEAPON_MOD_FLAG_ENVELOPING | WEAPON_MOD_FLAG_MIRV;
                     }
 
-                    if (world->players[legacy_world::Slot(player_idx)].tech_applications[TECH_APP_EMISSIONS_GUIDANCE_SYSTEM] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                    if (world.players[legacy_world::Slot(player_idx)].tech_applications[TECH_APP_EMISSIONS_GUIDANCE_SYSTEM] == TECH_RESEARCH_STATUS_RESEARCHED) {
                         if (mini_level >= 2) {
                             weapon_mods[i] += WEAPON_MOD_FLAG_EMISSION_GUIDANCE;
                         }
@@ -1255,7 +1255,7 @@ namespace aidesign {
                 for (int16_t i = 0; i < count; ++i) {
                     uint16_t w_idx = weapon_indices[i];
                     if (w_idx != 0) {
-                        int32_t space = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), w_idx, 1, WEAPON_FIRING_ARC_FORWARD, 5, 0);
+                        int32_t space = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), w_idx, 1, WEAPON_FIRING_ARC_FORWARD, 5, 0);
                         int32_t score = (((int32_t)TECHDATA::weapons[w_idx].max_damage - max_shield) * 10) / space;
                         if (best_score < score) {
                             best_index = i;
@@ -1270,7 +1270,7 @@ namespace aidesign {
         }
 
         uint16_t mods = *out_weapon_mods;
-        int32_t space = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), *out_weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, *out_weapon_count, mods);
+        int32_t space = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), *out_weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, *out_weapon_count, mods);
         int16_t minimum_weapon_count = MIN_WEAPON_COUNTS[weapon_count_table_idx];
         int32_t fitting_weapon_count = available_space / space;
 
@@ -1280,13 +1280,13 @@ namespace aidesign {
                 *out_weapon_count = 5;
             }
 
-            space = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), *out_weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, *out_weapon_count, mods);
+            space = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), *out_weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, *out_weapon_count, mods);
             fitting_weapon_count = available_space / space;
 
             if (DESIGN::Should_Autodesign_Use_X3_Rack(
                     *out_weapon_count, fitting_weapon_count, minimum_weapon_count)) {
                 *out_weapon_count = DESIGN::Missile_Rack_Quantity(1);
-                space = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), *out_weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, *out_weapon_count, mods);
+                space = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), *out_weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, *out_weapon_count, mods);
                 fitting_weapon_count = available_space / space;
             }
 
@@ -1296,7 +1296,7 @@ namespace aidesign {
                     *out_weapon_mods = mods;
                 }
 
-                space = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), *out_weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, *out_weapon_count, mods);
+                space = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), *out_weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, *out_weapon_count, mods);
 
                 if ((available_space / space) < MIN_WEAPON_COUNTS[weapon_count_table_idx]) {
                     if (mods & WEAPON_MOD_FLAG_FAST) {
@@ -1304,13 +1304,13 @@ namespace aidesign {
                         *out_weapon_mods = mods;
                     }
 
-                    DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), *out_weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, *out_weapon_count, mods);
+                    DESIGN::Weapon_Space(world, factions::From_Player(player_idx), *out_weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, *out_weapon_count, mods);
                 }
             }
         }
     }
 
-    int32_t Add_Missile_Weapon_To_Design(game::s_game_state* world, int16_t difficulty, game::id_player player_idx, s_ship_design* design, int16_t* weapon_index_ptr, int32_t space_limit, int16_t ammo) {
+    int32_t Add_Missile_Weapon_To_Design(game::s_game_state& world, int16_t difficulty, game::id_player player_idx, s_ship_design* design, int16_t* weapon_index_ptr, int32_t space_limit, int16_t ammo) {
         const auto legacy_player = player_idx.id;
         if (legacy_player >= MAX_PLAYERS) return 0;
         uint16_t weapon_type = 0;
@@ -1324,7 +1324,7 @@ namespace aidesign {
             return 0;
         }
 
-        int32_t space_per_missile = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), (int16_t)weapon_type, 1, WEAPON_FIRING_ARC_FORWARD, modified_ammo, specials);
+        int32_t space_per_missile = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), (int16_t)weapon_type, 1, WEAPON_FIRING_ARC_FORWARD, modified_ammo, specials);
 
         int32_t total_possible = space_limit / space_per_missile;
 
@@ -1370,12 +1370,12 @@ namespace aidesign {
     finalize_index:
         (*weapon_index_ptr)++;
 
-            int32_t final_space_coeff = DESIGN::Weapon_Space(*world, factions::From_Player(player_idx), (int16_t)weapon_type, 1, WEAPON_FIRING_ARC_FORWARD, modified_ammo, specials);
+            int32_t final_space_coeff = DESIGN::Weapon_Space(world, factions::From_Player(player_idx), (int16_t)weapon_type, 1, WEAPON_FIRING_ARC_FORWARD, modified_ammo, specials);
         return final_space_coeff * total_missiles_added;
     }
 
     void Auto_Design_Ship(game::s_game& owner, int16_t difficulty, int32_t stardate, int16_t combat_x, game::id_player player_idx, s_ship_design* design, int16_t hull_idx) {
-        auto* world = &owner.world;
+        auto& world = owner.world;
         const auto legacy_player = player_idx.id;
         if (legacy_player >= MAX_PLAYERS) return;
         const auto& design_rules = rules;
@@ -1385,18 +1385,18 @@ namespace aidesign {
         int16_t weapon_slot_idx = 0;
         int32_t current_budget;
         char temp_name[16];
-        s_player* player = &world->players[legacy_world::Slot(player_idx)];
+        s_player* player = &world.players[legacy_world::Slot(player_idx)];
 
         ship_class = Get_Ship_Class(world, combat_x, player_idx);
 
         if (hull_idx == SHIP_SIZE_DOOM_STAR && (player->tech_applications[TECH_APP_STELLAR_CONVERTER] == TECH_RESEARCH_STATUS_RESEARCHED)) {
-            if (game_random::Random(*world, 4) < (uint32_t)(1 + design_rules.stellar_converter_chance)) {
+            if (game_random::Random(world, 4) < (uint32_t)(1 + design_rules.stellar_converter_chance)) {
                 ship_class = 6;
             }
         }
 
         if (player->tech_applications[TECH_APP_BLACK_HOLE_GENERATOR] == TECH_RESEARCH_STATUS_RESEARCHED && hull_idx > SHIP_SIZE_HUGE) {
-            if (game_random::Random(*world, 4) < (uint32_t)(1 + design_rules.black_hole_generator_chance)) {
+            if (game_random::Random(world, 4) < (uint32_t)(1 + design_rules.black_hole_generator_chance)) {
                 ship_class = 6;
             }
         }
@@ -1406,7 +1406,7 @@ namespace aidesign {
         if (hull_idx == SHIP_SIZE_DOOM_STAR) {
             design->picture_num = 0x2b; /* '+' */
         } else {
-        design->picture_num = (int8_t)game_random::Random(*world, 8) + (int8_t)hull_idx * 8 - 1;
+        design->picture_num = (int8_t)game_random::Random(world, 8) + (int8_t)hull_idx * 8 - 1;
         }
         uint8_t player_race = player->race;
         DESIGN::Get_Ship_Design_Name(player_race, hull_idx, (int16_t)(design->picture_num % 8), design->name, sizeof(design->name));
@@ -1418,12 +1418,12 @@ namespace aidesign {
 
         design->ship_type = 0;
         design->size = (int8_t)hull_idx;
-        design->shield_type = (int8_t)INITSHIP::Best_Ship_Shield(*world, factions::From_Player(player_idx));
-        design->ftl_type = (int8_t)INITSHIP::Best_Warp_Drive(*world, factions::From_Player(player_idx));
+        design->shield_type = (int8_t)INITSHIP::Best_Ship_Shield(world, factions::From_Player(player_idx));
+        design->ftl_type = (int8_t)INITSHIP::Best_Warp_Drive(world, factions::From_Player(player_idx));
         design->speed = static_cast<uint8_t>(
-            INITSHIP::Get_FTL_Speed(*world, factions::From_Player(player_idx), (int16_t)design->ftl_type));
-        design->computer_type = (int8_t)INITSHIP::Best_Computer(*world, factions::From_Player(player_idx));
-        design->armor_type = (int8_t)INITSHIP::Best_Armor(*world, factions::From_Player(player_idx));
+            INITSHIP::Get_FTL_Speed(world, factions::From_Player(player_idx), (int16_t)design->ftl_type));
+        design->computer_type = (int8_t)INITSHIP::Best_Computer(world, factions::From_Player(player_idx));
+        design->armor_type = (int8_t)INITSHIP::Best_Armor(world, factions::From_Player(player_idx));
 
         remaining_space = TECHDATA::hull_data[hull_idx].size;
         if (player->tech_applications[TECH_APP_MEGAFLUXERS] == TECH_RESEARCH_STATUS_RESEARCHED) {
@@ -1436,7 +1436,7 @@ namespace aidesign {
         }
 
         remaining_space -= DESIGN::Space_Given_M_Level(DESIGN::Shield_Space(design->shield_type, design->size),
-            DESIGN::Tech_Level(*world, player_idx, TECHDATA::shields[design->shield_type].tech_app_id), 0);
+            DESIGN::Tech_Level(world, player_idx, TECHDATA::shields[design->shield_type].tech_app_id), 0);
 
         const int16_t table_class = (ship_class == 7) ? 0 : ship_class;
         const s_allocation_profile* table =
@@ -1451,7 +1451,7 @@ namespace aidesign {
                 }
                 if (table->defense_special != -1) {
                     current_budget += (remaining_space * table->defense_special) / 100;
-                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world->players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
+                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world.players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
                     current_budget -= Add_Specials_To_Design(world, def_tbl, 19, player_idx, design, current_budget, &weapon_slot_idx);
                 }
                 if (table->fighters != -1) {
@@ -1475,7 +1475,7 @@ namespace aidesign {
                 }
                 if (table->defense_special != -1) {
                     current_budget += (remaining_space * table->defense_special) / 100;
-                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world->players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
+                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world.players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
                     current_budget -= Add_Specials_To_Design(world, def_tbl, 19, player_idx, design, current_budget, &weapon_slot_idx);
                 }
                 if (table->missile_weapon != -1) {
@@ -1499,7 +1499,7 @@ namespace aidesign {
                 }
                 if (table->defense_special != -1) {
                     current_budget += (remaining_space * table->defense_special) / 100;
-                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world->players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
+                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world.players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
                     current_budget -= Add_Specials_To_Design(world, def_tbl, 19, player_idx, design, current_budget, &weapon_slot_idx);
                 }
                 if (table->missile_special != -1) {
@@ -1527,7 +1527,7 @@ namespace aidesign {
                 }
                 if (table->defense_special != -1) {
                     current_budget += (remaining_space * table->defense_special) / 100;
-                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world->players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
+                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world.players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
                     current_budget -= Add_Specials_To_Design(world, def_tbl, 19, player_idx, design, current_budget, &weapon_slot_idx);
                 }
                 if (table->fighters != -1) {
@@ -1555,7 +1555,7 @@ namespace aidesign {
                 }
                 if (table->defense_special != -1) {
                     current_budget += (remaining_space * table->defense_special) / 100;
-                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world->players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
+                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world.players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
                     current_budget -= Add_Specials_To_Design(world, def_tbl, 19, player_idx, design, current_budget, &weapon_slot_idx);
                 }
                 if (table->heavy_beams != -1) {
@@ -1575,7 +1575,7 @@ namespace aidesign {
                 }
                 if (table->defense_special != -1) {
                     current_budget += (remaining_space * table->defense_special) / 100;
-                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world->players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
+                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world.players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
                     current_budget -= Add_Specials_To_Design(world, def_tbl, 19, player_idx, design, current_budget, &weapon_slot_idx);
                 }
                 if (table->special_weapon != -1) {
@@ -1612,7 +1612,7 @@ namespace aidesign {
                 }
                 if (table->defense_special != -1) {
                     current_budget += (remaining_space * table->defense_special) / 100;
-                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world->players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
+                    const s_spcl* def_tbl = Best_Weapons_Are_Beams(&world.players[0]) ? priorities.defense_priority.human_beams : priorities.defense_priority.human_non_beams;
                     current_budget -= Add_Specials_To_Design(world, def_tbl, 19, player_idx, design, current_budget, &weapon_slot_idx);
                 }
                 if (table->beam_special != -1) {
@@ -1640,7 +1640,7 @@ namespace aidesign {
         }
 
         design->previous_owner = factions::From_Legacy(legacy_player);
-        design->cost = DESIGN::Calculate_Design(*world, player_idx, design, &design->combat_speed);
+        design->cost = DESIGN::Calculate_Design(world, player_idx, design, &design->combat_speed);
         design->date_of_design = (uint16_t)stardate;
     }
 

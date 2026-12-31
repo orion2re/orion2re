@@ -47,7 +47,7 @@ namespace AIMOVE {
         const uint32_t i_ai = legacy_world::Slot(ctx.player_idx);
         s_player* p_ai = ctx.player;
         if (p_ai->sneak_attack_planet != game::NO_PLANET) {
-            if (AIBUILD::Player_War_Level(&world, ctx.player_idx) != 0) {
+            if (AIBUILD::Player_War_Level(world, ctx.player_idx) != 0) {
                 p_ai->sneak_attack_planet = game::NO_PLANET;
             }
         }
@@ -466,9 +466,9 @@ namespace AIMOVE {
         if (nonplayer) {
             uint32_t strength;
             if (in_nebula) {
-                strength = AIPOWER::Ship_Strength_Vs_Ships_In_Nebula(world, ctx->strategic_combat, ship_id, *nonplayer);
+                strength = AIPOWER::Ship_Strength_Vs_Ships_In_Nebula(*world, ctx->strategic_combat, ship_id, *nonplayer);
             } else {
-                strength = AIPOWER::Ship_Strength_Vs_Ships(world, ctx->strategic_combat, ship_id, *nonplayer);
+                strength = AIPOWER::Ship_Strength_Vs_Ships(*world, ctx->strategic_combat, ship_id, *nonplayer);
             }
 
             strength &= 0xffff;
@@ -563,7 +563,7 @@ namespace AIMOVE {
         }
 
         const auto offensive_stagepoint = p_ai->offensive_stagepoint;
-        int16_t war_level = AIBUILD::Player_War_Level(world, ctx->player_idx);
+        int16_t war_level = AIBUILD::Player_War_Level(*world, ctx->player_idx);
         ai->stars[world->stars.contains(offensive_stagepoint) ? offensive_stagepoint : game::NO_STAR].stage_weights[i_ai] += (war_level + 1) * total_stage_weight;
 
         for (int16_t ship_idx = 0; ship_idx < static_cast<int16_t>(world->ship_slots.size()); ++ship_idx) {
@@ -1501,7 +1501,7 @@ namespace AIMOVE {
                 {
                     const uint32_t star_idx = game::Star_Row(*world, location->star_id);
                     if (game::Has_Player_Colony(world->stars.at(location->star_id), i_ai)) {
-                        uint32_t strength = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(world, ctx->strategic_combat, game::Ship_Key_At_Slot(*world, s), factions::From_Player(ctx->player_idx));
+                        uint32_t strength = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(*world, ctx->strategic_combat, game::Ship_Key_At_Slot(*world, s), factions::From_Player(ctx->player_idx));
                         alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength += strength;
                         if (alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength == 0) {
                             alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength = 1;
@@ -1513,7 +1513,7 @@ namespace AIMOVE {
                 {
                     const uint32_t star_idx = game::Star_Row(*world, location->star_id);
                     if (game::Has_Player_Colony(world->stars.at(location->star_id), i_ai)) {
-                        uint32_t strength = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(world, ctx->strategic_combat, game::Ship_Key_At_Slot(*world, s), factions::From_Player(ctx->player_idx));
+                        uint32_t strength = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(*world, ctx->strategic_combat, game::Ship_Key_At_Slot(*world, s), factions::From_Player(ctx->player_idx));
                         alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength += strength;
                         if (alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength == 0) {
                             alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength = 1;
@@ -1891,12 +1891,12 @@ namespace AIMOVE {
                         int32_t buy_cost = COLCALC::Production_Cost_To_Buy(cost, spent);
                         if (buy_cost <= current_bc) {
                             spent = 0;
-                            added_strength += AIPOWER::Ship_Strength_Vs_Ships(world, ctx->strategic_combat, key, factions::From_Player(ctx->player_idx));
+                            added_strength += AIPOWER::Ship_Strength_Vs_Ships(*world, ctx->strategic_combat, key, factions::From_Player(ctx->player_idx));
                             producing_idx++;
                             current_bc -= buy_cost;
                         }
                     } else {
-                        added_strength += AIPOWER::Ship_Strength_Vs_Ships(world, ctx->strategic_combat, key, factions::From_Player(ctx->player_idx));
+                        added_strength += AIPOWER::Ship_Strength_Vs_Ships(*world, ctx->strategic_combat, key, factions::From_Player(ctx->player_idx));
                         spent -= cost;
                         producing_idx++;
                     }
@@ -1915,8 +1915,8 @@ namespace AIMOVE {
             }
         } else {
             uint32_t colony_worth = Enemy_Colony_Worth_To_Player(ai, world, colony_id, ctx->player_idx);
-            uint32_t defending_space = possible_space_strength + (AIPOWER::Colony_Space_Strength_Vs_Player(world, ctx->strategic_combat, colony_id, ctx->player_idx) & 0xFFFF);
-            uint32_t defending_ground = AIPOWER::Colony_Ground_Strength_Vs_Player(world, ctx->strategic_combat, colony_id, ctx->player_idx) & 0xFFFF;
+            uint32_t defending_space = possible_space_strength + (AIPOWER::Colony_Space_Strength_Vs_Player(*world, ctx->strategic_combat, colony_id, ctx->player_idx) & 0xFFFF);
+            uint32_t defending_ground = AIPOWER::Colony_Ground_Strength_Vs_Player(*world, ctx->strategic_combat, colony_id, ctx->player_idx) & 0xFFFF;
 
             uint32_t attack_space = total_space_strength + hostility_bonus;
             uint32_t attack_ground = total_bomb_strength + hostility_bonus;
@@ -2032,9 +2032,9 @@ namespace AIMOVE {
                 if (player_mask.test(i)) {
                     uint16_t strength;
                     if (in_nebula) {
-                        strength = AIPOWER::Ship_Strength_Vs_Ships_In_Nebula(world, strategic_combat, ship_id, factions::From_Legacy(i));
+                        strength = AIPOWER::Ship_Strength_Vs_Ships_In_Nebula(*world, strategic_combat, ship_id, factions::From_Legacy(i));
                     } else {
-                        strength = AIPOWER::Ship_Strength_Vs_Ships(world, strategic_combat, ship_id, factions::From_Legacy(i));
+                        strength = AIPOWER::Ship_Strength_Vs_Ships(*world, strategic_combat, ship_id, factions::From_Legacy(i));
                     }
 
                     if (strength < min_strength) {

@@ -918,11 +918,11 @@ DOCTEST_TEST_CASE("detached AI buying charges only its own budget once and uses 
     const auto live_player = live.players[0];
     const auto live_seed = live.random_seed;
     world->random_seed = 0;
-    AIBUILD::Empire_Buy_Outright(&ai, world.get(), game::id_player{0});
+    AIBUILD::Empire_Buy_Outright(&ai, *world, game::id_player{0});
     DOCTEST_CHECK(world->players[0].bc == 1000 - expected_cost);
     DOCTEST_CHECK(static_cast<int>(order.bought_outright) == 50);
     DOCTEST_CHECK(COLCALC::Colony_N_Turns_To_Produce(*world, &order) == 10);
-    AIBUILD::Empire_Buy_Outright(&ai, world.get(), game::id_player{0});
+    AIBUILD::Empire_Buy_Outright(&ai, *world, game::id_player{0});
     DOCTEST_CHECK(world->players[0].bc == 1000 - expected_cost);
     DOCTEST_CHECK(live.players[0] == live_player);
     DOCTEST_CHECK(live.colonies == live_colonies);
@@ -936,7 +936,7 @@ DOCTEST_TEST_CASE("detached AI buying charges only its own budget once and uses 
         other.producing[0] = game::Queued_Ship_Product(hull);
         other.production_spent = 50;
         other.production[ECON_INDUSTRY] = 5;
-        AIBUILD::Empire_Buy_Outright(&ai, &live, game::id_player{0});
+        AIBUILD::Empire_Buy_Outright(&ai, live, game::id_player{0});
         DOCTEST_CHECK(live.players[0].bc == 9000 - COLCALC::Production_Cost_To_Buy(200, 50));
         DOCTEST_CHECK(*world == *first_after);
     }
@@ -974,7 +974,7 @@ DOCTEST_TEST_CASE("detached autobuild eligibility uses its own tech and system q
     choice.weight.base = choice.weight.clamp.maximum = 100;
     AIBUILD::rules.autobuild.cutoff.mode = production_rules::CUTOFF_DISABLED;
     AIDATA::s_state ai{};
-    AIBUILD::Assign_Colony_New_Building(&ai, world.get(), GAME_DIFFICULTY_TUTOR, *colony, &target);
+    AIBUILD::Assign_Colony_New_Building(&ai, *world, GAME_DIFFICULTY_TUTOR, *colony, &target);
     DOCTEST_CHECK(target.producing[0] == BUILDING_ARTEMIS_SYSTEM_NET);
     DOCTEST_CHECK(live.colonies.at(*colony).producing[0] != BUILDING_ARTEMIS_SYSTEM_NET);
     auto& terraforming = TECHDATA::buildings[BUILDING_TERRAFORMING];
@@ -1528,7 +1528,7 @@ DOCTEST_TEST_CASE("attack forecast buys queued reinforcements at the supplied sh
     AIMOVE::s_ai_movement_context ctx{game::id_player{0}, &world->players[0], &work, world.get(), 0, 0};
     ai.ships[attacker].strengths[1] = 8;
     ai.stars[*star].possible_strengths[1][0][1] = 1;
-    DOCTEST_REQUIRE(AIPOWER::Ship_Strength_Vs_Ships(world.get(), 0, queued, game::owner_slot{0}) > 6);
+    DOCTEST_REQUIRE(AIPOWER::Ship_Strength_Vs_Ships(*world, 0, queued, game::owner_slot{0}) > 6);
     const auto would_flee = [&](int32_t budget) {
         world->players[1].bc = budget;
         int8_t attack_type = 0;

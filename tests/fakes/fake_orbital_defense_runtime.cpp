@@ -20,13 +20,13 @@ namespace MOX {
 
 namespace AIBUILD {
 
-    int16_t Player_War_Level(game::s_game_state*, game::id_player) {
+    int16_t Player_War_Level(game::s_game_state&, game::id_player) {
         return 1;
     }
     int16_t __cdecl Industry_Worth(const s_colony&) {
         return 100;
     }
-    bool __cdecl Colony_Is_Conquered(game::s_game_state*, s_colony*) {
+    bool __cdecl Colony_Is_Conquered(game::s_game_state&, s_colony*) {
         return false;
     }
     s_opponent_view Opponents(const game::s_game_state&, int16_t) { return {}; }
@@ -38,14 +38,14 @@ namespace AIBUILD {
         return 100;
     }
 
-    void Build_Production_Context(AIDATA::s_state*, game::s_game_state*, game::id_colony, const s_colony*, int32_t, production_rules::s_context* context) {
+    void Build_Production_Context(AIDATA::s_state*, game::s_game_state&, game::id_colony, const s_colony*, int32_t, production_rules::s_context* context) {
         *context = {};
     }
 
-    void __cdecl Force_Produce(game::s_game_state* state, game::id_colony* queue, uint32_t index, int32_t* count, game::colony_product product) {
+    void __cdecl Force_Produce(game::s_game_state& state, game::id_colony* queue, uint32_t index, int32_t* count, game::colony_product product) {
         DOCTEST_REQUIRE(*count == 1);
         DOCTEST_REQUIRE(index == 0);
-        state->colonies.at(queue[index]).producing[0] = product;
+        state.colonies.at(queue[index]).producing[0] = product;
         --*count;
     }
 } // namespace AIBUILD

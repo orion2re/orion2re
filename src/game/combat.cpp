@@ -468,7 +468,7 @@ namespace COMBAT {
         int16_t best_beam = INITSHIP::Best_Beam_Weapon(world, owner);
         int16_t best_bomb = INITSHIP::Best_Bomb_Weapon(world, world.rules.strategic_combat_flag, owner);
         int16_t best_shield = INITSHIP::Best_Ship_Shield(world, owner);
-        int16_t base_ocv = AIPOWER::Base_Generic_Ocv(&world, factions::Player(owner));
+        int16_t base_ocv = AIPOWER::Base_Generic_Ocv(world, factions::Player(owner));
         int16_t best_warp = INITSHIP::Best_Warp_Drive(world, owner);
 
         warp_bonus = (best_warp - 1) * 10;
@@ -694,7 +694,7 @@ namespace COMBAT {
         beam_id = INITSHIP::Best_Beam_Weapon(world, antaran);
         bomb_id = INITSHIP::Best_Bomb_Weapon(world, world.rules.strategic_combat_flag, antaran);
         shield_id = INITSHIP::Best_Ship_Shield(world, antaran);
-        ocv = AIPOWER::Base_Generic_Ocv(&world, game::NO_PLAYER);
+        ocv = AIPOWER::Base_Generic_Ocv(world, game::NO_PLAYER);
         armor_idx = INITSHIP::Best_Armor(world, antaran);
 
         // Explicit lookup based on struct layout and assembly
@@ -760,7 +760,7 @@ namespace COMBAT {
         qship->max_hits = (int16_t)(((int32_t)TECHDATA::hull_data[HULL_STAR_FORTRESS].strat_hits * 1000) / 100);
         qship->missile_defense_bonus = 0;
         qship->beam_defense_bonus = TECHDATA::hull_data[HULL_STAR_FORTRESS].strat_def_bonus + 45 /* 0x2d */;
-        qship->base_ocv = AIPOWER::Base_Generic_Ocv(&world, game::NO_PLAYER) + 45 /* 0x2d */;
+        qship->base_ocv = AIPOWER::Base_Generic_Ocv(world, game::NO_PLAYER) + 45 /* 0x2d */;
         qship->missile_damage_modifier = 0;
         qship->beam_damage_modifier = 105 /* 0x69 */;
         qship->structural_damage = 0;
