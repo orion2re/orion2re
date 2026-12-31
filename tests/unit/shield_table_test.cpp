@@ -7,7 +7,7 @@
 #include "../fixtures/planet_roster.h"
 
 namespace {
-    struct s_shield_state : test::s_game_state {
+    struct s_shield_state : test::s_local_game {
         test::s_saved_value<s_combat_data*> combat{MOX::combat_data};
         test::s_saved_value<int16_t> count{MOX::combat_total_ship_count};
         test::s_saved_value<game::owner_slot> defender{MOX::defending_faction};
@@ -47,19 +47,10 @@ namespace {
 #include "game/design.h"
 #include "game/ship_config.h"
 
-namespace {
-    game::s_game_state* AI_World_() {
-        return &game::current_state;
-    }
-}
-
 namespace TEST_SHIELD_TABLE {
-    void Reset_();
+    void Reset_(game::s_game_state& world);
     s_combat_data* Combat_Ship_(int16_t ship_idx = 0);
-    s_colony* Colony_();
     s_current_design* Design_();
-    s_player* Player_();
-    void Research_Special_(int16_t special_id);
     void Set_Combat_Special_(int16_t special_id);
     void Set_Design_Special_(int16_t special_id);
 }
@@ -82,7 +73,7 @@ DOCTEST_TEST_CASE("combat planet size handles Antares and normal colonies") {
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "AI ship strength uses the detached roster and target shields") {
-    TEST_SHIELD_TABLE::Reset_();
+    TEST_SHIELD_TABLE::Reset_(world);
     std::fill_n(TECHDATA::weapons, WEAPON_COUNT, s_tech_weapon_data{});
     std::fill_n(TECHDATA::shields, SHIELD_COUNT, s_tech_shield_data{});
     std::fill_n(TECHDATA::armor, ARMOR_COUNT, s_tech_armor_data{});
@@ -138,7 +129,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "AI ship strength uses nonplayer compu
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "Antaran Fortress loader uses configured weapon and special data") {
-    TEST_SHIELD_TABLE::Reset_();
+    TEST_SHIELD_TABLE::Reset_(world);
     s_combat_data* fortress = TEST_SHIELD_TABLE::Combat_Ship_();
 
     SHIP_CONFIG::antaran_fortress.primary_weapons[0] = {
@@ -188,7 +179,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "Antaran Fortress loader uses configur
     TECHDATA::weapons[WEAPON_ION_PULSE_CANNON].size = 1;
     COMBINIT::antaran_star_fortress_space = 1500;
 
-    COMBINIT::Load_Antaran_Star_Fortress(game::current_state);
+    COMBINIT::Load_Antaran_Star_Fortress(world);
 
     DOCTEST_CHECK(fortress->weapons[0].weapon_id == WEAPON_LASER_CANNON);
     DOCTEST_CHECK(fortress->weapons[0].arc ==
@@ -220,8 +211,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "Antaran Fortress loader uses configur
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "orbital Reinforced Hull multipliers remain positive above 127") {
-    TEST_SHIELD_TABLE::Reset_();
-    s_player* defender = TEST_SHIELD_TABLE::Player_();
+    TEST_SHIELD_TABLE::Reset_(world);
+    s_player* defender = &players[0];
     s_combat_data* satellite = TEST_SHIELD_TABLE::Combat_Ship_(1);
 
     TECHDATA::hull_data[HULL_STAR_BASE].structure_hp = 1;
@@ -242,13 +233,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "orbital Reinforced Hull multipliers r
         TECH_APP_NUCLEAR_MISSILE;
 
     MOX::combat_total_ship_count = 1;
-    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(world, HULL_STAR_BASE);
 
     DOCTEST_CHECK(satellite->structure_max == 255);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite priority uses grouped slot 6 and slot 14") {
-    TEST_SHIELD_TABLE::Reset_();
+    TEST_SHIELD_TABLE::Reset_(world);
     s_combat_data* satellite = TEST_SHIELD_TABLE::Combat_Ship_(1);
 
     COMBINIT::starbase_special[5][0] = SPECIAL_REFLECTION_FIELD;
@@ -256,12 +247,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite priority uses grouped slot 
     COMBINIT::starbase_special[5][2] = SPECIAL_STEALTH_FIELD;
     COMBINIT::starbase_special[13][0] = SPECIAL_ENERGY_ABSORBER;
 
-    TEST_SHIELD_TABLE::Research_Special_(SPECIAL_LIGHTNING_FIELD);
-    TEST_SHIELD_TABLE::Research_Special_(SPECIAL_STEALTH_FIELD);
-    TEST_SHIELD_TABLE::Research_Special_(SPECIAL_ENERGY_ABSORBER);
+    for (const int16_t special : {SPECIAL_LIGHTNING_FIELD, SPECIAL_STEALTH_FIELD, SPECIAL_ENERGY_ABSORBER}) {
+        players[0].tech_applications[TECHDATA::specials[special].tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
+    }
 
     COMBINIT::Load_Combat_Satellite_Specials(
-        satellite, TEST_SHIELD_TABLE::Player_());
+        satellite, &players[0]);
 
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         satellite->special_device_flags, SPECIAL_LIGHTNING_FIELD));
@@ -272,8 +263,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite priority uses grouped slot 
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "heavy satellite beams use all-round weapon pricing") {
-    TEST_SHIELD_TABLE::Reset_();
-    s_player* defender = TEST_SHIELD_TABLE::Player_();
+    TEST_SHIELD_TABLE::Reset_(world);
+    s_player* defender = &players[0];
 
     TECHDATA::hull_data[HULL_STAR_BASE].size = 400;
     TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
@@ -304,7 +295,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "heavy satellite beams use all-round w
         WEAPON_MOD_FLAG_CONTINUOUS |
         WEAPON_MOD_FLAG_EMISSION_GUIDANCE;
 
-    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(world, HULL_STAR_BASE);
 
     const s_combat_weapon_slot& heavy =
         TEST_SHIELD_TABLE::Combat_Ship_()->weapons[0];
@@ -312,7 +303,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "heavy satellite beams use all-round w
     DOCTEST_CHECK(heavy.specials ==
                   (WEAPON_MOD_FLAG_HEAVY_MOUNT |
                    WEAPON_MOD_FLAG_ARMOR_PIERCING));
-    const int expected_space = DESIGN::Weapon_Space(game::current_state,
+    const int expected_space = DESIGN::Weapon_Space(world,
         game::owner_slot{0}, WEAPON_LASER_CANNON, 1, WEAPON_FIRING_ARC_360,
         0, heavy.specials);
     DOCTEST_CHECK(heavy.count ==
@@ -323,15 +314,15 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "heavy satellite beams use all-round w
     defender->tech_applications[TECH_APP_EMISSIONS_GUIDANCE_SYSTEM] =
         TECH_RESEARCH_STATUS_RESEARCHED;
     MOX::combat_total_ship_count = 1;
-    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(world, HULL_STAR_BASE);
     DOCTEST_CHECK(
         (TEST_SHIELD_TABLE::Combat_Ship_(1)->weapons[0].specials &
          WEAPON_MOD_FLAG_EMISSION_GUIDANCE) != 0);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "normal satellite beam banks share costed allowed modifications") {
-    TEST_SHIELD_TABLE::Reset_();
-    s_player* defender = TEST_SHIELD_TABLE::Player_();
+    TEST_SHIELD_TABLE::Reset_(world);
+    s_player* defender = &players[0];
 
     TECHDATA::hull_data[HULL_STAR_BASE].size = 20000;
     TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
@@ -358,10 +349,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "normal satellite beam banks share cos
         WEAPON_MOD_FLAG_ARMOR_PIERCING |
         WEAPON_MOD_FLAG_AUTO_FIRE;
 
-    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(world, HULL_STAR_BASE);
 
     const uint16_t expected_mods = WEAPON_MOD_FLAG_ARMOR_PIERCING;
-    const int normal_space = DESIGN::Weapon_Space(game::current_state,
+    const int normal_space = DESIGN::Weapon_Space(world,
         game::owner_slot{0},
         WEAPON_LASER_CANNON,
         1,
@@ -385,8 +376,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "normal satellite beam banks share cos
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "point-defense satellite banks share costed allowed modifications") {
-    TEST_SHIELD_TABLE::Reset_();
-    s_player* defender = TEST_SHIELD_TABLE::Player_();
+    TEST_SHIELD_TABLE::Reset_(world);
+    s_player* defender = &players[0];
 
     TECHDATA::hull_data[HULL_STAR_BASE].size = 10000;
     TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
@@ -415,7 +406,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "point-defense satellite banks share c
         WEAPON_MOD_FLAG_CONTINUOUS |
         WEAPON_MOD_FLAG_AUTO_FIRE;
 
-    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(world, HULL_STAR_BASE);
 
     int pd_slot = -1;
     for (int slot = 0; slot < 8; ++slot) {
@@ -430,7 +421,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "point-defense satellite banks share c
 
     const uint16_t expected_mods =
         WEAPON_MOD_FLAG_POINT_DEFENSE | WEAPON_MOD_FLAG_CONTINUOUS;
-    const int pd_space = DESIGN::Weapon_Space(game::current_state,
+    const int pd_space = DESIGN::Weapon_Space(world,
         game::owner_slot{0},
         WEAPON_LASER_CANNON,
         1,
@@ -454,8 +445,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "point-defense satellite banks share c
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite missile banks distribute allowed mods and price ECCM as free") {
-    TEST_SHIELD_TABLE::Reset_();
-    s_player* defender = TEST_SHIELD_TABLE::Player_();
+    TEST_SHIELD_TABLE::Reset_(world);
+    s_player* defender = &players[0];
 
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].size = 1;
@@ -499,14 +490,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite missile banks distribute al
         WEAPON_MOD_FLAG_OVERLOADED;
     const uint16_t costed_mods =
         expected_mods & (uint16_t)~WEAPON_MOD_FLAG_ECCM;
-    const int missile_space = DESIGN::Weapon_Space(game::current_state,
+    const int missile_space = DESIGN::Weapon_Space(world,
         game::owner_slot{0},
         WEAPON_NUCLEAR_MISSILE,
         1,
         WEAPON_FIRING_ARC_360,
         20,
         costed_mods);
-    const int charged_eccm_space = DESIGN::Weapon_Space(game::current_state,
+    const int charged_eccm_space = DESIGN::Weapon_Space(world,
         game::owner_slot{0},
         WEAPON_NUCLEAR_MISSILE,
         1,
@@ -517,7 +508,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite missile banks distribute al
 
     TECHDATA::hull_data[HULL_STAR_BASE].size =
         (int16_t)(missile_space * 16);
-    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(world, HULL_STAR_BASE);
 
     int missile_count = 0;
     uint8_t missile_counts[3] = {};
@@ -553,7 +544,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite missile banks distribute al
     TECHDATA::hull_data[HULL_STAR_BASE].size =
         (int16_t)(missile_space * 300);
     MOX::combat_total_ship_count = 1;
-    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(world, HULL_STAR_BASE);
 
     missile_count = 0;
     missile_slot_count = 0;
@@ -584,9 +575,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "defense missile ECCM installation is 
     };
 
     for (const s_case& test : cases) {
-        TEST_SHIELD_TABLE::Reset_();
-        s_colony* colony = TEST_SHIELD_TABLE::Colony_();
-        s_player* defender = TEST_SHIELD_TABLE::Player_();
+        TEST_SHIELD_TABLE::Reset_(world);
+        s_colony* colony = &colonies[0];
+        s_player* defender = &players[0];
         colony->owner = legacy_world::Decode_Player_Slot(0);
         colony->planet_id = game::id_planet{0};
         colony->buildings[BUILDING_MISSILE_BASE] = 1;
@@ -608,7 +599,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "defense missile ECCM installation is 
         COMBINIT::defenses_allowed_mods.missile_torp =
             test.allowed ? WEAPON_MOD_FLAG_ECCM : 0;
 
-        COMBINIT::Load_Tactical_Colony(game::current_game, game::id_colony{0}, 0);
+        COMBINIT::Load_Tactical_Colony(owner, game::id_colony{0}, 0);
         bool found_missile_base_weapon = false;
         for (int slot = 0; slot < 8; ++slot) {
             const s_combat_weapon_slot& weapon =
@@ -623,7 +614,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "defense missile ECCM installation is 
 
         TECHDATA::hull_data[HULL_STAR_BASE].size = 400;
         MOX::combat_total_ship_count = 1;
-        COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
+        COMBINIT::Load_Combat_Satelite(world, HULL_STAR_BASE);
         bool found_orbital_weapon = false;
         for (int slot = 0; slot < 8; ++slot) {
             const s_combat_weapon_slot& weapon =
@@ -653,9 +644,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "planet extra specials follow building
     };
 
     for (const s_case& test : cases) {
-        TEST_SHIELD_TABLE::Reset_();
-        s_colony* colony = TEST_SHIELD_TABLE::Colony_();
-        s_player* defender = TEST_SHIELD_TABLE::Player_();
+        TEST_SHIELD_TABLE::Reset_(world);
+        s_colony* colony = &colonies[0];
+        s_player* defender = &players[0];
         colony->owner = legacy_world::Decode_Player_Slot(0);
         colony->planet_id = game::id_planet{0};
         colony->buildings[BUILDING_GROUND_BATTERIES] =
@@ -687,7 +678,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "planet extra specials follow building
                 TECH_RESEARCH_STATUS_RESEARCHED;
         }
 
-        COMBINIT::Load_Tactical_Colony(game::current_game, game::id_colony{0}, 0);
+        COMBINIT::Load_Tactical_Colony(owner, game::id_colony{0}, 0);
 
         s_combat_data* planet = TEST_SHIELD_TABLE::Combat_Ship_();
         DOCTEST_CHECK(struct_::Test_Bit_Field(
@@ -708,9 +699,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "planet extra specials follow building
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "planet defenses use configured eligible modifications") {
-    TEST_SHIELD_TABLE::Reset_();
-    s_colony* colony = TEST_SHIELD_TABLE::Colony_();
-    s_player* defender = TEST_SHIELD_TABLE::Player_();
+    TEST_SHIELD_TABLE::Reset_(world);
+    s_colony* colony = &colonies[0];
+    s_player* defender = &players[0];
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
     colony->buildings[BUILDING_GROUND_BATTERIES] = 1;
@@ -799,16 +790,16 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "planet defenses use configured eligib
         WEAPON_MOD_FLAG_OVERLOADED;
     const uint16_t missile_cost_mods =
         expected_missile_mods & (uint16_t)~WEAPON_MOD_FLAG_ECCM;
-    const int missile_space = DESIGN::Weapon_Space(game::current_state,
+    const int missile_space = DESIGN::Weapon_Space(world,
         game::owner_slot{0}, WEAPON_NUCLEAR_MISSILE, 1, WEAPON_FIRING_ARC_360,
         5, missile_cost_mods);
-    const int charged_eccm_space = DESIGN::Weapon_Space(game::current_state,
+    const int charged_eccm_space = DESIGN::Weapon_Space(world,
         game::owner_slot{0}, WEAPON_NUCLEAR_MISSILE, 1, WEAPON_FIRING_ARC_360,
         5, expected_missile_mods);
     DOCTEST_REQUIRE(missile_space > 0);
     DOCTEST_REQUIRE(charged_eccm_space > missile_space);
 
-    COMBINIT::Load_Tactical_Colony(game::current_game, game::id_colony{0}, 0);
+    COMBINIT::Load_Tactical_Colony(owner, game::id_colony{0}, 0);
 
     DOCTEST_CHECK(TEST_SHIELD_TABLE::Combat_Ship_()->weapons[0].specials ==
                   (WEAPON_MOD_FLAG_HEAVY_MOUNT |
@@ -852,9 +843,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "defense point-defense selection uses 
     };
 
     for (const s_case& test : cases) {
-        TEST_SHIELD_TABLE::Reset_();
-        s_colony* colony = TEST_SHIELD_TABLE::Colony_();
-        s_player* defender = TEST_SHIELD_TABLE::Player_();
+        TEST_SHIELD_TABLE::Reset_(world);
+        s_colony* colony = &colonies[0];
+        s_player* defender = &players[0];
         colony->owner = legacy_world::Decode_Player_Slot(0);
         colony->planet_id = game::id_planet{0};
         colony->buildings[BUILDING_GROUND_BATTERIES] = 1;
@@ -893,7 +884,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "defense point-defense selection uses 
             WEAPON_MOD_FLAG_POINT_DEFENSE |
             WEAPON_MOD_FLAG_AUTO_FIRE;
 
-        COMBINIT::Load_Tactical_Colony(game::current_game, game::id_colony{0}, 0);
+        COMBINIT::Load_Tactical_Colony(owner, game::id_colony{0}, 0);
         const s_combat_weapon_slot& ground_pd =
             TEST_SHIELD_TABLE::Combat_Ship_()->weapons[1];
         DOCTEST_CHECK((ground_pd.weapon_id == test.expected_weapon));
@@ -903,7 +894,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "defense point-defense selection uses 
 
         TECHDATA::hull_data[HULL_STAR_BASE].size = 400;
         MOX::combat_total_ship_count = 1;
-        COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
+        COMBINIT::Load_Combat_Satelite(world, HULL_STAR_BASE);
         bool found_orbital_pd = false;
         for (int slot = 0; slot < 8; ++slot) {
             const s_combat_weapon_slot& weapon =
@@ -921,7 +912,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "defense point-defense selection uses 
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite weapon space follows configured allocation") {
-    TEST_SHIELD_TABLE::Reset_();
+    TEST_SHIELD_TABLE::Reset_(world);
 
     DOCTEST_CHECK(COMBINIT::Satellite_Allocated_Space(
                       200, COMBINIT::satellite_space_allocation.heavy) == 104);
@@ -945,8 +936,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite weapon space follows config
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "odd satellite hull allocation matches tactical and AI counts") {
-    TEST_SHIELD_TABLE::Reset_();
-    s_player* defender = TEST_SHIELD_TABLE::Player_();
+    TEST_SHIELD_TABLE::Reset_(world);
+    s_player* defender = &players[0];
 
     MOX::combat_total_ship_count = 1;
     defender->tech_applications[TECH_APP_MEGAFLUXERS] = 0;
@@ -984,7 +975,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "odd satellite hull allocation matches
         0,
     };
 
-    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(world, HULL_STAR_BASE);
 
     const s_combat_data* satellite =
         TEST_SHIELD_TABLE::Combat_Ship_(1);
@@ -993,11 +984,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "odd satellite hull allocation matches
     DOCTEST_CHECK(satellite->weapons[2].count == 1);
     DOCTEST_CHECK(satellite->weapons[3].count == 2);
 
-    int accuracy = AIPOWER::Base_Generic_Ocv(AI_World_(), legacy_world::Player_Id(0)) -
-                   AIPOWER::Base_Generic_Dcv(AI_World_(), legacy_world::Player_Id(0)) + 100;
+    int accuracy = AIPOWER::Base_Generic_Ocv(&world, legacy_world::Player_Id(0)) -
+                   AIPOWER::Base_Generic_Dcv(&world, legacy_world::Player_Id(0)) + 100;
     if (accuracy < 10) accuracy = 10;
     if (accuracy > 100) accuracy = 100;
-    const int shield = AIPOWER::Get_Best_Ship_Shield_Value(game::current_state, TECHDATA::shields, game::owner_slot{0});
+    const int shield = AIPOWER::Get_Best_Ship_Shield_Value(world, TECHDATA::shields, game::owner_slot{0});
     const int heavy_damage = 15 - shield > 0 ? 15 - shield : 0;
     const int normal_damage = 10 - shield > 0 ? 10 - shield : 0;
     const int missile_damage = 10 - shield > 0 ? 10 - shield : 0;
@@ -1012,13 +1003,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "odd satellite hull allocation matches
     if (expected_strength <= 1) expected_strength = 1;
     expected_strength = expected_strength * 75 / 100;
 
-    DOCTEST_CHECK(AIPOWER::Satelite_Strength_Vs_Ships(AI_World_(), MOX::settings.strategic_combat_flag, 1, legacy_world::Player_Id(0), legacy_world::Player_Id(0)) ==
+    DOCTEST_CHECK(AIPOWER::Satelite_Strength_Vs_Ships(&world, MOX::settings.strategic_combat_flag, 1, legacy_world::Player_Id(0), legacy_world::Player_Id(0)) ==
                   expected_strength);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "Megafluxers keeps all orbital allocation sizes wide") {
-    TEST_SHIELD_TABLE::Reset_();
-    s_player* defender = TEST_SHIELD_TABLE::Player_();
+    TEST_SHIELD_TABLE::Reset_(world);
+    s_player* defender = &players[0];
     defender->tech_applications[TECH_APP_MEGAFLUXERS] =
         TECH_RESEARCH_STATUS_RESEARCHED;
     defender->tech_applications[TECH_APP_LASER_CANNON] =
@@ -1062,7 +1053,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "Megafluxers keeps all orbital allocat
     for (int16_t station_type : station_types) {
         TECHDATA::hull_data[station_type].size = 100;
         MOX::combat_total_ship_count = 1;
-        COMBINIT::Load_Combat_Satelite(game::current_state, station_type);
+        COMBINIT::Load_Combat_Satelite(world, station_type);
 
         int missile_count = 0;
         for (int slot = 0; slot < 8; ++slot) {
@@ -1079,7 +1070,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "Megafluxers keeps all orbital allocat
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "weapon arc cost and space modifiers are independent") {
-    TEST_SHIELD_TABLE::Reset_();
+    TEST_SHIELD_TABLE::Reset_(world);
     const int16_t weapon = WEAPON_LASER_CANNON;
     TECHDATA::weapons[weapon].type = WEAPON_TYPE_BEAM;
     TECHDATA::weapons[weapon].size = 100;
@@ -1094,36 +1085,36 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "weapon arc cost and space modifiers a
 
     const int16_t extended = WEAPON_FIRING_ARC_FORWARD_EXTENDED;
     const int16_t all_round = WEAPON_FIRING_ARC_360;
-    DOCTEST_CHECK(DESIGN::Weapon_Cost(game::current_state, weapon, 1, extended, 0, 0) == 101);
-    DOCTEST_CHECK(DESIGN::Weapon_Space(game::current_state, game::owner_slot{0}, weapon, 1, extended, 0, 0) == 102);
+    DOCTEST_CHECK(DESIGN::Weapon_Cost(world, weapon, 1, extended, 0, 0) == 101);
+    DOCTEST_CHECK(DESIGN::Weapon_Space(world, game::owner_slot{0}, weapon, 1, extended, 0, 0) == 102);
     DOCTEST_CHECK(DESIGN::One_Weapon_Space_Without_M_Level(
                       weapon, extended, 0, 0) == 102);
-    DOCTEST_CHECK(DESIGN::Weapon_Cost(game::current_state, weapon, 1, all_round, 0, 0) == 103);
-    DOCTEST_CHECK(DESIGN::Weapon_Space(game::current_state, game::owner_slot{0}, weapon, 1, all_round, 0, 0) == 104);
+    DOCTEST_CHECK(DESIGN::Weapon_Cost(world, weapon, 1, all_round, 0, 0) == 103);
+    DOCTEST_CHECK(DESIGN::Weapon_Space(world, game::owner_slot{0}, weapon, 1, all_round, 0, 0) == 104);
     DOCTEST_CHECK(DESIGN::One_Weapon_Space_Without_M_Level(
                       weapon, all_round, 0, 0) == 104);
 
     const int16_t combined = extended | all_round;
-    DOCTEST_CHECK(DESIGN::Weapon_Cost(game::current_state, weapon, 1, combined, 0, 0) == 101);
-    DOCTEST_CHECK(DESIGN::Weapon_Space(game::current_state, game::owner_slot{0}, weapon, 1, combined, 0, 0) == 102);
+    DOCTEST_CHECK(DESIGN::Weapon_Cost(world, weapon, 1, combined, 0, 0) == 101);
+    DOCTEST_CHECK(DESIGN::Weapon_Space(world, game::owner_slot{0}, weapon, 1, combined, 0, 0) == 102);
     DOCTEST_CHECK(DESIGN::One_Weapon_Space_Without_M_Level(
                       weapon, combined, 0, 0) == 102);
 
     DESIGN::arc_cost_and_space[DESIGN::WEAPON_ARC_MODIFIER_EXTENDED] =
         {0, 255};
-    DOCTEST_CHECK(DESIGN::Weapon_Cost(game::current_state, weapon, 1, extended, 0, 0) == 100);
-    DOCTEST_CHECK(DESIGN::Weapon_Space(game::current_state, game::owner_slot{0}, weapon, 1, extended, 0, 0) == 355);
+    DOCTEST_CHECK(DESIGN::Weapon_Cost(world, weapon, 1, extended, 0, 0) == 100);
+    DOCTEST_CHECK(DESIGN::Weapon_Space(world, game::owner_slot{0}, weapon, 1, extended, 0, 0) == 355);
     DOCTEST_CHECK(DESIGN::One_Weapon_Space_Without_M_Level(
                       weapon, extended, 0, 0) == 355);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "weapon space for NPC owners does not use player miniaturization") {
-    TEST_SHIELD_TABLE::Reset_();
-    game::current_state.player_count = 1;
+    TEST_SHIELD_TABLE::Reset_(world);
+    world.player_count = 1;
     constexpr auto weapon = WEAPON_LASER_CANNON;
     constexpr auto app = TECH_APP_LASER_CANNON;
     constexpr game::id_player player{0};
-    auto& record = game::current_state.players[player.id];
+    auto& record = world.players[player.id];
     TECHDATA::weapons[weapon].type = WEAPON_TYPE_BEAM;
     TECHDATA::weapons[weapon].size = 100;
     TECHDATA::weapons[weapon].tech_app_id = app;
@@ -1134,23 +1125,23 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "weapon space for NPC owners does not 
     record.tech_fields[TECH_FIELD_ADVANCED_CHEMISTRY] = TECH_RESEARCH_STATUS_RESEARCHED;
 
     const auto space = [&](game::owner_slot owner) {
-        return DESIGN::Weapon_Space(game::current_state, owner, weapon, 1, WEAPON_FIRING_ARC_FORWARD, 0, 0);
+        return DESIGN::Weapon_Space(world, owner, weapon, 1, WEAPON_FIRING_ARC_FORWARD, 0, 0);
     };
     const auto baseline = DESIGN::One_Weapon_Space_Without_M_Level(weapon, WEAPON_FIRING_ARC_FORWARD, 0, 0);
-    DOCTEST_CHECK(DESIGN::Tech_Level(game::current_state, player, app) == 1);
-    DOCTEST_CHECK(DESIGN::Tech_Level(game::current_state, game::NO_PLAYER, app) == 0);
+    DOCTEST_CHECK(DESIGN::Tech_Level(world, player, app) == 1);
+    DOCTEST_CHECK(DESIGN::Tech_Level(world, game::NO_PLAYER, app) == 0);
     DOCTEST_CHECK(space(game::owner_slot{MAX_PLAYERS}) == baseline);
     DOCTEST_CHECK(space(game::NO_OWNER) == baseline);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "AI shield estimates distinguish NPC factions and unowned ships") {
-    DOCTEST_CHECK(AIPOWER::Get_Best_Ship_Shield_Value(game::current_state, TECHDATA::shields, game::owner_slot{8}) == 6);
-    DOCTEST_CHECK(AIPOWER::Get_Best_Ship_Shield_Value(game::current_state, TECHDATA::shields, game::owner_slot{9}) == 8);
-    DOCTEST_CHECK(AIPOWER::Get_Best_Ship_Shield_Value(game::current_state, TECHDATA::shields, game::NO_OWNER) == 0);
+    DOCTEST_CHECK(AIPOWER::Get_Best_Ship_Shield_Value(world, TECHDATA::shields, game::owner_slot{8}) == 6);
+    DOCTEST_CHECK(AIPOWER::Get_Best_Ship_Shield_Value(world, TECHDATA::shields, game::owner_slot{9}) == 8);
+    DOCTEST_CHECK(AIPOWER::Get_Best_Ship_Shield_Value(world, TECHDATA::shields, game::NO_OWNER) == 0);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "shield capacity uses configured hull multipliers") {
-    TEST_SHIELD_TABLE::Reset_();
+    TEST_SHIELD_TABLE::Reset_(world);
     TECHDATA::shield_hull_multiplier[HULL_CRUISER] = 23;
     TECHDATA::shields[SHIELD_CLASS_V_SHIELD].shield_class = 5;
 
@@ -1159,7 +1150,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "shield capacity uses configured hull 
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "combat satellites select orbital defense shield rows") {
-    TEST_SHIELD_TABLE::Reset_();
+    TEST_SHIELD_TABLE::Reset_(world);
     s_combat_data* ship = TEST_SHIELD_TABLE::Combat_Ship_(1);
     ship->ship_id = game::NO_SHIP;
     ship->ftl_type = DRIVE_NO_DRIVE;
@@ -1172,7 +1163,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "combat satellites select orbital defe
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite shield rows remain stable across configured tactical sizes") {
-    TEST_SHIELD_TABLE::Reset_();
+    TEST_SHIELD_TABLE::Reset_(world);
     s_combat_data* ship = TEST_SHIELD_TABLE::Combat_Ship_(1);
     ship->ship_id = game::NO_SHIP;
     ship->ftl_type = DRIVE_NO_DRIVE;
@@ -1192,7 +1183,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite shield rows remain stable a
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "combat shield capacity keeps nebula and special behavior") {
-    TEST_SHIELD_TABLE::Reset_();
+    TEST_SHIELD_TABLE::Reset_(world);
     s_combat_data* ship = TEST_SHIELD_TABLE::Combat_Ship_();
     ship->ship_id = game::id_ship{static_cast<uint32_t>(4)};
     ship->size_class = SHIP_SIZE_HUGE;
@@ -1209,7 +1200,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "combat shield capacity keeps nebula a
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "design shield capacity applies Multi-Phased Shields after configured base") {
-    TEST_SHIELD_TABLE::Reset_();
+    TEST_SHIELD_TABLE::Reset_(world);
     s_current_design* design = TEST_SHIELD_TABLE::Design_();
     design->ship_size = SHIP_SIZE_TITAN;
     design->shield = SHIELD_CLASS_VII_SHIELD;
@@ -1222,7 +1213,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "design shield capacity applies Multi-
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "design Hard Shields use configured damage reduction") {
-    TEST_SHIELD_TABLE::Reset_();
+    TEST_SHIELD_TABLE::Reset_(world);
     TEST_SHIELD_TABLE::Design_()->shield = SHIELD_CLASS_I_SHIELD;
     TEST_SHIELD_TABLE::Set_Design_Special_(SPECIAL_HARD_SHIELDS);
     TECHDATA::hard_shields_damage_reduction = 8;
@@ -1231,7 +1222,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "design Hard Shields use configured da
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "ESD bonus scales additional structural damage") {
-    TEST_SHIELD_TABLE::Reset_();
+    TEST_SHIELD_TABLE::Reset_(world);
 
     TECHDATA::esd_bonus = 50;
     DOCTEST_CHECK(TECHDATA::Extra_Structural_Damage(7) == 3);

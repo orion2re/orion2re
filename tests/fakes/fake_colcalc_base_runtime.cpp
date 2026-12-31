@@ -1,7 +1,6 @@
 #include "pch.h"
 
 namespace {
-    auto& players = game::current_state.players;
     int32_t breakthrough_chance;
     int32_t research_cost;
     uint32_t random_value;
@@ -10,7 +9,6 @@ namespace {
 
 namespace TEST_COLCALC_BASE {
     void Reset_() {
-        players = ::player_roster::Make_Roster();
         breakthrough_chance = 0;
         research_cost = 0;
         random_value = 100;

@@ -6,28 +6,25 @@
 
 namespace {
     s_combat_data combat_data[2];
-    test_colonies::Slots<1> colonies;
     s_current_design current_design;
-
-    auto& players = game::current_state.players;
 }
 
 namespace TEST_SHIELD_TABLE {
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         memset(combat_data, 0, sizeof(combat_data));
-        colonies.Reset();
+        test_colonies::Reset(world, 1);
         memset(&current_design, 0, sizeof(current_design));
         memset(&MOX::settings, 0, sizeof(MOX::settings));
-        test_planets::Reset(1);
-        players = ::player_roster::Make_Roster();
+        test_planets::Reset(world, 1);
+        world.players = ::player_roster::Make_Roster();
         MOX::combat_data = ::combat_data;
         MOX::design = &current_design;
-        test_planets::Reset(1);
+        test_planets::Reset(world, 1);
 
         MOX::combat_total_ship_count = 0;
         MOX::defending_faction = factions::From_Legacy(0);
         MOX::local_player = game::id_player{0};
-        game::current_state.player_count = 1;
+        world.player_count = 1;
         MOX::in_nebula_flag = 0;
         COMBINIT::defenses_allowed_mods = {
             WEAPON_MOD_FLAG_HEAVY_MOUNT |
@@ -92,21 +89,8 @@ namespace TEST_SHIELD_TABLE {
         return &combat_data[ship_idx];
     }
 
-    s_colony* Colony_() {
-        return &colonies[0];
-    }
-
     s_current_design* Design_() {
         return &current_design;
-    }
-
-    s_player* Player_() {
-        return &players[0];
-    }
-
-    void Research_Special_(int16_t special_id) {
-        players[0].tech_applications[TECHDATA::specials[special_id].tech_app_id] =
-            TECH_RESEARCH_STATUS_RESEARCHED;
     }
 
     void Set_Combat_Special_(int16_t special_id) {
