@@ -9,7 +9,7 @@
 #include "game/techdata.h"
 
 namespace TEST_BOARDING {
-    void Reset_();
+    void Reset_(game::s_game_state& world);
     int16_t Killed_Officer_();
     int16_t Pooled_Officer_();
     void Set_Combat_Shield_Max_(int16_t value);
@@ -18,8 +18,8 @@ namespace TEST_BOARDING {
     void Set_Boarding_Strengths_(int16_t attacker, int16_t defender);
     const std::vector<uint32_t>& Random_Bounds_();
     invasion::s_ground_combat_roll_caps Capture_Roll_Caps_();
-    void Prepare_Long_Raid_();
-    void Prepare_Oversized_Raid_();
+    void Prepare_Long_Raid_(game::s_game_state& world);
+    void Prepare_Oversized_Raid_(game::s_game_state& world);
     const char* Last_Raid_Message_();
     int16_t Boarding_Attacker_Bonus_();
     int16_t Boarding_Defender_Bonus_();
@@ -35,8 +35,19 @@ namespace TEST_BOARDING {
     int Network_Wait_Count_();
 }
 
-DOCTEST_TEST_CASE("boarding defensive range uses real movement and turning costs") {
-    TEST_BOARDING::Reset_();
+namespace {
+    struct s_boarding_fixture {
+        std::unique_ptr<game::s_game> storage = std::make_unique<game::s_game>();
+        game::s_game& owner = *storage;
+        game::s_game_state& world = owner.world;
+        test_ships::s_rows ships{world};
+
+        void Reset() { TEST_BOARDING::Reset_(world); }
+    };
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "boarding defensive range uses real movement and turning costs") {
+    Reset();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[1].owner = factions::From_Legacy(1);
     MOX::combat_data[1].x = 3;
@@ -46,7 +57,7 @@ DOCTEST_TEST_CASE("boarding defensive range uses real movement and turning costs
     MOX::combat_data[0].weapons[0].shots_left = 1;
     TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
     DOCTEST_CHECK(CMBTMOV1::Move_Cost(1, 0, 0) == 5);
-    DOCTEST_CHECK(CMBTFIR2::Max_Defensive_Fire_Range(game::current_state, game::current_combat, 0) == 5);
+    DOCTEST_CHECK(CMBTFIR2::Max_Defensive_Fire_Range(world, game::current_combat, 0) == 5);
     MOX::combat_data[1].facing_dir = (MOX::combat_data[1].facing_dir + 8) % 16;
     DOCTEST_CHECK(CMBTMOV1::Turn_Cost(1) == 2);
     DOCTEST_CHECK(CMBTMOV1::Move_Cost(1, 0, 0) == 21);
@@ -59,11 +70,11 @@ DOCTEST_TEST_CASE("boarding defensive range uses real movement and turning costs
     DOCTEST_CHECK(CMBTMOV1::Move_Cost(1, 0, 0) == 5);
 }
 
-DOCTEST_TEST_CASE("boarding range helpers preserve missile coordinates and initiative stasis rules") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "boarding range helpers preserve missile coordinates and initiative stasis rules") {
+    Reset();
     MOX::missile[0].x = 60;
     MOX::missile[0].y = 80;
-    DOCTEST_CHECK(CMBTAI::Range_To_Missile(game::current_state, game::current_combat, 0, 0) == 2);
+    DOCTEST_CHECK(CMBTAI::Range_To_Missile(world, game::current_combat, 0, 0) == 2);
     MOX::combat_data[1].stasis_source_idx = 0;
     DOCTEST_CHECK_FALSE(COMBAT1::Combat_Ship_Participates_In_Turn_Order(1, false));
     MOX::combat_init = 1;
@@ -72,57 +83,56 @@ DOCTEST_TEST_CASE("boarding range helpers preserve missile coordinates and initi
     DOCTEST_CHECK_FALSE(COMBAT1::Combat_Ship_Participates_In_Turn_Order(1, false));
 }
 
-DOCTEST_TEST_CASE("boarding rejects targets in stasis") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "boarding rejects targets in stasis") {
+    Reset();
     MOX::combat_data[1].stasis_source_idx = 0;
 
     DOCTEST_CHECK(
-        BOARDING::Filter_Boarding(game::current_state, game::current_combat, 0, 1) ==
+        BOARDING::Filter_Boarding(world, game::current_combat, 0, 1) ==
         BOARDING::e_boarding_filter::target_in_stasis);
 }
 
-DOCTEST_TEST_CASE("classic boarding permits black-hole affected ships") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "classic boarding permits black-hole affected ships") {
+    Reset();
     MOX::combat_data[0].black_hole_source_idx = 1;
     MOX::combat_data[1].black_hole_source_idx = 0;
 
     DOCTEST_CHECK(
-        BOARDING::Filter_Boarding(game::current_state, game::current_combat, 0, 1) ==
+        BOARDING::Filter_Boarding(world, game::current_combat, 0, 1) ==
         BOARDING::e_boarding_filter::allowed);
 }
 
-DOCTEST_TEST_CASE("disabled black-hole boarding filters both participants") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "disabled black-hole boarding filters both participants") {
+    Reset();
     BOARDING::board_in_black_hole = 0;
     MOX::combat_data[1].black_hole_source_idx = 0;
 
     DOCTEST_CHECK(
-        BOARDING::Filter_Boarding(game::current_state, game::current_combat, 0, 1) ==
+        BOARDING::Filter_Boarding(world, game::current_combat, 0, 1) ==
         BOARDING::e_boarding_filter::target_in_black_hole);
 
     MOX::combat_data[1].black_hole_source_idx = COMBAT_SHIP_NONE;
     MOX::combat_data[0].black_hole_source_idx = 1;
     DOCTEST_CHECK(
-        BOARDING::Filter_Boarding(game::current_state, game::current_combat, 0, 1) ==
+        BOARDING::Filter_Boarding(world, game::current_combat, 0, 1) ==
         BOARDING::e_boarding_filter::attacker_in_black_hole);
 }
 
-DOCTEST_TEST_CASE("boarding rejects phased-out targets") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "boarding rejects phased-out targets") {
+    Reset();
     MOX::combat_data[1].special_status_flag = 4;
 
     DOCTEST_CHECK(
-        BOARDING::Filter_Boarding(game::current_state, game::current_combat, 0, 1) ==
+        BOARDING::Filter_Boarding(world, game::current_combat, 0, 1) ==
         BOARDING::e_boarding_filter::target_phased_out);
 }
 
-DOCTEST_TEST_CASE("boarding filter uses the supplied arena for range and operability") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "boarding filter uses the supplied arena for range and operability") {
+    Reset();
     auto arena = std::make_unique<game::s_combat_context>();
     std::array units{game::current_combat.combat_data[0], game::current_combat.combat_data[1]};
     arena->combat_data = units.data();
     arena->combat_total_ship_count = 2;
-    const auto& world = game::current_state;
     units[1].special_status_flag = 4;
     units[1].x = BOARDING::board_range.normal + 1;
     const auto filter = [&] { return BOARDING::Filter_Boarding(world, *arena, 0, 1); };
@@ -136,8 +146,8 @@ DOCTEST_TEST_CASE("boarding filter uses the supplied arena for range and operabi
     DOCTEST_CHECK((game::current_combat.combat_data[1].special_status_flag == 0));
 }
 
-DOCTEST_TEST_CASE("manual boarding warns when the target is phased out") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "manual boarding warns when the target is phased out") {
+    Reset();
     MOX::cur_ship = 0;
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[0].marine_count = 1;
@@ -145,7 +155,7 @@ DOCTEST_TEST_CASE("manual boarding warns when the target is phased out") {
     MOX::combat_data[1].ftl_type = DRIVE_NO_DRIVE;
     MOX::combat_data[1].special_status_flag = 4;
 
-    COMBAT1::Initiate_Boarding_Action(game::current_game, 0, 1);
+    COMBAT1::Initiate_Boarding_Action(owner, 0, 1);
 
     DOCTEST_CHECK(TEST_BOARDING::Warning_Count_() == 1);
     DOCTEST_CHECK(
@@ -154,8 +164,8 @@ DOCTEST_TEST_CASE("manual boarding warns when the target is phased out") {
     DOCTEST_CHECK(TEST_BOARDING::Boarding_Init_Count_() == 0);
 }
 
-DOCTEST_TEST_CASE("manual black-hole warning precedes the no-marines rejection") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "manual black-hole warning precedes the no-marines rejection") {
+    Reset();
     BOARDING::board_in_black_hole = 0;
     MOX::cur_ship = 0;
     MOX::combat_data[0].owner = factions::From_Legacy(0);
@@ -164,7 +174,7 @@ DOCTEST_TEST_CASE("manual black-hole warning precedes the no-marines rejection")
     MOX::combat_data[1].ftl_type = DRIVE_NO_DRIVE;
     MOX::combat_data[1].black_hole_source_idx = 0;
 
-    COMBAT1::Initiate_Boarding_Action(game::current_game, 0, 1);
+    COMBAT1::Initiate_Boarding_Action(owner, 0, 1);
 
     DOCTEST_CHECK(TEST_BOARDING::Warning_Count_() == 1);
     DOCTEST_CHECK(
@@ -173,8 +183,8 @@ DOCTEST_TEST_CASE("manual black-hole warning precedes the no-marines rejection")
     DOCTEST_CHECK(TEST_BOARDING::Boarding_Init_Count_() == 0);
 }
 
-DOCTEST_TEST_CASE("manual network boarding sends one boarding action") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "manual network boarding sends one boarding action") {
+    Reset();
     MOX::cur_ship = 0;
     MOX::combat_data[0].owner = game::owner_slot{0};
     MOX::combat_data[0].marine_count = 6;
@@ -185,7 +195,7 @@ DOCTEST_TEST_CASE("manual network boarding sends one boarding action") {
     MOX::net_flag = 1;
     TEST_BOARDING::Set_Boarding_Popup_(2, 3);
 
-    COMBAT1::Initiate_Boarding_Action(game::current_game, 0, 1);
+    COMBAT1::Initiate_Boarding_Action(owner, 0, 1);
 
     DOCTEST_REQUIRE(TEST_BOARDING::Network_Message_Count_() == 1);
     const auto& message = TEST_BOARDING::Last_Network_Message_();
@@ -196,8 +206,8 @@ DOCTEST_TEST_CASE("manual network boarding sends one boarding action") {
     DOCTEST_CHECK(TEST_BOARDING::Network_Wait_Count_() == 1);
 }
 
-DOCTEST_TEST_CASE("AI boarding silently rejects phased-out targets") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "AI boarding silently rejects phased-out targets") {
+    Reset();
     MOX::cur_ship = 0;
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[0].marine_count = 1;
@@ -205,13 +215,13 @@ DOCTEST_TEST_CASE("AI boarding silently rejects phased-out targets") {
     MOX::combat_data[1].ftl_type = DRIVE_NO_DRIVE;
     MOX::combat_data[1].special_status_flag = 4;
 
-    DOCTEST_CHECK(CMBTAI::Boarding_Action_Type(game::current_state, 0, 1) == 0);
+    DOCTEST_CHECK(CMBTAI::Boarding_Action_Type(world, 0, 1) == 0);
     DOCTEST_CHECK(TEST_BOARDING::Warning_Count_() == 0);
     DOCTEST_CHECK(TEST_BOARDING::Boarding_Init_Count_() == 0);
 }
 
-DOCTEST_TEST_CASE("AI rejects transporter-only Damper boarding when divisor is zero") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "AI rejects transporter-only Damper boarding when divisor is zero") {
+    Reset();
     MOX::cur_ship = 0;
     MOX::combat_data[0].owner = factions::From_Legacy(8);
     MOX::combat_data[0].marine_count = 12;
@@ -225,15 +235,15 @@ DOCTEST_TEST_CASE("AI rejects transporter-only Damper boarding when divisor is z
         MOX::combat_data[1].special_device_flags, SPECIAL_DAMPER_FIELD);
     BOARDING::boarding.damper_survival_divisor = 0;
 
-    DOCTEST_CHECK(CMBTAI::Boarding_Action_Type(game::current_state, 0, 1) == 0);
+    DOCTEST_CHECK(CMBTAI::Boarding_Action_Type(world, 0, 1) == 0);
 
     MOX::combat_data[1].current_speed = 0;
     MOX::combat_data[1].x = 3;
-    DOCTEST_CHECK(CMBTAI::Boarding_Action_Type(game::current_state, 0, 1) == 1);
+    DOCTEST_CHECK(CMBTAI::Boarding_Action_Type(world, 0, 1) == 1);
 }
 
-DOCTEST_TEST_CASE("AI boarding applies Damper attrition without sending a network action") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "AI boarding applies Damper attrition without sending a network action") {
+    Reset();
     MOX::cur_ship = 0;
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[0].marine_count = 12;
@@ -252,7 +262,7 @@ DOCTEST_TEST_CASE("AI boarding applies Damper attrition without sending a networ
     MOX::net_flag = 1;
     TEST_BOARDING::Set_Raid_Choice_(1);
 
-    CMBTAI::Resolve_Ai_Boarding(game::current_game, 0, 1, 1);
+    CMBTAI::Resolve_Ai_Boarding(owner, 0, 1, 1);
 
     DOCTEST_CHECK(TEST_BOARDING::Network_Message_Count_() == 0);
     DOCTEST_CHECK(TEST_BOARDING::Network_Wait_Count_() == 1);
@@ -260,8 +270,8 @@ DOCTEST_TEST_CASE("AI boarding applies Damper attrition without sending a networ
     DOCTEST_CHECK(CMBTFIR2::Already_Boarded(0) != 0);
 }
 
-DOCTEST_TEST_CASE("AI cancels boarding when positive Damper attrition leaves no survivor") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "AI cancels boarding when positive Damper attrition leaves no survivor") {
+    Reset();
     MOX::combat_data[0].marine_count = 6;
     MOX::combat_data[0].x = 0;
     MOX::combat_data[1].current_speed = 1;
@@ -272,14 +282,14 @@ DOCTEST_TEST_CASE("AI cancels boarding when positive Damper attrition leaves no 
         MOX::combat_data[1].special_device_flags, SPECIAL_DAMPER_FIELD);
     BOARDING::boarding.damper_survival_divisor = 7;
 
-    CMBTAI::Resolve_Ai_Boarding(game::current_game, 0, 1, 1);
+    CMBTAI::Resolve_Ai_Boarding(owner, 0, 1, 1);
 
     DOCTEST_CHECK(TEST_BOARDING::Network_Message_Count_() == 0);
     DOCTEST_CHECK(MOX::combat_data[0].marine_count == 3);
 }
 
-DOCTEST_TEST_CASE("AI resolver preserves marines for a prohibited zero divisor") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "AI resolver preserves marines for a prohibited zero divisor") {
+    Reset();
     MOX::combat_data[0].marine_count = 12;
     MOX::combat_data[0].x = 0;
     MOX::combat_data[1].current_speed = 1;
@@ -290,24 +300,24 @@ DOCTEST_TEST_CASE("AI resolver preserves marines for a prohibited zero divisor")
         MOX::combat_data[1].special_device_flags, SPECIAL_DAMPER_FIELD);
     BOARDING::boarding.damper_survival_divisor = 0;
 
-    CMBTAI::Resolve_Ai_Boarding(game::current_game, 0, 1, 1);
+    CMBTAI::Resolve_Ai_Boarding(owner, 0, 1, 1);
 
     DOCTEST_CHECK(MOX::combat_data[0].marine_count == 12);
 }
 
-DOCTEST_TEST_CASE("classic captures retain marines above hull capacity") {
-    TEST_BOARDING::Reset_();
-    MOX::combat_data[1].ship_id = test_ships::Rows(game::current_state)[1].id;
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "classic captures retain marines above hull capacity") {
+    Reset();
+    MOX::combat_data[1].ship_id = ships[1].id;
     MOX::combat_data[1].size_class = HULL_CRUISER;
     TECHDATA::hull_data[HULL_CRUISER].marines = 12;
 
     DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 20) == 20);
 }
 
-DOCTEST_TEST_CASE("enabled capture limits account for working troop pods") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "enabled capture limits account for working troop pods") {
+    Reset();
     BOARDING::kill_excess_marines_after_capture = 1;
-    MOX::combat_data[1].ship_id = test_ships::Rows(game::current_state)[1].id;
+    MOX::combat_data[1].ship_id = ships[1].id;
     MOX::combat_data[1].ftl_type = DRIVE_HYPER_DRIVE;
     MOX::combat_data[1].size_class = HULL_CRUISER;
     TECHDATA::hull_data[HULL_CRUISER].marines = 12;
@@ -323,8 +333,8 @@ DOCTEST_TEST_CASE("enabled capture limits account for working troop pods") {
     DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 30) == 12);
 }
 
-DOCTEST_TEST_CASE("captured bases use orbital hull marine capacity") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "captured bases use orbital hull marine capacity") {
+    Reset();
     BOARDING::kill_excess_marines_after_capture = 1;
     MOX::combat_data[1].ship_id = game::NO_SHIP;
     MOX::combat_data[1].ftl_type = DRIVE_NO_DRIVE;
@@ -334,10 +344,10 @@ DOCTEST_TEST_CASE("captured bases use orbital hull marine capacity") {
     DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 30) == 20);
 }
 
-DOCTEST_TEST_CASE("persistent driveless ships use their own marine capacity") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "persistent driveless ships use their own marine capacity") {
+    Reset();
     BOARDING::kill_excess_marines_after_capture = 1;
-    MOX::combat_data[1].ship_id = test_ships::Rows(game::current_state)[1].id;
+    MOX::combat_data[1].ship_id = ships[1].id;
     MOX::combat_data[1].ftl_type = DRIVE_NO_DRIVE;
     MOX::combat_data[1].size_class = HULL_CRUISER;
     TECHDATA::hull_data[HULL_CRUISER].marines = 12;
@@ -346,10 +356,10 @@ DOCTEST_TEST_CASE("persistent driveless ships use their own marine capacity") {
     DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 30) == 12);
 }
 
-DOCTEST_TEST_CASE("capture limits preserve unsigned hull marine capacities") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "capture limits preserve unsigned hull marine capacities") {
+    Reset();
     BOARDING::kill_excess_marines_after_capture = 1;
-    MOX::combat_data[1].ship_id = test_ships::Rows(game::current_state)[1].id;
+    MOX::combat_data[1].ship_id = ships[1].id;
     MOX::combat_data[1].ftl_type = DRIVE_HYPER_DRIVE;
     MOX::combat_data[1].size_class = HULL_CRUISER;
     TECHDATA::hull_data[HULL_CRUISER].marines = UINT16_MAX;
@@ -361,8 +371,8 @@ DOCTEST_TEST_CASE("capture limits preserve unsigned hull marine capacities") {
     DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 30) == 30);
 }
 
-DOCTEST_TEST_CASE("generated Antaran ships use normal hull marine capacity") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "generated Antaran ships use normal hull marine capacity") {
+    Reset();
     BOARDING::kill_excess_marines_after_capture = 1;
     MOX::combat_data[1].ship_id = game::NO_SHIP;
     MOX::combat_data[1].ftl_type = DRIVE_HYPER_DRIVE;
@@ -373,8 +383,8 @@ DOCTEST_TEST_CASE("generated Antaran ships use normal hull marine capacity") {
     DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 30) == 12);
 }
 
-DOCTEST_TEST_CASE("capture includes both ships' crew experience bonuses") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "capture includes both ships' crew experience bonuses") {
+    Reset();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[0].crew_quality = CREW_QUALITY_VETERAN;
     MOX::combat_data[1].owner = factions::From_Legacy(1);
@@ -382,86 +392,86 @@ DOCTEST_TEST_CASE("capture includes both ships' crew experience bonuses") {
     MOX::crew_data[CREW_QUALITY_VETERAN].ground = 10;
     MOX::crew_data[CREW_QUALITY_ELITE].ground = 15;
 
-    CMBTFIR2::Resolve_Capture(game::current_game, 0, 1, 1, 0, 0);
+    CMBTFIR2::Resolve_Capture(owner, 0, 1, 1, 0, 0);
 
     DOCTEST_CHECK(TEST_BOARDING::Boarding_Attacker_Bonus_() == 10);
     DOCTEST_CHECK(TEST_BOARDING::Boarding_Defender_Bonus_() == 15);
 }
 
-DOCTEST_TEST_CASE("capture report strengths include AI difficulty modifiers") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "capture report strengths include AI difficulty modifiers") {
+    Reset();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[1].owner = factions::From_Legacy(1);
 
-    CMBTFIR2::Resolve_Capture(game::current_game, 0, 1, 1, 0, 0);
+    CMBTFIR2::Resolve_Capture(owner, 0, 1, 1, 0, 0);
 
     DOCTEST_CHECK(TEST_BOARDING::Paragraph_Value_(6) == 100);
     DOCTEST_CHECK(TEST_BOARDING::Paragraph_Value_(7) == 0);
 }
 
-DOCTEST_TEST_CASE("classic telepathic recapture retains captured state") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "classic telepathic recapture retains captured state") {
+    Reset();
     MOX::combat_data[1].owner = factions::From_Legacy(1);
     MOX::combat_data[1].is_captured = 1;
-    game::current_state.players[0].traits[TRAIT_TELEPATHIC] = 1;
+    world.players[0].traits[TRAIT_TELEPATHIC] = 1;
 
-    CMBTFIR2::Capture_Ship(game::current_game, 1, 0, 0);
+    CMBTFIR2::Capture_Ship(owner, 1, 0, 0);
 
     DOCTEST_CHECK(factions::Legacy_Code(MOX::combat_data[1].owner) == 0);
     DOCTEST_CHECK(MOX::combat_data[1].is_captured == 1);
 }
 
-DOCTEST_TEST_CASE("enabled telepathic recapture clears captured state") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "enabled telepathic recapture clears captured state") {
+    Reset();
     BOARDING::telepathic_multiple_capture = 1;
     MOX::combat_data[1].owner = factions::From_Legacy(1);
     MOX::combat_data[1].is_captured = 1;
-    game::current_state.players[0].traits[TRAIT_TELEPATHIC] = 1;
+    world.players[0].traits[TRAIT_TELEPATHIC] = 1;
 
-    CMBTFIR2::Capture_Ship(game::current_game, 1, 0, 0);
+    CMBTFIR2::Capture_Ship(owner, 1, 0, 0);
 
     DOCTEST_CHECK(factions::Legacy_Code(MOX::combat_data[1].owner) == 0);
     DOCTEST_CHECK(MOX::combat_data[1].is_captured == 0);
 }
 
-DOCTEST_TEST_CASE("enabled non-telepathic capture sets captured state") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "enabled non-telepathic capture sets captured state") {
+    Reset();
     BOARDING::telepathic_multiple_capture = 1;
     MOX::combat_data[1].owner = factions::From_Legacy(1);
 
-    CMBTFIR2::Capture_Ship(game::current_game, 1, 0, 0);
+    CMBTFIR2::Capture_Ship(owner, 1, 0, 0);
 
     DOCTEST_CHECK(MOX::combat_data[1].is_captured == 1);
 }
 
-DOCTEST_TEST_CASE("Quantum Detonator capture threshold is configurable") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "Quantum Detonator capture threshold is configurable") {
+    Reset();
     MOX::combat_data[1].owner = factions::From_Legacy(1);
     struct_::Set_Bit_Field(
         MOX::combat_data[1].special_device_flags, SPECIAL_QUANTUM_DETONATOR);
     TEST_BOARDING::Set_Random_Value_(6);
     CMBTFIR2::quantum_detonator.explode_chance = 6;
 
-    CMBTFIR2::Capture_Ship(game::current_game, 1, 0, 0);
+    CMBTFIR2::Capture_Ship(owner, 1, 0, 0);
     DOCTEST_CHECK(factions::Legacy_Code(MOX::combat_data[1].owner) == 0);
 
-    TEST_BOARDING::Reset_();
+    Reset();
     MOX::combat_data[1].owner = factions::From_Legacy(1);
     struct_::Set_Bit_Field(
         MOX::combat_data[1].special_device_flags, SPECIAL_QUANTUM_DETONATOR);
     TEST_BOARDING::Set_Random_Value_(6);
     CMBTFIR2::quantum_detonator.explode_chance = 7;
 
-    CMBTFIR2::Capture_Ship(game::current_game, 1, 0, 0);
+    CMBTFIR2::Capture_Ship(owner, 1, 0, 0);
     DOCTEST_CHECK(factions::Legacy_Code(MOX::combat_data[1].owner) == 1);
 }
 
-DOCTEST_TEST_CASE("capture preserves Antaran origin") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "capture preserves Antaran origin") {
+    Reset();
     MOX::combat_data[1].owner = factions::From_Legacy(1);
     MOX::combat_data[1].previous_owner = factions::From_Legacy(MAX_PLAYERS);
 
-    CMBTFIR2::Capture_Ship(game::current_game, 1, 0, 0);
+    CMBTFIR2::Capture_Ship(owner, 1, 0, 0);
 
     DOCTEST_CHECK(factions::Legacy_Code(MOX::combat_data[1].owner) == 0);
     DOCTEST_CHECK(factions::Legacy_Code(MOX::combat_data[1].previous_owner) == MAX_PLAYERS);
@@ -519,21 +529,21 @@ DOCTEST_TEST_CASE("captured ships cannot overflow a full turn order") {
     DOCTEST_CHECK(state.canary == 0x1234);
 }
 
-DOCTEST_TEST_CASE("capture returns a strategic leader to the officer pool") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "capture returns a strategic leader to the officer pool") {
+    Reset();
     MOX::combat_data[1].owner = factions::From_Legacy(0);
-    MOX::combat_data[1].ship_id = test_ships::Rows(game::current_state)[1].id;
+    MOX::combat_data[1].ship_id = ships[1].id;
     MOX::combat_data[1].officer_id = game::NO_LEADER;
-    test_ships::Rows(game::current_state)[1].officer_id = game::id_leader{3};
+    ships[1].officer_id = game::id_leader{3};
 
-    CMBTFIR2::Capture_Ship(game::current_game, 1, 0, 0);
+    CMBTFIR2::Capture_Ship(owner, 1, 0, 0);
 
     DOCTEST_CHECK(TEST_BOARDING::Killed_Officer_() == -1);
     DOCTEST_CHECK(TEST_BOARDING::Pooled_Officer_() == 3);
 }
 
-DOCTEST_TEST_CASE("shield generator damage refreshes stored shield capacity") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "shield generator damage refreshes stored shield capacity") {
+    Reset();
     TEST_BOARDING::Set_Combat_Shield_Max_(100);
     s_combat_data& ship = MOX::combat_data[1];
     ship.shield_current_hits = 2;
@@ -544,7 +554,7 @@ DOCTEST_TEST_CASE("shield generator damage refreshes stored shield capacity") {
     ship.shield_arc_current[3] = 80;
     int16_t remaining_damage = 1;
 
-    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 1, &remaining_damage, 2, 0, 0, CMBTFIR2::Live_Damage_Environment());
+    CMBTFIR2::Apply_Internal_Damage(world, game::current_combat, 1, &remaining_damage, 2, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
     DOCTEST_CHECK((ship.shield_arc_max == 100));
     DOCTEST_CHECK((ship.shield_arc_current[0] == 100));
@@ -553,7 +563,7 @@ DOCTEST_TEST_CASE("shield generator damage refreshes stored shield capacity") {
     DOCTEST_CHECK((ship.shield_arc_current[3] == 80));
 }
 
-DOCTEST_TEST_CASE("subsystem damage floors unsigned hit points and returns excess damage") {
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "subsystem damage floors unsigned hit points and returns excess damage") {
     struct s_damage_case {
         int16_t system;
         uint16_t s_combat_data::* current_hits;
@@ -565,12 +575,12 @@ DOCTEST_TEST_CASE("subsystem damage floors unsigned hit points and returns exces
     };
 
     for (const s_damage_case& test_case : cases) {
-        TEST_BOARDING::Reset_();
+        Reset();
         s_combat_data& ship = MOX::combat_data[1];
         ship.*test_case.current_hits = UINT16_MAX;
         int16_t remaining_damage = 100;
 
-        CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat,
+        CMBTFIR2::Apply_Internal_Damage(world, game::current_combat,
             1, &remaining_damage, test_case.system, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
         DOCTEST_CHECK(ship.*test_case.current_hits == UINT16_MAX - 100);
@@ -579,7 +589,7 @@ DOCTEST_TEST_CASE("subsystem damage floors unsigned hit points and returns exces
         ship.*test_case.current_hits = 50;
         remaining_damage = 75;
 
-        CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat,
+        CMBTFIR2::Apply_Internal_Damage(world, game::current_combat,
             1, &remaining_damage, test_case.system, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
         DOCTEST_CHECK(ship.*test_case.current_hits == 0);
@@ -587,8 +597,8 @@ DOCTEST_TEST_CASE("subsystem damage floors unsigned hit points and returns exces
     }
 }
 
-DOCTEST_TEST_CASE("destroyed multi-phased shields reduce shield capacity") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "destroyed multi-phased shields reduce shield capacity") {
+    Reset();
     TEST_BOARDING::Set_Combat_Shield_Max_(100);
     s_combat_data& ship = MOX::combat_data[1];
     struct_::Set_Bit_Field(
@@ -601,7 +611,7 @@ DOCTEST_TEST_CASE("destroyed multi-phased shields reduce shield capacity") {
     ship.shield_arc_current[3] = 80;
     int16_t remaining_damage = 10;
 
-    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 1, &remaining_damage, 9, 0, 0, CMBTFIR2::Live_Damage_Environment());
+    CMBTFIR2::Apply_Internal_Damage(world, game::current_combat, 1, &remaining_damage, 9, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         ship.special_device_damage_flags,
@@ -613,8 +623,8 @@ DOCTEST_TEST_CASE("destroyed multi-phased shields reduce shield capacity") {
     DOCTEST_CHECK((ship.shield_arc_current[3] == 80));
 }
 
-DOCTEST_TEST_CASE("destroying the sole enabled Stealth Field decloaks its ship") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "destroying the sole enabled Stealth Field decloaks its ship") {
+    Reset();
     s_combat_data& ship = MOX::combat_data[1];
     struct_::Set_Bit_Field(
         ship.special_device_flags, SPECIAL_STEALTH_FIELD);
@@ -623,13 +633,13 @@ DOCTEST_TEST_CASE("destroying the sole enabled Stealth Field decloaks its ship")
     CMBTFIR2::combat_bonus.stealth_field_beam_defense = 50;
     int16_t remaining_damage = 1;
 
-    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 1, &remaining_damage, 9, 0, 0, CMBTFIR2::Live_Damage_Environment());
+    CMBTFIR2::Apply_Internal_Damage(world, game::current_combat, 1, &remaining_damage, 9, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
     DOCTEST_CHECK(ship.special_status_flag == 2);
 }
 
-DOCTEST_TEST_CASE("destroying one ordinary cloak preserves another working cloak") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "destroying one ordinary cloak preserves another working cloak") {
+    Reset();
     s_combat_data& ship = MOX::combat_data[1];
     struct_::Set_Bit_Field(
         ship.special_device_flags, SPECIAL_CLOAKING_DEVICE);
@@ -640,17 +650,17 @@ DOCTEST_TEST_CASE("destroying one ordinary cloak preserves another working cloak
     CMBTFIR2::combat_bonus.stealth_field_beam_defense = 50;
     int16_t remaining_damage = 1;
 
-    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 1, &remaining_damage, 9, 0, 0, CMBTFIR2::Live_Damage_Environment());
+    CMBTFIR2::Apply_Internal_Damage(world, game::current_combat, 1, &remaining_damage, 9, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
     DOCTEST_CHECK(ship.special_status_flag == 1);
 }
 
-DOCTEST_TEST_CASE("raid reports retain all damaged systems and correct special status") {
-    TEST_BOARDING::Reset_();
-    TEST_BOARDING::Prepare_Long_Raid_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "raid reports retain all damaged systems and correct special status") {
+    Reset();
+    TEST_BOARDING::Prepare_Long_Raid_(world);
     int16_t raiders = 10;
 
-    CMBTFIR2::Resolve_Raid(game::current_game, 0, 1, &raiders);
+    CMBTFIR2::Resolve_Raid(owner, 0, 1, &raiders);
 
     const char* message = TEST_BOARDING::Last_Raid_Message_();
     DOCTEST_CHECK(strlen(message) > 500);
@@ -659,20 +669,20 @@ DOCTEST_TEST_CASE("raid reports retain all damaged systems and correct special s
     DOCTEST_CHECK(strstr(message, "3 Special device zero with a deliberately long raid report name") == nullptr);
 }
 
-DOCTEST_TEST_CASE("raid reports retain configured names beyond the old body limit") {
-    TEST_BOARDING::Reset_();
-    TEST_BOARDING::Prepare_Oversized_Raid_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "raid reports retain configured names beyond the old body limit") {
+    Reset();
+    TEST_BOARDING::Prepare_Oversized_Raid_(world);
     int16_t raiders = 10;
 
-    CMBTFIR2::Resolve_Raid(game::current_game, 0, 1, &raiders);
+    CMBTFIR2::Resolve_Raid(owner, 0, 1, &raiders);
 
     const char* message = TEST_BOARDING::Last_Raid_Message_();
     DOCTEST_CHECK(strlen(message) > 9999);
     DOCTEST_CHECK(strstr(message, "oversized raid report final marker") != nullptr);
 }
 
-DOCTEST_TEST_CASE("successful raiders damage the configured number of components") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "successful raiders damage the configured number of components") {
+    Reset();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[1].owner = factions::From_Legacy(1);
     for (int16_t weapon_idx = 0; weapon_idx < 2; ++weapon_idx) {
@@ -684,12 +694,12 @@ DOCTEST_TEST_CASE("successful raiders damage the configured number of components
     BOARDING::boarding.raid_items_per_marine = 1;
     int16_t raiders = 1;
 
-    CMBTFIR2::Resolve_Raid(game::current_game, 0, 1, &raiders);
+    CMBTFIR2::Resolve_Raid(owner, 0, 1, &raiders);
 
     DOCTEST_CHECK(MOX::combat_data[1].weapon_hits[0] == 50);
     DOCTEST_CHECK(MOX::combat_data[1].weapon_hits[1] == 100);
 
-    TEST_BOARDING::Reset_();
+    Reset();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[1].owner = factions::From_Legacy(1);
     for (int16_t weapon_idx = 0; weapon_idx < 2; ++weapon_idx) {
@@ -701,13 +711,13 @@ DOCTEST_TEST_CASE("successful raiders damage the configured number of components
     BOARDING::boarding.raid_items_per_marine = 2;
     raiders = 1;
 
-    CMBTFIR2::Resolve_Raid(game::current_game, 0, 1, &raiders);
+    CMBTFIR2::Resolve_Raid(owner, 0, 1, &raiders);
 
     DOCTEST_CHECK(MOX::combat_data[1].weapon_hits[0] == 50);
     DOCTEST_CHECK(MOX::combat_data[1].weapon_hits[1] == 50);
 }
 
-DOCTEST_TEST_CASE("successful raids preserve zero through maximum item counts") {
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "successful raids preserve zero through maximum item counts") {
     struct s_case {
         uint8_t configured_items;
         int expected_attempts;
@@ -720,8 +730,8 @@ DOCTEST_TEST_CASE("successful raids preserve zero through maximum item counts") 
     };
 
     for (const s_case& test_case : cases) {
-        TEST_BOARDING::Reset_();
-        TEST_BOARDING::Prepare_Long_Raid_();
+        Reset();
+        TEST_BOARDING::Prepare_Long_Raid_(world);
         TEST_BOARDING::Set_Raid_Choice_(2);
         MOX::combat_data[1].weapon_hits[0] = 1000;
         MOX::combat_data[1].weapon_hits_per_unit[0] = 1000;
@@ -730,7 +740,7 @@ DOCTEST_TEST_CASE("successful raids preserve zero through maximum item counts") 
         BOARDING::boarding.raid_items_per_marine = test_case.configured_items;
         int16_t raiders = 1;
 
-        CMBTFIR2::Resolve_Raid(game::current_game, 0, 1, &raiders);
+        CMBTFIR2::Resolve_Raid(owner, 0, 1, &raiders);
 
         DOCTEST_CHECK(TEST_BOARDING::Raid_Selection_Count_() ==
                       test_case.expected_attempts);
@@ -746,8 +756,8 @@ DOCTEST_TEST_CASE("successful raids preserve zero through maximum item counts") 
     }
 }
 
-DOCTEST_TEST_CASE("successful raiders use the configured damage per component") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "successful raiders use the configured damage per component") {
+    Reset();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[1].owner = factions::From_Legacy(1);
     MOX::combat_data[1].weapons[0].weapon_id = 1;
@@ -758,26 +768,26 @@ DOCTEST_TEST_CASE("successful raiders use the configured damage per component") 
     BOARDING::boarding.raid_items_per_marine = 1;
     int16_t raiders = 1;
 
-    CMBTFIR2::Resolve_Raid(game::current_game, 0, 1, &raiders);
+    CMBTFIR2::Resolve_Raid(owner, 0, 1, &raiders);
 
     DOCTEST_CHECK(MOX::combat_data[1].weapon_hits[0] == 75);
 }
 
-DOCTEST_TEST_CASE("super-fast combat suppresses raid reports") {
-    TEST_BOARDING::Reset_();
-    TEST_BOARDING::Prepare_Long_Raid_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "super-fast combat suppresses raid reports") {
+    Reset();
+    TEST_BOARDING::Prepare_Long_Raid_(world);
     MOX::super_fast_flag = 1;
     int16_t raiders = 10;
 
-    CMBTFIR2::Resolve_Raid(game::current_game, 0, 1, &raiders);
+    CMBTFIR2::Resolve_Raid(owner, 0, 1, &raiders);
 
     DOCTEST_CHECK(TEST_BOARDING::Last_Raid_Message_()[0] == '\0');
 }
 
-DOCTEST_TEST_CASE("raid changes only the opposed roll bounds, not the component selection draw") {
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "raid changes only the opposed roll bounds, not the component selection draw") {
     for (bool custom : {false, true}) {
-        TEST_BOARDING::Reset_();
-        TEST_BOARDING::Prepare_Long_Raid_();
+        Reset();
+        TEST_BOARDING::Prepare_Long_Raid_(world);
         TEST_BOARDING::Set_Raid_Choice_(2);
         TEST_BOARDING::Set_Random_Value_(100);
         TEST_BOARDING::Set_Boarding_Strengths_(0, 0);
@@ -790,7 +800,7 @@ DOCTEST_TEST_CASE("raid changes only the opposed roll bounds, not the component 
         }
         int16_t raiders = 1;
 
-        CMBTFIR2::Resolve_Raid(game::current_game, 0, 1, &raiders);
+        CMBTFIR2::Resolve_Raid(owner, 0, 1, &raiders);
 
         const std::vector<uint32_t> expected = custom
             ? std::vector<uint32_t>{33, 11, 100}
@@ -802,7 +812,7 @@ DOCTEST_TEST_CASE("raid changes only the opposed roll bounds, not the component 
     }
 }
 
-DOCTEST_TEST_CASE("raid outcome margins are independent and strictly exceeded") {
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "raid outcome margins are independent and strictly exceeded") {
     struct s_case {
         int16_t strength_difference;
         int component_selections;
@@ -821,8 +831,8 @@ DOCTEST_TEST_CASE("raid outcome margins are independent and strictly exceeded") 
         for (const auto& test_case : cases) {
             DOCTEST_CAPTURE(custom);
             DOCTEST_CAPTURE(test_case.strength_difference);
-            TEST_BOARDING::Reset_();
-            TEST_BOARDING::Prepare_Long_Raid_();
+            Reset();
+            TEST_BOARDING::Prepare_Long_Raid_(world);
             TEST_BOARDING::Set_Raid_Choice_(2);
             TEST_BOARDING::Set_Random_Value_(1);
             TEST_BOARDING::Set_Boarding_Strengths_(test_case.strength_difference, 0);
@@ -836,7 +846,7 @@ DOCTEST_TEST_CASE("raid outcome margins are independent and strictly exceeded") 
             }
             int16_t raiders = 1;
 
-            CMBTFIR2::Resolve_Raid(game::current_game, 0, 1, &raiders);
+            CMBTFIR2::Resolve_Raid(owner, 0, 1, &raiders);
 
             DOCTEST_CHECK(TEST_BOARDING::Raid_Selection_Count_() == test_case.component_selections);
             DOCTEST_CHECK((MOX::combat_data[1].marine_count == test_case.defender_marines));
@@ -847,9 +857,9 @@ DOCTEST_TEST_CASE("raid outcome margins are independent and strictly exceeded") 
     }
 }
 
-DOCTEST_TEST_CASE("ship capture passes its own roll caps to opposed combat") {
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "ship capture passes its own roll caps to opposed combat") {
     for (bool custom : {false, true}) {
-        TEST_BOARDING::Reset_();
+        Reset();
         MOX::combat_data[0].owner = factions::From_Legacy(0);
         MOX::combat_data[1].owner = factions::From_Legacy(1);
         MOX::combat_data[1].marine_count = 1;
@@ -858,7 +868,7 @@ DOCTEST_TEST_CASE("ship capture passes its own roll caps to opposed combat") {
             BOARDING::boarding.capture_roll_random_bonus = {0, 33};
         }
 
-        CMBTFIR2::Resolve_Capture(game::current_game, 0, 1, 1, 0, 0);
+        CMBTFIR2::Resolve_Capture(owner, 0, 1, 1, 0, 0);
 
         const auto caps = TEST_BOARDING::Capture_Roll_Caps_();
         DOCTEST_CHECK(caps.attacker == (custom ? 0 : 100));
@@ -867,34 +877,34 @@ DOCTEST_TEST_CASE("ship capture passes its own roll caps to opposed combat") {
     }
 }
 
-DOCTEST_TEST_CASE("boarding result auto-close is disabled by default") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "boarding result auto-close is disabled by default") {
+    Reset();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[1].owner = factions::From_Legacy(1);
 
-    CMBTFIR2::Resolve_Capture(game::current_game, 0, 1, 1, 0, 0);
+    CMBTFIR2::Resolve_Capture(owner, 0, 1, 1, 0, 0);
 
     DOCTEST_CHECK_FALSE(TEST_BOARDING::Last_Result_Was_Timed_());
 }
 
-DOCTEST_TEST_CASE("boarding result auto-close uses the automatic-combat timeout") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "boarding result auto-close uses the automatic-combat timeout") {
+    Reset();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[1].owner = factions::From_Legacy(1);
     BOARDING::boarding.auto_close_results = 1;
 
-    CMBTFIR2::Resolve_Capture(game::current_game, 0, 1, 1, 0, 0);
+    CMBTFIR2::Resolve_Capture(owner, 0, 1, 1, 0, 0);
 
     DOCTEST_CHECK(TEST_BOARDING::Last_Result_Was_Timed_());
 }
 
-DOCTEST_TEST_CASE("super-fast combat suppresses capture reports") {
-    TEST_BOARDING::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_boarding_fixture, "super-fast combat suppresses capture reports") {
+    Reset();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[1].owner = factions::From_Legacy(1);
     MOX::super_fast_flag = 1;
 
-    CMBTFIR2::Resolve_Capture(game::current_game, 0, 1, 1, 0, 0);
+    CMBTFIR2::Resolve_Capture(owner, 0, 1, 1, 0, 0);
 
     DOCTEST_CHECK(factions::Legacy_Code(MOX::combat_data[1].owner) == 0);
     DOCTEST_CHECK(TEST_BOARDING::Last_Raid_Message_()[0] == '\0');

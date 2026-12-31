@@ -7,12 +7,6 @@
 namespace {
     s_combat_data combat_data[2];
     s_missile missiles[1];
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        rows.resize(2);
-        return rows;
-    }();
-    auto& players = game::current_state.players;
     int16_t killed_officer;
     int16_t pooled_officer;
     int16_t raid_choice_idx;
@@ -69,18 +63,17 @@ namespace {
 }
 
 namespace TEST_BOARDING {
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         game::current_combat.combat_data = ::combat_data;
         game::current_combat.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
         MOX::combat_init = 0;
-        ships.assign(2, s_ship_data{});
-        players = ::player_roster::Make_Roster();
-        game::current_state = game::s_game_state{};
+        world = std::move(*std::make_unique<game::s_game_state>());
+        auto ships = test_ships::Rows(world);
         ships.resize(2);
-        ship_slots::Resize(game::current_state, 2);
-        game::current_state.next_ship_id = 90002;
+        ship_slots::Resize(world, 2);
+        world.next_ship_id = 90002;
         memset(MOX::crew_data, 0, sizeof(MOX::crew_data));
         memset(TECHDATA::hull_data, 0, sizeof(TECHDATA::hull_data));
         memset(TECHDATA::specials, 0, sizeof(TECHDATA::specials));
@@ -182,7 +175,7 @@ namespace TEST_BOARDING {
         return capture_roll_caps;
     }
 
-    void Prepare_Long_Raid_() {
+    void Prepare_Long_Raid_(game::s_game_state& world) {
         static const char* item_names[8] = {
             "zero", "one", "two", "three", "four", "five", "six", "seven",
         };
@@ -197,8 +190,8 @@ namespace TEST_BOARDING {
         combat_data[1].computer_current_hits = 100;
         combat_data[1].shield_current_hits = 100;
 
-        players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
-        players[1].objectives = PLAYER_OBJECTIVE_HUMAN;
+        world.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
+        world.players[1].objectives = PLAYER_OBJECTIVE_HUMAN;
 
         for (int i = 0; i < 8; ++i) {
             snprintf(
@@ -233,8 +226,8 @@ namespace TEST_BOARDING {
         }
     }
 
-    void Prepare_Oversized_Raid_() {
-        Prepare_Long_Raid_();
+    void Prepare_Oversized_Raid_(game::s_game_state& world) {
+        Prepare_Long_Raid_(world);
 
         for (int i = 0; i < 8; ++i) {
             memset(weapon_names[i], 'a' + i, sizeof(weapon_names[i]) - 1);
