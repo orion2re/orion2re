@@ -13,7 +13,7 @@ namespace CMBTDRW1 {
     static Combat_View_Subject combat_view_subject = Combat_View_Subject::Strategic_Ship;
 
     static Combat_View_Subject Tactical_Combat_View_Subject(int16_t combat_idx) {
-        if (factions::Legacy_Code(MOX::combat_data[combat_idx].owner) >= NONPLAYER_SHIP_TYPE_AMOEBA) {
+        if (MOX::combat_data[combat_idx].owner.code >= NONPLAYER_SHIP_TYPE_AMOEBA) {
             return Combat_View_Subject::Monster;
         }
 
@@ -281,7 +281,7 @@ namespace CMBTDRW1 {
         }
 
         if (MOX::global_combat_data.officer_id == game::NO_LEADER) {
-            int16_t p_idx = (int16_t)factions::Legacy_Code(MOX::global_combat_data.owner);
+            int16_t p_idx = (int16_t)MOX::global_combat_data.owner.code;
             if (p_idx >= MAX_PLAYERS) p_idx = 0;
 
             uint8_t race = (uint8_t)world.players[p_idx].race;
@@ -478,7 +478,7 @@ namespace CMBTDRW1 {
             animate::Draw(0, 351, MOX::combat_background_seg);
 
             bool is_auto_combat = false;
-            if (MOX::Legacy_Local_Player_Slot() == MOX::attacking_faction.code) {
+            if (legacy_world::Encode_Player_Slot(MOX::local_player) == MOX::attacking_faction.code) {
                 if (MOX::auto_combat_flag[0] != 0) is_auto_combat = true;
             } else {
                 if (MOX::auto_combat_flag[1] != 0) is_auto_combat = true;
@@ -505,7 +505,7 @@ namespace CMBTDRW1 {
             RUSS::Mox_Update(owner);
 
             if (MOX::draw_legal_boxes_flag == 1 && MOX::cur_ship > -1) {
-                int8_t player = factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner);
+                int8_t player = MOX::combat_data[MOX::cur_ship].owner.code;
                 if (player < MAX_PLAYERS && world.players[player].objectives == PLAYER_OBJECTIVE_HUMAN) {
                     Draw_Legal_Boxes();
                 }
@@ -685,7 +685,7 @@ namespace CMBTDRW1 {
 
                 if (MOX::combat_grid[grid_x + MOX::cur_combat_x][grid_y + MOX::cur_combat_y] == 2000 &&
                     MOX::skan_flag == 0 &&
-                    (MOX::game_type == 1 || factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) == MOX::Legacy_Local_Player_Slot()) &&
+                    (MOX::game_type == 1 || MOX::combat_data[MOX::cur_ship].owner.code == legacy_world::Encode_Player_Slot(MOX::local_player)) &&
                     MOX::order_info_flag == 1) {
                     int16_t box_size;
                     switch (size_class) {
@@ -840,7 +840,7 @@ namespace CMBTDRW1 {
         if (MOX::cur_ship > 0 && MOX::cur_ship < MOX::combat_total_ship_count && MOX::dont_draw_ship != MOX::cur_ship) {
             if (MOX::combat_data[MOX::cur_ship].unit_status == 0) {
                 if (COMBAT1::Ship_Controlled_By_Computer(world, MOX::cur_ship) == 0) {
-                    if (factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) == MOX::Legacy_Local_Player_Slot() || MOX::game_type == 1) {
+                    if (MOX::combat_data[MOX::cur_ship].owner.code == legacy_world::Encode_Player_Slot(MOX::local_player) || MOX::game_type == 1) {
                         int16_t frame = (MOX::ship_frame / 2) % 4;
                         int16_t draw_x;
                         int16_t draw_y;
@@ -886,7 +886,7 @@ namespace CMBTDRW1 {
         fonts::Set_Outline_Color(0, 0);
 
         if (MOX::cur_ship >= 0 && MOX::cur_ship < MOX::combat_total_ship_count && MOX::missile_warning > 0 &&
-            factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) < MAX_PLAYERS &&
+            MOX::combat_data[MOX::cur_ship].owner.code < MAX_PLAYERS &&
             world.players.at(factions::Player(MOX::combat_data[MOX::cur_ship].owner).id).objectives == PLAYER_OBJECTIVE_HUMAN) {
             if (MOX::missile_warning == 1) {
                 int16_t ms_frame = animate::Get_Current_Frame((s_animation_header*)MOX::msl_warning_on_seg);
@@ -969,7 +969,7 @@ namespace CMBTDRW1 {
             return;
         }
 
-        uint8_t previous_owner = factions::Legacy_Code(MOX::combat_data[ship_idx].previous_owner);
+        uint8_t previous_owner = MOX::combat_data[ship_idx].previous_owner.code;
 
         if (previous_owner <= 9) {
             int16_t hull_size;
@@ -1700,9 +1700,9 @@ namespace CMBTDRW1 {
     void Draw_Ship_To_Bitmap(const game::s_game_state& world, int16_t ship_idx, int16_t layer, int16_t plasma_mode, int16_t plasma_progress) {
         int16_t facing_dir = MOX::combat_data[ship_idx].facing_dir;
         s_animation_header* anim = MOX::combat_data[ship_idx].ship_image_seg;
-        uint8_t previous_owner = factions::Legacy_Code(MOX::combat_data[ship_idx].previous_owner);
+        uint8_t previous_owner = MOX::combat_data[ship_idx].previous_owner.code;
 
-        if (anim == nullptr || factions::Legacy_Code(MOX::combat_data[ship_idx].owner) != previous_owner) {
+        if (anim == nullptr || MOX::combat_data[ship_idx].owner.code != previous_owner) {
             uint8_t attacker_palette_remap[32];
             uint8_t defender_palette_remap[32];
 
@@ -1729,7 +1729,7 @@ namespace CMBTDRW1 {
 
             anim = (s_animation_header*)buffer::Buffer_Reload(lbx_name, picture_num, MOX::global_cache_seg);
 
-            if (factions::Legacy_Code(MOX::combat_data[ship_idx].owner) == MOX::attacking_faction.code) {
+            if (MOX::combat_data[ship_idx].owner == MOX::attacking_faction) {
                 replace::Replace_Color_Range(anim, attacker_palette_remap, 0x60, 0x20);
             } else {
                 replace::Replace_Color_Range(anim, defender_palette_remap, 0x20, 0x20);
@@ -1792,7 +1792,7 @@ namespace CMBTDRW1 {
             animate::Draw(x + 0x10, y + 0xf, MOX::combat_planet_seg2);
             s_combat_data* planet_combat = &MOX::combat_data[0];
 
-            if (factions::Legacy_Code(planet_combat->owner) != 8) {
+            if (planet_combat->owner.code != 8) {
                 char combat_text_segment[80];
                 char colony_status_text[80];
                 char value_text[12];
@@ -2095,7 +2095,7 @@ namespace CMBTDRW1 {
     }
 
     void Draw_Retreating_Ship(game::s_game& game_owner, int16_t ship_idx) {
-        int8_t owner = factions::Legacy_Code(MOX::combat_data[ship_idx].owner);
+        int8_t owner = MOX::combat_data[ship_idx].owner.code;
         int16_t facing = (MOX::attacking_faction.code == owner) ? 8 : 0;
         int16_t x_offset = (MOX::attacking_faction.code == owner) ? 28 : 31;
 
@@ -2217,7 +2217,7 @@ namespace CMBTDRW1 {
         int16_t frame_lookup[4] = {1, 2, 3, 2};
         const int16_t ship_frame_stride = 4;
         int16_t frame_idx;
-        uint8_t previous_owner = factions::Legacy_Code(MOX::combat_data[ship_idx].previous_owner);
+        uint8_t previous_owner = MOX::combat_data[ship_idx].previous_owner.code;
 
         if (previous_owner <= 9) {
             frame_idx = frame_lookup[((MOX::ship_frame / 2) + ship_idx) % 4];
@@ -2238,7 +2238,7 @@ namespace CMBTDRW1 {
 
         int8_t facing_dir = MOX::combat_data[ship_idx].facing_dir;
         s_animation_header* anim = MOX::combat_data[ship_idx].ship_image_seg;
-        int8_t owner = factions::Legacy_Code(MOX::combat_data[ship_idx].owner);
+        int8_t owner = MOX::combat_data[ship_idx].owner.code;
 
         if (anim == nullptr || previous_owner != owner) {
             uint8_t attacker_palette_remap[32];
@@ -2336,7 +2336,7 @@ namespace CMBTDRW1 {
         if (status_flag == 4) {
             if (MOX::game_type == 1 ||
                 (MOX::cur_ship >= 0 && MOX::cur_ship < MOX::combat_total_ship_count &&
-                    factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) == MOX::Legacy_Local_Player_Slot())) {
+                    MOX::combat_data[MOX::cur_ship].owner.code == legacy_world::Encode_Player_Slot(MOX::local_player))) {
                 bitmap::Outline_Bitmap(MOX::ship_bitmap, MOX::draw_ship_bitmap, 5, 0);
                 bitmap::Mask_Out_Bitmap_With_Bitmap(0, 0, MOX::ship_bitmap, MOX::draw_ship_bitmap, 0);
                 animate::Draw(x_offset + draw_x, y_offset + draw_y, MOX::ship_bitmap);
@@ -2776,7 +2776,7 @@ namespace CMBTDRW1 {
                 0,
                 panel_color);
 
-            if (factions::Legacy_Code(MOX::global_combat_data.owner) < MAX_PLAYERS) {
+            if (MOX::global_combat_data.owner.code < MAX_PLAYERS) {
                 graphics::Interlaced_Fill(
                     view_x + 0xEC,
                     view_y + 0x1A,
@@ -2806,7 +2806,7 @@ namespace CMBTDRW1 {
 
             CMBTDRW1::Draw_Ship_Status(owner, (int16_t)(view_x + 0x0A), (int16_t)(view_y + 0x18), MOX::ship_data_id);
 
-            player_idx = factions::Legacy_Code(MOX::global_combat_data.owner);
+            player_idx = MOX::global_combat_data.owner.code;
             if (player_idx < 9) {
                 if (MOX::global_combat_data.officer_id == game::NO_LEADER) {
                     if (player_idx < MAX_PLAYERS) {
@@ -2853,7 +2853,7 @@ namespace CMBTDRW1 {
                 0,
                 panel_color);
 
-            if (factions::Legacy_Code(MOX::global_combat_data.owner) < MAX_PLAYERS) {
+            if (MOX::global_combat_data.owner.code < MAX_PLAYERS) {
                 graphics::Interlaced_Fill(
                     view_x + 0xEC,
                     view_y + 0x1A,
@@ -2883,7 +2883,7 @@ namespace CMBTDRW1 {
 
             CMBTDRW1::Remap_Draw_Ship_Status(world, static_cast<int16_t>(view_x + 0x0A), static_cast<int16_t>(view_y + 0x18));
 
-            if (factions::Legacy_Code(MOX::global_combat_data.owner) < MAX_PLAYERS) {
+            if (MOX::global_combat_data.owner.code < MAX_PLAYERS) {
                 if (MOX::global_combat_data.officer_id == game::NO_LEADER) {
                     animate::Remap_Draw(view_x + 0xF6, view_y + 0x27, (s_animation_header*)MOX::detail_fleet_icon_seg);
                 } else {
@@ -2931,7 +2931,7 @@ namespace CMBTDRW1 {
         snprintf(line_text, sizeof(line_text), "%d%s", static_cast<int32_t>(MOX::global_combat_data.tac_val_evade), "%");
         fonts::Print_Right(view_x + 0xD6, row_y, line_text);
 
-        if (static_cast<uint8_t>(factions::Legacy_Code(MOX::global_combat_data.owner)) < NONPLAYER_SHIP_TYPE_GUARDIAN) {
+        if (static_cast<uint8_t>(MOX::global_combat_data.owner.code) < NONPLAYER_SHIP_TYPE_GUARDIAN) {
             fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
             Copy_Crew_Quality_Without_Parenthetical(owner,
                 line_text,
@@ -3232,7 +3232,7 @@ namespace CMBTDRW1 {
                 KEN::Ken_Get_Text_Message(owner, 0x18, message_text, 0x50);
                 int32_t shield_strength = MOX::global_combat_data.shield_arc_max;
                 if (is_planet) {
-                    if (factions::Legacy_Code(MOX::global_combat_data.owner) == NONPLAYER_SHIP_TYPE_ANTARAN) {
+                    if (MOX::global_combat_data.owner.code == NONPLAYER_SHIP_TYPE_ANTARAN) {
                         shield_strength = 0;
                     } else if (CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) != 0 &&
                         COMBINIT::Does_Combat_Ship_Have_Special(

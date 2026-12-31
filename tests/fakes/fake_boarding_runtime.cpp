@@ -91,8 +91,8 @@ namespace TEST_BOARDING {
         }
         memset(MOX::ship_turn_order, -1, sizeof(MOX::ship_turn_order));
         MOX::ship_turn_order[0] = -10;
-        MOX::attacking_faction = factions::From_Legacy(0);
-        MOX::defending_faction = factions::From_Legacy(1);
+        MOX::attacking_faction = game::owner_slot{0};
+        MOX::defending_faction = game::owner_slot{1};
         MOX::combat_total_ship_count = 2;
         MOX::auto_combat = 0;
         MOX::auto_combat_flag[0] = 0;
@@ -183,8 +183,8 @@ namespace TEST_BOARDING {
             "zeroes", "ones", "twos", "threes", "fours", "fives", "sixes", "sevens",
         };
 
-        combat_data[0].owner = factions::From_Legacy(0);
-        combat_data[1].owner = factions::From_Legacy(1);
+        combat_data[0].owner = game::owner_slot{0};
+        combat_data[1].owner = game::owner_slot{1};
         strlcpy(combat_data[1].name, "Target", sizeof(combat_data[1].name));
         combat_data[1].drive_current_hits = 100;
         combat_data[1].computer_current_hits = 100;

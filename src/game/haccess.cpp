@@ -133,7 +133,7 @@ namespace HACCESS {
                 break;
             }
 
-            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).orbit_planet_ids[i];
             if (planet_idx != game::NO_PLANET) {
                 *out_planet_idx = planet_idx;
                 game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
@@ -142,7 +142,7 @@ namespace HACCESS {
                     colony_found = colony_idx;
                     // Check if colony belongs to the player and is not an outpost
                     if (world.colonies.at(colony_idx).outpost_flag == 0 && world.colonies.at(colony_idx).owner == player) {
-                        world.stars.at(game::Star_Key_At_Row(world, star_idx)).last_planet_selected[player.id] = (int8_t)i;
+                        world.stars.at(game::Star_Key_At_Slot(world, star_idx)).last_planet_selected[player.id] = (int8_t)i;
                         found = true;
                     } else {
                         colony_found = game::NO_COLONY;
@@ -261,10 +261,10 @@ namespace HACCESS {
         auto colony_id = game::NO_COLONY;
         auto planet_idx = game::NO_PLANET;
 
-        int8_t last_sel_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).last_planet_selected[player.id];
+        int8_t last_sel_idx = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).last_planet_selected[player.id];
 
         if (last_sel_idx >= 0 && last_sel_idx < 5) {
-            planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[last_sel_idx];
+            planet_idx = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).orbit_planet_ids[last_sel_idx];
         }
 
         if (world.planets.contains(planet_idx)) {
@@ -389,7 +389,7 @@ namespace HACCESS {
     }
 
     int16_t Ship_Stack_From_Ship_Key(const game::s_game_state& world, game::id_ship ship) {
-        const auto row = game::Ship_Slot(world, ship);
+        const auto row = ::ship_slots::Slot(world, ship);
         if (row < 0) return -1;
         for (int16_t stack = 0; stack < MOX::ship_stack_count && stack < std::ssize(MOX::ship_stack_start); ++stack) {
             int16_t node = MOX::ship_stack_start[stack];
@@ -500,7 +500,7 @@ namespace HACCESS {
     static const s_ship_data* Find_Selected_Owned_Ship(const game::s_game_state& world, const s_ship_node& node, int16_t ship_type_filter) {
         if (!node.selected) return nullptr;
         const auto* ship = game::Find_Legacy_Ship_At_Row(world, node.ship_idx);
-        return ship && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot() &&
+        return ship && ship->owner.code == legacy_world::Encode_Player_Slot(MOX::local_player) &&
             (ship_type_filter == 0xFF || ship->d.ship_type == ship_type_filter) ? ship : nullptr;
     }
 
@@ -610,7 +610,7 @@ namespace HACCESS {
     void Set_All_Colony_Auto_Select_Flags(game::s_game_state& world) {
         for (auto& [star_id, star_record] : world.stars) {
             bool found_valid = false;
-            int8_t last_selected = star_record.last_planet_selected[MOX::Legacy_Local_Player_Slot()];
+            int8_t last_selected = star_record.last_planet_selected[legacy_world::Encode_Player_Slot(MOX::local_player)];
 
             if (last_selected >= 0 && last_selected < 5) {
                 const auto id = star_record.orbit_planet_ids[last_selected];
@@ -618,7 +618,7 @@ namespace HACCESS {
                 if (planet != world.planets.end()) {
                     const auto colony_id = planet->second.colony_id;
                     found_valid = world.colonies.contains(colony_id) &&
-                        legacy_world::Encode_Player_Slot(world.colonies.at(colony_id).owner) == MOX::Legacy_Local_Player_Slot();
+                        legacy_world::Encode_Player_Slot(world.colonies.at(colony_id).owner) == legacy_world::Encode_Player_Slot(MOX::local_player);
                 }
             }
 
@@ -630,10 +630,10 @@ namespace HACCESS {
                         if (world.colonies.contains(colony_id)) {
                             const s_colony* colony = &world.colonies.at(colony_id);
                             if (colony->outpost_flag == 0) {
-                                if (legacy_world::Encode_Player_Slot(colony->owner) == (int8_t)MOX::Legacy_Local_Player_Slot()) {
-                                    star_record.last_planet_selected[MOX::Legacy_Local_Player_Slot()] = (int8_t)slot;
+                                if (legacy_world::Encode_Player_Slot(colony->owner) == (int8_t)legacy_world::Encode_Player_Slot(MOX::local_player)) {
+                                    star_record.last_planet_selected[legacy_world::Encode_Player_Slot(MOX::local_player)] = (int8_t)slot;
                                 } else {
-                                    star_record.last_planet_selected[MOX::Legacy_Local_Player_Slot()] = -1;
+                                    star_record.last_planet_selected[legacy_world::Encode_Player_Slot(MOX::local_player)] = -1;
                                 }
                             }
                         }

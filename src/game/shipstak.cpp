@@ -66,7 +66,7 @@ namespace SHIPSTAK {
                 const auto& first = ship_slots::At(world, first_ship_idx);
                 const auto& ship = ship_slots::At(world, i);
                 if (first.position == ship.position && first.x == ship.x && first.y == ship.y &&
-                    factions::Legacy_Code(first.owner) == factions::Legacy_Code(ship.owner)) {
+                    first.owner == ship.owner) {
                     int16_t node_idx = first_node_idx;
                     int16_t last_node = node_idx;
 
@@ -108,7 +108,7 @@ namespace SHIPSTAK {
     }
 
     void Remove_Non_Detected_Ships(const game::s_game_state& world) {
-        const int16_t player_num = MOX::Legacy_Local_Player_Slot();
+        const int16_t player_num = legacy_world::Encode_Player_Slot(MOX::local_player);
         int32_t scan_range = scan_bonus.no_scanner;
 
         if ((int8_t)world.players[player_num].tech_applications[TECH_APP_SPACE_SCANNER] == TECH_RESEARCH_STATUS_RESEARCHED) {
@@ -129,7 +129,7 @@ namespace SHIPSTAK {
             int16_t stack_head_node = *stack_head_ptr;
 
             const s_ship_data& stack_head_ship = ship_slots::At(world, MOX::ship_node[stack_head_node].ship_idx);
-            if ((int16_t)(int8_t)factions::Legacy_Code(stack_head_ship.owner) != player_num) {
+            if ((int16_t)(int8_t)stack_head_ship.owner.code != player_num) {
                 int32_t best_detection = -300;
 
                 for (const auto& [roster_id, roster_colony] : world.colonies) {
@@ -169,7 +169,7 @@ namespace SHIPSTAK {
                 for (int16_t other_ship_idx = 0; other_ship_idx < static_cast<int16_t>(world.ship_slots.size()); ++other_ship_idx) {
                     if (world.ship_slots[other_ship_idx] == game::NO_SHIP) continue;
                     const s_ship_data& other_ship = ship_slots::At(world, other_ship_idx);
-                    if ((int16_t)(int8_t)factions::Legacy_Code(other_ship.owner) == player_num && (int8_t)other_ship.status < 3) {
+                    if ((int16_t)(int8_t)other_ship.owner.code == player_num && (int8_t)other_ship.status < 3) {
                         int32_t range_steps = (special::Range(
                                                    stack_head_ship.x,
                                                    stack_head_ship.y,
@@ -201,7 +201,7 @@ namespace SHIPSTAK {
                     int16_t next_node = MOX::ship_node[current_node].next_node;
                     int16_t node_ship_idx = MOX::ship_node[current_node].ship_idx;
                     const s_ship_data& ship = ship_slots::At(world, node_ship_idx);
-                    int16_t owner = (int16_t)(int8_t)factions::Legacy_Code(ship.owner);
+                    int16_t owner = (int16_t)(int8_t)ship.owner.code;
 
                     if (owner <= MAX_PLAYERS || ship.d.speed != 0) {
                         const bool stealthy_race =

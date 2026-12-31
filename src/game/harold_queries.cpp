@@ -28,7 +28,7 @@ namespace HAROLD {
     }
 
     int16_t XY_To_Star_Id(const game::s_game_state& state, int16_t x, int16_t y) {
-        if (const auto star = game::Find_Star_At_Coordinates(state, x, y)) return game::Star_Row(state, *star);
+        if (const auto star = game::Find_Star_At_Coordinates(state, x, y)) return game::Star_Slot(state, *star);
         if (state.antares_destination.x == x && state.antares_destination.y == y) return game::ANTARES_POSITION;
         return -1;
     }

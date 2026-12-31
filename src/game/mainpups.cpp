@@ -126,12 +126,12 @@ namespace MAINPUPS {
             star_idx = 0;
             const auto home = world.players.at(MOX::local_player.id).home_planet_id;
             if (home != game::NO_PLANET && home.id > 0) {
-                star_idx = game::Star_Row(world, world.planets.at(home).star_id);
+                star_idx = game::Star_Slot(world, world.planets.at(home).star_id);
             }
         }
 
         g_star_n = star_idx;
-        COLONY::sys_disp_star_handle = game::Star_Key_At_Row(world, star_idx);
+        COLONY::sys_disp_star_handle = game::Star_Key_At_Slot(world, star_idx);
 
         fields::Clear_Mouse_Buffer();
         fields::Set_Input_Delay(3);
@@ -143,7 +143,7 @@ namespace MAINPUPS {
 
         if (explode_flag != 0) {
             if (MAINSCR::Star_On_Screen(world, star_idx)) {
-                const auto& star = world.stars.at(game::Star_Key_At_Row(world, star_idx));
+                const auto& star = world.stars.at(game::Star_Key_At_Slot(world, star_idx));
                 MAINSCR::Center_Map(owner.world, star.x, star.y);
             }
         }
@@ -184,7 +184,7 @@ namespace MAINPUPS {
             if (MOX::settings.expanding_help != 0 && num_field_saves < 1) {
                 if (MOX::cur_map_scale != MOX::max_map_scale) {
                     if (!MAINSCR::Star_On_Screen(world, star_idx)) {
-                        const auto& star = world.stars.at(game::Star_Key_At_Row(world, star_idx));
+                        const auto& star = world.stars.at(game::Star_Key_At_Slot(world, star_idx));
                         MAINSCR::Center_Map(owner.world, star.x, star.y);
                         MAINSCR::Get_Star_Draw_Coords(world, star_idx, &draw_x, &draw_y);
                     }
@@ -469,7 +469,7 @@ namespace MAINPUPS {
                 static_cast<uint8_t>(c->research_per_scientist));
             strlcat(buffer, chunk, buffer_size);
 
-            if (legacy_world::Encode_Player_Slot(c->owner) == MOX::Legacy_Local_Player_Slot()) {
+            if (legacy_world::Encode_Player_Slot(c->owner) == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                 snprintf(chunk, sizeof(chunk), ESTRINGS::E_Strings(0x70), "\x1A"
                                                                            "0",
                     "\x1A"
@@ -498,7 +498,7 @@ namespace MAINPUPS {
     }
 
     game::id_star Dragon_New_Star_Popup(game::s_game& owner, game::id_player player, game::id_star origin) {
-        const auto star_idx = game::Star_Row(owner.world, origin);
+        const auto star_idx = game::Star_Slot(owner.world, origin);
         if (star_idx < 0) return game::NO_STAR;
         auto ret_val = game::NO_STAR;
         int16_t scanned_input;
@@ -562,7 +562,7 @@ namespace MAINPUPS {
         MOX2::Get_Auto_Function(&eric_saved_autofunction);
 
         if (colony_idx == game::NO_COLONY) {
-            strlcpy(location_name, world.stars.at(game::Star_Key_At_Row(world, star_idx)).name, sizeof(location_name));
+            strlcpy(location_name, world.stars.at(game::Star_Key_At_Slot(world, star_idx)).name, sizeof(location_name));
         } else {
             strlcpy(location_name, HACCESS::Get_Planet_Name(world, world.colonies.at(colony_idx).planet_id), sizeof(location_name));
         }
@@ -632,7 +632,7 @@ namespace MAINPUPS {
         colors.colors[7] = 0;
 
         last_scanned_field = -1;
-        COLONY::sys_disp_star_handle = game::Star_Key_At_Row(owner.world, star_idx);
+        COLONY::sys_disp_star_handle = game::Star_Key_At_Slot(owner.world, star_idx);
         MOX::local_player = player;
         popup_player = player;
 
@@ -794,7 +794,7 @@ namespace MAINPUPS {
         int16_t scan_input;
 
         g_using_colony_ship = using_colony_ship;
-        COLONY::sys_disp_star_handle = game::Star_Key_At_Row(owner.world, star_idx);
+        COLONY::sys_disp_star_handle = game::Star_Key_At_Slot(owner.world, star_idx);
         last_scanned_field = -1;
 
         fonts::Set_Font_Style_Shadow_Down(1, &colors);
@@ -855,7 +855,7 @@ namespace MAINPUPS {
         auto& world = owner.world;
         const auto capital_colony = ERIC::Player_Capitol_World(world, player);
         int16_t star_idx = capital_colony != game::NO_COLONY
-            ? game::Star_Row(world, world.planets.at(world.colonies.at(capital_colony).planet_id).star_id)
+            ? game::Star_Slot(world, world.planets.at(world.colonies.at(capital_colony).planet_id).star_id)
             : -1;
 
         s_colors colors;
@@ -884,11 +884,11 @@ namespace MAINPUPS {
         if (star_idx == -1) {
             const game::id_colony colony_idx = ERIC::Pick_Random_Colony(world, player);
             if (colony_idx != game::NO_COLONY) {
-                star_idx = game::Star_Row(world, world.planets.at(world.colonies.at(colony_idx).planet_id).star_id);
+                star_idx = game::Star_Slot(world, world.planets.at(world.colonies.at(colony_idx).planet_id).star_id);
             }
         }
 
-        COLONY::sys_disp_star_handle = game::Star_Key_At_Row(world, star_idx);
+        COLONY::sys_disp_star_handle = game::Star_Key_At_Slot(world, star_idx);
 
         fonts::Set_Font_Style_Shadow_Down(1, &colors);
         Clear_New_Officer_Slots();
@@ -1024,7 +1024,7 @@ namespace MAINPUPS {
         colors.colors[6] = 0;
         colors.colors[7] = 0;
 
-        COLONY::sys_disp_star_handle = game::Star_Key_At_Row(owner.world, star_idx);
+        COLONY::sys_disp_star_handle = game::Star_Key_At_Slot(owner.world, star_idx);
 
         fonts::Set_Font_Style_Shadow_Down(1, &colors);
         Load_System_Discovery_Popup();
@@ -1109,7 +1109,7 @@ namespace MAINPUPS {
         colors.colors[6] = 0;
         colors.colors[7] = 0;
 
-        COLONY::sys_disp_star_handle = game::Star_Key_At_Row(owner.world, star_handle);
+        COLONY::sys_disp_star_handle = game::Star_Key_At_Slot(owner.world, star_handle);
         fonts::Set_Font_Style_Shadow_Down(1, &colors);
         g_officer = officer_idx;
 
@@ -1287,7 +1287,7 @@ namespace MAINPUPS {
         s_animation_header* anim = COLONY::C_Anims(owner, 0xD);
         remap::Calculate_Picture_Remap_Colors(anim);
 
-        int16_t star_idx = game::Star_Row(world, world.planets.at(world.colonies.at(MAINPUPS::g_data_ptr->colony_idx).planet_id).star_id);
+        int16_t star_idx = game::Star_Slot(world, world.planets.at(world.colonies.at(MAINPUPS::g_data_ptr->colony_idx).planet_id).star_id);
         MAINPUPS::Do_Popup_Setup(owner, star_idx, anims[3]);
 
         fields::Deactivate_Auto_Function();
@@ -1588,7 +1588,7 @@ namespace MAINPUPS {
         MOX::draw_system_display_without_button = 1;
 
         SYS::Wrapper_For_Informational_System_Fields(owner,
-            game::Star_Row(owner.world, COLONY::sys_disp_star_handle),
+            game::Star_Slot(owner.world, COLONY::sys_disp_star_handle),
             g_x,
             g_y,
             13,
@@ -1622,7 +1622,7 @@ namespace MAINPUPS {
         MAINPUPS::Get_Picture_Draw_XY(anim);
 
         SYS::Draw_System_Display_Popup(owner.world,
-            game::Star_Row(owner.world, COLONY::sys_disp_star_handle),
+            game::Star_Slot(owner.world, COLONY::sys_disp_star_handle),
             1,
             msg_buffer,
             MAINPUPS::g_x,
@@ -1754,12 +1754,12 @@ namespace MAINPUPS {
         }
 
         if (draw_selection_popup) {
-            s_star_data* selected_star = &owner.world.stars.at(game::Star_Key_At_Row(owner.world, g_star_n));
+            s_star_data* selected_star = &owner.world.stars.at(game::Star_Key_At_Slot(owner.world, g_star_n));
             const char* format = ESTRINGS::E_Strings(string_id);
             snprintf(popup_text, sizeof(popup_text), format, selected_star->name);
 
             SYS::Draw_System_Display_Popup(owner.world,
-                game::Star_Row(owner.world, COLONY::sys_disp_star_handle),
+                game::Star_Slot(owner.world, COLONY::sys_disp_star_handle),
                 1,
                 popup_text,
                 g_x,
@@ -2063,7 +2063,7 @@ namespace MAINPUPS {
         COLONY::Clear_Sys_Disp_Fields();
 
         SYS::Wrapper_For_Informational_System_Fields(owner,
-            game::Star_Row(owner.world, COLONY::sys_disp_star_handle),
+            game::Star_Slot(owner.world, COLONY::sys_disp_star_handle),
             g_x,
             g_y,
             0xd,
@@ -2087,7 +2087,7 @@ namespace MAINPUPS {
         snprintf(buffer, sizeof(buffer), format, race_name, star->name);
 
         SYS::Draw_System_Display_Popup(owner.world,
-            game::Star_Row(owner.world, COLONY::sys_disp_star_handle),
+            game::Star_Slot(owner.world, COLONY::sys_disp_star_handle),
             1,
             buffer,
             MAINPUPS::g_x,
@@ -2237,7 +2237,7 @@ namespace MAINPUPS {
                     return fail_with_help(0x23b, true, true);
                 }
 
-                if (legacy_world::Encode_Player_Slot(world.colonies.at(col_idx).owner) != MOX::Legacy_Local_Player_Slot()) {
+                if (legacy_world::Encode_Player_Slot(world.colonies.at(col_idx).owner) != legacy_world::Encode_Player_Slot(MOX::local_player)) {
                     return fail_with_help(0x23b, true, true);
                 }
             }
@@ -2362,7 +2362,7 @@ namespace MAINPUPS {
         MOX::draw_system_display_without_button = 1;
 
         SYS::Wrapper_For_Informational_System_Fields(owner,
-            game::Star_Row(owner.world, COLONY::sys_disp_star_handle),
+            game::Star_Slot(owner.world, COLONY::sys_disp_star_handle),
             g_x,
             g_y,
             13,
@@ -2522,9 +2522,9 @@ namespace MAINPUPS {
             int16_t scan_res = MAINSCR::Scan_Galaxy_Map_Fields(world, mouse_field, field_idx, &scanned_star_id, &scanned_val);
 
             if (scan_res == 4 /* FIELD_SCAN_STAR */) {
-                g_scanned_star = game::Star_Key_At_Row(world, scanned_star_id);
+                g_scanned_star = game::Star_Key_At_Slot(world, scanned_star_id);
             } else if (scan_res == 0 /* FIELD_SCAN_EMPTY */) {
-                const auto selected = game::Star_Key_At_Row(world, scanned_val);
+                const auto selected = game::Star_Key_At_Slot(world, scanned_val);
                 if (selected == game::NO_STAR) return game::NO_STAR;
                 if (selected != origin) {
                     *status_ptr = 1;
@@ -2550,7 +2550,7 @@ namespace MAINPUPS {
         anims[10] = (s_animation_header*)farload::Far_Reload_Next(COLONY::MAINPUPS_LBX, 0x33, MOX::screen_seg);
 
         anims[11] = OFFICER::Load_Officer_Picture(world,
-            MOX::Legacy_Local_Player_Slot(),
+            legacy_world::Encode_Player_Slot(MOX::local_player),
             MAINPUPS::g_officer,
             MOX::screen_seg,
             0,
@@ -2972,12 +2972,12 @@ namespace MAINPUPS {
     }
 
     void Set_G_Special_Value(game::s_game_state& world, int16_t star_idx) {
-        if ((world.stars.at(game::Star_Key_At_Row(world, star_idx)).just_visited.test(MOX::local_player)) != 0) {
-            g_special = (uint8_t)REPORT::Draw_Special(&world.stars.at(game::Star_Key_At_Row(world, star_idx)), MOX::local_player);
-            world.stars.at(game::Star_Key_At_Row(world, star_idx)).just_visited.reset(MOX::local_player);
+        if ((world.stars.at(game::Star_Key_At_Slot(world, star_idx)).just_visited.test(MOX::local_player)) != 0) {
+            g_special = (uint8_t)REPORT::Draw_Special(&world.stars.at(game::Star_Key_At_Slot(world, star_idx)), MOX::local_player);
+            world.stars.at(game::Star_Key_At_Slot(world, star_idx)).just_visited.reset(MOX::local_player);
 
-            if (world.stars.at(game::Star_Key_At_Row(world, star_idx)).system_special >= 50) {
-                world.stars.at(game::Star_Key_At_Row(world, star_idx)).system_special = SYSTEM_SPECIAL_NO_SPECIAL;
+            if (world.stars.at(game::Star_Key_At_Slot(world, star_idx)).system_special >= 50) {
+                world.stars.at(game::Star_Key_At_Slot(world, star_idx)).system_special = SYSTEM_SPECIAL_NO_SPECIAL;
             }
         } else {
             g_special = SYSTEM_SPECIAL_NO_SPECIAL;

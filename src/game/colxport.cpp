@@ -94,7 +94,7 @@ namespace COLXPORT {
         int16_t count = 0;
 
         for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
-            if (legacy_world::Encode_Player_Slot(roster_colony.owner) == (char)MOX::Legacy_Local_Player_Slot() && roster_colony.outpost_flag == 0) {
+            if (legacy_world::Encode_Player_Slot(roster_colony.owner) == (char)legacy_world::Encode_Player_Slot(MOX::local_player) && roster_colony.outpost_flag == 0) {
                 g_colony_list_ptr[count] = roster_id;
                 count++;
             }

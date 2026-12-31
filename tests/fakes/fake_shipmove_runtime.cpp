@@ -60,9 +60,9 @@ namespace TEST_SHIPMOVE {
         world.players[0].ship_range = 20;
         world.players[0].ship_speed = 4;
         auto& ship = test_ships::Rows(world)[0];
-        ship.owner = factions::From_Legacy(0);
+        ship.owner = game::owner_slot{0};
         ship.officer_id = game::NO_LEADER;
-        ship.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars)));
+        ship.position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars));
         test_stars::Slots<2> stars{world};
         stars[0].x = 0;
         stars[0].y = 0;

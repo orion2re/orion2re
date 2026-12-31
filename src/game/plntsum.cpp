@@ -22,7 +22,7 @@ namespace PLNTSUM {
 
             if (summary->planet_id.get() != game::NO_PLANET) {
                 const auto* planet = &world.planets.at(summary->planet_id.get());
-                int16_t star_idx = game::Star_Row(world, planet->star_id);
+                int16_t star_idx = game::Star_Slot(world, planet->star_id);
                 int16_t mineral_class = summary->mineral_class;
                 int16_t climate_idx = summary->climate;
                 int16_t gravity_class = static_cast<int16_t>(planet->gravity_class);
@@ -44,7 +44,7 @@ namespace PLNTSUM {
                 fonts::Set_Font_Style(1, &font_colors);
 
                 int16_t special_id = 0;
-                char system_special = world.stars.at(game::Star_Key_At_Row(world, star_idx)).system_special;
+                char system_special = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).system_special;
                 if (system_special > SYSTEM_SPECIAL_NO_SPECIAL && system_special != SYSTEM_SPECIAL_ORION_STAR) {
                     special_id = static_cast<int16_t>(system_special);
                 }
@@ -56,7 +56,7 @@ namespace PLNTSUM {
                     const char* special_str = nullptr;
                     char special_buf[80];
 
-                    if (world.stars.at(game::Star_Key_At_Row(world, star_idx)).system_special == SYSTEM_SPECIAL_SPACE_MONSTER) {
+                    if (world.stars.at(game::Star_Key_At_Slot(world, star_idx)).system_special == SYSTEM_SPECIAL_SPACE_MONSTER) {
                         for (const auto key : world.ship_slots) {
                             const auto ship = world.ships.find(key);
                             if (ship != world.ships.end() && ship->second.status == 0 &&
@@ -99,7 +99,7 @@ namespace PLNTSUM {
                     has_owner_label = true;
                 } else if (HAROLD::Star_Guarded_By_Monster(world, star_idx, &monster_race)) {
                     char race_buf[20];
-                    HACCESS::Race_Name(world, factions::From_Legacy(monster_race), race_buf, sizeof(race_buf));
+                    HACCESS::Race_Name(world, game::owner_slot{static_cast<int>(monster_race)}, race_buf, sizeof(race_buf));
                     snprintf(owner_label, sizeof(owner_label), "(%s)", race_buf);
                     has_owner_label = true;
                 }
@@ -178,9 +178,9 @@ namespace PLNTSUM {
         const auto planet = state.planets.find(planet_idx);
         if (planet == state.planets.end()) return;
         const auto target = planet->second.star_id;
-        const auto target_star_idx = game::Star_Row(state, target);
+        const auto target_star_idx = game::Star_Slot(state, target);
         if (target_star_idx < 0) return;
-        const auto owner = MOX::Legacy_Local_Player_Slot();
+        const auto owner = legacy_world::Encode_Player_Slot(MOX::local_player);
         const bool omniscient = HAROLD::Player_Is_Omniscient(state, MOX::local_player);
         const auto summary_idx = Planet_Summary_Id(planet_idx);
         const auto key = Nearest_Ship_Id(state, summary_idx);
@@ -194,13 +194,13 @@ namespace PLNTSUM {
             const auto ship_entry = state.ships.find(key);
             const auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
             const auto current_planet = state.planets.find(planet_idx);
-            return MOX::Legacy_Local_Player_Slot() == owner && ship && *ship == before && current_planet != state.planets.end() &&
+            return legacy_world::Encode_Player_Slot(MOX::local_player) == owner && ship && *ship == before && current_planet != state.planets.end() &&
                 current_planet->second.star_id == target && state.stars.contains(target);
         };
 
         if (((ship_origin_star_idx != target_star_idx) && (ship_type == SHIP_TYPE_COLONY) && (PLNTSUM::planet_summary[summary_idx].colony_eta > 0)) ||
             ((ship_type == SHIP_TYPE_OUTPOST) && (PLNTSUM::planet_summary[summary_idx].outpost_eta > 0))) {
-            snprintf(msg_buffer, sizeof(msg_buffer), HAROLD::H_Message(0x134 /* HESTR_134_YOU_ALREADY_HAVE_ONE_C */), &state.stars.at(game::Star_Key_At_Row(state, target_star_idx)));
+            snprintf(msg_buffer, sizeof(msg_buffer), HAROLD::H_Message(0x134 /* HESTR_134_YOU_ALREADY_HAVE_ONE_C */), &state.stars.at(game::Star_Key_At_Slot(state, target_star_idx)));
             mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
             should_continue = (GENDRAW::Do_Confirmation_Box(game_owner, msg_buffer) != 0);
             PLNTSUM::screen->refresh_fields = true;
@@ -249,8 +249,8 @@ namespace PLNTSUM {
             } else {
                 bool user_confirmed_move = true;
                 int16_t monster_race_summary_id;
-                if (HAROLD::Star_Guarded_By_Monster(state, game::Star_Row(state, target), &monster_race_summary_id)) {
-                    HACCESS::Race_Name(state, factions::From_Legacy(monster_race_summary_id), race_name_buffer, sizeof(race_name_buffer));
+                if (HAROLD::Star_Guarded_By_Monster(state, game::Star_Slot(state, target), &monster_race_summary_id)) {
+                    HACCESS::Race_Name(state, game::owner_slot{static_cast<int>(monster_race_summary_id)}, race_name_buffer, sizeof(race_name_buffer));
                     mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
                     int16_t msg_id = (ship_type == SHIP_TYPE_COLONY) ? 0x13C /* HESTR_13C_S_IS_GUARDED_BY_A_S_DO */ : 0x13B /* HESTR_13B_S_IS_GUARDED_BY_A_S_DO */;
@@ -350,7 +350,7 @@ namespace PLNTSUM {
                 const auto explored_idx = PLNTSUM::planet_summary[current_row].planet_id.get();
 
                 if (explored_idx != game::NO_PLANET) {
-                    int16_t star_idx = game::Star_Row(world, world.planets.at(explored_idx).star_id);
+                    int16_t star_idx = game::Star_Slot(world, world.planets.at(explored_idx).star_id);
 
                     // Handle interaction: Click on fields/icons
                     if (PLNTSUM::screen->fields[i] == clicked_field_id) {
@@ -431,7 +431,7 @@ namespace PLNTSUM {
 
             MOVEBOX::Get_Galaxy_Map_Star_XY(world, star_idx, 443, 17, 180, 116, 0, 0, 2, &star_x, &star_y);
 
-            int8_t owner = factions::Legacy_Code(world.stars.at(game::Star_Key_At_Row(world, star_idx)).owner);
+            int8_t owner = (world.stars.at(game::Star_Key_At_Slot(world, star_idx)).owner).code;
             if (owner > -1) {
                 color = (uint32_t)(world.players[owner].color * 6 + 212);
             }
@@ -474,7 +474,7 @@ namespace PLNTSUM {
         const auto key = send_choice == 0 ? planet_summary[index].best_colony_ship.get() : planet_summary[index].best_outpost_ship.get();
         const auto ship_entry = world.ships.find(key);
         const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
-        return ship && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot() && ship->status >= 0 && ship->status < 3 &&
+        return ship && ship->owner.code == legacy_world::Encode_Player_Slot(MOX::local_player) && ship->status >= 0 && ship->status < 3 &&
             ship->d.ship_type == (send_choice == 0 ? SHIP_TYPE_COLONY : SHIP_TYPE_OUTPOST) ? key : game::NO_SHIP;
     }
 
@@ -652,12 +652,12 @@ namespace PLNTSUM {
         const auto live_ship = [&](game::id_ship key) -> const s_ship_data* {
             const auto ship_entry = state.ships.find(key);
             const auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
-            return ship && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot() && ship->status < 3 ? ship : nullptr;
+            return ship && ship->owner.code == legacy_world::Encode_Player_Slot(MOX::local_player) && ship->status < 3 ? ship : nullptr;
         };
         const auto* colony = live_ship(summary->colony_ship.get());
         const auto* outpost = live_ship(summary->outpost_ship.get());
         // The original marker used the later ship in roster order.
-        const auto* ship = outpost && (!colony || game::Ship_Slot(state, outpost->id) > game::Ship_Slot(state, colony->id)) ? outpost : colony;
+        const auto* ship = outpost && (!colony || ::ship_slots::Slot(state, outpost->id) > ::ship_slots::Slot(state, colony->id)) ? outpost : colony;
         if (!ship) return false;
         const auto& position = ship->position;
         bool is_space_location = position.kind == game::e_ship_location::in_flight;
@@ -822,7 +822,7 @@ namespace PLNTSUM {
         int16_t planet_idx = Summary_Planet_Index(world, scanned_field);
 
         if (PLNTSUM::planet_summary[planet_idx].blocked == 1) {
-            snprintf(msg_buffer, sizeof(msg_buffer), HAROLD::H_Message(324 /* HESTR_144_BLACK_HOLE_BLOCKS_TRAV */), world.stars.at(game::Star_Key_At_Row(world, scanned_field)).name);
+            snprintf(msg_buffer, sizeof(msg_buffer), HAROLD::H_Message(324 /* HESTR_144_BLACK_HOLE_BLOCKS_TRAV */), world.stars.at(game::Star_Key_At_Slot(world, scanned_field)).name);
             fonts::Set_Font_Style(1, &PLNTSUM::red_colors);
             int16_t y = (fonts::Get_Font_Height() / 2) + 143 /* 0x8F */;
             fonts::Print_Centered(533 /* 0x215 */, y, msg_buffer);
@@ -840,9 +840,9 @@ namespace PLNTSUM {
                 status = 2;
                 if (visited) {
                     if (MOX::g_ship_move_info.turns_left == 1) {
-                        snprintf(msg_buffer, sizeof(msg_buffer), HAROLD::H_Message(105 /* HESTR_069_D_TURN_TO_S */), (int)(uint8_t)MOX::g_ship_move_info.turns_left, world.stars.at(game::Star_Key_At_Row(world, scanned_field)).name);
+                        snprintf(msg_buffer, sizeof(msg_buffer), HAROLD::H_Message(105 /* HESTR_069_D_TURN_TO_S */), (int)(uint8_t)MOX::g_ship_move_info.turns_left, world.stars.at(game::Star_Key_At_Slot(world, scanned_field)).name);
                     } else {
-                        snprintf(msg_buffer, sizeof(msg_buffer), HAROLD::H_Message(106 /* HESTR_06A_D_TURNS_TO_S */), (int)(uint8_t)MOX::g_ship_move_info.turns_left, world.stars.at(game::Star_Key_At_Row(world, scanned_field)).name);
+                        snprintf(msg_buffer, sizeof(msg_buffer), HAROLD::H_Message(106 /* HESTR_06A_D_TURNS_TO_S */), (int)(uint8_t)MOX::g_ship_move_info.turns_left, world.stars.at(game::Star_Key_At_Slot(world, scanned_field)).name);
                     }
                 } else {
                     snprintf(msg_buffer, sizeof(msg_buffer), HAROLD::H_Message(332 /* HESTR_14C_ETA_D_TURNS */), (int)(uint8_t)MOX::g_ship_move_info.turns_left);
@@ -855,7 +855,7 @@ namespace PLNTSUM {
             int16_t star_id = scanned_field - 1000;
             bool visited = HAROLD::Player_Has_Visited(world, MOX::local_player, star_id) || HAROLD::Player_Is_Omniscient(world, MOX::local_player);
 
-            if (world.stars.at(game::Star_Key_At_Row(world, star_id)).spectral_class == STAR_CLASS_BLACK_HOLE) {
+            if (world.stars.at(game::Star_Key_At_Slot(world, star_id)).spectral_class == STAR_CLASS_BLACK_HOLE) {
                 strlcpy(msg_buffer, HAROLD::H_Message(325 /* HESTR_145_BLACK_HOLE */), sizeof(msg_buffer));
                 status = 1;
             } else if (!visited) {
@@ -879,7 +879,7 @@ namespace PLNTSUM {
                     status = 0;
                 }
             } else {
-                strlcpy(star_name_buffer, world.stars.at(game::Star_Key_At_Row(world, star_id)).name, sizeof(star_name_buffer));
+                strlcpy(star_name_buffer, world.stars.at(game::Star_Key_At_Slot(world, star_id)).name, sizeof(star_name_buffer));
                 suffix_buffer[0] = '\0';
                 if (PLNTSUM::send_choice == 0 || PLNTSUM::send_choice == 1) {
                     if (PLNTSUM::can_reach_star[star_id] == 0) {
@@ -1034,7 +1034,7 @@ namespace PLNTSUM {
                 if (screen->planet_icons[i] == input_id && MOX::scroll_bar->total_rows > 8) {
                     int16_t row = First_Planet_In_Summary_List(world, i);
                     if (row <= -1) {
-                        s_star_data* p_star = &world.stars.at(game::Star_Key_At_Row(world, i));
+                        s_star_data* p_star = &world.stars.at(game::Star_Key_At_Slot(world, i));
                         const char* msg_fmt = HAROLD::H_Message(0x14f /* HESTR_14F_NO_PLANETS_IN_THE_S_ST */);
                         snprintf(warning_msg, sizeof(warning_msg), msg_fmt, p_star);
                         GENDRAW::Warning_Box(owner, warning_msg);

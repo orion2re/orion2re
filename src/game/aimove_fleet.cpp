@@ -10,7 +10,7 @@ namespace AIMOVE {
         auto& world = ctx->world;
         ships->clear();
         s_player* p_ai = ctx->player;
-        const auto* group = ai.players[legacy_world::Slot(player_id)].Find_Combat_Ships(star_id);
+        const auto* group = ai.players[player_id.id].Find_Combat_Ships(star_id);
         if (group == nullptr || group->next == group->end) {
             return;
         }
@@ -30,7 +30,7 @@ namespace AIMOVE {
             const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (!ship) continue;
 
-            if (factions::Legacy_Code(ship->owner) != legacy_world::Slot(player_id) || ships::Orbit_Star(ship->position) != star_id) {
+            if (ship->owner.code != player_id.id || ships::Orbit_Star(ship->position) != star_id) {
                 break;
             }
 
@@ -45,7 +45,7 @@ namespace AIMOVE {
     std::optional<AIDATA::s_route> Move_Ships_With_Possible_Intermediate(s_ai_movement_context* ctx, std::span<const id_ship> ships, id_star destination_star) {
         auto& world = ctx->world;
         if (ships.empty()) return std::nullopt;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
 
         const auto lead_entry = world.ships.find(ships.front());
         const auto* lead = lead_entry == world.ships.end() ? nullptr : &lead_entry->second;

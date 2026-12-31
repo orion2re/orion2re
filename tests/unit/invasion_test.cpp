@@ -67,7 +67,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_ground_fixture, "transport unloading consumes only e
     test_ships::Rows(state).Set_Key_At_Row(0, first);
     test_ships::Rows(state).Set_Key_At_Row(1, second);
     for (int i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
-        Ship_(i)->position.Set({game::e_ship_location::at_star, test_planets::Record(0, world).star_id});
+        Ship_(i)->position = {game::e_ship_location::at_star, test_planets::Record(0, world).star_id};
     }
     const game::id_ship ships[] = {stale, first, second};
     test_ships::Rows(state).Swap_Rows(0, 1);
@@ -85,7 +85,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_ground_fixture, "transport unloading consumes only e
 DOCTEST_TEST_CASE_FIXTURE(s_ground_fixture, "unopposed invasion saves its seed and refreshes icons after capture") {
     using namespace test_ground_commando_runtime;
     Reset_();
-    Ship_(0)->owner = factions::From_Legacy(1);
+    Ship_(0)->owner = game::owner_slot{1};
     Ship_(0)->d.ship_type = SHIP_TYPE_TRANSPORT;
     Ship_(0)->officer_id = game::NO_LEADER;
     Colony_()->n_pops = 1;

@@ -73,7 +73,7 @@ namespace SERIAL {
         auto limit = event.max_amount;
         auto amount = event.amount;
         if constexpr (Version == 7) {
-            const auto star = static_cast<int16_t>(game::Star_Row(state, event.star_target));
+            const auto star = static_cast<int16_t>(game::Star_Slot(state, event.star_target));
             if (type == EVENT_UNSTABLE_WORMHOLE) amount = star;
             else if (Event_Targets_Star(type)) target = star;
         }
@@ -136,10 +136,10 @@ namespace SERIAL {
                 event.target_id -= INT16_MIN;
             }
         } else if (type == EVENT_UNSTABLE_WORMHOLE) {
-            event.star_target = game::Star_Key_At_Row(state, event.amount);
+            event.star_target = game::Star_Key_At_Slot(state, event.amount);
             event.amount = -1;
         } else if (Event_Targets_Star(type)) {
-            event.star_target = game::Star_Key_At_Row(state, event.target_id);
+            event.star_target = game::Star_Key_At_Slot(state, event.target_id);
             event.target_id = -1;
         } else {
             event.star_target = game::NO_STAR;

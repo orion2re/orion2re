@@ -792,7 +792,7 @@ namespace DIP_SCRN {
                 }
 
                 // has_colony is treated as a bitmask where bit N indicates player N has a colony
-                const auto star = game::Star_Key_At_Row(world, star_idx);
+                const auto star = game::Star_Key_At_Slot(world, star_idx);
                 if (world.stars.at(star).has_colony.test(player_a)) {
                     if (COLCALC::May_Surrender_Star(world, star, player_a, player_b)) {
                         surrender_count++;

@@ -75,7 +75,7 @@ namespace {
 
         aidesign::Determine_Beam_Weapon_Modifications(
             world, MOX::settings.game_difficulty,
-            legacy_world::Player_Id(kPlayer), SHIP_SIZE_SMALL,
+            game::id_player{static_cast<uint32_t>(kPlayer)}, SHIP_SIZE_SMALL,
             &types[0], &specials[0], &arcs[0],
             &types[1], &specials[1], &arcs[1],
             &types[2], &specials[2], &arcs[2]);
@@ -260,7 +260,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Missile frigate autodesign rejects 
     research_missile(WEAPON_MERCULITE_MISSILE, TECH_APP_MERCULITE_MISSILE, TECH_FIELD_ADVANCED_CHEMISTRY, 12, 6);
 
     s_ship_design design{};
-    const auto designer_id = legacy_world::Player_Id(kDesigner);
+    const auto designer_id = game::id_player{static_cast<uint32_t>(kDesigner)};
     aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, designer_id, &design, kHull);
     for (const auto& weapon : design.ship_weapon) {
         DOCTEST_CHECK(weapon.type == WEAPON_NO_WEAPONS);
@@ -378,7 +378,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "AI special themes use source-owned 
     int16_t weapon_slot = 0;
     aidesign::Add_Theme_Special_To_Design(
         world,
-        legacy_world::Player_Id(kPlayer), &design, 100, &weapon_slot);
+        game::id_player{static_cast<uint32_t>(kPlayer)}, &design, 100, &weapon_slot);
 
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_TRANSPORTERS) != 0);
@@ -407,7 +407,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "AI armor and shield themes use conf
     players[kPlayer].ship_special_theme = AI_SHIP_SPECIAL_THEME_ARMOR;
     aidesign::Add_Theme_Special_To_Design(
         world,
-        legacy_world::Player_Id(kPlayer), &design, 100, &weapon_slot);
+        game::id_player{static_cast<uint32_t>(kPlayer)}, &design, 100, &weapon_slot);
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_TRANSPORTERS) != 0);
 
@@ -416,7 +416,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "AI armor and shield themes use conf
     players[kPlayer].ship_special_theme = AI_SHIP_SPECIAL_THEME_SHIELD;
     aidesign::Add_Theme_Special_To_Design(
         world,
-        legacy_world::Player_Id(kPlayer), &design, 100, &weapon_slot);
+        game::id_player{static_cast<uint32_t>(kPlayer)}, &design, 100, &weapon_slot);
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_AUGMENTED_ENGINES) != 0);
 }
@@ -525,7 +525,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Doom Star autodesign uses a race-sp
     TECHDATA::hull_data[SHIP_SIZE_DOOM_STAR].size = 100;
 
     s_ship_design design{};
-    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, game::id_player{static_cast<uint32_t>(kPlayer)}, &design, SHIP_SIZE_DOOM_STAR);
 
     DOCTEST_CHECK(design.picture_num == 0x2b);
     DOCTEST_CHECK(ship_name_requested);
@@ -575,7 +575,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Megafluxers keeps the Auto Design b
     MOX::cur_combat_x = -1000;
 
     s_ship_design design = {};
-    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_SMALL);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, game::id_player{static_cast<uint32_t>(kPlayer)}, &design, SHIP_SIZE_SMALL);
 
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_BATTLE_PODS));
@@ -605,11 +605,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Black Hole Generator chance selects
 
     aidesign::rules.black_hole_generator_chance = 0;
     s_ship_design design = {};
-    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_TITAN);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, game::id_player{static_cast<uint32_t>(kPlayer)}, &design, SHIP_SIZE_TITAN);
     DOCTEST_CHECK(design.ship_weapon[0].type == 0);
 
     aidesign::rules.black_hole_generator_chance = 4;
-    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_TITAN);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, game::id_player{static_cast<uint32_t>(kPlayer)}, &design, SHIP_SIZE_TITAN);
     DOCTEST_CHECK(design.ship_weapon[0].type == WEAPON_BLACK_HOLE_GENERATOR);
 }
 
@@ -633,10 +633,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Stellar Converter chance selects th
 
     aidesign::rules.stellar_converter_chance = 0;
     s_ship_design design = {};
-    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, game::id_player{static_cast<uint32_t>(kPlayer)}, &design, SHIP_SIZE_DOOM_STAR);
     DOCTEST_CHECK(design.ship_weapon[0].type == 0);
 
     aidesign::rules.stellar_converter_chance = 4;
-    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, game::id_player{static_cast<uint32_t>(kPlayer)}, &design, SHIP_SIZE_DOOM_STAR);
     DOCTEST_CHECK(design.ship_weapon[0].type == WEAPON_STELLAR_CONVERTER);
 }

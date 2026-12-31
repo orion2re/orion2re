@@ -169,7 +169,7 @@ namespace SETTLER {
                                 auto& arrival = arrivals[dest];
                                 ++arrival.count;
                                 const bool blockaded = star->second.blockaded.test(curr_player->id);
-                                if (!blockaded && EVENTS::Event_Check_Space_Anomaly_At_Star(state, game::Star_Row(state, planet.star_id)) == 0 &&
+                                if (!blockaded && EVENTS::Event_Check_Space_Anomaly_At_Star(state, game::Star_Slot(state, planet.star_id)) == 0 &&
                                     state.colonies.contains(planet.colony_id)) {
                                     auto& colony = state.colonies.at(planet.colony_id);
                                     if (colony.outpost_flag == 0 && colony.owner == curr_player->id &&

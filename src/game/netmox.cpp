@@ -420,7 +420,7 @@ namespace NETMOX {
                 (unsigned int)packet_id,
                 (int)net_id,
                 (int)player_id,
-                (int)MOX::Legacy_Local_Player_Slot(),
+                (int)legacy_world::Encode_Player_Slot(MOX::local_player),
                 (unsigned int)net.tactical_combat_sync_state);
         }
 
@@ -511,7 +511,7 @@ namespace NETMOX {
                 "tactical handshake send packet=%u recipient_net_id=%d local_player=%d state=%u turn=%d",
                 (unsigned int)msg_type,
                 (int)recipient_net_id,
-                (int)MOX::Legacy_Local_Player_Slot(),
+                (int)legacy_world::Encode_Player_Slot(MOX::local_player),
                 (unsigned int)net.tactical_combat_sync_state,
                 (int)MOX::combat_turn);
         }
@@ -844,7 +844,7 @@ namespace NETMOX {
 
         Net_Debug_Log(
             "Broadcast_Game_Data_Differential_: player=%d stardate=%u use_diff=%u block_size=%u sync=%u",
-            (int)MOX::Legacy_Local_Player_Slot(),
+            (int)legacy_world::Encode_Player_Slot(MOX::local_player),
             (unsigned int)owner.world.stardate,
             (unsigned int)use_diff,
             (unsigned int)block_size,
@@ -883,7 +883,7 @@ namespace NETMOX {
         game::id_player local_player, int8_t& connected_players, game_origin::s_origin& origin) {
         Net_Debug_Log(
             "Decode_Native_Game_Data_Snapshot_: player=%d stardate_before=%u size=%u",
-            (int)MOX::Legacy_Local_Player_Slot(),
+            (int)legacy_world::Encode_Player_Slot(MOX::local_player),
             (unsigned int)state.stardate,
             (unsigned int)size);
 
@@ -1075,7 +1075,7 @@ namespace NETMOX {
 
         Net_Debug_Log(
             "Decode_Broadcast_Game_Data_Differential_: player=%d stardate_after=%u final_size=%u num_players=%d num_stars=%d num_ships=%d",
-            (int)MOX::Legacy_Local_Player_Slot(), (unsigned int)state.stardate, (unsigned int)size,
+            (int)legacy_world::Encode_Player_Slot(MOX::local_player), (unsigned int)state.stardate, (unsigned int)size,
             (int)state.player_count, (int)std::ssize(state.stars), (int)state.ship_slots.size());
         return host_election_id;
     }
@@ -1252,7 +1252,7 @@ namespace NETMOX {
                 sync_pkt.second_slot = sync_target_idx;
                 sync_pkt.second_player = NETPROTO::Encode_Player(*record, world);
 
-                if (MOX::Legacy_Local_Player_Slot() != current_player_idx && sync_target_idx != current_player_idx) {
+                if (legacy_world::Encode_Player_Slot(MOX::local_player) != current_player_idx && sync_target_idx != current_player_idx) {
                     if (world.players[current_player_idx].objectives == PLAYER_OBJECTIVE_HUMAN &&
                         !message_sent && NETMOX::net.player_race_selected_flags[current_player_idx]) {
                         message_sent = true;
@@ -1296,7 +1296,7 @@ namespace NETMOX {
         }
 
         if (!message_sent) {
-            int32_t player_num = MOX::Legacy_Local_Player_Slot();
+            int32_t player_num = legacy_world::Encode_Player_Slot(MOX::local_player);
             int8_t* player_rank_sync_flags = NETMOX::net.host_election_rank_sync_cache;
 
             if (current_player_idx != player_num && world.players[current_player_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
@@ -1455,7 +1455,7 @@ namespace NETMOX {
         uint8_t* packet = reinterpret_cast<uint8_t*>(allocate::Allocate_Next_Block(MOX::screen_seg, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES));
         NETPROTO::Packet_Writer_ writer(packet, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES, "invalid game orders payload");
         Net_Debug_Log("Send_Game_Orders_: player=%d stardate=%u sync=%u",
-            (int)MOX::Legacy_Local_Player_Slot(), (unsigned int)world.stardate, (unsigned int)net.sync_state);
+            (int)legacy_world::Encode_Player_Slot(MOX::local_player), (unsigned int)world.stardate, (unsigned int)net.sync_state);
         if (!Write_Game_Orders_Impl(world, sender, writer, deassigned_leaders, &owner)) {
             allocate::Pop_Block(MOX::screen_seg);
             return;
@@ -1465,10 +1465,10 @@ namespace NETMOX {
 
         int32_t packet_size = (int32_t)writer.Length();
         net.sync_state = NET_SYNC_STATE_COMBAT_READY;
-        net.combat_attacker_id = factions::From_Legacy(-1);
+        net.combat_attacker_id = game::NO_OWNER;
         Net_Debug_Log(
             "Send_Game_Orders_: player=%d packet_size=%d new_sync=%u",
-            (int)MOX::Legacy_Local_Player_Slot(),
+            (int)legacy_world::Encode_Player_Slot(MOX::local_player),
             packet_size,
             (unsigned int)net.sync_state);
         NETMOX::Mox_Send_Message(owner, net.local_net_id, NET_PACKET_GAME_ORDERS_PAYLOAD, packet, (uint32_t)packet_size);
@@ -1492,7 +1492,7 @@ namespace NETMOX {
         NETPROTO::Write_Star_Surrender(packet.star_surrender_to, world, player);
 
         memset(player_process_flags, 1, world.player_count);
-        player_process_flags[MOX::Legacy_Local_Player_Slot()] = 0;
+        player_process_flags[legacy_world::Encode_Player_Slot(MOX::local_player)] = 0;
 
         do {
             any_processed = 0;
@@ -1748,7 +1748,7 @@ namespace NETMOX {
             const auto [update, added] = star_updates.try_emplace(id, NETPROTO::Read_Star_Order(reader));
             if (!added) return false;
             const auto& order = update->second;
-            if (factions::Legacy_Code(star->second.colonize_player) == player_idx && !memchr(order.name, 0, sizeof(order.name))) return false;
+            if (star->second.colonize_player.code == player_idx && !memchr(order.name, 0, sizeof(order.name))) return false;
         }
 
         const auto next_id = orders.next_colony_id = reader.Read_Uint32();
@@ -1795,7 +1795,7 @@ namespace NETMOX {
             if (id == -1) break;
             if (id < 0 || id >= max_ships || (!ship_orders.empty() && id <= ship_orders.back().first)) return false;
             s_ship_data ship{};
-            if (!SERIAL::Read_Ship_Packet(reader, ship, state) || factions::Legacy_Code(ship.owner) != player_idx || ship.status == 5) return false;
+            if (!SERIAL::Read_Ship_Packet(reader, ship, state) || ship.owner.code != player_idx || ship.status == 5) return false;
             if (ship.id == game::NO_SHIP || !ordered_ids.insert(ship.id).second) return false;
             ship_orders.emplace_back(id, ship);
         }
@@ -1807,7 +1807,7 @@ namespace NETMOX {
             if (claimed[row]) return false;
             if (ship_slots::Available(state, row)) return true;
             const auto& ship = ship_slots::At(state, row);
-            return factions::Legacy_Code(ship.owner) == player_idx && !ordered_ids.contains(ship.id);
+            return ship.owner.code == player_idx && !ordered_ids.contains(ship.id);
         };
         std::unordered_map<game::id_ship, int> current_rows;
         if (!ship_orders.empty()) {
@@ -1822,7 +1822,7 @@ namespace NETMOX {
             if (const auto entry = current_rows.find(key); entry != current_rows.end()) {
                 const auto row = entry->second;
                 const auto& existing = ship_slots::At(state, row);
-                if (factions::Legacy_Code(existing.owner) != player_idx || existing.status == 5) {
+                if (existing.owner.code != player_idx || existing.status == 5) {
                     if (diagnostic) *diagnostic = "Ship identity collision: orders overwrite a foreign or retired ship.";
                     return false;
                 }
@@ -1953,7 +1953,7 @@ namespace NETMOX {
                 // The legacy receiver consumed only the signed low byte.
                 star->officer_id[player_idx] = leader_slots::Decode(static_cast<int8_t>(order.officer_index));
 
-                if (factions::Legacy_Code(star->colonize_player) == player_idx) {
+                if (star->colonize_player.code == player_idx) {
                     strlcpy(star->name, order.name, sizeof(star->name));
                 }
 
@@ -1978,7 +1978,7 @@ namespace NETMOX {
         for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
             if (orders.claimed[i] || state.ship_slots[i] == game::NO_SHIP) continue;
             auto& ship = ship_slots::At(state, i);
-            if (factions::Legacy_Code(ship.owner) == player_idx && ship.status != 5) {
+            if (ship.owner.code == player_idx && ship.status != 5) {
                 ship.officer_id = game::NO_LEADER;
                 SHIPS::Kill_Ship(state, ship);
             }
@@ -2044,7 +2044,7 @@ namespace NETMOX {
         auto& world = owner.world;
         Scoped_Net_Update_Suspension_ suspend_net_updates;
         Net_Debug_Log("Decode_Game_Orders_: local_player=%d sender_player=%u len=%u stardate=%u",
-            (int)MOX::Legacy_Local_Player_Slot(), (unsigned int)sender.id, (unsigned int)len, (unsigned int)world.stardate);
+            (int)legacy_world::Encode_Player_Slot(MOX::local_player), (unsigned int)sender.id, (unsigned int)len, (unsigned int)world.stardate);
         return Apply_Game_Orders_Impl(world, sender, data, len, diagnostic, &owner);
     }
 
@@ -2128,7 +2128,7 @@ namespace NETMOX {
         if (!destination) return;
         const auto combat_star_id = game::Destination_Row(state, *destination);
 
-        NETMOX::net.combat_attacker_id = factions::From_Legacy(static_cast<int8_t>(MOX::Legacy_Local_Player_Slot()));
+        NETMOX::net.combat_attacker_id = game::owner_slot{static_cast<int8_t>(legacy_world::Encode_Player_Slot(MOX::local_player))};
         NETMOX::net.combat_destination = *destination;
 
         // 2. Read Target Info
@@ -2233,7 +2233,7 @@ namespace NETMOX {
         if (network_session.combat_targets) *network_session.combat_targets = target_info;
         MAINSCR::Update_Ship_Icons_In_Between_Turns(state);
 
-        NETMOX::net.player_net_info[MOX::Legacy_Local_Player_Slot()].player_state = NET_PLAYER_STATE_PICK_TARGET_INFO;
+        NETMOX::net.player_net_info[legacy_world::Encode_Player_Slot(MOX::local_player)].player_state = NET_PLAYER_STATE_PICK_TARGET_INFO;
         NETMOX::net.sync_state = NET_SYNC_STATE_PICKING_COMBAT_TARGET;
     }
 
@@ -2250,9 +2250,9 @@ namespace NETMOX {
         const game::id_colony target_colony_id{reader.Read_Uint32()};
 
         NETMOX::net.combat_destination = *destination;
-        NETMOX::net.combat_attacker_id = factions::From_Legacy(static_cast<int8_t>(attacker_id));
-        NETMOX::net.combat_defender_id = factions::From_Legacy(defender_id);
-        NETMOX::net.combat_target_player_id = factions::From_Legacy(MOX::Legacy_Local_Player_Slot());
+        NETMOX::net.combat_attacker_id = game::owner_slot{static_cast<int8_t>(attacker_id)};
+        NETMOX::net.combat_defender_id = game::owner_slot{static_cast<int>(defender_id)};
+        NETMOX::net.combat_target_player_id = game::owner_slot{legacy_world::Encode_Player_Slot(MOX::local_player)};
 
         // If we are not the host, unpack the state data
         if (NETMOX::net.local_net_id != NETMOX::net.net_host_id) {
@@ -2266,7 +2266,7 @@ namespace NETMOX {
                 reader.Read_Bytes(state.players[attacker_id].tech_applications, sizeof(state.players[attacker_id].tech_applications));
             }
 
-            if (MOX::Legacy_Local_Player_Slot() < MAX_PLAYERS) {
+            if (legacy_world::Encode_Player_Slot(MOX::local_player) < MAX_PLAYERS) {
                 reader.Read_Bytes(state.players.at(MOX::local_player.id).tech_fields, sizeof(state.players.at(MOX::local_player.id).tech_fields));
                 reader.Read_Bytes(state.players.at(MOX::local_player.id).tech_applications, sizeof(state.players.at(MOX::local_player.id).tech_applications));
             }
@@ -2274,7 +2274,7 @@ namespace NETMOX {
             // 3. Read Leaders
             for (auto& leader : state.leaders) {
                 int16_t owner = legacy_world::Encode_Player_Slot(leader.employer);
-                if (owner == attacker_id || owner == MOX::Legacy_Local_Player_Slot()) {
+                if (owner == attacker_id || owner == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                     leader.employer = game::NO_PLAYER;
                 }
             }
@@ -2291,7 +2291,7 @@ namespace NETMOX {
                 game::Destination_Record_At_Row(state, star_id).officer_id[attacker_id] = leader_slots::Decode(reader.Read_Int8());
             }
 
-            if (MOX::Legacy_Local_Player_Slot() < MAX_PLAYERS) {
+            if (legacy_world::Encode_Player_Slot(MOX::local_player) < MAX_PLAYERS) {
                 game::Destination_Record_At_Row(state, star_id).officer_id[MOX::local_player.id] = leader_slots::Decode(reader.Read_Int8());
             }
 
@@ -2385,7 +2385,7 @@ namespace NETMOX {
         RUSS::Mox_Update(owner);
 
         // 2. Filter: Only unpack if we aren't the reporter
-        if (MOX::Legacy_Local_Player_Slot() != reporting_player_id) {
+        if (legacy_world::Encode_Player_Slot(MOX::local_player) != reporting_player_id) {
             bool skip_unpack = false;
             // Do not unpack if the reporter is the defender, the attacker is a valid player,
             // and the attacker is a human player (objective == 100 / 'd')
@@ -2467,7 +2467,7 @@ namespace NETMOX {
                         state.colonies.insert_or_assign(colony.id, colony);
                         for (auto& queue : state.colony_reservations) std::erase(queue, new_colony);
                         planet.colony_id = new_colony;
-                        COLCALC::Compute_Star_Colony_Stuff(state, state.stars.at(game::Star_Key_At_Row(state, combat_star_id)));
+                        COLCALC::Compute_Star_Colony_Stuff(state, state.stars.at(game::Star_Key_At_Slot(state, combat_star_id)));
                     }
                 }
                 RUSS::Mox_Update(owner);
@@ -2476,13 +2476,13 @@ namespace NETMOX {
                 std::set<game::id_ship> replaceable;
                 for (const auto key : game::Ships_In_Battle_Orbit(state, combat_star_id, nullptr)) {
                     const auto faction = state.ships.at(key).owner;
-                    if (faction == factions::From_Legacy(attacker_id) || faction == factions::From_Legacy(defender_id)) replaceable.insert(key);
+                    if (faction == game::owner_slot{static_cast<int>(attacker_id)} || faction == game::owner_slot{static_cast<int>(defender_id)}) replaceable.insert(key);
                 }
                 combat_ship_sync::s_batch survivors;
                 if (!combat_ship_sync::Read_Batch(reader, state, survivors,
                         game::id_player{static_cast<uint32_t>(reporting_player_id)}, nullptr, &replaceable))
                     exitm::Exit_With_Message("invalid combat survivor list");
-                for (const auto key : combat_ship_sync::Casualty_Keys(state, survivors, combat_star_id, factions::From_Legacy(attacker_id), factions::From_Legacy(defender_id))) {
+                for (const auto key : combat_ship_sync::Casualty_Keys(state, survivors, combat_star_id, game::owner_slot{static_cast<int>(attacker_id)}, game::owner_slot{static_cast<int>(defender_id)})) {
                     if (const auto ship_entry = state.ships.find(key); ship_entry != state.ships.end()) {
                         auto* ship = &ship_entry->second;
                         ship->officer_id = game::NO_LEADER;

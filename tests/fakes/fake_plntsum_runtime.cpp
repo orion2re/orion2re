@@ -167,10 +167,10 @@ namespace SHIPMOVE {
         auto* ship = keys.size() == 1 ? [&] { const auto entry = state.ships.find(keys.front()); return entry == state.ships.end() ? nullptr : &entry->second; }() : nullptr;
         const auto star = game::Destination_Row(state, destination);
         if (!ship || star < 0 || !info) return false;
-        TEST_PLNTSUM::moved_ship = game::Ship_Slot(state, keys.front());
+        TEST_PLNTSUM::moved_ship = ::ship_slots::Slot(state, keys.front());
         TEST_PLNTSUM::moved_to_star = star;
         const auto kind = ship->position.kind == game::e_ship_location::at_star ? game::e_ship_location::at_star : game::e_ship_location::in_flight;
-        ship->position.Set(legacy_world::Location_From_Slot(kind, star, std::ssize(state.stars)));
+        ship->position = legacy_world::Location_From_Slot(kind, star, std::ssize(state.stars));
         return true;
     }
 } // namespace SHIPMOVE
@@ -189,7 +189,7 @@ namespace HACCESS {
     }
 
     game::id_star Nearest_Friendly_Star(game::s_game_state& world, game::id_ship, game::id_player) {
-        return game::Star_Key_At_Row(world, 0);
+        return game::Star_Key_At_Slot(world, 0);
     }
 
     char* Get_Planet_Name_No_Prime(const game::s_game_state&, game::id_planet) {

@@ -13,7 +13,7 @@ extern "C" {
 }
 
 using game::Leader_Assignment_Row;
-using game::Star_Key_At_Row;
+using game::Star_Key_At_Slot;
 
 namespace orion2re::lua::game::internal {
     namespace {
@@ -173,7 +173,7 @@ namespace orion2re::lua::game::internal {
             } else if (strcmp(key, "ship") == 0) {
                 const auto* ship = ::game::Find_Leader_Ship(world, leader);
                 if (ship && Assigned_Ship_Leader_(world, *ship, leader))
-                    Push_Ship(lua_state, ::game::Ship_Slot(world, ship->id));
+                    Push_Ship(lua_state, ::ship_slots::Slot(world, ship->id));
                 else
                     lua_pushnil(lua_state);
             } else if (strcmp(key, "status") == 0) {
@@ -256,7 +256,7 @@ namespace orion2re::lua::game::internal {
             const auto target_id = target_leader.id;
             target_leader = source_leader;
             target_leader.id = target_id;
-            target_leader.Set_Star_Location(Star_Key_At_Row(world, system_id));
+            target_leader.Set_Star_Location(Star_Key_At_Slot(world, system_id));
             target_leader.employer = ::game::NO_PLAYER;
             Push_Leader_(lua_state, target->leader_id);
             return 1;

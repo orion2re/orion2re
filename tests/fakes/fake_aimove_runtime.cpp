@@ -30,9 +30,9 @@ namespace TEST_AIMOVE {
         world.player_count = 1;
         AIMOVE::rules.eel_spawn_frequency = 30;
         AIMOVE::rules.max_eels = 4;
-        ships[0].owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_EEL);
+        ships[0].owner = game::owner_slot{NONPLAYER_SHIP_TYPE_EEL};
         ships[0].status = 0;
-        ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars)));
+        ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars));
         ships[0].d.speed = 1;
         auto& colony = test_colonies::Record(0, world);
         colony.owner = legacy_world::Decode_Player_Slot(0);
@@ -51,7 +51,7 @@ namespace TEST_AIMOVE {
         auto ships = test_ships::Rows(world);
         for (int16_t i = 1; i < count; ++i) {
             ships.Set_Key_At_Row(i, game::id_ship{world.next_ship_id++});
-            ships[i].owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_EEL);
+            ships[i].owner = game::owner_slot{NONPLAYER_SHIP_TYPE_EEL};
             ships[i].status = 4;
             ships[i].d.speed = 1;
         }
@@ -59,7 +59,7 @@ namespace TEST_AIMOVE {
 
     void Set_Npc_(game::s_game_state& world, int8_t owner, uint8_t strategic_speed) {
         auto& ship = test_ships::Rows(world)[0];
-        ship.owner = factions::From_Legacy(owner);
+        ship.owner = game::owner_slot{static_cast<int>(owner)};
         ship.d.speed = strategic_speed;
     }
 

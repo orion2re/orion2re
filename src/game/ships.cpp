@@ -96,7 +96,7 @@ namespace SHIPS {
             }
         }
         ship->status = is_moving ? 1 : 0;
-        ship->position.Set(position);
+        ship->position = position;
         return GEO::Parsecs_Between_Points(target_x, target_y, ship->x, ship->y);
     }
 
@@ -220,7 +220,7 @@ namespace SHIPS {
             case 1:
                 *x = ox2;
                 *y = oy2;
-                if (factions::Legacy_Code(ship->owner) > 9 && (MOX::cur_map_scale == 10 || MOX::cur_map_scale == 15)) {
+                if (ship->owner.code > 9 && (MOX::cur_map_scale == 10 || MOX::cur_map_scale == 15)) {
                     *x -= 2;
                 }
                 break;
@@ -418,10 +418,10 @@ namespace SHIPS {
             int16_t ship_id = HACCESS::Ship_Icon_Ship_Id(i);
             int16_t node_idx = MOX::ship_icon[i].node_idx;
             int16_t owner = HACCESS::Ship_Owner(world, ship_id).code;
-            bool is_not_player_ship = (owner != MOX::Legacy_Local_Player_Slot());
+            bool is_not_player_ship = (owner != legacy_world::Encode_Player_Slot(MOX::local_player));
 
             bool is_player_ship_moving = false;
-            if (owner == MOX::Legacy_Local_Player_Slot()) {
+            if (owner == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                 int16_t abs_loc = game::Ship_Target_Row(world, ship_slots::At(world, ship_id).position);
                 if (abs_loc != game::ANTARES_POSITION) {
                     is_player_ship_moving = true;

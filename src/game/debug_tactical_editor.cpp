@@ -204,7 +204,7 @@ namespace debug_tactical_editor {
         }
 
         bool Is_Attacker_(const s_combat_data& ship) {
-            return factions::Legacy_Code(ship.owner) == MOX::attacking_faction.code;
+            return ship.owner == MOX::attacking_faction;
         }
 
         void Recount_Sides_() {
@@ -402,7 +402,7 @@ namespace debug_tactical_editor {
             clone = MOX::combat_data[source_index];
             clone.ship_id = game::NO_SHIP;
             clone.owner = owner;
-            clone.previous_owner = factions::From_Legacy(0);
+            clone.previous_owner = game::owner_slot{0};
             clone.unit_status = 0;
             clone.combat_status_flags &= ~COMBAT_STATUS_DESTRUCTION_IN_PROGRESS;
             clone.is_captured = 0;
@@ -482,10 +482,10 @@ namespace debug_tactical_editor {
             ImGui::Text("Active defenders: %d", (int)MOX::combat_defender_count);
             Combat_Owner_(world, "Attacker player", &MOX::attacking_faction.code);
             Combat_Owner_(world, "Defender player", &MOX::defending_faction.code);
-            MOX::attacking_faction = factions::From_Legacy(std::clamp<int16_t>(
-                MOX::attacking_faction.code, 0, NONPLAYER_SHIP_TYPE_HYDRA));
-            MOX::defending_faction = factions::From_Legacy(std::clamp<int16_t>(
-                MOX::defending_faction.code, 0, NONPLAYER_SHIP_TYPE_HYDRA));
+            MOX::attacking_faction = game::owner_slot{static_cast<int>(std::clamp<int16_t>(
+                MOX::attacking_faction.code, 0, NONPLAYER_SHIP_TYPE_HYDRA))};
+            MOX::defending_faction = game::owner_slot{static_cast<int>(std::clamp<int16_t>(
+                MOX::defending_faction.code, 0, NONPLAYER_SHIP_TYPE_HYDRA))};
             Input_S16_("Combat turn", &MOX::combat_turn);
             debug_game_widgets::Colony_Reference(world, "Colony", &MOX::cmbt_colony_id);
             if (!world.colonies.contains(MOX::cmbt_colony_id)) {
@@ -590,10 +590,10 @@ namespace debug_tactical_editor {
             debug_game_widgets::Enum(
                 "Size class", &ship.size_class, k_ship_sizes, SHIP_SIZE_COUNT);
             Input_S16_("Picture", &ship.picture_num);
-            ship.owner = factions::From_Legacy((int8_t)std::clamp<int16_t>(
-                factions::Legacy_Code(ship.owner), 0, NONPLAYER_SHIP_TYPE_HYDRA));
-            ship.previous_owner = factions::From_Legacy((uint8_t)std::clamp<int16_t>(
-                factions::Legacy_Code(ship.previous_owner), 0, NONPLAYER_SHIP_TYPE_HYDRA));
+            ship.owner = game::owner_slot{(int8_t)std::clamp<int16_t>(
+                ship.owner.code, 0, NONPLAYER_SHIP_TYPE_HYDRA)};
+            ship.previous_owner = game::owner_slot{(uint8_t)std::clamp<int16_t>(
+                ship.previous_owner.code, 0, NONPLAYER_SHIP_TYPE_HYDRA)};
             ship.size_class = (int8_t)std::clamp<int16_t>(
                 ship.size_class, 0, SHIP_SIZE_COUNT - 1);
             ship.picture_num = std::clamp<int16_t>(ship.picture_num, 0, 47);

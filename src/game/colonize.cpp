@@ -51,7 +51,7 @@ namespace COLONIZE {
 
         // Reset priority for all stars
         for (auto& [key, star] : state.stars) {
-            star.colonize_player = factions::From_Legacy(MAX_PLAYERS);
+            star.colonize_player = game::owner_slot{MAX_PLAYERS};
         }
 
         // Phase 1: Check ships (Colony and Outpost ships)
@@ -62,8 +62,8 @@ namespace COLONIZE {
                 if (ship->d.ship_type == SHIP_TYPE_COLONY || ship->d.ship_type == SHIP_TYPE_OUTPOST) {
                     int16_t star_idx = game::Ship_Orbit_Row(state, ship->position);
                     if (star_idx >= 0 && star_idx < MAX_STARS) {
-                        s_star_data* star = &state.stars.at(game::Star_Key_At_Row(state, star_idx));
-                        if (factions::Legacy_Code(star->colonize_player) == MAX_PLAYERS) {
+                        s_star_data* star = &state.stars.at(game::Star_Key_At_Slot(state, star_idx));
+                        if (star->colonize_player.code == MAX_PLAYERS) {
                             star->colonize_player = ship->owner;
                         }
 
@@ -74,7 +74,7 @@ namespace COLONIZE {
                                 colony_bits[star_idx].set(factions::Player(ship->owner));
                             }
                         } else {
-                            star->colonize_player = factions::From_Legacy(-1); // Conflict
+                            star->colonize_player = game::NO_OWNER; // Conflict
                         }
                     }
                 }
@@ -85,16 +85,16 @@ namespace COLONIZE {
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) != -1 && colony->buildings[BUILDING_COLONY_BASE] != 0) {
-                int16_t star_idx = game::Star_Row(state, state.planets.at(colony->planet_id).star_id);
-                s_star_data* star = &state.stars.at(game::Star_Key_At_Row(state, star_idx));
-                if (factions::Legacy_Code(star->colonize_player) == MAX_PLAYERS) {
+                int16_t star_idx = game::Star_Slot(state, state.planets.at(colony->planet_id).star_id);
+                s_star_data* star = &state.stars.at(game::Star_Key_At_Slot(state, star_idx));
+                if (star->colonize_player.code == MAX_PLAYERS) {
                     star->colonize_player = factions::From_Player(colony->owner);
                 }
 
-                if (factions::Legacy_Code(star->colonize_player) == legacy_world::Encode_Player_Slot(colony->owner)) {
+                if (star->colonize_player.code == legacy_world::Encode_Player_Slot(colony->owner)) {
                     colony_bits[star_idx].set(colony->owner);
                 } else {
-                    star->colonize_player = factions::From_Legacy(-1);
+                    star->colonize_player = game::NO_OWNER;
                 }
             }
         }
@@ -132,16 +132,16 @@ namespace COLONIZE {
             if (ship->status == 0 && ship->d.ship_type == SHIP_TYPE_COMBAT) {
                 int16_t star_idx = game::Ship_Orbit_Row(state, ship->position);
                 if (star_idx >= 0 && star_idx < MAX_STARS) {
-                    s_star_data* star = &state.stars.at(game::Star_Key_At_Row(state, star_idx));
-                    int8_t colonizer = factions::Legacy_Code(star->colonize_player);
-                    if (colonizer >= 0 && colonizer < MAX_PLAYERS && factions::Legacy_Code(ship->owner) != colonizer) {
-                        if (factions::Legacy_Code(ship->owner) >= MAX_PLAYERS) {
-                            star->colonize_player = factions::From_Legacy(-1);
+                    s_star_data* star = &state.stars.at(game::Star_Key_At_Slot(state, star_idx));
+                    int8_t colonizer = star->colonize_player.code;
+                    if (colonizer >= 0 && colonizer < MAX_PLAYERS && ship->owner.code != colonizer) {
+                        if (ship->owner.code >= MAX_PLAYERS) {
+                            star->colonize_player = game::NO_OWNER;
                         } else {
                             // Check treaty status: if we have peace/alliance (4, 5, 6), priority is contested
-                            int8_t treaty = state.players[colonizer].treaty[factions::Legacy_Code(ship->owner)];
+                            int8_t treaty = state.players[colonizer].treaty[ship->owner.code];
                             if (treaty >= 4 && treaty <= 6) {
-                                star->colonize_player = factions::From_Legacy(-1);
+                                star->colonize_player = game::NO_OWNER;
                             }
                         }
                     }
@@ -156,7 +156,7 @@ namespace COLONIZE {
                 const auto* star = &state.stars.at(state.planets.at(colony->planet_id).star_id);
 
                 bool remove_base = false;
-                if (factions::Legacy_Code(star->colonize_player) != legacy_world::Encode_Player_Slot(colony->owner)) {
+                if (star->colonize_player.code != legacy_world::Encode_Player_Slot(colony->owner)) {
                     remove_base = true;
                 } else if (Star_N_Colonizable_Planets_For_Player(state, *star, colony->owner) == 0) {
                     remove_base = true;
@@ -380,7 +380,7 @@ namespace COLONIZE {
         const auto planet = state.planets.find(site);
         if (!ship || ship->owner != factions::From_Player(player_key) || ship->status != 0 ||
             ship->d.ship_type != (outpost ? SHIP_TYPE_OUTPOST : SHIP_TYPE_COLONY) ||
-            ship->position.Get() != game::s_ship_location{game::e_ship_location::at_star, source} ||
+            ship->position != game::s_ship_location{game::e_ship_location::at_star, source} ||
             !state.stars.contains(source) || planet == state.planets.end() || planet->second.star_id != source) return false;
         if (!Make_New_Colony_Or_Outpost(owner, site, player_key, outpost)) return false;
         // The main-screen flow marks the consumed hull for later cleanup.

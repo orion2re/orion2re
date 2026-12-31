@@ -6,7 +6,7 @@ namespace CMBTAI {
         s_invasion_side_info target_invasion;
         int16_t result = 0;
         bool can_board = true;
-        int16_t attacker_owner = factions::Legacy_Code(MOX::combat_data[attacker_idx].owner);
+        int16_t attacker_owner = MOX::combat_data[attacker_idx].owner.code;
 
         if (target_idx == -1) {
             return 0;
@@ -19,7 +19,7 @@ namespace CMBTAI {
             ? BOARDING::board_range.transporters
             : BOARDING::board_range.normal;
 
-        if (factions::Legacy_Code(MOX::combat_data[target_idx].owner) > 8 ||
+        if (MOX::combat_data[target_idx].owner.code > 8 ||
             attacker_owner > 8 ||
             !COMBAT1::Combat_Ship_Is_Functional(target_idx) ||
             BOARDING::Filter_Boarding(world, game::current_combat, attacker_idx, target_idx) !=
@@ -27,7 +27,7 @@ namespace CMBTAI {
             MOX::combat_data[target_idx].special_status_flag == 4 ||
             CMBTFIR2::Already_Boarded(attacker_idx) != 0 ||
             target_idx == 0 ||
-            factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) == factions::Legacy_Code(MOX::combat_data[target_idx].owner) ||
+            MOX::combat_data[MOX::cur_ship].owner == MOX::combat_data[target_idx].owner ||
             dist > reach ||
             (!has_transporters && COMBAT1::Calc_Current_Speed(world, game::current_combat, target_idx) > 0) ||
             MOX::combat_data[MOX::cur_ship].marine_count == 0) {
@@ -57,18 +57,18 @@ namespace CMBTAI {
                 if (attacker_owner == 8 /* Antarans */) {
                     result = 1;
                 } else {
-                    invasion::Get_Boarding_Info(world, factions::From_Legacy(attacker_owner), 1, 0, factions::From_Legacy(opp_player), 1, 0, &attacker_invasion, &target_invasion);
+                    invasion::Get_Boarding_Info(world, game::owner_slot{static_cast<int>(attacker_owner)}, 1, 0, game::owner_slot{static_cast<int>(opp_player)}, 1, 0, &attacker_invasion, &target_invasion);
 
                     int16_t attacker_total = CMBTFIR2::Crew_Boarding_Combat_Bonus(attacker_idx) +
-                        CMBTFIR2::Get_Fleet_Commando_Bonus(world, factions::From_Legacy(attacker_owner)) +
+                        CMBTFIR2::Get_Fleet_Commando_Bonus(world, game::owner_slot{static_cast<int>(attacker_owner)}) +
                         attacker_invasion.unit_strengths[1];
 
                     int16_t target_total = CMBTFIR2::Crew_Boarding_Combat_Bonus(target_idx) +
                         (COMBINIT::Does_Combat_Ship_Have_Special(target_idx, SPECIAL_SECURITY_STATIONS)
                                 ? invasion::troop.bonus.security_stations
                                 : 0) +
-                        CMBTFIR2::Get_Fleet_Commando_Bonus(world, factions::From_Legacy(opp_player)) +
-                        CMBTFIR2::Get_Fleet_Security_Bonus(world, factions::From_Legacy(opp_player)) +
+                        CMBTFIR2::Get_Fleet_Commando_Bonus(world, game::owner_slot{static_cast<int>(opp_player)}) +
+                        CMBTFIR2::Get_Fleet_Security_Bonus(world, game::owner_slot{static_cast<int>(opp_player)}) +
                         target_invasion.unit_strengths[1];
 
                     if (target_total - 20 < attacker_total) {

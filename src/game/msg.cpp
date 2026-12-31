@@ -629,7 +629,7 @@ namespace MSG_ {
             if (colony_idx != game::NO_COLONY) {
                 const auto& colony = world.colonies.at(colony_idx);
 
-                if (legacy_world::Encode_Player_Slot(colony.owner) == MOX::Legacy_Local_Player_Slot()) {
+                if (legacy_world::Encode_Player_Slot(colony.owner) == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                     MOX::return_screen = SCREEN_INFO;
                     MOX::current_screen = SCREEN_COLONY;
 

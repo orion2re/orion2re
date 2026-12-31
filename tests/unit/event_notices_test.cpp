@@ -87,8 +87,8 @@ DOCTEST_TEST_CASE("dragon bribery relocates the selected hull before charging th
     constexpr game::id_player payer{0};
     constexpr game::id_ship dragon{90000};
     s_ship_data ship{.id = dragon};
-    ship.owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_DRAGON);
-    ship.position.Set({game::e_ship_location::at_star, *origin});
+    ship.owner = game::owner_slot{NONPLAYER_SHIP_TYPE_DRAGON};
+    ship.position = {game::e_ship_location::at_star, *origin};
     ship_slots::Resize(world, 1);
     ship_slots::Put(world, 0, ship);
     auto& player = world.players[payer.id];
@@ -213,7 +213,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "turn bookkeeping reconciles block
     ship.d.size = HULL_FRIGATE;
     ship.d.armor_type = ARMOR_TITANIUM_ARMOR;
     ship.officer_id = game::NO_LEADER;
-    ship.position.Set({game::e_ship_location::at_star, target.star});
+    ship.position = {game::e_ship_location::at_star, target.star};
     ship_slots::Resize(state, 1);
     ship_slots::Put(state, 0, ship);
     state.report_count = 1;
@@ -306,7 +306,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "strategic fleet combat settles lo
     ship.officer_id = game::NO_LEADER;
     ship.d.ship_type = SHIP_TYPE_COMBAT;
     ship.d.size = HULL_FRIGATE;
-    ship.position.Set({game::e_ship_location::at_star, *star});
+    ship.position = {game::e_ship_location::at_star, *star};
     ship_slots::Put(world, 0, ship);
     ship.id = defend_ship;
     ship.owner = factions::From_Player(defender);
@@ -374,12 +374,12 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "strategic bombardment loads each 
     ship.officer_id = game::NO_LEADER;
     ship.d.ship_type = SHIP_TYPE_COMBAT;
     ship.d.size = HULL_FRIGATE;
-    ship.position.Set({game::e_ship_location::at_star, target.star});
+    ship.position = {game::e_ship_location::at_star, target.star};
     ship_slots::Resize(world, 2);
     ship_slots::Put(world, 0, ship);
     ship.id = in_transit;
     ship.status = 1;
-    ship.position.Set({game::e_ship_location::in_flight, target.star});
+    ship.position = {game::e_ship_location::in_flight, target.star};
     ship_slots::Put(world, 1, ship);
 
     auto advanced = std::make_unique<game::s_game>();
@@ -470,7 +470,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "automated colony victory resolves
     ship.owner = factions::From_Player(attacker);
     ship.d.ship_type = SHIP_TYPE_TRANSPORT;
     ship.officer_id = game::NO_LEADER;
-    ship.position.Set({game::e_ship_location::at_star, target.star});
+    ship.position = {game::e_ship_location::at_star, target.star};
     ship_slots::Resize(world, 1);
     ship_slots::Put(world, 0, ship);
     const game::id_ship fleet[]{key};
@@ -770,7 +770,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "event progression preserves effec
     DOCTEST_REQUIRE(first->ships.size() == 1);
     const auto& eel = first->ships.begin()->second;
     DOCTEST_CHECK(eel.owner == game::owner_slot{NONPLAYER_SHIP_TYPE_EEL});
-    DOCTEST_CHECK((eel.position.Get().star_id == keys.star));
+    DOCTEST_CHECK((eel.position.star_id == keys.star));
     DOCTEST_CHECK(events[EVENT_WARP_BEAST].player != game::NO_PLAYER);
     DOCTEST_CHECK(events[EVENT_WARP_BEAST].turn_count == 1);
     DOCTEST_CHECK(*second == *second_before);

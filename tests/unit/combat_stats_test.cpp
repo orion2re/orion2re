@@ -130,7 +130,7 @@ namespace TEST_TRACTOR_POWER {
         MOX::combat_total_ship_count = 2;
 
         s_combat_data* target = &MOX::combat_data[0];
-        target->owner = factions::From_Legacy(10);
+        target->owner = game::owner_slot{10};
         target->size_class = SHIP_SIZE_LARGE;
         target->ftl_type = DRIVE_NUCLEAR_DRIVE;
         target->combat_speed_base = 10;
@@ -249,8 +249,8 @@ namespace TEST_STRICT_COMBAT_SEQUENCE {
         world.player_count = 2;
         MOX::cmbt_colony_id = game::NO_COLONY;
         MOX::combat_total_ship_count = 4;
-        MOX::attacking_faction = factions::From_Legacy(0);
-        MOX::defending_faction = factions::From_Legacy(1);
+        MOX::attacking_faction = game::owner_slot{0};
+        MOX::defending_faction = game::owner_slot{1};
         MOX::cur_ship = -1;
         MOX::cur_ptr = -1;
         MOX::combat_turn = 0;
@@ -267,14 +267,14 @@ namespace TEST_STRICT_COMBAT_SEQUENCE {
         MOX::combat_data[0].unit_status = 5;
         for (int16_t ship_idx = 1; ship_idx < 4; ++ship_idx) {
             s_combat_data* ship = &MOX::combat_data[ship_idx];
-            ship->owner = factions::From_Legacy(ship_idx == 2 ? 1 : 0);
+            ship->owner = game::owner_slot{static_cast<int>(ship_idx == 2 ? 1 : 0)};
             const game::id_ship key{91000u + static_cast<uint32_t>(ship_idx - 1)};
             ships.Set_Key_At_Row(ship_idx - 1, key);
             ship->ship_id = key;
             ship->unit_status = 0;
             ship->stasis_source_idx = COMBAT_SHIP_NONE;
             ship->movement_left = 10;
-            world.players[factions::Legacy_Code(ship->owner)].objectives = PLAYER_OBJECTIVE_HUMAN;
+            world.players[ship->owner.code].objectives = PLAYER_OBJECTIVE_HUMAN;
         }
 
         MOX::combat_data[1].tac_val_attack = 30;
@@ -732,7 +732,7 @@ DOCTEST_TEST_CASE("fighter garrison AI strength is independent of tactical slot 
 
         for (uint8_t slot_count = 1; slot_count <= 3; ++slot_count) {
             COMBINIT::ground_defense.garrison_slots = slot_count;
-            DOCTEST_CHECK(AIPOWER::Fighter_Garrison_Strength(world, MOX::settings.strategic_combat_flag, legacy_world::Player_Id(0), legacy_world::Player_Id(1)) ==
+            DOCTEST_CHECK(AIPOWER::Fighter_Garrison_Strength(world, MOX::settings.strategic_combat_flag, game::id_player{0}, game::id_player{1}) ==
                 test_case.expected_strength);
         }
     }
@@ -747,10 +747,10 @@ DOCTEST_TEST_CASE("Stellar Converter AI strength is independent of tactical amou
     test_colonies::Record(0, world).buildings[BUILDING_STELLAR_CONVERTER] = 1;
 
     MOX::settings.strategic_combat_flag = 1;
-    DOCTEST_CHECK(AIPOWER::Colony_Ground_Strength_Vs_Player(world, MOX::settings.strategic_combat_flag, game::id_colony{0}, legacy_world::Player_Id(1)) == 200);
+    DOCTEST_CHECK(AIPOWER::Colony_Ground_Strength_Vs_Player(world, MOX::settings.strategic_combat_flag, game::id_colony{0}, game::id_player{1}) == 200);
 
     MOX::settings.strategic_combat_flag = 0;
-    DOCTEST_CHECK(AIPOWER::Colony_Ground_Strength_Vs_Player(world, MOX::settings.strategic_combat_flag, game::id_colony{0}, legacy_world::Player_Id(1)) == 500);
+    DOCTEST_CHECK(AIPOWER::Colony_Ground_Strength_Vs_Player(world, MOX::settings.strategic_combat_flag, game::id_colony{0}, game::id_player{1}) == 500);
 
     COMBINIT::ground_defense.stellar_amount = 1;
 }
@@ -771,7 +771,7 @@ DOCTEST_TEST_CASE("ground defense AI hits retain the full configured structure v
     memset(TECHDATA::armor, 0, sizeof(TECHDATA::armor));
 
     best_armor = 0;
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
+    MOX::combat_data[0].owner = game::owner_slot{0};
     TECHDATA::armor[best_armor].ships_bonus = 900;
     CMBTFIRE::ground_defense_armor_multiplier = 10000;
 
@@ -794,7 +794,7 @@ DOCTEST_TEST_CASE("weapon HUD colors the count separately from the label") {
     MOX::cur_ship = 0;
     MOX::auto_combat = 0;
     MOX::take_control_flag = 0;
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
+    MOX::combat_data[0].owner = game::owner_slot{0};
     owner.world.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
 
     s_combat_weapon_slot* slot = &MOX::combat_data[0].weapons[0];
@@ -963,8 +963,8 @@ DOCTEST_TEST_CASE("auto combat disable packet tolerates no selected ship") {
 
     message.viewport_x = 0;
     MOX::cur_ship = 1;
-    MOX::attacking_faction = factions::From_Legacy(0);
-    MOX::combat_data[1].owner = factions::From_Legacy(0);
+    MOX::attacking_faction = game::owner_slot{0};
+    MOX::combat_data[1].owner = game::owner_slot{0};
     CMBTMOV1::Tactical_Combat_Receive_Message(0, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, sizeof(message), &message);
     DOCTEST_CHECK(MOX::auto_combat == 0);
 }
@@ -1017,8 +1017,8 @@ DOCTEST_TEST_CASE("current ship minimap pulse matches static blips on classic an
     MOX::cmbt_colony_id = game::NO_COLONY;
     MOX::combat_total_ship_count = 2;
     MOX::cur_ship = 1;
-    MOX::attacking_faction = factions::From_Legacy(0);
-    MOX::combat_data[1].owner = factions::From_Legacy(0);
+    MOX::attacking_faction = game::owner_slot{0};
+    MOX::combat_data[1].owner = game::owner_slot{0};
     MOX::combat_data[1].x = 40;
     const int16_t saved_height = MOX::combat_grid_height;
     const int16_t heights[] = {ORIGINAL_COMBAT_GRID_HEIGHT, 69, 136, MAX_COMBAT_GRID_HEIGHT};
@@ -1231,7 +1231,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict owner-change advance prese
     MOX::ship_turn_order[MOX::cur_ptr] = -1;
     COMBAT1::Restore_Captured_Ship_To_Turn_Order(
         MOX::ship_turn_order, MAX_COMBAT_SHIPS, MOX::cur_ship);
-    MOX::combat_data[MOX::cur_ship].owner = factions::From_Legacy(1);
+    MOX::combat_data[MOX::cur_ship].owner = game::owner_slot{1};
 
     DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
                         COMBAT_SHIP_ACTION_NONE) == 0);
@@ -1243,12 +1243,12 @@ DOCTEST_TEST_CASE("tactical combat turn limit uses the configured maximum") {
     game::s_game_state world;
     memset(combat_data, 0, sizeof(combat_data));
     MOX::combat_total_ship_count = 3;
-    MOX::attacking_faction = factions::From_Legacy(0);
+    MOX::attacking_faction = game::owner_slot{0};
     MOX::combat_data[0].unit_status = 5;
-    MOX::combat_data[1].owner = factions::From_Legacy(0);
+    MOX::combat_data[1].owner = game::owner_slot{0};
     MOX::combat_data[1].unit_status = 0;
     MOX::combat_data[1].is_captured = 0;
-    MOX::combat_data[2].owner = factions::From_Legacy(1);
+    MOX::combat_data[2].owner = game::owner_slot{1};
     MOX::combat_data[2].unit_status = 0;
     MOX::combat_data[2].is_captured = 0;
     planet_defenses = 0;
@@ -1424,7 +1424,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "classic side wait yields to the o
     DOCTEST_CHECK(MOX::cur_ship == 2);
     DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world,
                         COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
-    DOCTEST_CHECK(factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) ==
+    DOCTEST_CHECK(MOX::combat_data[MOX::cur_ship].owner.code ==
         MOX::attacking_faction.code);
 }
 
@@ -1491,7 +1491,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "classic selection skips invalid a
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "classic selection skips an undefended planet") {
     TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
     MOX::combat_data[0].unit_status = 0;
-    MOX::combat_data[0].owner = factions::From_Legacy(1);
+    MOX::combat_data[0].owner = game::owner_slot{1};
     MOX::ship_turn_order[0] = 0;
     MOX::ship_turn_order[1] = 1;
     MOX::ship_turn_order[2] = 2;
@@ -1633,10 +1633,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict initiative comparator uses
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict initiative compares Antaran owner 8 by crew quality") {
     COMBAT1::ship_initiative = 2;
-    MOX::combat_data[1].owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_ANTARAN);
+    MOX::combat_data[1].owner = game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN};
     MOX::combat_data[1].tac_val_attack = 10;
     MOX::combat_data[1].crew_quality = CREW_QUALITY_REGULAR;
-    MOX::combat_data[2].owner = factions::From_Legacy(0);
+    MOX::combat_data[2].owner = game::owner_slot{0};
     MOX::combat_data[2].tac_val_attack = 10;
     MOX::combat_data[2].crew_quality = CREW_QUALITY_ELITE;
     MOX::combat_data[3].unit_status = 5;
@@ -1669,18 +1669,18 @@ DOCTEST_TEST_CASE("sphere safety scoring handles thousands of flyer groups") {
     memset(combat_data, 0, sizeof(combat_data));
     memset(missiles, 0, sizeof(missiles));
     MOX::combat_total_ship_count = 1;
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
+    MOX::combat_data[0].owner = game::owner_slot{0};
     ship_center_offset_x = 0;
     ship_center_offset_y = 0;
     TECHDATA::weapons[WEAPON_INTERCEPTOR].type = WEAPON_TYPE_FIGHTER;
     for (int16_t i = 0; i < MAX_COMBAT_FLYERS_PER_SIDE; ++i) {
         MOX::missile[i].type = WEAPON_INTERCEPTOR;
         MOX::missile[i].quantity = 396;
-        MOX::missile[i].owner = factions::From_Legacy(0);
+        MOX::missile[i].owner = game::owner_slot{0};
     }
     DOCTEST_CHECK_FALSE(CMBTAI::Safe_To_Fire_Sphere_Weapon(world, 0));
     for (int16_t i = 0; i < MAX_COMBAT_FLYERS_PER_SIDE; ++i) {
-        MOX::missile[i].owner = factions::From_Legacy(1);
+        MOX::missile[i].owner = game::owner_slot{1};
     }
     DOCTEST_CHECK(CMBTAI::Safe_To_Fire_Sphere_Weapon(world, 0));
     memset(missiles, 0, sizeof(missiles));
@@ -1716,9 +1716,9 @@ DOCTEST_TEST_CASE("a ship marked with a drive it has no hits for has no speed, w
     MOX::combat_data[0].ftl_type = 1;  // as SELF DESTRUCT marks it while it blows up
     MOX::combat_data[0].drive_max_hits = 0;
     MOX::combat_data[0].drive_current_hits = 0;
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
+    MOX::combat_data[0].owner = game::owner_slot{0};
     DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 0) == 0);
-    MOX::combat_data[0].owner = factions::From_Legacy(12); // the monsters' branch
+    MOX::combat_data[0].owner = game::owner_slot{12}; // the monsters' branch
     DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 0) == 0);
     TEST_TRACTOR_POWER::Reset_();
 }
@@ -1784,12 +1784,12 @@ DOCTEST_TEST_CASE("retreat validation preserves rotation-time capture state") {
 
     DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(world, 0));
 
-    ship->owner = factions::From_Legacy(1);
+    ship->owner = game::owner_slot{1};
     ship->is_captured = 1;
     ship->is_retreating = 0;
 
     DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(world, 0));
-    DOCTEST_CHECK(factions::Legacy_Code(ship->owner) == 1);
+    DOCTEST_CHECK(ship->owner.code == 1);
     DOCTEST_CHECK(ship->is_captured == 1);
     DOCTEST_CHECK(ship->unit_status == 0);
     DOCTEST_CHECK(ship->is_retreating == 0);
@@ -1822,12 +1822,12 @@ DOCTEST_TEST_CASE("retreat validation rejects telepathic capture without a captu
 
     DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(world, 0));
 
-    ship->owner = factions::From_Legacy(1);
+    ship->owner = game::owner_slot{1};
     ship->is_captured = 0;
     ship->is_retreating = 0;
 
     DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(world, 0));
-    DOCTEST_CHECK(factions::Legacy_Code(ship->owner) == 1);
+    DOCTEST_CHECK(ship->owner.code == 1);
     DOCTEST_CHECK(ship->is_captured == 0);
     DOCTEST_CHECK(ship->unit_status == 0);
     DOCTEST_CHECK(ship->is_retreating == 0);
@@ -1837,7 +1837,7 @@ DOCTEST_TEST_CASE("Trans-Dimensional combat speed uses the configured bonus") {
     game::s_game_state world;
     TEST_TRACTOR_POWER::Reset_();
     MOX::combat_total_ship_count = 1;
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
+    MOX::combat_data[0].owner = game::owner_slot{0};
     world.players[0].traits[TRAIT_TRANS_DIMENSIONAL] = 1;
     COMBAT1::td_combat_speed_bonus = 7;
 
@@ -1851,7 +1851,7 @@ DOCTEST_TEST_CASE("real driveless ships retain Trans-Dimensional and tractor mod
     TEST_TRACTOR_POWER::Reset_();
     s_combat_data* target = &MOX::combat_data[0];
     target->ship_id = game::id_ship{static_cast<uint32_t>(0)};
-    target->owner = factions::From_Legacy(0);
+    target->owner = game::owner_slot{0};
     target->ftl_type = DRIVE_NO_DRIVE;
     world.players[0].traits[TRAIT_TRANS_DIMENSIONAL] = 1;
     COMBAT1::td_combat_speed_bonus = 7;
@@ -1923,7 +1923,7 @@ DOCTEST_TEST_CASE("missile target selection excludes range thirty") {
     ship_center_offset_x = 0;
     ship_center_offset_y = 0;
 
-    MOX::combat_data[1].owner = factions::From_Legacy(1);
+    MOX::combat_data[1].owner = game::owner_slot{1};
     s_combat_weapon_slot* slot = &MOX::combat_data[1].weapons[0];
     slot->weapon_id = WEAPON_LASER_CANNON;
     slot->count = 1;
@@ -1937,7 +1937,7 @@ DOCTEST_TEST_CASE("missile target selection excludes range thirty") {
 
     s_missile* missile = &MOX::missile[0];
     missile->type = WEAPON_NUCLEAR_MISSILE;
-    missile->owner = factions::From_Legacy(0);
+    missile->owner = game::owner_slot{0};
     missile->quantity = 1;
     missile->target_unit_idx = 1;
     missile->x = 1700;
@@ -2085,9 +2085,9 @@ DOCTEST_TEST_CASE("missile threat uses the requested missile") {
     TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].type = WEAPON_TYPE_MISSILE;
     TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].max_damage = 20;
     MOX::missile[0].type = WEAPON_NUCLEAR_MISSILE;
-    MOX::missile[0].owner = factions::From_Legacy(0);
+    MOX::missile[0].owner = game::owner_slot{0};
     MOX::missile[1].type = WEAPON_MERCULITE_MISSILE;
-    MOX::missile[1].owner = factions::From_Legacy(0);
+    MOX::missile[1].owner = game::owner_slot{0};
 
     DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 1) == 1);
 }
@@ -2101,7 +2101,7 @@ DOCTEST_TEST_CASE("overloaded launched missile can penetrate shields") {
     MOX::combat_data[1].shield_type = 0;
     MOX::combat_data[1].shield_current_hits = 1;
     MOX::missile[0].type = WEAPON_NUCLEAR_MISSILE;
-    MOX::missile[0].owner = factions::From_Legacy(0);
+    MOX::missile[0].owner = game::owner_slot{0};
     MOX::missile[0].specials = WEAPON_MOD_FLAG_OVERLOADED;
     MOX::ordnance_bonus[0] = 100;
     DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) == 1);
@@ -2136,7 +2136,7 @@ DOCTEST_TEST_CASE("armor-bypassing beams have no expected planetary damage") {
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     best_ship_shield = 0;
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
+    MOX::combat_data[0].owner = game::owner_slot{0};
     MOX::ordnance_bonus[0] = 100;
     MOX::combat_data[0].weapons[0].weapon_id = WEAPON_LASER_CANNON;
     TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
@@ -2155,7 +2155,7 @@ DOCTEST_TEST_CASE("armor-bypassing beams have no expected planetary damage") {
 DOCTEST_TEST_CASE("expected beam damage retains configured unsigned words") {
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
+    MOX::combat_data[0].owner = game::owner_slot{0};
     MOX::ordnance_bonus[0] = 100;
     MOX::combat_data[0].weapons[0].weapon_id = WEAPON_LASER_CANNON;
     TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
@@ -2180,7 +2180,7 @@ DOCTEST_TEST_CASE("only the three standard torpedoes are unshootable") {
         TECHDATA::weapons[weapon_id].type = WEAPON_TYPE_TORPEDO;
         TECHDATA::weapons[weapon_id].max_damage = 300;
         MOX::missile[0].type = weapon_id;
-        MOX::missile[0].owner = factions::From_Legacy(0);
+        MOX::missile[0].owner = game::owner_slot{0};
 
         DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) == 0);
     }
@@ -2192,7 +2192,7 @@ DOCTEST_TEST_CASE("Dragon Breath remains a shootable torpedo threat") {
     TECHDATA::weapons[WEAPON_DRAGON_BREATH].type = WEAPON_TYPE_TORPEDO;
     TECHDATA::weapons[WEAPON_DRAGON_BREATH].max_damage = 300;
     MOX::missile[0].type = WEAPON_DRAGON_BREATH;
-    MOX::missile[0].owner = factions::From_Legacy(0);
+    MOX::missile[0].owner = game::owner_slot{0};
     MOX::ordnance_bonus[0] = 100;
 
     DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) == 1);
@@ -2220,7 +2220,7 @@ DOCTEST_TEST_CASE("fighter threat follows the maximum damage clip setting") {
         MOX::combat_data[1].shield_current_hits = 1;
         MOX::fighter_beam_type[0] = WEAPON_LASER_CANNON;
         MOX::missile[0].type = WEAPON_INTERCEPTOR;
-        MOX::missile[0].owner = factions::From_Legacy(0);
+        MOX::missile[0].owner = game::owner_slot{0};
         MOX::ordnance_bonus[0] = 100;
 
         DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) ==
@@ -2242,7 +2242,7 @@ DOCTEST_TEST_CASE("fighter threat applies point defense before ordnance") {
     MOX::combat_data[1].shield_current_hits = 1;
     MOX::fighter_beam_type[0] = WEAPON_LASER_CANNON;
     MOX::missile[0].type = WEAPON_INTERCEPTOR;
-    MOX::missile[0].owner = factions::From_Legacy(0);
+    MOX::missile[0].owner = game::owner_slot{0};
     MOX::ordnance_bonus[0] = 150;
 
     DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) == 1);
@@ -2335,7 +2335,7 @@ DOCTEST_TEST_CASE("nebula disables ordinary shields in missile prediction") {
     MOX::combat_data[1].shield_type = 0;
     MOX::combat_data[1].shield_current_hits = 1;
     MOX::missile[0].type = WEAPON_NUCLEAR_MISSILE;
-    MOX::missile[0].owner = factions::From_Legacy(0);
+    MOX::missile[0].owner = game::owner_slot{0};
     MOX::missile[0].specials = 0;
     MOX::ordnance_bonus[0] = 100;
     MOX::in_nebula_flag = 1;
@@ -2377,7 +2377,7 @@ DOCTEST_TEST_CASE("heavy fighter threat checks each beam and bomb payload") {
     MOX::fighter_beam_type[0] = WEAPON_LASER_CANNON;
     MOX::fighter_bomb_type[0] = WEAPON_NUCLEAR_BOMB;
     MOX::missile[0].type = WEAPON_HEAVY_FIGHTER;
-    MOX::missile[0].owner = factions::From_Legacy(0);
+    MOX::missile[0].owner = game::owner_slot{0};
     MOX::ordnance_bonus[0] = 100;
     DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) == 1);
 

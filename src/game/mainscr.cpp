@@ -215,7 +215,7 @@ namespace MAINSCR {
 
         for (int16_t star_idx = 0; star_idx < std::ssize(world.star_order); ++star_idx) {
             const auto star_id = world.star_order[star_idx];
-            const int16_t owner = factions::Legacy_Code(world.stars.at(star_id).owner);
+            const int16_t owner = (world.stars.at(star_id).owner).code;
             if (owner < 0 || owner >= world.player_count || owner >= MAX_PLAYERS) {
                 continue;
             }
@@ -225,7 +225,7 @@ namespace MAINSCR {
                 HAROLD::Player_Has_Visited(world, MOX::local_player, star_idx) ||
                 HAROLD::Contact_With_One_Colony(world, star_idx);
             if (!source_is_known ||
-                (owner != MOX::Legacy_Local_Player_Slot() && !HAROLD::Contact_With_Player(world, MOX::local_player, factions::Player(factions::From_Legacy(owner))))) {
+                (owner != legacy_world::Encode_Player_Slot(MOX::local_player) && !HAROLD::Contact_With_Player(world, MOX::local_player, factions::Player(game::owner_slot{static_cast<int>(owner)})))) {
                 continue;
             }
 
@@ -310,7 +310,7 @@ namespace MAINSCR {
 
                     if (owners.test(MOX::local_player)) {
                         if (fill_slot == assigned_slots) {
-                            owner = MOX::Legacy_Local_Player_Slot();
+                            owner = legacy_world::Encode_Player_Slot(MOX::local_player);
                         }
                         assigned_slots++;
                     }
@@ -318,7 +318,7 @@ namespace MAINSCR {
                     for (int16_t candidate = 0;
                          candidate < world.player_count && assigned_slots <= fill_slot;
                          ++candidate) {
-                        if (candidate == MOX::Legacy_Local_Player_Slot() || !owners.test_slot(candidate)) {
+                        if (candidate == legacy_world::Encode_Player_Slot(MOX::local_player) || !owners.test_slot(candidate)) {
                             continue;
                         }
                         if (fill_slot == assigned_slots) {
@@ -405,7 +405,7 @@ namespace MAINSCR {
     }
 
     void Get_Star_Draw_Coords(const game::s_game_state& world, int16_t star_idx, int16_t* out_x, int16_t* out_y) {
-        const s_star_data& star = world.stars.at(game::Star_Key_At_Row(world, star_idx));
+        const s_star_data& star = world.stars.at(game::Star_Key_At_Slot(world, star_idx));
 
         int16_t rel_x = star.x - MOX::cur_map_x;
         *out_x = HAROLD::Get_Scaled_Value(rel_x) + 0x15;
@@ -486,13 +486,13 @@ namespace MAINSCR {
     }
 
     void Draw_A_Star(game::s_game_state& world, int16_t star_idx) {
-        s_star_data* star = &world.stars.at(game::Star_Key_At_Row(world, star_idx));
+        s_star_data* star = &world.stars.at(game::Star_Key_At_Slot(world, star_idx));
 
         int16_t screen_x;
         int16_t screen_y;
         Get_Star_Draw_Coords(world, star_idx, &screen_x, &screen_y);
 
-        const int16_t owner = factions::Legacy_Code(star->owner);
+        const int16_t owner = star->owner.code;
         const bool visited =
             HAROLD::Player_Has_Visited(world, MOX::local_player, star_idx) != 0;
         const bool draw_visited_uncolonized_marker =
@@ -617,7 +617,7 @@ namespace MAINSCR {
         x += (uint8_t)MOX::ship_icon_width[zoom_scale] / 2;
         y += (uint8_t)MOX::ship_icon_height[zoom_scale] / 2;
 
-        Get_Star_Draw_Coords(world, game::Star_Row(world, MOX::eta_star_id), &dest_x, &dest_y);
+        Get_Star_Draw_Coords(world, game::Star_Slot(world, MOX::eta_star_id), &dest_x, &dest_y);
 
         if (MOX::g_ship_move_info.moving != 0 && MOX::g_ship_move_info.turns_left != 0) {
             color_buffer = ship_direction_line_green_colors;
@@ -688,7 +688,7 @@ namespace MAINSCR {
 
         for (int16_t star_idx = 0; star_idx < std::ssize(world.star_order); ++star_idx) {
             const auto star_id = world.star_order[star_idx];
-            int16_t wormhole_id = game::Star_Row(world, world.stars.at(star_id).wormhole_star_id);
+            int16_t wormhole_id = game::Star_Slot(world, world.stars.at(star_id).wormhole_star_id);
             if (wormhole_id != -1) {
                 bool is_visible = HAROLD::Player_Has_Visited(world, MOX::local_player, star_idx);
                 if (!is_visible) {
@@ -750,7 +750,7 @@ namespace MAINSCR {
         if (MOX::settings.show_relocation_lines != 0) {
             for (int16_t star_idx = 0; star_idx < std::ssize(world.stars); ++star_idx) {
                 const auto destination = HACCESS::Relocation(world, game::Star_Key_At_Slot(world, star_idx), MOX::local_player);
-                const auto dest_idx = game::Star_Row(world, destination);
+                const auto dest_idx = game::Star_Slot(world, destination);
                 if (dest_idx >= 0) {
                     int16_t x1, y1, x2, y2;
                     MAINSCR::Get_Star_Draw_Coords(world, star_idx, &x1, &y1);
@@ -780,7 +780,7 @@ namespace MAINSCR {
 
         if (std::ssize(world.stars) > 0) {
             for (star_idx = 0; star_idx < std::ssize(world.stars); ++star_idx) {
-                const auto& star = world.stars.at(game::Star_Key_At_Row(world, star_idx));
+                const auto& star = world.stars.at(game::Star_Key_At_Slot(world, star_idx));
                 if (star.spectral_class == STAR_CLASS_BLACK_HOLE) {
                     Get_Star_Draw_Coords(world, star_idx, &x, &y);
 
@@ -818,7 +818,7 @@ namespace MAINSCR {
         HAROLD::Player_Has_Jumpgate(world, MOX::local_player, star_idx);
 
         auto& player = world.players.at(MOX::local_player.id);
-        auto& star = world.stars.at(game::Star_Key_At_Row(world, star_idx));
+        auto& star = world.stars.at(game::Star_Key_At_Slot(world, star_idx));
         bool has_artemis = HAROLD::Player_Has_Artemis_Net(&player, &star);
         bool has_portal = HAROLD::Player_Has_Dimensional_Portal(&player, &star);
 
@@ -1105,7 +1105,7 @@ namespace MAINSCR {
 
         int16_t text_center_x = draw_x + 1;
         int16_t half_zoom_size = zoom_size / 2;
-        int16_t text_y = half_zoom_size + (draw_y - (int16_t)world.stars.at(game::Star_Key_At_Row(world, star_id)).size);
+        int16_t text_y = half_zoom_size + (draw_y - (int16_t)world.stars.at(game::Star_Key_At_Slot(world, star_id)).size);
 
         if (use_bitmap != 0) {
             int16_t width = fonts::Get_String_Width(star_name);
@@ -1135,8 +1135,8 @@ namespace MAINSCR {
             fonts::Print_Centered(text_center_x, text_y, star_name);
         }
 
-        const auto surrender_to = world.stars.at(game::Star_Key_At_Row(world, star_id))
-            .surrender_to[MOX::Legacy_Local_Player_Slot()].Ordered_Recipient();
+        const auto surrender_to = world.stars.at(game::Star_Key_At_Slot(world, star_id))
+            .surrender_to[legacy_world::Encode_Player_Slot(MOX::local_player)].Ordered_Recipient();
         if (surrender_to != game::NO_PLAYER) {
             // Player colors derived from stack-initialized byte array
             static const uint8_t surrender_colors[MAX_PLAYERS] = {0x80, 0x7b, 0x78, 0x2c, 0x86, 0x9f, 0x83, 0x7e};
@@ -1150,7 +1150,7 @@ namespace MAINSCR {
 
             int16_t line_start_x = draw_x - (line_width / 2);
             int16_t font_height = fonts::Get_Font_Height();
-            int16_t line_y = half_zoom_size + (font_height - (int16_t)world.stars.at(game::Star_Key_At_Row(world, star_id)).size) + draw_y;
+            int16_t line_y = half_zoom_size + (font_height - (int16_t)world.stars.at(game::Star_Key_At_Slot(world, star_id)).size) + draw_y;
 
             line::Line(line_start_x, line_y, line_width + line_start_x, line_y, draw_color);
 
@@ -1168,7 +1168,7 @@ namespace MAINSCR {
         const auto& world = owner.world;
         FLEETPOP::Set_Fleet_Movement_Icon_Selections(owner.world, 0, 0);
 
-        MOX::moveable_box[0].star_id = game::Star_Key_At_Row(world, system_id);
+        MOX::moveable_box[0].star_id = game::Star_Key_At_Slot(world, system_id);
         MOX::moveable_box[0].id = MOX::moveable_box[0].star_id.get() == game::NO_STAR ? -1 : 0;
 
         bool box_was_selected = MOVEBOX::Fleet_Box_Selected();
@@ -1178,7 +1178,7 @@ namespace MAINSCR {
             SYS::Clear_System_Display_Loaded_Flag();
         }
 
-        SYS::Init_System_Display(owner, game::Star_Row(world, MOX::moveable_box[0].star_id.get()));
+        SYS::Init_System_Display(owner, game::Star_Slot(world, MOX::moveable_box[0].star_id.get()));
 
         int16_t star_x, star_y;
         Get_Star_Draw_Coords(world, system_id, &star_x, &star_y);
@@ -1236,7 +1236,7 @@ namespace MAINSCR {
                 MOX::settings.expanding_help = 0;
             }
             RUSS::Mox_Update(owner);
-            MAINSCR::Do_System_Popup(owner, game::Star_Row(owner.world, MOX::moveable_box[0].star_id.get()));
+            MAINSCR::Do_System_Popup(owner, game::Star_Slot(owner.world, MOX::moveable_box[0].star_id.get()));
             if (expanding_help_enabled) {
                 MOX::settings.expanding_help = 1;
             }
@@ -1280,8 +1280,8 @@ namespace MAINSCR {
 
         int16_t color_offset = (is_selected != 0) ? (int16_t)MOX::selected_star_color_offset : 0;
         bool is_outpost = HAROLD::Star_Is_Outpost_Star(world, star_idx);
-        const auto* star_ptr = &world.stars.at(game::Star_Key_At_Row(world, star_idx));
-        int8_t owner = factions::Legacy_Code(star_ptr->owner);
+        const auto* star_ptr = &world.stars.at(game::Star_Key_At_Slot(world, star_idx));
+        int8_t owner = star_ptr->owner.code;
 
         auto apply_font_offsets = [&](int16_t font_style) {
             s_colors local_colors;
@@ -1319,14 +1319,14 @@ namespace MAINSCR {
         }
 
         // Logic for Lore or Contacted
-        if (galactic_lore && MOX::Legacy_Local_Player_Slot() != owner && !HAROLD::Player_Has_Visited(world, MOX::local_player, star_idx)) {
+        if (galactic_lore && legacy_world::Encode_Player_Slot(MOX::local_player) != owner && !HAROLD::Player_Has_Visited(world, MOX::local_player, star_idx)) {
             snprintf(out_name, (size_t)out_name_size, HAROLD::s___s__00556ae4, star_ptr->name);
         } else {
             strlcpy(out_name, star_ptr->name, (size_t)out_name_size);
         }
 
         if (owner >= 0 && owner < MAX_PLAYERS) {
-            HAROLD::Set_Player_Font_Style(world, factions::From_Legacy(owner), (bool)is_selected);
+            HAROLD::Set_Player_Font_Style(world, game::owner_slot{static_cast<int>(owner)}, (bool)is_selected);
         } else {
             int16_t font_style = HAROLD::Zoom_Level_Font_Style();
             apply_font_offsets(font_style);
@@ -1499,7 +1499,7 @@ namespace MAINSCR {
         if (key == cycle_player_cheat) {
             for (int16_t offset = 1; offset <= world.player_count; ++offset) {
                 const int16_t player_idx = static_cast<int16_t>(
-                    (MOX::Legacy_Local_Player_Slot() + offset) % world.player_count);
+                    (legacy_world::Encode_Player_Slot(MOX::local_player) + offset) % world.player_count);
                 if (world.players[player_idx].eliminated != 0) {
                     continue;
                 }
@@ -1614,7 +1614,7 @@ namespace MAINSCR {
         if (colony_idx != game::NO_COLONY) {
             s_colony* colony = &world.colonies.at(colony_idx);
 
-            if (legacy_world::Encode_Player_Slot(colony->owner) == MOX::Legacy_Local_Player_Slot()) {
+            if (legacy_world::Encode_Player_Slot(colony->owner) == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                 const auto planet_idx = colony->planet_id;
 
                 if (colony->outpost_flag != 0) {
@@ -1640,7 +1640,7 @@ namespace MAINSCR {
     }
 
     void Highlight_Star(const game::s_game_state& world, int16_t star_idx) {
-        if (world.stars.at(game::Star_Key_At_Row(world, star_idx)).spectral_class != STAR_CLASS_BLACK_HOLE) {
+        if (world.stars.at(game::Star_Key_At_Slot(world, star_idx)).spectral_class != STAR_CLASS_BLACK_HOLE) {
             Print_Highlighted_Star_Name(world, star_idx);
 
             MOX::selected_star_color_offset += MOX::selected_star_color_mod;
@@ -1687,16 +1687,16 @@ namespace MAINSCR {
         *out_index = -1;
 
         if (is_box_selected) {
-            if (game::Star_Row(world, MOX::mouse_XY.star_id.get()) > -1 && type == 0) {
-                *out_index = game::Star_Row(world, MOX::mouse_XY.star_id.get());
+            if (game::Star_Slot(world, MOX::mouse_XY.star_id.get()) > -1 && type == 0) {
+                *out_index = game::Star_Slot(world, MOX::mouse_XY.star_id.get());
                 return (int16_t)(MOX::mouse_XY.selected != 1);
             }
             if (MOX::mouse_XY.ship_icon_idx > -1 && type == 1) {
                 *out_index = MOX::mouse_XY.ship_icon_idx;
                 return (int16_t)(MOX::mouse_XY.selected != 1);
             }
-            if (game::Star_Row(world, MOX::mouse_XY.hovering_star_id.get()) > -1 && type == 0) {
-                *out_field = game::Star_Row(world, MOX::mouse_XY.hovering_star_id.get());
+            if (game::Star_Slot(world, MOX::mouse_XY.hovering_star_id.get()) > -1 && type == 0) {
+                *out_field = game::Star_Slot(world, MOX::mouse_XY.hovering_star_id.get());
                 return 4;
             }
             if (MOX::mouse_XY.hovering_ship_icon_idx > -1 && type == 1) {
@@ -1708,16 +1708,16 @@ namespace MAINSCR {
                 *out_index = MOX::mouse_XY.ship_icon_idx;
                 return (int16_t)(MOX::mouse_XY.selected != 1);
             }
-            if (game::Star_Row(world, MOX::mouse_XY.star_id.get()) > -1 && type == 0) {
-                *out_index = game::Star_Row(world, MOX::mouse_XY.star_id.get());
+            if (game::Star_Slot(world, MOX::mouse_XY.star_id.get()) > -1 && type == 0) {
+                *out_index = game::Star_Slot(world, MOX::mouse_XY.star_id.get());
                 return (int16_t)(MOX::mouse_XY.selected != 1);
             }
             if (MOX::mouse_XY.hovering_ship_icon_idx > -1 && type == 1) {
                 *out_field = MOX::mouse_XY.hovering_ship_icon_idx;
                 return 4;
             }
-            if (game::Star_Row(world, MOX::mouse_XY.hovering_star_id.get()) > -1 && type == 0) {
-                *out_field = game::Star_Row(world, MOX::mouse_XY.hovering_star_id.get());
+            if (game::Star_Slot(world, MOX::mouse_XY.hovering_star_id.get()) > -1 && type == 0) {
+                *out_field = game::Star_Slot(world, MOX::mouse_XY.hovering_star_id.get());
                 return 4;
             }
         }
@@ -1917,11 +1917,11 @@ namespace MAINSCR {
         char print_buffer[80];
 
         const s_star_data* star = &world.stars.at(MOX::galaxy_map_scanned_star);
-        int16_t owner = (int16_t)factions::Legacy_Code(star->owner);
+        int16_t owner = (int16_t)star->owner.code;
 
         if (owner >= 0 && owner < MAX_PLAYERS) {
-            HAROLD::Set_Player_Font_Style(world, factions::From_Legacy(owner), 0);
-            char* race_name = HACCESS::Race_Name_String(world, factions::From_Legacy(owner));
+            HAROLD::Set_Player_Font_Style(world, game::owner_slot{static_cast<int>(owner)}, 0);
+            char* race_name = HACCESS::Race_Name_String(world, game::owner_slot{static_cast<int>(owner)});
 
             snprintf(print_buffer, sizeof(print_buffer), MOX::s_fmt_scanned_star_info, star->name, race_name);
         } else if (owner == -1) {
@@ -2179,7 +2179,7 @@ namespace MAINSCR {
     void Warn_About_Cheating_Players(game::s_game& owner) {
         auto& world = owner.world;
         for (int16_t i = 0; i < world.player_count; ++i) {
-            if (i == MOX::Legacy_Local_Player_Slot()) continue;
+            if (i == legacy_world::Encode_Player_Slot(MOX::local_player)) continue;
 
             s_player* other_player = &world.players[i];
             s_player* local_player = &world.players.at(MOX::local_player.id);
@@ -2218,7 +2218,7 @@ namespace MAINSCR {
 
     void Change_Home_Star_Name(game::s_game& owner) {
         const auto& state = owner.world;
-        const int16_t star_idx = game::Star_Row(state, game::Home_Star(state, MOX::local_player));
+        const int16_t star_idx = game::Star_Slot(state, game::Home_Star(state, MOX::local_player));
         if (star_idx < 0) return;
 
         int16_t center_y = namestar::Star_Name_Popup_Map_Center_Y();
@@ -2307,7 +2307,7 @@ namespace MAINSCR {
     int16_t Get_Star_Id_For_Officers_Screen(const game::s_game_state& state) {
         // Check if a specific system is selected in the UI
         if (MOVEBOX::Moveable_Box_Selected(state, 0) != 0) {
-            const int16_t star_idx = game::Star_Row(state, MOX::moveable_box[0].star_id.get());
+            const int16_t star_idx = game::Star_Slot(state, MOX::moveable_box[0].star_id.get());
             if (star_idx != -1) {
                 if (HAROLD::Player_Has_Colony(state, MOX::local_player, star_idx)) {
                     return star_idx;
@@ -2315,7 +2315,7 @@ namespace MAINSCR {
             }
         }
 
-        const int16_t home_star_idx = game::Star_Row(state, game::Home_Star(state, MOX::local_player));
+        const int16_t home_star_idx = game::Star_Slot(state, game::Home_Star(state, MOX::local_player));
         int16_t star_idx = std::max<int16_t>(0, home_star_idx);
         const auto star_count = std::ssize(state.star_order);
         for (int16_t i = 0; i < star_count; ++i) {
@@ -2339,12 +2339,12 @@ namespace MAINSCR {
         if (first_stack_idx > -1) {
             int16_t ship_idx = MOX::ship_node[first_stack_idx].ship_idx;
 
-            if (factions::Legacy_Code(ship_slots::At(world, ship_idx).owner) != MOX::Legacy_Local_Player_Slot()) {
+            if ((ship_slots::At(world, ship_idx).owner).code != legacy_world::Encode_Player_Slot(MOX::local_player)) {
                 for (int16_t i = 0; i < MOX::ship_stack_count; ++i) {
                     int16_t current_stack_idx = MOX::ship_stack_start[i];
                     int16_t current_ship_idx = MOX::ship_node[current_stack_idx].ship_idx;
 
-                    if (factions::Legacy_Code(ship_slots::At(world, current_ship_idx).owner) == MOX::Legacy_Local_Player_Slot()) {
+                    if ((ship_slots::At(world, current_ship_idx).owner).code == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                         return current_stack_idx;
                     }
                 }
@@ -2775,7 +2775,7 @@ namespace MAINSCR {
 
             if (mouse_x >= icon_x && mouse_x <= (icon_x + width) &&
                 mouse_y >= icon_y && mouse_y <= (icon_y + height)) {
-                if (!MAINSCR::moving_a_stack || game::Star_Row(world, MOX::mouse_XY.hovering_star_id.get()) == -1) {
+                if (!MAINSCR::moving_a_stack || game::Star_Slot(world, MOX::mouse_XY.hovering_star_id.get()) == -1) {
                     MOX::mouse_XY.hovering_ship_icon_idx = i;
                     MOX::mouse_XY.selected = 0;
                     snprintf(icon_label, sizeof(icon_label), "ship icon %d", (int)i);
@@ -2795,7 +2795,7 @@ namespace MAINSCR {
      */
     game::id_star Cycle_Star_Icons(const game::s_game_state& state, game::id_star key, game::id_player player, bool backwards) {
         const auto count = std::ssize(state.star_order);
-        auto row = game::Star_Row(state, key);
+        auto row = game::Star_Slot(state, key);
         for (int checked = 0; checked < count; ++checked) {
             row += backwards ? -1 : 1;
             if (row < 0) row = static_cast<int>(count) - 1;
@@ -2950,7 +2950,7 @@ namespace MAINSCR {
             {
                 MOX::system_star_id_for_auto_select = MAINSCR::Cycle_Star_Icons(owner.world,
                     MOX::system_star_id_for_auto_select, MOX::local_player, switch_idx == 5);
-                const auto position = game::Star_Row(owner.world, MOX::system_star_id_for_auto_select);
+                const auto position = game::Star_Slot(owner.world, MOX::system_star_id_for_auto_select);
                 if (MOX::system_star_id_for_auto_select != game::NO_STAR) {
                     if (MOX::settings.auto_select_colony != 0) {
                         colony_id = HACCESS::Last_Colony_Selected(owner.world, position, MOX::local_player);
@@ -3236,7 +3236,7 @@ namespace MAINSCR {
                 int16_t scanned_star_id;
                 int16_t center_star_id;
                 int16_t scan_res = Scan_Galaxy_Map_Fields(world, (int16_t)scan_input, input_field, &scanned_star_id, &center_star_id);
-                MOX::galaxy_map_scanned_star = game::Star_Key_At_Row(world, scanned_star_id);
+                MOX::galaxy_map_scanned_star = game::Star_Key_At_Slot(world, scanned_star_id);
 
                 if (HAROLD::Map_Scale_To_Zoom_Count(world) != MOX::max_zoom_count) {
                     if (scan_res == 2) {
@@ -3244,7 +3244,7 @@ namespace MAINSCR {
                         int16_t map_y = (int16_t)(((((int32_t)MOX::galaxy_map_grid_x * MOX::max_map_scale) / 10) * (int16_t)(4000 / MOX::galaxy_map_width)) / 10);
                         Center_Map(owner.world, map_x, map_y);
                     } else if (scan_res == 0) {
-                        const auto& star = world.stars.at(game::Star_Key_At_Row(world, center_star_id));
+                        const auto& star = world.stars.at(game::Star_Key_At_Slot(world, center_star_id));
                         int16_t map_x = star.x;
                         int16_t map_y = star.y;
                         Center_Map(owner.world, map_x, map_y);
@@ -3317,7 +3317,7 @@ namespace MAINSCR {
                 if (MOX::fleet_box.engage_btn_active != 0 && MOX::fleet_box_engage_button == input_field) {
                     int16_t star_id = HACCESS::Ship_Stack_Star_Id(world, MOX::ship_stack_start[MOX::fleet_box_ship_stack]);
                     if (star_id > -1 && star_id < std::ssize(world.stars)) {
-                        world.stars.at(game::Star_Key_At_Row(world, star_id)).ignore_combat_ships.reset(MOX::local_player);
+                        world.stars.at(game::Star_Key_At_Slot(world, star_id)).ignore_combat_ships.reset(MOX::local_player);
                     }
                     continue;
                 }
@@ -3330,7 +3330,7 @@ namespace MAINSCR {
                         HAROLD::User_Box(owner, &MOX::draw_main_screen_to_back, no_ships_selected_message, 3);
                     } else {
                         const auto count = static_cast<int>(selected.size());
-                        const auto player = MOX::Legacy_Local_Player_Slot();
+                        const auto player = legacy_world::Encode_Player_Slot(MOX::local_player);
                         const auto date = world.stardate;
 
                         int16_t msg_idx = (count == 1) ? 0xE4 : 0xE5;
@@ -3338,7 +3338,7 @@ namespace MAINSCR {
 
                         snprintf(confirmation_message, sizeof(confirmation_message), HAROLD::H_Message(msg_idx), count);
                         if (HAROLD::User_Box(owner, &MOX::draw_main_screen_to_back, confirmation_message, 1) != 0) {
-                            if (MOX::Legacy_Local_Player_Slot() != player || world.stardate != date) continue;
+                            if (legacy_world::Encode_Player_Slot(MOX::local_player) != player || world.stardate != date) continue;
                             const int16_t num_deployed = SHIPS::Deploy_Ships_To_Attack_Antares(world, selected);
                             if (num_deployed == 0) continue;
                             MOX::first_node_ptr_in_stack_ = -1;
@@ -3696,14 +3696,14 @@ namespace MAINSCR {
         *out_x = (star_draw_x - (string_width / 2)) + 1;
 
         // Calculate Y position relative to star size and zoom
-        *out_y = (zoom_star_size / 2 - (int16_t)world.stars.at(game::Star_Key_At_Row(world, star_idx)).size) + star_draw_y;
+        *out_y = (zoom_star_size / 2 - (int16_t)world.stars.at(game::Star_Key_At_Slot(world, star_idx)).size) + star_draw_y;
 
         MOX::cur_map_scale = saved_map_scale;
     }
 
     void Wrapper_For_Normal_System_Fields(game::s_game& owner) {
         s_movable_box& box = MOX::moveable_box[0];
-        const auto row = game::Star_Row(owner.world, box.star_id.get());
+        const auto row = game::Star_Slot(owner.world, box.star_id.get());
         if (row < 0) return;
 
         SYS::Init_System_Display(owner, row);
@@ -3840,7 +3840,7 @@ namespace MAINSCR {
 
         HACCESS::Save_Hotseat_Fleet_Box_Ship(world, saved_player);
 
-        const int32_t current_player_index = MOX::Legacy_Local_Player_Slot();
+        const int32_t current_player_index = legacy_world::Encode_Player_Slot(MOX::local_player);
         hotseat_map_scale[current_player_index] = static_cast<uint8_t>(map.cur_map_scale);
     }
 

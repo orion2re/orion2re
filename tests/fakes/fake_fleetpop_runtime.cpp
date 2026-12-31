@@ -28,9 +28,9 @@ namespace TEST_FLEETPOP {
         MOX::ship_stack_start[0] = 0;
         MOX::ship_node[0].ship_idx = 0;
         MOX::ship_node[0].next_node = -1;
-        test_ships::Rows(world)[0].owner = factions::From_Legacy(0);
+        test_ships::Rows(world)[0].owner = game::owner_slot{0};
         test_ships::Rows(world)[0].d.ship_type = SHIP_TYPE_OUTPOST;
-        test_stars::Record(1, world).colonize_player = factions::From_Legacy(0);
+        test_stars::Record(1, world).colonize_player = game::owner_slot{0};
         test_stars::Record(1, world).orbit_planet_ids[0] = game::id_planet{0};
         test_planets::Record(0, world).colony_id = game::NO_COLONY;
     }

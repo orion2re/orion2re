@@ -64,8 +64,6 @@ namespace ship_slots {
         return entry == state.ship_slots.end() ? -1 : static_cast<int>(entry - state.ship_slots.begin());
     }
 
-    inline int Row(const game::s_game_state& state, game::id_ship key) { return Slot(state, key); }
-
     inline int Row_Of(const game::s_game_state& state, const s_ship_data& ship) {
         if (ship.id != game::NO_SHIP) {
             const auto found = state.ships.find(ship.id);
@@ -93,7 +91,7 @@ namespace ship_slots {
         s_ship_data ship{};
         ship.owner = owner;
         ship.status = 5;
-        ship.position.Set(game::NO_SHIP_LOCATION);
+        ship.position = game::NO_SHIP_LOCATION;
         ship.officer_id = game::NO_LEADER;
         return ship;
     }

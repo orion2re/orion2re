@@ -29,7 +29,7 @@ namespace SYS {
     bool Need_To_Reload_System_Display(const game::s_game_state& world, int16_t star_idx) {
         char buffer[120];
 
-        snprintf(buffer, sizeof(buffer), "%d> %s", star_idx, world.stars.at(game::Star_Key_At_Row(world, star_idx)).name);
+        snprintf(buffer, sizeof(buffer), "%d> %s", star_idx, world.stars.at(game::Star_Key_At_Slot(world, star_idx)).name);
 
         size_t len = strlen(buffer);
         if (len >= SYSTEM_DISPLAY_LOADED_FLAG_LENGTH) {
@@ -61,7 +61,7 @@ namespace SYS {
 
         memset(allocated, 0, SYSTEM_DISPLAY_LOADED_FLAG_LENGTH);
 
-        const auto* star = &world.stars.at(game::Star_Key_At_Row(world, star_idx));
+        const auto* star = &world.stars.at(game::Star_Key_At_Slot(world, star_idx));
 
         snprintf(temp_buffer, sizeof(temp_buffer), "%d> %s", star_idx, star->name);
 
@@ -78,7 +78,7 @@ namespace SYS {
         bool is_omniscient = HAROLD::Player_Is_Omniscient(world, player);
 
         // System cannot be viewed if it is a black hole
-        if (world.stars.at(game::Star_Key_At_Row(world, star_idx)).spectral_class == STAR_CLASS_BLACK_HOLE) {
+        if (world.stars.at(game::Star_Key_At_Slot(world, star_idx)).spectral_class == STAR_CLASS_BLACK_HOLE) {
             return false;
         }
 
@@ -99,7 +99,7 @@ namespace SYS {
         MOX::moveable_box[0].width = animate::Get_Width(background_pic);
         MOX::moveable_box[0].height = animate::Get_Height(background_pic);
 
-        const auto* star = &world.stars.at(game::Star_Key_At_Row(world, star_idx));
+        const auto* star = &world.stars.at(game::Star_Key_At_Slot(world, star_idx));
         int8_t spectral_class = star->spectral_class;
 
         s_animation_header* sun_anim = (s_animation_header*)buffer::Buffer_Reload("BUFFER0.LBX", spectral_class + 0x53, (void*)MOX::global_cache_seg);
@@ -180,7 +180,7 @@ namespace SYS {
             if (!Ok_To_View_System(world, star_idx, MOX::local_player)) {
                 strlcpy(
                     SYS::star_description_string,
-                    HAROLD::H_Message(world.stars.at(game::Star_Key_At_Row(world, star_idx)).spectral_class + 0xf),
+                    HAROLD::H_Message(world.stars.at(game::Star_Key_At_Slot(world, star_idx)).spectral_class + 0xf),
                     sizeof(SYS::star_description_string));
             }
         }
@@ -188,7 +188,7 @@ namespace SYS {
 
     void Init_System_Display(game::s_game& owner, int16_t star_id) {
         if (SYS::Need_To_Reload_System_Display(owner.world, star_id)) {
-            MOX::system_star_id = game::Star_Key_At_Row(owner.world, star_id);
+            MOX::system_star_id = game::Star_Key_At_Slot(owner.world, star_id);
             SYS::Set_System_Display_Loaded_Flag(owner.world, star_id);
             SYS::skip_draw_system_planets = 1;
 
@@ -603,7 +603,7 @@ namespace SYS {
     }
 
     void Draw_Sun_Seg(const game::s_game_state& world, int16_t star_idx, int16_t base_x, int16_t base_y, int16_t content_w, int16_t content_h, int16_t y_offset, int16_t x_offset) {
-        system_display_sun_seg = (s_animation_header*)buffer::Buffer_Reload("BUFFER0.LBX", world.stars.at(game::Star_Key_At_Row(world, star_idx)).spectral_class + 0x53, (void*)MOX::global_cache_seg);
+        system_display_sun_seg = (s_animation_header*)buffer::Buffer_Reload("BUFFER0.LBX", world.stars.at(game::Star_Key_At_Slot(world, star_idx)).spectral_class + 0x53, (void*)MOX::global_cache_seg);
 
         int16_t box_w = MOX::moveable_box[0].width;
         int16_t box_h = MOX::moveable_box[0].height;
@@ -742,7 +742,7 @@ namespace SYS {
                     title_text = HAROLD::H_Message(0x16b);
                 } else {
                     title_text = HAROLD::H_Message(0x16a);
-                    snprintf(title_buffer, sizeof(title_buffer), title_text, &world.stars.at(game::Star_Key_At_Row(world, star_idx)));
+                    snprintf(title_buffer, sizeof(title_buffer), title_text, &world.stars.at(game::Star_Key_At_Slot(world, star_idx)));
                     title_text = title_buffer;
                 }
                 Print_System_Display_Box_Title(base_x, base_y, content_w, content_h, title_text);
@@ -767,7 +767,7 @@ namespace SYS {
 
             Draw_System_Special_Popup(content_w + base_x + 5, y_offset + content_h + base_y, SYSTEM_SPECIAL_SPACE_MONSTER, star_idx);
             const char* title_fmt = HAROLD::H_Message(0x16a);
-            snprintf(title_buffer, sizeof(title_buffer), title_fmt, &world.stars.at(game::Star_Key_At_Row(world, star_idx)));
+            snprintf(title_buffer, sizeof(title_buffer), title_fmt, &world.stars.at(game::Star_Key_At_Slot(world, star_idx)));
             Print_System_Display_Box_Title(base_x, base_y, content_w, content_h, title_buffer);
             return;
         }
@@ -776,10 +776,10 @@ namespace SYS {
             Draw_System_Display_Border(base_x, base_y, content_w, content_h, x_offset, y_offset, 1);
         }
 
-        MOX::system_star_id_for_auto_select = game::Star_Key_At_Row(world, star_idx);
+        MOX::system_star_id_for_auto_select = game::Star_Key_At_Slot(world, star_idx);
         int16_t star_index = star_idx;
-        if (game::Star_Row(world, world.stars.at(game::Star_Key_At_Row(world, star_index)).wormhole_star_id) > -1) {
-            int16_t wormhole_star_id = game::Star_Row(world, world.stars.at(game::Star_Key_At_Row(world, star_index)).wormhole_star_id);
+        if (game::Star_Slot(world, world.stars.at(game::Star_Key_At_Slot(world, star_index)).wormhole_star_id) > -1) {
+            int16_t wormhole_star_id = game::Star_Slot(world, world.stars.at(game::Star_Key_At_Slot(world, star_index)).wormhole_star_id);
             s_colors* wormhole_font_colors = MISC::Font_Colors2(1, 'n', 's');
             s_colors wormhole_title_colors;
             memcpy(&wormhole_title_colors, wormhole_font_colors, sizeof(s_colors));
@@ -800,15 +800,15 @@ namespace SYS {
             char wormhole_info_text[100];
             wormhole_info_text[0] = '\0';
 
-            if (game::Star_Row(world, world.stars.at(game::Star_Key_At_Row(world, star_index)).wormhole_star_id) <= -1) {
+            if (game::Star_Slot(world, world.stars.at(game::Star_Key_At_Slot(world, star_index)).wormhole_star_id) <= -1) {
                 if (HAROLD::Player_Has_Visited(world, MOX::local_player, star_idx)) {
-                    const char* special_text = MOX::planet_special_string[world.stars.at(game::Star_Key_At_Row(world, star_index)).system_special];
+                    const char* special_text = MOX::planet_special_string[world.stars.at(game::Star_Key_At_Slot(world, star_index)).system_special];
                     strlcpy(wormhole_info_text, special_text, sizeof(wormhole_info_text));
                 }
             } else {
                 if (HAROLD::Player_Has_Visited(world, MOX::local_player, wormhole_star_id)) {
                     const char* wormhole_fmt = HAROLD::H_Message(0x16c);
-                    snprintf(wormhole_info_text, sizeof(wormhole_info_text), wormhole_fmt, &world.stars.at(game::Star_Key_At_Row(world, wormhole_star_id)));
+                    snprintf(wormhole_info_text, sizeof(wormhole_info_text), wormhole_fmt, &world.stars.at(game::Star_Key_At_Slot(world, wormhole_star_id)));
                 } else {
                     const char* unknown_wormhole_text = HAROLD::H_Message(0x16d);
                     strlcpy(wormhole_info_text, unknown_wormhole_text, sizeof(wormhole_info_text));
@@ -918,7 +918,7 @@ namespace SYS {
             out_y -= 6;
         }
 
-        const s_star_data* star = &world.stars.at(game::Star_Key_At_Row(world, star_idx));
+        const s_star_data* star = &world.stars.at(game::Star_Key_At_Slot(world, star_idx));
 
         if (HAROLD::Star_Has_Artemis_Net(star)) {
             out_x -= 12;
@@ -1289,7 +1289,7 @@ namespace SYS {
             (MOX::player_has_ship_in_system != 0) ||
             HAROLD::Player_Has_Colony(world,
                 MOX::local_player,
-                game::Star_Row(world, planet->star_id)) ||
+                game::Star_Slot(world, planet->star_id)) ||
             world.players.at(MOX::local_player.id).traits[TRAIT_OMNISCIENCE] != 0;
 
         *max_width = 0;
@@ -1578,7 +1578,7 @@ namespace SYS {
 
                 if (world.player_count > 0) {
                     for (int16_t player_idx = 0; player_idx < world.player_count; ++player_idx) {
-                        if (HAROLD::Player_Has_Dimensional_Portal(&world.players[player_idx], &world.stars.at(game::Star_Key_At_Row(world, star_idx)))) {
+                        if (HAROLD::Player_Has_Dimensional_Portal(&world.players[player_idx], &world.stars.at(game::Star_Key_At_Slot(world, star_idx)))) {
                             strlcat(info_text, world.players[player_idx].race_name, sizeof(info_text));
                             strlcat(info_text, ", ", sizeof(info_text));
                         }
@@ -1605,7 +1605,7 @@ namespace SYS {
 
                 if (world.player_count > 0) {
                     for (int16_t player_idx = 0; player_idx < world.player_count; ++player_idx) {
-                        if (HAROLD::Player_Has_Artemis_Net(&world.players[player_idx], &world.stars.at(game::Star_Key_At_Row(world, star_idx)))) {
+                        if (HAROLD::Player_Has_Artemis_Net(&world.players[player_idx], &world.stars.at(game::Star_Key_At_Slot(world, star_idx)))) {
                             strlcat(info_text, world.players[player_idx].race_name, sizeof(info_text));
                             strlcat(info_text, ", ", sizeof(info_text));
                         }
@@ -1640,12 +1640,12 @@ namespace SYS {
 
     void Wrapper_For_Normal_System_Popup(game::s_game& owner) {
         auto& world = owner.world;
-        const int16_t star_idx = game::Star_Row(world, MOX::moveable_box[0].star_id.get());
+        const int16_t star_idx = game::Star_Slot(world, MOX::moveable_box[0].star_id.get());
         const int16_t base_x = MOX::moveable_box[0].x;
         const int16_t base_y = MOX::moveable_box[0].y;
         const int16_t content_offset_x = MOX::moveable_box[0].content_offset_x;
         const int16_t content_offset_y = MOX::moveable_box[0].content_offset_y;
-        s_star_data* const star = &world.stars.at(game::Star_Key_At_Row(world, star_idx));
+        s_star_data* const star = &world.stars.at(game::Star_Key_At_Slot(world, star_idx));
         char popup_text[80];
 
         const char* const format = HAROLD::H_Message(0x16A);
@@ -1833,7 +1833,7 @@ namespace SYS {
             gate_icon_y = static_cast<int16_t>(gate_icon_y - 6);
         }
 
-        if (HAROLD::Star_Has_Artemis_Net(&world.stars.at(game::Star_Key_At_Row(world, star_idx)))) {
+        if (HAROLD::Star_Has_Artemis_Net(&world.stars.at(game::Star_Key_At_Slot(world, star_idx)))) {
             gate_icon_x = static_cast<int16_t>(gate_icon_x - 0x0C);
             MOX::gate_icon_field[3] = fields::Add_Hidden_Field(
                 gate_icon_x,
@@ -1844,7 +1844,7 @@ namespace SYS {
                 0);
         }
 
-        if (HAROLD::Star_Has_Dimensional_Portal(&world.stars.at(game::Star_Key_At_Row(world, star_idx)))) {
+        if (HAROLD::Star_Has_Dimensional_Portal(&world.stars.at(game::Star_Key_At_Slot(world, star_idx)))) {
             gate_icon_x = static_cast<int16_t>(gate_icon_x - 0x0C);
             MOX::gate_icon_field[0] = fields::Add_Hidden_Field(
                 gate_icon_x,
@@ -2118,10 +2118,10 @@ namespace SYS {
                 const s_ship_data* const ship = &ship_slots::At(world, ship_idx);
 
                 if (game::Ship_Orbit_Row(world, ship->position) == system_idx && ship->status < 3) {
-                    const int16_t owner_idx = factions::Legacy_Code(ship->owner);
+                    const int16_t owner_idx = ship->owner.code;
                     MOX::system_display_ships[owner_idx].ship_idx = node_idx;
 
-                    if (owner_idx == MOX::Legacy_Local_Player_Slot()) {
+                    if (owner_idx == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                         MOX::player_has_ship_in_system = 1;
                     }
 

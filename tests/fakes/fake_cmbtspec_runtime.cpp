@@ -61,7 +61,7 @@ namespace TEST_CMBTSPEC {
         MOX::ship_frame = 0;
         MOX::cur_ship = 0;
         MOX::auto_combat = 0;
-        MOX::defending_faction = factions::From_Legacy(1);
+        MOX::defending_faction = game::owner_slot{1};
         CMBTSPEC::g_engine_sfx_handle = 0;
         draw_count = glass_count = flip_count = bounds_count = 0;
         requested_width = requested_height = draw_x = draw_y = 0;
@@ -103,7 +103,7 @@ namespace TEST_CMBTSPEC {
         MOX::apply_damage_to_planet = 0;
         MOX::super_fast_flag = 1;
         MOX::ordnance_bonus[0] = 100;
-        MOX::combat_data[0].owner = factions::From_Legacy(0);
+        MOX::combat_data[0].owner = game::owner_slot{0};
         MOX::combat_data[1].structure_max = 1000;
         MOX::dont_draw_ship = -1;
         MOX::net_flag = 0;

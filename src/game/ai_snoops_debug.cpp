@@ -54,7 +54,7 @@ namespace AI_SNOOPS_DEBUG {
                     }
                     ImGui::PopID();
                     ImGui::TableSetColumnIndex(1);
-                    ImGui::Text("%u", legacy_world::Slot(info.dominant_race));
+                    ImGui::Text("%u", info.dominant_race.id);
                     ImGui::TableSetColumnIndex(2);
                     ImGui::Text("%d", (int)info.population_limit);
                     ImGui::TableSetColumnIndex(3);
@@ -87,7 +87,7 @@ namespace AI_SNOOPS_DEBUG {
                 snprintf(buffer, buffer_size, "Star %d", star);
             } else {
                 char name[sizeof(s_star_data::name) + 1];
-                strlcpy(name, world.stars.at(game::Star_Key_At_Row(world, star)).name, sizeof(name));
+                strlcpy(name, world.stars.at(game::Star_Key_At_Slot(world, star)).name, sizeof(name));
                 snprintf(buffer, buffer_size, "%d: %s", star,
                          name[0] == '\0' ? "Star" : name);
             }
@@ -269,10 +269,10 @@ namespace AI_SNOOPS_DEBUG {
             g_dest_star = std::clamp(g_dest_star, 0, (int)std::ssize(world.stars) - 1);
             ImGui::SliderInt("Source star", &g_source_star, 0, std::ssize(world.stars) - 1);
             ImGui::SliderInt("Destination star", &g_dest_star, 0, std::ssize(world.stars) - 1);
-            const auto turns = AIDATA::N_Turns_From_To(routes, game::Star_Key_At_Row(world, g_source_star), game::Star_Key_At_Row(world, g_dest_star), player);
+            const auto turns = AIDATA::N_Turns_From_To(routes, game::Star_Key_At_Slot(world, g_source_star), game::Star_Key_At_Slot(world, g_dest_star), player);
             ImGui::Text("Direct turns: %s", turns ? std::to_string(*turns).c_str() : "unreachable");
             auto entry = routes->intermediate.find({player,
-                game::Star_Key_At_Row(world, g_source_star), game::Star_Key_At_Row(world, g_dest_star)});
+                game::Star_Key_At_Slot(world, g_source_star), game::Star_Key_At_Slot(world, g_dest_star)});
             if (entry == routes->intermediate.end()) {
                 ImGui::TextDisabled("Intermediate route not computed.");
                 return;
@@ -288,7 +288,7 @@ namespace AI_SNOOPS_DEBUG {
             ImGui::SliderInt("Star", &g_star, 0, std::ssize(world.stars) - 1);
             char star_name[64];
             ImGui::TextUnformatted(Star_Name_(world, g_star, star_name, sizeof(star_name)));
-            auto entry = ai.stars.find(game::Star_Key_At_Row(world, g_star));
+            auto entry = ai.stars.find(game::Star_Key_At_Slot(world, g_star));
             if (entry == ai.stars.end()) return;
             const auto& star = entry->second;
             const AIDATA::s_star_neighborhood& info = star.neighborhood;
@@ -308,7 +308,7 @@ namespace AI_SNOOPS_DEBUG {
                 Stat_("Other-player arrivals", block.other_player_arrivals);
                 Stat_("Base stage weight", star.base_stage_weights[player]);
                 Stat_("Stage weight", star.stage_weights[player]);
-                    const auto* group = ai.players[player].Find_Combat_Ships(game::Star_Key_At_Row(world, g_star));
+                    const auto* group = ai.players[player].Find_Combat_Ships(game::Star_Key_At_Slot(world, g_star));
                 if (group) Stat_("Combat ship cursor", group->next);
                 ImGui::EndTable();
             }
@@ -372,7 +372,7 @@ namespace AI_SNOOPS_DEBUG {
                     }
                     ImGui::PopID();
                     ImGui::TableSetColumnIndex(1);
-                    ImGui::Text("%d", static_cast<int>(game::Star_Row(world, body.star_id)));
+                    ImGui::Text("%d", static_cast<int>(game::Star_Slot(world, body.star_id)));
                     ImGui::TableSetColumnIndex(2);
                     ImGui::Text("%u", (unsigned)base);
                     ImGui::TableSetColumnIndex(3);
@@ -430,7 +430,7 @@ namespace AI_SNOOPS_DEBUG {
                 ImGui::TableSetupColumn("Refit");
                 ImGui::TableHeadersRow();
                 for (game::id_ship ship_id : ai.combat_ships) {
-                        const auto ship = game::Ship_Slot(world, ship_id);
+                        const auto ship = ::ship_slots::Slot(world, ship_id);
                     if (ship < 0) continue;
                     auto entry = ai.ships.find(ship_id);
                     if (entry == ai.ships.end()) continue;
@@ -447,7 +447,7 @@ namespace AI_SNOOPS_DEBUG {
                     }
                     ImGui::PopID();
                     ImGui::TableSetColumnIndex(1);
-                    ImGui::Text("%d", live == nullptr ? -1 : (int)factions::Legacy_Code(live->owner));
+                    ImGui::Text("%d", live == nullptr ? -1 : (int)live->owner.code);
                     ImGui::TableSetColumnIndex(2);
                             ImGui::Text("%d", live == nullptr ? -1 : game::Ship_Orbit_Row(world, live->position));
                     ImGui::TableSetColumnIndex(3);
@@ -473,9 +473,9 @@ namespace AI_SNOOPS_DEBUG {
             g_dest_star = std::clamp(g_dest_star, 0, (int)std::ssize(world.stars) - 1);
             ImGui::SliderInt("Ship", &g_ship, 0, static_cast<int16_t>(world.ship_slots.size()) - 1);
             ImGui::SliderInt("Destination", &g_dest_star, 0, std::ssize(world.stars) - 1);
-            const auto turns = AIDATA::Ship_N_Turns_To(routes, game::Ship_Key_At_Slot(world, g_ship), game::Star_Key_At_Row(world, g_dest_star));
+            const auto turns = AIDATA::Ship_N_Turns_To(routes, game::Ship_Key_At_Slot(world, g_ship), game::Star_Key_At_Slot(world, g_dest_star));
             ImGui::Text("Direct turns: %s", turns ? std::to_string(*turns).c_str() : "unreachable");
-            auto entry = routes->ship_intermediate.find(AIDATA::Ship_Route_Key(game::Ship_Key_At_Slot(world, g_ship), game::Star_Key_At_Row(world, g_dest_star)));
+            auto entry = routes->ship_intermediate.find(AIDATA::Ship_Route_Key(game::Ship_Key_At_Slot(world, g_ship), game::Star_Key_At_Slot(world, g_dest_star)));
             if (entry == routes->ship_intermediate.end()) {
                 ImGui::TextDisabled("Intermediate route not computed.");
                 return;
@@ -504,7 +504,7 @@ namespace AI_SNOOPS_DEBUG {
                     ImGui::Text("%d", count - index);
                     ImGui::TableSetColumnIndex(1);
                     ImGui::PushID(index);
-                    if (ImGui::Selectable(std::to_string(game::Ship_Slot(world, entry.ship_id)).c_str())) {
+                    if (ImGui::Selectable(std::to_string(::ship_slots::Slot(world, entry.ship_id)).c_str())) {
                         debug_game_editors::Open_Ship(world, entry.ship_id);
                     }
                     ImGui::PopID();

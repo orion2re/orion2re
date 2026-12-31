@@ -27,14 +27,14 @@ namespace EVENTS {
         }
 
         void Set_Event_Ship(const game::s_game_state& state, s_event_data& event, game::id_ship ship) {
-            event.target_id = game::Ship_Slot(state, ship); // Historical report projection.
+            event.target_id = ::ship_slots::Slot(state, ship); // Historical report projection.
             event.ship_target = ship;
         }
 
         uint16_t System_Colony_Research(const game::s_game_state& state, int16_t star_idx) {
             uint16_t research = 0;
             for (int16_t i = 0; i < 5; ++i) {
-                const auto planet_idx = state.stars.at(game::Star_Key_At_Row(state, star_idx)).orbit_planet_ids[i];
+                const auto planet_idx = state.stars.at(game::Star_Key_At_Slot(state, star_idx)).orbit_planet_ids[i];
                 if (planet_idx != game::NO_PLANET) {
                     const auto colony_id = state.planets.at(planet_idx).colony_id;
                     if (colony_id != game::NO_COLONY) {
@@ -158,7 +158,7 @@ namespace EVENTS {
         const auto& event = state.events.records[EVENT_TIME_SPACE_ANOMALY];
 
         if ((event.status == 2 || event.status == 4 || event.status == 6) &&
-            (star_idx >= 0 && game::Star_Key_At_Row(state, star_idx) == event.star_target)) {
+            (star_idx >= 0 && game::Star_Key_At_Slot(state, star_idx) == event.star_target)) {
             return 1;
         }
 
@@ -1040,7 +1040,7 @@ namespace EVENTS {
                     break;
                 case EVENT_PIRATE_ACTIVITY:
                     target_id = Pick_Random_Star(state, player);
-                    event.star_target = game::Star_Key_At_Row(state, target_id);
+                    event.star_target = game::Star_Key_At_Slot(state, target_id);
                     if (target_id == -1 || Star_Has_Event(state, target_id) != -1) {
                         event.status = 0;
                         event.player = game::NO_PLAYER;
@@ -1056,7 +1056,7 @@ namespace EVENTS {
                     break;
                 case EVENT_PIRATE_RAID:
                     target_id = Pick_Random_Star(state, player);
-                    event.star_target = game::Star_Key_At_Row(state, target_id);
+                    event.star_target = game::Star_Key_At_Slot(state, target_id);
                     if (target_id == -1) {
                         event.status = 0;
                         event.player = game::NO_PLAYER;
@@ -1087,7 +1087,7 @@ namespace EVENTS {
                 case EVENT_SPACE_EEL:
                 case EVENT_SPACE_HYDRA:
                     target_id = Pick_Random_Star(state, player);
-                    event.star_target = game::Star_Key_At_Row(state, target_id);
+                    event.star_target = game::Star_Key_At_Slot(state, target_id);
                     if (target_id == -1) {
                         event.status = 0;
                     }
@@ -1095,7 +1095,7 @@ namespace EVENTS {
                     break;
                 case EVENT_SUPERNOVA: {
                     target_id = Pick_Completely_Random_Star(state);
-                    event.star_target = game::Star_Key_At_Row(state, target_id);
+                    event.star_target = game::Star_Key_At_Slot(state, target_id);
                     if (target_id == -1 || Star_Has_Event(state, target_id) != -1) {
                         event.status = 0;
                         event.player = game::NO_PLAYER;
@@ -1110,7 +1110,7 @@ namespace EVENTS {
                 }
                 case EVENT_TIME_SPACE_ANOMALY:
                     target_id = Pick_Random_Star(state, player);
-                    event.star_target = game::Star_Key_At_Row(state, target_id);
+                    event.star_target = game::Star_Key_At_Slot(state, target_id);
                     event.turn_count = 0;
                     if (target_id == -1 || Star_Has_Event(state, target_id) != -1) {
                         event.status = 0;
@@ -1492,8 +1492,8 @@ namespace EVENTS {
         if (star_idx < std::ssize(state.stars)) {
             do {
                 // Check if the player owns the star system
-                const auto& star = state.stars.at(game::Star_Key_At_Row(state, star_idx));
-                if (factions::Legacy_Code(star.owner) == (int8_t)player_idx) {
+                const auto& star = state.stars.at(game::Star_Key_At_Slot(state, star_idx));
+                if (star.owner.code == (int8_t)player_idx) {
                     for (int16_t p = 0; p < 5; ++p) {
                         const auto planet_idx = star.orbit_planet_ids[p];
                         if (planet_idx != game::NO_PLANET) {
@@ -1526,7 +1526,7 @@ namespace EVENTS {
                 event_data[EVENT_COMET].status == 6)) {
             const auto colony_id = event_data[EVENT_COMET].colony_target;
             const auto planet_idx = state.colonies.at(colony_id).planet_id;
-            if (game::Star_Row(state, state.planets.at(planet_idx).star_id) == star_idx) {
+            if (game::Star_Slot(state, state.planets.at(planet_idx).star_id) == star_idx) {
                 return EVENT_COMET;
             }
         }
@@ -1535,7 +1535,7 @@ namespace EVENTS {
                 event_data[EVENT_PLAGUE].status == 6)) {
             const auto colony_id = event_data[EVENT_PLAGUE].colony_target;
             const auto planet_idx = state.colonies.at(colony_id).planet_id;
-            if (game::Star_Row(state, state.planets.at(planet_idx).star_id) == star_idx) {
+            if (game::Star_Slot(state, state.planets.at(planet_idx).star_id) == star_idx) {
                 return EVENT_PLAGUE;
             }
         }
@@ -1545,7 +1545,7 @@ namespace EVENTS {
                 event_data[EVENT_POPULATION_BOOM].status == 6)) {
             const auto colony_id = event_data[EVENT_POPULATION_BOOM].colony_target;
             const auto planet_idx = state.colonies.at(colony_id).planet_id;
-            if (game::Star_Row(state, state.planets.at(planet_idx).star_id) == star_idx) {
+            if (game::Star_Slot(state, state.planets.at(planet_idx).star_id) == star_idx) {
                 return EVENT_POPULATION_BOOM;
             }
         }
@@ -1553,7 +1553,7 @@ namespace EVENTS {
         if ((event_data[EVENT_TIME_SPACE_ANOMALY].status == 2 ||
                 event_data[EVENT_TIME_SPACE_ANOMALY].status == 4 ||
                 event_data[EVENT_TIME_SPACE_ANOMALY].status == 6)) {
-            if (event_data[EVENT_TIME_SPACE_ANOMALY].star_target == game::Star_Key_At_Row(state, star_idx)) {
+            if (event_data[EVENT_TIME_SPACE_ANOMALY].star_target == game::Star_Key_At_Slot(state, star_idx)) {
                 return EVENT_TIME_SPACE_ANOMALY;
             }
         }
@@ -1561,14 +1561,14 @@ namespace EVENTS {
         if ((event_data[EVENT_PIRATE_ACTIVITY].status == 2 ||
                 event_data[EVENT_PIRATE_ACTIVITY].status == 4 ||
                 event_data[EVENT_PIRATE_ACTIVITY].status == 6)) {
-            if (event_data[EVENT_PIRATE_ACTIVITY].star_target == game::Star_Key_At_Row(state, star_idx)) {
+            if (event_data[EVENT_PIRATE_ACTIVITY].star_target == game::Star_Key_At_Slot(state, star_idx)) {
                 return EVENT_PIRATE_ACTIVITY;
             }
         }
 
         if ((event_data[EVENT_SUPERNOVA].status == 2 || event_data[EVENT_SUPERNOVA].status == 4 ||
                 event_data[EVENT_SUPERNOVA].status == 6)) {
-            if (event_data[EVENT_SUPERNOVA].star_target == game::Star_Key_At_Row(state, star_idx)) {
+            if (event_data[EVENT_SUPERNOVA].star_target == game::Star_Key_At_Slot(state, star_idx)) {
                 return EVENT_SUPERNOVA;
             }
         }
@@ -1582,7 +1582,7 @@ namespace EVENTS {
         // Sum command points used by all players who have a colony in this system
         for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
             // has_colony is treated as a bitfield where each bit corresponds to a player index
-            if (state.stars.at(game::Star_Key_At_Row(state, star_idx)).has_colony.test_slot(player_idx & 0x1f)) {
+            if (state.stars.at(game::Star_Key_At_Slot(state, star_idx)).has_colony.test_slot(player_idx & 0x1f)) {
                 total_cp += state.players[player_idx].command_points_used;
             }
         }
@@ -1624,7 +1624,7 @@ namespace EVENTS {
         star_idx = (int16_t)game_random::Random(state, std::ssize(state.stars)) - 1; /* INDEX_NARROWING */
 
         while (counter < 1000) {
-            const auto& star = state.stars.at(game::Star_Key_At_Row(state, star_idx));
+            const auto& star = state.stars.at(game::Star_Key_At_Slot(state, star_idx));
             if (star.has_colony.any()) {
                 // If the star has a colony, check if any colony on its planets meets the criteria
                 for (int i = 0; i < 5; ++i) {
@@ -1679,10 +1679,10 @@ namespace EVENTS {
     static int16_t Ship_Size_Points_At_Star(const game::s_game_state& state, game::id_star star) {
         int16_t total_size_points = 0;
 
-        if (game::Star_Row(state, star) < 0) return 0;
+        if (game::Star_Slot(state, star) < 0) return 0;
         const game::s_ship_location orbit{game::e_ship_location::at_star, star};
         for (const auto& [key, ship] : state.ships) {
-            if (ship.status == 0 && ship.position.Get() == orbit) total_size_points += ship.d.size + 1;
+            if (ship.status == 0 && ship.position == orbit) total_size_points += ship.d.size + 1;
         }
 
         return total_size_points;
@@ -2093,25 +2093,25 @@ namespace EVENTS {
             case EVENT_INDUSTRIAL_ACCIDENT:
                 event_subtype = 0;
                 text.planet = event.planet_target;
-                text.star_row = game::Star_Row(world, world.planets.at(text.planet).star_id);
+                text.star_row = game::Star_Slot(world, world.planets.at(text.planet).star_id);
                 break;
             case EVENT_MINERAL_DEPLETION:
                 text.named_player = player;
                 event_subtype = 0;
                 text.planet = event.planet_target;
-                text.star_row = game::Star_Row(world, world.planets.at(text.planet).star_id);
+                text.star_row = game::Star_Slot(world, world.planets.at(text.planet).star_id);
                 text.primary_value = world.planets.at(text.planet).mineral_class;
                 break;
             case EVENT_MINERAL_DEPOSIT:
                 event_subtype = 0;
                 text.planet = event.planet_target;
-                text.star_row = game::Star_Row(world, world.planets.at(text.planet).star_id);
+                text.star_row = game::Star_Slot(world, world.planets.at(text.planet).star_id);
                 text.primary_value = world.planets.at(text.planet).mineral_class;
                 break;
             case EVENT_MUTINY:
                 break;
             case EVENT_PIRATE_ACTIVITY:
-                text.star_row = game::Star_Row(world, event.star_target);
+                text.star_row = game::Star_Slot(world, event.star_target);
                 if (event_data[event_id].status == 5) {
                     event_subtype = 2;
                 } else if (event_data[event_id].status == 6) {
@@ -2119,7 +2119,7 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_PIRATE_RAID:
-                text.star_row = game::Star_Row(world, event.star_target);
+                text.star_row = game::Star_Slot(world, event.star_target);
                 text.primary_value = event.amount;
                 event_subtype = 0;
                 break;
@@ -2158,7 +2158,7 @@ namespace EVENTS {
                         event_subtype = 3;
                         text.colony = event.colony_target;
                         text.planet = event.planet_target;
-                        text.star_row = game::Star_Row(world, world.planets.at(text.planet).star_id);
+                        text.star_row = game::Star_Slot(world, world.planets.at(text.planet).star_id);
                         acknowledgment = s_event_ack{event_id, event.status, world.stardate, event.planet_target, event.star_target};
                     }
                 } else if (event_data[event_id].status == 5) {
@@ -2173,7 +2173,7 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_SUPERNOVA:
-                text.star_row = game::Star_Row(world, event.star_target);
+                text.star_row = game::Star_Slot(world, event.star_target);
                 text.primary_value = event.turn_count;
                 text.secondary_value = event.amount;
                 if (event_data[event_id].status == 4) {
@@ -2189,7 +2189,7 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_TIME_SPACE_ANOMALY:
-                text.star_row = game::Star_Row(world, event.star_target);
+                text.star_row = game::Star_Slot(world, event.star_target);
                 if (event_data[event_id].status == 5) {
                     event_subtype = 2;
                 } else if (event_data[event_id].status == 6) {
@@ -2209,7 +2209,7 @@ namespace EVENTS {
                 text.primary_value = event.target_id; // Ships moved.
                 text.star_row = event.amount == UNSTABLE_WORMHOLE_ANTARES &&
                     event_data[event_id].star_target == game::NO_STAR
-                    ? game::ANTARES_POSITION : game::Star_Row(world, event_data[event_id].star_target);
+                    ? game::ANTARES_POSITION : game::Star_Slot(world, event_data[event_id].star_target);
                 break;
             case EVENT_EMPIRE_DESTROYED:
                 event_subtype = (int16_t)(game_random::Random(world, 4) - 1);
@@ -2389,7 +2389,7 @@ namespace EVENTS {
                 fetch_player = third_player;
             } else if (c == '\x8B') {
                 append_str = star_idx == game::ANTARES_POSITION ? "Antares"
-                    : world.stars.at(game::Star_Key_At_Row(world, star_idx)).name;
+                    : world.stars.at(game::Star_Key_At_Slot(world, star_idx)).name;
             } else if (c == '\x8C') {
                 append_str = MOX::mineral_class_string[val1];
             } else if (c == '\x8D') {
@@ -2548,7 +2548,7 @@ namespace EVENTS {
         int32_t strength = 0;
 
         for (const auto& [key, ship] : state.ships) {
-            if (factions::Legacy_Code(ship.owner) == player_idx && ship.status <= 1) strength += ship.d.size + 1;
+            if (ship.owner.code == player_idx && ship.status <= 1) strength += ship.d.size + 1;
         }
 
         return strength;

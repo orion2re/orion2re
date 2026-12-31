@@ -15,7 +15,7 @@ namespace HAROLD {
         uint32_t has_colony = 0;
 
         for (int i = 0; i < 5; ++i) {
-            const auto planet_idx = state.stars.at(game::Star_Key_At_Row(state, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = state.stars.at(game::Star_Key_At_Slot(state, star_idx)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET) {
                 if (state.planets.at(planet_idx).colony_id != game::NO_COLONY) {
@@ -31,7 +31,7 @@ namespace HAROLD {
         uint8_t count = 0;
 
         for (int16_t i = 0; i < 5; ++i) {
-            const auto planet_idx = state.stars.at(game::Star_Key_At_Row(state, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = state.stars.at(game::Star_Key_At_Slot(state, star_idx)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET) {
                 if (state.planets.at(planet_idx).planet_type == PLANET_TYPE_PLANET) {
@@ -73,7 +73,7 @@ namespace HAROLD {
         int8_t colony_count = 0;
 
         for (int32_t i = 0; i < 5; ++i) {
-            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET) {
                 game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
@@ -152,7 +152,7 @@ namespace HAROLD {
         uint8_t count = 0;
 
         for (int i = 0; i < 5; ++i) {
-            if (state.stars.at(game::Star_Key_At_Row(state, star_index)).orbit_planet_ids[i] != game::NO_PLANET) {
+            if (state.stars.at(game::Star_Key_At_Slot(state, star_index)).orbit_planet_ids[i] != game::NO_PLANET) {
                 count++;
             }
         }
@@ -169,7 +169,7 @@ namespace HAROLD {
         }
 
         for (int16_t i = 0; i < 5; ++i) {
-            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET) {
                 game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
@@ -207,7 +207,7 @@ namespace HAROLD {
                                state.rules.galaxy_size) +
                         3 &&
                 star_bitmap[i] == 0 &&
-                game::Star_Row(state, star_record.wormhole_star_id) == -1 &&
+                game::Star_Slot(state, star_record.wormhole_star_id) == -1 &&
                 star_record.spectral_class != STAR_CLASS_BLACK_HOLE &&
                 star_record.system_special == SYSTEM_SPECIAL_NO_SPECIAL &&
                 i != star_idx) {
@@ -222,7 +222,7 @@ namespace HAROLD {
             int16_t invalidated_count = 0;
             for (int i = 0; i < count; ++i) {
                 int16_t star_id = candidates[i];
-                if (game::Star_Row(state, state.stars.at(state.star_order[star_id]).wormhole_star_id) > 0 || N_Satellites(state, star_id) == 0) {
+                if (game::Star_Slot(state, state.stars.at(state.star_order[star_id]).wormhole_star_id) > 0 || N_Satellites(state, star_id) == 0) {
                     candidates[i] = -1;
                     invalidated_count++;
                 }
@@ -271,7 +271,7 @@ namespace HAROLD {
         }
 
         for (int16_t i = 0; i < 5; ++i) {
-            const auto planet_idx = state.stars.at(game::Star_Key_At_Row(state, system_index)).orbit_planet_ids[i];
+            const auto planet_idx = state.stars.at(game::Star_Key_At_Slot(state, system_index)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET &&
                 state.planets.at(planet_idx).planet_type == PLANET_TYPE_PLANET &&
@@ -364,17 +364,17 @@ namespace HAROLD {
     }
 
     bool Player_Has_Colony(const game::s_game_state& world, game::id_player player, int16_t star_idx) {
-        return world.stars.at(game::Star_Key_At_Row(world, star_idx)).has_colony.test(player);
+        return world.stars.at(game::Star_Key_At_Slot(world, star_idx)).has_colony.test(player);
     }
 
     bool Player_Has_Jumpgate(const game::s_game_state& world, game::id_player player, int16_t star_idx) {
-        const auto jumpgate_bits = world.stars.at(game::Star_Key_At_Row(world, star_idx)).has_jumpgate;
+        const auto jumpgate_bits = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).has_jumpgate;
 
         return jumpgate_bits.test(player);
     }
 
     bool Player_Has_Stargate(const game::s_game_state& world, game::id_player player, int16_t star_idx) {
-        const auto stargate_bits = world.stars.at(game::Star_Key_At_Row(world, star_idx)).has_stargate;
+        const auto stargate_bits = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).has_stargate;
 
         return stargate_bits.test(player);
     }
@@ -390,7 +390,7 @@ namespace HAROLD {
      * @return true if the monster is sighted, false otherwise.
      */
     bool Player_Sighted_Monster(const game::s_game_state& world, game::id_player player, int16_t star_id) {
-        int8_t system_special = world.stars.at(game::Star_Key_At_Row(world, star_id)).system_special;
+        int8_t system_special = world.stars.at(game::Star_Key_At_Slot(world, star_id)).system_special;
         bool has_visited = HAROLD::Player_Has_Visited(world, player, star_id);
 
         if (system_special == SYSTEM_SPECIAL_SPACE_MONSTER && has_visited) {
@@ -412,7 +412,7 @@ namespace HAROLD {
                 break;
             }
 
-            const auto planet_id = state.stars.at(game::Star_Key_At_Row(state, star_idx)).orbit_planet_ids[planet_slot];
+            const auto planet_id = state.stars.at(game::Star_Key_At_Slot(state, star_idx)).orbit_planet_ids[planet_slot];
             if (planet_id != game::NO_PLANET) {
                 for (int16_t p = 0; p < state.player_count; ++p) {
                     if (state.players[p].home_planet_id == planet_id) {
@@ -441,7 +441,7 @@ namespace HAROLD {
 
         // A star system in Master of Orion 2 has up to 5 planets.
         for (int i = 0; i < 5; ++i) {
-            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).orbit_planet_ids[i];
             if (planet_idx != game::NO_PLANET) {
                 game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
                 if (colony_idx != game::NO_COLONY) {
@@ -449,7 +449,7 @@ namespace HAROLD {
                     int8_t owner = legacy_world::Encode_Player_Slot(owner_key);
                     if (owner > -1) {
                         bool visible = true;
-                        if (have_contact && owner != MOX::Legacy_Local_Player_Slot()) {
+                        if (have_contact && owner != legacy_world::Encode_Player_Slot(MOX::local_player)) {
                             visible = Contact_With_Player(world, MOX::local_player, owner_key);
                         }
 
@@ -604,7 +604,7 @@ namespace HAROLD {
 
     char Contact_With_One_Colony(const game::s_game_state& world, int16_t star_idx) {
         for (int16_t i = 0; i < 5; ++i) {
-            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET) {
                 game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
@@ -651,9 +651,9 @@ namespace HAROLD {
 
                 // Status 0 indicates the ship is active/available.
                 // Owners >= MAX_PLAYERS (specifically owner 8) are typically neutral monsters (Orion Guardians, etc).
-                if (ship->status == 0 && factions::Legacy_Code(ship->owner) >= MAX_PLAYERS && game::Ship_Orbit_Row(world, ship->position) == location_idx) {
+                if (ship->status == 0 && ship->owner.code >= MAX_PLAYERS && game::Ship_Orbit_Row(world, ship->position) == location_idx) {
                     found = true;
-                    *monster_owner = (int16_t)factions::Legacy_Code(ship->owner);
+                    *monster_owner = (int16_t)ship->owner.code;
                     break;
                 }
 
@@ -707,7 +707,7 @@ namespace HAROLD {
         for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
             if (world.ship_slots[i] == ::game::NO_SHIP) continue;
             const auto& ship = ship_slots::At(world, i);
-            if (ship.status == 0 && factions::Legacy_Code(ship.owner) >= MAX_PLAYERS &&
+            if (ship.status == 0 && ship.owner.code >= MAX_PLAYERS &&
                 ship.position.kind == game::e_ship_location::at_star &&
                 ship.position.target == game::e_ship_target::star && ship.position.star_id == star_id) {
                 return i;
@@ -769,7 +769,7 @@ namespace HAROLD {
                 break;
             }
 
-            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).orbit_planet_ids[i];
             if (planet_idx != game::NO_PLANET) {
                 game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
                 if (colony_idx != game::NO_COLONY) {
@@ -823,7 +823,7 @@ namespace HAROLD {
     }
 
     int16_t Map_Scale_Star_Size_To_Zoom_Level(const game::s_game_state& world, int16_t star_idx) {
-        int8_t star_size = world.stars.at(game::Star_Key_At_Row(world, star_idx)).size;
+        int8_t star_size = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).size;
         int16_t zoom_offset = Map_Scale_To_Zoom_Level();
 
         int16_t combined_index = (int16_t)(zoom_offset + (int16_t)star_size);

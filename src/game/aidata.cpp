@@ -55,7 +55,7 @@ namespace AIDATA {
     int32_t __cdecl Refit_Desirability(const s_player* owner, const s_technology_assessment* ai_tech, const s_ship_data* ship) {
         int32_t desirability = 0;
 
-        if ((int8_t)factions::Legacy_Code(ship->d.previous_owner) != (int8_t)factions::Legacy_Code(ship->owner)) {
+        if ((int8_t)ship->d.previous_owner.code != (int8_t)ship->owner.code) {
             return 0;
         }
 
@@ -141,17 +141,17 @@ namespace AIDATA {
             if (world.ship_slots[i] == ::game::NO_SHIP) continue;
             s_ship_data& ship = ship_slots::At(world, i);
             if (ship.status < 3) {
-                int owner = factions::Legacy_Code(ship.owner);
+                int owner = ship.owner.code;
                 bool player_owned = owner >= 0 && owner < MAX_PLAYERS;
-                const auto location = ships::Location(ship.position);
-                if (!location) continue;
+                const auto& location = ship.position;
+                if (location.target == game::e_ship_target::none) continue;
                 std::optional<id_star> star_id;
                 int turn_idx = -1;
                 if (ship.status == 0) {
-                    star_id = location->star_id;
+                    star_id = location.star_id;
                     turn_idx = 0;
                 } else if (ship.status == 1) {
-                    star_id = location->star_id;
+                    star_id = location.star_id;
                     turn_idx = (int)ship.turns_left;
                 } else if (ship.status == 2) {
                     star_id = game::Find_Star_At_Coordinates(world, ship.x, ship.y);
@@ -201,7 +201,7 @@ namespace AIDATA {
 
         for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
             if (world.ship_slots[i] == ::game::NO_SHIP) continue;
-            int owner = factions::Legacy_Code(ship_slots::At(world, i).owner);
+            int owner = (ship_slots::At(world, i).owner).code;
             if (owner >= 0 && owner < MAX_PLAYERS) {
                 for (int p = 0; p < world.player_count; ++p) {
                     world.players[owner].total_ship_strength[p] += ai.ships[game::Ship_Key_At_Slot(world, i)].strengths[p];
@@ -279,9 +279,9 @@ namespace AIDATA {
             if (world.ship_slots[i] == ::game::NO_SHIP) continue;
             s_ship_data& ship = ship_slots::At(world, i);
             if (ship.status < 5 && ship.status == 1) {
-                const auto destination = ships::Location(ship.position);
-                if (!destination || !world.stars.contains(destination->star_id)) continue;
-                const auto dest_star = destination->star_id;
+                const auto& destination = ship.position;
+                if (destination.target == game::e_ship_target::none || !world.stars.contains(destination.star_id)) continue;
+                const auto dest_star = destination.star_id;
                 auto turns = AIDATA::Cache_Travel_Turns(ship.turns_left);
                 if (turns) ai.routes.ship_direct.Store(ship.id, dest_star, (uint8_t)*turns);
                 if (SHIPMOVE::Can_Order_Ship(world, ship)) {
@@ -415,7 +415,7 @@ namespace AIDATA {
         for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
             if (world.ship_slots[i] == ::game::NO_SHIP) continue;
             s_ship_data* ship = &ship_slots::At(world, i);
-            if (ship->d.ship_type == SHIP_TYPE_COMBAT && factions::Legacy_Code(ship->owner) >= 0 && factions::Legacy_Code(ship->owner) < world.player_count && ship->status < 3 && ship->mission != 4 /* SHIP_MISSION_SCRAP */) {
+            if (ship->d.ship_type == SHIP_TYPE_COMBAT && ship->owner.code >= 0 && ship->owner.code < world.player_count && ship->status < 3 && ship->mission != 4 /* SHIP_MISSION_SCRAP */) {
                 ai.combat_ships.push_back(ship->id);
                 if (ship->status == 0) {
                     int32_t d = Refit_Desirability(&world.players.at(factions::Player(ship->owner).id), &ai.players.at(factions::Player(ship->owner).id).technology, ship);
@@ -441,7 +441,7 @@ namespace AIDATA {
             const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (!ship) continue;
             const auto orbit = ships::Orbit_Star(ship->position);
-            const int owner = factions::Legacy_Code(ship->owner);
+            const int owner = ship->owner.code;
             if (orbit) {
                 auto& groups = ai.players[owner].combat_ship_groups;
                 auto group = groups.try_emplace(*orbit, s_combat_ship_group{i, i + 1}).first;
@@ -460,17 +460,17 @@ namespace AIDATA {
             const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (!ship) continue;
             const bool stealth = struct_::Read_Bit_Field(ship->d.special_device_flags, 11);
-            const auto location = ships::Location(ship->position);
-            if (!location) continue;
-            auto source_star = location->star_id;
-            const int owner = factions::Legacy_Code(ship->owner);
+            const auto& location = ship->position;
+            if (location.target == game::e_ship_target::none) continue;
+            auto source_star = location.star_id;
+            const int owner = ship->owner.code;
             int initial_delay = 0;
 
             if (ship->status == 10) { // SHIP_STATUS_ANTARAN
                 initial_delay = 0;
-            } else if (location->kind == e_ship_location::at_star) {
+            } else if (location.kind == e_ship_location::at_star) {
                 initial_delay = 0;
-            } else if (location->kind == e_ship_location::in_flight) {
+            } else if (location.kind == e_ship_location::in_flight) {
                 initial_delay = ship->turns_left;
             } else {
                 const auto source = game::Find_Star_At_Coordinates(world, ship->x, ship->y);
@@ -740,10 +740,10 @@ namespace AIDATA {
         const auto* ship2 = ship2_entry == world.ships.end() ? nullptr : &ship2_entry->second;
         if (!ship1 || !ship2) return (!ship1) - (!ship2);
 
-        if (factions::Legacy_Code(ship1->owner) < factions::Legacy_Code(ship2->owner)) {
+        if (ship1->owner.code < ship2->owner.code) {
             return -1;
         }
-        if (factions::Legacy_Code(ship1->owner) > factions::Legacy_Code(ship2->owner)) {
+        if (ship1->owner.code > ship2->owner.code) {
             return 1;
         }
 

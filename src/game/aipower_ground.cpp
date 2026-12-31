@@ -30,7 +30,7 @@ namespace AIPOWER {
     }
 
     uint32_t Missile_Base_Strength(game::s_game_state& world, int16_t strategic_combat, game::id_player player_id, game::id_player target_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         const auto legacy_player = player_id.id;
         if (legacy_player >= MAX_PLAYERS) return 0;
         if (strategic_combat == 1) {
@@ -101,7 +101,7 @@ namespace AIPOWER {
     }
 
     uint32_t Phasor_Base_Strength(game::s_game_state& world, int16_t strategic_combat, game::id_player player_id, game::id_player target_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         const auto legacy_player = player_id.id;
         if (legacy_player >= MAX_PLAYERS) return 0;
         if (strategic_combat == 1) {
@@ -137,7 +137,7 @@ namespace AIPOWER {
     }
 
     uint16_t Fighter_Garrison_Strength(game::s_game_state& world, int16_t strategic_combat, game::id_player player_id, game::id_player target_player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         const auto legacy_player = player_id.id;
         if (legacy_player >= MAX_PLAYERS) return 0;
         const auto owner = factions::From_Player(player_id);

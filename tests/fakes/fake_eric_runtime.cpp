@@ -120,9 +120,9 @@ namespace test_eric_runtime {
         colony.planet_id = game::id_planet{0};
         test_planets::Record(0, world).star_id = game::id_star{3};
 
-        ships[0].owner = factions::From_Legacy(0);
+        ships[0].owner = game::owner_slot{0};
         ships[0].status = 0;
-        ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 3, -1));
+        ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 3, -1);
         ships[0].d.size = SHIP_SIZE_LARGE;
 
         auto& leader = world.leaders[0];

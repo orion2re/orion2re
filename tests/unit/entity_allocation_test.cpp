@@ -325,7 +325,7 @@ DOCTEST_TEST_CASE("host liveness permits a near-capacity replacement without spe
     host->next_ship_id = 90001;
     auto replacement = host->ships.at(game::id_ship{0});
     replacement.id = game::id_ship{90000};
-    replacement.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    replacement.position = {game::e_ship_location::at_star, game::id_star{0}};
     ship_slots::Put(*host, 0, replacement);
     std::vector<uint8_t> bytes(combat_ship_sync::HOST_ALLOCATION_MAX_BYTES + SERIAL::SHIP_PACKET_BYTES + 8);
     SERIAL::Writer_ writer(bytes.data(), bytes.size(), "host sync overflow");
@@ -356,7 +356,7 @@ DOCTEST_TEST_CASE("combat slot reuse retires the old identity and accounts for e
     s_ship_data old{};
     old.id = game::id_ship{100};
     old.owner = game::owner_slot{0};
-    old.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    old.position = {game::e_ship_location::at_star, game::id_star{0}};
     ship_slots::Grow(*state, 1);
     ship_slots::Put(*state, 0, old);
     state->next_ship_id = 90000;

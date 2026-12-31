@@ -317,7 +317,7 @@ namespace ERIC {
         int16_t minimum_size, int16_t star_idx) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         return game::Any_Ship(state, [&](const s_ship_data& ship) {
-            return ship.status == 0 && factions::Legacy_Code(ship.owner) == player_idx && ship.d.size >= minimum_size &&
+            return ship.status == 0 && ship.owner.code == player_idx && ship.d.size >= minimum_size &&
                 game::Ship_Orbit_Row(state, ship.position, -1) == star_idx;
         });
     }
@@ -329,7 +329,7 @@ namespace ERIC {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         if (state.players[player_idx].traits[TRAIT_TELEPATHIC] == 0) return 0;
         const auto& colony = state.colonies.at(colony_idx);
-        const auto star = game::Star_Row(state, state.planets.at(colony.planet_id).star_id);
+        const auto star = game::Star_Slot(state, state.planets.at(colony.planet_id).star_id);
         return Player_Has_Ship_Size_Or_Larger_At_Star(state, player_key, mind_control_ship_class, star) &&
             !Player_Has_Leader_With_General_Skill_At_Star(state, colony.owner, 48, star) &&
             !Player_Has_Leader_With_General_Skill_At_Star(state, colony.owner, 49, star) &&
@@ -345,7 +345,7 @@ namespace ERIC {
         }
 
         const auto planet_idx = world.colonies.at(colony_idx).planet_id;
-        int16_t star_idx = game::Star_Row(world, world.planets.at(planet_idx).star_id);
+        int16_t star_idx = game::Star_Slot(world, world.planets.at(planet_idx).star_id);
 
         if (Player_Has_Ship_Size_Or_Larger_At_Star(world, player_key, mind_control_ship_class, star_idx) == 0) {
             GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x24C));

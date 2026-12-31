@@ -112,7 +112,7 @@ namespace COLSUM {
 
         COLONY::Set_Colony_Font_To(2);
 
-        int16_t player_num = MOX::Legacy_Local_Player_Slot();
+        int16_t player_num = legacy_world::Encode_Player_Slot(MOX::local_player);
         const auto* player = &world.players[player_num];
 
         // Part 0: BC

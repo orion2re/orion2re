@@ -29,7 +29,7 @@ namespace debug_game_widgets {
             if (bit_index >= (uint16_t)std::ssize(world.stars)) {
                 return nullptr;
             }
-            const auto& star = world.stars.at(game::Star_Key_At_Row(world, bit_index));
+            const auto& star = world.stars.at(game::Star_Key_At_Slot(world, bit_index));
             return Bounded_Name(star.name, sizeof(star.name));
         }
 

@@ -12,7 +12,7 @@ namespace AIBUILD {
 
     int16_t __cdecl Mean_Ship_Strength(const s_opponent_view* opponents, const AIDATA::s_ship_assessment* assessment,
         const AIDATA::s_empire_assessment* owner_info, const s_ship_data* ship) {
-        int32_t owner = (int32_t)factions::Legacy_Code(ship->owner);
+        int32_t owner = (int32_t)ship->owner.code;
         int16_t result_strength = 0;
 
         if (owner_info->reachable_player_count == 0) {
@@ -101,7 +101,7 @@ namespace AIBUILD {
     }
 
     int16_t Player_War_Level(game::s_game_state& world, game::id_player player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         int16_t max_war_level = 0;
 
         for (int16_t i = 0; i < world.player_count; ++i) {
@@ -134,8 +134,8 @@ namespace AIBUILD {
             if (world.ship_slots[i] == ::game::NO_SHIP) continue;
             const auto* ship = &ship_slots::At(world, i);
 
-            if ((ship->status < 5 || ship->status == 6) && factions::Legacy_Code(ship->owner) < MAX_PLAYERS) {
-                int8_t owner = (int8_t)factions::Legacy_Code(ship->owner);
+            if ((ship->status < 5 || ship->status == 6) && ship->owner.code < MAX_PLAYERS) {
+                int8_t owner = (int8_t)ship->owner.code;
                 auto& needs = ai.players[owner].build;
 
                 if (ship->d.ship_type == SHIP_TYPE_COMBAT) {
@@ -201,7 +201,7 @@ namespace AIBUILD {
     }
 
     void Compute_Needs(AIDATA::s_state& ai, game::s_game_state& world, game::id_player player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         const auto legacy_player = player_id.id;
         if (legacy_player >= MAX_PLAYERS) return;
         auto& needs = ai.players[player_idx].build;
@@ -413,7 +413,7 @@ namespace AIBUILD {
     }
 
     void Empire_Buy_Outright(AIDATA::s_state& ai, game::s_game_state& world, game::id_player player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         s_player* player = &world.players[player_idx];
         int16_t total_maintenance = (int16_t)(uint16_t)player->total_maintenance;
 

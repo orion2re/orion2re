@@ -22,8 +22,8 @@ extern "C" {
 using game::id_star;
 
 using game::Leader_Assignment_Row;
-using game::Star_Key_At_Row;
-using game::Star_Row;
+using game::Star_Key_At_Slot;
+using game::Star_Slot;
 
 using game::Create_Planet;
 using game::Create_Star;
@@ -719,7 +719,7 @@ namespace orion2re::lua::game::internal {
                     "system deletion is available only during galaxy generation");
             }
             auto& world = Map_Invocation_World(lua_state);
-            const auto system_id = Star_Row(world, proxy->key);
+            const auto system_id = Star_Slot(world, proxy->key);
             for (std::int16_t player_id = 0;
                  player_id < world.player_count;
                  ++player_id) {
@@ -747,7 +747,7 @@ namespace orion2re::lua::game::internal {
                  ship_id < static_cast<int16_t>(world.ship_slots.size());
                  ++ship_id) {
                 if (world.ship_slots[ship_id] == ::game::NO_SHIP) continue;
-                const auto location = ship_slots::At(world, ship_id).position.Get();
+                const auto location = ship_slots::At(world, ship_id).position;
                 if (location.kind == e_ship_location::at_star && location.target == e_ship_target::star && location.star_id == proxy->key) {
                     const auto officer_id = ship_slots::At(world, ship_id).officer_id;
                     if (officer_id.id < MAX_LEADERS) {
@@ -756,7 +756,7 @@ namespace orion2re::lua::game::internal {
                         leader.Clear_Location();
                     }
                     entity_allocation::Retire_Ship(world, ship_slots::At(world, ship_id));
-                    ship_slots::At(world, ship_id).position.Set(NO_SHIP_LOCATION);
+                    ship_slots::At(world, ship_id).position = NO_SHIP_LOCATION;
                     ship_slots::At(world, ship_id).officer_id = ::game::NO_LEADER;
                     if (!Advance_Ship_Generation(world, ship_id)) {
                         return luaL_error(lua_state,
@@ -866,7 +866,7 @@ namespace orion2re::lua::game::internal {
             int16_t system_id = 0;
             auto& world = Map_Invocation_World(lua_state);
             while (system_id < std::ssize(world.stars) &&
-                Valid_System_(world, Star_Key_At_Row(world, system_id))) ++system_id;
+                Valid_System_(world, Star_Key_At_Slot(world, system_id))) ++system_id;
             std::optional<id_star> created;
             if (system_id < std::ssize(world.stars)) {
                 created = Replace_Draft_Star(world, system_id);
@@ -891,7 +891,7 @@ namespace orion2re::lua::game::internal {
             system.spectral_class = source.spectral_class;
             system.system_special = source.system_special;
             system.visited = source.visited;
-            system.owner = factions::From_Legacy(-1);
+            system.owner = ::game::NO_OWNER;
             system.wormhole_star_id = NO_STAR;
             system.next_wfi_in_list = NO_STAR;
             memset(system.last_planet_selected,
@@ -1188,12 +1188,12 @@ namespace orion2re::lua::game::internal {
     bool Read_System(lua_State* lua_state, int index, std::int16_t* system_id) {
         id_star key;
         if (!system_id || !Read_System(lua_state, index, &key)) return false;
-        *system_id = Star_Row(Map_Invocation_World(lua_state), key);
+        *system_id = Star_Slot(Map_Invocation_World(lua_state), key);
         return *system_id >= 0;
     }
 
     bool Push_System(lua_State* lua_state, std::int16_t system_id) {
-        return Push_System(lua_state, Star_Key_At_Row(Map_Invocation_World(lua_state), system_id));
+        return Push_System(lua_state, Star_Key_At_Slot(Map_Invocation_World(lua_state), system_id));
     }
 
     bool Push_System(lua_State* lua_state, id_star system_id) {
@@ -1219,7 +1219,7 @@ namespace orion2re::lua::game::internal {
         if (!system_id || !planet || !Valid_Planet_Identity_(world, planet_id, *planet, planet->star_id, planet->orbit)) {
             return false;
         }
-        *system_id = Star_Row(world, planet->star_id);
+        *system_id = Star_Slot(world, planet->star_id);
         return true;
     }
 

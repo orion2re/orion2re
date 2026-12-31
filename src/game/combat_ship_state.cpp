@@ -9,7 +9,7 @@ namespace COMBAT1 {
             speed += DESIGN::augmented_engines_speed_bonus;
         }
 
-        if (factions::Legacy_Code(ship.owner) >= 0 && factions::Legacy_Code(ship.owner) < MAX_PLAYERS &&
+        if (ship.owner.code >= 0 && ship.owner.code < MAX_PLAYERS &&
             world.players.at(factions::Player(ship.owner).id).traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
             speed += td_combat_speed_bonus;
         }

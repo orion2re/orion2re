@@ -26,19 +26,19 @@ DOCTEST_TEST_CASE("monster lookup uses ship slots and exact orbit keys") {
     DOCTEST_REQUIRE(target);
     ship_slots::Resize(state, 5);
     const game::s_ship_location orbit{game::e_ship_location::at_star, *target};
-    ships[0].position.Set(orbit); // Player fleet.
-    ships[1].owner = factions::From_Legacy(MAX_PLAYERS);
-    ships[1].position.Set({game::e_ship_location::at_star, *other});
-    ships[2].owner = factions::From_Legacy(MAX_PLAYERS);
+    ships[0].position = orbit; // Player fleet.
+    ships[1].owner = game::owner_slot{MAX_PLAYERS};
+    ships[1].position = {game::e_ship_location::at_star, *other};
+    ships[2].owner = game::owner_slot{MAX_PLAYERS};
     ships[2].status = 1;
-    ships[2].position.Set({game::e_ship_location::in_flight, *target});
-    ships[3].owner = factions::From_Legacy(MAX_PLAYERS);
+    ships[2].position = {game::e_ship_location::in_flight, *target};
+    ships[3].owner = game::owner_slot{MAX_PLAYERS};
     ships[3].status = 5;
-    ships[3].position.Set(orbit);
+    ships[3].position = orbit;
 
     DOCTEST_CHECK(HAROLD::First_Monster_Orbiting_Star(state, *target) == -1);
-    ships[4].owner = factions::From_Legacy(MAX_PLAYERS);
-    ships[4].position.Set(orbit);
+    ships[4].owner = game::owner_slot{MAX_PLAYERS};
+    ships[4].position = orbit;
     DOCTEST_CHECK(HAROLD::First_Monster_Orbiting_Star(state, *target) == 4);
 }
 

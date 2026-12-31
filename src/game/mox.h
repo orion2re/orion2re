@@ -224,8 +224,6 @@ namespace MOX {
     extern int16_t auto_cmbt_button_value;
     inline auto& local_player = game::current_session.local_player;
 
-    // Projection for legacy numeric interfaces. New runtime code uses local_player.
-    inline int Legacy_Local_Player_Slot() { return legacy_world::Encode_Player_Slot(game::current_session.local_player); }
     extern game::id_player active_player[9];
     extern int16_t active_count;
     extern int16_t ai_retreat_flag;

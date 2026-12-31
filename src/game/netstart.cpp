@@ -413,7 +413,7 @@ namespace NETSTART {
 
         RACESEL::Race_Selection_Screen(owner, &world.players.at(MOX::local_player.id));
 
-        NETMOX::net.player_color_selected_flags[MOX::Legacy_Local_Player_Slot()] = 1;
+        NETMOX::net.player_color_selected_flags[legacy_world::Encode_Player_Slot(MOX::local_player)] = 1;
         world.players.at(MOX::local_player.id).objectives = PLAYER_OBJECTIVE_HUMAN;
 
         RUSS::Mox_Update(owner);
@@ -424,7 +424,7 @@ namespace NETSTART {
         MULTPLAY::Reload_Wait_For_Race_Info();
         MISC::Fade_Into_Screen(owner, MULTPLAY::Draw_Generic_Net_Info_Screen, &unused, 11);
 
-        NETMOX::net.player_connected_flags[MOX::Legacy_Local_Player_Slot()] = 1;
+        NETMOX::net.player_connected_flags[legacy_world::Encode_Player_Slot(MOX::local_player)] = 1;
 
         if (NETMOX::net.num_connected_players != 0) {
             while (true) {
@@ -531,7 +531,7 @@ namespace NETSTART {
         }
         NETMOX::Broadcast_Game_Data_Differential(owner, 1);
 
-        NETMOX::net.player_race_selected_flags[MOX::Legacy_Local_Player_Slot()] = 1;
+        NETMOX::net.player_race_selected_flags[legacy_world::Encode_Player_Slot(MOX::local_player)] = 1;
         memset(NETMOX::net.player_phase_ready_sent_flags, 0, sizeof(NETMOX::net.player_phase_ready_sent_flags));
         NETMOX::net.sync_state = NET_SYNC_STATE_READY;
 
@@ -787,7 +787,7 @@ namespace NETSTART {
             return 0;
         }
         NETMOX::Broadcast_Game_Data_Differential(owner, 1);
-        NETMOX::net.player_race_selected_flags[MOX::Legacy_Local_Player_Slot()] = 1;
+        NETMOX::net.player_race_selected_flags[legacy_world::Encode_Player_Slot(MOX::local_player)] = 1;
 
         memset(NETMOX::net.player_phase_ready_sent_flags, 0, sizeof(NETMOX::net.player_phase_ready_sent_flags));
         NETMOX::net.sync_state = NET_SYNC_STATE_READY;

@@ -165,7 +165,7 @@ namespace orion2re::lua::game::internal {
             else if (strcmp(key, "picture") == 0)
                 lua_pushinteger(lua_state, design.picture_num);
             else if (strcmp(key, "previous_owner_id") == 0)
-                lua_pushinteger(lua_state, factions::Legacy_Code(design.previous_owner));
+                lua_pushinteger(lua_state, design.previous_owner.code);
             else if (strcmp(key, "cost") == 0)
                 lua_pushinteger(lua_state, design.cost);
             else if (strcmp(key, "combat_speed") == 0)
@@ -218,7 +218,7 @@ namespace orion2re::lua::game::internal {
             } else if (strcmp(key, "owner") == 0)
                 Push_Player(lua_state, factions::Player(ship.owner));
             else if (strcmp(key, "owner_id") == 0)
-                lua_pushinteger(lua_state, factions::Legacy_Code(ship.owner));
+                lua_pushinteger(lua_state, ship.owner.code);
             else if (strcmp(key, "status") == 0)
                 lua_pushinteger(lua_state, ship.status);
             else if (strcmp(key, "system") == 0)
@@ -277,7 +277,7 @@ namespace orion2re::lua::game::internal {
                 return luaL_error(lua_state, "invalid ship system reference");
             }
             const auto& star = Map_Invocation_World(lua_state).stars.at(system_id);
-            ship.position.Set({::game::e_ship_location::at_star, system_id});
+            ship.position = {::game::e_ship_location::at_star, system_id};
             ship.x = star.x;
             ship.y = star.y;
             return 0;
@@ -293,7 +293,7 @@ namespace orion2re::lua::game::internal {
             const auto row = ship_slots::Row_Of(world, ship);
             if (row < 0 || !Advance_Ship_Generation(world, row)) return luaL_error(lua_state, "unable to expire deleted ship identity");
             entity_allocation::Retire_Ship(world, ship);
-            ship.position.Set(NO_SHIP_LOCATION);
+            ship.position = NO_SHIP_LOCATION;
             ship.officer_id = ::game::NO_LEADER;
             return 0;
         }
@@ -324,7 +324,7 @@ namespace orion2re::lua::game::internal {
             auto copy = *source;
             copy.id = id;
             const auto& star = world.stars.at(system_id);
-            copy.position.Set({::game::e_ship_location::at_star, system_id});
+            copy.position = {::game::e_ship_location::at_star, system_id};
             copy.x = star.x;
             copy.y = star.y;
             copy.officer_id = ::game::NO_LEADER;

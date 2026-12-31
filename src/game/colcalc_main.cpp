@@ -134,7 +134,7 @@ namespace COLCALC {
         }
 
         const auto star_id = state.planets.at(colony->planet_id).star_id;
-        const int16_t star_idx = game::Star_Row(state, star_id);
+        const int16_t star_idx = game::Star_Slot(state, star_id);
         auto& star = state.stars.at(star_id);
         star.ignore_colony_ships.set(colony->owner);
 
@@ -478,7 +478,7 @@ namespace COLCALC {
         // Process Ships (Science Labs)
         ship_slots::Visit_Records(world, [&](const s_ship_data& ship) {
             const auto size_class = static_cast<uint8_t>(ship.d.size);
-            if (factions::Legacy_Code(ship.owner) == player_idx && ship.status < 4 && size_class < SHIP_SIZE_COUNT &&
+            if (ship.owner.code == player_idx && ship.status < 4 && size_class < SHIP_SIZE_COUNT &&
                 struct_::Read_Bit_Field(ship.d.special_device_flags, SPECIAL_SCOUT_LAB)) {
                 total_research += scout_lab_research_bonus[size_class];
             }
@@ -944,7 +944,7 @@ namespace COLCALC {
         int32_t noncombat_command_points = 0;
 
         ship_slots::Visit_Records(world, [&](const s_ship_data& ship) {
-            if (factions::Legacy_Code(ship.owner) == player_idx && ship.status < 3 && ship.just_built == 0) {
+            if (ship.owner.code == player_idx && ship.status < 3 && ship.just_built == 0) {
                 uint8_t size_class = (uint8_t)ship.d.size;
                 uint8_t usage = ship_command_points_usage[size_class];
                 if (ship.d.ship_type == SHIP_TYPE_COMBAT) {

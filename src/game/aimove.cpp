@@ -44,7 +44,7 @@ namespace AIMOVE {
 
     void Launch_Sneak_Attack(AIDATA::s_state& ai, s_ai_movement_context& ctx) {
         auto& world = ctx.world;
-        const uint32_t i_ai = legacy_world::Slot(ctx.player_idx);
+        const uint32_t i_ai = ctx.player_idx.id;
         s_player* p_ai = ctx.player;
         if (p_ai->sneak_attack_planet != game::NO_PLANET) {
             if (AIBUILD::Player_War_Level(world, ctx.player_idx) != 0) {
@@ -87,7 +87,7 @@ namespace AIMOVE {
     }
 
     void Move_AI(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         auto& work = ai.players[player_idx].movement;
         work = {};
         s_ai_movement_context context{player_id, &world.players[player_idx], &work, world, difficulty, strategic_combat, ai.planning};
@@ -103,7 +103,7 @@ namespace AIMOVE {
         for (int row = 0; row < static_cast<int16_t>(world.ship_slots.size()); ++row) {
             if (world.ship_slots[row] == ::game::NO_SHIP) continue;
             const auto& ship = ship_slots::At(std::as_const(world), row);
-            if (factions::Legacy_Code(ship.owner) >= MAX_PLAYERS && ship.status == 0) {
+            if (ship.owner.code >= MAX_PLAYERS && ship.status == 0) {
                 const auto orbit = ships::Orbit_Star(ship.position);
                 if (orbit) work.nonplayer_here[*orbit] = ship.owner;
             }
@@ -145,8 +145,8 @@ namespace AIMOVE {
         int16_t difficulty, int16_t strategic_combat, id_player player, id_player target, int16_t min_value, id_star source);
 
     std::optional<s_threat> Player_Threatens_Player(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player, id_player target) {
-        const uint32_t plr1 = legacy_world::Slot(player);
-        const uint32_t plr2 = legacy_world::Slot(target);
+        const uint32_t plr1 = player.id;
+        const uint32_t plr2 = target.id;
 
         // Check if player is Trans-Dimensional or if Hyperspace Flux is active
         if (world.players[plr1].traits[TRAIT_TRANS_DIMENSIONAL] == 0) {
@@ -173,7 +173,7 @@ namespace AIMOVE {
     }
 
     std::optional<id_planet> Best_Uncolonized_Undestined_Planet(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         AIDATA::s_movement_workspace work;
         s_ai_movement_context context{player_id, &world.players[player_idx], &work, world, difficulty, strategic_combat, ai.planning};
         Get_Colonizable_Planets(ai, &context, &work.colonizable);
@@ -189,7 +189,7 @@ namespace AIMOVE {
 
     void __cdecl Move_To_Unexplored_Stars(AIDATA::s_state& ai, s_ai_movement_context* ctx) {
         auto& world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
         std::vector<int8_t> star_flags_0(std::ssize(world.stars), 0);
         int32_t enemy_strength_1[ENEMY_STRENGTH_TURN_WINDOW];
         int32_t enemy_strength_2[ENEMY_STRENGTH_TURN_WINDOW];
@@ -202,11 +202,11 @@ namespace AIMOVE {
         if (static_cast<int16_t>(world.ship_slots.size()) > 0) {
             for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
                 if (world.ship_slots[i] == ::game::NO_SHIP) continue;
-                if (factions::Legacy_Code(ship_slots::At(world, i).owner) == i_ai) {
+                if ((ship_slots::At(world, i).owner).code == i_ai) {
                     int8_t status = ship_slots::At(world, i).status;
-                    const auto location = ships::Location(ship_slots::At(world, i).position);
-                    if (!location || !world.stars.contains(location->star_id)) continue;
-                    const auto loc = game::Star_Row(world, location->star_id);
+                    const auto& location = ship_slots::At(world, i).position;
+                    if (location.target == game::e_ship_target::none || !world.stars.contains(location.star_id)) continue;
+                    const auto loc = game::Star_Slot(world, location.star_id);
 
                     if (status == 0) {
                         if ((ship_slots::At(world, i).mission == 0 || ship_slots::At(world, i).mission == 3) &&
@@ -275,7 +275,7 @@ namespace AIMOVE {
 
     void Launch_Attacks(AIDATA::s_state& ai, s_ai_movement_context& ctx, int mission_type, int min_pop) {
         const auto& world = ctx.world;
-        const uint32_t i_ai = legacy_world::Slot(ctx.player_idx);
+        const uint32_t i_ai = ctx.player_idx.id;
         for (const auto star_id : world.star_order) {
             if (ai.players[i_ai].Find_Combat_Ships(star_id)) {
                 Find_Best_Attack_From_Star(ai, ctx, star_id, nullptr, mission_type, min_pop);
@@ -284,7 +284,7 @@ namespace AIMOVE {
     }
 
     void Mark_Flee_Stars(game::s_game_state& world, AIDATA::s_movement_workspace* work, id_player player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         // Iterate through all players to check for active blockading durations.
         for (int i = 0; i < world.player_count; ++i) {
             // Check if player i is currently being asked to stop blockading by player_idx.
@@ -307,7 +307,7 @@ namespace AIMOVE {
 
     void Get_Colonizable_Planets(AIDATA::s_state& ai, s_ai_movement_context* ctx, std::vector<AIDATA::s_colonization_candidate>* candidates) {
         auto& world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
         candidates->clear();
         for (const auto id : world.planet_order) {
             const auto* planet = &world.planets.at(id);
@@ -328,21 +328,21 @@ namespace AIMOVE {
 
     void Delete_Already_Assigned_Planets(s_ai_movement_context* ctx, std::vector<AIDATA::s_colonization_candidate>* candidates) {
         auto& world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
         s_player* p_ai = ctx->player;
         if (p_ai->tech_applications[TECH_APP_HYPERSPACE_COMMUNICATIONS] != TECH_RESEARCH_STATUS_RESEARCHED) {
             for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
                 if (world.ship_slots[i] == ::game::NO_SHIP) continue;
                 s_ship_data* ship = &ship_slots::At(world, i);
 
-                if (factions::Legacy_Code(ship->owner) == i_ai &&
+                if (ship->owner.code == i_ai &&
                     ship->d.ship_type == SHIP_TYPE_COLONY &&
                     ship->status == 1 &&
                     !SHIPMOVE::Can_Order_Ship(world, *ship)) {
-                    auto location = ships::Location(ship->position);
-                    if (!location || location->target != game::e_ship_target::star) continue;
+                    const auto& location = ship->position;
+                    if (location.target != game::e_ship_target::star) continue;
                     for (uint32_t j = (uint32_t)candidates->size(); j-- > 0;) {
-                        if (world.planets.at((*candidates)[j].planet_id).star_id == location->star_id) {
+                        if (world.planets.at((*candidates)[j].planet_id).star_id == location.star_id) {
                             candidates->erase(candidates->begin() + j);
                             break;
                         }
@@ -377,7 +377,7 @@ namespace AIMOVE {
 
     void __cdecl Get_Enemy_Strength_On_Turn(AIDATA::s_state& ai, s_ai_movement_context* ctx, id_star star_id, int* turn_strengths, int* cumulative_strengths) {
         auto& world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
         const id_star star_idx = star_id;
         uint8_t in_nebula = world.stars.at(star_idx).in_nebula;
 
@@ -387,14 +387,14 @@ namespace AIMOVE {
             if (world.ship_slots[ship_idx] == ::game::NO_SHIP) continue;
             const auto* ship = &ship_slots::At(std::as_const(world), ship_idx);
 
-            if (factions::Legacy_Code(ship->owner) != i_ai && ship->status < 3) {
-                auto location = ships::Location(ship->position);
-                if (!location) continue;
-                if (location->kind == e_ship_location::at_star && location->star_id == star_idx) {
+            if (ship->owner.code != i_ai && ship->status < 3) {
+                const auto& location = ship->position;
+                if (location.target == game::e_ship_target::none) continue;
+                if (location.kind == e_ship_location::at_star && location.star_id == star_idx) {
                     const auto& assessment = ai.ships[world.ship_slots[ship_idx]];
                     turn_strengths[0] += in_nebula ? assessment.strengths_in_nebula[i_ai] : assessment.strengths[i_ai];
                 } else {
-                    if (location->kind != e_ship_location::at_star && location->star_id == star_idx && ship->turns_left < ENEMY_STRENGTH_TURN_WINDOW) {
+                    if (location.kind != e_ship_location::at_star && location.star_id == star_idx && ship->turns_left < ENEMY_STRENGTH_TURN_WINDOW) {
                         const auto& assessment = ai.ships[world.ship_slots[ship_idx]];
                         turn_strengths[ship->turns_left] += in_nebula ? assessment.strengths_in_nebula[i_ai] : assessment.strengths[i_ai];
                     }
@@ -416,7 +416,7 @@ namespace AIMOVE {
         if (!ship) return 0;
         const auto& assessment = ai.stars[star_id];
         const auto& ship_assessment = ai.ships[ship_id];
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
         uint8_t in_nebula = world.stars.at(star_id).in_nebula;
         uint32_t min_val1 = 0xffffffff;
         uint32_t min_val2 = 0xffffffff;
@@ -501,8 +501,8 @@ namespace AIMOVE {
 
 
     int Number_Of_Attacks_Underway(game::s_game_state& world, id_player player_id, id_player target_player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
-        const uint32_t target_player_idx = legacy_world::Slot(target_player_id);
+        const uint32_t player_idx = player_id.id;
+        const uint32_t target_player_idx = target_player_id.id;
         // attacked_stars tracks which stars have an active threat from the player.
         // The array is sized to the game's maximum number of stars.
         std::vector<uint8_t> attacked_stars(std::ssize(world.stars), 0);
@@ -511,11 +511,11 @@ namespace AIMOVE {
             if (world.ship_slots[row] == ::game::NO_SHIP) continue;
             const auto* ship = &ship_slots::At(std::as_const(world), row);
             // Only consider ships owned by the player that are combat ships (type 0)
-            if (factions::Legacy_Code(ship->owner) == player_idx && ship->d.ship_type == SHIP_TYPE_COMBAT) {
-                const auto location = ships::Location(ship->position);
-                if (ship->status >= 0 && ship->status <= 2 && location && location->target == game::e_ship_target::star) {
-                    const auto row = game::Star_Row(world, location->star_id);
-                    if (row >= 0 && game::Has_Player_Colony(world.stars.at(location->star_id), target_player_idx)) {
+            if (ship->owner.code == player_idx && ship->d.ship_type == SHIP_TYPE_COMBAT) {
+                const auto& location = ship->position;
+                if (ship->status >= 0 && ship->status <= 2 && location.target == game::e_ship_target::star) {
+                    const auto row = game::Star_Slot(world, location.star_id);
+                    if (row >= 0 && game::Has_Player_Colony(world.stars.at(location.star_id), target_player_idx)) {
                         attacked_stars[row] = 1;
                     }
                 }
@@ -534,7 +534,7 @@ namespace AIMOVE {
 
     void __cdecl Move_To_Stage_Points(AIDATA::s_state& ai, s_ai_movement_context* ctx) {
         auto& world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
         s_player* p_ai = ctx->player;
         uint8_t warp_beast_caution;
         if (EVENTS::Event_Check_Warp_Beast(world) != 0 && p_ai->traits[TRAIT_LUCKY] == 0) {
@@ -569,7 +569,7 @@ namespace AIMOVE {
         for (int16_t ship_idx = 0; ship_idx < static_cast<int16_t>(world.ship_slots.size()); ++ship_idx) {
             if (world.ship_slots[ship_idx] == ::game::NO_SHIP) continue;
             s_ship_data* ship = &ship_slots::At(world, ship_idx);
-            if (factions::Legacy_Code(ship->owner) == i_ai &&
+            if (ship->owner.code == i_ai &&
                 ship->status <= 2 &&
                 ship->d.ship_type == SHIP_TYPE_COMBAT) {
                 if (ship->mission != 1 && ship->mission != 2 &&
@@ -579,11 +579,11 @@ namespace AIMOVE {
                         ship_indices[num_ships] = game::Ship_Key_At_Slot(world, ship_idx);
                         num_ships++;
                     } else {
-                        const auto destination = ships::Location(ship->position);
-                        if (destination) {
-                            auto point = stage_point_map.find(destination->star_id);
+                        const auto& destination = ship->position;
+                        if (destination.target != game::e_ship_target::none) {
+                            auto point = stage_point_map.find(destination.star_id);
                             if (point != stage_point_map.end()) {
-                                stage_points[point->second].strength += (int16_t)Ship_Rough_Strength_At_Star(ai, ctx, game::Ship_Key_At_Slot(world, ship_idx), destination->star_id);
+                                stage_points[point->second].strength += (int16_t)Ship_Rough_Strength_At_Star(ai, ctx, game::Ship_Key_At_Slot(world, ship_idx), destination.star_id);
                             }
                         }
                     }
@@ -606,13 +606,13 @@ namespace AIMOVE {
                 bool has_navigator = struct_::Test_Bit_Field(ship->d.special_device_flags, 11);
                 ship_list[0] = ship_indices[i];
 
-                auto location = ships::Location(ship->position);
-                if (!location) continue;
+                const auto& location = ship->position;
+                if (location.target == game::e_ship_target::none) continue;
                 std::optional<id_star> intermediate_star;
 
-                if (location->kind == e_ship_location::at_star) {
+                if (location.kind == e_ship_location::at_star) {
                     auto route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(
-                        ai, world, ctx->player_idx, location->star_id, target_star, has_navigator);
+                        ai, world, ctx->player_idx, location.star_id, target_star, has_navigator);
                     if (route) intermediate_star = route->next_star;
                 } else {
                     auto route = Move_Ships_With_Possible_Intermediate(ctx, ship_list, target_star);
@@ -674,16 +674,16 @@ namespace AIMOVE {
                 const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
                 if (!ship || ship->status == 5) continue;
                 bool has_navigator = struct_::Read_Bit_Field(ship->d.special_device_flags, 11);
-                auto location = ships::Location(ship->position);
-                if (!location) continue;
+                const auto& location = ship->position;
+                if (location.target == game::e_ship_target::none) continue;
 
-                if (location->kind == e_ship_location::at_star && location->star_id == target_star) {
+                if (location.kind == e_ship_location::at_star && location.star_id == target_star) {
                     best_ship_i = i;
                     best_ship_star = target_star;
                     best_ship_turns = 0;
-                } else if (location->kind == e_ship_location::at_star) {
+                } else if (location.kind == e_ship_location::at_star) {
                     auto route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(
-                        ai, world, ctx->player_idx, location->star_id, target_star, has_navigator);
+                        ai, world, ctx->player_idx, location.star_id, target_star, has_navigator);
                     if (route && best_ship_turns > route->turns) {
                         best_ship_i = i;
                         best_ship_star = route->next_star;
@@ -764,7 +764,7 @@ namespace AIMOVE {
             if (world.ship_slots[i] == ::game::NO_SHIP) continue;
             s_ship_data* ship = &ship_slots::At(world, i);
 
-            if (factions::Legacy_Code(ship->owner) >= MAX_PLAYERS && ships::Orbit_Star(ship->position) == star_idx && ship->status == 0) {
+            if (ship->owner.code >= MAX_PLAYERS && ships::Orbit_Star(ship->position) == star_idx && ship->status == 0) {
                 return true;
             }
         }
@@ -781,13 +781,13 @@ namespace AIMOVE {
             const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (!ship || ship->status == 5) continue;
 
-            auto location = ships::Location(ship->position);
-            if (!location) continue;
-            if (location->kind == e_ship_location::at_star && location->star_id == target_location) {
+            const auto& location = ship->position;
+            if (location.target == game::e_ship_target::none) continue;
+            if (location.kind == e_ship_location::at_star && location.star_id == target_location) {
                 return i;
             }
 
-            if (location->kind != e_ship_location::at_star && location->star_id == target_location) {
+            if (location.kind != e_ship_location::at_star && location.star_id == target_location) {
                 uint16_t turns = (uint8_t)ship->turns_left;
                 if (turns < min_turns) {
                     min_turns = turns;
@@ -801,7 +801,7 @@ namespace AIMOVE {
 
     int32_t N_Enemy_Stars_Reachable(game::s_game_state& world, id_player player, id_player enemy, id_star source_star) {
         if (player.id >= MAX_PLAYERS || enemy.id >= MAX_PLAYERS) return 0;
-        const auto source_position = game::Star_Row(world, source_star);
+        const auto source_position = game::Star_Slot(world, source_star);
         if (source_position < 0) return 0;
         const auto& source = world.stars.at(source_star);
         int32_t reachable_count = 0;
@@ -824,7 +824,7 @@ namespace AIMOVE {
 
     int32_t Enemy_Colony_Worth_To_Player(AIDATA::s_state& ai, game::s_game_state& world, id_colony colony_id, id_player player_id) {
         const game::id_colony colony_idx = colony_id;
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         int8_t owner = legacy_world::Encode_Player_Slot(world.colonies.at(colony_idx).owner);
         int32_t weight_player;
         int32_t weight_owner;
@@ -855,7 +855,7 @@ namespace AIMOVE {
 
     void __cdecl Move_Transports(AIDATA::s_state& ai, s_ai_movement_context* ctx) {
         auto& world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
         s_player* p_ai = ctx->player;
         const uint32_t ai_idx = i_ai;
         uint8_t ai_shift = (uint8_t)i_ai;
@@ -874,19 +874,19 @@ namespace AIMOVE {
             if (world.ship_slots[i] == ::game::NO_SHIP) continue;
             s_ship_data* ship = &ship_slots::At(world, i);
 
-            if (factions::Legacy_Code(ship->owner) == ai_idx && ship->status < 3) {
-                auto location = ships::Location(ship->position);
-                if (!location) continue;
-                const auto found = targets.find(location->star_id);
+            if (ship->owner.code == ai_idx && ship->status < 3) {
+                const auto& location = ship->position;
+                if (location.target == game::e_ship_target::none) continue;
+                const auto found = targets.find(location.star_id);
                 if (found == targets.end()) continue;
                 auto& target = found->second;
                 uint8_t ship_type = ship->d.ship_type;
 
                 if (ship_type == SHIP_TYPE_COMBAT) {
                     if (ship->mission == 1) {
-                        if (location->kind == e_ship_location::at_star) {
+                        if (location.kind == e_ship_location::at_star) {
                             target.colony_turn = 1;
-                            target.destination = location->star_id;
+                            target.destination = location.star_id;
                         } else {
                             uint8_t turns = ship->turns_left;
                             if (target.colony_turn == 0) {
@@ -896,9 +896,9 @@ namespace AIMOVE {
                             }
                         }
                     } else if (ship->mission == 6) {
-                        if (location->kind == e_ship_location::at_star) {
+                        if (location.kind == e_ship_location::at_star) {
                             target.outpost_turn = 1;
-                            target.destination = location->star_id;
+                            target.destination = location.star_id;
                         } else {
                             uint8_t turns = ship->turns_left;
                             if (target.outpost_turn == 0) {
@@ -909,8 +909,8 @@ namespace AIMOVE {
                         }
                     }
                 } else if (ship_type == SHIP_TYPE_TRANSPORT) {
-                    const auto& star = world.stars.at(location->star_id);
-                    if (location->kind == e_ship_location::at_star) {
+                    const auto& star = world.stars.at(location.star_id);
+                    if (location.kind == e_ship_location::at_star) {
                         if (ctx->difficulty > GAME_DIFFICULTY_TUTOR) {
                             if (game::Has_Player_Colony(star, ai_shift)) {
                                 if (ctx->difficulty >= GAME_DIFFICULTY_AVERAGE || p_ai->objectives == PLAYER_OBJECTIVE_MILITARIST) {
@@ -949,12 +949,12 @@ namespace AIMOVE {
             const auto ship_entry = world.ships.find(ship_arr.front());
             auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (!ship || ship->status == 5) continue;
-            auto location = ships::Location(ship->position);
-            if (!location) continue;
-            const auto loc = location->star_id;
+            const auto& location = ship->position;
+            if (location.target == game::e_ship_target::none) continue;
+            const auto loc = location.star_id;
             if (!targets.contains(loc)) continue;
 
-            if (location->kind == e_ship_location::at_star) {
+            if (location.kind == e_ship_location::at_star) {
                 uint8_t need_to_move = 1;
                 auto dest_star = targets.at(loc).destination;
 
@@ -1077,7 +1077,7 @@ namespace AIMOVE {
 
     void __cdecl Gather_Intercepting_Ships(AIDATA::s_state& ai, s_ai_movement_context* ctx, id_ship* ships_list, int32_t* ship_count, const std::unordered_map<id_star, uint32_t>* intercept_map) {
         auto& world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
         *ship_count = 0;
 
         for (int32_t i = 0; i < (int32_t)ai.combat_ships.size(); ++i) {
@@ -1085,7 +1085,7 @@ namespace AIMOVE {
             auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (!ship || ship->status == 5) continue;
 
-            if (factions::Legacy_Code(ship->owner) == i_ai) {
+            if (ship->owner.code == i_ai) {
                 bool should_gather = false;
 
                 if (SHIPMOVE::Can_Order_Ship(world, *ship)) {
@@ -1103,8 +1103,8 @@ namespace AIMOVE {
                     }
                 } else {
                     // Ship is already moving, check if it's arriving at a target star
-                    const auto destination = ships::Location(ship->position);
-                    if (destination && intercept_map->contains(destination->star_id)) {
+                    const auto& destination = ship->position;
+                    if (destination.target != game::e_ship_target::none && intercept_map->contains(destination.star_id)) {
                         should_gather = true;
                     }
                 }
@@ -1119,7 +1119,7 @@ namespace AIMOVE {
 
     void Assign_New_Colony_Ship_Destinations(AIDATA::s_state& ai, s_ai_movement_context* ctx, std::vector<AIDATA::s_colonization_candidate>* planets) {
         auto& world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
         s_player* p_ai = ctx->player;
         std::vector<id_ship> my_colony_ships;
         std::vector<id_ship> competing_colony_ships;
@@ -1128,7 +1128,7 @@ namespace AIMOVE {
             if (world.ship_slots[i] == ::game::NO_SHIP) continue;
             s_ship_data* ship = &ship_slots::At(world, i);
             if (ship->d.ship_type == SHIP_TYPE_COLONY) {
-                if (factions::Legacy_Code(ship->owner) == i_ai) {
+                if (ship->owner.code == i_ai) {
                     if (SHIPMOVE::Can_Order_Ship(world, *ship)) {
                         my_colony_ships.push_back(game::Ship_Key_At_Slot(world, i));
                     } else if (ship->status < 3) {
@@ -1223,7 +1223,7 @@ namespace AIMOVE {
 
     void __cdecl Interceptions(AIDATA::s_state& ai, s_ai_movement_context* ctx, s_interception_target* intercepts, int* count, const std::unordered_map<id_star, uint32_t>* star_to_intercept_idx, int is_desperate) {
         auto& world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
         int32_t num_intercepting_ships;
         auto& work = ctx->work->interception;
         work.ships.resize(static_cast<int16_t>(world.ship_slots.size()));
@@ -1421,7 +1421,7 @@ namespace AIMOVE {
 
     void Intercept_Invaders(AIDATA::s_state& ai, s_ai_movement_context* ctx) {
         auto& world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
         int i = 0;
         std::vector<s_interception_target> intercepts(std::ssize(world.stars));
         std::unordered_map<id_star, uint32_t> star_to_intercept_idx;
@@ -1494,34 +1494,34 @@ namespace AIMOVE {
         for (int16_t s = 0; s < static_cast<int16_t>(world.ship_slots.size()); s++) {
             if (world.ship_slots[s] == ::game::NO_SHIP) continue;
             s_ship_data* ship = &ship_slots::At(world, s);
-            if (factions::Legacy_Code(ship->owner) >= MAX_PLAYERS && factions::Legacy_Code(ship->owner) <= NONPLAYER_SHIP_TYPE_HYDRA && ship->d.speed != 0) {
-                const auto location = ships::Location(ship->position);
-                if (!location || !world.stars.contains(location->star_id)) continue;
+            if (ship->owner.code >= MAX_PLAYERS && ship->owner.code <= NONPLAYER_SHIP_TYPE_HYDRA && ship->d.speed != 0) {
+                const auto& location = ship->position;
+                if (location.target == game::e_ship_target::none || !world.stars.contains(location.star_id)) continue;
                 if (ship->status == 0) // In orbit
                 {
-                    const uint32_t star_idx = game::Star_Row(world, location->star_id);
-                    if (game::Has_Player_Colony(world.stars.at(location->star_id), i_ai)) {
+                    const uint32_t star_idx = game::Star_Slot(world, location.star_id);
+                    if (game::Has_Player_Colony(world.stars.at(location.star_id), i_ai)) {
                         uint32_t strength = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(world, ctx->strategic_combat, game::Ship_Key_At_Slot(world, s), factions::From_Player(ctx->player_idx));
-                        alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength += strength;
-                        if (alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength == 0) {
-                            alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength = 1;
+                        alien_str[star_idx][ship->owner.code - MAX_PLAYERS].strength += strength;
+                        if (alien_str[star_idx][ship->owner.code - MAX_PLAYERS].strength == 0) {
+                            alien_str[star_idx][ship->owner.code - MAX_PLAYERS].strength = 1;
                         }
-                        alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].arrival_turn = 0;
+                        alien_str[star_idx][ship->owner.code - MAX_PLAYERS].arrival_turn = 0;
                         aliens_present = true;
                     }
                 } else if (ship->status > 0 && ship->status <= 2) // En-route
                 {
-                    const uint32_t star_idx = game::Star_Row(world, location->star_id);
-                    if (game::Has_Player_Colony(world.stars.at(location->star_id), i_ai)) {
+                    const uint32_t star_idx = game::Star_Slot(world, location.star_id);
+                    if (game::Has_Player_Colony(world.stars.at(location.star_id), i_ai)) {
                         uint32_t strength = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(world, ctx->strategic_combat, game::Ship_Key_At_Slot(world, s), factions::From_Player(ctx->player_idx));
-                        alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength += strength;
-                        if (alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength == 0) {
-                            alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength = 1;
+                        alien_str[star_idx][ship->owner.code - MAX_PLAYERS].strength += strength;
+                        if (alien_str[star_idx][ship->owner.code - MAX_PLAYERS].strength == 0) {
+                            alien_str[star_idx][ship->owner.code - MAX_PLAYERS].strength = 1;
                         }
 
                         // Preserve the original zero-initialized arrival estimate.
-                        if (ship->turns_left < alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].arrival_turn) {
-                            alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].arrival_turn = ship->turns_left;
+                        if (ship->turns_left < alien_str[star_idx][ship->owner.code - MAX_PLAYERS].arrival_turn) {
+                            alien_str[star_idx][ship->owner.code - MAX_PLAYERS].arrival_turn = ship->turns_left;
                         }
                         aliens_present = true;
                     }
@@ -1591,7 +1591,7 @@ namespace AIMOVE {
 
     void Find_Best_Attack_From_Star(AIDATA::s_state& ai, s_ai_movement_context& ctx, id_star star_id, s_attack_info* target_info, int mission_type, int min_pop) {
         auto& world = ctx.world;
-        const uint32_t i_ai = legacy_world::Slot(ctx.player_idx);
+        const uint32_t i_ai = ctx.player_idx.id;
         s_attack_info target_info_copy;
         s_attack_info* filtered_attack = nullptr;
         uint16_t max_score = 0;
@@ -1632,7 +1632,7 @@ namespace AIMOVE {
 
                     const auto planet_idx = colony.planet_id;
                     const auto target_id = world.planets.at(planet_idx).star_id;
-                    const auto target_row = game::Star_Row(world, target_id);
+                    const auto target_row = game::Star_Slot(world, target_id);
 
                     if (target_row >= 0 && visited_stars[target_row] == 0) {
                         if ((ai.stars[target_id].in_range.test_slot(i_ai)) != 0) {
@@ -1701,7 +1701,7 @@ namespace AIMOVE {
         int* num_entries,
         int keep_one_entry) {
         auto& world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
 
         for (int entry_idx = *num_entries - 1; entry_idx >= 0; --entry_idx) {
             s_interception_target* current_entry = &intercept_entries[entry_idx];
@@ -1745,8 +1745,8 @@ namespace AIMOVE {
 
 
     int8_t Player_Is_Hostile_To_Player(game::s_game_state& world, id_player player_a, id_player player_b) {
-        const uint32_t player_idx_a = legacy_world::Slot(player_a);
-        const uint32_t player_idx_b = legacy_world::Slot(player_b);
+        const uint32_t player_idx_a = player_a.id;
+        const uint32_t player_idx_b = player_b.id;
         int8_t result = 2;
         const s_player* p_a = &world.players[player_idx_a];
 
@@ -1791,8 +1791,8 @@ namespace AIMOVE {
     }
 
     int8_t AI_May_Attack_Player(game::s_game_state& world, id_player player_id, id_player target_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
-        const uint32_t target_idx = legacy_world::Slot(target_id);
+        const uint32_t player_idx = player_id.id;
+        const uint32_t target_idx = target_id.id;
         int8_t may_attack = 0;
 
         if (target_idx != player_idx) {
@@ -1821,7 +1821,7 @@ namespace AIMOVE {
         int32_t min_pop) {
         const game::id_colony colony_idx = colony_id;
         auto& world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t i_ai = ctx->player_idx.id;
         s_player* p_ai = ctx->player;
         s_colony* colony = &world.colonies.at(colony_idx);
         int8_t owner = legacy_world::Encode_Player_Slot(colony->owner);
@@ -2032,9 +2032,9 @@ namespace AIMOVE {
                 if (player_mask.test(i)) {
                     uint16_t strength;
                     if (in_nebula) {
-                        strength = AIPOWER::Ship_Strength_Vs_Ships_In_Nebula(world, strategic_combat, ship_id, factions::From_Legacy(i));
+                        strength = AIPOWER::Ship_Strength_Vs_Ships_In_Nebula(world, strategic_combat, ship_id, game::owner_slot{static_cast<int>(i)});
                     } else {
-                        strength = AIPOWER::Ship_Strength_Vs_Ships(world, strategic_combat, ship_id, factions::From_Legacy(i));
+                        strength = AIPOWER::Ship_Strength_Vs_Ships(world, strategic_combat, ship_id, game::owner_slot{static_cast<int>(i)});
                     }
 
                     if (strength < min_strength) {
@@ -2049,8 +2049,8 @@ namespace AIMOVE {
 
     bool Dispatch_Escorted_Colony_Ship(AIDATA::s_state& ai, s_ai_movement_context* ctx, std::vector<id_ship>* colony_ships, id_star star_id, int16_t max_turns) {
         auto& world = ctx->world;
-        const uint32_t star_idx = game::Star_Row(world, star_id);
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+        const uint32_t star_idx = game::Star_Slot(world, star_id);
+        const uint32_t i_ai = ctx->player_idx.id;
         s_player* p_ai = ctx->player;
         int32_t enemy_strength[ENEMY_STRENGTH_TURN_WINDOW] = {0};
         int32_t enemy_strength2[ENEMY_STRENGTH_TURN_WINDOW];
@@ -2095,11 +2095,11 @@ namespace AIMOVE {
                 const auto lead_entry = world.ships.find(fleet.front());
                 const auto* lead = lead_entry == world.ships.end() ? nullptr : &lead_entry->second;
                 if (!lead || lead->status == 5) { ++c; continue; }
-                const auto location = ships::Location(lead->position);
-                if (!location) { ++c; continue; }
+                const auto location = lead->position;
+                if (location.target == game::e_ship_target::none) { ++c; continue; }
 
-                if (location->kind == e_ship_location::at_star) {
-                    const auto* group = ai.players[i_ai].Find_Combat_Ships(location->star_id);
+                if (location.kind == e_ship_location::at_star) {
+                    const auto* group = ai.players[i_ai].Find_Combat_Ships(location.star_id);
                     if (group) {
                         int32_t total_escort_strength = 0;
                         bool is_valid_strength = false;
@@ -2112,7 +2112,7 @@ namespace AIMOVE {
                             const auto key = ai.combat_ships[all_ship_idx];
                             const auto escort_entry = world.ships.find(key);
                             const auto* escort = escort_entry == world.ships.end() ? nullptr : &escort_entry->second;
-                            if (escort && factions::Legacy_Code(escort->owner) == i_ai && ships::Same_Location(escort->position, lead->position)) {
+                            if (escort && escort->owner.code == i_ai && ships::Same_Location(escort->position, lead->position)) {
                                 all_ship_idx++;
                                 total_escort_strength += (int16_t)AIMOVE::Ship_Rough_Strength_At_Star(ai, ctx, key, star_id);
                                 num_escorts_total++;
@@ -2127,7 +2127,7 @@ namespace AIMOVE {
                             const auto key = ai.combat_ships[all_ship_idx];
                             const auto escort_entry = world.ships.find(key);
                             const auto* escort = escort_entry == world.ships.end() ? nullptr : &escort_entry->second;
-                            if (escort && factions::Legacy_Code(escort->owner) == i_ai && ships::Same_Location(escort->position, lead->position)) {
+                            if (escort && escort->owner.code == i_ai && ships::Same_Location(escort->position, lead->position)) {
                                 all_ship_idx++;
                                 strength += (int16_t)AIMOVE::Ship_Rough_Strength_At_Star(ai, ctx, key, star_id);
                                 fleet.push_back(key);
@@ -2179,7 +2179,7 @@ namespace AIMOVE {
                     for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
                         if (world.ship_slots[i] == ::game::NO_SHIP) continue;
                         s_ship_data* ship = &ship_slots::At(world, i);
-                        if (factions::Legacy_Code(ship->owner) == i_ai && ships::Same_Location(ship->position, lead->position)) {
+                        if (ship->owner.code == i_ai && ships::Same_Location(ship->position, lead->position)) {
                             if (ship->status < 3 && (ship->x == lead->x && ship->y == lead->y)) {
                                 const auto key = game::Ship_Key_At_Slot(world, i);
                                 if (key == game::NO_SHIP) continue;
@@ -2189,7 +2189,7 @@ namespace AIMOVE {
                         }
                     }
 
-                    if (location->kind == e_ship_location::in_flight && location->star_id == star_id) {
+                    if (location.kind == e_ship_location::in_flight && location.star_id == star_id) {
                         uint8_t turns = lead->turns_left;
                         if (turns < ENEMY_STRENGTH_TURN_WINDOW && turns <= max_turns) {
                             if ((!best || turns < best->turns) && enemy_strength2[turns] < strength) {
@@ -2241,7 +2241,7 @@ namespace AIMOVE {
                 for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
                     if (world.ship_slots[i] == ::game::NO_SHIP) continue;
                     s_ship_data* ship = &ship_slots::At(world, i);
-                    if (factions::Legacy_Code(ship->owner) == i_ai && ships::Same_Location(ship->position, lead->position)) {
+                    if (ship->owner.code == i_ai && ships::Same_Location(ship->position, lead->position)) {
                         if (ship->status < 3 && (ship->x == lead->x && ship->y == lead->y)) {
                             const auto key = game::Ship_Key_At_Slot(world, i);
                             if (key == game::NO_SHIP) continue;
@@ -2294,7 +2294,7 @@ namespace AIMOVE {
         id_player target_player,
         int16_t min_value,
         id_star star_id) {
-        const uint32_t player_id = legacy_world::Slot(player);
+        const uint32_t player_id = player.id;
         if (ai.players[player_id].Find_Combat_Ships(star_id) &&
             difficulty > GAME_DIFFICULTY_EASY) {
             AIDATA::s_movement_workspace work;
@@ -2316,9 +2316,9 @@ namespace AIMOVE {
 
     int __cdecl Sort_candidate_stars(void* context, const void* a, const void* b) {
         const auto* sort = static_cast<s_candidate_sort_context*>(context);
-        const uint32_t i_ai = legacy_world::Slot(sort->player_id);
-        const id_star candidate_star_a = legacy_world::Read_Star_Id(a);
-        const id_star candidate_star_b = legacy_world::Read_Star_Id(b);
+        const uint32_t i_ai = sort->player_id.id;
+        const auto candidate_star_a = *static_cast<const id_star*>(a);
+        const auto candidate_star_b = *static_cast<const id_star*>(b);
         uint32_t weakest_strength_a = 0xffffffffu;
         uint32_t weakest_strength_b = 0xffffffffu;
 

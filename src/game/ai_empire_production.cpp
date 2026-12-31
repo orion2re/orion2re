@@ -11,7 +11,7 @@ namespace aidudes {
     void Assign_Empire_Building(AIDATA::s_state& ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, game::id_player player_id, std::optional<game::id_player> allocation_peer) {
         auto& world = owner.world;
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         const auto legacy_player = player_id.id;
         if (legacy_player >= MAX_PLAYERS) return;
         s_player* p = &world.players[player_idx];

@@ -245,7 +245,7 @@ namespace CMBTMIS {
 
         for (int16_t ship_idx = 1; ship_idx < combat.combat_total_ship_count; ++ship_idx) {
             const s_combat_data& ship = combat.combat_data[ship_idx];
-            if (factions::Legacy_Code(ship.owner) != target_player || ship.is_captured != 0 ||
+            if (ship.owner.code != target_player || ship.is_captured != 0 ||
                 ship.special_status_flag == 4 ||
                 ship.stasis_source_idx != COMBAT_SHIP_NONE ||
                 ship.unit_status != 0 ||
@@ -291,7 +291,7 @@ namespace CMBTMIS {
         }
 
         if (combat.combat_total_ship_count > 0 &&
-            factions::Legacy_Code(combat.combat_data[0].owner) == target_player &&
+            combat.combat_data[0].owner.code == target_player &&
             combat.combat_data[0].unit_status == 0 &&
             CMBTFIRE::Combat_Planet_Defenses(world, combat) &&
             CMBTFIRE::Unit_Is_Legal_For_Weapon(combat.combat_data[0], true, fighter.type)) {
@@ -314,7 +314,7 @@ namespace CMBTMIS {
             missile.target_unit_idx == missile.source_unit_idx) {
             return;
         }
-        int16_t owner_player = factions::Legacy_Code(combat.combat_data[missile.source_unit_idx].owner);
+        int16_t owner_player = combat.combat_data[missile.source_unit_idx].owner.code;
 
         if (TECHDATA::weapons[missile.type].type == WEAPON_TYPE_FIGHTER ||
             (owner_player < MAX_PLAYERS && world.players[owner_player].tech_applications[TECH_APP_DAUNTLESS_GUIDANCE_SYSTEM] == TECH_RESEARCH_STATUS_RESEARCHED)) {
@@ -336,7 +336,7 @@ namespace CMBTMIS {
                         // Index 0 is the planet/base defenses
                         if (ship_idx != 0 || CMBTFIRE::Combat_Planet_Defenses(world, combat)) {
 
-                            if (factions::Legacy_Code(ship.owner) == target_player &&
+                            if (ship.owner.code == target_player &&
                                 ship.is_captured == 0 &&
                                 ship.special_status_flag != 4 /* Stasis */ &&
                                 ship.stasis_source_idx == COMBAT_SHIP_NONE &&

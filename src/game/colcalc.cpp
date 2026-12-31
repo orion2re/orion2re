@@ -142,7 +142,7 @@ namespace COLCALC {
         int16_t total_pop = 0;
 
         for (int i = 0; i < 5; ++i) {
-            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET) {
                 game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
@@ -1111,7 +1111,7 @@ namespace COLCALC {
         }
 
         ship_slots::Visit_Records(state, [&state](const s_ship_data& ship) {
-            if (factions::Legacy_Code(ship.owner) >= 0 && factions::Legacy_Code(ship.owner) < MAX_PLAYERS && ship.status < 5 && ship.d.ship_type == SHIP_TYPE_COMBAT) {
+            if (ship.owner.code >= 0 && ship.owner.code < MAX_PLAYERS && ship.status < 5 && ship.d.ship_type == SHIP_TYPE_COMBAT) {
                 state.players.at(factions::Player(ship.owner).id).total_ships += (1 << (ship.d.size & 0x1F));
             }
         });
@@ -1219,7 +1219,7 @@ namespace COLCALC {
             const auto& ship = state.ships.at(id);
 
             // In MoO2, owner indices 8 and above typically represent monsters or guardians
-            if (factions::Legacy_Code(ship.owner) >= MAX_PLAYERS && game::Ship_Orbit_Row(state, ship.position) == star_idx) {
+            if (ship.owner.code >= MAX_PLAYERS && game::Ship_Orbit_Row(state, ship.position) == star_idx) {
                 return true;
             }
         }
@@ -1695,7 +1695,7 @@ namespace COLCALC {
     int16_t N_Colonies_And_Outposts_At_Star(const game::s_game_state& world, int16_t star_index) {
         int16_t count = 0;
         for (int i = 0; i < 5; ++i) {
-            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_index)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Slot(world, star_index)).orbit_planet_ids[i];
 
             // Check if planet exists in this orbit and if it has a colony/outpost
             if (planet_idx != game::NO_PLANET) {
@@ -1957,21 +1957,21 @@ namespace COLCALC {
         }
 
         ship_slots::Visit_Records(world, [&world](const s_ship_data& ship) {
-            if (ship.status != 0 || ship.d.ship_type != SHIP_TYPE_COMBAT || factions::Legacy_Code(ship.owner) < 0 ||
+            if (ship.status != 0 || ship.d.ship_type != SHIP_TYPE_COMBAT || ship.owner.code < 0 ||
                 ship.position.kind != game::e_ship_location::at_star || ship.position.target != game::e_ship_target::star) return;
             const auto entry = world.stars.find(ship.position.star_id);
             if (entry == world.stars.end()) return;
             auto& star = entry->second;
-            if (factions::Legacy_Code(ship.owner) >= MAX_PLAYERS) {
+            if (ship.owner.code >= MAX_PLAYERS) {
                 star.blockaded |= star.has_colony;
                 return;
             }
             for (int p = 0; p < world.player_count; ++p) {
-                if (p != factions::Legacy_Code(ship.owner) && game::Has_Player_Colony(star, p)) {
+                if (p != ship.owner.code && game::Has_Player_Colony(star, p)) {
                     const auto treaty = world.players.at(factions::Player(ship.owner).id).treaty[p];
                     if (treaty >= 4 && treaty <= 6) {
                         star.blockaded.set_slot(p);
-                        star.blockaded_by[p].set_slot(factions::Legacy_Code(ship.owner));
+                        star.blockaded_by[p].set_slot(ship.owner.code);
                     }
                 }
             }
@@ -2058,8 +2058,8 @@ namespace COLCALC {
         for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
             if (state.ship_slots[i] == ::game::NO_SHIP) continue;
             s_ship_data* ship = &ship_slots::At(state, i);
-            if (factions::Legacy_Code(ship->owner) == (int8_t)surrender_id) {
-                ship->owner = factions::From_Legacy((int8_t)receiver_id);
+            if (ship->owner.code == (int8_t)surrender_id) {
+                ship->owner = game::owner_slot{(int8_t)receiver_id};
                 if (ship->officer_id != game::NO_LEADER) {
                     OFFICER::Deassign_Officer(state, ship->officer_id, publish_deassignment);
                     ship->officer_id = game::NO_LEADER;
@@ -2557,7 +2557,7 @@ namespace COLCALC {
 
         Compute_Star_Colony_Stuff(state, star);
 
-        star.colonize_player = factions::From_Legacy(-1);
+        star.colonize_player = game::NO_OWNER;
 
         if (const auto officer = star.officer_id[old_owner]; officer != game::NO_LEADER) {
             OFFICER::Move_Officer_To_Pool(owner, officer);
@@ -2894,7 +2894,7 @@ namespace COLCALC {
         for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
             if (state.ship_slots[i] == ::game::NO_SHIP) continue;
             auto& ship = ship_slots::At(state, i);
-            if (factions::Legacy_Code(ship.owner) == player_idx) {
+            if (ship.owner.code == player_idx) {
                 SHIPS::Kill_Ship(state, ship);
             }
         }
@@ -3263,7 +3263,7 @@ namespace COLCALC {
 
                 // Calculate weight based on total population of colonies owned by the player in this system
                 for (int p = 0; p < 5; ++p) {
-                    const auto planet_idx = state.stars.at(game::Star_Key_At_Row(state, star_idx)).orbit_planet_ids[p];
+                    const auto planet_idx = state.stars.at(game::Star_Key_At_Slot(state, star_idx)).orbit_planet_ids[p];
                     if (planet_idx != game::NO_PLANET) {
                         game::id_colony colony_idx = state.planets.at(planet_idx).colony_id;
                         if (colony_idx != game::NO_COLONY && legacy_world::Encode_Player_Slot(state.colonies.at(colony_idx).owner) == player_idx) {

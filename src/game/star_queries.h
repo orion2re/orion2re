@@ -19,10 +19,6 @@ namespace game {
         return it != order.end() && *it == key ? static_cast<int>(it - order.begin()) : -1;
     }
 
-    // Compatibility names for legacy positional callers.
-    inline id_star Star_Key_At_Row(const s_game_state& state, int slot) { return Star_Key_At_Slot(state, slot); }
-    inline int Star_Row(const s_game_state& state, id_star key) { return Star_Slot(state, key); }
-
     inline id_star Home_Star(const s_game_state& state, id_player player) {
         if (player.id >= state.players.size()) return NO_STAR;
         const auto planet = state.planets.find(state.players[player.id].home_planet_id);
@@ -40,7 +36,7 @@ namespace game {
 
     inline int Leader_Assignment_Row(const s_game_state& state, const s_leader_data& leader) {
         if (leader.ship_location != NO_SHIP) {
-            return Ship_Slot(state, leader.ship_location);
+            return ship_slots::Slot(state, leader.ship_location);
         }
         return leader.star_location == NO_STAR ? leader.location : Star_Slot(state, leader.star_location);
     }
@@ -72,10 +68,10 @@ namespace game {
 
     inline void Set_Ship_Orbit_At_Row(const s_game_state& state, s_ship_location& location, int row, int antares_row = ANTARES_POSITION) {
         if (row >= 0 && row == antares_row) {
-            location.Set({e_ship_location::at_star, NO_STAR, e_ship_target::antares});
+            location = {e_ship_location::at_star, NO_STAR, e_ship_target::antares};
         } else {
             const auto key = Star_Key_At_Slot(state, row);
-            location.Set(key == NO_STAR ? NO_SHIP_LOCATION : s_ship_location{e_ship_location::at_star, key});
+            location = key == NO_STAR ? NO_SHIP_LOCATION : s_ship_location{e_ship_location::at_star, key};
         }
     }
 

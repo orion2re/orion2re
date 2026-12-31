@@ -1849,7 +1849,7 @@ namespace MULTPLAY {
     void Restore_Hotseat_Map_Info(game::s_game_state& world) {
         auto& session = game::current_session;
         auto& map = session.map;
-        int32_t player_num = static_cast<int32_t>(MOX::Legacy_Local_Player_Slot());
+        int32_t player_num = static_cast<int32_t>(legacy_world::Encode_Player_Slot(MOX::local_player));
 
         auto& system_box = map.moveable_box[0];
         auto& fleet_box = map.moveable_box[2];
@@ -1864,7 +1864,7 @@ namespace MULTPLAY {
         }
 
         system_box.star_id = MAINSCR::hotseat_system_box[player_num].system_id;
-        system_box.id = game::Star_Row(world, system_box.star_id.get()) < 0 ? -1 : 0;
+        system_box.id = game::Star_Slot(world, system_box.star_id.get()) < 0 ? -1 : 0;
 
         fleet_box.x = MAINSCR::hotseat_fleet_box[player_num].x;
         if (fleet_box.x <= 0x15) {
@@ -1882,7 +1882,7 @@ namespace MULTPLAY {
             HACCESS::Set_Hotseat_Fleet_Box_To_Last_Stack(world, session.local_player);
         }
 
-        player_num = static_cast<int32_t>(MOX::Legacy_Local_Player_Slot());
+        player_num = static_cast<int32_t>(legacy_world::Encode_Player_Slot(MOX::local_player));
         map.cur_map_scale = static_cast<int16_t>(MAINSCR::hotseat_map_scale[player_num]);
         if (map.cur_map_scale == 0) {
             map.cur_map_scale = map.max_map_scale;

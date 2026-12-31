@@ -123,7 +123,7 @@ namespace SERIAL {
             if (leaders[slot].id != game::id_leader{slot}) return false;
             auto& leader = leaders[slot];
             if (version < KEYED_STATE_VERSION && (leader.status == 5 || leader.type == LEADER_TYPE_COLONY)) {
-                const auto id = game::Star_Key_At_Row(state, leader.location);
+                const auto id = game::Star_Key_At_Slot(state, leader.location);
                 if (id != game::NO_STAR) leader.Set_Star_Location(id);
             }
         }

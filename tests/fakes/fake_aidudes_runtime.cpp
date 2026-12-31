@@ -22,7 +22,7 @@ namespace TEST_AIDUDES {
     }
 
     aidudes::s_ai_colony_context Context_(game::s_game_state& world) {
-        return {legacy_world::Player_Id(0), &world.players[0], &ai.players[0].colony_work, world,
+        return {game::id_player{0}, &world.players[0], &ai.players[0].colony_work, world,
             MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, world.stardate, 0};
     }
 
@@ -56,9 +56,9 @@ namespace TEST_AIDUDES {
         world.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
         stars[0].has_colony = game::player_bitmap::From_Byte(1);
 
-        ships[0].owner = factions::From_Legacy(0);
+        ships[0].owner = game::owner_slot{0};
         ships[0].status = 0;
-        ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1));
+        ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1);
         ships[0].d.ship_type = SHIP_TYPE_COMBAT;
         ships[0].d.cost = 40;
         ships[0].d.size = 4;
@@ -69,9 +69,9 @@ namespace TEST_AIDUDES {
         ships[0].officer_id = game::id_leader{0};
 
         if (add_replacement) {
-            ships[1].owner = factions::From_Legacy(0);
+            ships[1].owner = game::owner_slot{0};
             ships[1].status = 0;
-            ships[1].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1));
+            ships[1].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1);
             ships[1].d.ship_type = SHIP_TYPE_COMBAT;
             ships[1].officer_id = game::NO_LEADER;
             ship_worths[1] = 1;
@@ -133,7 +133,7 @@ namespace TEST_AIDUDES {
 
         world.stardate = 35036;
         world.players[0].total_pop = 9;
-        ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1));
+        ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1);
         stars[0].has_colony = game::player_bitmap::From_Byte(1);
         ai.players[0].refits.push_back({ships[0].id, 1000});
         ai.players[0].empire.colony_count = 2;

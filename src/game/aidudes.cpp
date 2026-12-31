@@ -88,7 +88,7 @@ namespace aidudes {
     void Colony_AI(AIDATA::s_state& ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, game::id_player player_id, std::optional<game::id_player> allocation_peer) {
         auto& world = owner.world;
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         auto& work = ai.players[player_idx].colony_work;
         work = {};
         s_ai_colony_context context{player_id, &world.players[player_idx], &work, world, difficulty, strategic_combat, stardate, combat_x};
@@ -200,7 +200,7 @@ namespace aidudes {
                     }
                 }
 
-                const uint32_t player_idx = legacy_world::Slot(ctx->i_ai);
+                const uint32_t player_idx = ctx->i_ai.id;
                 int trait_check = world.players[player_idx].traits[TRAIT_CURRENT_GOVERNMENT] / 2;
 
                 if (trait_check != GOVERNMENT_UNIFICATION / 2) {
@@ -296,7 +296,7 @@ namespace aidudes {
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             s_colony* colony_ptr = &roster_colony;
 
-            if (legacy_world::Encode_Player_Slot(colony_ptr->owner) == legacy_world::Slot(ctx->i_ai)) {
+            if (legacy_world::Encode_Player_Slot(colony_ptr->owner) == ctx->i_ai.id) {
                 if (EVENTS::Event_Check_Space_Anomaly(world, roster_id) == 0 && colony_ptr->outpost_flag == 0) {
                     AIDATA::s_colony_assignment info = {};
                     info.colony_id = roster_id;
@@ -339,7 +339,7 @@ namespace aidudes {
     }
 
     void Freighter_Cheat(game::s_game_state& world, int16_t difficulty, game::id_player player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         s_player* plr = &world.players[player_idx];
 
         if (plr->surplus_freighters < 0 || plr->surplus_food < 0) {

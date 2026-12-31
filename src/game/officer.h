@@ -1,4 +1,5 @@
 #pragma once
+#include "leader_slots.h"
 #include "tech_grant_context.h"
 
 struct s_animation_header;

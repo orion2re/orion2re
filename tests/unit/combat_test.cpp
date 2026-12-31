@@ -51,7 +51,7 @@ struct s_bombardment_fixture {
         memset(MOX::fighter_beam_type, 0, sizeof(MOX::fighter_beam_type));
         memset(MOX::fighter_bomb_type, 0, sizeof(MOX::fighter_bomb_type));
 
-        ships[0].owner = factions::From_Legacy(kAttacker);
+        ships[0].owner = game::owner_slot{static_cast<int>(kAttacker)};
         ships[0].d.ship_type = SHIP_TYPE_COMBAT;
         colonies[0].owner = legacy_world::Decode_Player_Slot(1);
 
@@ -63,7 +63,7 @@ struct s_bombardment_fixture {
         MOX::qcombat_data = ::qcombat_data;
         MOX::combat_total_ship_count = 2;
         MOX::cmbt_colony_id = game::NO_COLONY;
-        MOX::attacking_faction = factions::From_Legacy(kAttacker);
+        MOX::attacking_faction = game::owner_slot{static_cast<int>(kAttacker)};
         random_result = 1;
         random_bound = 0;
         random_calls = 0;
@@ -227,7 +227,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "tactical bombardment orders su
     ship_slots::Resize(world, 3);
     for (int i = 0; i < 3; ++i) {
         ships.Set_Key_At_Row(i, keys[i]);
-        ships[i].owner = factions::From_Legacy(kAttacker);
+        ships[i].owner = game::owner_slot{static_cast<int>(kAttacker)};
         ships[i].d.ship_type = SHIP_TYPE_COMBAT;
         ships[i].d.size = sizes[i];
     }
@@ -236,7 +236,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "tactical bombardment orders su
     colony.id = wide;
     test_colonies::Record(wide.id, world) = colony;
     s_combat_bomb_result result{.colony_id = wide};
-    result.attacker = factions::From_Legacy(kAttacker);
+    result.attacker = game::owner_slot{static_cast<int>(kAttacker)};
     ships.Swap_Rows(0, 1);
     COMBAT::Tactical_Bombardment(owner, keys, &result);
     DOCTEST_CHECK(MOX::cmbt_colony_id == wide);
@@ -250,7 +250,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "tactical bombardment orders su
 DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "stellar converters choose the strongest active enemy ship without a random draw") {
     Reset_();
     MOX::combat_total_ship_count = 5;
-    qcombat_data[1].player = factions::From_Legacy(kAttacker);
+    qcombat_data[1].player = game::owner_slot{static_cast<int>(kAttacker)};
     qcombat_data[0].player = qcombat_data[2].player = qcombat_data[3].player = qcombat_data[4].player = game::owner_slot{1};
     qcombat_data[0].max_hits = 10000;
     qcombat_data[2].max_hits = 100;
@@ -262,7 +262,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "stellar converters choose the 
     DOCTEST_CHECK(COMBAT::QGet_Target_SC(1) == 3);
     qcombat_data[3].status = 1;
     DOCTEST_CHECK(COMBAT::QGet_Target_SC(1) == 2);
-    qcombat_data[2].player = factions::From_Legacy(kAttacker);
+    qcombat_data[2].player = game::owner_slot{static_cast<int>(kAttacker)};
     DOCTEST_CHECK(COMBAT::QGet_Target_SC(1) == -1);
     DOCTEST_CHECK(random_calls == 0);
 }
@@ -271,7 +271,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "tactical bombardment advances 
     Reset_();
     game::id_ship keys[] = {Ship_Key(0)};
     s_combat_bomb_result result{.colony_id = game::id_colony{0}};
-    result.attacker = factions::From_Legacy(kAttacker);
+    result.attacker = game::owner_slot{static_cast<int>(kAttacker)};
 
     COMBAT::Tactical_Bombardment(owner, keys, &result);
 
@@ -286,7 +286,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "tactical bombardment refreshes
     Reset_();
     game::id_ship keys[] = {Ship_Key(0)};
     s_combat_bomb_result result{.colony_id = game::id_colony{0}};
-    result.attacker = factions::From_Legacy(kAttacker);
+    result.attacker = game::owner_slot{static_cast<int>(kAttacker)};
 
     COMBAT::Tactical_Bombardment(owner, keys, &result);
 
@@ -305,11 +305,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "tactical bombardment enforces 
         for (int16_t i = 0; i < MAX_SHIPS; ++i) {
             keys.push_back(Ship_Key(i));
             ships.Set_Key_At_Row(i, keys.back());
-            ships[i].owner = factions::From_Legacy(kAttacker);
+            ships[i].owner = game::owner_slot{static_cast<int>(kAttacker)};
             ships[i].d.ship_type = i % 2 == 0 ? SHIP_TYPE_COLONY : SHIP_TYPE_COMBAT;
         }
         s_combat_bomb_result result{.colony_id = game::id_colony{0}};
-        result.attacker = factions::From_Legacy(kAttacker);
+        result.attacker = game::owner_slot{static_cast<int>(kAttacker)};
 
         COMBAT::Tactical_Bombardment(owner, keys, &result);
 
@@ -324,10 +324,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic target selection sup
     const int16_t enemy_counts[] = {1, 502, 503, 1141, MAX_SHIPS - 1};
     for (int16_t enemy_count : enemy_counts) {
         Reset_();
-        qcombat_data[1].player = factions::From_Legacy(kAttacker);
+        qcombat_data[1].player = game::owner_slot{static_cast<int>(kAttacker)};
         MOX::combat_total_ship_count = enemy_count + 2;
         for (int16_t i = 2; i < MOX::combat_total_ship_count; ++i) {
-            qcombat_data[i].player = factions::From_Legacy(1);
+            qcombat_data[i].player = game::owner_slot{1};
         }
 
         const uint32_t selections[] = {1, static_cast<uint32_t>(enemy_count / 2 + 1), static_cast<uint32_t>(enemy_count)};
@@ -346,11 +346,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic target selection pre
     Reset_();
     MOX::combat_total_ship_count = 8;
     MOX::cmbt_colony_id = game::id_colony{0};
-    qcombat_data[1].player = factions::From_Legacy(kAttacker);
-    qcombat_data[2].player = factions::From_Legacy(kAttacker);
+    qcombat_data[1].player = game::owner_slot{static_cast<int>(kAttacker)};
+    qcombat_data[2].player = game::owner_slot{static_cast<int>(kAttacker)};
     qcombat_data[3].status = 1;
     qcombat_data[5].status = 2;
-    qcombat_data[6].player = factions::From_Legacy(kAttacker);
+    qcombat_data[6].player = game::owner_slot{static_cast<int>(kAttacker)};
     const int16_t expected_targets[] = {4, 7};
 
     for (uint32_t selection = 1; selection <= 2; ++selection) {
@@ -365,7 +365,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic target selection pre
 
 DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic target selection falls back to colony only for attacker") {
     Reset_();
-    qcombat_data[1].player = factions::From_Legacy(kAttacker);
+    qcombat_data[1].player = game::owner_slot{static_cast<int>(kAttacker)};
 
     DOCTEST_CHECK(COMBAT::QGet_Target(world, game::current_combat, 1) == -1);
     MOX::cmbt_colony_id = game::id_colony{0};
@@ -375,7 +375,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic target selection fal
     qcombat_data[0].status = 2;
     DOCTEST_CHECK(COMBAT::QGet_Target(world, game::current_combat, 1) == -1);
     qcombat_data[0].status = 0;
-    qcombat_data[1].player = factions::From_Legacy(1);
+    qcombat_data[1].player = game::owner_slot{1};
     DOCTEST_CHECK(COMBAT::QGet_Target(world, game::current_combat, 1) == -1);
     DOCTEST_CHECK(random_calls == 0);
 }
@@ -398,10 +398,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic attacks use strategi
     TECHDATA::hull_data[hull_idx].strat_special = 1;
     TECHDATA::hull_data[hull_idx].strat_bomb = 1;
 
-    qcombat_data[attacker_idx].player = factions::From_Legacy(kAttacker);
+    qcombat_data[attacker_idx].player = game::owner_slot{static_cast<int>(kAttacker)};
     qcombat_data[attacker_idx].size = hull_idx;
     qcombat_data[attacker_idx].base_ocv = 100;
-    qcombat_data[target_idx].player = factions::From_Legacy(1);
+    qcombat_data[target_idx].player = game::owner_slot{1};
     qcombat_data[attacker_idx].beam_weapon_id = weapon_id;
     qcombat_data[attacker_idx].missile_weapon_id = weapon_id;
     qcombat_data[attacker_idx].special_weapon_id = weapon_id;
@@ -440,11 +440,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic beam damage passes e
     TECHDATA::weapons[weapon_id].strat_min_damage = 7;
     TECHDATA::weapons[weapon_id].strat_max_damage = 7;
     TECHDATA::hull_data[hull_idx].strat_beam = 1;
-    qcombat_data[attacker_idx].player = factions::From_Legacy(kAttacker);
+    qcombat_data[attacker_idx].player = game::owner_slot{static_cast<int>(kAttacker)};
     qcombat_data[attacker_idx].size = hull_idx;
     qcombat_data[attacker_idx].base_ocv = 100;
     qcombat_data[attacker_idx].beam_weapon_id = weapon_id;
-    qcombat_data[target_idx].player = factions::From_Legacy(1);
+    qcombat_data[target_idx].player = game::owner_slot{1};
     qcombat_data[target_idx].max_hits = 30000;
     TEST_COMBAT_BEAM_DAMAGE::Set_Adjustment_(5);
 
@@ -471,13 +471,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic beam damage context 
     TECHDATA::weapons[weapon_id].strat_min_damage = 7;
     TECHDATA::weapons[weapon_id].strat_max_damage = 7;
     TECHDATA::hull_data[hull_idx].strat_beam = 2;
-    qcombat_data[attacker_idx].player = factions::From_Legacy(kAttacker);
+    qcombat_data[attacker_idx].player = game::owner_slot{static_cast<int>(kAttacker)};
     qcombat_data[attacker_idx].size = hull_idx;
     qcombat_data[attacker_idx].base_ocv = 100;
     qcombat_data[attacker_idx].beam_weapon_id = weapon_id;
-    qcombat_data[first_target_idx].player = factions::From_Legacy(1);
+    qcombat_data[first_target_idx].player = game::owner_slot{1};
     qcombat_data[first_target_idx].max_hits = 7;
-    qcombat_data[second_target_idx].player = factions::From_Legacy(3);
+    qcombat_data[second_target_idx].player = game::owner_slot{3};
     qcombat_data[second_target_idx].max_hits = 30000;
     MOX::combat_total_ship_count = 3;
 
@@ -521,7 +521,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic missile attacks use 
         CMBTMIS::missile_defense.tachyon_scanner = 1;
         TECHDATA::weapons[weapon_idx].strat_max_damage = 7;
         TECHDATA::hull_data[hull_idx].strat_missile = 1;
-        qcombat_data[attacker_idx].player = factions::From_Legacy(test_case.player);
+        qcombat_data[attacker_idx].player = game::owner_slot{static_cast<int>(test_case.player)};
         qcombat_data[attacker_idx].size = hull_idx;
         qcombat_data[attacker_idx].missile_weapon_id = weapon_idx;
         qcombat_data[target_idx].missile_defense_bonus = 5;
@@ -539,9 +539,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "strategic missile attacks use 
 
 DOCTEST_TEST_CASE_FIXTURE(s_bombardment_fixture, "empty tactical bombardment uses the context attacker") {
     Reset_();
-    ships[0].owner = factions::From_Legacy(3);
+    ships[0].owner = game::owner_slot{3};
     s_combat_bomb_result result{.colony_id = game::id_colony{0}};
-    result.attacker = factions::From_Legacy(kAttacker);
+    result.attacker = game::owner_slot{static_cast<int>(kAttacker)};
 
     COMBAT::Tactical_Bombardment(owner, {}, &result);
 

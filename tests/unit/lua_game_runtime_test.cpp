@@ -847,10 +847,10 @@ TEST_CASE("scavenger trait awards research and retains event history") {
     CHECK((player.research_accumulated == 0));
 
     MOX::combat_data[0].ship_id = game::id_ship{static_cast<uint32_t>(0)};
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
+    MOX::combat_data[0].owner = game::owner_slot{0};
     strcpy(MOX::combat_data[0].name, "Hunter");
     MOX::combat_data[1].ship_id = game::id_ship{static_cast<uint32_t>(1)};
-    MOX::combat_data[1].owner = factions::From_Legacy(1);
+    MOX::combat_data[1].owner = game::owner_slot{1};
     strcpy(MOX::combat_data[1].name, "Target");
     test_ships::Rows(world)[1].d.cost = 200;
 
@@ -1698,12 +1698,12 @@ TEST_CASE("stored keyed ship references survive recreation and expire on slot re
     orion2re::lua::Commit_Mod_Runtimes(*owner, &runtimes);
 
     auto ships = test_ships::Rows(world);
-    ships[0].owner = factions::From_Legacy(0);
+    ships[0].owner = game::owner_slot{0};
     ships[0].status = 0;
     MOX::combat_data[0].ship_id = game::id_ship{static_cast<uint32_t>(0)};
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
+    MOX::combat_data[0].owner = game::owner_slot{0};
     MOX::combat_data[1].ship_id = game::id_ship{static_cast<uint32_t>(1)};
-    MOX::combat_data[1].owner = factions::From_Legacy(1);
+    MOX::combat_data[1].owner = game::owner_slot{1};
     const orion2re::lua::game::s_ship_destroyed_event event = {
         1,
         0,

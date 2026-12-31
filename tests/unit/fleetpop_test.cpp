@@ -75,7 +75,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "refit and fleet lists use crew experie
     for (int16_t i = 0; i < 8; ++i) {
         ships.Set_Key_At_Row(i, key(i));
         ships[i].owner = factions::From_Player(MOX::local_player);
-        ships[i].position.Set({game::e_ship_location::at_star, refit});
+        ships[i].position = {game::e_ship_location::at_star, refit};
         ships[i].d.ship_type = SHIP_TYPE_COMBAT;
         ships[i].d.size = SHIP_SIZE_LARGE;
         ships[i].d.picture_num = 9;
@@ -88,7 +88,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "refit and fleet lists use crew experie
     ships[2].crew_experience = 170;
     ships[3].crew_experience = 190;
     ships[4].owner = factions::From_Player(game::id_player{1});
-    ships[5].position.Set({game::e_ship_location::at_star, other});
+    ships[5].position = {game::e_ship_location::at_star, other};
     ships[6].status = 3;
     ships[7].d.ship_type = SHIP_TYPE_COLONY;
 
@@ -118,7 +118,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "refit and fleet lists use crew experie
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet at last active star exposes build outpost button") {
     TEST_FLEETPOP::Reset_(state);
-    ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, static_cast<int16_t>(std::ssize(state.stars) - 1), std::ssize(state.stars)));
+    ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, static_cast<int16_t>(std::ssize(state.stars) - 1), std::ssize(state.stars));
 
     DOCTEST_CHECK(FLEETPOP::Set_Build_Outpost_Button_Flag(state, 1) == 1);
 }
@@ -153,7 +153,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet selection distinguishes node and
     transport.id = second;
     test_ships::Rows(state).Replace_Row(1, transport);
     transport.id = game::id_ship{90002};
-    transport.owner = factions::From_Legacy(1);
+    transport.owner = game::owner_slot{1};
     test_ships::Rows(state).Replace_Row(2, transport);
     MOX::ship_node[0].ship_idx = 0;
     MOX::ship_node[0].selected = 1;
@@ -199,7 +199,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "big fleet icons do not select a ship t
     state.ships.at(selected).status = 3;
     DOCTEST_CHECK(FLT1::First_Selected_Ship(state) == selected);
     DOCTEST_CHECK(FLT1::Count_Selected_Ships(state) == 1);
-    state.ships.at(selected).owner = factions::From_Legacy(1);
+    state.ships.at(selected).owner = game::owner_slot{1};
     DOCTEST_CHECK(FLT1::Count_Selected_Ships(state) == 0);
     test_ships::Rows(state).Set_Key_At_Row(1, game::id_ship{90002});
     DOCTEST_CHECK(FLT1::First_Selected_Ship(state) == game::NO_SHIP);
@@ -245,7 +245,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "build outpost button rejects invalid d
 
     for (int16_t location : invalid_locations) {
         TEST_FLEETPOP::Reset_(state);
-        ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, location, std::ssize(state.stars)));
+        ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, location, std::ssize(state.stars));
 
         DOCTEST_CAPTURE(location);
         DOCTEST_CHECK(FLEETPOP::Set_Build_Outpost_Button_Flag(state, 1) == 0);
@@ -254,7 +254,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "build outpost button rejects invalid d
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet en route does not expose build outpost button") {
     TEST_FLEETPOP::Reset_(state);
-    ships[0].position.Set({game::e_ship_location::in_wormhole, game::id_star{1}});
+    ships[0].position = {game::e_ship_location::in_wormhole, game::id_star{1}};
 
     DOCTEST_CHECK(FLEETPOP::Set_Build_Outpost_Button_Flag(state, 1) == 0);
 }
@@ -287,14 +287,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "unnamed NPC behind a tagged system ico
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "Antares fleet display and combat flags do not require live star lookup") {
     TEST_FLEETPOP::Reset_(state);
     auto& ship = ships[0];
-    ship.position.Set({game::e_ship_location::in_flight, game::NO_STAR, game::e_ship_target::antares});
+    ship.position = {game::e_ship_location::in_flight, game::NO_STAR, game::e_ship_target::antares};
     ship.turns_left = 1;
     int16_t value = -1, position = -1, info = -1;
     FLEETPOP::Get_Absolute_Location_Scan_Info(state, ship, &value, &position, &info);
     DOCTEST_CHECK(value == 1);
     DOCTEST_CHECK(position == game::ANTARES_POSITION);
     DOCTEST_CHECK(info == 2);
-    ship.position.Set({game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares});
+    ship.position = {game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares};
     ship.status = 0;
     ship.d.ship_type = SHIP_TYPE_COMBAT;
     state.antares_destination.ignore_combat_ships = game::player_bitmap::From_Byte(1);
@@ -305,18 +305,18 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "Antares fleet display and combat flags
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "colony warning only considers enemy fleets targeting live colony stars") {
     TEST_FLEETPOP::Reset_(state);
     auto& ship = ships[0];
-    ship.owner = factions::From_Legacy(1);
+    ship.owner = game::owner_slot{1};
     ship.status = 1;
-    const auto colony_star = game::Star_Key_At_Row(state, 1);
+    const auto colony_star = game::Star_Key_At_Slot(state, 1);
     state.stars.at(colony_star).has_colony = game::player_bitmap::From_Byte(1);
 
-    ship.position.Set({game::e_ship_location::in_flight, game::NO_STAR, game::e_ship_target::antares});
+    ship.position = {game::e_ship_location::in_flight, game::NO_STAR, game::e_ship_target::antares};
     DOCTEST_CHECK_FALSE(HACCESS::Enemy_Ship_Going_To_My_Colony(state));
-    ship.position.Set(game::NO_SHIP_LOCATION);
+    ship.position = game::NO_SHIP_LOCATION;
     DOCTEST_CHECK_FALSE(HACCESS::Enemy_Ship_Going_To_My_Colony(state));
-    ship.position.Set({game::e_ship_location::in_flight, game::id_star{90000}});
+    ship.position = {game::e_ship_location::in_flight, game::id_star{90000}};
     DOCTEST_CHECK_FALSE(HACCESS::Enemy_Ship_Going_To_My_Colony(state));
-    ship.position.Set({game::e_ship_location::in_flight, colony_star});
+    ship.position = {game::e_ship_location::in_flight, colony_star};
     DOCTEST_CHECK(HACCESS::Enemy_Ship_Going_To_My_Colony(state));
 }
 
@@ -356,9 +356,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet summary counts only ships linked
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "Space Scanner uses its independent strategic range") {
     TEST_FLEETPOP::Reset_(state);
-    ships[0].owner = factions::From_Legacy(1);
+    ships[0].owner = game::owner_slot{1};
     ships[0].x = 90;
-    ships[1].owner = factions::From_Legacy(0);
+    ships[1].owner = game::owner_slot{0};
     ships[1].status = 0;
     ships[1].x = 0;
     state.players[0].tech_applications[TECH_APP_SPACE_SCANNER] =
@@ -374,9 +374,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "Space Scanner uses its independent str
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "maximum strategic scan bonuses do not wrap negative") {
     TEST_FLEETPOP::Reset_(state);
-    ships[0].owner = factions::From_Legacy(1);
+    ships[0].owner = game::owner_slot{1};
     ships[0].x = 90;
-    ships[1].owner = factions::From_Legacy(0);
+    ships[1].owner = game::owner_slot{0};
     ships[1].status = 0;
     ships[1].x = 0;
     struct_::Set_Bit_Field(
@@ -393,7 +393,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "maximum strategic scan bonuses do not 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "configured planet proximity determines same-location detection") {
     TEST_FLEETPOP::Reset_(state);
     ship_slots::Resize(state, 1);
-    ships[0].owner = factions::From_Legacy(1);
+    ships[0].owner = game::owner_slot{1};
     test_colonies::Record(0, state).owner = legacy_world::Decode_Player_Slot(0);
     test_colonies::Record(0, state).planet_id = game::id_planet{0};
     test_planets::Record(0, state).star_id = game::id_star{static_cast<uint32_t>(0)};
@@ -412,7 +412,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "configured planet proximity determines
 
     TEST_FLEETPOP::Reset_(state);
     ship_slots::Resize(state, 1);
-    ships[0].owner = factions::From_Legacy(1);
+    ships[0].owner = game::owner_slot{1};
     test_colonies::Record(0, state).owner = legacy_world::Decode_Player_Slot(0);
     test_colonies::Record(0, state).planet_id = game::id_planet{0};
     test_planets::Record(0, state).star_id = game::id_star{static_cast<uint32_t>(0)};
@@ -428,8 +428,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "configured planet proximity determines
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "configured fleet proximity determines same-location detection") {
     TEST_FLEETPOP::Reset_(state);
-    ships[0].owner = factions::From_Legacy(1);
-    ships[1].owner = factions::From_Legacy(0);
+    ships[0].owner = game::owner_slot{1};
+    ships[1].owner = game::owner_slot{0};
     ships[1].status = 0;
     state.players[1].traits[TRAIT_STEALTHY_SHIPS] = 1;
     SHIPSTAK::scan_bonus.fleet = 9;
@@ -443,8 +443,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "configured fleet proximity determines 
     DOCTEST_CHECK(MOX::ship_stack_count == 0);
 
     TEST_FLEETPOP::Reset_(state);
-    ships[0].owner = factions::From_Legacy(1);
-    ships[1].owner = factions::From_Legacy(0);
+    ships[0].owner = game::owner_slot{1};
+    ships[1].owner = game::owner_slot{0};
     ships[1].status = 0;
     state.players[1].traits[TRAIT_STEALTHY_SHIPS] = 1;
     SHIPSTAK::scan_bonus.fleet = 10;
@@ -456,13 +456,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "configured fleet proximity determines 
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "race_tech retains size penalty for zero-value stealth device") {
     TEST_FLEETPOP::Reset_(state);
-    ships[0].owner = factions::From_Legacy(1);
+    ships[0].owner = game::owner_slot{1};
     ships[0].status = 1;
     ships[0].x = 90;
     ships[0].d.size = SHIP_SIZE_MEDIUM;
     struct_::Set_Bit_Field(
         ships[0].d.special_device_flags, SPECIAL_STEALTH_FIELD);
-    ships[1].owner = factions::From_Legacy(0);
+    ships[1].owner = game::owner_slot{0};
     ships[1].status = 0;
     ships[1].x = 0;
     SHIPSTAK::scan_bonus.no_scanner = 2;
@@ -480,7 +480,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "race_tech retains size penalty for zer
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "race_tech retains size penalty when device bonuses cancel") {
     TEST_FLEETPOP::Reset_(state);
-    ships[0].owner = factions::From_Legacy(1);
+    ships[0].owner = game::owner_slot{1};
     ships[0].status = 1;
     ships[0].x = 90;
     ships[0].d.size = SHIP_SIZE_MEDIUM;
@@ -488,7 +488,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "race_tech retains size penalty when de
         ships[0].d.special_device_flags, SPECIAL_STEALTH_FIELD);
     struct_::Set_Bit_Field(
         ships[0].d.special_device_flags, SPECIAL_CLOAKING_DEVICE);
-    ships[1].owner = factions::From_Legacy(0);
+    ships[1].owner = game::owner_slot{0};
     ships[1].status = 0;
     ships[1].x = 0;
     SHIPSTAK::scan_bonus.no_scanner = 2;

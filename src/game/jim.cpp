@@ -272,7 +272,7 @@ namespace JIM {
                         if (first.id < MAX_PLAYERS) src_ptr = world.players[first.id].name;
                         break;
                     case 0x81:
-                        src_ptr = world.stars.at(game::Star_Key_At_Row(world, star_id)).name;
+                        src_ptr = world.stars.at(game::Star_Key_At_Slot(world, star_id)).name;
                         break;
                     case 0x82:
                         snprintf(temp_buf, sizeof(temp_buf), "%i", number);

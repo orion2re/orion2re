@@ -60,7 +60,7 @@ namespace MOVEBOX {
                 int32_t sx = x_start + map_x_off + ((star_record.x * 1000 / MOX::max_map_scale) * 10) / scale_x;
                 int32_t sy = y_start + map_y_off + ((star_record.y * 1000 / MOX::max_map_scale) * 10) / scale_y;
 
-                int8_t owner = factions::Legacy_Code(star_record.owner);
+                int8_t owner = star_record.owner.code;
                 const bool has_visible_owner = owner >= 0 && owner < MAX_PLAYERS;
                 const uint8_t owner_color = has_visible_owner
                     ? static_cast<uint8_t>(world.players[owner].color)
@@ -90,7 +90,7 @@ namespace MOVEBOX {
                     }
                     animate::Draw(sx - 2, sy - 2, summ_anim);
                 } else if (view_mode == 3) {
-                    if (game::Star_Row(world, MOX::galaxy_map_scanned_star) != i) {
+                    if (game::Star_Slot(world, MOX::galaxy_map_scanned_star) != i) {
                         animate::Reset_Animation_Frame(MOX::colony_galaxy_star_seg[color_idx]);
                     }
                     animate::Draw(sx - 1, sy - 1, MOX::colony_galaxy_star_seg[color_idx]);
@@ -102,7 +102,7 @@ namespace MOVEBOX {
         graphics::Reset_Window();
 
         if (MOX::current_screen == SCREEN_FLEET) {
-            if (game::Star_Row(world, MOX::galaxy_map_scanned_star) >= 0) {
+            if (game::Star_Slot(world, MOX::galaxy_map_scanned_star) >= 0) {
                 Do_Fleet_Screen_Stuff(world, map_x_off, map_y_off, scale_x, scale_y);
             }
             return;
@@ -118,7 +118,7 @@ namespace MOVEBOX {
     }
 
     int16_t Moveable_Box_Selected(const game::s_game_state& world, int16_t box_index) {
-        if (box_index == 0) return MOX::moveable_box[0].id >= 0 && game::Star_Row(world, MOX::moveable_box[0].star_id.get()) >= 0;
+        if (box_index == 0) return MOX::moveable_box[0].id >= 0 && game::Star_Slot(world, MOX::moveable_box[0].star_id.get()) >= 0;
         return Non_System_Box_Selected(box_index);
     }
 
@@ -214,7 +214,7 @@ namespace MOVEBOX {
     }
 
     void Do_Fleet_Screen_Stuff(const game::s_game_state& world, int16_t map_x_off, int16_t map_y_off, int32_t scale_x, int32_t scale_y) {
-        if (game::Star_Row(world, MOX::galaxy_map_scanned_star) >= 0) {
+        if (game::Star_Slot(world, MOX::galaxy_map_scanned_star) >= 0) {
             MOVEBOX::Box_Fleet_Screen_Scanned_Star(world);
         }
 
@@ -228,11 +228,11 @@ namespace MOVEBOX {
 
     void Do_Officer_Screen_Stuff(const game::s_game_state& world, int16_t map_x_off, int16_t map_y_off, int16_t scale_x, int16_t scale_y) {
         bool is_fleet_officer = OFFICER::Is_Fleet_Officer_Screen();
-        int16_t scanned_star_idx = game::Star_Row(world, MOX::galaxy_map_scanned_star);
+        int16_t scanned_star_idx = game::Star_Slot(world, MOX::galaxy_map_scanned_star);
 
         if (scanned_star_idx >= 0) {
-            const s_star_data& star = world.stars.at(game::Star_Key_At_Row(world, scanned_star_idx));
-            int8_t owner = factions::Legacy_Code(star.owner);
+            const s_star_data& star = world.stars.at(game::Star_Key_At_Slot(world, scanned_star_idx));
+            int8_t owner = star.owner.code;
 
             uint8_t color1, color2;
             if (owner < 0 || owner >= MAX_PLAYERS) {
@@ -359,7 +359,7 @@ namespace MOVEBOX {
         const int32_t y_divisor = 400000 / static_cast<int32_t>(map_height) + 1;
         const int32_t map_scale = static_cast<int32_t>(MOX::max_map_scale);
 
-        const auto* star = &world.stars.at(game::Star_Key_At_Row(world, star_idx));
+        const auto* star = &world.stars.at(game::Star_Key_At_Slot(world, star_idx));
 
         const int32_t scaled_x = (static_cast<int32_t>(star->x) * 1000) / map_scale;
         const int32_t scaled_y = (static_cast<int32_t>(star->y) * 1000) / map_scale;
@@ -584,7 +584,7 @@ namespace MOVEBOX {
 
                 if (was_open != 0) {
                     if (box_index == 0) {
-                        if (const auto position = game::Star_Row(owner.world, MOX::moveable_box[0].star_id.get()); position >= 0) SYS::Init_System_Display(owner, position);
+                        if (const auto position = game::Star_Slot(owner.world, MOX::moveable_box[0].star_id.get()); position >= 0) SYS::Init_System_Display(owner, position);
                     } else if (box_index == 2) {
                         if (HACCESS::Get_Stack_Start_From_Saved_Ship_Array(owner.world) == 0) {
                             MOVEBOX::Vanish_Fleet_Movement_Box();

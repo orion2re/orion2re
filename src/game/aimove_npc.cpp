@@ -23,7 +23,7 @@ namespace AIMOVE {
             if (key == game::NO_SHIP) continue;
             auto* ship = &ship_slots::At(world, ship_idx);
 
-            if (factions::Legacy_Code(ship->owner) < MAX_PLAYERS) {
+            if (ship->owner.code < MAX_PLAYERS) {
                 continue;
             }
 
@@ -32,8 +32,8 @@ namespace AIMOVE {
             }
 
             if (ship->status == 1) {
-                auto location = ships::Location(ship->position);
-                const auto position = location ? game::Star_Row(world, location->star_id) : -1;
+                const auto& location = ship->position;
+                const auto position = location.target != game::e_ship_target::none ? game::Star_Slot(world, location.star_id) : -1;
                 if (position >= 0) star_flag2[position] = 1;
                 continue;
             }
@@ -44,12 +44,12 @@ namespace AIMOVE {
 
             const auto orbit = ships::Orbit_Star(ship->position);
             if (!orbit) continue;
-            const auto current_star = game::Star_Row(world, *orbit);
+            const auto current_star = game::Star_Slot(world, *orbit);
             if (current_star < 0) continue;
 
             bool try_move = false;
 
-            if (factions::Legacy_Code(ship->owner) != 13) {
+            if (ship->owner.code != 13) {
                 try_move = true;
             } else {
                 if (star_flag1[current_star] != 0) {
@@ -73,7 +73,7 @@ namespace AIMOVE {
                             for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
                                 if (world.ship_slots[i] == game::NO_SHIP) continue;
                                 const auto* s = &ship_slots::At(world, i);
-                                if (factions::Legacy_Code(s->owner) == 13 && s->d.speed > 0 && s->status < 5) {
+                                if (s->owner.code == 13 && s->d.speed > 0 && s->status < 5) {
                                     ++*monster_count;
                                 }
                             }
@@ -179,7 +179,7 @@ namespace AIMOVE {
             if (owner != -1) {
                 const auto planet_idx = roster_colony.planet_id;
                 const auto key = world.planets.at(planet_idx).star_id;
-                const auto star_idx = game::Star_Row(world, key);
+                const auto star_idx = game::Star_Slot(world, key);
 
                 if (star_idx >= 0 && key != *orbit && star_flags[star_idx] == 0) {
                     if (world.players[owner].traits[TRAIT_LUCKY] == 0) {

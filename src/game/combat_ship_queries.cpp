@@ -42,7 +42,7 @@ namespace COMBAT1 {
                 combat_speed += DESIGN::augmented_engines_speed_bonus;
             }
 
-            int owner = factions::Legacy_Code(ship.owner);
+            int owner = ship.owner.code;
 
             if (ship.ftl_type != DRIVE_NO_DRIVE) {
                 int current_hits = ship.drive_current_hits;

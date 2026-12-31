@@ -159,7 +159,7 @@ namespace MAINSCR {
                     }
                 }
 
-                if (MOX::Legacy_Local_Player_Slot() != -1) {
+                if (legacy_world::Encode_Player_Slot(MOX::local_player) != -1) {
                     NETMOX::net.sync_state = NET_SYNC_STATE_CLIENT_SELECT_RACE;
                 } else {
                     NETMOX::net.sync_state = NET_SYNC_STATE_CLIENT_NO_AVAILABLE_SLOT;
@@ -241,9 +241,9 @@ namespace MAINSCR {
                 NETMOX::net.host_election_player_rank[from_player_id] = rank;
                 NETMOX::net.players_hit_next_turn[from_player_id] = hit_next;
 
-                int8_t cur_rank = NETMOX::net.host_election_player_rank[MOX::Legacy_Local_Player_Slot()];
+                int8_t cur_rank = NETMOX::net.host_election_player_rank[legacy_world::Encode_Player_Slot(MOX::local_player)];
                 if (cur_rank == -1 || rank < cur_rank) {
-                    NETMOX::net.host_election_player_rank[MOX::Legacy_Local_Player_Slot()] = rank;
+                    NETMOX::net.host_election_player_rank[legacy_world::Encode_Player_Slot(MOX::local_player)] = rank;
                 }
                 break;
             }
@@ -334,7 +334,7 @@ namespace MAINSCR {
             case NET_PACKET_SEND_GAME_ORDERS_REQUEST: {
                 NETMOX::Net_Debug_Log(
                     "Main_Receive_Message_: SEND_GAME_ORDERS_REQUEST local_player=%d sync_before=%u",
-                    (int)MOX::Legacy_Local_Player_Slot(),
+                    (int)legacy_world::Encode_Player_Slot(MOX::local_player),
                     (unsigned int)NETMOX::net.sync_state);
                 NETMOX::net.sync_state = NET_SYNC_STATE_RECEIVING_GAME_ORDERS;
                 break;
@@ -373,7 +373,7 @@ namespace MAINSCR {
             case NET_PACKET_COMBAT_RESOLUTION_BEGIN: {
                 if (world.rules.strategic_combat_flag != 0) {
                     NETMOX::net.sync_state = NET_SYNC_STATE_COMBAT_STRATEGIC_ATTACKER;
-                } else if (factions::Legacy_Code(NETMOX::net.combat_target_player_id.get()) < MAX_PLAYERS && world.players[factions::Legacy_Code(NETMOX::net.combat_target_player_id.get())].objectives == PLAYER_OBJECTIVE_HUMAN) {
+                } else if (NETMOX::net.combat_target_player_id.get().code < MAX_PLAYERS && world.players[NETMOX::net.combat_target_player_id.get().code].objectives == PLAYER_OBJECTIVE_HUMAN) {
                     NETMOX::net.sync_state = NET_SYNC_STATE_COMBAT_TACTICAL_ATTACKER;
                 } else {
                     NETMOX::net.sync_state = NET_SYNC_STATE_COMBAT_TACTICAL_ATTACKER_VS_NONHUMAN;
@@ -414,14 +414,14 @@ namespace MAINSCR {
             case NET_PACKET_COMBAT_PHASE_COMPLETE: {
                 NETMOX::Net_Debug_Log(
                     "Main_Receive_Message_: COMBAT_PHASE_COMPLETE local_player=%d",
-                    (int)MOX::Legacy_Local_Player_Slot());
+                    (int)legacy_world::Encode_Player_Slot(MOX::local_player));
                 NETMOX::net.sync_state = NET_SYNC_STATE_WAITING_FOR_GAME_DATA;
                 break;
             }
             case NET_PACKET_REQUEST_HUMAN_DIPLOMACY: {
                 if (payload_len != sizeof(s_net_pack_req_human_diplomacy)) break;
                 s_net_pack_req_human_diplomacy* pack = (s_net_pack_req_human_diplomacy*)payload;
-                if (NETMOX::net.players_hit_next_turn[MOX::Legacy_Local_Player_Slot()] == 0) {
+                if (NETMOX::net.players_hit_next_turn[legacy_world::Encode_Player_Slot(MOX::local_player)] == 0) {
                     NETPROTO::star_surrender_updates surrender;
                     if (!NETPROTO::Read_Star_Surrender(pack->surrender_to, world, surrender) ||
                         !NETPROTO::Decode_Player(&pack->player, sizeof(pack->player), world.players[from_player_id], world)) break;
@@ -662,7 +662,7 @@ namespace MAINSCR {
                 const game::id_planet target{reader.Read_Uint32()};
                 const auto amount = reader.Read_Int32();
                 if (std::in_range<int16_t>(monster) && std::in_range<int16_t>(amount)) {
-                    EVENTS::Event_Monster_Update(world, factions::From_Legacy(monster), target, factions::From_Legacy(amount));
+                    EVENTS::Event_Monster_Update(world, game::owner_slot{static_cast<int>(monster)}, target, game::owner_slot{static_cast<int>(amount)});
                 }
                 break;
             }

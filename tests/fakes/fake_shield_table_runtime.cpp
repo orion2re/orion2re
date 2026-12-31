@@ -22,7 +22,7 @@ namespace TEST_SHIELD_TABLE {
         test_planets::Reset(world, 1);
 
         MOX::combat_total_ship_count = 0;
-        MOX::defending_faction = factions::From_Legacy(0);
+        MOX::defending_faction = game::owner_slot{0};
         MOX::local_player = game::id_player{0};
         world.player_count = 1;
         MOX::in_nebula_flag = 0;

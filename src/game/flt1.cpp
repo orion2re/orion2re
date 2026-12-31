@@ -163,7 +163,7 @@ namespace FLT1 {
             }
 
             MOVEBOX::Get_Galaxy_Map_Star_XY(world,
-                game::Star_Row(world, MOX::galaxy_map_scanned_star),
+                game::Star_Slot(world, MOX::galaxy_map_scanned_star),
                 view_x1,
                 view_y1,
                 view_x2,
@@ -233,7 +233,7 @@ namespace FLT1 {
                 anim = MOX::fltscrn_small_ship_icon_seg[color];
             } else {
                 int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
-                int8_t ship_owner = factions::Legacy_Code(ship_slots::At(world, ship_idx).owner);
+                int8_t ship_owner = (ship_slots::At(world, ship_idx).owner).code;
                 animate::Reset_Animation_Frame(MOX::fltscrn_monster_ship_icon[ship_owner - MAX_PLAYERS]);
                 anim = MOX::fltscrn_monster_ship_icon[ship_owner - MAX_PLAYERS];
             }
@@ -334,7 +334,7 @@ namespace FLT1 {
             }
         }
 
-        if (game::Star_Row(owner.world, MOX::galaxy_map_scanned_star) >= 0) {
+        if (game::Star_Slot(owner.world, MOX::galaxy_map_scanned_star) >= 0) {
             FLT2::Print_Fltscrn_Scanned_Star_Name(owner);
         }
 
@@ -559,7 +559,7 @@ namespace FLT1 {
 
             int16_t ret_map = MAINSCR::Scan_Galaxy_Map_Fields(world, scan_val.full, input, &scanned_star_id, &clicked_star_id);
             if (scanned_star_id >= 0) {
-                MOX::galaxy_map_scanned_star = game::Star_Key_At_Row(world, scanned_star_id);
+                MOX::galaxy_map_scanned_star = game::Star_Key_At_Slot(world, scanned_star_id);
                 MOX::scanned_small_ship = -1;
             }
 
@@ -569,7 +569,7 @@ namespace FLT1 {
                 if (merging_relocations == 0) {
                     if (relocate_button_mode == 1) {
                         Star_Relocation(owner, relocation_source, clicked_star_id);
-                    } else if (world.stars.at(game::Star_Key_At_Row(world, clicked_star_id)).spectral_class == STAR_CLASS_BLACK_HOLE) {
+                    } else if (world.stars.at(game::Star_Key_At_Slot(world, clicked_star_id)).spectral_class == STAR_CLASS_BLACK_HOLE) {
                         char msg_buf_78[80];
                         strlcpy(msg_buf_78, HAROLD::H_Message(0x78), sizeof(msg_buf_78));
                         HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, msg_buf_78, 3);
@@ -612,7 +612,7 @@ namespace FLT1 {
             if (input == btn_all_ships && MOX::n_fltscrn_big_icons > 0) {
                 const auto first_entry = world.ships.find(MOX::fltscrn_big_icon[0].ship_key.get());
                 const auto* first = first_entry == world.ships.end() ? nullptr : &first_entry->second;
-                if (first && factions::Legacy_Code(first->owner) == MOX::Legacy_Local_Player_Slot()) Set_Fltscrn_Big_Icons(MOX::n_big_icons_selected != MOX::n_fltscrn_big_icons);
+                if (first && first->owner.code == legacy_world::Encode_Player_Slot(MOX::local_player)) Set_Fltscrn_Big_Icons(MOX::n_big_icons_selected != MOX::n_fltscrn_big_icons);
             }
 
             if (input == btn_close) {
@@ -840,7 +840,7 @@ namespace FLT1 {
                 mouse::Set_Mouse_List(mouse_list_to, 4);
             }
         } else {
-            if (Okay_To_Set_Relocate_To_Star(owner, game::Star_Row(world, source), star_idx)) {
+            if (Okay_To_Set_Relocate_To_Star(owner, game::Star_Slot(world, source), star_idx)) {
                 mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
                 if (clicked == source) {
@@ -980,7 +980,7 @@ namespace FLT1 {
             if (!icon.selected) continue;
             const auto ship_entry = world.ships.find(icon.ship_key.get());
             const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
-            if (ship && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot()) ++selected_count;
+            if (ship && ship->owner.code == legacy_world::Encode_Player_Slot(MOX::local_player)) ++selected_count;
         }
         return selected_count;
     }
@@ -1227,7 +1227,7 @@ namespace FLT1 {
 
         for (int16_t star_idx = 0; star_idx < std::ssize(world.stars); ++star_idx) {
             const auto destination = HACCESS::Relocation(world, game::Star_Key_At_Slot(world, star_idx), MOX::local_player);
-            const auto relocation_target_idx = game::Star_Row(world, destination);
+            const auto relocation_target_idx = game::Star_Slot(world, destination);
             if (relocation_target_idx >= 0) {
 
                 MOVEBOX::Get_Galaxy_Map_Star_XY(world, star_idx, view_y, map_left, view_x, zoom, 0, 0, 1, &x1, &y1);
@@ -1274,9 +1274,9 @@ namespace FLT1 {
         mouse::Set_Mouse_List(FLT1::mouse_list_to, 4);
 
         if (result != 0) {
-            if (struct_::Test_Bit_Field(world.stars.at(game::Star_Key_At_Row(world, src_star_idx)).black_hole_blocks, dst_star_idx) != 0) {
+            if (struct_::Test_Bit_Field(world.stars.at(game::Star_Key_At_Slot(world, src_star_idx)).black_hole_blocks, dst_star_idx) != 0) {
                 fmt = HAROLD::H_Message(0x82 /* 130 */);
-                snprintf(message, sizeof(message), fmt, world.stars.at(game::Star_Key_At_Row(world, src_star_idx)).name, world.stars.at(game::Star_Key_At_Row(world, dst_star_idx)).name);
+                snprintf(message, sizeof(message), fmt, world.stars.at(game::Star_Key_At_Slot(world, src_star_idx)).name, world.stars.at(game::Star_Key_At_Slot(world, dst_star_idx)).name);
 
                 result = 0;
                 HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, message, 3);
@@ -1296,7 +1296,7 @@ namespace FLT1 {
         msg_buf[0] = '\0';
         bool ok_to_relocate = true;
 
-        const auto* star = &world.stars.at(game::Star_Key_At_Row(world, star_idx));
+        const auto* star = &world.stars.at(game::Star_Key_At_Slot(world, star_idx));
 
         if (star->spectral_class == STAR_CLASS_BLACK_HOLE) {
             ok_to_relocate = false;
@@ -1308,7 +1308,7 @@ namespace FLT1 {
         } else {
             if (HAROLD::Player_Has_Visited(world, MOX::local_player, star_idx)) {
                 if (HAROLD::Star_Guarded_By_Monster(world, star_idx, &guarded_by_race)) {
-                    HACCESS::Race_Name(world, factions::From_Legacy(guarded_by_race), race_name_buf, sizeof(race_name_buf));
+                    HACCESS::Race_Name(world, game::owner_slot{static_cast<int>(guarded_by_race)}, race_name_buf, sizeof(race_name_buf));
                     mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
                     if (prompt_flag != 0) {

@@ -30,10 +30,6 @@ namespace game {
         return id_ship{static_cast<uint32_t>(next)};
     }
 
-    inline int Ship_Slot(const s_game_state& state, id_ship id) {
-        return ship_slots::Slot(state, id);
-    }
-
     inline void Set_Leader_Ship(s_leader_data& leader, const s_ship_data& ship, int16_t legacy_row) {
         leader.Clear_Location();
         leader.ship_location = ship.id;
@@ -129,7 +125,7 @@ namespace game {
 
     inline int Queued_Ship_Row(const s_game_state& state, colony_product product) {
         const auto key = Queued_Ship_Key(product);
-        return Ship_Slot(state, key);
+        return ship_slots::Slot(state, key);
     }
 
     inline int16_t Legacy_Colony_Product(const s_game_state& state, colony_product product) {
@@ -140,7 +136,7 @@ namespace game {
 
     inline int16_t Production_Notice_Code(const s_game_state& state, colony_product product) {
         if (const auto key = Queued_Ship_Key(product); key != NO_SHIP) {
-            const auto row = Ship_Slot(state, key);
+            const auto row = ship_slots::Slot(state, key);
             if (row >= 0) return static_cast<int16_t>(INT16_MIN + row);
         }
         return Legacy_Colony_Product(state, product);

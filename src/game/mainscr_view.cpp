@@ -21,7 +21,7 @@ namespace MAINSCR {
         char unexplored_label[80];
         const char* destination;
         if (HAROLD::Player_Has_Visited(world, MOX::local_player, target_star_idx)) {
-            destination = world.stars.at(game::Star_Key_At_Row(world, target_star_idx)).name;
+            destination = world.stars.at(game::Star_Key_At_Slot(world, target_star_idx)).name;
         } else {
             snprintf(unexplored_label, sizeof(unexplored_label), "(%s)", HAROLD::H_Message(HESTR_094_UNEXPLORED));
             destination = unexplored_label;

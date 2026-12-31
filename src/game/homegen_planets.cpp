@@ -4,7 +4,7 @@ namespace HOMEGEN {
 
     static void Add_Planet_To_System(game::s_game_state& state, int16_t star_idx, int climate_age, bool companion_star) {
         int16_t orbit = Usable_Orbit(state, star_idx);
-        const auto star_id = game::Star_Key_At_Row(state, star_idx);
+        const auto star_id = game::Star_Key_At_Slot(state, star_idx);
         auto& link = state.stars.at(star_id).orbit_planet_ids[orbit];
         const auto existing = link;
 
@@ -22,7 +22,7 @@ namespace HOMEGEN {
     }
 
     static void Generate_Normal_Satellites(game::s_game_state& state, int16_t star_idx, int climate_age, bool* companion_star) {
-        const auto star_id = game::Star_Key_At_Row(state, star_idx);
+        const auto star_id = game::Star_Key_At_Slot(state, star_idx);
         auto& star = state.stars.at(star_id);
         int16_t satellite_count = MAPGEN::Generate_Number_Of_Satellites(state, star);
         for (int16_t i = 0; i < satellite_count; ++i) {
@@ -47,7 +47,7 @@ namespace HOMEGEN {
     }
 
     static bool Star_Has_Planet(const game::s_game_state& state, int16_t star_index) {
-        const auto& star = state.stars.at(game::Star_Key_At_Row(state, star_index));
+        const auto& star = state.stars.at(game::Star_Key_At_Slot(state, star_index));
         if (star.spectral_class == STAR_CLASS_BLACK_HOLE) {
             return false;
         }
@@ -120,7 +120,7 @@ namespace HOMEGEN {
             }
 
             if (target_star_idx < 0 || target_star_idx >= count || list_idx >= count) return;
-            auto* target_star = &state.stars.at(game::Star_Key_At_Row(state, target_star_idx));
+            auto* target_star = &state.stars.at(game::Star_Key_At_Slot(state, target_star_idx));
             if (!Star_Has_Planet(state, target_star_idx)) {
                 const bool generate_normal_satellites = target_star->spectral_class >= STAR_CLASS_BLACK_HOLE;
                 if (generate_normal_satellites) {
@@ -150,7 +150,7 @@ namespace HOMEGEN {
                 }
             }
 
-            const auto& origin = state.stars.at(game::Star_Key_At_Row(state, origin_star_idx));
+            const auto& origin = state.stars.at(game::Star_Key_At_Slot(state, origin_star_idx));
             do {
                 int16_t delta_x, delta_y;
                 CMBTMIS::Coord_Movement(target_star->x, target_star->y, origin.x, origin.y, 10, &delta_x, &delta_y);
@@ -173,7 +173,7 @@ namespace HOMEGEN {
 
     s_planet_data Make_One_Planet(game::s_game_state& state, int16_t star_idx, int16_t orbit_idx,
         int8_t is_food_planet, int climate_age, bool companion_star) {
-        const auto star_id = game::Star_Key_At_Row(state, star_idx);
+        const auto star_id = game::Star_Key_At_Slot(state, star_idx);
         auto& star = state.stars.at(star_id);
 
         if (is_food_planet != 0 && star.spectral_class >= STAR_CLASS_DWARF) {
@@ -193,7 +193,7 @@ namespace HOMEGEN {
     }
 
     int16_t Usable_Orbit(game::s_game_state& state, int16_t star_idx) {
-        const auto& star = state.stars.at(game::Star_Key_At_Row(state, star_idx));
+        const auto& star = state.stars.at(game::Star_Key_At_Slot(state, star_idx));
         int16_t result_orbit = -1;
         bool found = false;
 
@@ -241,7 +241,7 @@ namespace HOMEGEN {
 
     void Set_Special_For_Star_Guarded_By_Monster(game::s_game_state& state, s_star_data& star,
         int16_t monster_type, MAPGEN::s_generation_rolls& rolls, bool allow_monsters) {
-        const auto star_idx = game::Star_Row(state, star.id);
+        const auto star_idx = game::Star_Slot(state, star.id);
         int16_t need_new_special = 0;
 
         int32_t monster_mask = 2;
@@ -282,7 +282,7 @@ namespace HOMEGEN {
 
     void Enforce_3_Planet_Minimum(game::s_game_state& state, int16_t star_idx, int climate_age, bool* companion_star) {
         int8_t planets_in_system = HAROLD::N_Planets_In_System(state, star_idx);
-        auto& star = state.stars.at(game::Star_Key_At_Row(state, star_idx));
+        auto& star = state.stars.at(game::Star_Key_At_Slot(state, star_idx));
 
         const int8_t minimum_planets = (int8_t)MAPGEN::home_system_config.minimum_planets;
         if (planets_in_system < minimum_planets) {

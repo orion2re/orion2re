@@ -75,7 +75,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_settlement_fixture, "AI spends a colony ship even if
     auto& ship = test_ships::Rows(state)[0];
     ship.owner = game::owner_slot{0};
     ship.d.ship_type = SHIP_TYPE_COLONY;
-    ship.position.Set({game::e_ship_location::at_star, star.id});
+    ship.position = {game::e_ship_location::at_star, star.id};
 
     COLONIZE::Find_Colonize_Players(state);
     DOCTEST_REQUIRE(star.colonize_player == game::owner_slot{0});
@@ -144,16 +144,16 @@ DOCTEST_TEST_CASE_FIXTURE(s_settlement_fixture, "same-owner outpost ship does no
     colonies[0].planet_id = game::id_planet{0};
     colonies[0].outpost_flag = 1;
 
-    ships[0].owner = factions::From_Legacy(0);
-    ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1));
+    ships[0].owner = game::owner_slot{0};
+    ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1);
     ships[0].d.ship_type = SHIP_TYPE_OUTPOST;
-    ships[1].owner = factions::From_Legacy(0);
-    ships[1].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1));
+    ships[1].owner = game::owner_slot{0};
+    ships[1].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1);
     ships[1].d.ship_type = SHIP_TYPE_COLONY;
 
     COLONIZE::Find_Colonize_Players(state);
 
-    DOCTEST_CHECK((factions::Legacy_Code(stars[0].colonize_player) == 0));
+    DOCTEST_CHECK((stars[0].colonize_player.code == 0));
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_settlement_fixture, "same-owner outpost ship does not suppress colony base priority") {
@@ -180,15 +180,15 @@ DOCTEST_TEST_CASE_FIXTURE(s_settlement_fixture, "same-owner outpost ship does no
     colonies[1].planet_id = game::id_planet{1};
     colonies[1].outpost_flag = 1;
 
-    ships[0].owner = factions::From_Legacy(0);
-    ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1));
+    ships[0].owner = game::owner_slot{0};
+    ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1);
     ships[0].d.ship_type = SHIP_TYPE_OUTPOST;
 
     TECHDATA::buildings[BUILDING_COLONY_BASE].cost = 100;
 
     COLONIZE::Find_Colonize_Players(state);
 
-    DOCTEST_CHECK((factions::Legacy_Code(stars[0].colonize_player) == 0));
+    DOCTEST_CHECK((stars[0].colonize_player.code == 0));
     DOCTEST_CHECK((colonies[0].buildings[BUILDING_COLONY_BASE] == 1));
     DOCTEST_CHECK((state.players[0].bc == 0));
 }
@@ -252,7 +252,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_settlement_fixture, "founding consumes the chosen sh
 
         s_ship_data ship{};
         ship.id = other;
-        ship.position.Set({game::e_ship_location::at_star, source});
+        ship.position = {game::e_ship_location::at_star, source};
         ship.d.ship_type = outpost ? SHIP_TYPE_OUTPOST : SHIP_TYPE_COLONY;
         test_ships::Rows(state).Replace_Row(1, ship);
         ship.id = replacement;
@@ -356,7 +356,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_settlement_fixture, "online founding uses a creation
     ship.id = hull;
     ship.owner = game::owner_slot{1};
     ship.d.ship_type = SHIP_TYPE_OUTPOST;
-    ship.position.Set({game::e_ship_location::at_star, star});
+    ship.position = {game::e_ship_location::at_star, star};
     test_ships::Rows(state).Replace_Row(0, ship);
     state.next_ship_id = hull.id + 1;
     state.next_colony_id = 70000;

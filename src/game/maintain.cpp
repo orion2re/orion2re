@@ -89,7 +89,7 @@ namespace maintain {
             for (int16_t j = 0; j < static_cast<int16_t>(state.ship_slots.size()); ++j) {
                 if (state.ship_slots[j] == ::game::NO_SHIP) continue;
                 const auto& ship = ship_slots::At(state, j);
-                if (factions::Legacy_Code(ship.owner) == player_idx && ship.status < 5 && ship.d.ship_type == SHIP_TYPE_COMBAT) {
+                if (ship.owner.code == player_idx && ship.status < 5 && ship.d.ship_type == SHIP_TYPE_COMBAT) {
                     for (int32_t k = 0; k < player_count; ++k) {
                         if (eligible_players[k]) {
                             worths[j] += AIPOWER::Ship_Strength_Vs_Ships(state, state.rules.strategic_combat_flag,

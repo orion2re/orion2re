@@ -450,7 +450,7 @@ namespace spy {
             int32_t diplomacy_mode = acting_player_key == framed_player_key ? 3 : 4;
 
             int32_t penalty = -((int32_t)game_random::Random(state, 5) + (int32_t)game_random::Random(state, 15));
-            const auto star = game::Star_Row(state, state.planets.at(planet_id).star_id);
+            const auto star = game::Star_Slot(state, state.planets.at(planet_id).star_id);
             diplomac::Change_Relations(state, (int16_t)penalty, framed_player_key, victim_player_key, diplomacy_mode, star, (int16_t)target_building);
 
             REPORT::Add_Report(state, Make_Report(acting_player_key, s_report_sabotage{

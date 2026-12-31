@@ -50,12 +50,12 @@ struct s_flyer_fixture {
         CMBTMIS::smarter_fighter_retargeting = true;
         CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_RETURN;
         planet_has_defenses = false;
-        MOX::attacking_faction = factions::From_Legacy(0);
-        MOX::defending_faction = factions::From_Legacy(1);
+        MOX::attacking_faction = game::owner_slot{0};
+        MOX::defending_faction = game::owner_slot{1};
         MOX::combat_total_ship_count = 4;
-        MOX::combat_data[1].owner = factions::From_Legacy(0);
-        MOX::combat_data[2].owner = factions::From_Legacy(1);
-        MOX::combat_data[3].owner = factions::From_Legacy(1);
+        MOX::combat_data[1].owner = game::owner_slot{0};
+        MOX::combat_data[2].owner = game::owner_slot{1};
+        MOX::combat_data[3].owner = game::owner_slot{1};
         TECHDATA::weapons[WEAPON_INTERCEPTOR].type = WEAPON_TYPE_FIGHTER;
         s_missile& fighter = MOX::missile[0];
         fighter.type = WEAPON_INTERCEPTOR;
@@ -206,7 +206,7 @@ void s_flyer_fixture::Set_Up_Merge_() {
 
     s_missile* existing = &MOX::missile[0];
     existing->type = WEAPON_NUCLEAR_MISSILE;
-    existing->owner = factions::From_Legacy(1);
+    existing->owner = game::owner_slot{1};
     existing->target_unit_idx = 2;
     existing->x = 100;
     existing->y = 120;
@@ -283,7 +283,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "flyer caps preserve the classic shar
         CMBTMIS::Next_Missile_Id(&slot, game::owner_slot{0});
         DOCTEST_REQUIRE(slot == i);
         MOX::missile[slot].type = WEAPON_NUCLEAR_MISSILE;
-        MOX::missile[slot].owner = factions::From_Legacy(0);
+        MOX::missile[slot].owner = game::owner_slot{0};
     }
     CMBTMIS::Next_Missile_Id(&slot, game::owner_slot{1});
     DOCTEST_CHECK(slot == -1);
@@ -302,7 +302,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "flyer quotas allow 2500 groups per s
             CMBTMIS::Next_Missile_Id(&slot, game::owner_slot{owner});
             DOCTEST_REQUIRE(slot == owner * 2500 + i);
             MOX::missile[slot].type = WEAPON_INTERCEPTOR;
-            MOX::missile[slot].owner = factions::From_Legacy(owner);
+            MOX::missile[slot].owner = game::owner_slot{static_cast<int>(owner)};
         }
         CMBTMIS::Next_Missile_Id(&slot, game::owner_slot{owner});
         DOCTEST_CHECK(slot == -1);
@@ -328,7 +328,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "flyer total and side quotas restrict
     CMBTMIS::Next_Missile_Id(&slot, game::owner_slot{1});
     DOCTEST_CHECK(slot == 2);
     MOX::missile[2].type = WEAPON_PLASMA_TORPEDO;
-    MOX::missile[2].owner = factions::From_Legacy(1);
+    MOX::missile[2].owner = game::owner_slot{1};
     CMBTMIS::Next_Missile_Id(&slot, game::owner_slot{1});
     DOCTEST_CHECK(slot == -1);
     COMBINIT::max_flyers_per_side = 300;
@@ -527,7 +527,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "Plasma Torpedo dissipation preserves
 
     s_missile missile = {};
     missile.type = WEAPON_PLASMA_TORPEDO;
-    missile.owner = factions::From_Legacy(0);
+    missile.owner = game::owner_slot{0};
     missile.travel_dist = 2540;
 
     CMBTMIS::speed_base.plasma_torpedo = 65535;
@@ -764,12 +764,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "returning fighters cross the signed 
 DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "anti-missile fighter can retarget a ship sharing its missile target index") {
     Reset_();
 
-    MOX::attacking_faction = factions::From_Legacy(0);
-    MOX::defending_faction = factions::From_Legacy(1);
+    MOX::attacking_faction = game::owner_slot{0};
+    MOX::defending_faction = game::owner_slot{1};
     MOX::combat_total_ship_count = 3;
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
-    MOX::combat_data[1].owner = factions::From_Legacy(1);
-    MOX::combat_data[2].owner = factions::From_Legacy(1);
+    MOX::combat_data[0].owner = game::owner_slot{0};
+    MOX::combat_data[1].owner = game::owner_slot{1};
+    MOX::combat_data[2].owner = game::owner_slot{1};
 
     TECHDATA::weapons[WEAPON_INTERCEPTOR].type = WEAPON_TYPE_FIGHTER;
     MOX::missile[0].type = WEAPON_INTERCEPTOR;
@@ -1185,7 +1185,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "failed enemy fighter slot memory cle
     MOX::combat_data[3].unit_status = 5;
     s_missile& enemy = MOX::missile[1];
     enemy.type = WEAPON_INTERCEPTOR;
-    enemy.owner = factions::From_Legacy(1);
+    enemy.owner = game::owner_slot{1};
     enemy.quantity = 4;
     enemy.source_unit_idx = 2;
     enemy.target_unit_idx = 1;
@@ -1215,13 +1215,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "failed enemy fighter slot memory cle
 
 DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "disabled smarter targeting keeps classic nearest-ship selection") {
     Reset_();
-    MOX::attacking_faction = factions::From_Legacy(0);
-    MOX::defending_faction = factions::From_Legacy(1);
+    MOX::attacking_faction = game::owner_slot{0};
+    MOX::defending_faction = game::owner_slot{1};
     MOX::combat_total_ship_count = 4;
-    MOX::combat_data[0].owner = factions::From_Legacy(1);
-    MOX::combat_data[1].owner = factions::From_Legacy(0);
-    MOX::combat_data[2].owner = factions::From_Legacy(1);
-    MOX::combat_data[3].owner = factions::From_Legacy(1);
+    MOX::combat_data[0].owner = game::owner_slot{1};
+    MOX::combat_data[1].owner = game::owner_slot{0};
+    MOX::combat_data[2].owner = game::owner_slot{1};
+    MOX::combat_data[3].owner = game::owner_slot{1};
     TECHDATA::weapons[WEAPON_INTERCEPTOR].type = WEAPON_TYPE_FIGHTER;
     s_missile& fighter = MOX::missile[0];
     fighter.type = WEAPON_INTERCEPTOR;
@@ -1240,26 +1240,26 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "disabled smarter targeting keeps cla
 DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smarter fighter targeting chooses fighters but never missiles") {
     Reset_();
     CMBTMIS::smarter_fighter_retargeting = true;
-    MOX::attacking_faction = factions::From_Legacy(0);
-    MOX::defending_faction = factions::From_Legacy(1);
+    MOX::attacking_faction = game::owner_slot{0};
+    MOX::defending_faction = game::owner_slot{1};
     MOX::combat_total_ship_count = 3;
-    MOX::combat_data[0].owner = factions::From_Legacy(1);
-    MOX::combat_data[1].owner = factions::From_Legacy(0);
-    MOX::combat_data[2].owner = factions::From_Legacy(1);
+    MOX::combat_data[0].owner = game::owner_slot{1};
+    MOX::combat_data[1].owner = game::owner_slot{0};
+    MOX::combat_data[2].owner = game::owner_slot{1};
     MOX::combat_data[2].current_speed = 12;
     TECHDATA::weapons[WEAPON_INTERCEPTOR].type = WEAPON_TYPE_FIGHTER;
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
     s_missile& fighter = MOX::missile[0];
     fighter.type = WEAPON_INTERCEPTOR;
     fighter.source_unit_idx = 1;
-    fighter.owner = factions::From_Legacy(0);
+    fighter.owner = game::owner_slot{0};
     fighter.fighter_count = 2;
     fighter.speed = 10;
     MOX::missile[1].type = WEAPON_NUCLEAR_MISSILE;
-    MOX::missile[1].owner = factions::From_Legacy(1);
+    MOX::missile[1].owner = game::owner_slot{1};
     MOX::missile[1].quantity = 4;
     MOX::missile[2].type = WEAPON_INTERCEPTOR;
-    MOX::missile[2].owner = factions::From_Legacy(1);
+    MOX::missile[2].owner = game::owner_slot{1};
     MOX::missile[2].source_unit_idx = 2;
     MOX::missile[2].target_unit_idx = 1;
     MOX::missile[2].quantity = 4;
@@ -1300,13 +1300,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smarter fighter targeting chooses fi
 DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "smarter fighter targeting leaves returning fighters alone and defers defenses") {
     Reset_();
     CMBTMIS::smarter_fighter_retargeting = true;
-    MOX::attacking_faction = factions::From_Legacy(0);
-    MOX::defending_faction = factions::From_Legacy(1);
+    MOX::attacking_faction = game::owner_slot{0};
+    MOX::defending_faction = game::owner_slot{1};
     MOX::combat_total_ship_count = 4;
-    MOX::combat_data[0].owner = factions::From_Legacy(1);
-    MOX::combat_data[1].owner = factions::From_Legacy(0);
-    MOX::combat_data[2].owner = factions::From_Legacy(1);
-    MOX::combat_data[3].owner = factions::From_Legacy(1);
+    MOX::combat_data[0].owner = game::owner_slot{1};
+    MOX::combat_data[1].owner = game::owner_slot{0};
+    MOX::combat_data[2].owner = game::owner_slot{1};
+    MOX::combat_data[3].owner = game::owner_slot{1};
     MOX::combat_data[2].ship_id = game::NO_SHIP;
     MOX::combat_data[2].ftl_type = DRIVE_NO_DRIVE;
     TECHDATA::weapons[WEAPON_INTERCEPTOR].type = WEAPON_TYPE_FIGHTER;
@@ -1392,7 +1392,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "same-round missile stacks still merg
 
 DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "missile stacks from different owners do not merge") {
     Set_Up_Merge_();
-    MOX::missile[1].owner = factions::From_Legacy(2);
+    MOX::missile[1].owner = game::owner_slot{2};
 
     CMBTMIS::Merge_Missile(world, game::current_combat, 1, true);
 

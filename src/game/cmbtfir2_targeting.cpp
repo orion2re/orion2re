@@ -54,7 +54,7 @@ namespace CMBTFIR2 {
                 ((ship.structure_max - ship.structure_damage) + total_internal_space);
         }
 
-        if (factions::Legacy_Code(ship.owner) > 9 && internal_chance > 25) {
+        if (ship.owner.code > 9 && internal_chance > 25) {
             internal_chance = 25;
         }
 

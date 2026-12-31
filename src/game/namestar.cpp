@@ -233,7 +233,7 @@ namespace namestar {
     int8_t Do_Change_Star_Name(game::s_game& owner, int16_t x, int16_t y, int16_t star_idx, int8_t use_animated_popup, char* prompt_text) {
         s_colors colors;
         auto& world = owner.world;
-        const auto star = game::Star_Key_At_Row(world, star_idx);
+        const auto star = game::Star_Key_At_Slot(world, star_idx);
         const auto entry = world.stars.find(star);
         if (entry == world.stars.end()) return 0;
         const auto date = world.stardate;
@@ -243,7 +243,7 @@ namespace namestar {
 
         fonts::Set_Font_Style(3, &colors);
 
-        int16_t current_name_width = fonts::Get_String_Width(world.stars.at(game::Star_Key_At_Row(world, star_idx)).name);
+        int16_t current_name_width = fonts::Get_String_Width(world.stars.at(game::Star_Key_At_Slot(world, star_idx)).name);
         int16_t max_placeholder_width = fonts::Get_String_Width("WWWWWWW");
         int16_t max_name_width = Max_Pixel_Width_Star_Name_Can_Be(world, star_idx);
 
@@ -281,7 +281,7 @@ namespace namestar {
                 break;
             }
 
-            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).orbit_planet_ids[i];
             if (planet_idx != game::NO_PLANET) {
                 if (world.planets.at(planet_idx).colony_id != game::NO_COLONY) {
                     can_change = 0;

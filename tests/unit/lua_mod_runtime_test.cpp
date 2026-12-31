@@ -304,7 +304,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua reads player freight, colonies, ship 
     auto& ship = ships[0];
     ship.owner = factions::From_Player(game::id_player{0});
     ship.status = 1;
-    ship.position.Set({game::e_ship_location::in_flight, game::id_star{1}});
+    ship.position = {game::e_ship_location::in_flight, game::id_star{1}};
     ship.turns_left = 8;
     ship.travelling_speed = 6;
     ship.crew_quality = 2;
@@ -328,20 +328,20 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua reads player freight, colonies, ship 
     ship.d.armor_type = 4;
     ship.d.speed = 5;
     ship.d.combat_speed = 6;
-    ship.d.previous_owner = factions::From_Legacy(1);
+    ship.d.previous_owner = game::owner_slot{1};
     ship.d.cost = 322;
     ship.d.date_of_design = 48000;
     ship.d.special_device_flags[0] = 1 << SPECIAL_BATTLE_PODS;
     ship.d.special_device_flags[4] = -128;
     ship.d.ship_weapon[7] = {9, 4, 3, 1, 32768, 2};
     ships[1].status = 2;
-    ships[1].position.Set({game::e_ship_location::in_wormhole, game::id_star{1}});
+    ships[1].position = {game::e_ship_location::in_wormhole, game::id_star{1}};
     ships[1].x = test_stars::Record(0, world).x;
     ships[1].y = test_stars::Record(0, world).y;
     ships[2].status = 1;
-    ships[2].position.Set({game::e_ship_location::in_flight, game::NO_STAR, game::e_ship_target::antares});
+    ships[2].position = {game::e_ship_location::in_flight, game::NO_STAR, game::e_ship_target::antares};
     ships[3].status = 0;
-    ships[3].position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    ships[3].position = {game::e_ship_location::at_star, game::id_star{0}};
 
     auto& captain = world.leaders[0];
     captain.id = game::id_leader{0};
@@ -591,9 +591,9 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy collections expose complete st
     star.wormhole_star_id = game::NO_STAR;
     test_stars::Record(1, world).wormhole_star_id = game::NO_STAR;
     auto& ship = test_ships::Rows(world)[0];
-    ship.owner = factions::From_Legacy(0);
+    ship.owner = game::owner_slot{0};
     ship.status = 1;
-    ship.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars)));
+    ship.position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars));
     ship.x = 10;
     ship.y = 20;
     auto& first = world.leaders[0];
@@ -744,7 +744,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy structural operations preserve
     candidate.next_planet_id = 70000;
     const auto first_new = candidate.next_planet_id;
     const auto planet_count = candidate.planets.size();
-    const auto replaced_star = game::Star_Key_At_Row(candidate, 1);
+    const auto replaced_star = game::Star_Key_At_Slot(candidate, 1);
     const auto first_hole = std::ranges::find_if(candidate.planet_order, [&](auto key) {
         return candidate.planets.at(key).star_id == replaced_star;
     }) - candidate.planet_order.begin();
@@ -759,7 +759,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy structural operations preserve
 
     CHECK(invoked);
     CHECK(diagnostic.empty());
-    const auto& added_star = candidate.stars.at(game::Star_Key_At_Row(candidate, 1));
+    const auto& added_star = candidate.stars.at(game::Star_Key_At_Slot(candidate, 1));
     CHECK((added_star.x == 70));
     CHECK((added_star.y == 80));
     CHECK(added_star.id != game::id_star{1});

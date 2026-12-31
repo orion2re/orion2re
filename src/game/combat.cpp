@@ -177,7 +177,7 @@ namespace COMBAT {
 
                         if (target != -1) {
                             if (battle.combat_turn < 4 || queue[i].size > 5 || i == 0) {
-                                if (factions::Legacy_Code(queue[i].player) == 8) {
+                                if (queue[i].player.code == 8) {
                                     Beam_Attack(owner, battle, i, target);
                                 } else {
                                     Missile_Attack(world, battle, i, target);
@@ -242,7 +242,7 @@ namespace COMBAT {
             const auto ship_entry = world.ships.find(unit.ship_id);
             auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (ship) {
-                uint8_t player = (uint8_t)factions::Legacy_Code(unit.player);
+                uint8_t player = (uint8_t)unit.player.code;
                 if (engineer[player] <= 0 &&
                     (player >= MAX_PLAYERS || (world.players[player].tech_applications[TECH_APP_ADVANCED_DAMAGE_CONTROL] != TECH_RESEARCH_STATUS_RESEARCHED && world.players[player].traits[TRAIT_CYBERNETIC] == 0))) {
                     if (world.rules.strategic_combat_flag == 1) {
@@ -306,7 +306,7 @@ namespace COMBAT {
                     const auto ship_entry = world.ships.find(unit.ship_id);
                     auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
                     if (unit.status == 0 && ship) {
-                        if ((uint8_t)factions::Legacy_Code(unit.player) == player_idx) {
+                        if ((uint8_t)unit.player.code == player_idx) {
                             if (unit.officer_id == game::NO_LEADER) {
                                 found = true;
                                 ship->officer_id = officer_idx;
@@ -460,10 +460,10 @@ namespace COMBAT {
             const auto lead_entry = world.ships.find(keys.front());
             const auto* lead = lead_entry == world.ships.end() ? nullptr : &lead_entry->second;
             if (!lead) return;
-            player_idx = factions::Legacy_Code(lead->owner);
+            player_idx = lead->owner.code;
         }
 
-        const auto owner = factions::From_Legacy(player_idx);
+        const auto owner = game::owner_slot{static_cast<int>(player_idx)};
         int16_t best_missile = INITSHIP::Best_Missile_Weapon(world, owner);
         int16_t best_beam = INITSHIP::Best_Beam_Weapon(world, owner);
         int16_t best_bomb = INITSHIP::Best_Bomb_Weapon(world, world.rules.strategic_combat_flag, owner);
@@ -500,7 +500,7 @@ namespace COMBAT {
                     q->special_weapon_id = best_strat_special;
                     q->shield_id = best_shield;
 
-                    if ((uint8_t)factions::Legacy_Code(q->player) < 10) {
+                    if ((uint8_t)q->player.code < 10) {
                         q->max_hits = (int16_t)(((int32_t)TECHDATA::hull_data[ship_size].strat_hits * (armor_absorption + 100)) / 100);
                     } else {
                         q->max_hits = TECHDATA::hull_data[ship_size].strat_hits;
@@ -702,7 +702,7 @@ namespace COMBAT {
 
         special_weapon_id = INITSHIP::Best_Strat_Special_Weapon(world, antaran, size_idx);
 
-        ship.player = factions::From_Legacy(8);
+        ship.player = game::owner_slot{8};
         ship.ship_id = game::NO_SHIP;
         ship.size = (uint8_t)size_idx;
         ship.status = 0;
@@ -713,7 +713,7 @@ namespace COMBAT {
         ship.special_weapon_id = special_weapon_id;
         ship.shield_id = shield_id;
 
-        if (factions::Legacy_Code(ship.player) <= 9) {
+        if (ship.player.code <= 9) {
             ship.max_hits = (int16_t)(((int32_t)TECHDATA::hull_data[size_idx].strat_hits * (absorption_percent + 100)) / 100);
         } else {
             ship.max_hits = TECHDATA::hull_data[size_idx].strat_hits;
@@ -747,7 +747,7 @@ namespace COMBAT {
 
         s_qship* qship = &battle.qcombat_data[battle.combat_total_ship_count];
 
-        qship->player = factions::From_Legacy(8);
+        qship->player = game::owner_slot{8};
         qship->ship_id = game::NO_SHIP;
         qship->size = HULL_STAR_FORTRESS;
         qship->status = 0;
@@ -892,7 +892,7 @@ namespace COMBAT {
                 s_qship* ship = &MOX::qcombat_data[i];
                 uint8_t size = ship->size;
                 if (size < SHIP_SIZE_COUNT) {
-                    if (factions::Legacy_Code(ship->player) == MOX::attacking_faction.code) {
+                    if (ship->player.code == MOX::attacking_faction.code) {
                         if (ship->status == 0) {
                             attacker_total_ships[size]++;
                         } else {
@@ -924,7 +924,7 @@ namespace COMBAT {
         if (star_idx == game::ANTARES_POSITION) {
             location_name = string::s_Antares;
         } else if (MOX::cmbt_colony_id == game::NO_COLONY) {
-            location_name = world.stars.at(game::Star_Key_At_Row(world, star_idx)).name;
+            location_name = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).name;
         } else {
             location_name = HACCESS::Get_Planet_Name(world, world.colonies.at(MOX::cmbt_colony_id).planet_id);
         }
@@ -1135,7 +1135,7 @@ namespace COMBAT {
     static std::vector<game::id_ship> Collect_Bombardment_Fleet(const game::s_game_state& world, const s_combat_bomb_result& result) {
         std::vector<game::id_ship> ships;
         const auto planet_idx = world.colonies.at(result.colony_id.get()).planet_id;
-        const auto star_row = game::Star_Row(world, world.planets.at(planet_idx).star_id);
+        const auto star_row = game::Star_Slot(world, world.planets.at(planet_idx).star_id);
         for (const auto key : game::Ships_In_Battle_Orbit(world, star_row, game::Received_Combat_Order(world, star_row))) {
             const auto ship_entry = world.ships.find(key);
             const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;

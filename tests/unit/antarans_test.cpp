@@ -279,7 +279,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "Antaran raid buildup, targeting, 
         const auto& lead = raid->ships.at(raid->ship_slots[0]);
         for (const auto key : raid->ship_slots) {
             const auto& ship = raid->ships.at(key);
-            DOCTEST_CHECK((ship.position.Get() == game::s_ship_location{game::e_ship_location::in_flight, target}));
+            DOCTEST_CHECK((ship.position == game::s_ship_location{game::e_ship_location::in_flight, target}));
             DOCTEST_CHECK(int(ship.status) == 1);
             DOCTEST_CHECK(int(ship.d.size) == antarans::ANTARAN_SHIP_MARAUDER);
             DOCTEST_CHECK(int(ship.crew_quality) == CREW_QUALITY_ELITE);

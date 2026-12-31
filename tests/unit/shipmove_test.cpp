@@ -105,7 +105,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "fuel loss marks out-of-range ships in
     const auto distant = *game::Create_Star(state, {.x = 300});
     test_ships::Rows(state).resize(1);
     ship_slots::Resize(state, 1);
-    test_ships::Rows(state)[0].position.Set({game::e_ship_location::at_star, distant});
+    test_ships::Rows(state)[0].position = {game::e_ship_location::at_star, distant};
     state.players[0].ship_range = 2;
     state.player_count = 1;
     lostship::Mark_Out_Of_Range_Ships(state, game::id_player{0});
@@ -119,7 +119,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "nonplayer slot reuse does not reuse a
     Reset();
     ship_slots::Resize(state, 1);
     state.next_ship_id = 90000;
-    rows[0].owner = factions::From_Legacy(MAX_PLAYERS);
+    rows[0].owner = game::owner_slot{MAX_PLAYERS};
     rows[0].status = 5;
     DOCTEST_REQUIRE(SHIPMOVE::Create_Nonplayer_Ship(state, game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0) == game::id_ship{90000});
     DOCTEST_CHECK(rows[0].id == game::id_ship{90000});
@@ -133,7 +133,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "stopping transit changes location and
     Reset();
     auto* ship = &rows[0];
     ship->status = 2;
-    ship->position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_wormhole, 1, std::ssize(state.stars)));
+    ship->position = legacy_world::Location_From_Slot(game::e_ship_location::in_wormhole, 1, std::ssize(state.stars));
     ship->x = 37;
     ship->y = 19;
     ship->mission = 5;
@@ -172,9 +172,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "hypothetical fleet origins preserve l
                 rows.Replace_Row(i, copy);
             }
             auto& ship = rows[i];
-            ship.owner = factions::From_Legacy(0);
+            ship.owner = game::owner_slot{0};
             ship.status = status;
-            ship.position.Set({static_cast<game::e_ship_location>(status), game::id_star{1}});
+            ship.position = {static_cast<game::e_ship_location>(status), game::id_star{1}};
             ship.x = 120;
             ship.travelling_speed = 6;
             ship.group_has_navigator = 1;
@@ -189,7 +189,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "hypothetical fleet origins preserve l
         for (const auto key : ships) {
             const auto ship_entry = state.ships.find(key);
             auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
-            ship->position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(state.stars)));
+            ship->position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(state.stars));
             ship->x = stars[0].x;
             ship->y = stars[0].y;
         }
@@ -198,7 +198,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "hypothetical fleet origins preserve l
         for (int32_t i = 0; i < 2; ++i) rows[i] = before[i];
 
         s_ship_move_info actual{};
-        SHIPMOVE::Evaluate_Fleet_Move(state, ships, Destination(2), &actual, game::Star_Key_At_Row(state, 0));
+        SHIPMOVE::Evaluate_Fleet_Move(state, ships, Destination(2), &actual, game::Star_Key_At_Slot(state, 0));
         DOCTEST_CHECK(memcmp(&actual, &expected, sizeof(actual)) == 0);
         for (int32_t i = 0; i < 2; ++i) DOCTEST_CHECK(rows[i] == before[i]);
     }
@@ -224,7 +224,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "movement to assigned planet star keep
         test_stars::Reset(state, 9);
         rows[0].d.ship_type = SHIP_TYPE_COLONY;
         rows[0].colonization_target = game::id_planet{70000};
-        rows[0].position.Set(legacy_world::Decode_Stored_Ship_Location(test_case.initial_location, std::ssize(state.stars)));
+        rows[0].position = legacy_world::Decode_Stored_Ship_Location(test_case.initial_location, std::ssize(state.stars));
 
         const game::id_ship ship_list[] = {Bind_Test_Ship(0)};
         s_ship_move_info move_info = {};
@@ -232,7 +232,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "movement to assigned planet star keep
 
         DOCTEST_REQUIRE(SHIPMOVE::Order_Fleet_Move(state, ship_list, Destination(7), &move_info));
 
-        DOCTEST_CHECK(rows[0].position.Get() == legacy_world::Decode_Stored_Ship_Location(test_case.expected_location, std::ssize(state.stars)));
+        DOCTEST_CHECK(rows[0].position == legacy_world::Decode_Stored_Ship_Location(test_case.expected_location, std::ssize(state.stars)));
         DOCTEST_CHECK(rows[0].colonization_target == game::id_planet{70000});
     }
 }
@@ -320,7 +320,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "whole-turn movement updates arrivals 
     ship_slots::Resize(state, 2);
     stars[0].just_visited = game::player_bitmap::From_Byte(1);
     rows[0].status = 1;
-    rows[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars)));
+    rows[0].position = legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars));
     rows[0].travelling_speed = 4;
     rows[0].turns_left = 1;
     rows[1].mission = 7;
@@ -337,10 +337,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "strategic travel advances only the su
     Reset();
     auto& live = state;
     const auto key = Bind_Test_Ship(0);
-    const auto target = game::Star_Key_At_Row(live, 1);
+    const auto target = game::Star_Key_At_Slot(live, 1);
     auto& ship = live.ships.at(key);
     ship.status = 2;
-    ship.position.Set({game::e_ship_location::in_wormhole, target});
+    ship.position = {game::e_ship_location::in_wormhole, target};
     ship.d.ship_type = SHIP_TYPE_COLONY;
     ship.travelling_speed = 4;
     ship.turns_left = 2;
@@ -358,7 +358,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "strategic travel advances only the su
     orion_star.system_special = SYSTEM_SPECIAL_ORION_STAR;
     orion_star.ignore_combat_ships.set_slot(0);
     orion_star.ignore_colony_ships.set_slot(0);
-    const auto origin = game::Star_Key_At_Row(live, 0);
+    const auto origin = game::Star_Key_At_Slot(live, 0);
     arriving->stars.at(origin).just_visited.set_slot(0);
     arriving->stars.at(origin).ignore_combat_ships.set_slot(0);
     travelling->stars.at(origin).just_visited.set_slot(0);
@@ -371,7 +371,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "strategic travel advances only the su
     SHIPMOVE::Unmark_Just_Built_AI_Ships(*arriving);
     SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags(*arriving);
     const auto& docked = arriving->ships.at(key);
-    DOCTEST_CHECK((docked.position.Get() == game::s_ship_location{game::e_ship_location::at_star, target}));
+    DOCTEST_CHECK((docked.position == game::s_ship_location{game::e_ship_location::at_star, target}));
     DOCTEST_CHECK(int(docked.x) == 120);
     DOCTEST_CHECK(int(docked.status) == 0);
     DOCTEST_CHECK(int(docked.turns_left) == 1);
@@ -392,7 +392,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "strategic travel advances only the su
     const auto arrived = std::make_unique<game::s_game_state>(*arriving);
     SHIPMOVE::Move_All_Ships_Toward_Stars(*travelling, false);
     const auto& moving = travelling->ships.at(key);
-    DOCTEST_CHECK((moving.position.Get() == game::s_ship_location{game::e_ship_location::in_flight, target}));
+    DOCTEST_CHECK((moving.position == game::s_ship_location{game::e_ship_location::in_flight, target}));
     DOCTEST_CHECK(int(moving.status) == 1);
     DOCTEST_CHECK(int(moving.x) == 120);
     DOCTEST_CHECK(int(moving.turns_left) == 1);
@@ -446,7 +446,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "keyed fleet movement preserves depart
     ship.status = 1;
     ship.x = 30;
     ship.travelling_speed = 7;
-    ship.position.Set({game::e_ship_location::in_flight, game::id_star{1}});
+    ship.position = {game::e_ship_location::in_flight, game::id_star{1}};
     test_ships::Rows(state).Replace_Row(0, ship);
     ship.id = escort;
     ship.travelling_speed = 4;
@@ -479,8 +479,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "fleet movement reads and writes the s
     Reset();
     const auto key = Bind_Test_Ship(0);
     auto detached = std::make_unique<game::s_game_state>(state);
-    const auto source = game::Star_Key_At_Row(*detached, 0);
-    const auto target = game::Star_Key_At_Row(*detached, 1);
+    const auto source = game::Star_Key_At_Slot(*detached, 0);
+    const auto target = game::Star_Key_At_Slot(*detached, 1);
     detached->stars.at(source).has_stargate.set_slot(0);
     detached->stars.at(target).has_stargate.set_slot(0);
     const auto before = state.ships.at(key);
@@ -558,10 +558,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "a player order is cancelled when conf
     ship.status = 1;
     ship.x = 30;
     ship.travelling_speed = 4;
-    ship.position.Set({game::e_ship_location::in_flight, game::id_star{0}});
+    ship.position = {game::e_ship_location::in_flight, game::id_star{0}};
     test_ships::Rows(state).Replace_Row(0, ship);
     ship.id = game::id_ship{90001};
-    ship.position.Set({game::e_ship_location::in_flight, game::id_star{1}});
+    ship.position = {game::e_ship_location::in_flight, game::id_star{1}};
     // The combined fleet takes longer than this target fleet's current ETA.
     ship.turns_left = 0;
     test_ships::Rows(state).Replace_Row(1, ship);
@@ -587,7 +587,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "captain transfer preview restores key
     ship.x = 30;
     ship.travelling_speed = 4;
     ship.officer_id = game::id_leader{0};
-    ship.position.Set({game::e_ship_location::in_flight, game::id_star{1}});
+    ship.position = {game::e_ship_location::in_flight, game::id_star{1}};
     test_ships::Rows(state).Replace_Row(0, ship);
     test_ships::Rows(state).Replace_Row(1, s_ship_data{.officer_id = game::NO_LEADER, .id = game::id_ship{90001}});
 
@@ -607,7 +607,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "ETA recalculation simulates a moving 
     Reset();
     auto& ship = rows[0];
     ship.status = 2;
-    ship.position.Set({game::e_ship_location::in_wormhole, game::id_star{1}});
+    ship.position = {game::e_ship_location::in_wormhole, game::id_star{1}};
     ship.travelling_speed = UINT8_MAX;
     ship.turns_left = 1;
     stars[1].x = 7800; // More than one simulated step at 255 x 30 units.
@@ -623,7 +623,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "combat-ignore cleanup keeps flags onl
     test_colonies::Record(0, state).owner = legacy_world::Decode_Player_Slot(1);
     test_colonies::Record(0, state).planet_id = game::id_planet{0};
     test_planets::Record(0, state).star_id = game::id_star{0};
-    rows[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 1, std::ssize(state.stars)));
+    rows[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 1, std::ssize(state.stars));
     stars[0].ignore_combat_ships = game::player_bitmap::From_Byte(1);
     stars[1].ignore_combat_ships = game::player_bitmap::From_Byte(1);
     SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags(state);
@@ -635,7 +635,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "hyperspace beasts report the lost shi
     Reset();
     state.player_count = 2;
     rows[0].status = 1;
-    rows[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars)));
+    rows[0].position = legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars));
     rows[0].officer_id = game::id_leader{0};
     SHIPMOVE::Do_Hyperspace_Beast(owner, game::id_player{0});
     DOCTEST_CHECK(TEST_SHIPMOVE::pooled_officer == 0);
@@ -660,9 +660,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "survival pods transfer a beast victim
     state.players[0].tech_applications[TECH_APP_SURVIVAL_PODS] = TECH_RESEARCH_STATUS_RESEARCHED;
     for (int i = 0; i < 2; ++i) {
         auto& ship = rows[i];
-        ship.owner = factions::From_Legacy(0);
+        ship.owner = game::owner_slot{0};
         ship.status = 1;
-        ship.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars)));
+        ship.position = legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars));
         ship.travelling_speed = 4;
         ship.d.ship_type = SHIP_TYPE_COMBAT;
     }
@@ -686,14 +686,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "new nonplayer ship lifetime advances 
 
     const auto first = SHIPMOVE::Create_Nonplayer_Ship(state, game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0);
     DOCTEST_REQUIRE(first != game::NO_SHIP);
-    DOCTEST_CHECK(game::Ship_Slot(state, first) == 0);
+    DOCTEST_CHECK(::ship_slots::Slot(state, first) == 0);
     DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(state, 0) == 1);
 
     rows[0].status = 5;
     const auto second = SHIPMOVE::Create_Nonplayer_Ship(state, game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0);
     DOCTEST_REQUIRE(second != game::NO_SHIP);
     DOCTEST_CHECK(second != first);
-    DOCTEST_CHECK(game::Ship_Slot(state, second) == 0);
+    DOCTEST_CHECK(::ship_slots::Slot(state, second) == 0);
     DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(state, 0) == 2);
 }
 
@@ -720,7 +720,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "in-flight recalculation preserves dep
 
     state.players[0].ship_speed = 8;
     rows[0].status = 1;
-    rows[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars)));
+    rows[0].position = legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars));
     rows[0].x = 30;
     rows[0].travelling_speed = 4;
 
@@ -739,7 +739,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "in-flight recalculation keeps route a
 
     state.players[0].ship_range = 0;
     rows[0].status = 1;
-    rows[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars)));
+    rows[0].position = legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars));
     rows[0].x = 30;
     rows[0].travelling_speed = 4;
 
@@ -896,7 +896,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "Phase Shifter leaves Navigator and Ju
     DOCTEST_CHECK(move_info.traveling_speed == 254);
     DOCTEST_REQUIRE(SHIPMOVE::Order_Fleet_Move(state, ship_list, Destination(1), &move_info));
     rows[0].status = 1;
-    rows[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars)));
+    rows[0].position = legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars));
     rows[0].x = 30;
     SHIPMOVE::Evaluate_Fleet_Move(state, ship_list, Destination(1), &move_info);
     DOCTEST_CHECK(move_info.traveling_speed == 254);
@@ -920,7 +920,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "Phase Shifter is not reapplied to in-
     DOCTEST_REQUIRE(move_info.traveling_speed == 8);
     DOCTEST_REQUIRE(SHIPMOVE::Order_Fleet_Move(state, ship_list, Destination(1), &move_info));
     rows[0].status = 1;
-    rows[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars)));
+    rows[0].position = legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars));
     rows[0].x = 30;
     state.players[0].ship_speed = 6;
 
@@ -987,7 +987,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "jump gate speed preserves the complet
         DOCTEST_CHECK_FALSE(TEST_SHIPMOVE::Navigator_Pointer_Supplied_());
 
         rows[0].status = 1;
-        rows[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars)));
+        rows[0].position = legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(state.stars));
         rows[0].x = 30;
         rows[0].travelling_speed = test_case.stored_speed;
         rows[0].special_device_damage_flags[0] = 1;
@@ -1053,8 +1053,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "fleet orders confirm a split and merg
         ship.travelling_speed = 4;
         ship.turns_left = 0; // Both existing fleets will get a delay warning.
         ship.officer_id = game::NO_LEADER;
-        ship.position.Set({game::e_ship_location::in_flight, (id == selected || id == remaining)
-            ? original.star_id.get() : destination.star_id.get()});
+        ship.position = {game::e_ship_location::in_flight, (id == selected || id == remaining)
+            ? original.star_id.get() : destination.star_id.get()};
     }
 
     using result = SHIPMOVE::e_fleet_order_result;
@@ -1130,9 +1130,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "splitting an in-flight fleet recalcul
     for (int16_t i = 0; i < 2; ++i) {
         Bind_Test_Ship(i);
         auto& ship = rows[i];
-        ship.owner = factions::From_Legacy(0);
+        ship.owner = game::owner_slot{0};
         ship.status = 1;
-        ship.position.Set({game::e_ship_location::in_flight, game::id_star{1}});
+        ship.position = {game::e_ship_location::in_flight, game::id_star{1}};
         ship.x = 30;
         ship.y = 0;
         ship.group_has_navigator = 2;
@@ -1164,7 +1164,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "joining an in-flight fleet updates on
     for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
         Bind_Test_Ship(i);
         s_ship_data& ship = rows[i];
-        ship.owner = factions::From_Legacy(0);
+        ship.owner = game::owner_slot{0};
         ship.officer_id = game::NO_LEADER;
         ship.x = 30;
         ship.y = 0;
@@ -1172,7 +1172,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "joining an in-flight fleet updates on
     for (int16_t i = 1; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
         auto& ship = rows[i];
         ship.status = 1;
-        ship.position.Set({game::e_ship_location::in_flight, game::id_star{i == 3 ? 1u : 2u}});
+        ship.position = {game::e_ship_location::in_flight, game::id_star{i == 3 ? 1u : 2u}};
         ship.travelling_speed = 4;
     }
 
@@ -1194,9 +1194,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "complete in-flight fleet can return t
     stars[2].x = 240;
     for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
         s_ship_data& ship = rows[i];
-        ship.owner = factions::From_Legacy(0);
+        ship.owner = game::owner_slot{0};
         ship.status = 1;
-        ship.position.Set({game::e_ship_location::in_flight, game::id_star{1}});
+        ship.position = {game::e_ship_location::in_flight, game::id_star{1}};
         ship.x = 30;
         ship.travelling_speed = 7;
         ship.officer_id = game::NO_LEADER;
@@ -1226,9 +1226,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "prior jump gate destination does not 
     stars[2].x = 240;
     for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
         s_ship_data& ship = rows[i];
-        ship.owner = factions::From_Legacy(0);
+        ship.owner = game::owner_slot{0};
         ship.status = 1;
-        ship.position.Set({game::e_ship_location::in_flight, game::id_star{2}});
+        ship.position = {game::e_ship_location::in_flight, game::id_star{2}};
         ship.x = 30;
         ship.travelling_speed = 4;
         ship.officer_id = game::NO_LEADER;
@@ -1251,7 +1251,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "prior jump gate destination does not 
     for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
         auto& ship = rows[i];
         ship.status = 1;
-        ship.position.Set({game::e_ship_location::in_flight, game::id_star{2}});
+        ship.position = {game::e_ship_location::in_flight, game::id_star{2}};
         ship.x = 30;
         ship.prior_jump_gate_destination = game::id_star{1};
         ship.prior_jump_gate_stardate = state.stardate;
@@ -1275,7 +1275,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "detached jump gate redirects use the 
     ship.x = 30;
     ship.travelling_speed = 7;
     ship.special_device_damage_flags[0] = SHIPMOVE::JUMP_GATE_ROUTE_MASK;
-    ship.position.Set({game::e_ship_location::in_flight, game::id_star{1}});
+    ship.position = {game::e_ship_location::in_flight, game::id_star{1}};
     const auto live_before = std::make_unique<game::s_game_state>(live);
 
     s_ship_move_info move{};
@@ -1300,10 +1300,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "detached wormholes choose and relocat
     auto draft = std::make_unique<game::s_game_state>(live);
     draft->random_seed = 0;
     s_ship_data ship{};
-    ship.owner = factions::From_Legacy(0);
+    ship.owner = game::owner_slot{0};
     ship.status = 1;
     ship.turns_left = 2;
-    ship.position.Set({game::e_ship_location::in_flight, game::id_star{1}});
+    ship.position = {game::e_ship_location::in_flight, game::id_star{1}};
     ship.id = first;
     draft->ships.at(first) = ship;
     ship.id = escort;
@@ -1327,21 +1327,21 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "unstable wormhole accepts a fleet wit
     Reset();
     rows[0].status = 1;
     rows[0].turns_left = 1;
-    rows[0].position.Set({game::e_ship_location::in_flight, game::id_star{1}});
+    rows[0].position = {game::e_ship_location::in_flight, game::id_star{1}};
 
     s_wormhole_data result = {};
     SHIPMOVE::Do_Wormhole_Event(state, game::id_player{0}, &result);
 
     DOCTEST_CHECK(result.success == 1);
     DOCTEST_CHECK(rows[0].status == 0);
-    DOCTEST_CHECK((rows[0].position.Get() == game::s_ship_location{game::e_ship_location::at_star, game::id_star{1}}));
+    DOCTEST_CHECK((rows[0].position == game::s_ship_location{game::e_ship_location::at_star, game::id_star{1}}));
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "unstable wormhole excludes a fleet already arriving") {
     Reset();
     rows[0].status = 1;
     rows[0].turns_left = 0;
-    rows[0].position.Set({game::e_ship_location::in_flight, game::id_star{1}});
+    rows[0].position = {game::e_ship_location::in_flight, game::id_star{1}};
 
     s_wormhole_data result = {};
     SHIPMOVE::Do_Wormhole_Event(state, game::id_player{0}, &result);
@@ -1359,11 +1359,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "unstable wormhole can select Antares 
     const game::s_ship_location destinations[] = {valid, antares, missing};
     for (int i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
         auto& ship = rows[i];
-        ship.owner = factions::From_Legacy(0);
+        ship.owner = game::owner_slot{0};
         ship.officer_id = game::NO_LEADER;
         ship.status = 1;
         ship.turns_left = 1;
-        ship.position.Set(destinations[i]);
+        ship.position = destinations[i];
     }
 
     s_wormhole_data result{};
@@ -1374,9 +1374,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "unstable wormhole can select Antares 
     DOCTEST_CHECK((rows[0].status == 1));
     DOCTEST_CHECK((rows[1].status == 0));
     DOCTEST_CHECK(game::Ship_Orbit_Row(state, rows[1].position) == game::ANTARES_POSITION);
-    DOCTEST_CHECK(rows[2].position.Get() == missing);
+    DOCTEST_CHECK(rows[2].position == missing);
 
-    DOCTEST_REQUIRE(rows[0].position.Get() == valid);
+    DOCTEST_REQUIRE(rows[0].position == valid);
     SHIPMOVE::Do_Wormhole_Event(state, game::id_player{0}, &result);
     DOCTEST_CHECK(result.success == 1);
     DOCTEST_CHECK(result.destination.star_id.get() == valid.star_id);

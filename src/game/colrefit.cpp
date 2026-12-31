@@ -20,7 +20,7 @@ namespace COLREFIT {
         game::id_ship refit_target = game::NO_SHIP;
 
         bool Can_List_Ship(const s_ship_data& ship) {
-            return factions::Legacy_Code(ship.owner) == MOX::Legacy_Local_Player_Slot() && ship.status >= 0 && ship.status < 3 &&
+            return ship.owner.code == legacy_world::Encode_Player_Slot(MOX::local_player) && ship.status >= 0 && ship.status < 3 &&
                 ship.position.kind == game::e_ship_location::at_star && ship.position.target == game::e_ship_target::star &&
                 ship.position.star_id == MOX::screen_star_id && ship.d.ship_type == SHIP_TYPE_COMBAT;
         }
@@ -212,7 +212,7 @@ namespace COLREFIT {
                 } else {
                     const auto colony = world.colonies.find(COLONY::screen_colony_id);
                     if (colony != world.colonies.end() && COLCALC::Colony_Can_Build_Product(world, &colony->second, game::Queued_Ship_Product(key))) {
-                        if (factions::Legacy_Code(ship->d.previous_owner) == MOX::Legacy_Local_Player_Slot()) {
+                        if (ship->d.previous_owner.code == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                             const auto officer = ship->officer_id;
                             if (officer == game::NO_LEADER) {
                                 COLREFIT::esc = 1;
@@ -225,7 +225,7 @@ namespace COLREFIT {
                                 const bool move_officer = GENDRAW::Do_Confirmation_Box(owner, text) != 0;
                                 ship = Find_Refit_Ship(world, key);
                                 COLREFIT::esc = 1;
-                                if (!ship || ship->officer_id != officer || factions::Legacy_Code(ship->d.previous_owner) != MOX::Legacy_Local_Player_Slot()) {
+                                if (!ship || ship->officer_id != officer || ship->d.previous_owner.code != legacy_world::Encode_Player_Slot(MOX::local_player)) {
                                     return game::NO_SHIP;
                                 }
                                 if (move_officer) {
@@ -445,7 +445,7 @@ namespace COLREFIT {
             return;
         }
 
-        if (factions::Legacy_Code(ship->d.previous_owner) != MOX::Legacy_Local_Player_Slot()) {
+        if (ship->d.previous_owner.code != legacy_world::Encode_Player_Slot(MOX::local_player)) {
             COLONY::Set_Colony_Font_To_Red(1, 1);
             char* text = ESTRINGS::E_Strings(0xD8);
             BILL::Squeeze_Paragraph_Centered(x_offset + 161, y_offset + 49, 55, 56, text, 2);
@@ -484,7 +484,7 @@ namespace COLREFIT {
         const auto* ship = Find_Refit_Ship(world, refit_target);
         if (!ship) return;
         char buffer[476];
-        int16_t player_num = MOX::Legacy_Local_Player_Slot();
+        int16_t player_num = legacy_world::Encode_Player_Slot(MOX::local_player);
 
         for (int16_t design_idx = 0; design_idx < SHIP_SIZE_COUNT; ++design_idx) {
             int32_t font_color = 0;

@@ -164,7 +164,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
         const char* Star_Name_(const game::s_game_state& world, int16_t star, char* buffer, size_t buffer_size) {
             if (star >= 0 && star < std::ssize(world.stars)) {
                 snprintf(buffer, buffer_size, "%d: %.15s", (int)star,
-                    world.stars.at(game::Star_Key_At_Row(world, star)).name);
+                    world.stars.at(game::Star_Key_At_Slot(world, star)).name);
             } else {
                 snprintf(buffer, buffer_size, "%d: invalid", (int)star);
             }
@@ -580,7 +580,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 matching_nebula >= 0 ? "yes" : "no");
             ImGui::Text("First matching nebula: %d", (int)matching_nebula);
             if (star_count > 0) {
-                const s_star_data& star = world.stars.at(game::Star_Key_At_Row(world, g_nebula_star));
+                const s_star_data& star = world.stars.at(game::Star_Key_At_Slot(world, g_nebula_star));
                 int16_t star_nebula = -1;
                 for (int16_t index = 0; index < count; ++index) {
                     if (Point_In_Nebula_Safe_(world, star.x, star.y, index)) {

@@ -87,14 +87,14 @@ namespace TEST_COMBAT_REPAIR {
         MOX::combat_total_ship_count = 2;
         test_stars::Resize(2, world);
         world.player_count = 2;
-        MOX::attacking_faction = factions::From_Legacy(0);
-        MOX::defending_faction = factions::From_Legacy(1);
+        MOX::attacking_faction = game::owner_slot{0};
+        MOX::defending_faction = game::owner_slot{1};
         MOX::local_player = game::id_player{0};
         MOX::net_flag = 0;
         MOX::cmbt_colony_id = game::NO_COLONY;
         MOX::bio_weapon_flag = 0;
-        combat_data[0].owner = factions::From_Legacy(0);
-        combat_data[1].owner = factions::From_Legacy(1);
+        combat_data[0].owner = game::owner_slot{0};
+        combat_data[1].owner = game::owner_slot{1};
         combat_data[0].stasis_source_idx = COMBAT_SHIP_NONE;
         combat_data[1].stasis_source_idx = COMBAT_SHIP_NONE;
         combat_data[0].black_hole_source_idx = COMBAT_SHIP_NONE;
@@ -162,7 +162,7 @@ namespace TEST_COMBAT_REPAIR {
 
     void Set_Black_Hole_Target_(int16_t ship_idx, int8_t owner, bool time_warp) {
         s_combat_data& ship = combat_data[ship_idx];
-        ship.owner = factions::From_Legacy(owner);
+        ship.owner = game::owner_slot{static_cast<int>(owner)};
         ship.stasis_source_idx = COMBAT_SHIP_NONE;
         ship.black_hole_source_idx = 0;
         ship.black_hole_flag = 2;
@@ -194,7 +194,7 @@ namespace TEST_COMBAT_REPAIR {
 
     void Set_Maintenance_Ship_(int16_t ship_idx, bool time_warp) {
         s_combat_data& ship = combat_data[ship_idx];
-        ship.owner = factions::From_Legacy(0);
+        ship.owner = game::owner_slot{0};
         ship.unit_status = 0;
         ship.stasis_source_idx = COMBAT_SHIP_NONE;
         ship.shield_type = 1;
@@ -267,16 +267,16 @@ namespace TEST_COMBINIT {
         combat_data[1] = {};
         ships[0] = {};
 
-        MOX::attacking_faction = factions::From_Legacy(owner);
-        MOX::defending_faction = factions::From_Legacy(previous_owner);
+        MOX::attacking_faction = game::owner_slot{static_cast<int>(owner)};
+        MOX::defending_faction = game::owner_slot{static_cast<int>(previous_owner)};
 
-        combat_data[1].owner = factions::From_Legacy(owner);
-        combat_data[1].previous_owner = factions::From_Legacy(previous_owner);
+        combat_data[1].owner = game::owner_slot{static_cast<int>(owner)};
+        combat_data[1].previous_owner = game::owner_slot{static_cast<int>(previous_owner)};
         combat_data[1].ship_id = TEST_COMBAT_REPAIR::Bind_Ship(world, 0);
         combat_data[1].officer_id = game::NO_LEADER;
         combat_data[1].is_captured = 1;
 
-        ships[0].owner = factions::From_Legacy(previous_owner);
+        ships[0].owner = game::owner_slot{static_cast<int>(previous_owner)};
         ships[0].officer_id = game::NO_LEADER;
         ships[0].d.speed = strategic_speed;
         ships[0].d.combat_speed = 0;
@@ -329,7 +329,7 @@ namespace TEST_COMBINIT {
 
     void Set_Strategic_Missile_Ammo_(game::s_game_state& world, uint8_t ammo) {
         auto& ship = test_ships::Rows(world)[0];
-        ship.owner = factions::From_Legacy(0);
+        ship.owner = game::owner_slot{0};
         ship.officer_id = game::NO_LEADER;
         ship.d.ship_type = SHIP_TYPE_COMBAT;
         ship.d.ship_weapon[0].type = WEAPON_NUCLEAR_MISSILE;
@@ -385,7 +385,7 @@ namespace TEST_COMBINIT {
         bool with_station) {
         int16_t combat_idx = 1;
         if (with_station) {
-            combat_data[combat_idx].owner = factions::From_Legacy(1);
+            combat_data[combat_idx].owner = game::owner_slot{1};
             combat_data[combat_idx].ship_id = game::NO_SHIP;
             combat_data[combat_idx].ftl_type = DRIVE_NO_DRIVE;
             combat_data[combat_idx].size_class = SHIP_SIZE_HUGE;
@@ -396,13 +396,13 @@ namespace TEST_COMBINIT {
         }
 
         for (int16_t i = 0; i < attacker_count; ++i) {
-            combat_data[combat_idx].owner = factions::From_Legacy(0);
+            combat_data[combat_idx].owner = game::owner_slot{0};
             combat_data[combat_idx].ship_id = TEST_COMBAT_REPAIR::Bind_Ship(world, combat_idx);
             combat_data[combat_idx].size_class = size_class;
             ++combat_idx;
         }
         for (int16_t i = 0; i < defender_count; ++i) {
-            combat_data[combat_idx].owner = factions::From_Legacy(1);
+            combat_data[combat_idx].owner = game::owner_slot{1};
             combat_data[combat_idx].ship_id = TEST_COMBAT_REPAIR::Bind_Ship(world, combat_idx);
             combat_data[combat_idx].size_class = size_class;
             ++combat_idx;
@@ -423,7 +423,7 @@ namespace TEST_COMBINIT {
         for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
             const s_combat_data* ship = &combat_data[i];
             if (!COMBINIT::Is_Combat_Satellite(ship) &&
-                factions::Legacy_Code(ship->owner) == owner &&
+                ship->owner.code == owner &&
                 ship->x == x &&
                 ship->y == y) {
                 ++count;
@@ -444,7 +444,7 @@ namespace TEST_COMBINIT {
         for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
             const s_combat_data* ship = &combat_data[i];
             if (!COMBINIT::Is_Combat_Satellite(ship) &&
-                factions::Legacy_Code(ship->owner) != MOX::attacking_faction.code &&
+                ship->owner != MOX::attacking_faction &&
                 COMBINIT::Ship_Can_Deploy_At(world,
                     ship->x, ship->y, stationary_ship_idx) == 0) {
                 return false;

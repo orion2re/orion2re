@@ -31,7 +31,7 @@ namespace TEST_STASIS_AREA_EFFECTS {
         TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
 
         for (s_combat_data& ship : combat_data) {
-            ship.owner = factions::From_Legacy(1);
+            ship.owner = game::owner_slot{1};
             ship.officer_id = game::NO_LEADER;
             ship.stasis_source_idx = COMBAT_SHIP_NONE;
             ship.black_hole_source_idx = COMBAT_SHIP_NONE;
@@ -40,8 +40,8 @@ namespace TEST_STASIS_AREA_EFFECTS {
 
         MOX::combat_total_ship_count = 2;
         MOX::combat_attacker_count = 1;
-        MOX::attacking_faction = factions::From_Legacy(0);
-        MOX::defending_faction = factions::From_Legacy(1);
+        MOX::attacking_faction = game::owner_slot{0};
+        MOX::defending_faction = game::owner_slot{1};
         COMBAT1::continuous_bhg = 0;
         COMBINIT::satellite_size_class_plus_one = 0;
         CMBTFIR2::combat_bonus = {

@@ -984,8 +984,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "odd satellite hull allocation matches
     DOCTEST_CHECK(satellite->weapons[2].count == 1);
     DOCTEST_CHECK(satellite->weapons[3].count == 2);
 
-    int accuracy = AIPOWER::Base_Generic_Ocv(world, legacy_world::Player_Id(0)) -
-                   AIPOWER::Base_Generic_Dcv(world, legacy_world::Player_Id(0)) + 100;
+    int accuracy = AIPOWER::Base_Generic_Ocv(world, game::id_player{0}) -
+                   AIPOWER::Base_Generic_Dcv(world, game::id_player{0}) + 100;
     if (accuracy < 10) accuracy = 10;
     if (accuracy > 100) accuracy = 100;
     const int shield = AIPOWER::Get_Best_Ship_Shield_Value(world, TECHDATA::shields, game::owner_slot{0});
@@ -1003,7 +1003,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "odd satellite hull allocation matches
     if (expected_strength <= 1) expected_strength = 1;
     expected_strength = expected_strength * 75 / 100;
 
-    DOCTEST_CHECK(AIPOWER::Satelite_Strength_Vs_Ships(world, MOX::settings.strategic_combat_flag, 1, legacy_world::Player_Id(0), legacy_world::Player_Id(0)) ==
+    DOCTEST_CHECK(AIPOWER::Satelite_Strength_Vs_Ships(world, MOX::settings.strategic_combat_flag, 1, game::id_player{0}, game::id_player{0}) ==
                   expected_strength);
 }
 

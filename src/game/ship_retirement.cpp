@@ -2,10 +2,10 @@
 
 namespace SHIPS {
     void Kill_Ship(game::s_game_state& state, s_ship_data& ship) {
-        if (factions::Legacy_Code(ship.owner) < 0 || factions::Legacy_Code(ship.owner) > 15) {
+        if (ship.owner.code < 0 || ship.owner.code > 15) {
             char message[200];
             snprintf(message, sizeof(message), "Invalid ship owner: ship key %lu, owner %d, stardate %ld",
-                static_cast<unsigned long>(ship.id.id), static_cast<int>(factions::Legacy_Code(ship.owner)), static_cast<long>(state.stardate));
+                static_cast<unsigned long>(ship.id.id), static_cast<int>(ship.owner.code), static_cast<long>(state.stardate));
             exitm::Exit_With_Message(message);
         }
 
@@ -19,7 +19,7 @@ namespace SHIPS {
         ship.officer_id = game::NO_LEADER;
 
         // Keep the retired record for reports and preserve the 1.31 state fields.
-        ship.position.Set(game::NO_SHIP_LOCATION);
+        ship.position = game::NO_SHIP_LOCATION;
         entity_allocation::Retire_Ship(state, ship);
     }
 

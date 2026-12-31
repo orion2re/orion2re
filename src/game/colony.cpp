@@ -423,7 +423,7 @@ namespace COLONY {
         }
 
         int16_t picture_num = (int16_t)ship.d.picture_num;
-        int16_t previous_owner = factions::Legacy_Code(ship.d.previous_owner);
+        int16_t previous_owner = ship.d.previous_owner.code;
 
         if (picture_num != ship_bitm_n || (int32_t)previous_owner != g_ship_player_n) {
             ship_bitm_n = picture_num;
@@ -737,7 +737,7 @@ namespace COLONY {
             COLSYSDI::Draw_Col_Sys_Disp_Last_Scanned(world, 7, 24);
         } else if (drawing_display == 1) {
             if (g_scanned_star != -1) {
-                const s_star_data* star = &world.stars.at(game::Star_Key_At_Row(world, g_scanned_star));
+                const s_star_data* star = &world.stars.at(game::Star_Key_At_Slot(world, g_scanned_star));
                 Print_Sys_Disp_Scanned_String(star->name);
 
                 Box_Galaxy_Map_Star(world, g_scanned_star, 1);
@@ -1166,7 +1166,7 @@ namespace COLONY {
 
         if (COLONY::ship_bitm_n != ship_picture_num) {
             COLONY::ship_bitm_n = ship_picture_num;
-            COLONY::g_ship_player_n = (int32_t)MOX::Legacy_Local_Player_Slot();
+            COLONY::g_ship_player_n = (int32_t)legacy_world::Encode_Player_Slot(MOX::local_player);
 
             s_animation_header* ship_seg = KEN::Get_Ship_Picture_Seg(world, factions::From_Player(MOX::local_player), ship_picture_num);
             bitmap::Draw_Picture_To_Bitmap(COLONY::ship_bitm, ship_seg);
@@ -1676,7 +1676,7 @@ namespace COLONY {
                             if (col_idx != game::NO_COLONY &&
                                 world.colonies.at(col_idx).outpost_flag != 1 &&
                                 col_idx != COLONY::colony_handle &&
-                                legacy_world::Encode_Player_Slot(world.colonies.at(col_idx).owner) == MOX::Legacy_Local_Player_Slot()) {
+                                legacy_world::Encode_Player_Slot(world.colonies.at(col_idx).owner) == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                                 MOX::screen_star_id = COLONY::sys_disp_star_handle;
                                 COLONY::screen_colony_id = col_idx;
 
@@ -1724,7 +1724,7 @@ namespace COLONY {
                 }
                 COLONY::drawing_display = 0;
                 COLONY::full_draw = 1;
-                COLONY::sys_disp_star_handle = game::Star_Key_At_Row(world, scanned_val_out);
+                COLONY::sys_disp_star_handle = game::Star_Key_At_Slot(world, scanned_val_out);
                 COLONY::g_scanned_planet = game::NO_PLANET;
             }
         } else if (COLONY::drawing_display == 2) {

@@ -59,8 +59,8 @@ struct s_planet_summary_fixture {
         test_ships::Rows(world).Set_Key_At_Row(0, game::id_ship{90000});
         world.next_ship_id = 90001;
         auto& ship = test_ships::Rows(world)[0];
-        ship.owner = factions::From_Legacy(side);
-        ship.position.Set(legacy_world::Decode_Stored_Ship_Location(location, std::ssize(world.stars)));
+        ship.owner = game::owner_slot{static_cast<int>(side)};
+        ship.position = legacy_world::Decode_Stored_Ship_Location(location, std::ssize(world.stars));
         ship.status = 0;
         MOX::ship_stack_count = 1;
         MOX::ship_stack_start[0] = 0;
@@ -75,9 +75,9 @@ struct s_planet_summary_fixture {
         world.next_ship_id = 90001u + static_cast<uint32_t>(ship_idx);
         test_ships::Rows(world).Set_Key_At_Row(ship_idx, game::id_ship{world.next_ship_id - 1});
         s_ship_data* ship = &test_ships::Rows(world)[ship_idx];
-        ship->owner = factions::From_Legacy(MOX::Legacy_Local_Player_Slot());
+        ship->owner = game::owner_slot{legacy_world::Encode_Player_Slot(MOX::local_player)};
         ship->d.ship_type = type;
-        ship->position.Set({moving ? game::e_ship_location::in_flight : game::e_ship_location::at_star, game::id_star{0}});
+        ship->position = {moving ? game::e_ship_location::in_flight : game::e_ship_location::at_star, game::id_star{0}};
         ship->x = moving ? 42 : 0;
         ship->y = moving ? 24 : 0;
         ship->colonization_target = SERIAL::Decode_Legacy_Planet_Reference(planet_idx);
@@ -189,7 +189,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_planet_summary_fixture, "destroyed occupants no long
     Check_List({});
     // Model Kill_Ship's retirement, including a stack that has not yet been rebuilt.
     test_ships::Rows(world)[0].status = 5;
-    test_ships::Rows(world)[0].position.Set(game::NO_SHIP_LOCATION);
+    test_ships::Rows(world)[0].position = game::NO_SHIP_LOCATION;
     Check_List({2, 3, 4});
     MOX::ship_stack_count = 0;
     Check_List({2, 3, 4});
@@ -338,7 +338,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_planet_summary_fixture, "sending the last selected s
         Build_Planet_List();
         PLNTSUM::send_choice = choice;
         PLNTSUM::Determine_Button_Status(world);
-        test_ships::Rows(world)[choice].position.Set({game::e_ship_location::in_flight, game::id_star{0}});
+        test_ships::Rows(world)[choice].position = {game::e_ship_location::in_flight, game::id_star{0}};
         test_ships::Rows(world)[choice].colonization_target = game::id_planet{0};
         PLNTSUM::Determine_Button_Status(world);
         DOCTEST_CHECK(PLNTSUM::send_choice == -1);
@@ -449,9 +449,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_planet_summary_fixture, "recall matches the displaye
     Add_System(0, 0);
     Add_Orderable_Ship(SHIP_TYPE_COLONY, 0, true);
     int16_t displayed = Add_Orderable_Ship(SHIP_TYPE_COLONY, 0, true);
-    test_ships::Rows(world)[Add_Orderable_Ship(SHIP_TYPE_COLONY, 0, true)].owner = factions::From_Legacy(1);
+    test_ships::Rows(world)[Add_Orderable_Ship(SHIP_TYPE_COLONY, 0, true)].owner = game::owner_slot{1};
     test_ships::Rows(world)[Add_Orderable_Ship(SHIP_TYPE_COLONY, 0, true)].status = 5;
-    test_ships::Rows(world)[Add_Orderable_Ship(SHIP_TYPE_COLONY, 0, true)].position.Set(game::NO_SHIP_LOCATION);
+    test_ships::Rows(world)[Add_Orderable_Ship(SHIP_TYPE_COLONY, 0, true)].position = game::NO_SHIP_LOCATION;
     Add_Orderable_Ship(SHIP_TYPE_OUTPOST, 0, true);
     Add_Orderable_Ship(SHIP_TYPE_COLONY, 1, true);
     Build_Planet_List();

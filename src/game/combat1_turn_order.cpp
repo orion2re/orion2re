@@ -29,8 +29,8 @@ namespace COMBAT1 {
             return initiative2 - initiative1;
         }
 
-        const bool monster1 = factions::Legacy_Code(ship1->owner) > MAX_PLAYERS;
-        const bool monster2 = factions::Legacy_Code(ship2->owner) > MAX_PLAYERS;
+        const bool monster1 = ship1->owner.code > MAX_PLAYERS;
+        const bool monster2 = ship2->owner.code > MAX_PLAYERS;
         if (monster1 != monster2) {
             return monster1 ? -1 : 1;
         }
@@ -63,7 +63,7 @@ namespace COMBAT1 {
 
     int16_t Ship_Controlled_By_Computer(const game::s_game_state& world, int16_t ship_idx) {
         int16_t is_computer = 0;
-        int8_t owner = factions::Legacy_Code(MOX::combat_data[ship_idx].owner);
+        int8_t owner = MOX::combat_data[ship_idx].owner.code;
 
         if (((owner >= MAX_PLAYERS) || (world.players[owner].objectives != PLAYER_OBJECTIVE_HUMAN) || (MOX::auto_combat == 1)) &&
             (MOX::take_control_flag == 0)) {
@@ -117,7 +117,7 @@ namespace COMBAT1 {
         for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
             const s_combat_data* unit = &MOX::combat_data[i];
             if (unit->unit_status != 5 && unit->is_captured == 0) {
-                side_counts[factions::Legacy_Code(unit->owner) == MOX::attacking_faction.code]++;
+                side_counts[unit->owner == MOX::attacking_faction]++;
             }
         }
 
@@ -185,7 +185,7 @@ namespace COMBAT1 {
         if (winner != 0 && MOX::net_flag != 0) {
             NETMOX::Net_Debug_Log(
                 "tactical winner local_player=%d winner=%d attackers=%d defenders=%d turn=%d cur_ship=%d cur_ptr=%d choice=%d barrier_counter=%u",
-                (int)MOX::Legacy_Local_Player_Slot(),
+                (int)legacy_world::Encode_Player_Slot(MOX::local_player),
                 (int)winner,
                 (int)attacker_count,
                 (int)defender_count,
@@ -215,8 +215,8 @@ namespace COMBAT1 {
             (ship_initiative == 2 && strict_wait_stage)) {
             return false;
         }
-        const int8_t owner = factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner);
-        return owner == MOX::Legacy_Local_Player_Slot() || MOX::game_type == 1 ||
+        const int8_t owner = MOX::combat_data[MOX::cur_ship].owner.code;
+        return owner == legacy_world::Encode_Player_Slot(MOX::local_player) || MOX::game_type == 1 ||
             MOX::take_control_flag != 0;
     }
 
@@ -338,7 +338,7 @@ namespace COMBAT1 {
                 continue;
             }
 
-            const int8_t owner = factions::Legacy_Code(MOX::combat_data[ship_idx].owner);
+            const int8_t owner = MOX::combat_data[ship_idx].owner.code;
             if (owner < 0 || owner >= 15) {
                 continue;
             }
@@ -461,7 +461,7 @@ namespace COMBAT1 {
         if (ship_idx == 0 && CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) == 0) {
             return false;
         }
-        const int8_t owner = factions::Legacy_Code(MOX::combat_data[ship_idx].owner);
+        const int8_t owner = MOX::combat_data[ship_idx].owner.code;
         return owner >= 0 && owner < 15 && MOX::side_end_of_turn[owner] == 0 &&
             Combat_Ship_Is_Functional(ship_idx) != 0 &&
             MOX::combat_data[ship_idx].is_retreating == 0 &&
@@ -496,7 +496,7 @@ namespace COMBAT1 {
             if (MOX::combat_init == 0 || MOX::cur_ship < 0) {
                 return 0;
             }
-            const int8_t owner = factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner);
+            const int8_t owner = MOX::combat_data[MOX::cur_ship].owner.code;
             if (owner >= 0 && owner < 15) {
                 side_waiting[owner] = true;
             }
@@ -555,7 +555,7 @@ namespace COMBAT1 {
                 continue;
             }
 
-            const int8_t owner = factions::Legacy_Code(MOX::combat_data[ship_idx].owner);
+            const int8_t owner = MOX::combat_data[ship_idx].owner.code;
             const bool owner_waiting = owner == MOX::attacking_faction.code
                 ? attacker_waiting
                 : defender_waiting;

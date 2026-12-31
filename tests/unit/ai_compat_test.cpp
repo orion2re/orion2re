@@ -10,7 +10,6 @@
 #include "game/ship_location_queries.h"
 #include "game/ship_ids.h"
 
-using legacy_world::Star_Id;
 
 DOCTEST_TEST_CASE("coverage counts do not wrap at the old byte boundary") {
     for (int16_t count : {0, 1, 255, 256, 257}) {
@@ -31,7 +30,7 @@ DOCTEST_TEST_CASE("coverage counts do not wrap at the old byte boundary") {
         for (uint32_t i = 0; i < 52; ++i) test_stars::Record(i, roster).wormhole_star_id = game::NO_STAR;
         auto& world = roster;
         AIDATA::Compute_Star_Player_Range_Info(ai, world);
-        DOCTEST_CHECK(ai.stars.at(Star_Id(0)).neighborhood.per_player[0].covering_colony_count == (uint32_t)count);
+        DOCTEST_CHECK(ai.stars.at(game::id_star{0}).neighborhood.per_player[0].covering_colony_count == (uint32_t)count);
         const int16_t worth = AIDATA::Proximity_Worth_To_Player(ai, world, settings.game_difficulty, &colonies[0], &player);
         DOCTEST_CHECK(worth == (count == 1 ? 52 * 80 : 0));
     }
@@ -61,7 +60,7 @@ DOCTEST_TEST_CASE("historical ship locations decode orbit, transit, and Antares"
                 DOCTEST_CHECK(decoded.star_id == game::NO_STAR);
             } else {
                 DOCTEST_CHECK(decoded.target == game::e_ship_target::star);
-                DOCTEST_CHECK(decoded.star_id == Star_Id(star));
+                DOCTEST_CHECK(decoded.star_id == game::id_star{static_cast<uint32_t>(star)});
             }
         }
     }
@@ -73,22 +72,21 @@ DOCTEST_TEST_CASE("historical ship locations decode orbit, transit, and Antares"
 DOCTEST_TEST_CASE("location compatibility preserves transit kind without exposing offset arithmetic") {
     s_ship_data ship{};
     ship.status = 1;
-    ship.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 9, MAX_STARS));
-    auto location = ships::Location(ship.position);
-    DOCTEST_REQUIRE(location);
-    DOCTEST_CHECK(location->kind == game::e_ship_location::in_flight);
-    DOCTEST_CHECK(location->star_id == Star_Id(9));
+    ship.position = legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 9, MAX_STARS);
+    DOCTEST_CHECK(ship.position.target == game::e_ship_target::star);
+    DOCTEST_CHECK(ship.position.kind == game::e_ship_location::in_flight);
+    DOCTEST_CHECK(ship.position.star_id == game::id_star{9});
     DOCTEST_CHECK_FALSE(ships::Orbit_Star(ship.position));
     ship.status = 4;
-    ship.position.Set({game::e_ship_location::at_star, Star_Id(0)});
-    DOCTEST_CHECK(ships::Orbit_Star(ship.position) == Star_Id(0));
+    ship.position = {game::e_ship_location::at_star, game::id_star{0}};
+    DOCTEST_CHECK(ships::Orbit_Star(ship.position) == game::id_star{0});
 }
 
 DOCTEST_TEST_CASE("a shared location tag does not imply a shared physical position") {
     s_ship_data first{};
     s_ship_data second{};
-    first.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 3, MAX_STARS));
-    second.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 3, MAX_STARS));
+    first.position = legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 3, MAX_STARS);
+    second.position = legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 3, MAX_STARS);
     first.x = 10;
     second.x = 20;
     DOCTEST_CHECK(ships::Same_Location(first.position, second.position));
@@ -100,27 +98,27 @@ DOCTEST_TEST_CASE("a shared location tag does not imply a shared physical positi
 DOCTEST_TEST_CASE("typed destinations preserve sparse keys without changing ship activity") {
     s_ship_data ship{};
     ship.status = 4;
-    const game::s_star_destination target{game::e_star_destination::star, Star_Id(70000)};
-    ship.position.Set(ships::Location_At(game::e_ship_location::at_star, target));
-    DOCTEST_CHECK(ships::Orbit_Star(ship.position) == Star_Id(70000));
+    const game::s_star_destination target{game::e_star_destination::star, game::id_star{70000}};
+    ship.position = ships::Location_At(game::e_ship_location::at_star, target);
+    DOCTEST_CHECK(ships::Orbit_Star(ship.position) == game::id_star{70000});
     DOCTEST_CHECK((int8_t)ship.status == 4);
-    DOCTEST_CHECK(ships::Destination(ship.position.Get()) == target);
-    ship.position.Set(game::NO_SHIP_LOCATION);
-    DOCTEST_CHECK_FALSE(ships::Location(ship.position));
+    DOCTEST_CHECK(ships::Destination(ship.position) == target);
+    ship.position = game::NO_SHIP_LOCATION;
+    DOCTEST_CHECK(ship.position.target == game::e_ship_target::none);
     DOCTEST_CHECK((int8_t)ship.status == 4);
 }
 
 DOCTEST_TEST_CASE("movement presence and flee lookups do not insert zero assessments") {
     AIDATA::s_movement_workspace work;
-    DOCTEST_CHECK_FALSE(AIDATA::Nonplayer_At(&work, Star_Id(0)));
-    DOCTEST_CHECK_FALSE(AIDATA::Is_Fleeing(&work, Star_Id(UINT32_MAX), 0));
+    DOCTEST_CHECK_FALSE(AIDATA::Nonplayer_At(&work, game::id_star{0}));
+    DOCTEST_CHECK_FALSE(AIDATA::Is_Fleeing(&work, game::id_star{UINT32_MAX}, 0));
     DOCTEST_CHECK(work.nonplayer_here.empty());
     DOCTEST_CHECK(work.flee_stars.empty());
-    work.nonplayer_here[Star_Id(UINT32_MAX)] = game::owner_slot{MAX_PLAYERS};
-    work.flee_stars[Star_Id(0)][AIDATA::LAST_FORECAST_TURN] = 1;
-    DOCTEST_CHECK(AIDATA::Nonplayer_At(&work, Star_Id(UINT32_MAX)) == game::owner_slot{MAX_PLAYERS});
-    DOCTEST_CHECK(AIDATA::Is_Fleeing(&work, Star_Id(0), AIDATA::LAST_FORECAST_TURN));
-    DOCTEST_CHECK_FALSE(AIDATA::Is_Fleeing(&work, Star_Id(0), 0));
+    work.nonplayer_here[game::id_star{UINT32_MAX}] = game::owner_slot{MAX_PLAYERS};
+    work.flee_stars[game::id_star{0}][AIDATA::LAST_FORECAST_TURN] = 1;
+    DOCTEST_CHECK(AIDATA::Nonplayer_At(&work, game::id_star{UINT32_MAX}) == game::owner_slot{MAX_PLAYERS});
+    DOCTEST_CHECK(AIDATA::Is_Fleeing(&work, game::id_star{0}, AIDATA::LAST_FORECAST_TURN));
+    DOCTEST_CHECK_FALSE(AIDATA::Is_Fleeing(&work, game::id_star{0}, 0));
     DOCTEST_CHECK(work.nonplayer_here.size() == 1);
     DOCTEST_CHECK(work.flee_stars.size() == 1);
 }

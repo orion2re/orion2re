@@ -16,7 +16,7 @@ namespace TEST_STASIS_AREA_EFFECTS {
 DOCTEST_TEST_CASE("stasis disables wide area jammer") {
     game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
+    MOX::combat_data[0].owner = game::owner_slot{0};
     TEST_STASIS_AREA_EFFECTS::Set_Special_(0, SPECIAL_WIDE_AREA_JAMMER);
 
     int16_t base_bonus = 0;
@@ -120,8 +120,8 @@ DOCTEST_TEST_CASE("onboard missile jammers use priority and stack with inertial 
 DOCTEST_TEST_CASE("fleet jammer de-duplication retains onboard inertial defense") {
     game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
-    MOX::combat_data[1].owner = factions::From_Legacy(0);
+    MOX::combat_data[0].owner = game::owner_slot{0};
+    MOX::combat_data[1].owner = game::owner_slot{0};
     TEST_STASIS_AREA_EFFECTS::Set_Special_(0, SPECIAL_ECM_JAMMER);
     TEST_STASIS_AREA_EFFECTS::Set_Special_(0, SPECIAL_INERTIAL_NULLIFIER);
     TEST_STASIS_AREA_EFFECTS::Set_Special_(1, SPECIAL_WIDE_AREA_JAMMER);
@@ -132,7 +132,7 @@ DOCTEST_TEST_CASE("fleet jammer de-duplication retains onboard inertial defense"
 DOCTEST_TEST_CASE("planetary defenses optionally receive racial defense") {
     game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
+    MOX::combat_data[0].owner = game::owner_slot{0};
     MOX::combat_data[0].ship_id = game::NO_SHIP;
     world.players[0].traits[TRAIT_SHIP_DEFENSE] = 20;
     CMBTFIR2::satellite_racial_defense_bonus = false;
@@ -148,7 +148,7 @@ DOCTEST_TEST_CASE("stasis disables satellite attack bonus") {
     game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& station = MOX::combat_data[1];
-    station.owner = factions::From_Legacy(0);
+    station.owner = game::owner_slot{0};
     station.ship_id = game::NO_SHIP;
     station.ftl_type = DRIVE_NO_DRIVE;
     station.size_class = SHIP_SIZE_HUGE;
@@ -163,7 +163,7 @@ DOCTEST_TEST_CASE("Star Base fleet attack bonus is configurable and disabled by 
     game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& station = MOX::combat_data[1];
-    station.owner = factions::From_Legacy(0);
+    station.owner = game::owner_slot{0};
     station.ship_id = game::NO_SHIP;
     station.ftl_type = DRIVE_NO_DRIVE;
     station.size_class = SHIP_SIZE_LARGE;
@@ -193,7 +193,7 @@ DOCTEST_TEST_CASE("ordinary no-drive ships do not receive satellite attack bonus
     game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& ship = MOX::combat_data[1];
-    ship.owner = factions::From_Legacy(0);
+    ship.owner = game::owner_slot{0};
     ship.ship_id = game::id_ship{static_cast<uint32_t>(4)};
     ship.ftl_type = DRIVE_NO_DRIVE;
     ship.size_class = SHIP_SIZE_HUGE;
@@ -205,8 +205,8 @@ DOCTEST_TEST_CASE("generated no-drive Antaran ships do not receive satellite att
     game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& ship = MOX::combat_data[1];
-    ship.owner = factions::From_Legacy(MAX_PLAYERS);
-    ship.previous_owner = factions::From_Legacy(MAX_PLAYERS);
+    ship.owner = game::owner_slot{MAX_PLAYERS};
+    ship.previous_owner = game::owner_slot{MAX_PLAYERS};
     ship.ship_id = game::NO_SHIP;
     ship.officer_id = game::NO_LEADER;
     ship.ftl_type = DRIVE_NO_DRIVE;
@@ -222,7 +222,7 @@ DOCTEST_TEST_CASE("satellite attack bonuses remain tied to station tier") {
     game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& station = MOX::combat_data[1];
-    station.owner = factions::From_Legacy(0);
+    station.owner = game::owner_slot{0};
     station.ship_id = game::NO_SHIP;
     station.ftl_type = DRIVE_NO_DRIVE;
     station.size_class = SHIP_SIZE_TITAN;
@@ -236,8 +236,8 @@ DOCTEST_TEST_CASE("satellite attack bonuses remain tied to station tier") {
 DOCTEST_TEST_CASE("stasis disables scout lab") {
     game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
-    MOX::attacking_faction = factions::From_Legacy(9);
-    MOX::combat_data[0].owner = factions::From_Legacy(0);
+    MOX::attacking_faction = game::owner_slot{9};
+    MOX::combat_data[0].owner = game::owner_slot{0};
     MOX::combat_data[0].ftl_type = 1;
     TEST_STASIS_AREA_EFFECTS::Set_Special_(0, SPECIAL_SCOUT_LAB);
 

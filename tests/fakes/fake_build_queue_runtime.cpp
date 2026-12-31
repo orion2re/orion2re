@@ -58,10 +58,10 @@ namespace COLBLDG {
     game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design,
         game::id_colony colony_idx, bool, game::id_ship replacement_candidate, std::optional<game::id_player>) {
         if (TEST_BUILD_QUEUE::next_ship < 0) return game::NO_SHIP;
-        const auto ship_idx = TEST_BUILD_QUEUE::next_ship < 16 ? TEST_BUILD_QUEUE::next_ship++ : game::Ship_Slot(world, replacement_candidate);
+        const auto ship_idx = TEST_BUILD_QUEUE::next_ship < 16 ? TEST_BUILD_QUEUE::next_ship++ : ::ship_slots::Slot(world, replacement_candidate);
         if (ship_idx < 0) return game::NO_SHIP;
         s_ship_data ship{.d = *design, .owner = factions::From_Player(player)};
-        ship.position.Set({game::e_ship_location::at_star, world.planets.at(world.colonies.at(colony_idx).planet_id).star_id});
+        ship.position = {game::e_ship_location::at_star, world.planets.at(world.colonies.at(colony_idx).planet_id).star_id};
         ship_slots::Resize(world, std::max<int16_t>(static_cast<int16_t>(world.ship_slots.size()), ship_idx + 1));
         const game::id_ship key{world.next_ship_id++};
         ship.id = key;
@@ -77,7 +77,7 @@ namespace COLBLDG {
 
     void Delete_Ship(game::s_game_state&, s_ship_data& ship) {
         ship.status = 5;
-        ship.position.Set(game::NO_SHIP_LOCATION);
+        ship.position = game::NO_SHIP_LOCATION;
     }
 }
 

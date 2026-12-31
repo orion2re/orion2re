@@ -67,7 +67,7 @@ namespace MAINSCR2 {
                         MOX::screen_handoff_star = star_id;
                     }
 
-                    const auto target = game::Star_Row(world, MOX::screen_handoff_star);
+                    const auto target = game::Star_Slot(world, MOX::screen_handoff_star);
                     if (target >= 0 && target != star_idx) {
                         if (previous_star == MOX::screen_handoff_star) {
                             int16_t x1, y1;
@@ -361,7 +361,7 @@ namespace MAINSCR2 {
         RUSS::Mox_Sync_Update(owner);
         fields::Enable_Draw_All_Fields();
 
-        const auto star_row = game::Star_Row(world, choice.star);
+        const auto star_row = game::Star_Slot(world, choice.star);
         const auto site = star_row >= 0 ? MAINPUPS::New_Outpost_Selection_Popup(owner, star_row) : game::NO_PLANET;
         if (MOX::local_player == choice.player && COLONIZE::Found_From_Ship(owner, choice.ship, choice.star, site, choice.player, true)) {
             COLCALC::Update_Player_Stats(world, &world.players[choice.player.id]);
@@ -403,7 +403,7 @@ namespace MAINSCR2 {
         bool single_fleet_ship = false;
 
         const auto choice = Capture_Founding_Choice(world, SHIP_TYPE_COLONY);
-        if (const auto row = game::Star_Row(world, choice.star); row >= 0) namestar::Can_Change_Star_Name(world, row);
+        if (const auto row = game::Star_Slot(world, choice.star); row >= 0) namestar::Can_Change_Star_Name(world, row);
 
         if (MOX::settings.expanding_help != 0) {
             MOX::settings.expanding_help = 0;
@@ -419,7 +419,7 @@ namespace MAINSCR2 {
         RUSS::Mox_Sync_Update(owner);
         fields::Enable_Draw_All_Fields();
 
-        const auto star_row = game::Star_Row(world, choice.star);
+        const auto star_row = game::Star_Slot(world, choice.star);
         const auto planet_idx = star_row >= 0 ? MAINPUPS::New_Colony_Selection_Popup(owner, star_row, 1) : game::NO_PLANET;
         if (MOX::local_player == choice.player && COLONIZE::Found_From_Ship(owner, choice.ship, choice.star, planet_idx, choice.player, false)) {
             do_animation = MOX::settings.animations_on != 0;
@@ -533,7 +533,7 @@ namespace MAINSCR2 {
 
         if (MOX::settings.end_of_turn_wait != 0 ||
             cancel_turn != 0 ||
-            world.report_progress.something_interesting_happened[MOX::Legacy_Local_Player_Slot()] != 0 ||
+            world.report_progress.something_interesting_happened[legacy_world::Encode_Player_Slot(MOX::local_player)] != 0 ||
             MAINSCR::next_turn_hit == 0 ||
             MOX::game_type != 0 ||
             enemy_ship_coming) {
@@ -608,7 +608,7 @@ namespace MAINSCR2 {
         fields::Enable_Draw_All_Fields();
 
         auto& state = owner.world;
-        const auto star_row = game::Star_Row(state, choice.star);
+        const auto star_row = game::Star_Slot(state, choice.star);
         const auto planet_id = star_row >= 0 && !transports.empty()
             ? MAINPUPS::Drop_Troops_Selection_Popup(owner, star_row) : game::NO_PLANET;
 

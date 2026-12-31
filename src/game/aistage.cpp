@@ -3,7 +3,7 @@
 namespace AISTAGE {
 
     void Compute_Defensive_Stage_Points(AIDATA::s_state& ai, game::s_game_state& world, game::id_player player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         auto& state = world;
         int16_t selected_stagepoint_count = 0;
         bool finished;

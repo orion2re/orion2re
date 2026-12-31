@@ -323,15 +323,15 @@ namespace aitech {
     }
 
     int16_t System_Proximity_Count(const game::s_game_state& world, game::id_player player, game::id_player other_player) {
-        const uint32_t player_id = legacy_world::Slot(player);
-        const uint32_t other_player_id = legacy_world::Slot(other_player);
+        const uint32_t player_id = player.id;
+        const uint32_t other_player_id = other_player.id;
         const auto legacy_player = player.id;
         if (legacy_player >= MAX_PLAYERS) return 0;
         int16_t score = 0;
 
         int32_t num_stars = std::ssize(world.stars);
         for (int16_t i = 0; i < num_stars; ++i) {
-            const auto* star = &world.stars.at(game::Star_Key_At_Row(world, i));
+            const auto* star = &world.stars.at(game::Star_Key_At_Slot(world, i));
 
             if (star->has_colony.test(other_player)) {
                 if (star->has_colony.test(player)) {
@@ -346,7 +346,7 @@ namespace aitech {
     }
 
     int32_t Get_Max_Technology_Value(const game::s_game_state& world, game::id_player player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         int32_t max_cost = 0;
 
         for (int i = 0; i < TECH_FIELD_COUNT; ++i) {

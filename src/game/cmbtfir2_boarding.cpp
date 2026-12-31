@@ -150,13 +150,13 @@ namespace CMBTFIR2 {
             }
         }
 
-        if (factions::Legacy_Code(combat_ship->owner) == MOX::attacking_faction.code) {
+        if (combat_ship->owner == MOX::attacking_faction) {
             new_owner = MOX::defending_faction.code;
         } else {
             new_owner = MOX::attacking_faction.code;
         }
 
-        combat_ship->owner = factions::From_Legacy((int8_t)new_owner);
+        combat_ship->owner = game::owner_slot{(int8_t)new_owner};
 
         CMBTFIRE::Retarget_Missiles_Aimed_At(world, game::current_combat, ship_idx);
         COMBAT1::Remove_Continuing_Effect_Specials(world, ship_idx);
@@ -183,8 +183,8 @@ namespace CMBTFIR2 {
         s_combat_data* target = &MOX::combat_data[target_idx];
         s_combat_data* attacker = &MOX::combat_data[attacker_idx];
 
-        int16_t target_owner = factions::Legacy_Code(target->owner);
-        int16_t attacker_owner = factions::Legacy_Code(attacker->owner);
+        int16_t target_owner = target->owner.code;
+        int16_t attacker_owner = attacker->owner.code;
 
         if (attacker_owner == target_owner) {
             return;
@@ -198,22 +198,22 @@ namespace CMBTFIR2 {
         int16_t marines = (uint8_t)target->marine_count;
         int16_t target_raiders = *raiders;
 
-        int16_t attacker_commando_bonus = Get_Fleet_Commando_Bonus(world, factions::From_Legacy(attacker_owner));
+        int16_t attacker_commando_bonus = Get_Fleet_Commando_Bonus(world, game::owner_slot{static_cast<int>(attacker_owner)});
         int16_t attacker_boarding_bonus = Crew_Boarding_Combat_Bonus(attacker_idx);
         int16_t target_boarding_bonus = Crew_Boarding_Combat_Bonus(target_idx);
         int16_t has_special_1d = COMBINIT::Does_Combat_Ship_Have_Special(target_idx, SPECIAL_SECURITY_STATIONS);
-        int16_t target_commando_bonus = Get_Fleet_Commando_Bonus(world, factions::From_Legacy(target_owner));
-        int16_t target_security_bonus = Get_Fleet_Security_Bonus(world, factions::From_Legacy(target_owner));
+        int16_t target_commando_bonus = Get_Fleet_Commando_Bonus(world, game::owner_slot{static_cast<int>(target_owner)});
+        int16_t target_security_bonus = Get_Fleet_Security_Bonus(world, game::owner_slot{static_cast<int>(target_owner)});
 
         s_invasion_side_info side1;
         s_invasion_side_info side2;
         ;
 
         invasion::Get_Boarding_Info(world,
-            factions::From_Legacy(attacker_owner),
+            game::owner_slot{static_cast<int>(attacker_owner)},
             *raiders,
             attacker_commando_bonus + attacker_boarding_bonus,
-            factions::From_Legacy(target_owner),
+            game::owner_slot{static_cast<int>(target_owner)},
             marines,
             target_boarding_bonus + has_special_1d * invasion::troop.bonus.security_stations + target_commando_bonus + target_security_bonus,
             &side1,
@@ -438,7 +438,7 @@ namespace CMBTFIR2 {
         s_combat_data* attacker = &MOX::combat_data[attacker_idx];
         s_combat_data* defender = &MOX::combat_data[defender_idx];
 
-        if (factions::Legacy_Code(attacker->owner) == factions::Legacy_Code(defender->owner)) {
+        if (attacker->owner == defender->owner) {
             return;
         }
 
@@ -521,13 +521,13 @@ namespace CMBTFIR2 {
         strlcat(msg_buf, "\n\aX48.-------\aX223.-------\n\0321\030B2\aX80.\0321\030B5\aX255.\0320\n\n\0322", sizeof(msg_buf));
 
         bool is_timed = BOARDING::boarding.auto_close_results != 0;
-        int16_t auto_combat_flag = (factions::Legacy_Code(defender->owner) == MOX::attacking_faction.code) ? MOX::auto_combat_flag[0] : MOX::auto_combat_flag[1];
+        int16_t auto_combat_flag = (defender->owner == MOX::attacking_faction) ? MOX::auto_combat_flag[0] : MOX::auto_combat_flag[1];
 
         if (BOARDING::boarding.auto_close_results == 0 &&
-            auto_combat_flag == 0 && factions::Legacy_Code(defender->owner) < MAX_PLAYERS && world.players.at(factions::Player(defender->owner).id).objectives == PLAYER_OBJECTIVE_HUMAN) {
+            auto_combat_flag == 0 && defender->owner.code < MAX_PLAYERS && world.players.at(factions::Player(defender->owner).id).objectives == PLAYER_OBJECTIVE_HUMAN) {
             is_timed = false;
         } else if (BOARDING::boarding.auto_close_results == 0 &&
-            MOX::auto_combat == 0 && factions::Legacy_Code(attacker->owner) < MAX_PLAYERS && world.players.at(factions::Player(attacker->owner).id).objectives == PLAYER_OBJECTIVE_HUMAN) {
+            MOX::auto_combat == 0 && attacker->owner.code < MAX_PLAYERS && world.players.at(factions::Player(attacker->owner).id).objectives == PLAYER_OBJECTIVE_HUMAN) {
             is_timed = false;
         }
 

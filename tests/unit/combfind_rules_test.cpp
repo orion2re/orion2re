@@ -59,9 +59,9 @@ DOCTEST_TEST_CASE("combat fleets preserve side order and ignore reused rows") {
     for (int16_t row = 0; row < 5; ++row) {
         s_ship_data ship{};
         ship.id = game::id_ship{90000u + static_cast<uint32_t>(row)};
-        ship.owner = factions::From_Legacy(row % 2);
+        ship.owner = game::owner_slot{static_cast<int>(row % 2)};
         ship.status = row == 4 ? 5 : 0;
-        ship.position.Set({game::e_ship_location::at_star, *star});
+        ship.position = {game::e_ship_location::at_star, *star};
         test_ships::Rows(state).Replace_Row(row, ship);
     }
     const auto fleets = game::Select_Combat_Fleets(state, 0, game::owner_slot{0}, game::owner_slot{1});

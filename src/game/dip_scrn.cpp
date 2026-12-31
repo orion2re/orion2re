@@ -765,7 +765,7 @@ namespace DIP_SCRN {
                     DIP_SCRN::diplomacy_scan_input_flag = 1000;
                 } else if (scanned_input >= DIP_SCRN::diplomacy_system_fields[1] && scanned_input <= DIP_SCRN::diplomacy_system_fields[std::ssize(world.stars)]) {
                     const auto position = scanned_input - 1;
-                    const auto star = game::Star_Key_At_Row(world, position);
+                    const auto star = game::Star_Key_At_Slot(world, position);
                     if (DIP_SCRN::Diplomacy_System_Scan(world, star, giver, &DIP_SCRN::diplomacy_system_capitol, &DIP_SCRN::diplomacy_system_planet_count, DIP_SCRN::diplomacy_system_planet_list) == factions::From_Player(giver)) {
                         MOX::galaxy_map_scanned_star = star;
                         DIP_SCRN::diplomacy_system_population = COLCALC::Get_System_Population(world, giver, position);
@@ -792,7 +792,7 @@ namespace DIP_SCRN {
                 for (int16_t i = 0; i < std::ssize(world.stars); ++i) {
                     if (done) break;
                     if (DIP_SCRN::diplomacy_system_fields[i + 1] == input) {
-                        const auto star = game::Star_Key_At_Row(world, input - 1);
+                        const auto star = game::Star_Key_At_Slot(world, input - 1);
                         if (DIP_SCRN::Diplomacy_System_Scan(world, star, giver, &DIP_SCRN::diplomacy_system_capitol, &DIP_SCRN::diplomacy_system_planet_count, DIP_SCRN::diplomacy_system_planet_list) == factions::From_Player(giver)) {
                             if (COLCALC::May_Surrender_Star(world, star, giver, receiver)) {
                                 if (DIP_SCRN::diplomacy_system_capitol == game::NO_PLANET) {
@@ -2312,7 +2312,7 @@ namespace DIP_SCRN {
         MOX::star_bg_index = 0;
         saved_bg_seg = MOX::star_bg_seg;
         MOX::current_screen = 6;
-        MOX::galaxy_map_scanned_star = game::Star_Key_At_Row(owner.world, star_idx);
+        MOX::galaxy_map_scanned_star = game::Star_Key_At_Slot(owner.world, star_idx);
         diplomacy_scan_input_flag = star_idx;
         MOX::star_bg_seg = diplomacy_system_star_background_seg;
         diplomacy_system_giver = giver;
@@ -2384,7 +2384,7 @@ namespace DIP_SCRN {
 
         strlcpy(text_buffer, DIP_SCRN::system_x_star_system_buffer, sizeof(text_buffer));
 
-        if (!COLCALC::May_Surrender_Star(world, game::Star_Key_At_Row(world, star_idx), DIP_SCRN::diplomacy_system_giver, DIP_SCRN::diplomacy_system_receiver)) {
+        if (!COLCALC::May_Surrender_Star(world, game::Star_Key_At_Slot(world, star_idx), DIP_SCRN::diplomacy_system_giver, DIP_SCRN::diplomacy_system_receiver)) {
             fonts::Set_Font_Style_Shadow_Down(4, &DIP_SCRN::diplomacy_special_colors);
             strlcat(text_buffer, DIP_SCRN::system_unsurrenderable_buffer, sizeof(text_buffer));
             use_special_colors = true;

@@ -10,9 +10,6 @@
 #include <type_traits>
 
 using game::id_ship;
-using legacy_world::Ship_Id;
-using legacy_world::Star_Id;
-using legacy_world::Player_Id;
 
 static_assert(std::is_aggregate_v<game::id_ship>);
 static_assert(std::is_aggregate_v<game::id_colony>);
@@ -95,7 +92,7 @@ namespace SHIPMOVE {
         if (!result) return e_fleet_evaluation::invalid_input;
         *result = {};
         const auto target = game::Destination_Row(view, destination);
-        const auto source = origin ? game::Star_Row(view, *origin) : -1;
+        const auto source = origin ? game::Star_Slot(view, *origin) : -1;
         if (target < 0 || (origin && source < 0) || keys.empty()) return e_fleet_evaluation::invalid_input;
         std::vector<int16_t> locations;
         for (const auto key : keys) {
@@ -127,7 +124,7 @@ DOCTEST_TEST_CASE("AI turn reset does not own or reset world inputs") {
     AIDATA::s_state first;
     AIDATA::s_state second;
     first.players[0].build.transports.current = 3;
-    first.ships[Ship_Id(UINT32_MAX)].refit_desirability = 9;
+    first.ships[game::id_ship{UINT32_MAX}].refit_desirability = 9;
 
     AIDATA::Begin_Turn(first, 42);
     DOCTEST_CHECK(first.ships.empty());
@@ -144,38 +141,25 @@ DOCTEST_TEST_CASE("ship views use the records and count of their owning state") 
     test_ships::Rows(second).resize(2);
     ship_slots::Resize(first, 1);
     ship_slots::Resize(second, 2);
-    test_ships::Rows(first)[0].owner = factions::From_Legacy(1);
-    test_ships::Rows(second)[0].owner = factions::From_Legacy(2);
+    test_ships::Rows(first)[0].owner = game::owner_slot{1};
+    test_ships::Rows(second)[0].owner = game::owner_slot{2};
 
     auto& first_view = first;
     auto& second_view = second;
     DOCTEST_CHECK(first_view.ship_slots.size() == 1);
     DOCTEST_CHECK(second_view.ship_slots.size() == 2);
-    DOCTEST_CHECK(factions::Legacy_Code(test_ships::Rows(first_view)[0].owner) == 1);
-    DOCTEST_CHECK(factions::Legacy_Code(test_ships::Rows(second_view)[0].owner) == 2);
-    test_ships::Rows(first_view)[0].owner = factions::From_Legacy(3);
-    DOCTEST_CHECK(factions::Legacy_Code(test_ships::Rows(first)[0].owner) == 3);
-    DOCTEST_CHECK(factions::Legacy_Code(test_ships::Rows(second)[0].owner) == 2);
+    DOCTEST_CHECK((test_ships::Rows(first_view)[0].owner).code == 1);
+    DOCTEST_CHECK((test_ships::Rows(second_view)[0].owner).code == 2);
+    test_ships::Rows(first_view)[0].owner = game::owner_slot{3};
+    DOCTEST_CHECK((test_ships::Rows(first)[0].owner).code == 3);
+    DOCTEST_CHECK((test_ships::Rows(second)[0].owner).code == 2);
 }
 
-DOCTEST_TEST_CASE("typed ID compatibility preserves zero and rejects absent or unrepresentable indices") {
-    using namespace legacy_world;
-    for (int32_t absent : {-1, -2}) {
-        DOCTEST_CHECK_FALSE(Try_Ship_Id(absent));
-        DOCTEST_CHECK_FALSE(Try_Player_Id(absent));
-        DOCTEST_CHECK_FALSE(Try_Leader_Id(absent));
-    }
-    for (int16_t index : {int16_t{0}, int16_t{INT16_MAX}}) {
-        DOCTEST_CHECK(Try_Ship_Id(index)->id == index);
-        DOCTEST_CHECK(Try_Player_Id(index)->id == index);
-        DOCTEST_CHECK(Try_Leader_Id(index)->id == index);
-    }
-    for (uint32_t value : {uint32_t{INT16_MAX} + 1, UINT32_MAX}) {
-        DOCTEST_CHECK(Slot(Ship_Id(value)) == value);
-        DOCTEST_CHECK(Star_Id(value).id == value);
-        DOCTEST_CHECK(Slot(Player_Id(value)) == value);
-        DOCTEST_CHECK(Slot(Leader_Id(value)) == value);
-    }
+DOCTEST_TEST_CASE("legacy player fields preserve zero and encode missing IDs as minus one") {
+    DOCTEST_CHECK(legacy_world::Decode_Player_Slot(0) == game::id_player{0});
+    DOCTEST_CHECK(legacy_world::Decode_Player_Slot(-1) == game::NO_PLAYER);
+    DOCTEST_CHECK(legacy_world::Encode_Player_Slot(game::id_player{0}) == 0);
+    DOCTEST_CHECK(legacy_world::Encode_Player_Slot(game::NO_PLAYER) == -1);
 }
 
 DOCTEST_TEST_CASE("read-only bit fields have a distinct const-correct interface") {
@@ -194,11 +178,11 @@ DOCTEST_TEST_CASE("fleet evaluation passes a proposed origin without modifying r
     legacy_ships[0].y = legacy_ships[1].y = 20;
     test_stars::Record(1, world).x = 100;
     test_stars::Record(1, world).y = 200;
-    const id_ship ids[] = {Ship_Id(0), Ship_Id(0), Ship_Id(1)};
+    const id_ship ids[] = {game::id_ship{0}, game::id_ship{0}, game::id_ship{1}};
     s_ship_move_info result{};
     proposed_origin.reset();
-    DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, ids, {game::e_star_destination::star, Star_Id(0)}, &result, Star_Id(1)) == SHIPMOVE::e_fleet_evaluation::can_move);
-    DOCTEST_CHECK(queried_ships == std::vector<id_ship>{Ship_Id(0), Ship_Id(0), Ship_Id(1)});
+    DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, ids, {game::e_star_destination::star, game::id_star{0}}, &result, game::id_star{1}) == SHIPMOVE::e_fleet_evaluation::can_move);
+    DOCTEST_CHECK(queried_ships == std::vector<id_ship>{game::id_ship{0}, game::id_ship{0}, game::id_ship{1}});
     DOCTEST_CHECK(queried_locations == std::vector<int16_t>{0, 0, 0});
     DOCTEST_CHECK(proposed_origin == 1);
     DOCTEST_CHECK(queried_destination == 0);
@@ -209,15 +193,15 @@ DOCTEST_TEST_CASE("fleet evaluation passes a proposed origin without modifying r
         DOCTEST_CHECK((int16_t)ship.y == 20);
     }
     queried = false;
-    const id_ship invalid[] = {Ship_Id(UINT32_MAX)};
-    SHIPMOVE::Evaluate_Fleet_Move(world, invalid, {game::e_star_destination::star, Star_Id(0)}, &result);
+    const id_ship invalid[] = {game::id_ship{UINT32_MAX}};
+    SHIPMOVE::Evaluate_Fleet_Move(world, invalid, {game::e_star_destination::star, game::id_star{0}}, &result);
     DOCTEST_CHECK_FALSE(queried);
     DOCTEST_CHECK(result.moving == 0);
     queried = false;
-    SHIPMOVE::Evaluate_Fleet_Move(world, {}, {game::e_star_destination::star, Star_Id(0)}, &result);
+    SHIPMOVE::Evaluate_Fleet_Move(world, {}, {game::e_star_destination::star, game::id_star{0}}, &result);
     DOCTEST_CHECK_FALSE(queried);
-    const id_ship nonexistent[] = {Ship_Id(2)};
-    DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, nonexistent, {game::e_star_destination::star, Star_Id(0)}, &result) == SHIPMOVE::e_fleet_evaluation::invalid_input);
+    const id_ship nonexistent[] = {game::id_ship{2}};
+    DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, nonexistent, {game::e_star_destination::star, game::id_star{0}}, &result) == SHIPMOVE::e_fleet_evaluation::invalid_input);
     DOCTEST_CHECK_FALSE(queried);
 }
 
@@ -235,23 +219,23 @@ DOCTEST_TEST_CASE("fleet collection preserves cached order and mission filtering
     state.next_ship_id = 2;
     auto& world = state;
     AIDATA::s_state ai;
-    ai.combat_ships = {Ship_Id(0), Ship_Id(1)};
-    ai.players[0].combat_ship_groups[Star_Id(0)] = {0, 2};
-    AIMOVE::s_ai_movement_context context{Player_Id(0), &player, nullptr, world};
-    std::vector<id_ship> collected{Ship_Id(UINT32_MAX)};
+    ai.combat_ships = {game::id_ship{0}, game::id_ship{1}};
+    ai.players[0].combat_ship_groups[game::id_star{0}] = {0, 2};
+    AIMOVE::s_ai_movement_context context{game::id_player{0}, &player, nullptr, world};
+    std::vector<id_ship> collected{game::id_ship{UINT32_MAX}};
 
-    AIMOVE::Gather_Player_Ships_At_Star(ai, &context, Player_Id(0), Star_Id(0), &collected);
-    DOCTEST_CHECK(collected == std::vector<id_ship>{Ship_Id(0)});
+    AIMOVE::Gather_Player_Ships_At_Star(ai, &context, game::id_player{0}, game::id_star{0}, &collected);
+    DOCTEST_CHECK(collected == std::vector<id_ship>{game::id_ship{0}});
     player.offensive_stagepoint = game::Star_Key_At_Slot(state, 0);
     DOCTEST_REQUIRE(game::Create_Star(state));
     std::reverse(state.star_order.begin(), state.star_order.end());
     state.star_order_sorted = false;
-    AIMOVE::Gather_Player_Ships_At_Star(ai, &context, Player_Id(0), Star_Id(0), &collected);
-    DOCTEST_CHECK(collected == std::vector<id_ship>{Ship_Id(0), Ship_Id(1)});
-    test_ships::Rows(state)[1].owner = factions::From_Legacy(1);
-    AIMOVE::Gather_Player_Ships_At_Star(ai, &context, Player_Id(0), Star_Id(0), &collected);
-    DOCTEST_CHECK(collected == std::vector<id_ship>{Ship_Id(0)});
-    AIMOVE::Gather_Player_Ships_At_Star(ai, &context, Player_Id(0), Star_Id(1), &collected);
+    AIMOVE::Gather_Player_Ships_At_Star(ai, &context, game::id_player{0}, game::id_star{0}, &collected);
+    DOCTEST_CHECK(collected == std::vector<id_ship>{game::id_ship{0}, game::id_ship{1}});
+    test_ships::Rows(state)[1].owner = game::owner_slot{1};
+    AIMOVE::Gather_Player_Ships_At_Star(ai, &context, game::id_player{0}, game::id_star{0}, &collected);
+    DOCTEST_CHECK(collected == std::vector<id_ship>{game::id_ship{0}});
+    AIMOVE::Gather_Player_Ships_At_Star(ai, &context, game::id_player{0}, game::id_star{1}, &collected);
     DOCTEST_CHECK(collected.empty());
 }
 
@@ -259,15 +243,15 @@ DOCTEST_TEST_CASE("fleet planning returns the evaluated direct route") {
     game::s_game_state world;
     test_stars::Resize(2, world);
     Reset_Movement_Ships(world);
-    AIMOVE::s_ai_movement_context context{Player_Id(0), nullptr, nullptr, world};
-    const id_ship ids[] = {Ship_Id(0)};
+    AIMOVE::s_ai_movement_context context{game::id_player{0}, nullptr, nullptr, world};
+    const id_ship ids[] = {game::id_ship{0}};
     queried = false;
-    const auto route = AIMOVE::Move_Ships_With_Possible_Intermediate(&context, ids, Star_Id(1));
+    const auto route = AIMOVE::Move_Ships_With_Possible_Intermediate(&context, ids, game::id_star{1});
     DOCTEST_REQUIRE(route);
     DOCTEST_CHECK(queried);
-    DOCTEST_CHECK(queried_ships == std::vector<id_ship>{Ship_Id(0)});
+    DOCTEST_CHECK(queried_ships == std::vector<id_ship>{game::id_ship{0}});
     DOCTEST_CHECK(queried_destination == 1);
-    DOCTEST_CHECK(route->next_star == Star_Id(1));
+    DOCTEST_CHECK(route->next_star == game::id_star{1});
     DOCTEST_CHECK(route->turns == 3);
 }
 
@@ -277,10 +261,10 @@ DOCTEST_TEST_CASE("movement planning rejects destinations unsupported by the leg
     ship_slots::Resize(state, 1);
     state.next_ship_id = 1;
     auto& world = state;
-    AIMOVE::s_ai_movement_context context{Player_Id(0), nullptr, nullptr, world};
-    const id_ship ids[] = {Ship_Id(0)};
+    AIMOVE::s_ai_movement_context context{game::id_player{0}, nullptr, nullptr, world};
+    const id_ship ids[] = {game::id_ship{0}};
     queried = false;
-    auto route = AIMOVE::Move_Ships_With_Possible_Intermediate(&context, ids, Star_Id(UINT32_MAX));
+    auto route = AIMOVE::Move_Ships_With_Possible_Intermediate(&context, ids, game::id_star{UINT32_MAX});
     DOCTEST_CHECK_FALSE(route);
     DOCTEST_CHECK_FALSE(queried);
 }
@@ -290,10 +274,10 @@ DOCTEST_TEST_CASE("AI movement rejects wide IDs rather than aliasing legacy inde
     Reset_Movement_Ships(world);
     test_stars::Resize(2, world);
     for (uint32_t id : {uint32_t{INT16_MAX} + 1, uint32_t{1} << 16, UINT32_MAX}) {
-        const id_ship invalid[] = {Ship_Id(id)};
+        const id_ship invalid[] = {game::id_ship{static_cast<uint32_t>(id)}};
         queried = false;
-        AIMOVE::s_ai_movement_context context{Player_Id(0), nullptr, nullptr, world};
-        DOCTEST_CHECK_FALSE(AIMOVE::Move_Ships_With_Possible_Intermediate(&context, invalid, Star_Id(0)));
+        AIMOVE::s_ai_movement_context context{game::id_player{0}, nullptr, nullptr, world};
+        DOCTEST_CHECK_FALSE(AIMOVE::Move_Ships_With_Possible_Intermediate(&context, invalid, game::id_star{0}));
         DOCTEST_CHECK_FALSE(queried);
     }
 }

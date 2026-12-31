@@ -16,7 +16,7 @@ namespace AIDATA {
         const auto source = state.stars.find(source_star);
         const auto destination = state.stars.find(destination_star);
         if (source == state.stars.end() || destination == state.stars.end()) return std::nullopt;
-        const uint32_t player_index = legacy_world::Slot(player_id);
+        const uint32_t player_index = player_id.id;
         const s_route_key key{player_id, source_star, destination_star};
         auto cached = ai.routes.intermediate.find(key);
         if (cached != ai.routes.intermediate.end()) {
@@ -52,7 +52,7 @@ namespace AIDATA {
 
         if (!direct_is_best) {
             for (int32_t index = std::ssize(world.stars) - 1; index >= 0; --index) {
-                const id_star star_id = game::Star_Key_At_Row(world, index);
+                const id_star star_id = game::Star_Key_At_Slot(world, index);
                 const auto assessment = ai.stars.find(star_id);
                 if (assessment == ai.stars.end()) continue;
                 const auto& star_assessment = assessment->second;
@@ -98,12 +98,13 @@ namespace AIDATA {
 
         std::optional<s_route> result;
         const bool has_stargate = struct_::Read_Bit_Field(ship->d.special_device_flags, 11);
-        const auto location = ships::Location(ship->position);
-        if (location && location->kind == e_ship_location::in_flight) {
-            const id_star destination = location->star_id;
-            const uint32_t owner = (uint32_t)factions::Legacy_Code(ship->owner);
+        const auto& location = ship->position;
+        const bool has_target = location.target != game::e_ship_target::none;
+        if (has_target && location.kind == e_ship_location::in_flight) {
+            const id_star destination = location.star_id;
+            const uint32_t owner = (uint32_t)ship->owner.code;
             for (int32_t index = std::ssize(world.stars) - 1; index >= 0; --index) {
-                const id_star star_id = game::Star_Key_At_Row(world, index);
+                const id_star star_id = game::Star_Key_At_Slot(world, index);
                 const auto assessment = ai.stars.find(star_id);
                 if (assessment == ai.stars.end()) continue;
                 const auto& star_assessment = assessment->second;
@@ -129,9 +130,9 @@ namespace AIDATA {
                 if (result && result->turns <= 1) break;
             }
         } else {
-            auto source = location && location->kind == e_ship_location::in_wormhole
+            auto source = has_target && location.kind == e_ship_location::in_wormhole
                 ? game::Find_Star_At_Coordinates(world, ship->x, ship->y)
-                : location ? std::optional<id_star>{location->star_id} : std::nullopt;
+                : has_target ? std::optional<id_star>{location.star_id} : std::nullopt;
             if (source) {
                 result = Player_N_Turns_From_Star_To_Star_With_Intermediate(
                     ai, world, factions::Player(ship->owner), *source, destination_star, has_stargate);

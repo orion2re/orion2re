@@ -8,10 +8,10 @@ namespace maintain {
     static bool Ship_Is_At_Colony(const game::s_game_state& state, const s_ship_data& ship) {
         auto star_id = game::NO_STAR;
         const auto status = ship.status;
-        const auto owner = factions::Legacy_Code(ship.owner);
+        const auto owner = ship.owner.code;
 
         if (status == 0 || status == 4) {
-            star_id = game::Star_Key_At_Row(state, game::Ship_Orbit_Row(state, ship.position, -1));
+            star_id = game::Star_Key_At_Slot(state, game::Ship_Orbit_Row(state, ship.position, -1));
         } else if (status == 2) {
             star_id = game::Find_Star_At_Coordinates(state, ship.x, ship.y).value_or(game::NO_STAR);
         } else {
@@ -47,7 +47,7 @@ namespace maintain {
                 if (state.ship_slots[i] == ::game::NO_SHIP) continue;
                 s_ship_data* ship = &ship_slots::At(state, i);
 
-                if (factions::Legacy_Code(ship->owner) == player_idx &&
+                if (ship->owner.code == player_idx &&
                     (int16_t)ship->d.ship_type == ship_type &&
                     ship->status < 3 /* Active */) {
                     if (at_colony_only && !Ship_Is_At_Colony(state, *ship)) {

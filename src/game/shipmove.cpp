@@ -74,7 +74,7 @@ namespace SHIPMOVE {
             return SHIPMOVE::Ship_Is_Moving(ship) &&
                 ship->owner == first->owner &&
                 ship->status == first->status &&
-                ship->position.Get() == first->position.Get() &&
+                ship->position == first->position &&
                 ship->x == first->x &&
                 ship->y == first->y;
         }
@@ -103,7 +103,7 @@ namespace SHIPMOVE {
         };
 
         game::s_ship_location Movement_Location(const s_ship_data& ship) {
-            return ship.position.Get();
+            return ship.position;
         }
 
         int16_t Destination_At_Location(const game::s_game_state& state, const game::s_ship_location& location) {
@@ -223,7 +223,7 @@ namespace SHIPMOVE {
 
             Update_Player_Ship_Range(current_player);
 
-            current_player->best_ftl_drive = (char)INITSHIP::Best_Warp_Drive(state, factions::From_Legacy(i));
+            current_player->best_ftl_drive = (char)INITSHIP::Best_Warp_Drive(state, game::owner_slot{static_cast<int>(i)});
             current_player->ship_speed = (uint8_t)INITSHIP::Calc_Player_FTL_Speed(state, current_player->id);
         }
     }
@@ -255,7 +255,7 @@ namespace SHIPMOVE {
      * @param dist The maximum range (in parsecs, where 1 parsec is roughly 30 pixels).
      */
     static bool Star_In_Range_Of_Player_Aux1(const game::s_game_state& state, const s_star_data* star, game::id_player player, int16_t dist) {
-        const auto star_position = game::Star_Row(state, star->id);
+        const auto star_position = game::Star_Slot(state, star->id);
         // dist is scaled by 30 pixels per unit (30^2 = 900)
         int32_t dist_sq_limit = (int32_t)dist * dist * 900;
 
@@ -417,7 +417,7 @@ namespace SHIPMOVE {
      * @param ship Ship record to inspect.
      */
     int16_t Ship_Range(const game::s_game_state& state, const s_ship_data* ship) {
-        if (factions::Legacy_Code(ship->owner) >= MAX_PLAYERS) {
+        if (ship->owner.code >= MAX_PLAYERS) {
             return 0xFF;
         }
 
@@ -465,7 +465,7 @@ namespace SHIPMOVE {
         } else if (state.antares_destination.x == x && state.antares_destination.y == y) {
             destination = {game::e_star_destination::antares, game::NO_STAR};
         }
-        ship.position.Set(ships::Location_At(game::e_ship_location::at_star, destination));
+        ship.position = ships::Location_At(game::e_ship_location::at_star, destination);
         ship.x = x;
         ship.y = y;
         ship.officer_id = game::NO_LEADER;
@@ -502,7 +502,7 @@ namespace SHIPMOVE {
                     (location.target == game::e_ship_target::star && !state.stars.contains(location.star_id))) continue;
                 if (location.kind == game::e_ship_location::in_wormhole) {
                     location.kind = game::e_ship_location::in_flight;
-                    ship->position.Set(location);
+                    ship->position = location;
                 }
                 const auto& destination = game::Destination_Record_At_Row(state, star_idx);
                 int16_t star_x = destination.x;
@@ -590,7 +590,7 @@ namespace SHIPMOVE {
                 ship->prior_jump_gate_stardate = 0;
             }
 
-            ship->position.Set(destination);
+            ship->position = destination;
             ship->turns_left = move_info->turns_left;
             ship->group_has_navigator = move_info->has_navigator;
             ship->travelling_speed = move_info->traveling_speed;
@@ -753,7 +753,7 @@ namespace SHIPMOVE {
 
             // AI players (owner 0-7) who aren't the primary human player
             // have their just_built flag cleared.
-            if (factions::Legacy_Code(ship.owner) < MAX_PLAYERS && state.players.at(factions::Player(ship.owner).id).objectives != PLAYER_OBJECTIVE_HUMAN) {
+            if (ship.owner.code < MAX_PLAYERS && state.players.at(factions::Player(ship.owner).id).objectives != PLAYER_OBJECTIVE_HUMAN) {
                 ship.just_built = 0;
             }
         }
@@ -766,7 +766,7 @@ namespace SHIPMOVE {
             location = {game::e_ship_location::at_star, destination.star_id.get(),
                 destination.kind == game::e_star_destination::star ? game::e_ship_target::star : game::e_ship_target::antares};
         }
-        ship->position.Set(location);
+        ship->position = location;
         ship->status = 0;
         return true;
     }
@@ -785,7 +785,7 @@ namespace SHIPMOVE {
 
         destination.ignore_combat_ships.reset();
 
-        int8_t owner = factions::Legacy_Code(ship->owner);
+        int8_t owner = ship->owner.code;
         const auto player = factions::Player(ship->owner);
 
         if (player != game::NO_PLAYER) {
@@ -865,7 +865,7 @@ namespace SHIPMOVE {
 
         const auto* first = ships.front();
         const auto first_position = Movement_Position(*first, origin);
-        player_idx = factions::Legacy_Code(first->owner);
+        player_idx = first->owner.code;
         const auto player = factions::Player(first->owner);
 
         if (player_idx < MAX_PLAYERS) {
@@ -935,7 +935,7 @@ namespace SHIPMOVE {
         }
 
         const auto start_key = game::Find_Star_At_Coordinates(state, start_x, start_y);
-        const int16_t start_star_id = start_key ? game::Star_Row(state, *start_key)
+        const int16_t start_star_id = start_key ? game::Star_Slot(state, *start_key)
             : state.antares_destination.x == start_x && state.antares_destination.y == start_y ? game::ANTARES_POSITION : -1;
         auto* start_star = start_star_id >= 0
             ? &game::Destination_Record_At_Row(state, start_star_id) : nullptr;
@@ -1109,7 +1109,7 @@ namespace SHIPMOVE {
             s_ship_data* ship = &ship_slots::At(world, i);
 
             // Only process ships that are active/moving and do not belong to player_id
-            if ((ship->status == 1 || ship->status == 2) && (int16_t)factions::Legacy_Code(ship->owner) != (int16_t)player_id) {
+            if ((ship->status == 1 || ship->status == 2) && (int16_t)ship->owner.code != (int16_t)player_id) {
                 const auto dest_star_idx = game::Destination_Row(world, ships::Destination(ship->position));
                 if (dest_star_idx < 0) continue;
                 const auto& star = game::Destination_Record_At_Row(world, dest_star_idx);
@@ -1252,7 +1252,7 @@ namespace SHIPMOVE {
                 const auto* ship = &ship_slots::At(state, i);
                 // Only active ships with a valid owner count
                 if (ship->owner.code >= 0 && ship->owner.code < 16 && ship->status == 0) {
-                    const auto slot = Destination_At_Location(state, ship->position.Get());
+                    const auto slot = Destination_At_Location(state, ship->position);
                     if (slot >= 0 && slot < std::ssize(state.stars)) presence_mask[slot].set(ship->owner.code);
                 }
             }
@@ -1263,7 +1263,7 @@ namespace SHIPMOVE {
             for (const auto& [roster_id, roster_colony] : state.colonies) {
                 const auto* colony = &roster_colony;
                 if (colony->owner.id < MAX_PLAYERS) {
-                    int16_t star_index = game::Star_Row(state, state.planets.at(colony->planet_id).star_id);
+                    int16_t star_index = game::Star_Slot(state, state.planets.at(colony->planet_id).star_id);
                     if (star_index >= 0) presence_mask[star_index].set(colony->owner.id);
                 }
             }
@@ -1324,7 +1324,7 @@ namespace SHIPMOVE {
         if (!record) return -1;
         const auto from = state.stars.find(source);
         const auto to = state.stars.find(destination);
-        const auto end_star_idx = game::Star_Row(state, destination);
+        const auto end_star_idx = game::Star_Slot(state, destination);
         if (from == state.stars.end() || to == state.stars.end() || end_star_idx < 0) return -1;
         if (source == destination) return 0;
         const auto* start_star = &from->second;
@@ -1407,7 +1407,7 @@ namespace SHIPMOVE {
             for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
                 if (state.ship_slots[i] == ::game::NO_SHIP) continue;
                 s_ship_data* ship = &ship_slots::At(state, i);
-                if (factions::Legacy_Code(ship->owner) == player_idx && ship->status == 1) {
+                if (ship->owner.code == player_idx && ship->status == 1) {
                     candidate_count++;
                     if (game_random::Random(state, candidate_count) == 1) {
                         selected_ship = ship;
@@ -1441,12 +1441,12 @@ namespace SHIPMOVE {
                         for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
                             if (state.ship_slots[i] == ::game::NO_SHIP) continue;
                             s_ship_data* ship = &ship_slots::At(state, i);
-                            if (factions::Legacy_Code(ship->owner) == player_idx &&
+                            if (ship->owner.code == player_idx &&
                                 ship->status == selected_ship->status &&
                                 ship->x == selected_ship->x &&
                                 ship->y == selected_ship->y &&
                                 ship != selected_ship &&
-                                ship->position.Get() == selected_ship->position.Get() &&
+                                ship->position == selected_ship->position &&
                                 ship->travelling_speed == selected_ship->travelling_speed) {
                                 found_similar = true;
 
@@ -1509,7 +1509,7 @@ namespace SHIPMOVE {
         for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
             if (state.ship_slots[i] == game::NO_SHIP) continue;
             auto* ship = &ship_slots::At(state, i);
-            if (factions::Legacy_Code(ship->owner) == player_idx && ship->status == 1 && ship->turns_left != 0) {
+            if (ship->owner.code == player_idx && ship->status == 1 && ship->turns_left != 0) {
                 const auto location = Movement_Location(*ship);
                 if (location.kind != game::e_ship_location::in_flight) continue;
                 const auto star_idx = Destination_At_Location(state, location);
@@ -1532,7 +1532,7 @@ namespace SHIPMOVE {
             for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
                 if (state.ship_slots[i] == game::NO_SHIP) continue;
                 auto* ship = &ship_slots::At(state, i);
-                if (factions::Legacy_Code(ship->owner) == player_idx &&
+                if (ship->owner.code == player_idx &&
                     ship->status == 1 &&
                     ship->x == x &&
                     ship->y == y &&

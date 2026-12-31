@@ -29,7 +29,7 @@ namespace SCIENCE {
 
         JIM::Get_Text_Message(owner, "billtext.lbx", 3, text_buffer, sizeof(text_buffer));
         const auto planet = world.planets.find(id);
-        const int16_t star = planet == world.planets.end() ? -1 : game::Star_Row(world, planet->second.star_id);
+        const int16_t star = planet == world.planets.end() ? -1 : game::Star_Slot(world, planet->second.star_id);
         JIM::Decode_Text_Message(owner.world, text_buffer, game::NO_PLAYER, star, -1, -1, game::NO_PLAYER, -1, TECH_FIELD_INVALID, sizeof(text_buffer), id);
 
         char* trooper_anim = BILL::Cache_Player_Trooper_Anim(owner.world);

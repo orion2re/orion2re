@@ -376,7 +376,7 @@ namespace MAPGEN {
         std::vector<game::id_planet> candidates;
         candidates.reserve(state.planets.size());
         for (const auto id : state.planet_order) {
-            const auto star = game::Star_Row(state, state.planets.at(id).star_id);
+            const auto star = game::Star_Slot(state, state.planets.at(id).star_id);
             if (star >= 0 && static_cast<size_t>(star) < protected_stars.size() && !protected_stars[star]) {
                 candidates.push_back(id);
             }
@@ -396,7 +396,7 @@ namespace MAPGEN {
         for (int16_t i = 0; i < state.player_count; ++i) {
             const auto home = state.planets.find(state.players[i].home_planet_id);
             if (home != state.planets.end()) {
-                const auto row = game::Star_Row(state, home->second.star_id);
+                const auto row = game::Star_Slot(state, home->second.star_id);
                 if (row >= 0 && row < MAX_STARS) protected_stars[row] = 1;
             }
         }
@@ -652,7 +652,7 @@ namespace MAPGEN {
     void Populate_Planetary_System(game::s_game& owner, int16_t row, s_generation_rolls& rolls,
         int climate_age, bool allow_monster_specials) {
         auto& state = owner.world;
-        const auto key = game::Star_Key_At_Row(state, row);
+        const auto key = game::Star_Key_At_Slot(state, row);
         auto& star = state.stars.at(key);
         star.owner = game::NO_OWNER;
         const auto size = RUSS::Get_Weighted_Choice_Char(state, star_visual_size_weight, 3);
@@ -692,14 +692,14 @@ namespace MAPGEN {
                     const auto id = star.orbit_planet_ids[orbit];
                     if (id == game::NO_PLANET) continue;
                     const auto it = state.planets.find(id);
-                    if (it == state.planets.end() || game::Star_Row(state, it->second.star_id) != star_idx || it->second.orbit != orbit) {
+                    if (it == state.planets.end() || game::Star_Slot(state, it->second.star_id) != star_idx || it->second.orbit != orbit) {
                         return false;
                     }
                 }
             }
             for (const auto& [id, planet] : state.planets) {
-                if (game::Star_Row(state, planet.star_id) < 0 ||
-                    game::Star_Row(state, planet.star_id) >= std::ssize(state.stars) || planet.orbit < 0 ||
+                if (game::Star_Slot(state, planet.star_id) < 0 ||
+                    game::Star_Slot(state, planet.star_id) >= std::ssize(state.stars) || planet.orbit < 0 ||
                     planet.orbit >= 5 ||
                     state.stars.at(planet.star_id).orbit_planet_ids[planet.orbit] != id ||
                     planet.planet_type < PLANET_TYPE_ASTEROID ||
@@ -745,7 +745,7 @@ namespace MAPGEN {
                     star.y >= geometry.max_y ||
                     star.spectral_class < STAR_CLASS_B ||
                     star.spectral_class > STAR_CLASS_BLACK_HOLE ||
-                    factions::Legacy_Code(star.owner) < -1 || factions::Legacy_Code(star.owner) >= state.player_count ||
+                    star.owner.code < -1 || star.owner.code >= state.player_count ||
                     star.wormhole_star_id == star.id ||
                     (star.wormhole_star_id != game::NO_STAR &&
                         (exit == state.stars.end() || exit->second.wormhole_star_id != star.id))) {
@@ -867,7 +867,7 @@ namespace MAPGEN {
                         state.stars.at(destination_id).spectral_class ==
                             STAR_CLASS_BLACK_HOLE ||
                         struct_::Test_Bit_Field(
-                            state.stars.at(game::Star_Key_At_Row(state, source)).black_hole_blocks,
+                            state.stars.at(game::Star_Key_At_Slot(state, source)).black_hole_blocks,
                             destination) ||
                         GEO::Parsecs_Between_Stars(state, source, destination) > 8) {
                         continue;
@@ -900,7 +900,7 @@ namespace MAPGEN {
             }
 
             std::erase_if(state.planets, [&](const auto& entry) {
-                const auto star = game::Star_Row(state, entry.second.star_id);
+                const auto star = game::Star_Slot(state, entry.second.star_id);
                 return star < 0 || star >= MAX_STARS || star_remap[star] < 0;
             });
             std::erase_if(state.planet_order, [&](auto id) { return !state.planets.contains(id); });
@@ -910,9 +910,9 @@ namespace MAPGEN {
 
             for (int16_t star_id = 0; star_id < std::ssize(state.stars); ++star_id) {
                 if (star_remap[star_id] < 0) continue;
-                const auto& star = state.stars.at(game::Star_Key_At_Row(state, star_id));
+                const auto& star = state.stars.at(game::Star_Key_At_Slot(state, star_id));
                 const auto live_or_none = [&](game::id_star id) {
-                    const auto position = game::Star_Row(state, id);
+                    const auto position = game::Star_Slot(state, id);
                     return id == game::NO_STAR || (position >= 0 && star_remap[position] >= 0);
                 };
                 if (!live_or_none(star.wormhole_star_id) || !live_or_none(star.next_wfi_in_list) ||
@@ -934,7 +934,7 @@ namespace MAPGEN {
                 }
                 const auto redirect = ship.prior_jump_gate_destination;
                 if (redirect != game::NO_STAR) {
-                    const auto position = game::Star_Row(state, redirect);
+                    const auto position = game::Star_Slot(state, redirect);
                     if (position < 0 || star_remap[position] < 0) return false;
                 }
             }
@@ -946,11 +946,11 @@ namespace MAPGEN {
                     if (position < 0 || position >= MAX_STARS || star_remap[position] < 0) {
                         return false;
                     }
-                    if (leader.star_location == game::NO_STAR) leader.Set_Star_Location(game::Star_Key_At_Row(state, position));
+                    if (leader.star_location == game::NO_STAR) leader.Set_Star_Location(game::Star_Key_At_Slot(state, position));
                 }
             }
             for (int position = 0; position < std::ssize(state.star_order); ++position) {
-                if (star_remap[position] < 0) state.stars.erase(game::Star_Key_At_Row(state, position));
+                if (star_remap[position] < 0) state.stars.erase(game::Star_Key_At_Slot(state, position));
             }
             std::erase_if(state.star_order, [&](auto id) { return !state.stars.contains(id); });
             state.star_order_sorted = std::is_sorted(state.star_order.begin(), state.star_order.end());
@@ -1077,8 +1077,8 @@ namespace MAPGEN {
                 if (key == game::NO_SHIP) continue;
                 const auto* ship = &state.ships.at(key);
                 const auto orbit = game::Ship_Orbit_Row(state, ship->position);
-                if (factions::Legacy_Code(ship->owner) < NONPLAYER_SHIP_TYPE_AMOEBA ||
-                    factions::Legacy_Code(ship->owner) > NONPLAYER_SHIP_TYPE_HYDRA ||
+                if (ship->owner.code < NONPLAYER_SHIP_TYPE_AMOEBA ||
+                    ship->owner.code > NONPLAYER_SHIP_TYPE_HYDRA ||
                     orbit < 0 || orbit >= std::ssize(state.stars)) {
                     continue;
                 }
@@ -1245,7 +1245,7 @@ namespace MAPGEN {
                 const auto& player = staged.players[player_idx];
                 const orion2re::lua::game::s_home_system_generated_event event{
                     player.id,
-                    static_cast<int16_t>(game::Star_Row(staged, staged.planets.at(player.home_planet_id).star_id)),
+                    static_cast<int16_t>(game::Star_Slot(staged, staged.planets.at(player.home_planet_id).star_id)),
                 };
                 orion2re::lua::game::Home_System_Generated(owner, staged, &event);
             }

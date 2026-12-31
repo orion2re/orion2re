@@ -169,7 +169,7 @@ namespace CMBTFIR2 {
         }
 
         int16_t specials_bonus = Ship_Specials_Defensive_Bonus(ship, target_type, &specials_base);
-        int8_t owner = factions::Legacy_Code(ship.owner);
+        int8_t owner = ship.owner.code;
         int16_t fleet_bonus = Fleet_Defensive_Bonus(world, combat, ship.owner, target_type, &fleet_base);
 
         if (fleet_base > specials_base) {

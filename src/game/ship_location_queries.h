@@ -6,10 +6,6 @@
 #include "star_destination.h"
 
 namespace ships {
-    inline std::optional<game::s_ship_location> Location(const game::s_ship_location& position) {
-        return position.target == game::e_ship_target::none ? std::nullopt : std::optional{position};
-    }
-
     inline std::optional<game::id_star> Orbit_Star(const game::s_ship_location& position) {
         if (position.kind != game::e_ship_location::at_star || position.target != game::e_ship_target::star) {
             return std::nullopt;

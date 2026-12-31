@@ -134,10 +134,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_ericnet_fixture, "space academy XP is awarded only a
     Planet(0).colony_id = game::id_colony{0};
     Star(0).orbit_planet_ids[0] = game::id_planet{0};
     auto& ship = ships[0];
-    ship.position.Set({game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares});
+    ship.position = {game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares};
     ERICNET::Do_Academy_At_Location_Check(world, ship);
     DOCTEST_CHECK((ship.crew_experience == 0));
-    ship.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    ship.position = {game::e_ship_location::at_star, game::id_star{0}};
     ERICNET::Do_Academy_At_Location_Check(world, ship);
     DOCTEST_CHECK((ship.crew_experience == 1));
 }
@@ -154,10 +154,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_ericnet_fixture, "starting Outpost Ships are allocat
 
     DOCTEST_REQUIRE(world.ship_slots.size() == 8);
     for (int16_t ship_idx = 0; ship_idx < 4; ++ship_idx) {
-        DOCTEST_CHECK(factions::Legacy_Code(ships[ship_idx].owner) == 0);
+        DOCTEST_CHECK(ships[ship_idx].owner.code == 0);
     }
     for (int16_t ship_idx = 4; ship_idx < 8; ++ship_idx) {
-        DOCTEST_CHECK(factions::Legacy_Code(ships[ship_idx].owner) == 1);
+        DOCTEST_CHECK(ships[ship_idx].owner.code == 1);
     }
     DOCTEST_CHECK(ships[6].d.ship_type == SHIP_TYPE_OUTPOST);
     DOCTEST_CHECK(ships[7].d.ship_type == SHIP_TYPE_COLONY);
@@ -308,12 +308,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_ericnet_fixture, "crew turn updates use the best act
     for (int i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) test_ships::Rows(state)[i].status = 5;
     for (int i = 0; i < 4; ++i) ships[i].crew_experience = 10;
     ships[0].status = 0;
-    ships[0].owner = factions::From_Legacy(0);
+    ships[0].owner = game::owner_slot{0};
     ships[1].status = 0;
-    ships[1].owner = factions::From_Legacy(1);
-    ships[2].owner = factions::From_Legacy(0);
+    ships[1].owner = game::owner_slot{1};
+    ships[2].owner = game::owner_slot{0};
     ships[3].status = 0;
-    ships[3].owner = factions::From_Legacy(MAX_PLAYERS);
+    ships[3].owner = game::owner_slot{MAX_PLAYERS};
     ERICNET::crew_gains_turn_xp = 1;
     MOX::crew_data[CREW_QUALITY_ELITE].experience = 1000;
     ERICNET::Do_All_Ships_XP_Check(state);
@@ -369,7 +369,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_ericnet_fixture, "crew XP ceiling allows extra exper
     ERICNET::crew_gains_turn_xp = 1;
     s_ship_data ship{};
     ship.owner = factions::From_Player(game::id_player{0});
-    ship.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    ship.position = {game::e_ship_location::at_star, game::id_star{0}};
     ship.crew_experience = 498;
 
     ERICNET::crew_xp_cap = 0;
@@ -411,7 +411,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_ericnet_fixture, "Warlord promotion stays within the
     MOX::crew_data[CREW_QUALITY_VETERAN].experience = 150;
     MOX::crew_data[CREW_QUALITY_ELITE].experience = 500;
     MOX::crew_data[CREW_QUALITY_ULTRA_ELITE].experience = 501;
-    ships[0].owner = factions::From_Legacy(0);
+    ships[0].owner = game::owner_slot{0};
     ships[0].crew_experience = 500;
     world.players[0].traits[TRAIT_WARLORD] = 1;
 

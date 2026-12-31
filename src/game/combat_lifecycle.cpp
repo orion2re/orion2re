@@ -62,7 +62,7 @@ namespace COMBINIT {
         combat->shield_type = ship->d.shield_type;
         combat->computer_type = ship->d.computer_type;
 
-        if (factions::Legacy_Code(combat->owner) < MAX_PLAYERS) {
+        if (combat->owner.code < MAX_PLAYERS) {
             combat->ftl_type = ship->d.ftl_type;
         } else {
             combat->ftl_type = (int8_t)INITSHIP::Best_Warp_Drive(world, combat->owner);
@@ -113,7 +113,7 @@ namespace COMBINIT {
 
         combat->officer_id = game::Arrived_Captain(world, *ship);
 
-        if (ship->d.ship_type == SHIP_TYPE_COMBAT && factions::Legacy_Code(ship->owner) <= MAX_PLAYERS) {
+        if (ship->d.ship_type == SHIP_TYPE_COMBAT && ship->owner.code <= MAX_PLAYERS) {
             combat->marine_count = (uint8_t)TECHDATA::hull_data[combat->size_class].marines;
             if (struct_::Test_Bit_Field(combat->special_device_flags, SPECIAL_TROOP_PODS) == 1 &&
                 struct_::Test_Bit_Field(combat->special_device_damage_flags, SPECIAL_TROOP_PODS) == 0) {
@@ -133,7 +133,7 @@ namespace COMBINIT {
         }
 
         if (combat->size_class == SHIP_SIZE_DOOM_STAR &&
-            factions::Legacy_Code(combat->previous_owner) < MAX_PLAYERS) {
+            combat->previous_owner.code < MAX_PLAYERS) {
             combat->picture_num = 43 /* 0x2b */;
         } else {
             combat->picture_num = ship->d.picture_num;
@@ -153,8 +153,8 @@ namespace COMBINIT {
             combat->shield_arc_current[i] = combat->shield_arc_max;
         }
 
-        if (factions::Legacy_Code(combat->owner) > MAX_PLAYERS && combat->ftl_type == DRIVE_NO_DRIVE) {
-            switch (factions::Legacy_Code(combat->owner)) {
+        if (combat->owner.code > MAX_PLAYERS && combat->ftl_type == DRIVE_NO_DRIVE) {
+            switch (combat->owner.code) {
                 case 9:
                 case 11:
                     combat->ftl_type = DRIVE_ANTI_MATTER_DRIVE;
@@ -596,7 +596,7 @@ namespace COMBINIT {
             }
 
             const bool discard_monster_capture =
-                factions::Legacy_Code(ship->owner) >= MAX_PLAYERS &&
+                ship->owner.code >= MAX_PLAYERS &&
                 ship->previous_owner != ship->owner &&
                 !aftermath.keep_monster_captures;
             const auto strategic_entry = state.ships.find(ship->ship_id);
@@ -649,7 +649,7 @@ namespace COMBINIT {
 
                 const bool retained_crystal_capture =
                     aftermath.keep_monster_captures &&
-                    factions::Legacy_Code(ship->owner) == NONPLAYER_SHIP_TYPE_CRYSTAL &&
+                    ship->owner.code == NONPLAYER_SHIP_TYPE_CRYSTAL &&
                     ship->previous_owner != ship->owner &&
                     ship->owner == victor &&
                     strategic;
@@ -756,7 +756,7 @@ namespace COMBINIT {
                 ship->unit_status == 5) {
                 antarans::Kill_Antaran_Defensive_Ship(state, ship->size_class);
             } else if (ship->unit_status == 5 && strategic && ship->is_retreating != 2) {
-                if (factions::Legacy_Code(ship->previous_owner) == MAX_PLAYERS) {
+                if (ship->previous_owner.code == MAX_PLAYERS) {
                     antarans::Kill_Antaran_Offensive_Ship(state, ship->size_class);
                 }
                 if (strategic->officer_id != game::NO_LEADER) {

@@ -18,7 +18,7 @@ namespace COMBAT1 {
 
         NETMOX::Net_Debug_Log(
             "tactical action send local_player=%d target_player=%d target_net_id=%d action=%d args=%d,%d,%d turn=%d cur_ship=%d cur_ptr=%d",
-            (int)MOX::Legacy_Local_Player_Slot(),
+            (int)legacy_world::Encode_Player_Slot(MOX::local_player),
             (int)player.id,
             (int)net_id,
             (int)message_code,

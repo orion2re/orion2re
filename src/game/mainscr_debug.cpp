@@ -16,7 +16,7 @@ namespace MAINSCR_DEBUG {
         }
 
         int16_t Selected_Star_(const game::s_game_state& world) {
-            if (const auto position = game::Star_Row(world, MOX::system_star_id); position >= 0) {
+            if (const auto position = game::Star_Slot(world, MOX::system_star_id); position >= 0) {
                 return position;
             }
             return -1;
@@ -31,7 +31,7 @@ namespace MAINSCR_DEBUG {
             const auto id_label = std::to_string(planet_index.id);
             char name[64];
             const int16_t star_count = std::min<int16_t>(std::ssize(world.stars), MAX_STARS);
-            if (game::Star_Row(world, planet.star_id) >= 0 && game::Star_Row(world, planet.star_id) < star_count) {
+            if (game::Star_Slot(world, planet.star_id) >= 0 && game::Star_Slot(world, planet.star_id) < star_count) {
                 strlcpy(name, HACCESS::Get_Planet_Name(world, planet_index), sizeof(name));
             } else {
                 snprintf(name, sizeof(name), "Planet %s", id_label.c_str());
@@ -52,7 +52,7 @@ namespace MAINSCR_DEBUG {
         }
 
         void Draw_Star_(const game::s_game_state& world, int16_t star_index, int16_t selected_star, bool reveal_selection) {
-            const auto& star = world.stars.at(game::Star_Key_At_Row(world, star_index));
+            const auto& star = world.stars.at(game::Star_Key_At_Slot(world, star_index));
             char star_name[sizeof(star.name) + 1];
             strlcpy(star_name, star.name, sizeof(star_name));
             const bool selected = star_index == selected_star;
@@ -108,7 +108,7 @@ namespace MAINSCR_DEBUG {
                     const int16_t star_count = std::min<int16_t>(std::ssize(world.stars), MAX_STARS);
                     for (int16_t star_index = 0; star_index < star_count; ++star_index) {
                         char star_name[sizeof(s_star_data::name) + 1];
-                        strlcpy(star_name, world.stars.at(game::Star_Key_At_Row(world, star_index)).name, sizeof(star_name));
+                        strlcpy(star_name, world.stars.at(game::Star_Key_At_Slot(world, star_index)).name, sizeof(star_name));
                         if (!star_filter.PassFilter(star_name)) {
                             continue;
                         }

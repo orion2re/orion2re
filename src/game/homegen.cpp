@@ -42,8 +42,8 @@ namespace HOMEGEN {
     }
 
     static int32_t Dist_Between_Stars(const game::s_game_state& state, int16_t star_idx_1, int16_t star_idx_2) {
-        const auto* star1 = &state.stars.at(game::Star_Key_At_Row(state, star_idx_1));
-        const auto* star2 = &state.stars.at(game::Star_Key_At_Row(state, star_idx_2));
+        const auto* star1 = &state.stars.at(game::Star_Key_At_Slot(state, star_idx_1));
+        const auto* star2 = &state.stars.at(game::Star_Key_At_Slot(state, star_idx_2));
 
         return Dist_Between_Points(star1->x, star1->y, star2->x, star2->y);
     }
@@ -231,7 +231,7 @@ namespace HOMEGEN {
         while (true) {
             if (show_progress) RUSS::Mox_Update(owner);
             for (auto& [star_id, star] : state.stars) {
-                star.owner = factions::From_Legacy(-1);
+                star.owner = game::NO_OWNER;
             }
 
             const int scale = map_scale;
@@ -278,7 +278,7 @@ namespace HOMEGEN {
         Randomize_Home_Worlds(state, home_star_ids);
 
         for (int16_t i = 0; i < state.player_count; ++i) {
-            state.stars.at(game::Star_Key_At_Row(state, home_star_ids[i])).owner = factions::From_Legacy((char)i);
+            state.stars.at(game::Star_Key_At_Slot(state, home_star_ids[i])).owner = game::owner_slot{(char)i};
         }
 
         if (!Modify_Home_Worlds(state, food_worlds, climate_age, companion_star, allocation_peer)) return 0;
@@ -565,7 +565,7 @@ namespace HOMEGEN {
         // Pass 1: Collect star IDs of all home worlds
         for (int16_t i = 0; i < std::ssize(state.star_order); ++i) {
             const auto star_id = state.star_order[i];
-            int8_t owner = factions::Legacy_Code(state.stars.at(star_id).owner);
+            int8_t owner = (state.stars.at(star_id).owner).code;
             if (owner >= 0 && owner < MAX_PLAYERS) {
                 home_star_ids[home_star_count + 1] = i;
                 home_star_count++;
@@ -576,7 +576,7 @@ namespace HOMEGEN {
         for (int16_t i = 0; i < std::ssize(state.star_order); ++i) {
             const auto star_id = state.star_order[i];
             auto& star_record = state.stars.at(star_id);
-            int16_t owner_idx = (int16_t)factions::Legacy_Code(star_record.owner);
+            int16_t owner_idx = (int16_t)star_record.owner.code;
             if (owner_idx >= 0 && owner_idx < MAX_PLAYERS) {
                 s_player* player = &state.players[owner_idx];
 
@@ -767,7 +767,7 @@ namespace HOMEGEN {
                 int16_t min_dist = 999;
                 uint8_t found_food_system = 0;
 
-                int16_t colony_star = game::Star_Row(state, state.planets.at(planet_idx).star_id);
+                int16_t colony_star = game::Star_Slot(state, state.planets.at(planet_idx).star_id);
 
                 for (int16_t star_idx = 1; star_idx < std::ssize(state.star_order); ++star_idx) {
                     const auto star_id = state.star_order[star_idx];
@@ -805,7 +805,7 @@ namespace HOMEGEN {
                 if (found_food_system == 0) {
                     if (nearest_empty_star != -1) {
                         int16_t orbit = Usable_Orbit(state, nearest_empty_star);
-                        auto& link = state.stars.at(game::Star_Key_At_Row(state, nearest_empty_star)).orbit_planet_ids[orbit];
+                        auto& link = state.stars.at(game::Star_Key_At_Slot(state, nearest_empty_star)).orbit_planet_ids[orbit];
                         auto planet = Make_One_Planet(state, nearest_empty_star, orbit, 1, climate_age, companion_star);
                         if (link == game::NO_PLANET) {
                             if (const auto id = game::Create_Planet(state, planet)) link = *id;
@@ -818,22 +818,22 @@ namespace HOMEGEN {
                         const auto choice = game_random::Random(state, buffer_count) - 1;
                         auto& planet = state.planets.at(planet_buffer[choice]);
                         const auto original_special = planet.planet_special;
-                        food_star = game::Star_Row(state, planet.star_id);
+                        food_star = game::Star_Slot(state, planet.star_id);
                         planet = Make_One_Planet(state, food_star, planet.orbit, 1, climate_age, companion_star);
                         planet.id = planet_buffer[choice];
                         planet.planet_special = original_special;
                     }
                 } else {
                     if (buffer_count > 0 && food_star == -1) {
-                        food_star = game::Star_Row(state, state.planets.at(planet_buffer[0]).star_id);
+                        food_star = game::Star_Slot(state, state.planets.at(planet_buffer[0]).star_id);
                     }
                 }
 
                 food_worlds[owner] = food_star;
 
                 if (food_star >= 0 &&
-                    state.stars.at(game::Star_Key_At_Row(state, food_star)).system_special == SYSTEM_SPECIAL_SPACE_MONSTER) {
-                    state.stars.at(game::Star_Key_At_Row(state, food_star)).system_special = SYSTEM_SPECIAL_NO_SPECIAL;
+                    state.stars.at(game::Star_Key_At_Slot(state, food_star)).system_special == SYSTEM_SPECIAL_SPACE_MONSTER) {
+                    state.stars.at(game::Star_Key_At_Slot(state, food_star)).system_special = SYSTEM_SPECIAL_NO_SPECIAL;
                 }
 
                 if (food_star == -1 && state.players[owner].traits[TRAIT_EATS_MINERALS] == 0) {
@@ -846,7 +846,7 @@ namespace HOMEGEN {
     }
 
     static void Add_Non_Food_Planets_To_List(const game::s_game_state& state, int16_t star_idx, game::id_planet* planet_list, int16_t* count_in_out) {
-        for (const auto& link : state.stars.at(game::Star_Key_At_Row(state, star_idx)).orbit_planet_ids) {
+        for (const auto& link : state.stars.at(game::Star_Key_At_Slot(state, star_idx)).orbit_planet_ids) {
             const auto id = link;
             if (id != game::NO_PLANET) planet_list[(*count_in_out)++] = id;
         }
@@ -859,7 +859,7 @@ namespace HOMEGEN {
 
         const auto eligible = [&](int16_t row) {
             if (Is_Added_Food_World(food_worlds, row)) return false;
-            const auto& star = state.stars.at(game::Star_Key_At_Row(state, row));
+            const auto& star = state.stars.at(game::Star_Key_At_Slot(state, row));
             for (int i = 0; i < state.player_count; ++i) {
                 const auto home = state.players[i].home_planet_id;
                 if (home != game::NO_PLANET && std::ranges::find(star.orbit_planet_ids, home) != std::end(star.orbit_planet_ids)) return false;
@@ -930,7 +930,7 @@ namespace HOMEGEN {
         int16_t orion_star_idx = Get_Orion_Star_Id(state, scale, food_worlds);
         if (orion_star_idx < 0) return -1;
         int16_t selected_orbit = -1;
-        auto& first_star = state.stars.at(game::Star_Key_At_Row(state, 0));
+        auto& first_star = state.stars.at(game::Star_Key_At_Slot(state, 0));
 
         for (int16_t i = 0; i < 5; ++i) {
             if (first_star.orbit_planet_ids[i] != game::NO_PLANET && i > 2) {
@@ -967,7 +967,7 @@ namespace HOMEGEN {
                 MAPGEN::Generate_Non_Black_Hole_Spectral_Class(state, state.rules.galaxy_age);
         }
 
-        auto& selected_star = state.stars.at(game::Star_Key_At_Row(state, orion_star_idx));
+        auto& selected_star = state.stars.at(game::Star_Key_At_Slot(state, orion_star_idx));
         std::swap(first_star.x, selected_star.x);
         std::swap(first_star.y, selected_star.y);
 

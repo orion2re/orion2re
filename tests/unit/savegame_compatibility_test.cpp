@@ -308,7 +308,7 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
                 DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &import, &metadata, &settings, &seed, &error));
                 const auto& ship = game_state.ships.at(game::id_ship{hull_slot});
                 DOCTEST_CHECK(ship.status == (location > star_count ? 5 : status));
-                if (status != 5 && location > star_count) DOCTEST_CHECK(ship.position.Get() == game::NO_SHIP_LOCATION);
+                if (status != 5 && location > star_count) DOCTEST_CHECK(ship.position == game::NO_SHIP_LOCATION);
                 DOCTEST_CHECK(SERIAL::Ship_Star_References_Are_Valid(ship, game_state));
                 if (location == star_count) DOCTEST_CHECK(ship.position.target == game::e_ship_target::antares);
                 std::vector<uint8_t> current(SAVEGAME::BUFFER_CAPACITY);

@@ -260,7 +260,7 @@ namespace COLBLDG {
         s_colony& colony = world.colonies.at(COLONY::colony_handle);
         const s_planet_data& planet = world.planets.at(colony.planet_id);
 
-        int16_t uncolonized_worlds = Star_N_Uncolonized_Worlds(world, game::Star_Row(world, planet.star_id));
+        int16_t uncolonized_worlds = Star_N_Uncolonized_Worlds(world, game::Star_Slot(world, planet.star_id));
         if (N_Prods_In_Queue(BUILDING_COLONY_BASE) < uncolonized_worlds) {
             if (COLCALC::Colony_Can_Build_Product(world, &colony, BUILDING_COLONY_BASE)) {
                 military_indexes[n_military_indexes++] = BUILDING_COLONY_BASE;
@@ -507,7 +507,7 @@ namespace COLBLDG {
         }
 
         std::optional<s_ship_data> replaced;
-        const auto row = game::Ship_Slot(world, replacement_candidate);
+        const auto row = ::ship_slots::Slot(world, replacement_candidate);
         if (row >= 0 && (ship_idx < 0 || row < ship_idx)) {
             const auto& old = ship_slots::At(world, row);
             if (game::Can_Complete_Queued_Hull(world, world.colonies.at(colony_idx), old)) {
@@ -529,7 +529,7 @@ namespace COLBLDG {
         new_ship.owner = owner;
         new_ship.d.previous_owner = owner;
         new_ship.status = 0;
-        new_ship.position.Set({game::e_ship_location::at_star, star_id});
+        new_ship.position = {game::e_ship_location::at_star, star_id};
         new_ship.x = star.x;
         new_ship.y = star.y;
         new_ship.officer_id = game::NO_LEADER;
@@ -694,7 +694,7 @@ namespace COLBLDG {
     int16_t Star_N_Uncolonized_Worlds(const game::s_game_state& world, int16_t star_index) {
         int16_t uncolonized_count = 0;
         const int8_t current_owner = legacy_world::Encode_Player_Slot(world.colonies.at(COLONY::colony_handle).owner);
-        const s_star_data& star = world.stars.at(game::Star_Key_At_Row(world, star_index));
+        const s_star_data& star = world.stars.at(game::Star_Key_At_Slot(world, star_index));
 
         for (int16_t i = 0; i < 5; ++i) {
             const auto planet_idx = star.orbit_planet_ids[i];
@@ -1629,7 +1629,7 @@ namespace COLBLDG {
         }
 
         if (input_field == automatic_design_command) {
-            const int16_t player_idx = MOX::Legacy_Local_Player_Slot();
+            const int16_t player_idx = legacy_world::Encode_Player_Slot(MOX::local_player);
             const uint8_t saved_civilization_level =
                 world.rules.starting_civilization_level;
             if (world.players[player_idx].tech_applications[TECH_APP_DOOM_STAR_CONSTRUCTION] ==
@@ -1875,7 +1875,7 @@ namespace COLBLDG {
                 }
 
                 if (military_indexes[i] == BUILDING_COLONY_BASE) {
-                    int16_t star_idx = game::Star_Row(world, world.planets.at(world.colonies.at(COLONY::colony_handle).planet_id).star_id);
+                    int16_t star_idx = game::Star_Slot(world, world.planets.at(world.colonies.at(COLONY::colony_handle).planet_id).star_id);
                     int16_t uncolonized = Star_N_Uncolonized_Worlds(world, star_idx);
                     int16_t in_queue = N_Prods_In_Queue(BUILDING_COLONY_BASE);
 
@@ -2081,7 +2081,7 @@ namespace COLBLDG {
         Return_Queued_Captain(state, ship);
         ship.officer_id = game::NO_LEADER;
         entity_allocation::Retire_Ship(state, ship);
-        ship.position.Set(game::NO_SHIP_LOCATION);
+        ship.position = game::NO_SHIP_LOCATION;
     }
 
     void Draw_Ship_Info(game::s_game_state& world, game::colony_product item) {

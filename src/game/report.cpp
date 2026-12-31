@@ -21,7 +21,7 @@ namespace REPORT {
             int owner, int type, game::id_star star) {
             const auto ship_entry = state.ships.find(key);
             auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
-            if (!ship || factions::Legacy_Code(ship->owner) != owner || ship->d.ship_type != type || ship->status >= 5 || ship->just_built ||
+            if (!ship || ship->owner.code != owner || ship->d.ship_type != type || ship->status >= 5 || ship->just_built ||
                 ship->position.kind != game::e_ship_location::at_star ||
                 ship->position.target != game::e_ship_target::star || ship->position.star_id != star) return nullptr;
             return ship;
@@ -54,7 +54,7 @@ namespace REPORT {
             if (state.ship_slots[row] == ::game::NO_SHIP) continue;
             auto* ship = &ship_slots::At(state, row);
             if ((short)(int8_t)ship->d.ship_type == ship_type &&
-                (short)factions::Legacy_Code(ship->owner) == owner &&
+                (short)ship->owner.code == owner &&
                 game::Ship_Orbit_Row(state, ship->position) == location &&
                 ship->status < 5) {
                 if (include_just_built != 0 || ship->just_built == 0) {
@@ -214,7 +214,7 @@ namespace REPORT {
         auto& world = owner.world;
         using result = e_colonization_result;
         const auto [player, star, site, base, colony_key, outpost_key, outpost] = decision;
-        const auto row = game::Star_Row(world, star);
+        const auto row = game::Star_Slot(world, star);
         if (player.id >= MAX_PLAYERS || row < 0) return result::stale;
         auto& live_star = world.stars.at(star);
         if (live_star.colonize_player != factions::From_Player(player)) return result::stale;
@@ -258,9 +258,9 @@ namespace REPORT {
         for (int16_t star_idx = 0; star_idx < std::ssize(state.star_order); ++star_idx) {
             const auto star_id_ = state.star_order[star_idx];
             auto& star_record = state.stars.at(star_id_);
-            if (factions::Legacy_Code(star_record.colonize_player) == player_idx) {
+            if (star_record.colonize_player.code == player_idx) {
                 if (struct_::Test_Bit_Field(state.report_progress.done_colonize_check, star_idx) == 0) {
-                    auto colony_base_id = Player_Colony_Base_At_Star(state, player_key, game::Star_Key_At_Row(state, star_idx));
+                    auto colony_base_id = Player_Colony_Base_At_Star(state, player_key, game::Star_Key_At_Slot(state, star_idx));
                     const auto select_ship_key = [&](int16_t type) {
                         const auto* ship = Player_Ship_Type_At_Star(state, player_key, type, star_idx, 0);
                         return ship ? ship->id : game::NO_SHIP;
@@ -345,7 +345,7 @@ namespace REPORT {
                                     }
                                 }
 
-                                if (state.stardate != date || game::Star_Key_At_Row(state, star_idx) != star_id_) break;
+                                if (state.stardate != date || game::Star_Key_At_Slot(state, star_idx) != star_id_) break;
                                 const auto result = Apply_Colonization_Decision(owner,
                                     {player_key, star_id_, planet_id, colony_base_id, colony_key, outpost_key, !is_colony});
                                 if (result != e_colonization_result::founded) break;
@@ -687,7 +687,7 @@ namespace REPORT {
                     const auto displayed_special = star->system_special;
                     MOVEBOX::Remove_Box_Check();
                     char special_type = REPORT::Draw_Special(star, player_key);
-                    int16_t star_idx = game::Star_Row(state, star->id);
+                    int16_t star_idx = game::Star_Slot(state, star->id);
                     MAINPUPS::New_System_Discovery_Popup(owner, star_idx, (int16_t)special_type);
 
                     // Mark as no longer "just visited" after reporting
@@ -772,7 +772,7 @@ namespace REPORT {
                     for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
                         if (state.ship_slots[i] == ::game::NO_SHIP) continue;
                         const auto* ship = &ship_slots::At(state, i);
-                        if (factions::Legacy_Code(ship->owner) == 8 /* Antaran */ && ship->status == 1 /* Active */) {
+                        if (ship->owner.code == 8 /* Antaran */ && ship->status == 1 /* Active */) {
                             if (max_turns_left < (uint8_t)ship->turns_left) {
                                 target_star_idx = game::Ship_Target_Row(state, ship->position);
                                 max_turns_left = ship->turns_left;
@@ -783,7 +783,7 @@ namespace REPORT {
                     bool room_screen_shown = false;
                     if (target_star_idx != -1) {
                         // Check if player has a colony at the target system
-                        if (state.stars.at(game::Star_Key_At_Row(state, target_star_idx)).has_colony.test(MOX::local_player)) {
+                        if (state.stars.at(game::Star_Key_At_Slot(state, target_star_idx)).has_colony.test(MOX::local_player)) {
                             if (game_random::Random(state, 10) <= 4) {
                                 ANTAROOM::Main_Antaran_Room_Screen(owner, antaran.invasion_stardate < 35000 /* 0x88B8 */);
                                 room_screen_shown = true;
@@ -841,7 +841,7 @@ namespace REPORT {
         for (int16_t row = 0; row < static_cast<int16_t>(state.ship_slots.size()); ++row) {
             if (state.ship_slots[row] == ::game::NO_SHIP) continue;
             auto* ship = &ship_slots::At(state, row);
-                if (factions::Legacy_Code(ship->owner) == (int8_t)player_idx && ship->just_built != 0) {
+                if (ship->owner.code == (int8_t)player_idx && ship->just_built != 0) {
                     any_ships_redirected = true;
                     ship->just_built = 0;
 

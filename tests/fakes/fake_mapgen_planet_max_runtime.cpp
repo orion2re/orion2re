@@ -334,7 +334,7 @@ namespace orion2re::lua::game {
         homeworld.size = PLANET_SIZE_HUGE;
         homeworld.climate = PLANET_CLIMATE_GAIA;
         homeworld.planet_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
-        world.stars.at(::game::Star_Key_At_Row(world, event->system_id)).system_special =
+        world.stars.at(::game::Star_Key_At_Slot(world, event->system_id)).system_special =
             SYSTEM_SPECIAL_GOLD_DEPOSITS;
     }
 
@@ -430,8 +430,8 @@ namespace GEO {
     }
 
     int32_t Parsecs_Between_Stars(const game::s_game_state& world, int16_t star_idx_1, int16_t star_idx_2) {
-        const auto& first = world.stars.at(game::Star_Key_At_Row(world, star_idx_1));
-        const auto& second = world.stars.at(game::Star_Key_At_Row(world, star_idx_2));
+        const auto& first = world.stars.at(game::Star_Key_At_Slot(world, star_idx_1));
+        const auto& second = world.stars.at(game::Star_Key_At_Slot(world, star_idx_2));
         const int32_t dx = first.x - second.x;
         const int32_t dy = first.y - second.y;
         return dx * dx + dy * dy <= 8 * 8 * 30 * 30 ? 8 : 9;

@@ -94,7 +94,7 @@ namespace combat_ship_sync {
             if (state.creation_budget.enabled && creator && !state.ships.contains(key) &&
                 (creator->id >= state.player_count || key.id < state.creation_budget.ship_id_floor || key.id % MAX_PLAYERS != creator->id)) return false;
             batch.next_key = std::max(batch.next_key, key.id + 1);
-            update.local_row = game::Ship_Slot(state, key);
+            update.local_row = ::ship_slots::Slot(state, key);
             if (update.local_row >= 0) {
                 if (batch.updated_rows[update.local_row]) return false;
                 batch.updated_rows[update.local_row] = true;
@@ -159,7 +159,7 @@ namespace combat_ship_sync {
         for (auto& [key, ship] : state.ships) {
             if (ship.status == 5 || host.ships.contains(key)) continue;
             ship.status = 5;
-            ship.position.Set(game::NO_SHIP_LOCATION);
+            ship.position = game::NO_SHIP_LOCATION;
             ship.officer_id = game::NO_LEADER;
         }
         for (auto colony = state.colonies.begin(); colony != state.colonies.end();) {

@@ -6,12 +6,12 @@
 namespace COMBAT {
     int16_t QGet_Target(game::s_game_state& world, const game::s_combat_context& battle, int16_t ship_idx) {
         const auto* ships = battle.qcombat_data;
-        int8_t player = factions::Legacy_Code(ships[ship_idx].player);
+        int8_t player = ships[ship_idx].player.code;
         int16_t target_count = 0;
 
         for (int16_t i = 1; i < battle.combat_total_ship_count; ++i) {
             // Target must belong to another player and be active
-            if (factions::Legacy_Code(ships[i].player) != player && ships[i].status == 0 /* Active */) {
+            if (ships[i].player.code != player && ships[i].status == 0 /* Active */) {
                 target_count++;
             }
         }
@@ -20,7 +20,7 @@ namespace COMBAT {
             // Preserve target order and one RNG draw without a fixed-size target buffer.
             int random_val = game_random::Random(world, target_count);
             for (int16_t i = 1; i < battle.combat_total_ship_count; ++i) {
-                if (factions::Legacy_Code(ships[i].player) != player && ships[i].status == 0) {
+                if (ships[i].player.code != player && ships[i].status == 0) {
                     if (--random_val == 0) {
                         return i;
                     }
@@ -56,7 +56,7 @@ namespace COMBAT {
     }
 
     int16_t QGet_Target_SC(const game::s_combat_context& battle, int16_t attacker_idx) {
-        int8_t attacker_player = factions::Legacy_Code(battle.qcombat_data[attacker_idx].player);
+        int8_t attacker_player = battle.qcombat_data[attacker_idx].player.code;
         int16_t target_idx = -1;
         int16_t max_hits_remaining = 0;
 
@@ -66,7 +66,7 @@ namespace COMBAT {
                 const auto* ship = &battle.qcombat_data[i];
 
                 // Target must belong to a different player and be active
-                if (factions::Legacy_Code(ship->player) != attacker_player && ship->status == 0 /* Active */) {
+                if (ship->player.code != attacker_player && ship->status == 0 /* Active */) {
                     int16_t hits_remaining = ship->max_hits - ship->structural_damage;
 
                     // Prefer targets with the highest remaining hit points
@@ -148,7 +148,7 @@ namespace COMBAT {
                 weapon_damage = (int16_t)(((damage_modifier + 100) * (int32_t)weapon_damage) / 100);
             }
 
-            int8_t attacker_player_idx = factions::Legacy_Code(attacker->player);
+            int8_t attacker_player_idx = attacker->player.code;
 
             // Apply sensor bonus to hit chance by reducing target defense
             if (attacker_player_idx < MAX_PLAYERS) {
@@ -298,8 +298,8 @@ namespace COMBAT {
 
         if ((uint16_t)MOX::attacking_faction.code <= MAX_PLAYERS) {
             const int16_t attacker = MOX::attacking_faction.code;
-            MOX::fighter_beam_type[attacker] = INITSHIP::Best_Point_Defense_Weapon(owner.world, factions::From_Legacy(attacker));
-            MOX::fighter_bomb_type[attacker] = INITSHIP::Best_Bomb_Weapon(owner.world, owner.world.rules.strategic_combat_flag, factions::From_Legacy(attacker));
+            MOX::fighter_beam_type[attacker] = INITSHIP::Best_Point_Defense_Weapon(owner.world, game::owner_slot{static_cast<int>(attacker)});
+            MOX::fighter_bomb_type[attacker] = INITSHIP::Best_Bomb_Weapon(owner.world, owner.world.rules.strategic_combat_flag, game::owner_slot{static_cast<int>(attacker)});
         }
 
         game::Sort_Combat_Ship_Keys(world, keys);
@@ -309,7 +309,7 @@ namespace COMBAT {
             if (loaded_ships >= COMBINIT::max_ships_per_side) break;
             const auto ship_entry = world.ships.find(key);
             const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
-            if (ship && factions::Legacy_Code(ship->owner) == MOX::attacking_faction.code && ship->status == 0 && ship->d.ship_type == SHIP_TYPE_COMBAT) {
+            if (ship && ship->owner == MOX::attacking_faction && ship->status == 0 && ship->d.ship_type == SHIP_TYPE_COMBAT) {
                 COMBINIT::Load_Combat_Ship(world, *ship, key, MOX::combat_data[MOX::combat_total_ship_count], MOX::in_nebula_flag != 0);
                 MOX::combat_data[MOX::combat_total_ship_count].x = 0;
                 MOX::combat_data[MOX::combat_total_ship_count].y = 0;

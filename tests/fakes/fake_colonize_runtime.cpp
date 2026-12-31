@@ -109,7 +109,7 @@ namespace REPORT {
 namespace SHIPS {
     void Kill_Ship(game::s_game_state&, s_ship_data& ship) {
         ship.status = 5;
-        ship.position.Set(game::NO_SHIP_LOCATION);
+        ship.position = game::NO_SHIP_LOCATION;
     }
 }
 

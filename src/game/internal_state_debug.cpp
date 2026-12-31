@@ -283,7 +283,7 @@ namespace INTERNAL_STATE_DEBUG {
                 return false;
             }
             for (int16_t orbit = 0; orbit < 5; ++orbit) {
-                const auto it = world.planets.find(world.stars.at(game::Star_Key_At_Row(world, star)).orbit_planet_ids[orbit]);
+                const auto it = world.planets.find(world.stars.at(game::Star_Key_At_Slot(world, star)).orbit_planet_ids[orbit]);
                 if (it == world.planets.end()) {
                     continue;
                 }
@@ -301,7 +301,7 @@ namespace INTERNAL_STATE_DEBUG {
             }
             const auto planet = world.colonies.at(colony).planet_id;
             const auto it = world.planets.find(planet);
-            return it == world.planets.end() ? -1 : game::Star_Row(world, it->second.star_id);
+            return it == world.planets.end() ? -1 : game::Star_Slot(world, it->second.star_id);
         }
 
         bool Player_Has_Leader_Slot_(const game::s_game_state& world, game::id_player player, int8_t type) {
@@ -344,7 +344,7 @@ namespace INTERNAL_STATE_DEBUG {
                 world,
                 &world.players.at(leader.employer.id),
                 leader.id,
-                &world.stars.at(game::Star_Key_At_Row(world, star)),
+                &world.stars.at(game::Star_Key_At_Slot(world, star)),
                 g_assignment_eta);
             Refresh_Leader_State_(owner);
             Load_Leader_(world, g_selected_leader);
@@ -456,7 +456,7 @@ namespace INTERNAL_STATE_DEBUG {
             Input_S8_("ETA for new assignment", &g_assignment_eta);
             if (live.type == LEADER_TYPE_COLONY) {
                 debug_game_widgets::Star_Reference(world, "Target star", &g_target_star, false);
-                const auto row = game::Star_Row(world, g_target_star);
+                const auto row = game::Star_Slot(world, g_target_star);
                 const bool star_valid = Star_Has_Player_Colony_(world, row, live.employer);
                 ImGui::BeginDisabled(blocked || !can_assign || !star_valid || g_assignment_eta < 0);
                 if (ImGui::Button("Assign to star")) {
@@ -475,7 +475,7 @@ namespace INTERNAL_STATE_DEBUG {
                 }
                 ImGui::EndDisabled();
             } else {
-                auto slot = static_cast<int16_t>(game::Ship_Slot(world, g_target_ship));
+                auto slot = static_cast<int16_t>(::ship_slots::Slot(world, g_target_ship));
                 if (Input_S16_("Target ship slot", &slot)) {
                     g_target_ship = game::Ship_Key_At_Slot(world, slot);
                 }
@@ -751,8 +751,8 @@ namespace INTERNAL_STATE_DEBUG {
             g_event_draft = {};
             g_event_draft.player = legacy_world::Decode_Player_Slot(Event_Is_Global_(event)
                 ? -1
-                : (MOX::Legacy_Local_Player_Slot() >= 0 && MOX::Legacy_Local_Player_Slot() < world.player_count
-                          ? (int8_t)MOX::Legacy_Local_Player_Slot()
+                : (legacy_world::Encode_Player_Slot(MOX::local_player) >= 0 && legacy_world::Encode_Player_Slot(MOX::local_player) < world.player_count
+                          ? (int8_t)legacy_world::Encode_Player_Slot(MOX::local_player)
                           : -1));
             g_event_draft.status = 0;
             g_event_draft.target_id = -1;
@@ -780,7 +780,7 @@ namespace INTERNAL_STATE_DEBUG {
             const auto planet = Planet_For_Colony_(world, colony);
             return Planet_Relationship_Valid_(world, planet) &&
                 world.planets.at(planet).colony_id == colony &&
-                Valid_Star_(world, game::Star_Row(world, world.planets.at(planet).star_id));
+                Valid_Star_(world, game::Star_Slot(world, world.planets.at(planet).star_id));
         }
 
         bool Star_Relationship_Valid_(const game::s_game_state& world, int16_t star) {
@@ -788,9 +788,9 @@ namespace INTERNAL_STATE_DEBUG {
                 return false;
             }
             for (int16_t orbit = 0; orbit < 5; ++orbit) {
-                const auto planet = world.stars.at(game::Star_Key_At_Row(world, star)).orbit_planet_ids[orbit];
+                const auto planet = world.stars.at(game::Star_Key_At_Slot(world, star)).orbit_planet_ids[orbit];
                 if (planet != game::NO_PLANET && (!Planet_Relationship_Valid_(world, planet) ||
-                        game::Star_Row(world, world.planets.at(planet).star_id) != star)) {
+                        game::Star_Slot(world, world.planets.at(planet).star_id) != star)) {
                     return false;
                 }
             }
@@ -810,10 +810,10 @@ namespace INTERNAL_STATE_DEBUG {
 
         void Suggest_Event_Defaults_(game::s_game_state& world) {
             Initialize_Event_Record_(world, g_selected_event);
-            const int16_t player = MOX::Legacy_Local_Player_Slot() >= 0 &&
-                    MOX::Legacy_Local_Player_Slot() < std::clamp<int16_t>(
+            const int16_t player = legacy_world::Encode_Player_Slot(MOX::local_player) >= 0 &&
+                    legacy_world::Encode_Player_Slot(MOX::local_player) < std::clamp<int16_t>(
                         world.player_count, 0, MAX_PLAYERS)
-                ? MOX::Legacy_Local_Player_Slot()
+                ? legacy_world::Encode_Player_Slot(MOX::local_player)
                 : -1;
             if (player < 0 && !Event_Is_Global_(g_selected_event)) {
                 g_event_status = "Load a game before generating player-scoped event defaults.";
@@ -859,7 +859,7 @@ namespace INTERNAL_STATE_DEBUG {
                     break;
                 case EVENT_FREAK_ACCIDENT:
                     g_event_draft.ship_target = EVENTS::Pick_Random_Ship(world, legacy_world::Decode_Player_Slot(player));
-                    g_event_draft.target_id = game::Ship_Slot(world, g_event_draft.ship_target);
+                    g_event_draft.target_id = ::ship_slots::Slot(world, g_event_draft.ship_target);
                     break;
                 case EVENT_INDUSTRIAL_ACCIDENT:
                     colony = EVENTS::Get_Event_Industrial_Accident_Colony(world, legacy_world::Decode_Player_Slot(player));
@@ -875,7 +875,7 @@ namespace INTERNAL_STATE_DEBUG {
                     break;
                 case EVENT_PIRATE_ACTIVITY: {
                     const auto row = EVENTS::Pick_Completely_Random_Star(world);
-                    g_event_draft.star_target = game::Star_Key_At_Row(world, row);
+                    g_event_draft.star_target = game::Star_Key_At_Slot(world, row);
                     if (Valid_Star_(world, row)) {
                         g_event_draft.amount = std::max<int16_t>(
                             1, EVENTS::Event_Pirate_Activity_Strength(world, row));
@@ -884,7 +884,7 @@ namespace INTERNAL_STATE_DEBUG {
                     break;
                 }
                 case EVENT_PIRATE_RAID:
-                    g_event_draft.star_target = game::Star_Key_At_Row(world, EVENTS::Pick_Random_Star(world, legacy_world::Decode_Player_Slot(player)));
+                    g_event_draft.star_target = game::Star_Key_At_Slot(world, EVENTS::Pick_Random_Star(world, legacy_world::Decode_Player_Slot(player)));
                     g_event_draft.amount = 100;
                     break;
                 case EVENT_POPULATION_BOOM:
@@ -898,11 +898,11 @@ namespace INTERNAL_STATE_DEBUG {
                 case EVENT_SPACE_DRAGON:
                 case EVENT_SPACE_EEL:
                 case EVENT_SPACE_HYDRA:
-                    g_event_draft.star_target = game::Star_Key_At_Row(world, EVENTS::Pick_Completely_Random_Star(world));
+                    g_event_draft.star_target = game::Star_Key_At_Slot(world, EVENTS::Pick_Completely_Random_Star(world));
                     break;
                 case EVENT_SUPERNOVA: {
                     const auto row = EVENTS::Pick_Completely_Random_Star(world);
-                    g_event_draft.star_target = game::Star_Key_At_Row(world, row);
+                    g_event_draft.star_target = game::Star_Key_At_Slot(world, row);
                     g_event_draft.turn_count = 10;
                     if (Valid_Star_(world, row)) {
                         g_event_draft.amount = EVENTS::Supernova_Research_Requirement(
@@ -912,10 +912,10 @@ namespace INTERNAL_STATE_DEBUG {
                     break;
                 }
                 case EVENT_TIME_SPACE_ANOMALY:
-                    g_event_draft.star_target = game::Star_Key_At_Row(world, EVENTS::Pick_Random_Star(world, legacy_world::Decode_Player_Slot(player)));
+                    g_event_draft.star_target = game::Star_Key_At_Slot(world, EVENTS::Pick_Random_Star(world, legacy_world::Decode_Player_Slot(player)));
                     break;
                 case EVENT_UNSTABLE_WORMHOLE:
-                    g_event_draft.star_target = game::Star_Key_At_Row(world, EVENTS::Pick_Completely_Random_Star(world));
+                    g_event_draft.star_target = game::Star_Key_At_Slot(world, EVENTS::Pick_Completely_Random_Star(world));
                     g_event_draft.target_id = 1; // Number of ships moved.
                     break;
                 case EVENT_EMPIRE_SURRENDERS:
@@ -946,7 +946,7 @@ namespace INTERNAL_STATE_DEBUG {
             switch (Event_Target_Kind_(g_selected_event)) {
                 case EVENT_TARGET_PLAYER: return Valid_Player_(world, g_event_draft.target_id);
                 case EVENT_TARGET_STAR:
-                    return Star_Relationship_Valid_(world, game::Star_Row(world, g_event_draft.star_target));
+                    return Star_Relationship_Valid_(world, game::Star_Slot(world, g_event_draft.star_target));
                 case EVENT_TARGET_PLANET:
                     return world.planets.contains(g_event_draft.planet_target);
                 case EVENT_TARGET_COLONY:
@@ -1110,7 +1110,7 @@ namespace INTERNAL_STATE_DEBUG {
                 case EVENT_TARGET_SHIP: {
                     auto key = g_event_draft.ship_target;
                     if (Input_U32_("Target ship ID", &key.id)) {
-                        const auto row = game::Ship_Slot(world, key);
+                        const auto row = ::ship_slots::Slot(world, key);
                         g_event_draft.ship_target = key;
                         g_event_draft.target_id = row;
                     }
@@ -1231,7 +1231,7 @@ namespace INTERNAL_STATE_DEBUG {
             auto& world = context.owner.world;
             if (ImGui::Button("Open current player editor")) {
                 const int16_t player = std::clamp<int16_t>(
-                    MOX::Legacy_Local_Player_Slot(),
+                    legacy_world::Encode_Player_Slot(MOX::local_player),
                     0,
                     std::max<int16_t>(world.player_count - 1, 0));
                 if (world.player_count > 0) debug_game_editors::Open_Player(world, world.players[player].id);

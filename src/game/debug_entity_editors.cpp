@@ -15,7 +15,7 @@ namespace debug_game_editors {
 
     game::id_ship Store_Ship_Edit(game::s_game_state& state, game::id_ship key, s_ship_data merged) {
         const auto entry = state.ships.find(key);
-        const auto slot = game::Ship_Slot(state, key);
+        const auto slot = ::ship_slots::Slot(state, key);
         if (entry == state.ships.end() || slot < 0) return game::NO_SHIP;
 
         const bool reactivated = Ship_Inactive_(entry->second) && !Ship_Inactive_(merged);
@@ -121,7 +121,7 @@ namespace debug_game_editors {
             for (int16_t ship_index = 0; ship_index < ship_count; ++ship_index) {
                 if (world.ship_slots[ship_index] == game::NO_SHIP) continue;
                 const s_ship_data& ship = ship_slots::At(world, ship_index);
-                if (factions::Legacy_Code(ship.owner) >= 0 && factions::Legacy_Code(ship.owner) < player_count && ship.status < 5 &&
+                if (ship.owner.code >= 0 && ship.owner.code < player_count && ship.status < 5 &&
                     ship.d.ship_type == SHIP_TYPE_COMBAT &&
                     ship.d.size >= 0 && ship.d.size < SHIP_SIZE_COUNT) {
                     world.players.at(factions::Player(ship.owner).id).total_ships += (1 << ship.d.size);
@@ -168,7 +168,7 @@ namespace debug_game_editors {
             const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             if ((*owner >= 0 && *owner < player_count) ||
                 (*owner >= MAX_PLAYERS && *owner <= NONPLAYER_SHIP_TYPE_HYDRA)) {
-                HACCESS::Race_Name(world, factions::From_Legacy(*owner), preview, sizeof(preview));
+                HACCESS::Race_Name(world, game::owner_slot{static_cast<int>(*owner)}, preview, sizeof(preview));
             } else {
                 strlcpy(preview, "Invalid", sizeof(preview));
             }
@@ -179,7 +179,7 @@ namespace debug_game_editors {
                         continue;
                     }
                     char name[32];
-                    HACCESS::Race_Name(world, factions::From_Legacy(index), name, sizeof(name));
+                    HACCESS::Race_Name(world, game::owner_slot{static_cast<int>(index)}, name, sizeof(name));
                     ImGui::PushID((int32_t)index);
                     if (ImGui::Selectable(name, *owner == index)) {
                         *owner = (int8_t)index;
@@ -369,8 +369,8 @@ namespace debug_game_editors {
         bool Validate_Ship_(const game::s_game_state& world, const s_ship_data& ship) {
             const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             const int16_t star_count = std::clamp<int16_t>(std::ssize(world.stars), 0, MAX_STARS);
-            const bool owner_valid = (factions::Legacy_Code(ship.owner) >= 0 && factions::Legacy_Code(ship.owner) < player_count) ||
-                (factions::Legacy_Code(ship.owner) >= MAX_PLAYERS && factions::Legacy_Code(ship.owner) <= NONPLAYER_SHIP_TYPE_HYDRA);
+            const bool owner_valid = (ship.owner.code >= 0 && ship.owner.code < player_count) ||
+                (ship.owner.code >= MAX_PLAYERS && ship.owner.code <= NONPLAYER_SHIP_TYPE_HYDRA);
             bool location_valid = true;
             const auto destination = game::Ship_Target_Row(world, ship.position, star_count);
             if (ship.status == 0) {
@@ -435,7 +435,7 @@ namespace debug_game_editors {
             debug_game_widgets::Enum("Type", &ship.d.ship_type, k_ship_types, SHIP_TYPE_COUNT);
             debug_game_widgets::Enum("Status", &ship.status, k_ship_statuses, (int16_t)(sizeof(k_ship_statuses) / sizeof(k_ship_statuses[0])));
             static const char* const movement[] = {"Orbit", "In flight", "Departing"};
-            auto position = ship.position.Get();
+            auto position = ship.position;
             int kind = static_cast<int>(position.kind);
             int destination = static_cast<int>(position.target);
             static const char* const destinations[] = {"Star", "Antares", "None"};
@@ -445,12 +445,12 @@ namespace debug_game_editors {
             if (target == game::e_ship_target::star) {
                 auto key = position.star_id;
                 debug_game_widgets::Star_Reference(world, "Destination", &key);
-                ship.position.Set(key == game::NO_STAR ? game::NO_SHIP_LOCATION
-                    : game::s_ship_location{static_cast<game::e_ship_location>(kind), key});
+                ship.position = key == game::NO_STAR ? game::NO_SHIP_LOCATION
+                    : game::s_ship_location{static_cast<game::e_ship_location>(kind), key};
             } else if (target == game::e_ship_target::antares) {
-                ship.position.Set({static_cast<game::e_ship_location>(kind), game::NO_STAR, target});
+                ship.position = {static_cast<game::e_ship_location>(kind), game::NO_STAR, target};
             } else {
-                ship.position.Set(game::NO_SHIP_LOCATION);
+                ship.position = game::NO_SHIP_LOCATION;
             }
             Input_S16_("X", &ship.x);
             Input_S16_("Y", &ship.y);

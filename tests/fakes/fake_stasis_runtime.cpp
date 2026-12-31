@@ -103,8 +103,8 @@ namespace TEST_STASIS {
 namespace TEST_ENGINE_EXPLOSION {
     void Reset_() {
         TEST_STASIS::Reset_();
-        MOX::attacking_faction = factions::From_Legacy(0);
-        MOX::defending_faction = factions::From_Legacy(1);
+        MOX::attacking_faction = game::owner_slot{0};
+        MOX::defending_faction = game::owner_slot{1};
         MOX::combat_total_ship_count = 2;
         MOX::apply_damage_to_planet = 1;
         MOX::super_fast_flag = 0;
@@ -186,8 +186,8 @@ namespace TEST_WEAPON_RANGE {
 namespace TEST_CRYSTAL_FLEET {
     void Reset_() {
         TEST_STASIS::Reset_();
-        MOX::attacking_faction = factions::From_Legacy(0);
-        MOX::defending_faction = factions::From_Legacy(11);
+        MOX::attacking_faction = game::owner_slot{0};
+        MOX::defending_faction = game::owner_slot{11};
         MOX::combat_total_ship_count = 3;
         MOX::apply_damage_to_planet = 0;
         MOX::super_fast_flag = 0;
@@ -235,9 +235,9 @@ namespace TEST_FAIR_BEAMS {
         missile_hits = 20;
         CMBTFIRE::simplified_beam_formula = 0;
         MOX::ordnance_bonus[0] = 100;
-        MOX::combat_data[0].owner = factions::From_Legacy(0);
+        MOX::combat_data[0].owner = game::owner_slot{0};
         MOX::combat_data[0].tac_val_attack = 100;
-        MOX::combat_data[1].owner = factions::From_Legacy(0);
+        MOX::combat_data[1].owner = game::owner_slot{0};
         MOX::missile[0].type = WEAPON_NUCLEAR_MISSILE;
         MOX::missile[0].source_unit_idx = 1;
         MOX::missile[0].quantity = 1;

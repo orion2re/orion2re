@@ -71,7 +71,7 @@ namespace debug_game_editors {
 
             s_planet_data& planet = world.planets.at(planet_index);
             if (planet.planet_type != PLANET_TYPE_PLANET || planet.colony_id != game::NO_COLONY ||
-                !Valid_Star(world, game::Star_Row(world, planet.star_id)) || planet.orbit < 0 || planet.orbit >= 5 ||
+                !Valid_Star(world, game::Star_Slot(world, planet.star_id)) || planet.orbit < 0 || planet.orbit >= 5 ||
                 world.stars.at(planet.star_id).orbit_planet_ids[planet.orbit] != planet_index) {
                 return PLANET_OPERATION_INVALID_RELATION;
             }
@@ -132,7 +132,7 @@ namespace debug_game_editors {
             int32_t star_reference_count = 0;
             for (int16_t star = 0; star < star_count; ++star) {
                 for (int16_t orbit = 0; orbit < 5; ++orbit) {
-                    if (world.stars.at(game::Star_Key_At_Row(world, star)).orbit_planet_ids[orbit] == planet_index) {
+                    if (world.stars.at(game::Star_Key_At_Slot(world, star)).orbit_planet_ids[orbit] == planet_index) {
                         ++star_reference_count;
                     }
                 }
@@ -361,7 +361,7 @@ namespace debug_game_editors {
                 const int8_t owner = legacy_world::Encode_Player_Slot(world.colonies.at(planet.colony_id).owner);
                 const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
                 if (owner >= 0 && owner < player_count) {
-                    HACCESS::Race_Name(world, factions::From_Legacy(owner), race_name, sizeof(race_name));
+                    HACCESS::Race_Name(world, game::owner_slot{static_cast<int>(owner)}, race_name, sizeof(race_name));
                 } else {
                     strlcpy(race_name, "Invalid owner", sizeof(race_name));
                 }
@@ -376,8 +376,8 @@ namespace debug_game_editors {
             debug_game_widgets::Star_Reference(world, "Star", &planet.star_id);
             Input_S8("Orbit", &planet.orbit);
             ImGui::EndDisabled();
-            if (Valid_Star(world, game::Star_Row(world, planet.star_id)) && ImGui::Button("Open related star")) {
-                Open_Star(world, game::Star_Row(world, planet.star_id));
+            if (Valid_Star(world, game::Star_Slot(world, planet.star_id)) && ImGui::Button("Open related star")) {
+                Open_Star(world, game::Star_Slot(world, planet.star_id));
             }
             if (has_colony) {
                 ImGui::SameLine();
@@ -390,8 +390,8 @@ namespace debug_game_editors {
                 if (ImGui::Button("Create colony")) {
                     g_pending_planet_operation = 3;
                     g_pending_planet_source = g_planet_editor.index;
-                    g_pending_colony_player = MOX::Legacy_Local_Player_Slot() >= 0 && MOX::Legacy_Local_Player_Slot() < world.player_count
-                        ? (int8_t)MOX::Legacy_Local_Player_Slot()
+                    g_pending_colony_player = legacy_world::Encode_Player_Slot(MOX::local_player) >= 0 && legacy_world::Encode_Player_Slot(MOX::local_player) < world.player_count
+                        ? (int8_t)legacy_world::Encode_Player_Slot(MOX::local_player)
                         : 0;
                     g_planet_operation_popup_requested = true;
                 }
@@ -552,8 +552,8 @@ namespace debug_game_editors {
                 star.pict_type >= 0 && star.pict_type < 3 &&
                 star.spectral_class >= 0 && star.spectral_class < STAR_CLASS_COUNT &&
                 star.system_special >= 0 && star.system_special < SYSTEM_SPECIAL_COUNT &&
-                Valid_Player_Reference(world, factions::Legacy_Code(star.owner), true) &&
-                Valid_Player_Reference(world, factions::Legacy_Code(star.colonize_player));
+                Valid_Player_Reference(world, star.owner.code, true) &&
+                Valid_Player_Reference(world, star.colonize_player.code);
         }
 
         bool Validate_Planet(const s_planet_data& planet) {
@@ -571,7 +571,7 @@ namespace debug_game_editors {
         void Load_Star(const game::s_game_state& world, int16_t index) {
             g_star_editor.index = index;
             g_star_editor.pending_index = -1;
-            g_star_editor.baseline = world.stars.at(game::Star_Key_At_Row(world, index));
+            g_star_editor.baseline = world.stars.at(game::Star_Key_At_Slot(world, index));
             g_star_editor.draft = g_star_editor.baseline;
             g_star_editor.open = true;
             g_star_editor.focus_requested = true;
@@ -645,11 +645,11 @@ namespace debug_game_editors {
                 const bool mergeable = Merge_Star(
                     g_star_editor.baseline,
                     g_star_editor.draft,
-                    world.stars.at(game::Star_Key_At_Row(world, g_star_editor.index)),
+                    world.stars.at(game::Star_Key_At_Slot(world, g_star_editor.index)),
                     &merged);
                 ImGui::BeginDisabled(!dirty || !valid || !mergeable);
                 if (ImGui::Button("Save")) {
-                    world.stars.at(game::Star_Key_At_Row(world, g_star_editor.index)) = merged;
+                    world.stars.at(game::Star_Key_At_Slot(world, g_star_editor.index)) = merged;
                     g_star_editor.baseline = merged;
                     g_star_editor.draft = merged;
                     Request_Redraw();
@@ -877,7 +877,7 @@ namespace debug_game_editors {
         int16_t orbit,
         game::id_planet* new_planet_index) {
         if (!Valid_Star(world, star_index) || orbit < 0 || orbit >= 5 ||
-            world.stars.at(game::Star_Key_At_Row(world, star_index)).orbit_planet_ids[orbit] != game::NO_PLANET) {
+            world.stars.at(game::Star_Key_At_Slot(world, star_index)).orbit_planet_ids[orbit] != game::NO_PLANET) {
             return PLANET_OPERATION_INVALID_RELATION;
         }
         if (world.planets.size() >= MAX_PLANETS) {
@@ -885,12 +885,12 @@ namespace debug_game_editors {
         }
 
         const auto planet = HOMEGEN::Make_One_Planet(world, star_index, orbit, 0, MOX::g_galaxy_age);
-        if (game::Star_Row(world, planet.star_id) != star_index || planet.orbit != orbit) {
+        if (game::Star_Slot(world, planet.star_id) != star_index || planet.orbit != orbit) {
             return PLANET_OPERATION_INVALID_RELATION;
         }
         const auto id = game::Create_Planet(world, planet);
         if (!id) return PLANET_OPERATION_NO_CAPACITY;
-        world.stars.at(game::Star_Key_At_Row(world, star_index)).orbit_planet_ids[orbit] = *id;
+        world.stars.at(game::Star_Key_At_Slot(world, star_index)).orbit_planet_ids[orbit] = *id;
         if (new_planet_index != nullptr) {
             *new_planet_index = *id;
         }
@@ -908,7 +908,7 @@ namespace debug_game_editors {
         }
         if (orbit < 0) {
             for (int16_t candidate = 0; candidate < 5; ++candidate) {
-                if (world.stars.at(game::Star_Key_At_Row(world, target_star_index)).orbit_planet_ids[candidate] == game::NO_PLANET) {
+                if (world.stars.at(game::Star_Key_At_Slot(world, target_star_index)).orbit_planet_ids[candidate] == game::NO_PLANET) {
                     orbit = candidate;
                     break;
                 }
@@ -917,7 +917,7 @@ namespace debug_game_editors {
         if (orbit < 0 || orbit >= 5) {
             return PLANET_OPERATION_NO_FREE_ORBIT;
         }
-        if (world.stars.at(game::Star_Key_At_Row(world, target_star_index)).orbit_planet_ids[orbit] != game::NO_PLANET) {
+        if (world.stars.at(game::Star_Key_At_Slot(world, target_star_index)).orbit_planet_ids[orbit] != game::NO_PLANET) {
             return PLANET_OPERATION_INVALID_RELATION;
         }
         if (world.planets.size() >= MAX_PLANETS) {
@@ -926,11 +926,11 @@ namespace debug_game_editors {
 
         auto copy = world.planets.at(source_planet_index);
         copy.colony_id = game::NO_COLONY;
-        copy.star_id = game::Star_Key_At_Row(world, target_star_index);
+        copy.star_id = game::Star_Key_At_Slot(world, target_star_index);
         copy.orbit = static_cast<int8_t>(orbit);
         const auto id = game::Create_Planet(world, copy);
         if (!id) return PLANET_OPERATION_NO_CAPACITY;
-        world.stars.at(game::Star_Key_At_Row(world, target_star_index)).orbit_planet_ids[orbit] = *id;
+        world.stars.at(game::Star_Key_At_Slot(world, target_star_index)).orbit_planet_ids[orbit] = *id;
         if (new_planet_index != nullptr) {
             *new_planet_index = *id;
         }
@@ -949,7 +949,7 @@ namespace debug_game_editors {
         if (Planet_Has_External_Reference(world, planet_index)) {
             return PLANET_OPERATION_IS_REFERENCED;
         }
-        if (!Valid_Star(world, game::Star_Row(world, planet.star_id)) || planet.orbit < 0 || planet.orbit >= 5 ||
+        if (!Valid_Star(world, game::Star_Slot(world, planet.star_id)) || planet.orbit < 0 || planet.orbit >= 5 ||
             world.stars.at(planet.star_id).orbit_planet_ids[planet.orbit] != planet_index) {
             return PLANET_OPERATION_INVALID_RELATION;
         }

@@ -89,16 +89,16 @@ DOCTEST_TEST_CASE_FIXTURE(s_service_fixture, "blockades report the attacking and
     state.next_ship_id = 90003;
     s_ship_data ship{};
     ship.id = game::id_ship{90000};
-    ship.position.Set({game::e_ship_location::at_star, game::Star_Key_At_Row(state, 0)});
+    ship.position = {game::e_ship_location::at_star, game::Star_Key_At_Slot(state, 0)};
     ship.d.ship_type = SHIP_TYPE_COMBAT;
     test_ships::Rows(state).Replace_Row(0, ship);
     ship.id = game::id_ship{90001};
-    ship.position.Set(game::NO_SHIP_LOCATION);
+    ship.position = game::NO_SHIP_LOCATION;
     test_ships::Rows(state).Replace_Row(1, ship);
     test_ships::Rows(state).Swap_Rows(0, 1);
     const auto spare_star = game::Create_Star(state, {.has_colony = game::player_bitmap::From_Byte(1)});
     DOCTEST_REQUIRE(spare_star);
-    state.spare_ship_owners[2] = factions::From_Legacy(NONPLAYER_SHIP_TYPE_GUARDIAN);
+    state.spare_ship_owners[2] = game::owner_slot{NONPLAYER_SHIP_TYPE_GUARDIAN};
     state.players[0].treaty[1] = 4;
     systems[0].has_colony = game::player_bitmap::From_Byte(2);
     COLCALC::Compute_Blockades(state);
@@ -112,7 +112,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_service_fixture, "blockades report the attacking and
 DOCTEST_TEST_CASE_FIXTURE(s_service_fixture, "blockade flags use the supplied world's fleets and treaties without applying penalties") {
     using namespace TEST_COLONY_POP_GROWTH;
     auto& live = state;
-    const auto system = game::Star_Key_At_Row(live, 0);
+    const auto system = game::Star_Key_At_Slot(live, 0);
     const auto guarded = game::Create_Star(live, {.has_colony = game::player_bitmap::From_Byte(3)});
     DOCTEST_REQUIRE(guarded);
     live.stars.at(system).has_colony = game::player_bitmap::From_Byte(2);
@@ -127,11 +127,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_service_fixture, "blockade flags use the supplied wo
     ship.id = game::id_ship{90000};
     ship.owner = factions::From_Player(game::id_player{0});
     ship.d.ship_type = SHIP_TYPE_COMBAT;
-    ship.position.Set({game::e_ship_location::at_star, system});
+    ship.position = {game::e_ship_location::at_star, system};
     ship_slots::Put(*war, 0, ship);
     ship.id = game::id_ship{90001};
-    ship.owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_GUARDIAN);
-    ship.position.Set({game::e_ship_location::at_star, *guarded});
+    ship.owner = game::owner_slot{NONPLAYER_SHIP_TYPE_GUARDIAN};
+    ship.position = {game::e_ship_location::at_star, *guarded};
     ship_slots::Put(*war, 1, ship);
 
     auto peace = std::make_unique<game::s_game_state>(*war);
@@ -176,9 +176,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_service_fixture, "elimination releases leaders destr
     using namespace TEST_COLONY_POP_GROWTH;
     state.colonies.erase(game::id_colony{1});
     colonies[0].owner = legacy_world::Decode_Player_Slot(1);
-    ships[0].owner = factions::From_Legacy(0);
+    ships[0].owner = game::owner_slot{0};
     ships[0].officer_id = game::id_leader{0};
-    ships[1].owner = factions::From_Legacy(1);
+    ships[1].owner = game::owner_slot{1};
     auto& leader = state.leaders[0];
     leader.employer = game::id_player{0};
     leader.type = LEADER_TYPE_SHIP;
@@ -207,9 +207,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_service_fixture, "empire surrender transfers assets 
     colonies[0].buildings[BUILDING_CAPITOL] = 1;
     colonies[0].buildings[BUILDING_WARP_INTERDICTOR] = 1;
     colonies[0].n_turns_existed = 3;
-    ships[0].owner = factions::From_Legacy(0);
+    ships[0].owner = game::owner_slot{0};
     ships[0].officer_id = game::id_leader{0};
-    ships[1].owner = factions::From_Legacy(1);
+    ships[1].owner = game::owner_slot{1};
     auto& leader = state.leaders[0];
     leader.employer = game::id_player{0};
     leader.type = LEADER_TYPE_SHIP;
@@ -224,11 +224,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_service_fixture, "empire surrender transfers assets 
     COLCALC::Init_Surrenders(state);
     DOCTEST_REQUIRE(COLCALC::May_Surrender_Empire(state, game::id_player{0}, game::id_player{1}));
     COLCALC::Surrender_Empire(state, game::id_player{0}, game::id_player{1});
-    DOCTEST_CHECK(factions::Legacy_Code(ships[0].owner) == 0);
+    DOCTEST_CHECK(ships[0].owner.code == 0);
     DOCTEST_CHECK(colonies[0].owner == game::id_player{0});
 
     COLCALC::Do_Surrenders(owner, MOX::Tech_Grant_Context(), true);
-    DOCTEST_CHECK((factions::Legacy_Code(ships[0].owner) == 1));
+    DOCTEST_CHECK((ships[0].owner.code == 1));
     DOCTEST_CHECK((ships[0].officer_id == game::NO_LEADER));
     DOCTEST_CHECK((services.deassigned == std::vector<int16_t>{0}));
     DOCTEST_CHECK((legacy_world::Encode_Player_Slot(colonies[0].owner) == 1));
@@ -254,7 +254,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_service_fixture, "star surrender returns the old col
     leader.employer = game::id_player{0};
     leader.type = LEADER_TYPE_COLONY;
     leader.location = 0;
-    COLCALC::Do_Surrender_Star(owner, game::Star_Key_At_Row(state, 0), game::id_player{0}, game::id_player{1});
+    COLCALC::Do_Surrender_Star(owner, game::Star_Key_At_Slot(state, 0), game::id_player{0}, game::id_player{1});
     DOCTEST_CHECK((TEST_COLONY_POP_GROWTH::services.queue_owners == std::vector{game::id_player{0}}));
     DOCTEST_CHECK((services.pooled == std::vector<int16_t>{1}));
     DOCTEST_CHECK((systems[0].officer_id[0] == game::NO_LEADER));
@@ -269,9 +269,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_service_fixture, "surrender eligibility uses recipie
     state.players[0].home_planet_id = game::id_planet{1};
     state.players[1].ship_range = 9;
     services.in_normal_range = false;
-    DOCTEST_CHECK_FALSE(COLCALC::May_Surrender_Star(state, game::Star_Key_At_Row(state, 0), game::id_player{0}, game::id_player{1}));
+    DOCTEST_CHECK_FALSE(COLCALC::May_Surrender_Star(state, game::Star_Key_At_Slot(state, 0), game::id_player{0}, game::id_player{1}));
     services.in_normal_range = true;
-    DOCTEST_CHECK(COLCALC::May_Surrender_Star(state, game::Star_Key_At_Row(state, 0), game::id_player{0}, game::id_player{1}));
+    DOCTEST_CHECK(COLCALC::May_Surrender_Star(state, game::Star_Key_At_Slot(state, 0), game::id_player{0}, game::id_player{1}));
     DOCTEST_CHECK((services.normal_ranges == std::vector<std::array<int16_t, 2>>{{0, 1}, {0, 1}}));
     int16_t stars[2] = {-1, -1};
     DOCTEST_CHECK(COLCALC::Get_Possible_Surrender_Systems(state, game::id_player{0}, game::id_player{1}, stars) == 1);

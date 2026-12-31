@@ -846,14 +846,14 @@ DOCTEST_TEST_CASE("colony auto-select preserves a remembered orbit owned by the 
 
     constexpr game::id_planet remembered{70000};
     constexpr game::id_planet alternative{70001};
-    auto& selected = state.stars[0].last_planet_selected[MOX::Legacy_Local_Player_Slot()];
+    auto& selected = state.stars[0].last_planet_selected[legacy_world::Encode_Player_Slot(MOX::local_player)];
     selected = 1;
     state.stars[0].orbit_planet_ids[1] = remembered;
     state.stars[0].orbit_planet_ids[3] = alternative;
     test_planets::Record(remembered.id, world).colony_id = game::id_colony{12};
     test_planets::Record(alternative.id, world).colony_id = game::id_colony{4};
-    state.colonies[12].owner = legacy_world::Decode_Player_Slot(MOX::Legacy_Local_Player_Slot());
-    state.colonies[4].owner = legacy_world::Decode_Player_Slot(MOX::Legacy_Local_Player_Slot());
+    state.colonies[12].owner = legacy_world::Decode_Player_Slot(legacy_world::Encode_Player_Slot(MOX::local_player));
+    state.colonies[4].owner = legacy_world::Decode_Player_Slot(legacy_world::Encode_Player_Slot(MOX::local_player));
 
     HACCESS::Set_All_Colony_Auto_Select_Flags(world);
     DOCTEST_CHECK(selected == 1);
@@ -1016,7 +1016,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     ship.d.cost = 650;
     ship.owner = game::owner_slot{0};
     ship.status = 6;
-    ship.position.Set({game::e_ship_location::at_star, star.id});
+    ship.position = {game::e_ship_location::at_star, star.id};
     ship_slots::Put(world, 0, ship);
     world.next_ship_id = 1;
     bool expect_warning = false;
@@ -1207,7 +1207,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         hull.status = refitting ? 4 : 0;
         hull.owner = game::owner_slot{0};
         hull.officer_id = captain;
-        hull.position.Set({game::e_ship_location::at_star, *star});
+        hull.position = {game::e_ship_location::at_star, *star};
         ship_slots::Resize(world, 1);
         ship_slots::Put(world, 0, hull);
         if (refitting) COLBLDG::Delete_From_Colony_Queue(world, *colony_id, 0);
@@ -1259,7 +1259,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         s_ship_data hull{.id = original};
         hull.owner = game::owner_slot{0};
         hull.officer_id = captain;
-        hull.position.Set({game::e_ship_location::at_star, *star});
+        hull.position = {game::e_ship_location::at_star, *star};
         ship_slots::Resize(world, 1);
         ship_slots::Put(world, 0, hull);
         world.next_ship_id = original.id + 1;
@@ -1306,7 +1306,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         for (const auto [key, officer, slot] : {std::tuple{first, captain, 0}, std::tuple{second, other, 1}}) {
             s_ship_data ship{.id = key};
             ship.owner = game::owner_slot{0};
-            ship.position.Set({game::e_ship_location::at_star, *star});
+            ship.position = {game::e_ship_location::at_star, *star};
             ship.officer_id = officer;
             ship_slots::Put(world, slot, ship);
             auto& leader = world.leaders[officer.id];
@@ -1380,12 +1380,12 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         for (uint32_t i = 0; i < 4; ++i) {
             s_ship_data ship{.status = 9, .id = game::id_ship{90000 + i}};
             ship.owner = game::owner_slot{static_cast<int16_t>(i / 2)};
-            ship.position.Set({game::e_ship_location::at_star, *origin});
+            ship.position = {game::e_ship_location::at_star, *origin};
             ship_slots::Put(world, i, ship);
         }
         s_ship_data monster{.id = game::id_ship{90004}};
         monster.owner = game::owner_slot{NONPLAYER_SHIP_TYPE_CRYSTAL};
-        monster.position.Set({game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares});
+        monster.position = {game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares};
         ship_slots::Put(world, 4, monster);
         world.next_ship_id = 90005;
         COMBFIND::Process_Retreating_Ships(fixture.owner);
@@ -1421,7 +1421,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         for (int i = 0; i < 3; ++i) {
             s_ship_data ship{.id = game::id_ship{static_cast<uint32_t>(i)}};
             ship.owner = game::owner_slot{i == 0 ? 1 : 0};
-            ship.position.Set({game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares});
+            ship.position = {game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares};
             ship_slots::Put(world, i, ship);
         }
         world.next_ship_id = 3;
@@ -1491,8 +1491,8 @@ DOCTEST_TEST_CASE("strategic fleet recovery resolves fuel loss, portal returns a
         ship.x = 420;
         ship.y = 80;
         ship.mission = 4;
-        ship.position.Set(at_antares ? game::s_ship_location{game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares}
-                                    : game::s_ship_location{game::e_ship_location::at_star, *origin});
+        ship.position = at_antares ? game::s_ship_location{game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares}
+                                    : game::s_ship_location{game::e_ship_location::at_star, *origin};
         ship_slots::Put(world, slot, ship);
     };
     add_ship(0, fleet_a, factions::From_Player(explorer));
@@ -1610,13 +1610,13 @@ DOCTEST_TEST_CASE("strategic targeting resolves sneak attacks and monster priori
     ship.d.ship_type = SHIP_TYPE_COMBAT;
     ship.d.ship_weapon[0].type = WEAPON_LASER_CANNON;
     ship.d.ship_weapon[0].count = ship.d.ship_weapon[0].current_count = 10;
-    ship.position.Set({game::e_ship_location::at_star, *star});
+    ship.position = {game::e_ship_location::at_star, *star};
     ship_slots::Put(world, 0, ship);
     s_ship_data monster{};
     monster.id = game::id_ship{90001};
     monster.owner = crystal;
     monster.officer_id = game::NO_LEADER;
-    monster.position.Set({game::e_ship_location::at_star, *star});
+    monster.position = {game::e_ship_location::at_star, *star};
     ship_slots::Put(world, 1, monster);
 
     auto allied = std::make_unique<game::s_game_state>(world);
@@ -1703,7 +1703,7 @@ DOCTEST_TEST_CASE("system discoveries resolve salvage, splinter colonies and art
         ship.id = game::id_ship{90000u + static_cast<uint32_t>(slot)};
         ship.owner = owner;
         ship.officer_id = game::NO_LEADER;
-        ship.position.Set({game::e_ship_location::at_star, star});
+        ship.position = {game::e_ship_location::at_star, star};
         ship_slots::Put(state, slot, ship);
     };
     orbit(0, debris, factions::From_Player(explorer));
@@ -1719,13 +1719,13 @@ DOCTEST_TEST_CASE("system discoveries resolve salvage, splinter colonies and art
     s_ship_data monster{};
     monster.id = blocker;
     monster.owner = game::owner_slot{NONPLAYER_SHIP_TYPE_CRYSTAL};
-    monster.position.Set({game::e_ship_location::at_star, splinter});
+    monster.position = {game::e_ship_location::at_star, splinter};
     ship_slots::Put(*blocked, 6, monster);
     auto& transport = blocked->ships.at(artifact_ship);
     transport.d.ship_type = SHIP_TYPE_TRANSPORT;
     transport.status = 1;
     transport.turns_left = 1;
-    transport.position.Set({game::e_ship_location::in_flight, artifact});
+    transport.position = {game::e_ship_location::in_flight, artifact};
     const auto blocked_before = std::make_unique<game::s_game_state>(*blocked);
     const game::s_tech_grant_context context{};
 

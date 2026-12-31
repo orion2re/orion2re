@@ -98,10 +98,10 @@ namespace TEST_REPORT {
         auto ships = test_ships::Rows(world);
         ships.Set_Key_At_Row(0, game::id_ship{91000});
         auto& star = test_stars::Record(0, world);
-        star.colonize_player = factions::From_Legacy(0);
+        star.colonize_player = game::owner_slot{0};
         star.ignore_colony_ships.reset();
-        ships[0].owner = factions::From_Legacy(0);
-        ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars)));
+        ships[0].owner = game::owner_slot{0};
+        ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars));
         ships[0].d.ship_type = SHIP_TYPE_OUTPOST;
         REPORT::no_outpost_prompt = 0;
         COLONY::allow_native_annihilation = 0;
@@ -122,8 +122,8 @@ namespace TEST_REPORT {
         const auto key = game::Allocate_Ship_Id(world);
         auto ships = test_ships::Rows(world);
         ships.Set_Key_At_Row(1, key);
-        ships[1].owner = factions::From_Legacy(0);
-        ships[1].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars)));
+        ships[1].owner = game::owner_slot{0};
+        ships[1].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars));
         ships[1].d.ship_type = SHIP_TYPE_COLONY;
         ship_slots::Resize(world, 2);
     }
@@ -435,7 +435,7 @@ namespace SHIPMOVE {
     }
     bool Order_Fleet_Move(game::s_game_state& world, std::span<const game::id_ship> keys, game::s_star_destination destination, const s_ship_move_info*) {
         if (keys.size() != 1) return false;
-        const auto row = game::Ship_Slot(world, keys.front());
+        const auto row = ::ship_slots::Slot(world, keys.front());
         const auto star = game::Destination_Row(world, destination);
         if (row < 0 || star < 0) return false;
         ++TEST_REPORT::move_calls;

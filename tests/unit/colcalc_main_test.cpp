@@ -137,7 +137,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "bankruptcy liquidates and retires
     ship.officer_id = captain;
     // A wormhole departure is valued at its current coordinates, not its destination.
     ship.status = 2;
-    ship.position.Set({game::e_ship_location::in_wormhole, state.star_order[1]});
+    ship.position = {game::e_ship_location::in_wormhole, state.star_order[1]};
     ship.x = 120;
     ship.y = 30;
     game::Set_Leader_Ship(leader, ship, 0);
@@ -194,7 +194,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "bankruptcy liquidates and retires
     DOCTEST_CHECK(*entity_allocation::Ship_Allowance(state.creation_budget, ship.owner) == allowance);
     maintain::Make_Scrap_Ships_Dead(state);
     DOCTEST_CHECK(int(state.ships.at(scrap).status) == 5);
-    DOCTEST_CHECK(state.ships.at(scrap).position.Get() == game::NO_SHIP_LOCATION);
+    DOCTEST_CHECK(state.ships.at(scrap).position == game::NO_SHIP_LOCATION);
     DOCTEST_CHECK(*entity_allocation::Ship_Allowance(state.creation_budget, ship.owner) == allowance + 1);
     DOCTEST_CHECK(state.ship_slots[0] == scrap); // The report can still resolve the retired record.
     DOCTEST_CHECK(*solvent == *solvent_before);
@@ -250,7 +250,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony construction spends one po
     ship.id = hull;
     ship.owner = factions::From_Player(owner);
     ship.officer_id = game::NO_LEADER;
-    ship.position.Set({game::e_ship_location::at_star, *star});
+    ship.position = {game::e_ship_location::at_star, *star};
     ship.status = 6;
     ship.d.ship_type = SHIP_TYPE_COLONY;
     ship.d.cost = 50;
@@ -361,7 +361,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "system gifts precede empire surre
         ship.id = id;
         ship.owner = factions::From_Player(owner);
         ship.officer_id = game::NO_LEADER;
-        ship.position.Set({game::e_ship_location::at_star, star});
+        ship.position = {game::e_ship_location::at_star, star};
         ship_slots::Put(state, row, ship);
     };
     add_ship(0, inherited_ship, giver, capital_star);
@@ -464,7 +464,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colonization reserves and founds 
         ship.id = key;
         ship.owner = factions::From_Player(owner);
         ship.officer_id = game::NO_LEADER;
-        ship.position.Set({game::e_ship_location::at_star, star});
+        ship.position = {game::e_ship_location::at_star, star};
         ship.d.ship_type = type;
         ship_slots::Put(state, row, ship);
     };
@@ -754,7 +754,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "ground invasion forecasts and res
         ship.owner = factions::From_Player(attacker);
         ship.officer_id = game::NO_LEADER;
         ship.d.ship_type = SHIP_TYPE_TRANSPORT;
-        ship.position.Set({game::e_ship_location::at_star, *star});
+        ship.position = {game::e_ship_location::at_star, *star};
         ship_slots::Put(state, slot, ship);
     }
     auto forecast = std::make_unique<game::s_game_state>(state);
@@ -1415,7 +1415,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "Scout Lab research uses the confi
         COLCALC::scout_lab_research_bonus[size_class] = expected;
 
         s_ship_data* ship = &ships[0];
-        ship->owner = factions::From_Legacy(0);
+        ship->owner = game::owner_slot{0};
         ship->status = 0;
         ship->d.size = size_class;
         ship->d.special_device_flags[SPECIAL_SCOUT_LAB >> 3] |=
@@ -1466,10 +1466,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured command-point values a
     const uint8_t usage[SHIP_SIZE_COUNT] = {2, 5, 8, 11, 14, 17};
     memcpy(COLCALC::ship_command_points_usage, usage, sizeof(usage));
 
-    ships[0].owner = factions::From_Legacy(0);
+    ships[0].owner = game::owner_slot{0};
     ships[0].d.ship_type = SHIP_TYPE_COMBAT;
     ships[0].d.size = SHIP_SIZE_LARGE;
-    ships[1].owner = factions::From_Legacy(0);
+    ships[1].owner = game::owner_slot{0};
     ships[1].d.ship_type = SHIP_TYPE_COLONY;
     ships[1].d.size = SHIP_SIZE_MEDIUM;
 
@@ -1917,7 +1917,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "fleet training, promotions, and c
     ship.id = ship_key;
     ship.owner = factions::From_Player(owner);
     ship.officer_id = game::NO_LEADER;
-    ship.position.Set({game::e_ship_location::at_star, *star});
+    ship.position = {game::e_ship_location::at_star, *star};
     ship.d.ship_type = SHIP_TYPE_COMBAT;
     ship.crew_experience = 44;
     ship.structural_damage = 9;

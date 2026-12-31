@@ -517,7 +517,7 @@ namespace OFFICER {
                 const auto original_star_id = MOX::officers_original_star_id[i];
 
                 if (leader.star_location != original_star_id && leader.status == 0) {
-                    COLCALC::Star_Colony_Calculation(owner, game::Star_Key_At_Row(world, game::Star_Row(world, original_star_id)), MOX::local_player);
+                    COLCALC::Star_Colony_Calculation(owner, game::Star_Key_At_Slot(world, game::Star_Slot(world, original_star_id)), MOX::local_player);
                 }
             }
         }
@@ -678,7 +678,7 @@ namespace OFFICER {
                 OFFICER::offscrn_skip_draw_ships = 0;
             }
         } else {
-            Wrapper_For_Offscrn_System_Popup(owner, game::Star_Row(world, officer_star_displayed));
+            Wrapper_For_Offscrn_System_Popup(owner, game::Star_Slot(world, officer_star_displayed));
         }
 
         MOVEBOX::Draw_Galaxy_Map_Box(world, nullptr, 0, 306, 235, 318, 169, 0, 0, 0, 0, 1, 0);
@@ -850,12 +850,12 @@ namespace OFFICER {
 
             FLT1::Restore_Current_Fleet_Summary();
         } else {
-            int16_t star_idx = game::Star_Row(world, MOX::screen_handoff_star);
+            int16_t star_idx = game::Star_Slot(world, MOX::screen_handoff_star);
             if (star_idx == -1) {
                 star_idx = MAINSCR::Get_Star_Id_For_Officers_Screen(world);
             }
-            officer_star_displayed = game::Star_Key_At_Row(world, star_idx);
-            officer_star_chosen = game::Star_Key_At_Row(world, star_idx);
+            officer_star_displayed = game::Star_Key_At_Slot(world, star_idx);
+            officer_star_chosen = game::Star_Key_At_Slot(world, star_idx);
             if (star_idx >= 0) SYS::Init_System_Display(owner, star_idx);
         }
 
@@ -996,19 +996,19 @@ namespace OFFICER {
                 int16_t star_scan_id, star_id;
                 int map_res = MAINSCR::Scan_Galaxy_Map_Fields(owner.world, scanned_id, input, &star_scan_id, &star_id);
                 if (star_scan_id > -1) {
-                    MOX::galaxy_map_scanned_star = game::Star_Key_At_Row(world, star_scan_id);
+                    MOX::galaxy_map_scanned_star = game::Star_Key_At_Slot(world, star_scan_id);
                     MOX::scanned_small_ship = -1;
                     MOX::scanned_big_ship = -1;
                 }
                 if (map_res == 0 && !is_fleet && star_id > -1 && HACCESS::Player_Has_Colony_In_System(world, MOX::local_player, game::Star_Key_At_Slot(world, star_id))) {
-                    if (game::Star_Key_At_Row(world, star_id) == officer_star_chosen) {
+                    if (game::Star_Key_At_Slot(world, star_id) == officer_star_chosen) {
                         officer_star_chosen = game::NO_STAR;
                     } else {
                         MOX::officer_selected = -1;
                         MOX::draw_officer_to_back = 1;
-                        officer_star_chosen = game::Star_Key_At_Row(world, star_id);
+                        officer_star_chosen = game::Star_Key_At_Slot(world, star_id);
                     }
-                    officer_star_displayed = game::Star_Key_At_Row(world, star_id);
+                    officer_star_displayed = game::Star_Key_At_Slot(world, star_id);
                 }
             }
 
@@ -1498,7 +1498,7 @@ namespace OFFICER {
                         }
                         MOX::officer_selected = -1;
                     }
-                } else if (officer_star_chosen != game::NO_STAR && HAROLD::Player_Has_Colony(world, MOX::local_player, game::Star_Row(world, officer_star_chosen))) {
+                } else if (officer_star_chosen != game::NO_STAR && HAROLD::Player_Has_Colony(world, MOX::local_player, game::Star_Slot(world, officer_star_chosen))) {
                     if (Leader_Can_Be_Assigned(world, MOX::officer_selected) != 0) {
                         const auto& leader = world.leaders.at(static_cast<uint8_t>(MOX::officer_selected));
                         if (leader.star_location != officer_star_chosen) {
@@ -1562,9 +1562,9 @@ namespace OFFICER {
 
         const auto home = state.planets.find(player.home_planet_id);
         if (home == state.planets.end()) return 5;
-        const auto home_star_id = game::Star_Row(state, home->second.star_id);
+        const auto home_star_id = game::Star_Slot(state, home->second.star_id);
         if (home_star_id < 0) return 5;
-        if (ship.position.Get() == game::s_ship_location{game::e_ship_location::at_star, home->second.star_id}) {
+        if (ship.position == game::s_ship_location{game::e_ship_location::at_star, home->second.star_id}) {
             return 0;
         }
 
@@ -1610,7 +1610,7 @@ namespace OFFICER {
             const auto target_ship_entry = world.ships.find(key);
             auto* target_ship = target_ship_entry == world.ships.end() ? nullptr : &target_ship_entry->second;
             if (!target_ship || target_ship->status >= 3 || target_ship->d.ship_type != SHIP_TYPE_COMBAT) return;
-            if (factions::Legacy_Code(target_ship->owner) != MOX::Legacy_Local_Player_Slot()) {
+            if (target_ship->owner.code != legacy_world::Encode_Player_Slot(MOX::local_player)) {
                 strlcpy(format_buf, HAROLD::H_Message(HESTR_117_YOU_MAY_NOT_ASSIGN_S_T), sizeof(format_buf));
                 snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(world, leader_idx, 0));
                 Officer_Screen_User_Box(owner, display_buf, 3);
@@ -1756,7 +1756,7 @@ namespace OFFICER {
                     if (leader.eta == 0 && leader.type == LEADER_TYPE_COLONY) {
                         // Recalculate colony effects once the leader arrives
                         const auto row = game::Leader_Assignment_Row(state, leader);
-                        COLCALC::Star_Colony_Calculation(owner, game::Star_Key_At_Row(state, row), leader.employer);
+                        COLCALC::Star_Colony_Calculation(owner, game::Star_Key_At_Slot(state, row), leader.employer);
                     }
                 }
             }
@@ -1844,12 +1844,12 @@ namespace OFFICER {
                     MOX::officer_selected = -1;
                     OFFICER::officer_star_displayed = MOX::screen_handoff_star;
                 } else {
-                    OFFICER::officer_star_displayed = game::Star_Key_At_Row(world, MAINSCR::Get_Star_Id_For_Officers_Screen(world));
+                    OFFICER::officer_star_displayed = game::Star_Key_At_Slot(world, MAINSCR::Get_Star_Id_For_Officers_Screen(world));
                     MOX::officer_selected = -1;
                 }
             }
 
-            const auto star_idx = game::Star_Row(world, officer_star_displayed);
+            const auto star_idx = game::Star_Slot(world, officer_star_displayed);
             if (star_idx >= 0) SYS::Init_System_Display(owner, star_idx);
             MOX::draw_officer_to_back = 1;
             OFFICER::officer_star_chosen = OFFICER::officer_star_displayed;
@@ -1902,7 +1902,7 @@ namespace OFFICER {
                 OFFICER::Add_Skill_Description_Help_Fields(world,
                     0x5e,
                     y,
-                    (uint32_t)MOX::Legacy_Local_Player_Slot(),
+                    (uint32_t)legacy_world::Encode_Player_Slot(MOX::local_player),
                     officer_id,
                     (int16_t*)&OFFICER::officer_skill_help[officer_slot]);
             }
@@ -2073,7 +2073,7 @@ namespace OFFICER {
     void Print_Galmap_Scanned_Ship(const game::s_game_state& world, int16_t icon_idx) {
         int16_t ship_stack_head_node_idx = MOX::ship_icon[icon_idx].node_idx;
         int16_t ship_idx = MOX::ship_node[ship_stack_head_node_idx].ship_idx;
-        int16_t owner = static_cast<int16_t>(factions::Legacy_Code(ship_slots::At(world, ship_idx).owner));
+        int16_t owner = static_cast<int16_t>((ship_slots::At(world, ship_idx).owner).code);
 
         fonts::Set_Outline_Color(0, 0);
 
@@ -2132,7 +2132,7 @@ namespace OFFICER {
             fonts::Set_Font_Style_Outline(1, &mox_colors);
             fonts::Set_Font_Spacing(1);
 
-            HACCESS::Race_Name(world, factions::From_Legacy(owner), race_name, sizeof(race_name));
+            HACCESS::Race_Name(world, game::owner_slot{static_cast<int>(owner)}, race_name, sizeof(race_name));
 
             char construction_buffer[512];
             char temp_sprintf_buf[256];
@@ -2658,7 +2658,7 @@ namespace OFFICER {
 
                 if (officer_id > -1) {
                     s_animation_header* picture = OFFICER::Load_Officer_Picture(world,
-                        (int32_t)MOX::Legacy_Local_Player_Slot(),
+                        (int32_t)legacy_world::Encode_Player_Slot(MOX::local_player),
                         officer_id,
                         reinterpret_cast<s_animation_header*>(MOX::officer_pictures_screen_seg),
                         static_cast<uint8_t>(picture_slot_index == 0),
@@ -2869,7 +2869,7 @@ namespace OFFICER {
             FLT2::Fleet_Screen_Big_Icon_Fields(world, big_icon_fields, 0x264, 0x2d, 0xa, 0x79);
             MOX::scroll_bar->total_rows = (short)MOX::n_fltscrn_rows;
         } else {
-            Add_Display_Popup_Fields(world, game::Star_Row(world, officer_star_displayed));
+            Add_Display_Popup_Fields(world, game::Star_Slot(world, officer_star_displayed));
         }
 
         MOX::scroll_bar->up_btn = *up_btn;
@@ -2944,7 +2944,7 @@ namespace OFFICER {
             if (leader.type == LEADER_TYPE_COLONY) {
                 const auto row = game::Leader_Assignment_Row(state, leader);
                 if (row != -1) {
-                    COLCALC::Star_Colony_Calculation(owner, game::Star_Key_At_Row(state, row), player_key);
+                    COLCALC::Star_Colony_Calculation(owner, game::Star_Key_At_Slot(state, row), player_key);
                 }
             }
             leader.display_level_popup = 1;
@@ -3106,7 +3106,7 @@ namespace OFFICER {
                     }
                 }
             } else {
-                officer_star_chosen = game::Star_Key_At_Row(world, location);
+                officer_star_chosen = game::Star_Key_At_Slot(world, location);
                 bool diff = officer_star_displayed != officer_star_chosen;
                 officer_star_displayed = officer_star_chosen;
                 if (diff) {
@@ -3132,7 +3132,7 @@ namespace OFFICER {
         // Its record can already be retired when the reward is granted.
         if (const auto* order = game::Received_Combat_Order(state, combat_star)) {
             for (const auto key : order->keys) {
-                if (const auto* ship = [&] { const auto entry = state.ships.find(key); return entry == state.ships.end() ? nullptr : &entry->second; }(); ship && factions::Legacy_Code(ship->owner) == NONPLAYER_SHIP_TYPE_GUARDIAN) {
+                if (const auto* ship = [&] { const auto entry = state.ships.find(key); return entry == state.ships.end() ? nullptr : &entry->second; }(); ship && ship->owner.code == NONPLAYER_SHIP_TYPE_GUARDIAN) {
                     id = key;
                     break;
                 }
@@ -3141,14 +3141,14 @@ namespace OFFICER {
             for (int row = 0; row < static_cast<int16_t>(state.ship_slots.size()); ++row) {
                 if (state.ship_slots[row] == ::game::NO_SHIP) continue;
                 const auto& ship = ship_slots::At(std::as_const(state), row);
-                if (ship.id != game::NO_SHIP && factions::Legacy_Code(ship.owner) == NONPLAYER_SHIP_TYPE_GUARDIAN) {
+                if (ship.id != game::NO_SHIP && ship.owner.code == NONPLAYER_SHIP_TYPE_GUARDIAN) {
                     id = ship.id;
                     break;
                 }
             }
         }
 
-        const auto ship_idx = game::Ship_Slot(state, id);
+        const auto ship_idx = ::ship_slots::Slot(state, id);
         if (ship_idx >= 0) {
             const auto owner = factions::From_Player(player);
             auto& budget = state.creation_budget;
@@ -3172,7 +3172,7 @@ namespace OFFICER {
 
             new_ship.d.previous_owner = new_ship.owner = owner;
             game::Set_Ship_Orbit_At_Row(state, new_ship.position, 0, game::ANTARES_POSITION);
-            const auto& first_star = state.stars.at(game::Star_Key_At_Row(state, 0));
+            const auto& first_star = state.stars.at(game::Star_Key_At_Slot(state, 0));
             new_ship.x = first_star.x;
             new_ship.y = first_star.y;
             new_ship.status = 0;
@@ -3664,7 +3664,7 @@ namespace OFFICER {
             if (officer_type == LEADER_TYPE_SHIP && leader_location > -1) {
                 strlcpy(status_text, ship_slots::At(world, leader_location).d.name, sizeof(status_text));
             } else if (officer_type == LEADER_TYPE_COLONY && leader_location > -1) {
-                strlcpy(status_text, world.stars.at(game::Star_Key_At_Row(world, leader_location)).name, sizeof(status_text));
+                strlcpy(status_text, world.stars.at(game::Star_Key_At_Slot(world, leader_location)).name, sizeof(status_text));
             }
         } else if (officer_status == 4) {
             int32_t unused_cost_a = 0;
@@ -3856,7 +3856,7 @@ namespace OFFICER {
         OFFICER::Add_Skill_Description_Help_Fields(world,
             skill_id_base + 0x61,
             skill_count_minus_one + 1,
-            (uint16_t)MOX::Legacy_Local_Player_Slot(),
+            (uint16_t)legacy_world::Encode_Player_Slot(MOX::local_player),
             popup_param,
             (int16_t*)OFFICER::officer_skill_help);
     }

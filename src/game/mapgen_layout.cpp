@@ -225,7 +225,7 @@ namespace MAPGEN {
         for (int i = 0; i < state.player_count; ++i) {
             const auto home = state.planets.find(state.players[i].home_planet_id);
             if (home == state.planets.end()) continue;
-            const auto row = game::Star_Row(state, home->second.star_id);
+            const auto row = game::Star_Slot(state, home->second.star_id);
             if (row >= 0) star_used[row] = 1;
         }
 
@@ -238,7 +238,7 @@ namespace MAPGEN {
                     if (star_idx != 0 &&
                         star_used[star_idx] == 0 &&
                         star.system_special == SYSTEM_SPECIAL_NO_SPECIAL && HAROLD::N_Satellites(state, star_idx) != 0 &&
-                        star.spectral_class != STAR_CLASS_BLACK_HOLE && game::Star_Row(state, star.wormhole_star_id) == -1) {
+                        star.spectral_class != STAR_CLASS_BLACK_HOLE && game::Star_Slot(state, star.wormhole_star_id) == -1) {
                         found_star_idx = star_idx;
                         break;
                     }

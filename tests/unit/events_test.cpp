@@ -150,7 +150,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_event_fixture, "keyed retirement pools the inbound o
     DOCTEST_REQUIRE(SHIPS::Kill_Ship(state, original));
     DOCTEST_CHECK((test_ships::Rows(state)[0].status == 0));
     DOCTEST_CHECK((test_ships::Rows(state)[1].status == 5));
-    DOCTEST_CHECK(test_ships::Rows(state)[1].position.Get() == game::NO_SHIP_LOCATION);
+    DOCTEST_CHECK(test_ships::Rows(state)[1].position == game::NO_SHIP_LOCATION);
     DOCTEST_CHECK(leader.ship_location == game::NO_SHIP);
     DOCTEST_CHECK(leader.eta == 0);
     DOCTEST_CHECK_FALSE(SHIPS::Kill_Ship(state, original));

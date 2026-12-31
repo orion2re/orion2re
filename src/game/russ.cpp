@@ -165,7 +165,7 @@ namespace RUSS {
 
     const char* Star_Name(const game::s_game_state& world, int16_t star_index) {
         if (star_index < std::ssize(world.stars)) {
-            return world.stars.at(game::Star_Key_At_Row(world, star_index)).name;
+            return world.stars.at(game::Star_Key_At_Slot(world, star_index)).name;
         }
         return "Antares";
     }

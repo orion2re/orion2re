@@ -76,7 +76,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_refit_runtime, "named AI production needs distinguis
 
 DOCTEST_TEST_CASE_FIXTURE(s_refit_runtime, "public presence metrics distinguish hostile neutral and treaty-partner players") {
     auto& ai = TEST_AIBUILD_CONTEXT::State_();
-    auto& neighborhood = ai.stars[legacy_world::Star_Id(0)].neighborhood.per_player[0];
+    auto& neighborhood = ai.stars[game::id_star{0}].neighborhood.per_player[0];
     neighborhood.treaty_partners_in_range = 2;
     neighborhood.neutral_players_in_range = 1;
     neighborhood.hostile_players_in_range = 3;

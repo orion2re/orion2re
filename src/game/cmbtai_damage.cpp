@@ -210,9 +210,9 @@ namespace CMBTAI {
                 attack_defense_delta -= MOX::combat_data[target_idx].tac_val_defense;
             } else {
                 int16_t source_unit_idx = MOX::missile[target_idx].source_unit_idx;
-                int16_t owner = factions::Legacy_Code(MOX::combat_data[source_unit_idx].owner);
+                int16_t owner = MOX::combat_data[source_unit_idx].owner.code;
                 attack_defense_delta -= CMBTMIS::Missile_Dcv(world, game::current_combat,
-                    MOX::missile[target_idx].type, factions::From_Legacy(owner));
+                    MOX::missile[target_idx].type, game::owner_slot{static_cast<int>(owner)});
             }
         } else {
             damage_bonus_pct = 100;
@@ -221,7 +221,7 @@ namespace CMBTAI {
             attack_defense_delta = 0;
         }
 
-        int32_t ordnance_bonus = MOX::ordnance_bonus[factions::Legacy_Code(MOX::combat_data[ship_idx].owner)] + damage_bonus_pct - 100;
+        int32_t ordnance_bonus = MOX::ordnance_bonus[MOX::combat_data[ship_idx].owner.code] + damage_bonus_pct - 100;
 
         int64_t min_damage_calc =
             ((int64_t)weapon.min_damage *
@@ -343,7 +343,7 @@ namespace CMBTAI {
                             if (target_type != TARGET_TYPE_SHIP) {
                                 s_missile* m = &MOX::missile[target_idx];
                                 int hits = (int16_t)CMBTMIS::Get_Missile_Hits(world,
-                                    m->type, factions::From_Legacy(m->owner.get().code), m->specials);
+                                    m->type, game::owner_slot{static_cast<int>(m->owner.get().code)}, m->specials);
                                 expected_damage = hits * (((8 - range) * count * 5 + 25) * 2 / 100);
                             }
                             break;

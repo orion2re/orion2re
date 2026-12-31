@@ -105,18 +105,18 @@ namespace NETTURN {
         MULTPLAY::Add_Net_Next_Turn_Fields(world);
 
         NETMOX::net.sync_state = NET_SYNC_STATE_NEXT_TURN_READY;
-        NETMOX::net.players_hit_next_turn[MOX::Legacy_Local_Player_Slot()] = 1;
+        NETMOX::net.players_hit_next_turn[legacy_world::Encode_Player_Slot(MOX::local_player)] = 1;
 
-        if (NETMOX::net.host_election_player_rank[MOX::Legacy_Local_Player_Slot()] == -1) {
-            NETMOX::net.host_election_player_rank[MOX::Legacy_Local_Player_Slot()] = (int8_t)MOX::Legacy_Local_Player_Slot();
+        if (NETMOX::net.host_election_player_rank[legacy_world::Encode_Player_Slot(MOX::local_player)] == -1) {
+            NETMOX::net.host_election_player_rank[legacy_world::Encode_Player_Slot(MOX::local_player)] = (int8_t)legacy_world::Encode_Player_Slot(MOX::local_player);
         }
 
         election_msg.hit_next_turn = 1;
 
         for (int i = 0; i < world.player_count; ++i) {
             if (world.players[i].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                if (MOX::Legacy_Local_Player_Slot() != i) {
-                    election_msg.rank = (int32_t)NETMOX::net.host_election_player_rank[MOX::Legacy_Local_Player_Slot()];
+                if (legacy_world::Encode_Player_Slot(MOX::local_player) != i) {
+                    election_msg.rank = (int32_t)NETMOX::net.host_election_player_rank[legacy_world::Encode_Player_Slot(MOX::local_player)];
                     auto bytes = NETPROTO::Encode_Election_Rank(election_msg.rank, election_msg.hit_next_turn);
                     NETMOX::Mox_Send_Message(owner, world.players[i].network_player_id, NET_PACKET_HOST_ELECTION_RANK, bytes.data(), bytes.size());
                 }
@@ -181,7 +181,7 @@ namespace NETTURN {
         auto& world = owner.world;
         NETMOX::Net_Debug_Log(
             "Host_Next_Turn_: start local_player=%d stardate=%u connected=%d",
-            (int)MOX::Legacy_Local_Player_Slot(),
+            (int)legacy_world::Encode_Player_Slot(MOX::local_player),
             (unsigned int)world.stardate,
             (int)NETMOX::net.num_connected_players);
         NETMOX::Clear_Leader_Deassignments();
@@ -189,7 +189,7 @@ namespace NETTURN {
 
         if (world.player_count > 0) {
             for (int i = 0; i < world.player_count; ++i) {
-                if (world.players[i].objectives != PLAYER_OBJECTIVE_HUMAN || MOX::Legacy_Local_Player_Slot() == i || world.players[i].eliminated != 0) {
+                if (world.players[i].objectives != PLAYER_OBJECTIVE_HUMAN || legacy_world::Encode_Player_Slot(MOX::local_player) == i || world.players[i].eliminated != 0) {
                     NETMOX::net.host_sync_counter++;
                     NETMOX::net.host_orders_received_flags[i] = 1;
                 }
@@ -284,7 +284,7 @@ namespace NETTURN {
 
         if (world.player_count > 0) {
             for (int i = 0; i < world.player_count; ++i) {
-                if (MOX::Legacy_Local_Player_Slot() != i && world.players[i].network_player_id != -1 && world.players[i].eliminated != 0) {
+                if (legacy_world::Encode_Player_Slot(MOX::local_player) != i && world.players[i].network_player_id != -1 && world.players[i].eliminated != 0) {
                     NETMOX::Mox_Send_Message(owner, world.players[i].network_player_id, NET_PACKET_FORCE_PLAYER_ELIMINATED, nullptr, 0);
                     world.players[i].objectives = 0;
                     world.players[i].network_player_id = -1;
@@ -301,7 +301,7 @@ namespace NETTURN {
         NETMOX::Broadcast_Game_Data_Differential(owner, 0);
 
         if (world.players.at(MOX::local_player.id).eliminated == 0) {
-            NETMOX::net.player_race_selected_flags[MOX::Legacy_Local_Player_Slot()] = 1;
+            NETMOX::net.player_race_selected_flags[legacy_world::Encode_Player_Slot(MOX::local_player)] = 1;
             memset(NETMOX::net.player_phase_ready_sent_flags, 0, sizeof(NETMOX::net.player_phase_ready_sent_flags));
             NETMOX::net.sync_state = NET_SYNC_STATE_READY;
 
@@ -317,7 +317,7 @@ namespace NETTURN {
             if (NETMOX::net.num_connected_players == 1) {
                 NETSTART::Mox_Net_Uninit(world);
                 MOX::game_type = 0;
-                world.report_progress.something_interesting_happened[MOX::Legacy_Local_Player_Slot()] = 1;
+                world.report_progress.something_interesting_happened[legacy_world::Encode_Player_Slot(MOX::local_player)] = 1;
             }
         }
 
@@ -383,7 +383,7 @@ namespace NETTURN {
         const auto ids = NETMOX::Diagnostic_Network_Ids(NETMOX::net);
         NETMOX::Net_Debug_Log(
             "Client_Next_Turn_: start local_player=%d stardate=%u own_net_id=%d turn_host_net_id=%d sync=%u",
-            (int)MOX::Legacy_Local_Player_Slot(),
+            (int)legacy_world::Encode_Player_Slot(MOX::local_player),
             (unsigned int)world.stardate,
             (int)ids.own_net_id,
             (int)ids.turn_host_net_id,

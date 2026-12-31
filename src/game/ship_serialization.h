@@ -40,7 +40,7 @@ namespace SERIAL {
 
     inline bool Ship_Star_References_Are_Valid(const s_ship_data& ship, const game::s_game_state& state) {
         if (ship.status == 5) return true; // Retired slots may retain their old payload.
-        const auto location = ship.position.Get();
+        const auto location = ship.position;
         if (location.target == game::e_ship_target::star && !state.stars.contains(location.star_id)) return false;
         const auto redirect = ship.prior_jump_gate_destination;
         return ship.prior_jump_gate_stardate == 0 || redirect == game::NO_STAR || state.stars.contains(redirect);
@@ -142,7 +142,7 @@ namespace SERIAL {
         } else {
             location = legacy_world::Decode_Stored_Ship_Location(reader->Read_Int16(), antares, version == 0);
         }
-        ship->position.Set(location);
+        ship->position = location;
         ship->x = reader->Read_Int16();
         ship->y = reader->Read_Int16();
         ship->group_has_navigator = reader->Read_Int8();
@@ -165,7 +165,7 @@ namespace SERIAL {
     }
 
     inline void Write_Ship(Writer_& writer, const s_ship_data& ship) {
-        Write_Ship_Record(&writer, &ship, ship.position.Get());
+        Write_Ship_Record(&writer, &ship, ship.position);
         writer.Write_Uint32(ship.colonization_target.id);
     }
 

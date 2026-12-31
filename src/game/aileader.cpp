@@ -71,7 +71,7 @@ namespace aileader {
     }
 
     void Assign_Star_Officer(game::s_game_state& world, AIDATA::s_state& ai, game::id_player player_id, game::id_leader leader_index) {
-        const uint32_t player_index = legacy_world::Slot(player_id);
+        const uint32_t player_index = player_id.id;
         auto& state = world;
         if (std::ssize(world.stars) == 0) return;
         std::vector<int32_t> star_scores(std::ssize(world.stars), 0);
@@ -83,7 +83,7 @@ namespace aileader {
 
             if (legacy_world::Encode_Player_Slot(colony->owner) == player_index && colony->outpost_flag == 0) {
                 const auto star_id = state.planets.at(colony->planet_id).star_id;
-                const auto star_index = game::Star_Row(state, star_id);
+                const auto star_index = game::Star_Slot(state, star_id);
                 if (star_index < 0) continue;
 
                 if (state.stars.at(star_id).officer_id[player_index] == game::NO_LEADER) {
@@ -137,12 +137,12 @@ namespace aileader {
         }
 
         if (star_scores[best_star_idx] != 0) {
-            OFFICER::Ai_Assign_Leader_To_Star(world, player_id, leader_index, state.stars.at(game::Star_Key_At_Row(state, best_star_idx)));
+            OFFICER::Ai_Assign_Leader_To_Star(world, player_id, leader_index, state.stars.at(game::Star_Key_At_Slot(state, best_star_idx)));
         }
     }
 
     void Assign_Fleet_Officer(game::s_game_state& world, game::id_player player_id, game::id_leader leader_index) {
-        const uint32_t player_index = legacy_world::Slot(player_id);
+        const uint32_t player_index = player_id.id;
         s_ship_data* best_ship = nullptr;
         int32_t num_ships = static_cast<int16_t>(world.ship_slots.size());
 
@@ -150,7 +150,7 @@ namespace aileader {
             if (world.ship_slots[i] == game::NO_SHIP) continue;
             s_ship_data* current_ship = &ship_slots::At(world, i);
 
-            if (factions::Legacy_Code(current_ship->owner) == (char)player_index &&
+            if (current_ship->owner.code == (char)player_index &&
                 current_ship->status <= 2 &&
                 current_ship->d.ship_type == SHIP_TYPE_COMBAT &&
                 current_ship->officer_id == game::NO_LEADER) {
@@ -171,7 +171,7 @@ namespace aileader {
 
 
     void Assign_Unassigned_Leaders(AIDATA::s_state& ai, game::s_game_state& world, game::id_player player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         auto& state = world;
         for (int16_t leader_index = 0; leader_index < MAX_LEADERS; ++leader_index) {
             auto* leader = &state.leaders.at(leader_index);

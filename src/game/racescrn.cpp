@@ -196,10 +196,10 @@ namespace RACESCRN {
                         int stat_num = (world.players.at(MOX::local_player.id).tribute_treaty[display->player.id] == 1) ? 5 : 10;
                         JIM::Decode_Text_Stat(world, treaty_segment_buffer, stat_num, sizeof(treaty_segment_buffer));
                         strlcat(treaty_text_buffer, treaty_segment_buffer, sizeof(treaty_text_buffer));
-                    } else if (world.players.at(display->player.id).tribute_treaty[MOX::Legacy_Local_Player_Slot()] != 0) {
+                    } else if (world.players.at(display->player.id).tribute_treaty[legacy_world::Encode_Player_Slot(MOX::local_player)] != 0) {
                         strlcat(treaty_text_buffer, "\r", sizeof(treaty_text_buffer));
                         strlcpy(treaty_segment_buffer, receiving_treaty_buffer, sizeof(treaty_segment_buffer));
-                        int stat_num = (world.players.at(display->player.id).tribute_treaty[MOX::Legacy_Local_Player_Slot()] == 1) ? 5 : 10;
+                        int stat_num = (world.players.at(display->player.id).tribute_treaty[legacy_world::Encode_Player_Slot(MOX::local_player)] == 1) ? 5 : 10;
                         JIM::Decode_Text_Stat(world, treaty_segment_buffer, stat_num, sizeof(treaty_segment_buffer));
                         strlcat(treaty_text_buffer, treaty_segment_buffer, sizeof(treaty_text_buffer));
                     }

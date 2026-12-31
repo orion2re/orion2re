@@ -263,8 +263,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "fuel selection ignores unresearched
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "ships repair at an owned colony but not an empty star") {
     Reset_Initship_(world);
     ship_slots::Resize(world, 1);
-    ships[0].owner = factions::From_Legacy(kPlayer);
-    ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1));
+    ships[0].owner = game::owner_slot{static_cast<int>(kPlayer)};
+    ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1);
     ships[0].status = 0;
     ships[0].d.ship_type = SHIP_TYPE_COMBAT;
     ships[0].structural_damage = 12;
@@ -296,7 +296,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "repair uses the supplied roster and
 
     s_ship_data ship{};
     ship.id = game::id_ship{90000};
-    ship.position.Set({game::e_ship_location::at_star, *star});
+    ship.position = {game::e_ship_location::at_star, *star};
     ship.d.ship_type = SHIP_TYPE_COMBAT;
     ship.d.ftl_type = kDrive;
     ship.d.combat_speed = 5;
@@ -307,17 +307,17 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "repair uses the supplied roster and
     test_ships::Rows(state).Replace_Row(3, ship);
     auto monster = ship;
     monster.id = game::id_ship{90001};
-    monster.owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_GUARDIAN);
+    monster.owner = game::owner_slot{NONPLAYER_SHIP_TYPE_GUARDIAN};
     monster.status = 1;
     test_ships::Rows(state).Replace_Row(1, monster);
     auto antaran = monster;
     antaran.id = game::id_ship{90002};
-    antaran.owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_ANTARAN);
+    antaran.owner = game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN};
     test_ships::Rows(state).Replace_Row(4, antaran);
     state.spare_ship_owners[5] = game::owner_slot{1};
     ship_slots::Resize(world, 1);
     auto other_ship = ship;
-    other_ship.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    other_ship.position = {game::e_ship_location::at_star, game::id_star{0}};
     other_ship.structural_damage = 13;
     ships.Replace_Row(0, other_ship);
 
@@ -378,17 +378,17 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "monster drive selection uses indepe
         DRIVE_INTERPHASED_DRIVE,
     };
 
-    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(world, factions::From_Legacy(NONPLAYER_SHIP_TYPE_AMOEBA)) ==
+    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(world, game::owner_slot{NONPLAYER_SHIP_TYPE_AMOEBA}) ==
         DRIVE_ION_DRIVE);
-    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(world, factions::From_Legacy(NONPLAYER_SHIP_TYPE_HYDRA)) ==
+    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(world, game::owner_slot{NONPLAYER_SHIP_TYPE_HYDRA}) ==
         DRIVE_INTERPHASED_DRIVE);
-    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(world, factions::From_Legacy(NONPLAYER_SHIP_TYPE_GUARDIAN)) ==
+    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(world, game::owner_slot{NONPLAYER_SHIP_TYPE_GUARDIAN}) ==
         DRIVE_HYPER_DRIVE);
-    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(world, factions::From_Legacy(NONPLAYER_SHIP_TYPE_CRYSTAL)) ==
+    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(world, game::owner_slot{NONPLAYER_SHIP_TYPE_CRYSTAL}) ==
         DRIVE_NUCLEAR_DRIVE);
-    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(world, factions::From_Legacy(NONPLAYER_SHIP_TYPE_DRAGON)) ==
+    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(world, game::owner_slot{NONPLAYER_SHIP_TYPE_DRAGON}) ==
         DRIVE_ANTI_MATTER_DRIVE);
-    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(world, factions::From_Legacy(NONPLAYER_SHIP_TYPE_EEL)) ==
+    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(world, game::owner_slot{NONPLAYER_SHIP_TYPE_EEL}) ==
         DRIVE_FUSION_DRIVE);
 }
 
@@ -588,19 +588,19 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "monster structural hits use configu
         -1,
     };
 
-    ships[0].d.previous_owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_AMOEBA);
+    ships[0].d.previous_owner = game::owner_slot{NONPLAYER_SHIP_TYPE_AMOEBA};
     ships[0].d.ftl_type = DRIVE_NO_DRIVE;
     DOCTEST_CHECK(INITSHIP::Get_Ship_Structure(ships[0], false) == 401);
     ships[0].d.ftl_type = DRIVE_FUSION_DRIVE;
     DOCTEST_CHECK(INITSHIP::Get_Ship_Structure(ships[0], false) == 751);
 
-    ships[0].d.previous_owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_EEL);
+    ships[0].d.previous_owner = game::owner_slot{NONPLAYER_SHIP_TYPE_EEL};
     ships[0].d.ftl_type = DRIVE_NO_DRIVE;
     DOCTEST_CHECK(INITSHIP::Get_Ship_Structure(ships[0], false) == 301);
     ships[0].d.ftl_type = DRIVE_INTERPHASED_DRIVE;
     DOCTEST_CHECK(INITSHIP::Get_Ship_Structure(ships[0], false) == 1001);
 
-    ships[0].d.previous_owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_HYDRA);
+    ships[0].d.previous_owner = game::owner_slot{NONPLAYER_SHIP_TYPE_HYDRA};
     ships[0].d.ftl_type = DRIVE_NO_DRIVE;
     DOCTEST_CHECK(INITSHIP::Get_Ship_Structure(ships[0], false) == 501);
     ships[0].d.ftl_type = DRIVE_FUSION_DRIVE;
@@ -612,7 +612,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "monster structural hits use configu
         NONPLAYER_SHIP_TYPE_DRAGON,
     };
     for (uint8_t builder : builders) {
-        ships[0].d.previous_owner = factions::From_Legacy(builder);
+        ships[0].d.previous_owner = game::owner_slot{static_cast<int>(builder)};
         ships[0].d.ftl_type = DRIVE_NO_DRIVE;
         DOCTEST_CHECK(INITSHIP::Get_Ship_Structure(ships[0], false) == 501);
         ships[0].d.ftl_type = DRIVE_FUSION_DRIVE;
@@ -628,14 +628,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "monster structural hits use configu
     const int16_t system_hits[] = {502, 503, 504};
     const int16_t event_hits[] = {2502, 1501, 2503};
     for (int i = 0; i < 3; ++i) {
-        ships[0].d.previous_owner = factions::From_Legacy(builders[i]);
+        ships[0].d.previous_owner = game::owner_slot{static_cast<int>(builders[i])};
         ships[0].d.ftl_type = DRIVE_NO_DRIVE;
         DOCTEST_CHECK(INITSHIP::Get_Ship_Structure(ships[0], false) == system_hits[i]);
         ships[0].d.ftl_type = DRIVE_FUSION_DRIVE;
         DOCTEST_CHECK(INITSHIP::Get_Ship_Structure(ships[0], false) == event_hits[i]);
     }
 
-    ships[0].d.previous_owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_DRAGON);
+    ships[0].d.previous_owner = game::owner_slot{NONPLAYER_SHIP_TYPE_DRAGON};
     SHIP_CONFIG::monster.hit_points.event_dragon = 0;
     DOCTEST_CHECK(INITSHIP::Get_Ship_Structure(ships[0], false) == 0);
     SHIP_CONFIG::monster.hit_points.event_dragon = 32767;
@@ -1071,7 +1071,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "fighter point defense skips shield-
     TECHDATA::weapons[kTorpedoWeapon].max_damage = 20;
 
     DOCTEST_CHECK(
-        INITSHIP::Best_Point_Defense_Weapon(world, factions::From_Legacy(kPlayer)) == kMissileWeapon);
+        INITSHIP::Best_Point_Defense_Weapon(world, game::owner_slot{static_cast<int>(kPlayer)}) == kMissileWeapon);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "strategic structure preserves the maximum supported hull hit count") {
@@ -1099,7 +1099,7 @@ DOCTEST_TEST_CASE("detached combat stats use the supplied owner, officer, and mo
     owners[0].traits[TRAIT_SHIP_DEFENSE] = 12;
     owners[0].traits[TRAIT_SHIP_ATTACK] = 3;
     s_ship_data ship{};
-    ship.owner = factions::From_Legacy(0);
+    ship.owner = game::owner_slot{0};
     ship.officer_id = game::id_leader{0};
     ship.id = game::id_ship{90000};
     officer.ship_location = ship.id;
@@ -1135,7 +1135,7 @@ DOCTEST_TEST_CASE("strategic loadout updates a supplied ship with its supplied o
     auto& world = state;
     s_ship_data ship{};
     ship.d.size = SHIP_SIZE_SMALL;
-    ship.d.previous_owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_GUARDIAN);
+    ship.d.previous_owner = game::owner_slot{NONPLAYER_SHIP_TYPE_GUARDIAN};
     TECHDATA::drives[kStrategicDrive].tech_app_id = TECH_APP_NUCLEAR_DRIVE;
     TECHDATA::drives[kStrategicDrive].warp_speed = 5;
     owner.tech_applications[TECH_APP_NUCLEAR_DRIVE] = TECH_RESEARCH_STATUS_RESEARCHED;
@@ -1160,7 +1160,7 @@ DOCTEST_TEST_CASE("strategic loadout updates a supplied ship with its supplied o
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "strategic ship bonuses use hull defense and suppress lander defense") {
     Reset_Initship_(world);
     s_ship_data& ship = ships[0];
-    ship.owner = factions::From_Legacy(kPlayer);
+    ship.owner = game::owner_slot{static_cast<int>(kPlayer)};
     ship.d.ship_type = SHIP_TYPE_COMBAT;
     ship.d.size = SHIP_SIZE_SMALL;
     ship.d.combat_speed = 4;
@@ -1202,7 +1202,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "strategic ship bonuses use hull def
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "racial ship defense contributes fully to missile defense") {
     Reset_Initship_(world);
     s_ship_data& ship = ships[0];
-    ship.owner = factions::From_Legacy(kPlayer);
+    ship.owner = game::owner_slot{static_cast<int>(kPlayer)};
     ship.d.ship_type = SHIP_TYPE_COMBAT;
     ship.d.size = SHIP_SIZE_SMALL;
     ship.crew_quality = CREW_QUALITY_GREEN;

@@ -47,10 +47,10 @@ namespace CMBTAI {
     void Toggle_Auto_Combat_Flags(game::s_game& owner) {
         int16_t off_val = 0;
         int16_t on_val = 1;
-        int16_t ship_owner = factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner);
+        int16_t ship_owner = MOX::combat_data[MOX::cur_ship].owner.code;
 
         if (MOX::attacking_faction.code == ship_owner) {
-            if (ship_owner == MOX::Legacy_Local_Player_Slot() || MOX::game_type == 1) {
+            if (ship_owner == legacy_world::Encode_Player_Slot(MOX::local_player) || MOX::game_type == 1) {
                 MOX::auto_combat_flag[0] = 0;
                 MOX::auto_combat = 0;
                 MOX::super_fast_flag = 0;
@@ -67,7 +67,7 @@ namespace CMBTAI {
                 }
             }
         } else {
-            if (ship_owner == MOX::Legacy_Local_Player_Slot() || MOX::game_type == 1) {
+            if (ship_owner == legacy_world::Encode_Player_Slot(MOX::local_player) || MOX::game_type == 1) {
                 MOX::auto_combat_flag[1] = 0;
                 MOX::auto_combat = 0;
                 MOX::super_fast_flag = 0;
@@ -141,7 +141,7 @@ namespace CMBTAI {
         }
 
         if (((Is_Ship_Out_Of_Ammo(MOX::cur_ship) && ships_without_ammo_stay == 0) ||
-                MOX::player_mode[factions::Legacy_Code(ship->owner)] == -1) &&
+                MOX::player_mode[ship->owner.code] == -1) &&
             ship->ftl_type != 0) {
             if (COMBAT1::Enemy_Dissipator_Exists(ship->owner) == 0 && factions::Player(ship->owner) != game::NO_PLAYER && MOX::ai_retreat_flag == 1) {
                 ship->is_retreating = 1;
@@ -253,7 +253,7 @@ namespace CMBTAI {
                                     t_x = MOX::combat_data[target_idx_inner].x * 20;
                                     t_y = MOX::combat_data[target_idx_inner].y * 20;
                                     action_result = CMBTFIRE::Fire_Ship(owner, MOX::cur_ship, ship->x * 20, ship->y * 20, target_idx_inner, t_x, t_y, 0);
-                                    if (factions::Legacy_Code(ship->owner) == 11 /* Crystal */) {
+                                    if (ship->owner.code == 11 /* Crystal */) {
                                         Crystal_Control(owner, target_idx_inner);
                                     }
                                 }
@@ -364,7 +364,7 @@ namespace CMBTAI {
                             }
 
                             if (MOX::combat_data[j].unit_status == 0 && MOX::combat_data[j].is_captured == 0) {
-                                if (factions::Legacy_Code(MOX::combat_data[i].owner) != factions::Legacy_Code(MOX::combat_data[j].owner)) {
+                                if (MOX::combat_data[i].owner != MOX::combat_data[j].owner) {
                                     int16_t total_expected_dmg = 0;
                                     for (int16_t slot = 0; slot < 8; ++slot) {
                                         total_expected_dmg += CMBTAI::Expected_Weapon_Damage(world, i, slot, j, 0, 0);
@@ -496,7 +496,7 @@ namespace CMBTAI {
             for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
                 // Only target active ships that are enemies, not in stasis, and not cloaked/disabled (flag 4)
                 if (MOX::combat_data[i].unit_status == 0 &&
-                    factions::Legacy_Code(MOX::combat_data[ship_idx].owner) != factions::Legacy_Code(MOX::combat_data[i].owner) &&
+                    MOX::combat_data[ship_idx].owner != MOX::combat_data[i].owner &&
                     MOX::combat_data[i].special_status_flag != 4 &&
                     !CMBTMOV1::Ship_Is_In_Stasis(i)) {
                     int32_t value = Target_Ship_Value(world, ship_idx, i, 0);
@@ -526,7 +526,7 @@ namespace CMBTAI {
             // is in a specific unit status (0), and the current ship belongs to the attacker,
             // default the target to ship 0.
             if (MOX::combat_data[0].unit_status == 0 &&
-                factions::Legacy_Code(MOX::combat_data[ship_idx].owner) == MOX::attacking_faction.code) {
+                MOX::combat_data[ship_idx].owner == MOX::attacking_faction) {
                 target_idx = 0;
             }
         }
@@ -688,7 +688,7 @@ namespace CMBTAI {
             }
         }
 
-        int8_t owner = factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner);
+        int8_t owner = MOX::combat_data[MOX::cur_ship].owner.code;
         if (MOX::player_mode[owner] == 0 || MOX::player_mode[owner] == 1) {
             dmg_short_range *= 2;
         }
@@ -710,7 +710,7 @@ namespace CMBTAI {
             if (missile->target_unit_idx == ship_idx && missile->type > 0 && missile->target_is_missile == 0) {
                 if (CMBTAI::Will_Missile_Do_Damage(world, ship_idx, (int16_t)i)) {
                     // Check if the missile is hostile to the ship owner
-                    if (factions::Legacy_Code(MOX::combat_data[ship_idx].owner) != CMBTMIS::Missile_Owner((int16_t)i).code) {
+                    if (MOX::combat_data[ship_idx].owner.code != CMBTMIS::Missile_Owner((int16_t)i).code) {
                         has_incoming = true;
                     }
                 }
@@ -727,13 +727,13 @@ namespace CMBTAI {
         s_combat_data* cur_ship = &MOX::combat_data[cur_ship_idx];
         int8_t movement_tactic = Combat_Ship_Class(owner.world, cur_ship_idx, target_idx);
 
-        if (MOX::player_mode[factions::Legacy_Code(cur_ship->owner)] == -1) {
+        if (MOX::player_mode[cur_ship->owner.code] == -1) {
             movement_tactic = 2;
         }
 
         bool skip_ai_movement = false;
         if (cur_ship->target_type_flag == TARGET_TYPE_SHIP) {
-            int8_t mode = MOX::player_mode[factions::Legacy_Code(cur_ship->owner)];
+            int8_t mode = MOX::player_mode[cur_ship->owner.code];
             if (mode == 3 || mode == 2) {
                 if (MOX::combat_turn != 1 || TECHDATA::weapons[cur_ship->weapons[0].weapon_id].type != WEAPON_TYPE_MISSILE) {
                     skip_ai_movement = true;
@@ -966,7 +966,7 @@ namespace CMBTAI {
         int16_t ship_target;
         int8_t owner_idx;
 
-        owner_idx = factions::Legacy_Code(MOX::combat_data[ship_idx].owner);
+        owner_idx = MOX::combat_data[ship_idx].owner.code;
 
         if (MOX::player_mode[owner_idx] != 1 && MOX::player_mode[owner_idx] != 3) {
             // AI Logic: Prioritize targets based on weighted scores
@@ -1007,7 +1007,7 @@ namespace CMBTAI {
 
         for (int16_t target_idx = start_idx; target_idx < MOX::combat_total_ship_count; ++target_idx) {
             if (MOX::combat_data[target_idx].unit_status == 0 &&
-                factions::Legacy_Code(MOX::combat_data[current_ship_idx].owner) != factions::Legacy_Code(MOX::combat_data[target_idx].owner) &&
+                MOX::combat_data[current_ship_idx].owner != MOX::combat_data[target_idx].owner &&
                 MOX::combat_data[target_idx].special_status_flag != 4 &&
                 CMBTMOV1::Ship_Is_In_Stasis(target_idx) == 0) {
                 bool weapon_found = false;
@@ -1301,7 +1301,7 @@ namespace CMBTAI {
         }
 
         int16_t target_player;
-        if (factions::Legacy_Code(MOX::combat_data[ship_idx].owner) == MOX::attacking_faction.code) {
+        if (MOX::combat_data[ship_idx].owner == MOX::attacking_faction) {
             target_player = MOX::defending_faction.code;
         } else {
             target_player = MOX::attacking_faction.code;
@@ -1310,13 +1310,13 @@ namespace CMBTAI {
         int16_t current_health = *remaining_pd_count;
 
         if (TECHDATA::weapons[msl_type].type != WEAPON_TYPE_TORPEDO) {
-            int64_t hit_chance = (CMBTMIS::Missile_Dcv(world, game::current_combat, msl_type, factions::From_Legacy(target_player)) -
+            int64_t hit_chance = (CMBTMIS::Missile_Dcv(world, game::current_combat, msl_type, game::owner_slot{static_cast<int>(target_player)}) -
                                      MOX::combat_data[ship_idx].tac_val_attack -
                                      MOX::ranged_to_hit_penalty[range]) +
                 40;
 
             if (hit_chance < 95) {
-                hit_chance = (CMBTMIS::Missile_Dcv(world, game::current_combat, msl_type, factions::From_Legacy(target_player)) -
+                hit_chance = (CMBTMIS::Missile_Dcv(world, game::current_combat, msl_type, game::owner_slot{static_cast<int>(target_player)}) -
                                  MOX::combat_data[ship_idx].tac_val_attack -
                                  MOX::ranged_to_hit_penalty[range]) +
                     40;
@@ -1332,7 +1332,7 @@ namespace CMBTAI {
             }
 
             int64_t avg_dmg_per_missile = ((100 - hit_chance) * base_dmg) / 100;
-            int64_t total_hits = CMBTMIS::Get_Missile_Hits(world, msl_type, factions::From_Legacy(0), 0) * 10;
+            int64_t total_hits = CMBTMIS::Get_Missile_Hits(world, msl_type, game::owner_slot{0}, 0) * 10;
             int64_t divisor;
 
             if (total_hits < avg_dmg_per_missile) {
@@ -1372,19 +1372,19 @@ namespace CMBTAI {
 
         s_combat_data* ship = &MOX::combat_data[ship_idx];
 
-        if (factions::Legacy_Code(ship->owner) > 8 || ship->ftl_type <= 0 ||
+        if (ship->owner.code > 8 || ship->ftl_type <= 0 ||
             (BOARDING::board_in_black_hole == 0 &&
                 CMBTMOV1::Ship_In_Black_Hole(ship_idx))) {
             return ret_val;
         }
 
         int16_t player_id = MOX::attacking_faction.code;
-        if (factions::Legacy_Code(ship->owner) == MOX::attacking_faction.code) {
+        if (ship->owner == MOX::attacking_faction) {
             player_id = MOX::defending_faction.code;
         }
 
         if (player_id < world.player_count) {
-            int16_t attacker_bonus = CMBTFIR2::Get_Fleet_Commando_Bonus(world, factions::From_Legacy(player_id));
+            int16_t attacker_bonus = CMBTFIR2::Get_Fleet_Commando_Bonus(world, game::owner_slot{static_cast<int>(player_id)});
             int16_t defender_bonus = CMBTFIR2::Crew_Boarding_Combat_Bonus(ship_idx);
             defender_bonus += COMBINIT::Does_Combat_Ship_Have_Special(
                                   ship_idx, SPECIAL_SECURITY_STATIONS) *
@@ -1396,7 +1396,7 @@ namespace CMBTAI {
             s_invasion_side_info defender_info;
 
             invasion::Get_Boarding_Info(world,
-                factions::From_Legacy(player_id), 5, attacker_bonus, ship->owner, 5, defender_bonus, &attacker_info, &defender_info);
+                game::owner_slot{static_cast<int>(player_id)}, 5, attacker_bonus, ship->owner, 5, defender_bonus, &attacker_info, &defender_info);
 
             strength_attacker = attacker_info.unit_strengths[1];
             strength_defender = defender_info.unit_strengths[1];
@@ -1409,7 +1409,7 @@ namespace CMBTAI {
                         int16_t range = Range_To_Ship_Squares(world, game::current_combat, ship_idx, i);
                         strength_attacker += CMBTFIR2::Crew_Boarding_Combat_Bonus(i);
 
-                        if (factions::Legacy_Code(MOX::combat_data[i].owner) == factions::Legacy_Code(ship->owner)) {
+                        if (MOX::combat_data[i].owner == ship->owner) {
                             if (range <= BOARDING::board_range.normal) {
                                 dist_friendly += 2;
                             } else if (range == BOARDING::board_range.normal * 2) {
@@ -1451,7 +1451,7 @@ namespace CMBTAI {
                     int16_t range = Range_To_Missile(world, game::current_combat, ship_idx, i);
                     if (range < 3) {
                         int16_t owner = CMBTMIS::Missile_Owner(i).code;
-                        if (owner == factions::Legacy_Code(ship->owner)) {
+                        if (owner == ship->owner.code) {
                             if (TECHDATA::weapons[type].type == WEAPON_TYPE_FIGHTER) {
                                 friendly_rack4 += MOX::missile[i].quantity;
                             } else {

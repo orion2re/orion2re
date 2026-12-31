@@ -343,7 +343,7 @@ namespace AIPOWER {
     }
 
     uint16_t Satelite_Strength_Vs_Ships(game::s_game_state& world, int16_t strategic_combat, int16_t building_type, game::id_player player_id, game::id_player target_player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
+        const uint32_t player_idx = player_id.id;
         const auto legacy_player = player_id.id;
         if (legacy_player >= MAX_PLAYERS) return 0;
         uint32_t total_strength = 0;

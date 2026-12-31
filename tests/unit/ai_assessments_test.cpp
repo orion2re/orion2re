@@ -91,7 +91,7 @@ DOCTEST_TEST_CASE("opportunity and threat scoring use the same supplied events a
     constexpr game::id_ship key{90000};
     s_ship_data ship{.id = key};
     ship.owner = game::owner_slot{0};
-    ship.position.Set({game::e_ship_location::at_star, *source});
+    ship.position = {game::e_ship_location::at_star, *source};
     world->ships.emplace(key, ship);
     AIDATA::s_state ai{};
     ai.initialized = true;
@@ -187,7 +187,7 @@ DOCTEST_TEST_CASE("prepared diplomacy forecasts attacks before issuing world-loc
     s_ship_data ship{.id = hull};
     ship.owner = factions::From_Player(attacker);
     ship.officer_id = game::NO_LEADER;
-    ship.position.Set({game::e_ship_location::at_star, *source});
+    ship.position = {game::e_ship_location::at_star, *source};
     ship_slots::Put(state, 0, ship);
     AIDATA::s_state assessment{};
     assessment.initialized = true;
@@ -224,7 +224,7 @@ DOCTEST_TEST_CASE("prepared diplomacy forecasts attacks before issuing world-loc
     AIMOVE::s_ai_movement_context context{attacker, &player, &work, state, GAME_DIFFICULTY_HARD, 0, assessment.planning};
     AIMOVE::Launch_Attacks(assessment, context, 6, 2);
     const auto& launched = state.ships.at(hull);
-    DOCTEST_CHECK(ships::Destination(launched.position.Get()) == game::s_star_destination{game::e_star_destination::star, *target});
+    DOCTEST_CHECK(ships::Destination(launched.position) == game::s_star_destination{game::e_star_destination::star, *target});
     DOCTEST_CHECK(int(launched.status) == 2);
     DOCTEST_CHECK(launched.position.kind == game::e_ship_location::in_wormhole);
     DOCTEST_CHECK(int(launched.mission) == 6);
@@ -498,8 +498,8 @@ DOCTEST_TEST_CASE("native homeworld generation founds separated empires and rese
     DOCTEST_CHECK(second.planet_special == SYSTEM_SPECIAL_ANCIENT_ARTIFACTS);
     DOCTEST_CHECK(world->colonies.at(first.colony_id).owner == game::id_player{0});
     DOCTEST_CHECK(world->colonies.at(second.colony_id).owner == game::id_player{1});
-    const auto first_row = game::Star_Row(*world, first.star_id);
-    const auto second_row = game::Star_Row(*world, second.star_id);
+    const auto first_row = game::Star_Slot(*world, first.star_id);
+    const auto second_row = game::Star_Slot(*world, second.star_id);
     DOCTEST_CHECK(GEO::Parsecs_Between_Stars(*world, first_row, second_row) > 20);
     for (int i = 0; i < 2; ++i) {
         DOCTEST_REQUIRE(food[i] > 0);
@@ -667,7 +667,7 @@ DOCTEST_TEST_CASE("new galaxy seeds guards, paired wormholes and distinct office
     DOCTEST_CHECK(state.ships.at(state.ship_slots[0]).position.star_id == guarded.id);
     const auto& guardian = state.ships.at(state.ship_slots[1]);
     DOCTEST_CHECK(guardian.position.star_id == orion.id);
-    DOCTEST_CHECK(factions::Legacy_Code(guardian.owner) == NONPLAYER_SHIP_TYPE_GUARDIAN);
+    DOCTEST_CHECK(guardian.owner.code == NONPLAYER_SHIP_TYPE_GUARDIAN);
     DOCTEST_CHECK(guarded.system_special == SYSTEM_SPECIAL_GEM_DEPOSITS);
     DOCTEST_CHECK(guarded.twinkling1 == 0);
     DOCTEST_CHECK(state.planets.at(guarded.orbit_planet_ids[0]).mineral_class >= MINERAL_RESOURCE_RICH);
@@ -1006,7 +1006,7 @@ DOCTEST_TEST_CASE("tech grants use the supplied world's difficulty for productio
     s_ship_data hull{.id = game::id_ship{90000}};
     hull.owner = game::owner_slot{0};
     hull.d.size = SHIP_SIZE_DOOM_STAR;
-    hull.position.Set({game::e_ship_location::at_star, *star});
+    hull.position = {game::e_ship_location::at_star, *star};
     ship_slots::Put(*base, 0, hull);
     auto first_owner = std::make_unique<game::s_game>();
     auto second_owner = std::make_unique<game::s_game>();
@@ -1063,7 +1063,7 @@ DOCTEST_TEST_CASE("Doom Star refresh and instant upgrade use the detached player
     constexpr game::id_ship key{90000};
     s_ship_data ship{.id = key};
     ship.owner = factions::From_Player(player_id);
-    ship.position.Set({game::e_ship_location::at_star, *star});
+    ship.position = {game::e_ship_location::at_star, *star};
     ship.d.ship_type = SHIP_TYPE_COMBAT;
     ship.d.size = SHIP_SIZE_DOOM_STAR;
     ship_slots::Resize(*world, 1);
@@ -1251,7 +1251,7 @@ DOCTEST_TEST_CASE("the AI colony pass assesses spies and rushes orders in the su
     s_ship_data ship{.id = escort};
     ship.owner = factions::From_Player(owner);
     ship.officer_id = game::NO_LEADER;
-    ship.position.Set({game::e_ship_location::at_star, *star});
+    ship.position = {game::e_ship_location::at_star, *star};
     ship.d.ship_type = SHIP_TYPE_COMBAT;
     ship_slots::Resize(state, 1);
     ship_slots::Put(state, 0, ship);
@@ -1440,8 +1440,8 @@ DOCTEST_TEST_CASE("Dragon popup captures a star key at selection before roster o
     DOCTEST_REQUIRE(accepted == 1);
     DOCTEST_CHECK(selected == *target);
     std::swap(world.star_order[0], world.star_order[1]);
-    DOCTEST_CHECK(game::Star_Key_At_Row(world, 1) == *origin);
-    DOCTEST_CHECK(selected == game::Star_Key_At_Row(world, 0));
+    DOCTEST_CHECK(game::Star_Key_At_Slot(world, 1) == *origin);
+    DOCTEST_CHECK(selected == game::Star_Key_At_Slot(world, 0));
     accepted = 0;
     DOCTEST_CHECK(MAINPUPS::Evaluate_Dragon_New_Star_Input(owner, 4, -1, &accepted, *origin) == game::NO_STAR);
     DOCTEST_CHECK(accepted == 1);
@@ -1658,7 +1658,7 @@ DOCTEST_TEST_CASE("detached ETA uses the world's nebula geometry, not the live g
     constexpr game::id_ship key{90000};
     s_ship_data ship{.status = 1, .id = key};
     ship.owner = game::owner_slot{0};
-    ship.position.Set({game::e_ship_location::in_flight, *destination});
+    ship.position = {game::e_ship_location::in_flight, *destination};
     ship.travelling_speed = 2;
     ship_slots::Resize(*world, 1);
     ship_slots::Put(*world, 0, ship);
@@ -1736,7 +1736,7 @@ DOCTEST_TEST_CASE("detached route caches and high-level planning share supplied 
     ship_slots::Resize(*world, 1);
     s_ship_data ship{.status = 1, .id = ship_key};
     ship.owner = game::owner_slot{0};
-    ship.position.Set({game::e_ship_location::in_flight, *target});
+    ship.position = {game::e_ship_location::in_flight, *target};
     ship.travelling_speed = 2;
     ship.turns_left = 3;
     ship_slots::Put(*world, 0, ship);
@@ -1807,7 +1807,7 @@ DOCTEST_TEST_CASE("detached settlement and fleet preflight consult their own eve
     ship_slots::Resize(*world, 1);
     s_ship_data ship{.id = game::id_ship{90000}};
     ship.owner = game::owner_slot{0};
-    ship.position.Set({game::e_ship_location::at_star, *from});
+    ship.position = {game::e_ship_location::at_star, *from};
     ship_slots::Put(*world, 0, ship);
     const game::id_ship fleet[]{ship.id};
     s_ship_move_info move{};
@@ -1880,9 +1880,6 @@ DOCTEST_TEST_CASE("destroying a detached colony clears its own officer and syste
 }
 
 using game::id_ship;
-using legacy_world::Ship_Id;
-using legacy_world::Star_Id;
-using legacy_world::Player_Id;
 
 DOCTEST_TEST_CASE("AI ship order uses the supplied roster rows for orbiting ships") {
     auto state_storage = std::make_unique<game::s_game_state>();
@@ -1897,10 +1894,10 @@ DOCTEST_TEST_CASE("AI ship order uses the supplied roster rows for orbiting ship
     s_ship_data ships[4]{};
     const game::id_ship keys[] = {{90003}, {90001}, {90000}, {90002}};
     for (int row = 0; row < 4; ++row) ships[row].id = keys[row];
-    ships[0].position.Set({game::e_ship_location::at_star, *first});
-    ships[1].position.Set({game::e_ship_location::at_star, *second});
-    ships[2].position.Set({game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares});
-    ships[3].position.Set({game::e_ship_location::in_flight, *first});
+    ships[0].position = {game::e_ship_location::at_star, *first};
+    ships[1].position = {game::e_ship_location::at_star, *second};
+    ships[2].position = {game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares};
+    ships[3].position = {game::e_ship_location::in_flight, *first};
     test_ships::Rows(state).assign(std::begin(ships), std::end(ships));
     ship_slots::Resize(state, 4);
     state.next_ship_id = 90004;
@@ -1909,7 +1906,7 @@ DOCTEST_TEST_CASE("AI ship order uses the supplied roster rows for orbiting ship
     DOCTEST_CHECK(AIDATA::Compare_Combat_Ships(world, keys[0], keys[1]) < 0);
     DOCTEST_CHECK(AIDATA::Compare_Combat_Ships(world, keys[1], keys[2]) < 0);
     DOCTEST_CHECK(AIDATA::Compare_Combat_Ships(world, keys[2], keys[3]) < 0);
-    test_ships::Rows(state)[1].owner = factions::From_Legacy(1);
+    test_ships::Rows(state)[1].owner = game::owner_slot{1};
     DOCTEST_CHECK(AIDATA::Compare_Combat_Ships(world, keys[1], keys[3]) > 0);
 }
 
@@ -2019,7 +2016,7 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
         ship.d.armor_type = ARMOR_TITANIUM_ARMOR;
         ship.d.shield_type = SHIELD_CLASS_I_SHIELD;
         ship.d.ftl_type = DRIVE_NUCLEAR_DRIVE;
-        ship.position.Set({game::e_ship_location::at_star, *star});
+        ship.position = {game::e_ship_location::at_star, *star};
         ship_slots::Put(world, slot, ship);
     };
     add_ship(0, small, attacking, HULL_FRIGATE);
@@ -2202,7 +2199,7 @@ DOCTEST_TEST_CASE("officer assignments preview and commit captain and governor c
     s_ship_data hull{.id = source};
     hull.owner = factions::From_Player(owner);
     hull.d.ship_type = SHIP_TYPE_COMBAT;
-    hull.position.Set({game::e_ship_location::in_flight, *colony});
+    hull.position = {game::e_ship_location::in_flight, *colony};
     hull.status = 1;
     hull.x = 30;
     hull.travelling_speed = 4;
@@ -2217,7 +2214,7 @@ DOCTEST_TEST_CASE("officer assignments preview and commit captain and governor c
     hull.id = target;
     hull.status = 0;
     hull.x = 300;
-    hull.position.Set({game::e_ship_location::at_star, *colony});
+    hull.position = {game::e_ship_location::at_star, *colony};
     hull.officer_id = captain;
     ship_slots::Put(world, 1, hull);
     game::Set_Leader_Ship(assign_fixture(captain, LEADER_TYPE_SHIP), hull, 1);
@@ -2320,7 +2317,7 @@ DOCTEST_TEST_CASE("scrap orders refund, salvage and retire only the approved hul
         s_ship_data ship{.id = key};
         ship.owner = ship.d.previous_owner = factions::From_Player(owner);
         ship.d.cost = 60;
-        ship.position.Set({game::e_ship_location::at_star, *star});
+        ship.position = {game::e_ship_location::at_star, *star};
         ship_slots::Put(world, int(key.id - captured.id), ship);
     }
     auto& hull = world.ships.at(captured);
@@ -2401,7 +2398,7 @@ DOCTEST_TEST_CASE("refit orders validate, price, queue and cancel the keyed hull
     ship_slots::Resize(world, 1);
     s_ship_data initial{.id = key};
     initial.owner = initial.d.previous_owner = factions::From_Player(owner);
-    initial.position.Set({game::e_ship_location::at_star, *star});
+    initial.position = {game::e_ship_location::at_star, *star};
     initial.d.size = SHIP_SIZE_SMALL;
     initial.d.ship_type = SHIP_TYPE_COMBAT;
     initial.d.cost = 20;
@@ -2456,7 +2453,7 @@ DOCTEST_TEST_CASE("refit orders validate, price, queue and cancel the keyed hull
         const auto before = std::make_unique<game::s_game_state>(world);
         DOCTEST_CHECK(refit_order::Enqueue(*draft, colony, key, replacement, e_captain::return_to_pool) == e_enqueue::queue_full);
         DOCTEST_CHECK(world == *before);
-        world.ships.at(key).position.Set({game::e_ship_location::at_star, *remote});
+        world.ships.at(key).position = {game::e_ship_location::at_star, *remote};
         DOCTEST_CHECK_FALSE(refit_order::Install(*draft, *quote, e_captain::return_to_pool));
         DOCTEST_CHECK(world.ships.at(key).d == original.d);
         DOCTEST_CHECK(officer.ship_location == key);
@@ -2640,7 +2637,7 @@ DOCTEST_TEST_CASE("tactical aftermath settles ships, officers and captured satel
         ship.d.size = hull;
         ship.d.armor_type = ARMOR_TITANIUM_ARMOR;
         ship.d.combat_speed = 4;
-        ship.position.Set({game::e_ship_location::at_star, *star});
+        ship.position = {game::e_ship_location::at_star, *star};
         ship_slots::Put(state, row, ship);
     };
     add_ship(0, survivor, attacking, HULL_FRIGATE);
@@ -2699,7 +2696,7 @@ DOCTEST_TEST_CASE("tactical aftermath settles ships, officers and captured satel
     COMBINIT::real_attack_flag = 0;
     COMBINIT::satellite_capture_enabled = 1;
     COMBINIT::Reset_Satellite_Capture();
-    COMBINIT::End_Of_Combat(fixture.owner, game::Star_Row(state, *star), 0, 1);
+    COMBINIT::End_Of_Combat(fixture.owner, game::Star_Slot(state, *star), 0, 1);
 
     DOCTEST_CHECK(COMBINIT::Take_Captured_Satellite(colony) == BUILDING_STAR_BASE);
     DOCTEST_CHECK(state.colonies.at(colony).buildings[BUILDING_STAR_BASE] == 0);
@@ -2876,7 +2873,7 @@ DOCTEST_TEST_CASE("star assessments name treaty partners and hostile players by 
     players[0].treaty[2] = 4;
     AIDATA::s_state ai;
     AIDATA::Compute_Star_Player_Range_Info(ai, world);
-    const auto& assessment = ai.stars.at(Star_Id(0)).neighborhood.per_player[0];
+    const auto& assessment = ai.stars.at(game::id_star{0}).neighborhood.per_player[0];
     DOCTEST_CHECK(assessment.treaty_partners_in_range == 1);
     DOCTEST_CHECK(assessment.hostile_players_in_range == 1);
     DOCTEST_CHECK(assessment.neutral_players_in_range == 0);
@@ -2899,7 +2896,7 @@ DOCTEST_TEST_CASE("queued hull exchange at the ship cap uses a fresh key without
         hull.id = game::id_ship{row};
         hull.owner = factions::From_Player(owner);
         hull.status = row == 0 ? 6 : 0;
-        hull.position.Set({game::e_ship_location::at_star, *star});
+        hull.position = {game::e_ship_location::at_star, *star};
         ship_slots::Put(*world, row, hull);
     }
     world->creation_budget.enabled = true;
@@ -2921,18 +2918,18 @@ DOCTEST_TEST_CASE("queued hull exchange at the ship cap uses a fresh key without
 DOCTEST_TEST_CASE("AI strength lookup does not narrow a ship identity to a legacy index") {
     test::s_local_game fixture;
     AIDATA::s_state ai;
-    constexpr id_ship ship_id = Ship_Id(0x12345678u);
+    constexpr id_ship ship_id = game::id_ship{static_cast<uint32_t>(0x12345678u)};
     ai.ships[ship_id].strengths[1] = 123;
     ai.ships[ship_id].strengths_in_nebula[1] = 277;
-    ai.ships[Ship_Id(0)].strengths[1] = 7;
+    ai.ships[game::id_ship{0}].strengths[1] = 7;
     s_star_data stars[1] = {};
     auto& world = fixture.world;
     world.player_count = 2;
     test_stars::Set(0, stars[0], world);
     const auto faction = game::owner_bitmap{}.set(1);
-    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(ai, world, 0, ship_id, faction, Star_Id(0)) == 123);
+    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(ai, world, 0, ship_id, faction, game::id_star{0}) == 123);
     test_stars::Record(0, world).in_nebula = 1;
-    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(ai, world, 0, ship_id, faction, Star_Id(0)) == 277);
+    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(ai, world, 0, ship_id, faction, game::id_star{0}) == 277);
     DOCTEST_CHECK(ai.ships.size() == 2);
 }
 
@@ -2988,19 +2985,19 @@ DOCTEST_TEST_CASE("AI staging and officer assignment use keyed systems in their 
     AIDATA::s_state ai;
     ai.stars[home].stage_weights[0] = 5;
     ai.stars[other].stage_weights[0] = 10;
-    AISTAGE::Compute_Defensive_Stage_Points(ai, world, Player_Id(0));
+    AISTAGE::Compute_Defensive_Stage_Points(ai, world, game::id_player{0});
     DOCTEST_CHECK(player.offensive_stagepoint == other);
     std::reverse(state.star_order.begin(), state.star_order.end());
     state.star_order_sorted = false;
     DOCTEST_CHECK(player.offensive_stagepoint == other);
     DOCTEST_CHECK(state.stars.at(other).is_stagepoint.test(game::id_player{0}));
-    DOCTEST_CHECK_FALSE(ai.stars.contains(Star_Id(0)));
+    DOCTEST_CHECK_FALSE(ai.stars.contains(game::id_star{0}));
 
     auto& leader = state.leaders[0];
     leader.type = LEADER_TYPE_COLONY;
     leader.status = 0;
     leader.special_skills = LEADER_COLONY_SKILL_FINANCIAL_LEADER;
-    aileader::Assign_Star_Officer(world, ai, Player_Id(0), game::id_leader{0});
+    aileader::Assign_Star_Officer(world, ai, game::id_player{0}, game::id_leader{0});
     DOCTEST_CHECK(leader.star_location == home);
     DOCTEST_CHECK(leader.eta == 0);
     DOCTEST_CHECK(state.stars.at(home).officer_id[0] == game::id_leader{0});

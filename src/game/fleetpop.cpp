@@ -970,7 +970,7 @@ namespace FLEETPOP {
             MOX::moveable_box[2].y +
             text_y);
 
-        if (game::Star_Row(world, MOX::eta_star_id) == -1) {
+        if (game::Star_Slot(world, MOX::eta_star_id) == -1) {
             if (MOX::fleet_ship_scanned != -1) {
                 info_type = 0;
             } else if (!icon_selected) {
@@ -1004,15 +1004,15 @@ namespace FLEETPOP {
                         &info_type);
                 }
             }
-        } else if ((game::Star_Row(world, MOX::eta_star_id) > -1) && icon_selected) {
+        } else if ((game::Star_Slot(world, MOX::eta_star_id) > -1) && icon_selected) {
             if (MOX::g_ship_move_info.moving != 0) {
                 if (MOX::g_ship_move_info.turns_left == 0) {
                     info_type = 1;
-                    info_value = game::Star_Row(world, MOX::eta_star_id);
-                } else if (HAROLD::Player_Has_Visited(world, MOX::local_player, game::Star_Row(world, MOX::eta_star_id))) {
+                    info_value = game::Star_Slot(world, MOX::eta_star_id);
+                } else if (HAROLD::Player_Has_Visited(world, MOX::local_player, game::Star_Slot(world, MOX::eta_star_id))) {
                     info_type = 2;
                     info_value = static_cast<uint8_t>(MOX::g_ship_move_info.turns_left);
-                    destination_star = game::Star_Row(world, MOX::eta_star_id);
+                    destination_star = game::Star_Slot(world, MOX::eta_star_id);
                 } else {
                     info_type = 3;
                     info_value = static_cast<uint8_t>(MOX::g_ship_move_info.turns_left);
@@ -1022,10 +1022,10 @@ namespace FLEETPOP {
             } else if (MOX::g_ship_move_info.immobile != 0) {
                 info_type = 5;
             } else if (MOX::g_ship_move_info.out_of_range != 0) {
-                if (HAROLD::Player_Has_Visited(world, MOX::local_player, game::Star_Row(world, MOX::eta_star_id))) {
+                if (HAROLD::Player_Has_Visited(world, MOX::local_player, game::Star_Slot(world, MOX::eta_star_id))) {
                     info_type = 6;
                     info_value = static_cast<uint8_t>(MOX::g_ship_move_info.parsecs);
-                    destination_star = game::Star_Row(world, MOX::eta_star_id);
+                    destination_star = game::Star_Slot(world, MOX::eta_star_id);
                 } else {
                     info_type = 7;
                     info_value = static_cast<uint8_t>(MOX::g_ship_move_info.parsecs);
@@ -1043,7 +1043,7 @@ namespace FLEETPOP {
             case 1:
                 if (info_value == game::ANTARES_POSITION) {
                     strlcpy(text, HAROLD::H_Message(0x68), sizeof(text));
-                } else if (const auto star = world.stars.find(game::Star_Key_At_Row(world, info_value));
+                } else if (const auto star = world.stars.find(game::Star_Key_At_Slot(world, info_value));
                            star != world.stars.end()) {
                     snprintf(text, sizeof(text), HAROLD::H_Message(0x67), star->second.name);
                 } else {
@@ -1055,9 +1055,9 @@ namespace FLEETPOP {
                 if (destination_star == game::ANTARES_POSITION) {
                     strlcpy(text, HAROLD::H_Message(0x68), sizeof(text));
                 } else if (info_value == 1) {
-                    snprintf(text, sizeof(text), HAROLD::H_Message(0x69), 1, world.stars.at(game::Star_Key_At_Row(world, destination_star)).name);
+                    snprintf(text, sizeof(text), HAROLD::H_Message(0x69), 1, world.stars.at(game::Star_Key_At_Slot(world, destination_star)).name);
                 } else {
-                    snprintf(text, sizeof(text), HAROLD::H_Message(0x6a), info_value, world.stars.at(game::Star_Key_At_Row(world, destination_star)).name);
+                    snprintf(text, sizeof(text), HAROLD::H_Message(0x6a), info_value, world.stars.at(game::Star_Key_At_Slot(world, destination_star)).name);
                 }
                 break;
 
@@ -1081,9 +1081,9 @@ namespace FLEETPOP {
 
             case 6:
                 if (info_value == 1) {
-                    snprintf(text, sizeof(text), HAROLD::H_Message(0x6f), 1, world.stars.at(game::Star_Key_At_Row(world, destination_star)).name);
+                    snprintf(text, sizeof(text), HAROLD::H_Message(0x6f), 1, world.stars.at(game::Star_Key_At_Slot(world, destination_star)).name);
                 } else {
-                    snprintf(text, sizeof(text), HAROLD::H_Message(0x70), info_value, world.stars.at(game::Star_Key_At_Row(world, destination_star)).name);
+                    snprintf(text, sizeof(text), HAROLD::H_Message(0x70), info_value, world.stars.at(game::Star_Key_At_Slot(world, destination_star)).name);
                 }
                 use_primary_colors = false;
                 break;
@@ -1449,7 +1449,7 @@ namespace FLEETPOP {
             return can_build_outpost;
         }
 
-        if (factions::Legacy_Code(world.stars.at(game::Star_Key_At_Row(world, location)).colonize_player) != MOX::Legacy_Local_Player_Slot()) {
+        if ((world.stars.at(game::Star_Key_At_Slot(world, location)).colonize_player).code != legacy_world::Encode_Player_Slot(MOX::local_player)) {
             return can_build_outpost;
         }
 
@@ -1470,7 +1470,7 @@ namespace FLEETPOP {
             ship_idx = MOX::ship_node[current_node].ship_idx;
             if (ship_slots::At(world, ship_idx).d.ship_type == SHIP_TYPE_OUTPOST) {
                 for (int16_t planet_slot = 0; planet_slot < 5; ++planet_slot) {
-                    if (FLEETPOP::Can_Build_Outpost(world, world.stars.at(game::Star_Key_At_Row(world, location)).orbit_planet_ids[planet_slot]) != 0) {
+                    if (FLEETPOP::Can_Build_Outpost(world, world.stars.at(game::Star_Key_At_Slot(world, location)).orbit_planet_ids[planet_slot]) != 0) {
                         can_build_outpost = 1;
                         break;
                     }
@@ -1520,11 +1520,11 @@ namespace FLEETPOP {
 
                     if (ship_slots::At(world, ship_idx).d.ship_type == SHIP_TYPE_TRANSPORT) {
                         for (int16_t planet_slot = 0; planet_slot < 5; ++planet_slot) {
-                            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[planet_slot];
+                            const auto planet_idx = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).orbit_planet_ids[planet_slot];
                             if (planet_idx != game::NO_PLANET) {
                                 const game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
                                 if (colony_idx != game::NO_COLONY) {
-                                    if (static_cast<int16_t>(legacy_world::Encode_Player_Slot(world.colonies.at(colony_idx).owner)) == MOX::Legacy_Local_Player_Slot()) {
+                                    if (static_cast<int16_t>(legacy_world::Encode_Player_Slot(world.colonies.at(colony_idx).owner)) == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                                         transport_troops_flag = 1;
                                     }
                                 }
@@ -1579,7 +1579,7 @@ namespace FLEETPOP {
                     has_dimensional_portal =
                         HAROLD::Player_Has_Dimensional_Portal(
                             &world.players[ship_slots::At(world, selected_ship_idx).owner.code],
-                            &world.stars.at(game::Star_Key_At_Row(world, star_idx)));
+                            &world.stars.at(game::Star_Key_At_Slot(world, star_idx)));
                 }
             }
         }
@@ -1606,7 +1606,7 @@ namespace FLEETPOP {
         if ((ship_owner == factions::From_Player(MOX::local_player)) &&
             (is_at_star || is_in_transit_to_star) &&
             star_index < std::ssize(world.stars) &&
-            (factions::Legacy_Code(world.stars.at(game::Star_Key_At_Row(world, star_index)).colonize_player) == MOX::Legacy_Local_Player_Slot()) &&
+            ((world.stars.at(game::Star_Key_At_Slot(world, star_index)).colonize_player).code == legacy_world::Encode_Player_Slot(MOX::local_player)) &&
             (ship_count > 0)) {
             int16_t processed_count = 0;
 
@@ -1631,7 +1631,7 @@ namespace FLEETPOP {
                                 break;
                             }
 
-                            if (FLEETPOP::Planet_Is_Colonizable(world, world.stars.at(game::Star_Key_At_Row(world, star_index)).orbit_planet_ids[planet_slot]) != 0) {
+                            if (FLEETPOP::Planet_Is_Colonizable(world, world.stars.at(game::Star_Key_At_Slot(world, star_index)).orbit_planet_ids[planet_slot]) != 0) {
                                 found_colonizable_planet = true;
                                 colonize_button_flag = 1;
                             }
@@ -1723,7 +1723,7 @@ namespace FLEETPOP {
             }
 
             if (has_owned_combat_ship) {
-                if (game::Ignores_Combat_Ships(game::Destination_Record_At_Row(world, star_idx), MOX::Legacy_Local_Player_Slot())) {
+                if (game::Ignores_Combat_Ships(game::Destination_Record_At_Row(world, star_idx), legacy_world::Encode_Player_Slot(MOX::local_player))) {
                     engage_enemy_forces = 1;
                 }
             }

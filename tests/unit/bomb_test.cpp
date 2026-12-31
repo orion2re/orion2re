@@ -16,7 +16,7 @@ DOCTEST_TEST_CASE("zero-population colony defenses are valid bomb targets") {
     colony->buildings[BUILDING_ROBOTIC_FACTORY] = 1;
 
     s_combat_bomb_result result{.colony_id = game::id_colony{0}};
-    result.attacker = factions::From_Legacy(0);
+    result.attacker = game::owner_slot{0};
 
     DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(owner, colony, &result, 1) == 1);
     DOCTEST_CHECK(colony->buildings[BUILDING_MISSILE_BASE] == 0);
@@ -32,7 +32,7 @@ DOCTEST_TEST_CASE("bombing the final building destroys a zero-population colony"
     colony->buildings[BUILDING_ROBOTIC_FACTORY] = 1;
 
     s_combat_bomb_result result{.colony_id = game::id_colony{0}};
-    result.attacker = factions::From_Legacy(0);
+    result.attacker = game::owner_slot{0};
 
     DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(owner, colony, &result, 1) == 1);
     DOCTEST_CHECK(result.damage_occurred == 1);
@@ -58,7 +58,7 @@ DOCTEST_TEST_CASE("bombing records war losses only for player attackers") {
             }
 
             s_combat_bomb_result result{.colony_id = game::id_colony{0}};
-            result.attacker = factions::From_Legacy(attacker_idx);
+            result.attacker = game::owner_slot{static_cast<int>(attacker_idx)};
             const bool biological = scenario >= 3;
             const bool final_building = scenario == 2;
             const bool wipeout = scenario == 1 || scenario == 2 || scenario == 4;
@@ -102,7 +102,7 @@ DOCTEST_TEST_CASE("Capitol bombardment follows the configured vulnerability") {
     s_colony* colony = &test_colonies::Record(0, owner.world);
     colony->buildings[BUILDING_CAPITOL] = 1;
     s_combat_bomb_result result{.colony_id = game::id_colony{0}};
-    result.attacker = factions::From_Legacy(0);
+    result.attacker = game::owner_slot{0};
 
     BOMB::capitol_can_be_bombed = false;
     DOCTEST_CHECK(BOMB::Resolve_Bomb_Hit(owner, colony, &result, 1) == 0);

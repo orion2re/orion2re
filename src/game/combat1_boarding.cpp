@@ -36,13 +36,13 @@ namespace COMBAT1 {
                 GENDRAW::Warning_Box(owner, warning);
                 CMBTDRW1::Refresh_Combat_Screen_Full(owner);
             }
-        } else if (factions::Legacy_Code(target->owner) > 8) {
+        } else if (target->owner.code > 8) {
             can_board = false;
             msg_idx = 0x3E; // Monsters cannot be boarded
         } else if (defender_idx == 0) {
             can_board = false;
             msg_idx = 0x3F; // Planets cannot be boarded
-        } else if (factions::Legacy_Code(MOX::combat_data[MOX::cur_ship].owner) == factions::Legacy_Code(target->owner)) {
+        } else if (MOX::combat_data[MOX::cur_ship].owner == target->owner) {
             can_board = false;
             msg_idx = (target->is_captured == 0) ? 0x40 : 0x41; // Cannot board own ship
         } else if (range > max_range) {
@@ -106,7 +106,7 @@ namespace COMBAT1 {
 
                 if (MOX::net_flag != 0 && (result == 1 || result == 2)) {
                     auto msg_player = factions::Player(MOX::attacking_faction);
-                    if (factions::Legacy_Code(MOX::combat_data[attacker_idx].owner) == MOX::attacking_faction.code) {
+                    if (MOX::combat_data[attacker_idx].owner == MOX::attacking_faction) {
                         msg_player = factions::Player(MOX::defending_faction);
                     }
                     if (MOX::local_player != msg_player) {

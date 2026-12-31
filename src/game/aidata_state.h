@@ -167,7 +167,7 @@ namespace AIDATA {
             live_destinations.resize(star_count);
             live_rows.assign(player_count, std::vector<std::optional<uint32_t>>(star_count));
             for (uint32_t star = 0; star < star_count; ++star) {
-                auto destination = destinations.find(legacy_world::Star_Id(star));
+                auto destination = destinations.find(game::id_star{star});
                 if (destination != destinations.end()) live_destinations[star] = destination->second;
                 for (uint32_t player = 0; player < player_count; ++player) {
                     auto row = row_indices.find((uint64_t{player} << 32) | star);

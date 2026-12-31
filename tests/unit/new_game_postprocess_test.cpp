@@ -58,7 +58,7 @@ namespace {
                 star.x = positions[index][0];
                 star.y = positions[index][1];
                 star.spectral_class = STAR_CLASS_G;
-                star.owner = factions::From_Legacy(index < 2 ? index : -1);
+                star.owner = game::owner_slot{static_cast<int>(index < 2 ? index : -1)};
                 star.wormhole_star_id = game::NO_STAR;
                 star.next_wfi_in_list = game::NO_STAR;
                 std::ranges::fill(star.orbit_planet_ids, game::NO_PLANET);
@@ -188,7 +188,7 @@ TEST_CASE("postprocess leader copies and expired draft ship handles survive a fu
     s_ship_data source{};
     source.id = source_key;
     source.owner = factions::From_Player(game::id_player{0});
-    source.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    source.position = {game::e_ship_location::at_star, game::id_star{0}};
     ship_slots::Resize(world, 1);
     ship_slots::Put(world, 0, source);
     world.next_ship_id = source_key.id + 1;
@@ -539,10 +539,10 @@ TEST_CASE("postprocessing rejects invalid colony ownership and display owner IDs
         state.game.world.colonies.at(game::id_colony{1}).owner = game::id_player{0};
     }
     SUBCASE("non-home star has an out-of-range display owner") {
-        test_stars::Record(3, state.game.world).owner = factions::From_Legacy(state.game.world.player_count);
+        test_stars::Record(3, state.game.world).owner = game::owner_slot{static_cast<int>(state.game.world.player_count)};
     }
     SUBCASE("display owner is below the hidden-owner sentinel") {
-        test_stars::Record(3, state.game.world).owner = factions::From_Legacy(-2);
+        test_stars::Record(3, state.game.world).owner = game::owner_slot{static_cast<int>(-2)};
     }
 
     bool invoked = false;

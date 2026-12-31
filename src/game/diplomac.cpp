@@ -3178,7 +3178,7 @@ namespace diplomac {
         if (chosen_demand_type == 3) {
             int16_t system_idx = COLCALC::Get_Surrender_System(state, target_key, player_key, severity > 6 ? 1 : 0);
             if (system_idx != -1) {
-                const auto star = game::Star_Key_At_Row(state, system_idx);
+                const auto star = game::Star_Key_At_Slot(state, system_idx);
                 if (COLCALC::May_Surrender_Star(state, star, target_key, player_key)) {
                     draft.system = star;
                     return 1;
@@ -3237,7 +3237,7 @@ namespace diplomac {
                 *demand_type = 1;
                 *demand_gold = draft.gold;
             }
-            if (const auto position = game::Star_Row(world, draft.system); position >= 0) {
+            if (const auto position = game::Star_Slot(world, draft.system); position >= 0) {
                 *demand_type = 2;
                 *demand_system = position;
             }

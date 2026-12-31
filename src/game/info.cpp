@@ -1220,7 +1220,7 @@ namespace INFO {
     void Set_Plyr_Hist_Btns(game::s_game_state& world, int16_t* btns_state) {
         for (int16_t i = 0; i < 4; ++i) {
             // Re-fetch current player index and state on each iteration as per assembly
-            int16_t player_idx = MOX::Legacy_Local_Player_Slot();
+            int16_t player_idx = legacy_world::Encode_Player_Slot(MOX::local_player);
             uint8_t mask = 1 << i;
 
             if (btns_state[i] != 0) {

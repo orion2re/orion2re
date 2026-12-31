@@ -223,8 +223,8 @@ namespace INITSHIP {
 
             strlcpy(ship->name, names[hull_size], sizeof(ship->name));
             ship->ship_id = game::NO_SHIP;
-            ship->owner = factions::From_Legacy(8);
-            ship->previous_owner = factions::From_Legacy(8);
+            ship->owner = game::owner_slot{8};
+            ship->previous_owner = game::owner_slot{8};
             ship->size_class = design.size;
             ship->shield_type = design.shield_type;
             ship->ftl_type = design.ftl_type;
@@ -712,8 +712,8 @@ namespace INITSHIP {
         }
 
         ship_slots::Visit_Records(state, [&](s_ship_data& ship) {
-            if (factions::Legacy_Code(ship.owner) >= 0 && factions::Legacy_Code(ship.owner) < MAX_PLAYERS && ship.status == 0) {
-                const auto best_ftl = best_warp_drives[factions::Legacy_Code(ship.owner)];
+            if (ship.owner.code >= 0 && ship.owner.code < MAX_PLAYERS && ship.status == 0) {
+                const auto best_ftl = best_warp_drives[ship.owner.code];
                 if (best_ftl != ship.d.ftl_type) {
                     const auto old_modifier = TECHDATA::drives[ship.d.ftl_type].combat_speed_min[ship.d.size];
                     const auto new_modifier = TECHDATA::drives[best_ftl].combat_speed_min[ship.d.size];
@@ -721,12 +721,12 @@ namespace INITSHIP {
                     ship.d.combat_speed = static_cast<int8_t>(static_cast<uint8_t>(ship.d.combat_speed) - old_modifier + new_modifier);
                 }
             }
-            if (factions::Legacy_Code(ship.owner) > MAX_PLAYERS) {
+            if (ship.owner.code > MAX_PLAYERS) {
                 Repair_Ship_Full(ship);
-            } else if (factions::Legacy_Code(ship.owner) >= 0 && ship.status == 0 && ship.d.ship_type == SHIP_TYPE_COMBAT &&
+            } else if (ship.owner.code >= 0 && ship.status == 0 && ship.d.ship_type == SHIP_TYPE_COMBAT &&
                 ship.position.kind == game::e_ship_location::at_star && ship.position.target == game::e_ship_target::star) {
                 const auto star = state.stars.find(ship.position.star_id);
-                if (star != state.stars.end() && game::Has_Player_Colony(star->second, factions::Legacy_Code(ship.owner))) Repair_Ship_Full(ship);
+                if (star != state.stars.end() && game::Has_Player_Colony(star->second, ship.owner.code)) Repair_Ship_Full(ship);
             }
         });
     }
@@ -748,7 +748,7 @@ namespace INITSHIP {
 
     int16_t Get_Ship_Structure(const s_ship_data& ship, bool strategic_combat) {
         int16_t result = 0;
-        const uint8_t builder = factions::Legacy_Code(ship.d.previous_owner);
+        const uint8_t builder = ship.d.previous_owner.code;
         const SHIP_CONFIG::s_monster_hit_points& hit_points = SHIP_CONFIG::monster.hit_points;
 
         if (builder <= 9) {

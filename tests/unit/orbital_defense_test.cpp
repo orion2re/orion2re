@@ -79,7 +79,7 @@ DOCTEST_TEST_CASE("AI defense pricing uses classic roster row zero, not the cand
         expected_price_colony = &evaluated;
     }
 
-    aidudes::Assign_Empire_Building(TEST_ORBITAL_DEFENSE::State_(), owner, MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, 35000, 0, legacy_world::Player_Id(0));
+    aidudes::Assign_Empire_Building(TEST_ORBITAL_DEFENSE::State_(), owner, MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, 35000, 0, game::id_player{0});
 
     const auto& priced = TEST_ORBITAL_DEFENSE::priced_colonies;
     DOCTEST_REQUIRE_FALSE(priced.empty());
@@ -109,7 +109,7 @@ DOCTEST_TEST_CASE("AI refits pool the captain in the supplied world") {
     auto& hull = live.ships.at(ship);
     hull.owner = factions::From_Player(game::id_player{0});
     hull.d.size = SHIP_SIZE_SMALL;
-    hull.position.Set({game::e_ship_location::at_star, live.star_order.front()});
+    hull.position = {game::e_ship_location::at_star, live.star_order.front()};
     hull.officer_id = captain;
     auto& leader = live.leaders[captain.id];
     leader.id = captain;
@@ -154,7 +154,7 @@ DOCTEST_TEST_CASE("AI station orders cannot create doubled defenses in the attac
                 TEST_ORBITAL_DEFENSE::Reset_(world, candidate + 6, large_ships);
                 if (existing >= 0) ERICNET::Add_Building(world, game::id_colony{0}, stations[existing]);
 
-                aidudes::Assign_Empire_Building(TEST_ORBITAL_DEFENSE::State_(), owner, MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, 35000, 0, legacy_world::Player_Id(0));
+                aidudes::Assign_Empire_Building(TEST_ORBITAL_DEFENSE::State_(), owner, MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, 35000, 0, game::id_player{0});
 
                 DOCTEST_REQUIRE(TEST_ORBITAL_DEFENSE::choice_calls == 1);
                 const bool eligible = candidate > existing;

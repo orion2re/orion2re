@@ -269,7 +269,7 @@ namespace BILL {
 
         for (int16_t i = 0; i < world.player_count; ++i) {
             // Do not add yourself
-            if (i == MOX::Legacy_Local_Player_Slot()) {
+            if (i == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                 continue;
             }
 
@@ -299,7 +299,7 @@ namespace BILL {
 
         for (int16_t i = 0; i < world.player_count; ++i) {
             // Skip the current player being updated
-            if (i == MOX::Legacy_Local_Player_Slot()) {
+            if (i == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                 continue;
             }
 
@@ -501,7 +501,7 @@ namespace BILL {
     void Get_Active_Players(const game::s_game_state& world, int32_t start_idx, int8_t include_previously_contacted) {
         if (world.player_count > 0) {
             for (int16_t i = 0; i < world.player_count; i++) {
-                if (i != MOX::Legacy_Local_Player_Slot()) {
+                if (i != legacy_world::Encode_Player_Slot(MOX::local_player)) {
                     if (world.players[i].eliminated == 0) {
                         if (world.players.at(MOX::local_player.id).contact[i] != 0) {
                             MOX::active_player[start_idx] = world.players[i].id;
@@ -515,7 +515,7 @@ namespace BILL {
         if (include_previously_contacted != 0) {
             if (world.player_count > 0) {
                 for (int16_t i = 0; i < world.player_count; i++) {
-                    if (i != MOX::Legacy_Local_Player_Slot()) {
+                    if (i != legacy_world::Encode_Player_Slot(MOX::local_player)) {
                         if (world.players[i].eliminated == 0) {
                             if (world.players.at(MOX::local_player.id).contact[i] == 0) {
                                 if (world.players.at(MOX::local_player.id).n_times_established_contact[i] != 0) {

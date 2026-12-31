@@ -161,9 +161,9 @@ namespace {
         auto ships = test_ships::Rows(world);
         ships.Set_Key_At_Row(0, key);
         s_ship_data* ship = &ships[0];
-        ship->owner = factions::From_Legacy(0);
+        ship->owner = game::owner_slot{0};
         ship->status = status;
-        ship->position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars)));
+        ship->position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars));
         ship->d.ship_type = SHIP_TYPE_COMBAT;
         ship->d.cost = 50;
         return colony;
@@ -849,7 +849,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "configured Growth values drive both
     for (const s_growth_case& test_case : cases) {
         Reset();
         AIDATA::s_state ai;
-        ai.colonies[game::id_colony{0}].dominant_race = legacy_world::Player_Id(0);
+        ai.colonies[game::id_colony{0}].dominant_race = game::id_player{0};
         world.player_count = 1;
         MOX::settings.game_difficulty = GAME_DIFFICULTY_TUTOR;
 
@@ -1332,7 +1332,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "production cancels a retired queued
     auto* colony = Prepare_Completed_Ship_(world, 4);
     auto& hull = test_ships::Rows(world)[0];
     hull.status = 5;
-    hull.position.Set(game::NO_SHIP_LOCATION);
+    hull.position = game::NO_SHIP_LOCATION;
     colony->producing[1] = BUILDING_MARINE_BARRACKS;
     colony->production[ECON_INDUSTRY] = 10;
     colony->maintenance[ECON_INDUSTRY] = 0;
@@ -1401,7 +1401,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "production cancels queued refits fo
         } else {
             const auto other = game::Create_Star(world);
             DOCTEST_REQUIRE(other);
-            hull.position.Set({game::e_ship_location::at_star, *other});
+            hull.position = {game::e_ship_location::at_star, *other};
         }
         const auto before = hull;
         colony->producing[1] = BUILDING_MARINE_BARRACKS;

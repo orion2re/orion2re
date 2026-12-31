@@ -310,8 +310,8 @@ namespace invasion {
             if (colony.military[0] >= limit) break;
             const auto ship_entry = state.ships.find(key);
             auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
-            if (!ship || factions::Legacy_Code(ship->owner) != legacy_world::Encode_Player_Slot(colony.owner) || ship->status != 0 || ship->d.ship_type != SHIP_TYPE_TRANSPORT ||
-                ship->position.Get() != orbit) continue;
+            if (!ship || ship->owner.code != legacy_world::Encode_Player_Slot(colony.owner) || ship->status != 0 || ship->d.ship_type != SHIP_TYPE_TRANSPORT ||
+                ship->position != orbit) continue;
             SHIPS::Kill_Ship(state, *ship);
             colony.military[0] += 4;
             ++count;
@@ -453,7 +453,7 @@ namespace invasion {
         for (const auto key : keys) {
             const auto ship_entry = world.ships.find(key);
             auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
-            if (ship && ship->status == 0 && factions::Legacy_Code(ship->owner) == info.faction.get().code && ship->d.ship_type == SHIP_TYPE_TRANSPORT) {
+            if (ship && ship->status == 0 && ship->owner.code == info.faction.get().code && ship->d.ship_type == SHIP_TYPE_TRANSPORT) {
                 if (remaining_infantry < 4) SHIPS::Kill_Ship(world, *ship);
                 else remaining_infantry -= 4;
             }
@@ -853,7 +853,7 @@ namespace invasion {
         const s_colony* colony, s_invasion_side_info* side_info, bool include_rebels) {
         memset(side_info, 0, sizeof(s_invasion_side_info));
 
-        side_info->opponent = factions::From_Legacy(-1);
+        side_info->opponent = game::NO_OWNER;
         side_info->faction = factions::From_Player(colony->owner);
         side_info->n_ships = 0;
 

@@ -317,7 +317,7 @@ namespace antarans {
             SHIPMOVE::Evaluate_Fleet_Move(state, ship_list, destination, &move_info);
             if (move_info.moving != 0 && SHIPMOVE::Order_Fleet_Move(state, ship_list, destination, &move_info)) {
                 ship.status = 1;
-                ship.position.Set(ships::Location_At(game::e_ship_location::in_flight, destination));
+                ship.position = ships::Location_At(game::e_ship_location::in_flight, destination);
                 const auto quality = offensive_crew == e_offensive_crew::elite ? CREW_QUALITY_ELITE : CREW_QUALITY_VETERAN;
                 ship.crew_quality = quality;
                 ship.crew_experience = MOX::crew_data[quality].experience + 1;

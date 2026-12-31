@@ -6,9 +6,6 @@
 #include "orion2_consts.h"
 
 namespace factions {
-    // Adapters for integer owner-slot APIs, not a separate faction roster.
-    inline constexpr game::owner_slot From_Legacy(int slot) { return {slot}; }
-    inline constexpr int Legacy_Code(game::owner_slot owner) { return owner.code; }
     inline constexpr bool Valid_Design_Owner(game::owner_slot owner) {
         return owner.code >= 0 && owner.code <= NONPLAYER_SHIP_TYPE_HYDRA;
     }

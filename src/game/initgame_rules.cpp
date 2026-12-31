@@ -141,7 +141,7 @@ namespace INITGAME {
             player.ship_range = TECHDATA::fuel[best_fuel_idx].ship_range;
         }
 
-        state.players.at(MOX::local_player.id).contact[MOX::Legacy_Local_Player_Slot()] = 1;
+        state.players.at(MOX::local_player.id).contact[legacy_world::Encode_Player_Slot(MOX::local_player)] = 1;
         RUSS::Mox_Update(owner);
         HOMEGEN::Assign_Home_Star_Names(state);
         RUSS::Mox_Update(owner);

@@ -64,10 +64,10 @@ namespace {
         const auto key = SHIPS::Set_Nonplayer_Ship_XY(world, game::Destination_At_Row(world, 0),
             type, &design, randomize_xy, SHIPS::Live_Nonplayer_Placement());
         DOCTEST_REQUIRE(key != game::NO_SHIP);
-        DOCTEST_CHECK(game::Ship_Slot(world, key) == spawn_slot);
+        DOCTEST_CHECK(::ship_slots::Slot(world, key) == spawn_slot);
         DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(world, spawn_slot) == generation + 1);
         const s_ship_data& spawned = test_ships::Rows(world)[spawn_slot];
-        DOCTEST_CHECK((factions::Legacy_Code(spawned.owner) == type));
+        DOCTEST_CHECK((spawned.owner.code == type));
         DOCTEST_CHECK((spawned.d.cost == design.cost));
         DOCTEST_CHECK((spawned.d.ship_type == design.ship_type));
         DOCTEST_CHECK(strcmp(spawned.d.name, design.name) == 0);
@@ -158,7 +158,7 @@ DOCTEST_TEST_CASE("nonplayer event spawning, reproduction, routing and beast los
     ship.owner = factions::From_Player(victim);
     ship.officer_id = game::NO_LEADER;
     ship.d.ship_type = SHIP_TYPE_TRANSPORT;
-    ship.position.Set({game::e_ship_location::in_flight, *target});
+    ship.position = {game::e_ship_location::in_flight, *target};
     ship.status = 1;
     ship_slots::Resize(state, 3);
     ship_slots::Put(state, 0, ship);

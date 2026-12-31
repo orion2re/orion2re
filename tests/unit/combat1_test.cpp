@@ -36,7 +36,7 @@ DOCTEST_TEST_CASE("initiative missile pass retargets fighters from both sides") 
         s_missile& fighter = MOX::missile[i];
         fighter.type = WEAPON_INTERCEPTOR;
         fighter.quantity = 4;
-        fighter.owner = factions::From_Legacy(i);
+        fighter.owner = game::owner_slot{static_cast<int>(i)};
         fighter.source_unit_idx = i;
         fighter.target_unit_idx = 1 - i;
         fighter.fighter_count = 2;
@@ -58,7 +58,7 @@ DOCTEST_TEST_CASE("fighter reaching a destroyed ship retargets instead of disapp
     s_missile& fighter = MOX::missile[0];
     fighter.type = WEAPON_INTERCEPTOR;
     fighter.quantity = 4;
-    fighter.owner = factions::From_Legacy(0);
+    fighter.owner = game::owner_slot{0};
     fighter.target_unit_idx = 1;
     fighter.fighter_count = 2;
     fighter.travel_dist = 1;
@@ -169,8 +169,8 @@ DOCTEST_TEST_CASE("generated Antaran ships retain tactical movement") {
     game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& ship = MOX::combat_data[0];
-    ship.owner = factions::From_Legacy(MAX_PLAYERS);
-    ship.previous_owner = factions::From_Legacy(MAX_PLAYERS);
+    ship.owner = game::owner_slot{MAX_PLAYERS};
+    ship.previous_owner = game::owner_slot{MAX_PLAYERS};
     ship.ship_id = game::NO_SHIP;
     ship.ftl_type = DRIVE_HYPER_DRIVE;
     ship.combat_speed_base = 12;
@@ -228,7 +228,7 @@ DOCTEST_TEST_CASE("turn preparation uses supplied traits, stasis links and weapo
 
 DOCTEST_TEST_CASE("stasis disables warp dissipator") {
     TEST_STASIS_AREA_EFFECTS::Reset_();
-    MOX::combat_data[1].owner = factions::From_Legacy(1);
+    MOX::combat_data[1].owner = game::owner_slot{1};
     TEST_STASIS_AREA_EFFECTS::Set_Special_(1, SPECIAL_WARP_DISSIPATOR);
 
     DOCTEST_CHECK(COMBAT1::Enemy_Dissipator_Exists(game::owner_slot{0}) == 1);
@@ -302,7 +302,7 @@ DOCTEST_TEST_CASE("start-of-turn initialization refreshes defensive-fire range")
     game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& attacker = MOX::combat_data[0];
-    attacker.owner = factions::From_Legacy(0);
+    attacker.owner = game::owner_slot{0};
     attacker.weapons[0].weapon_id = WEAPON_LASER_CANNON;
     attacker.weapons[0].count = 1;
     TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;

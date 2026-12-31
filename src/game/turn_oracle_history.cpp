@@ -701,7 +701,7 @@ namespace turn_oracle {
                     writer.Write_Int32(0);
                     continue;
                 }
-                const auto row = game::Star_Row(roster, key);
+                const auto row = game::Star_Slot(roster, key);
                 if (key != game::NO_STAR && row < 0) return false;
                 writer.Write_Int16(row);
                 writer.Write_Int32(stardate);
@@ -927,7 +927,7 @@ namespace turn_oracle {
                 3 * MAX_PLAYERS + 2 + 4 + sizeof(uint16_t) + 6 + antaran_bytes + 6;
             if (system_box_id + 2 > bytes.size() || system_box_key + 4 > bytes.size()) return false;
             const auto position = static_cast<int16_t>(bytes[system_box_id] | (bytes[system_box_id + 1] << 8));
-            const auto key = game::Star_Key_At_Row(roster, position);
+            const auto key = game::Star_Key_At_Slot(roster, position);
             if (position >= 0) {
                 const uint8_t marker = key == game::NO_STAR ? 0xff : 0;
                 bytes[system_box_id] = bytes[system_box_id + 1] = marker;

@@ -474,8 +474,8 @@ namespace COLSUM {
             colors.colors[3] = 0xEB;
             colors.colors[4] = 0xEA;
             colors.colors[5] = 0xE9;
-            int16_t star1 = game::Star_Row(world, world.planets.at(world.colonies.at(COLMOVE::cluster_colony_n).planet_id).star_id);
-            int16_t star2 = game::Star_Row(world, world.planets.at(world.colonies.at(COLONY::g_colony_n).planet_id).star_id);
+            int16_t star1 = game::Star_Slot(world, world.planets.at(world.colonies.at(COLMOVE::cluster_colony_n).planet_id).star_id);
+            int16_t star2 = game::Star_Slot(world, world.planets.at(world.colonies.at(COLONY::g_colony_n).planet_id).star_id);
             Colsum_Connect_Galaxy_Map_Stars(world, star1, star2, &colors);
         }
 
@@ -543,7 +543,7 @@ namespace COLSUM {
             const auto* planet = &world.planets.at(planet_idx);
             const auto* star = &world.stars.at(planet->star_id);
 
-            if ((star->blockaded.test_slot(MOX::Legacy_Local_Player_Slot() & 0x1F)) == 0) {
+            if ((star->blockaded.test_slot(legacy_world::Encode_Player_Slot(MOX::local_player) & 0x1F)) == 0) {
                 strlcpy(sub_buffer1, ESTRINGS::E_Strings(0x0C), sizeof(sub_buffer1));
                 strlcpy(sub_buffer2, ESTRINGS::E_Strings(0x0C), sizeof(sub_buffer2));
             } else {
@@ -1067,8 +1067,8 @@ namespace COLSUM {
     }
 
     game::id_planet Pick_Best_Planet_To_Goto_At_Star(const game::s_game_state& world, int16_t star_idx) {
-        const auto& star = world.stars.at(game::Star_Key_At_Row(world, star_idx));
-        const auto orbit = star.last_planet_selected[MOX::Legacy_Local_Player_Slot()];
+        const auto& star = world.stars.at(game::Star_Key_At_Slot(world, star_idx));
+        const auto orbit = star.last_planet_selected[legacy_world::Encode_Player_Slot(MOX::local_player)];
         auto planet_idx = orbit >= 0 && orbit < 5 ? star.orbit_planet_ids[orbit] : game::NO_PLANET;
 
         bool needs_search = false;
@@ -1091,7 +1091,7 @@ namespace COLSUM {
                 if (p_idx != game::NO_PLANET) {
                     game::id_colony c_idx = world.planets.at(p_idx).colony_id;
                     if (c_idx != game::NO_COLONY) {
-                        if (legacy_world::Encode_Player_Slot(world.colonies.at(c_idx).owner) == MOX::Legacy_Local_Player_Slot()) {
+                        if (legacy_world::Encode_Player_Slot(world.colonies.at(c_idx).owner) == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                             planet_idx = p_idx;
                         }
                     }

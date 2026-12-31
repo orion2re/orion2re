@@ -136,7 +136,7 @@ namespace {
             ship.id = game::id_ship{id};
             ship.owner = game::owner_slot{i + 1};
             ship.status = 6;
-            ship.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+            ship.position = {game::e_ship_location::at_star, game::id_star{0}};
             ship_slots::Put(state, i, ship);
             std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
             colony.producing[0] = game::Queued_Ship_Product(ship.id);
@@ -301,7 +301,7 @@ namespace {
             auto& star = i == std::ssize(state.stars) ? state.antares_destination : test_stars::Record(i, state);
             star.x = (int16_t)(10 + i * 3);
             star.y = (int16_t)(20 + i * 5);
-            star.owner = factions::From_Legacy((int8_t)(i % state.player_count));
+            star.owner = game::owner_slot{(int8_t)(i % state.player_count)};
             star.surrender_to[0] = SERIAL::Decode_Star_Surrender(static_cast<int8_t>(i + 1));
             star.surrender_to[1] = SERIAL::Decode_Star_Surrender(static_cast<int8_t>(i + 2));
             star.officer_id[0] = leader_slots::Decode(30 + i);
@@ -329,8 +329,8 @@ namespace {
         for (int i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
             ships.Set_Key_At_Row(i, game::Allocate_Ship_Id(state));
             auto& ship = ships[i];
-            ship.owner = factions::From_Legacy((int8_t)(i % state.player_count));
-            ship.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, (int16_t)(i % std::ssize(state.stars)), std::ssize(state.stars)));
+            ship.owner = game::owner_slot{(int8_t)(i % state.player_count)};
+            ship.position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, (int16_t)(i % std::ssize(state.stars)), std::ssize(state.stars));
             ship.status = 0;
             ship.turns_left = (int8_t)(i + 1);
             ship.d.ship_type = (int8_t)(i % 3);
@@ -873,7 +873,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     state.next_star_id = 90000;
     const auto wide_star = game::Create_Star(state, old_star);
     DOCTEST_REQUIRE(wide_star == game::id_star{90000});
-    ships[0].position.Set({game::e_ship_location::in_flight, *wide_star});
+    ships[0].position = {game::e_ship_location::in_flight, *wide_star};
     for (int i = 1; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
         if (ships[i].position.star_id == game::id_star{3}) ships[i].position.star_id = *wide_star;
     }
@@ -990,7 +990,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
         DOCTEST_CHECK(std::memcmp(expected.bytes, actual.bytes, sizeof(expected.bytes)) == 0);
     }
     DOCTEST_CHECK(state.stars == expected_stars);
-    DOCTEST_CHECK(game::Star_Key_At_Row(state, 3) == *wide_star);
+    DOCTEST_CHECK(game::Star_Key_At_Slot(state, 3) == *wide_star);
     DOCTEST_CHECK(state.players[0].offensive_stagepoint == *wide_star);
     DOCTEST_CHECK(state.players[0].diplomacy_system[1] == *wide_star);
     DOCTEST_CHECK(state.players[0].diplomacy_proposal_system_bribe[1] == *wide_star);
@@ -1275,7 +1275,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     state.rules.galaxy_age = 3;
     state.players[1].bc += 321;
     state.players[1].tech_applications[3] ^= 0x5a;
-    test_stars::Record(2, state).owner = factions::From_Legacy(2);
+    test_stars::Record(2, state).owner = game::owner_slot{2};
     test_stars::Record(2, state).surrender_to[1] = game::star_surrender_order::To(game::id_player{7});
     test_planets::Record(3, state).planet_type = 9;
     test_colonies::Record(1, state).morale = 88;
@@ -1569,7 +1569,7 @@ DOCTEST_TEST_CASE("independent reserved ship orders merge without aliasing eithe
         keys[peer - 1] = ship.id;
         ship.owner = game::owner_slot{static_cast<int32_t>(peer)};
         ship.status = 6;
-        ship.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+        ship.position = {game::e_ship_location::at_star, game::id_star{0}};
         ship_slots::Grow(state, 1);
         ship_slots::Put(state, 0, ship);
         test_colonies::Record(peer - 1, state).producing[0] = game::Queued_Ship_Product(ship.id);
@@ -1638,7 +1638,7 @@ DOCTEST_TEST_CASE("queued ship orders require a live unique owned construction r
     DOCTEST_SUBCASE("already completed ship") { ship_slots::At(state, 0).status = 0; }
     DOCTEST_SUBCASE("wrong location") {
         test_stars::Resize(2, state);
-        ship_slots::At(state, 0).position.Set({game::e_ship_location::at_star, game::id_star{1}});
+        ship_slots::At(state, 0).position = {game::e_ship_location::at_star, game::id_star{1}};
     }
     DOCTEST_SUBCASE("out of range queue reference") { test_colonies::Record(0, state).producing[0] = INT16_MIN; }
     DOCTEST_SUBCASE("duplicate queue reference") { test_colonies::Record(0, state).producing[1] = test_colonies::Record(0, state).producing[0]; }
@@ -1898,9 +1898,9 @@ DOCTEST_TEST_CASE("game orders require both ship identity and a valid wide desti
         DOCTEST_CAPTURE(mode);
         const auto key = mode == 1 ? game::id_star{90001} : destination;
         ships.Set_Key_At_Row(0, mode == 2 ? game::NO_SHIP : ship_key);
-        ships[0].owner = factions::From_Legacy(1);
+        ships[0].owner = game::owner_slot{1};
         ships[0].status = 1;
-        ships[0].position.Set({game::e_ship_location::in_flight, key});
+        ships[0].position = {game::e_ship_location::in_flight, key};
         state.players[1].bc = 800;
         g_game_orders_payload.clear();
         netcode::g_net_send_hook = &Capture_Game_Orders_;
@@ -1908,7 +1908,7 @@ DOCTEST_TEST_CASE("game orders require both ship identity and a valid wide desti
         netcode::g_net_send_hook = nullptr;
         DOCTEST_REQUIRE(!g_game_orders_payload.empty());
         ships.Set_Key_At_Row(0, ship_key);
-        ships[0].position.Set({game::e_ship_location::at_star, game::id_star{0}});
+        ships[0].position = {game::e_ship_location::at_star, game::id_star{0}};
         state.players[1].bc = 17;
         const auto before = state;
         const bool decoded = NETMOX::Decode_Game_Orders(scope.owner, g_game_orders_payload.data(),
@@ -1941,21 +1941,21 @@ DOCTEST_TEST_CASE("orders reconcile a collision between peer ship rows by stable
     state.next_ship_id = 90002;
     const game::id_ship host_ship{90000};
     const game::id_ship peer_ship{90001};
-    ships[0].owner = factions::From_Legacy(1);
+    ships[0].owner = game::owner_slot{1};
     ships[0].status = 4;
     ships.Set_Key_At_Row(0, peer_ship);
     auto& queue = state.colonies.at(game::id_colony{1});
     DOCTEST_REQUIRE(legacy_world::Encode_Player_Slot(queue.owner) == 1);
     queue.producing[0] = game::Queued_Ship_Product(peer_ship);
     queue.just_produced = game::Queued_Ship_Product(peer_ship);
-    ships[0].position.Set({game::e_ship_location::at_star, state.planets.at(queue.planet_id).star_id});
+    ships[0].position = {game::e_ship_location::at_star, state.planets.at(queue.planet_id).star_id};
     g_game_orders_payload.clear();
     netcode::g_net_send_hook = &Capture_Game_Orders_;
     NETMOX::Send_Game_Orders(scope.owner);
     netcode::g_net_send_hook = nullptr;
     DOCTEST_REQUIRE(!g_game_orders_payload.empty());
 
-    ships[0].owner = factions::From_Legacy(0);
+    ships[0].owner = game::owner_slot{0};
     ships.Set_Key_At_Row(0, host_ship);
     const auto bytes = static_cast<uint32_t>(g_game_orders_payload.size());
     DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(scope.owner, g_game_orders_payload.data(), bytes, game::id_player{1}));
@@ -2064,7 +2064,7 @@ DOCTEST_TEST_CASE("online orders admit only current-lane creations within host-i
     ship.id = ship_key;
     ship.owner = game::owner_slot{1};
     ship.status = 4;
-    ship.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    ship.position = {game::e_ship_location::at_star, game::id_star{0}};
     ship_slots::Grow(state, 1);
     ship_slots::Put(state, 0, ship);
     const auto colony = game::Create_Colony(state, {.owner = game::id_player{1}, .planet_id = *site});
@@ -2204,8 +2204,8 @@ DOCTEST_TEST_CASE("combat results match survivors by key rather than sender row"
     for (int row = 0; row < static_cast<int16_t>(state.ship_slots.size()); ++row) {
         s_ship_data ship{};
         ship.id = game::id_ship{90000u + static_cast<uint32_t>(row)};
-        ship.owner = factions::From_Legacy(row == 2 ? 2 : 0);
-        ship.position.Set({game::e_ship_location::at_star, location});
+        ship.owner = game::owner_slot{static_cast<int>(row == 2 ? 2 : 0)};
+        ship.position = {game::e_ship_location::at_star, location};
         test_ships::Rows(state).Replace_Row(row, ship);
     }
     const auto& casualty = test_ships::Rows(state)[0];
@@ -2257,7 +2257,7 @@ DOCTEST_TEST_CASE("combat participants retain host order without replacing guest
     ship_slots::Resize(state, 4);
     state.next_ship_id = 90004;
     s_ship_data ship{};
-    ship.position.Set({game::e_ship_location::at_star, location});
+    ship.position = {game::e_ship_location::at_star, location};
     ship.id = second;
     test_ships::Rows(state).Replace_Row(0, ship);
     ship.id = first;
@@ -2266,7 +2266,7 @@ DOCTEST_TEST_CASE("combat participants retain host order without replacing guest
     test_ships::Rows(state).Replace_Row(2, ship);
     ship.id = refit;
     ship.status = 4;
-    ship.position.Set({game::e_ship_location::at_star, other_star});
+    ship.position = {game::e_ship_location::at_star, other_star};
     test_ships::Rows(state).Replace_Row(3, ship);
     const auto off_battle_entry = state.ships.find(refit);
     const auto* off_battle = off_battle_entry == state.ships.end() ? nullptr : &off_battle_entry->second;
@@ -2284,7 +2284,7 @@ DOCTEST_TEST_CASE("combat participants retain host order without replacing guest
     writer.Write_Int16(2);
     ship = state.ships.at(second);
     ship.id = new_ship;
-    ship.owner = factions::From_Legacy(1);
+    ship.owner = game::owner_slot{1};
     SERIAL::Write_Ship_Packet(writer, ship);
     writer.Write_Int16(-1);
 
@@ -2294,10 +2294,10 @@ DOCTEST_TEST_CASE("combat participants retain host order without replacing guest
     const auto order = combat_ship_sync::Participant_Order(batch, destination);
     combat_ship_sync::Apply_Batch(state, batch);
     DOCTEST_CHECK(state.ship_slots.size() == 5);
-    DOCTEST_CHECK(game::Ship_Slot(state, first) == 1);
-    DOCTEST_CHECK(game::Ship_Slot(state, second) == 0);
-    DOCTEST_CHECK(game::Ship_Slot(state, nonparticipant) == 2);
-    DOCTEST_CHECK(game::Ship_Slot(state, new_ship) == 4);
+    DOCTEST_CHECK(::ship_slots::Slot(state, first) == 1);
+    DOCTEST_CHECK(::ship_slots::Slot(state, second) == 0);
+    DOCTEST_CHECK(::ship_slots::Slot(state, nonparticipant) == 2);
+    DOCTEST_CHECK(::ship_slots::Slot(state, new_ship) == 4);
     DOCTEST_CHECK(game::Find_Queued_Ship(state, product) == off_battle);
     DOCTEST_CHECK(game::Find_Leader_Ship(state, state.leaders.at(0)) == off_battle);
     DOCTEST_CHECK(*off_battle == off_battle_copy);

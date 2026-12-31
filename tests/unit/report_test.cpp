@@ -110,9 +110,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_report_fixture, "Antaran notifications choose a movi
     Reset();
     state.stardate = 35001;
     state.antarans.invasion_stardate = 35000;
-    ships[0].owner = factions::From_Legacy(MAX_PLAYERS);
+    ships[0].owner = game::owner_slot{MAX_PLAYERS};
     ships[0].status = 1;
-    ships[0].position.Set({game::e_ship_location::in_flight, game::id_star{0}});
+    ships[0].position = {game::e_ship_location::in_flight, game::id_star{0}};
     ships[0].turns_left = 3;
     stars[0].has_colony = game::player_bitmap::From_Byte(1);
     state.random_seed = 650;

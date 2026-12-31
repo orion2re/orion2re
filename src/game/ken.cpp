@@ -396,12 +396,12 @@ namespace KEN {
 
         if (state.player_count > 0) {
             for (int16_t i = 0; i < state.player_count; ++i) {
-                int16_t shield_idx = INITSHIP::Best_Ship_Shield(state, factions::From_Legacy(i));
+                int16_t shield_idx = INITSHIP::Best_Ship_Shield(state, game::owner_slot{static_cast<int>(i)});
                 if (best_shield_idx < shield_idx) {
                     best_shield_idx = shield_idx;
                 }
 
-                int16_t weapon_idx = INITSHIP::Best_Beam_Weapon(state, factions::From_Legacy(i));
+                int16_t weapon_idx = INITSHIP::Best_Beam_Weapon(state, game::owner_slot{static_cast<int>(i)});
                 if (TECHDATA::weapons[max_weapon_idx].max_damage < TECHDATA::weapons[weapon_idx].max_damage) {
                     max_weapon_idx = weapon_idx;
                 }

@@ -61,8 +61,8 @@ namespace SAVEGAME {
 
         void Initialize_Unused_Star(s_star_data* star) {
             memset(star, 0, sizeof(*star));
-            star->owner = factions::From_Legacy(-1);
-            star->colonize_player = factions::From_Legacy(-1);
+            star->owner = game::NO_OWNER;
+            star->colonize_player = game::NO_OWNER;
             star->wormhole_star_id = game::NO_STAR;
             star->next_wfi_in_list = game::NO_STAR;
             std::ranges::fill(star->officer_id, game::NO_LEADER);
@@ -765,7 +765,7 @@ namespace SAVEGAME {
             }
             if (stream == e_state_stream::save) {
                 for (size_t row = extent; row < MAX_SHIPS; ++row) {
-                    writer->Write_Int8(static_cast<int8_t>(factions::Legacy_Code(state.spare_ship_owners[row])));
+                    writer->Write_Int8(static_cast<int8_t>(state.spare_ship_owners[row].code));
                 }
             }
             for (const auto& box : map.moveable_box) Write_Movable_Box(writer, &box);
@@ -883,7 +883,7 @@ namespace SAVEGAME {
                 for (int row = extent; row < MAX_SHIPS; ++row) {
                     const auto code = reader->Read_Int8();
                     if (!SERIAL::Valid_Ship_Reservation_Owner(code)) return false;
-                    state.spare_ship_owners[row] = factions::From_Legacy(code);
+                    state.spare_ship_owners[row] = game::owner_slot{static_cast<int>(code)};
                 }
             }
             if (has_native_reservations) *has_native_reservations = has_tail;
@@ -974,7 +974,7 @@ namespace SAVEGAME {
                 reader->Skip(1000 - sizeof(uint32_t));
                 if (system_box.star_id.get() != game::NO_STAR && !state.stars.contains(system_box.star_id.get())) return false;
             } else {
-                system_box.star_id = game::Star_Key_At_Row(state, system_box.id);
+                system_box.star_id = game::Star_Key_At_Slot(state, system_box.id);
                 reader->Skip(1000);
             }
             if (system_box.id >= 0) system_box.id = system_box.star_id.get() == game::NO_STAR ? -1 : 0;
@@ -1006,7 +1006,7 @@ namespace SAVEGAME {
                     } else {
                         const auto row = reader->Read_Int16();
                         if (row < -1 || row >= std::ssize(state.stars)) return false;
-                        destination = game::Star_Key_At_Row(state, row);
+                        destination = game::Star_Key_At_Slot(state, row);
                     }
                     const auto stardate = reader->Read_Int32();
                     if (const auto id = state.ship_slots[ship_idx]; id != game::NO_SHIP) {
@@ -1022,7 +1022,7 @@ namespace SAVEGAME {
                     if (version >= SERIAL::KEYED_STATE_VERSION) return false;
                     // Legacy numeric locations may fit the capacity without
                     // identifying a saved star. Never publish that hull as active.
-                    const auto slot = game::Ship_Slot(state, key);
+                    const auto slot = ::ship_slots::Slot(state, key);
                     for (auto& leader : state.leaders) {
                         if (leader.type != LEADER_TYPE_SHIP || (leader.ship_location != key &&
                             !(leader.status == 1 && leader.location == slot))) continue;
@@ -1032,7 +1032,7 @@ namespace SAVEGAME {
                     }
                     ship.officer_id = game::NO_LEADER;
                     ship.status = 5;
-                    ship.position.Set(game::NO_SHIP_LOCATION);
+                    ship.position = game::NO_SHIP_LOCATION;
                     ship.prior_jump_gate_destination = game::NO_STAR;
                     ship.prior_jump_gate_stardate = 0;
                 }
@@ -1100,7 +1100,7 @@ namespace SAVEGAME {
             return false;
         }
         if (!std::ranges::all_of(std::span(world.spare_ship_owners).subspan(world.ship_slots.size()), [](auto owner) {
-                return SERIAL::Valid_Ship_Reservation_Owner(factions::Legacy_Code(owner));
+                return SERIAL::Valid_Ship_Reservation_Owner(owner.code);
             })) {
             if (error_text) *error_text = "invalid ship slot reservation owner";
             return false;
@@ -1527,8 +1527,7 @@ namespace SAVEGAME {
         }
         if (legacy_ship_reservations) {
             for (size_t row = saved_ship_extent; row < MAX_SHIPS; ++row) {
-                world.spare_ship_owners[row] = factions::From_Legacy(
-                    static_cast<int8_t>(legacy_ship_reservations[row - saved_ship_extent]));
+                world.spare_ship_owners[row] = game::owner_slot{static_cast<int8_t>(legacy_ship_reservations[row - saved_ship_extent])};
             }
         }
         metadata->has_ship_slot_reservations = has_native_ship_reservations || legacy_ship_reservations != nullptr;

@@ -392,7 +392,7 @@ namespace INITGAME {
             if (state.ship_slots.size() < MAX_SHIPS) {
                 ship_slots::Reserve(state, state.ship_slots.size(), game::owner_slot{MAX_PLAYERS});
             }
-            SHIPS::Build_Nonplayer_Ship(state, type, game::Destination_At_Row(state, game::Star_Row(state, id)), 0, placement);
+            SHIPS::Build_Nonplayer_Ship(state, type, game::Destination_At_Row(state, game::Star_Slot(state, id)), 0, placement);
         };
         // Process standard Space Monsters
         for (const auto id : state.star_order) {

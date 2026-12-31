@@ -126,7 +126,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_tactical_fixture, "crystal keep retains monster capt
             value.expected_speed);
         if (value.retained) {
             DOCTEST_CHECK(
-                factions::Legacy_Code(ships[0].owner) == value.owner);
+                ships[0].owner.code == value.owner);
         }
     }
 }
@@ -223,7 +223,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_tactical_fixture, "survival pods recover more than e
         s_combat_data& destroyed = MOX::combat_data[destroyed_idx];
         const game::id_ship destroyed_key{90000u + static_cast<uint32_t>(destroyed_idx - 1)};
         destroyed.ship_id = destroyed_key;
-        destroyed.owner = factions::From_Legacy(0);
+        destroyed.owner = game::owner_slot{0};
         destroyed.unit_status = 5;
         destroyed.officer_id = leader_slots::Decode(i);
         test_ships::Rows(state).Replace_Row(destroyed_idx - 1, s_ship_data{.officer_id = leader_slots::Decode(i), .id = destroyed_key});
@@ -233,7 +233,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_tactical_fixture, "survival pods recover more than e
         s_combat_data& surviving = MOX::combat_data[surviving_idx];
         const game::id_ship surviving_key{90000u + static_cast<uint32_t>(surviving_idx - 1)};
         surviving.ship_id = surviving_key;
-        surviving.owner = factions::From_Legacy(0);
+        surviving.owner = game::owner_slot{0};
         surviving.officer_id = game::NO_LEADER;
         test_ships::Rows(state).Replace_Row(surviving_idx - 1, s_ship_data{.officer_id = game::NO_LEADER, .id = surviving_key});
     }

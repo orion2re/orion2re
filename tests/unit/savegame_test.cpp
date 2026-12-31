@@ -228,7 +228,7 @@ namespace {
             SERIAL::Reader_ reader(data + read, sizeof(uint32_t), "test redirect underflow");
             const game::id_star key{reader.Read_Uint32()};
             SERIAL::Writer_ writer(data + write, sizeof(int16_t), "test redirect overflow");
-            writer.Write_Int16(game::Star_Row(world, key));
+            writer.Write_Int16(game::Star_Slot(world, key));
             read += sizeof(uint32_t);
             write += sizeof(int16_t);
             copy(sizeof(int32_t));
@@ -318,7 +318,7 @@ namespace {
             memmove(write, read, SERIAL::LEGACY_LEADER_BYTES);
             const auto key = world.leaders[slot].star_location;
             if (key != game::NO_STAR) {
-                const auto position = static_cast<uint16_t>(game::Star_Row(world, key));
+                const auto position = static_cast<uint16_t>(game::Star_Slot(world, key));
                 write[SERIAL::LEGACY_LEADER_LOCATION_OFFSET] = static_cast<uint8_t>(position);
                 write[SERIAL::LEGACY_LEADER_LOCATION_OFFSET + 1] = static_cast<uint8_t>(position >> 8);
             }
@@ -361,8 +361,8 @@ namespace {
 
     bool Is_Unused_Star_(const s_star_data& star) {
         s_star_data expected = {};
-        expected.owner = factions::From_Legacy(-1);
-        expected.colonize_player = factions::From_Legacy(-1);
+        expected.owner = game::NO_OWNER;
+        expected.colonize_player = game::NO_OWNER;
         expected.wormhole_star_id = game::NO_STAR;
         expected.next_wfi_in_list = game::NO_STAR;
         std::ranges::fill(expected.officer_id, game::NO_LEADER);
@@ -588,7 +588,7 @@ namespace {
         std::ranges::copy(state.nebulas, world.geometry.nebulas.begin());
         for (int i = 0; i < MAX_SHIPS; ++i) {
             state.ships[i].id = game::id_ship{static_cast<uint32_t>(i)};
-            state.ships[i].position.Set({static_cast<game::e_ship_location>(i % 3), game::id_star{static_cast<uint32_t>(i % 512)}});
+            state.ships[i].position = {static_cast<game::e_ship_location>(i % 3), game::id_star{static_cast<uint32_t>(i % 512)}};
             state.ships[i].prior_jump_gate_destination = game::id_star{static_cast<uint32_t>(i % 512)};
             state.ships[i].prior_jump_gate_stardate = 35123;
         }
@@ -819,7 +819,7 @@ namespace {
             expected_ship.id = game::id_ship{static_cast<uint32_t>(i)};
             if (!SERIAL::Ship_Star_References_Are_Valid(expected_ship, world)) {
                 expected_ship.status = 5;
-                expected_ship.position.Set(game::NO_SHIP_LOCATION);
+                expected_ship.position = game::NO_SHIP_LOCATION;
                 expected_ship.officer_id = game::NO_LEADER;
             }
             converted_locations += expected_ship.position.kind != game::e_ship_location::at_star;
@@ -1919,7 +1919,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "v9 preserves exact spare ship owners 
     DOCTEST_REQUIRE(extent + 5 < MAX_SHIPS);
     constexpr std::array<int8_t, 5> marker{7, -1, 6, NONPLAYER_SHIP_TYPE_ANTARAN, -1};
     for (size_t i = 0; i < marker.size(); ++i) {
-        ship_slots::Reserve(world, extent + i, factions::From_Legacy(marker[i]));
+        ship_slots::Reserve(world, extent + i, game::owner_slot{static_cast<int>(marker[i])});
     }
     ship_slots::Reserve(world, MAX_SHIPS - 1, game::owner_slot{3});
     const auto slots = world.ship_slots;
@@ -2045,9 +2045,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "save versions 5 and 6 preserve ship l
     active_config.required_mods.clear();
 
     ship_slots::Resize(world, MAX_SHIPS);
-    expected->ships[0].position.Set({game::e_ship_location::in_flight, game::id_star{0}});
-    expected->ships[8999].position.Set({game::e_ship_location::in_wormhole, game::id_star{1}});
-    expected->ships[MAX_SHIPS - 1].position.Set({game::e_ship_location::in_flight, game::id_star{511}});
+    expected->ships[0].position = {game::e_ship_location::in_flight, game::id_star{0}};
+    expected->ships[8999].position = {game::e_ship_location::in_wormhole, game::id_star{1}};
+    expected->ships[MAX_SHIPS - 1].position = {game::e_ship_location::in_flight, game::id_star{511}};
     expected->ships[MAX_SHIPS - 1].prior_jump_gate_destination = game::id_star{511};
     rows.assign(expected->ships, expected->ships + MAX_SHIPS);
     world.next_ship_id = MAX_SHIPS;
@@ -2106,8 +2106,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "save versions 5 and 6 preserve ship l
     DOCTEST_CHECK((metadata.version == old_version));
     DOCTEST_CHECK(world.next_colony_id == 0);
     DOCTEST_CHECK(world.ship_slots.size() == 9000);
-    DOCTEST_CHECK((rows[0].position.Get() == game::s_ship_location{game::e_ship_location::in_flight, game::id_star{0}}));
-    DOCTEST_CHECK((rows[8999].position.Get() == game::s_ship_location{game::e_ship_location::in_wormhole, game::id_star{1}}));
+    DOCTEST_CHECK((rows[0].position == game::s_ship_location{game::e_ship_location::in_flight, game::id_star{0}}));
+    DOCTEST_CHECK((rows[8999].position == game::s_ship_location{game::e_ship_location::in_wormhole, game::id_star{1}}));
     DOCTEST_CHECK(rows.size() == 9000);
 
     Bind_State_(world, *expected);
@@ -2789,7 +2789,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "latest and version 0 save streams res
         DOCTEST_CHECK(std::ssize(world.stars) == (format == 0 ? 512 : 71));
         DOCTEST_CHECK(world.player_count == 8);
         DOCTEST_CHECK(world.ship_slots.size() == (format == 0 ? 1000 : 499));
-        DOCTEST_CHECK(MOX::Legacy_Local_Player_Slot() == 7);
+        DOCTEST_CHECK(legacy_world::Encode_Player_Slot(MOX::local_player) == 7);
         DOCTEST_CHECK(MOX::max_map_scale == 31);
         DOCTEST_CHECK(MOX::max_zoom_count == 19);
         DOCTEST_CHECK(MOX::star_bg_index == 6);
@@ -3188,7 +3188,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "save validation rejects corrupt input
     legacy_officer.status = 1;
     legacy_officer.employer = game::id_player{0};
     legacy_officer.location = 1;
-    test_ships::Rows(roster)[1].owner = factions::From_Legacy(0);
+    test_ships::Rows(roster)[1].owner = game::owner_slot{0};
     test_ships::Rows(roster)[1].status = 4; // The imported sidecar below points at this refit.
     test_ships::Rows(roster)[1].officer_id = game::id_leader{2};
     roster.next_star_id = 90000;
@@ -3196,8 +3196,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "save validation rejects corrupt input
     DOCTEST_REQUIRE(high_star == game::id_star{90000});
     roster.planets.at(game::id_planet{0}).star_id = *high_star;
     roster.stars.at(*high_star).orbit_planet_ids[0] = game::id_planet{0};
-    rows[0].position.Set({game::e_ship_location::at_star, *high_star});
-    rows[1].position.Set({game::e_ship_location::at_star, *high_star});
+    rows[0].position = {game::e_ship_location::at_star, *high_star};
+    rows[1].position = {game::e_ship_location::at_star, *high_star};
     rows[0].prior_jump_gate_destination = *high_star;
     auto& records = world.events.records;
     records[EVENT_SUPERNOVA] = {.player = game::id_player{0}, .status = 2, .turn_count = 3, .star_target = *high_star};
@@ -3250,7 +3250,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "save validation rejects corrupt input
     DOCTEST_CHECK(records[EVENT_UNSTABLE_WORMHOLE].amount == EVENTS::UNSTABLE_WORMHOLE_ANTARES);
     DOCTEST_CHECK(records[EVENT_UNSTABLE_WORMHOLE].star_target == game::NO_STAR);
     DOCTEST_CHECK_FALSE(roster.stars.contains(game::id_star{0}));
-    DOCTEST_CHECK(game::Star_Key_At_Row(roster, 0) == *high_star);
+    DOCTEST_CHECK(game::Star_Key_At_Slot(roster, 0) == *high_star);
     DOCTEST_CHECK(roster.planets.at(game::id_planet{0}).star_id == *high_star);
     DOCTEST_CHECK(rows[0].position.star_id == *high_star);
     DOCTEST_CHECK(rows[0].prior_jump_gate_destination == *high_star);
@@ -3379,7 +3379,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "save validation rejects corrupt input
         hull.id = reused;
         hull.status = fault == 0 ? 5 : 4;
         hull.owner = game::owner_slot{fault == 1 ? 1 : 0};
-        if (fault != 0) hull.position.Set({game::e_ship_location::at_star, game::id_star{fault == 2 ? 1u : 0u}});
+        if (fault != 0) hull.position = {game::e_ship_location::at_star, game::id_star{fault == 2 ? 1u : 0u}};
         test_ships::Rows(roster).Replace_Row(0, hull);
         roster.next_ship_id = reused.id + 1;
         auto& order = roster.colonies.at(game::id_colony{0});
@@ -3480,7 +3480,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "save validation rejects corrupt input
             case 22: test_planets::Record(1, world).colony_id = game::id_colony{0}; break;
             case 23:
                 rows[0].status = 1;
-                rows[0].position.Set({game::e_ship_location::in_flight, game::id_star{90000}});
+                rows[0].position = {game::e_ship_location::in_flight, game::id_star{90000}};
                 break;
         }
         const auto size = write();

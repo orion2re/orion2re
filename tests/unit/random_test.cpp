@@ -4,8 +4,6 @@
 #include "game/legacy_ids.h"
 
 using game::id_ship;
-using legacy_world::Ship_Id;
-using legacy_world::Star_Id;
 
 DOCTEST_TEST_CASE("world RNG preserves classic draws and seed advancement") {
     game::s_game_state world;
@@ -61,7 +59,7 @@ DOCTEST_TEST_CASE("weighted choices use the world RNG with explicit absence and 
 
 DOCTEST_TEST_CASE("typed ship ID shuffling keeps the legacy permutation and RNG consumption") {
     int16_t old_ids[] = {0, 1, 2, 3, 4, 5};
-    id_ship ids[] = {Ship_Id(0), Ship_Id(1), Ship_Id(2), Ship_Id(3), Ship_Id(4), Ship_Id(5)};
+    id_ship ids[] = {game::id_ship{0}, game::id_ship{1}, game::id_ship{2}, game::id_ship{3}, game::id_ship{4}, game::id_ship{5}};
     const uint32_t expected[] = {4, 0, 1, 5, 3, 2};
     game::s_game_state world;
     world.random_seed = 42;
@@ -70,8 +68,8 @@ DOCTEST_TEST_CASE("typed ship ID shuffling keeps the legacy permutation and RNG 
     world.random_seed = 42;
     game_random::Shuffle<game::id_ship>(world, ids);
     for (uint32_t i = 0; i < 6; ++i) {
-        DOCTEST_CHECK(ids[i] == Ship_Id(expected[i]));
-        DOCTEST_CHECK(ids[i] == Ship_Id(old_ids[i]));
+        DOCTEST_CHECK(ids[i] == game::id_ship{static_cast<uint32_t>(expected[i])});
+        DOCTEST_CHECK(ids[i] == game::id_ship{static_cast<uint32_t>(old_ids[i])});
     }
     DOCTEST_CHECK(world.random_seed == legacy_seed);
     DOCTEST_CHECK(world.random_seed == 2219150180u);
@@ -103,13 +101,13 @@ DOCTEST_TEST_CASE("weighted choice helpers and legacy return conventions share t
 
 DOCTEST_TEST_CASE("typed star ID shuffling keeps the legacy permutation and RNG consumption") {
     int16_t indices[] = {0, 1, 2, 3, 4, 5};
-    game::id_star ids[] = {Star_Id(0), Star_Id(1), Star_Id(2), Star_Id(3), Star_Id(4), Star_Id(5)};
+    game::id_star ids[] = {game::id_star{0}, game::id_star{1}, game::id_star{2}, game::id_star{3}, game::id_star{4}, game::id_star{5}};
     game::s_game_state world;
     world.random_seed = 42;
     RUSS::Shuffle_Sint(world, indices, 6);
     const uint32_t legacy_seed = world.random_seed;
     world.random_seed = 42;
     game_random::Shuffle<game::id_star>(world, ids);
-    for (size_t i = 0; i < std::size(ids); ++i) DOCTEST_CHECK(ids[i] == Star_Id(indices[i]));
+    for (size_t i = 0; i < std::size(ids); ++i) DOCTEST_CHECK(ids[i] == game::id_star{static_cast<uint32_t>(indices[i])});
     DOCTEST_CHECK(world.random_seed == legacy_seed);
 }

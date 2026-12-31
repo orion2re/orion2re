@@ -197,9 +197,9 @@ namespace COLONY {
         }
 
         if (drawing_display == 1) {
-            Box_Galaxy_Map_Star(world, game::Star_Row(world, star_handle), 0);
+            Box_Galaxy_Map_Star(world, game::Star_Slot(world, star_handle), 0);
             if (star_handle != sys_disp_star_handle) {
-                Box_Galaxy_Map_Star(world, game::Star_Row(world, sys_disp_star_handle), 1);
+                Box_Galaxy_Map_Star(world, game::Star_Slot(world, sys_disp_star_handle), 1);
             }
         }
 
@@ -429,7 +429,7 @@ namespace COLONY {
 
         if (officer_idx != -1) {
             c_anims[30] = OFFICER::Load_Officer_Picture(world,
-                (int32_t)MOX::Legacy_Local_Player_Slot(),
+                (int32_t)legacy_world::Encode_Player_Slot(MOX::local_player),
                 (int16_t)officer_idx,
                 MOX::screen_seg,
                 0,
@@ -822,7 +822,7 @@ namespace COLONY {
         const auto colony_planet = world.colonies.at(handle).planet_id;
 
         int16_t status_msg_id = -1;
-        if (world.stars.at(world.planets.at(colony_planet).star_id).blockaded.test_slot(MOX::Legacy_Local_Player_Slot() & 0x1F)) {
+        if (world.stars.at(world.planets.at(colony_planet).star_id).blockaded.test_slot(legacy_world::Encode_Player_Slot(MOX::local_player) & 0x1F)) {
             int16_t cycle_val = ERIC::Global_Cycler(30, 2);
             Set_Colony_Font_To_Red(4, (uint8_t)cycle_val);
             fonts::Set_Font_Spacing(2);

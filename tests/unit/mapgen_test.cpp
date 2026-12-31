@@ -210,7 +210,7 @@ namespace {
         star.x = 10;
         star.y = 20;
         star.spectral_class = STAR_CLASS_G;
-        star.owner = factions::From_Legacy(0);
+        star.owner = game::owner_slot{0};
         star.wormhole_star_id = game::NO_STAR;
         auto& planet = test_planets::Record(0, world);
         planet.size = PLANET_SIZE_MEDIUM;
@@ -747,14 +747,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_mapgen_fixture, "compacting a draft preserves a lead
         .system_special = SYSTEM_SPECIAL_MAROONED_HERO});
     auto& leader = state.leaders[0];
     leader.status = 5;
-    leader.location = game::Star_Row(state, retained);
+    leader.location = game::Star_Slot(state, retained);
     TEST_MAPGEN::Enable_Galaxy_Provider_(false, false);
     std::string diagnostic;
     const auto applied = MAPGEN::Apply_Lua_Galaxy_Generator(owner, &diagnostic);
     DOCTEST_CAPTURE(diagnostic);
     DOCTEST_REQUIRE(applied);
     DOCTEST_CHECK_FALSE(state.stars.contains(removed));
-    DOCTEST_CHECK(game::Star_Row(state, retained) == 1);
+    DOCTEST_CHECK(game::Star_Slot(state, retained) == 1);
     DOCTEST_CHECK(state.leaders[0].star_location == retained);
     DOCTEST_CHECK(game::Leader_Assignment_Row(state, state.leaders[0]) == 1);
 }

@@ -216,7 +216,7 @@ namespace COLDRAW {
                 if (show_farm_shadows != 0 && job_filter == ECON_FOOD) {
                     if (max_farms != 0xff) {
                         if (pop_draw_index < (int16_t)max_farms) {
-                            COLONY::Create_Shadow_Farmer(world, MOX::Legacy_Local_Player_Slot());
+                            COLONY::Create_Shadow_Farmer(world, legacy_world::Encode_Player_Slot(MOX::local_player));
                             while (pop_draw_index < (int16_t)max_farms) {
                                 s_animation_header* anim = COLONY::Shadow_Farmer_Bitm();
                                 animate::Draw((30 - COLONY::step_squish) * pop_draw_index + left_x, top_y, anim);

@@ -228,7 +228,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "clear preserves bought products and 
     ships.Set_Key_At_Row(0, game::id_ship{90000});
     auto& hull = ships[0];
     hull.owner = game::owner_slot{0};
-    hull.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    hull.position = {game::e_ship_location::at_star, game::id_star{0}};
     colony.producing[1] = refit;
     colony.producing[2] = BUILDING_RESEARCH_LAB;
     Set_List_(2, {BUILD_QUEUE::INSTRUCTION_CLEAR, BUILD_QUEUE::INSTRUCTION_END});
@@ -249,7 +249,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "a preset clears a wrong-system refit
     constexpr game::id_ship key{90000};
     s_ship_data hull{.status = 4, .id = key};
     hull.owner = game::owner_slot{0};
-    hull.position.Set({game::e_ship_location::at_star, *other});
+    hull.position = {game::e_ship_location::at_star, *other};
     ship_slots::Resize(world, 1);
     test_ships::Rows(world).Replace_Row(0, hull);
     auto& colony = colonies[0];
@@ -301,7 +301,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "merge retires a queued hull only aft
     s_ship_data old_hull{.status = 6, .id = old_key};
     old_hull.owner = game::owner_slot{0};
     old_hull.d.ship_type = SHIP_TYPE_COMBAT;
-    old_hull.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    old_hull.position = {game::e_ship_location::at_star, game::id_star{0}};
     test_ships::Rows(world).Replace_Row(0, old_hull);
     world.next_ship_id = old_key.id + 1;
     colony.producing[0] = game::Queued_Ship_Product(old_key);
@@ -502,7 +502,7 @@ DOCTEST_TEST_CASE("supplied-world autobuild retires a keyed refit and buys a new
     auto& colony = world->colonies.at(yard);
     ship_slots::Resize(*world, 3);
     s_ship_data hull{.owner = game::owner_slot{0}, .status = 4, .id = refit};
-    hull.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    hull.position = {game::e_ship_location::at_star, game::id_star{0}};
     test_ships::Rows(*world).Replace_Row(2, hull);
     colony.producing[0] = BUILDING_AUTOMATED_FACTORY;
     colony.producing[1] = game::Queued_Ship_Product(refit);

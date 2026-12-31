@@ -313,7 +313,7 @@ namespace CMBTFIRE {
         if (ship.reflected_damage_pool == INT16_MAX) result = 4;
         else if (ship.structure_damage >= ship.structure_max) result = 1;
         else if (broken_engine_explodes != 0 && ship.drive_current_hits == 0 &&
-            factions::Legacy_Code(ship.owner) <= 9 && ship.ftl_type > 0) {
+            ship.owner.code <= 9 && ship.ftl_type > 0) {
             result = 3;
         }
         if (result != 0 && COMBINIT::Has_Operational_Combat_Special(ship, SPECIAL_QUANTUM_DETONATOR)) return 4;
@@ -387,10 +387,10 @@ namespace CMBTFIRE {
     static void Finish_Ship_Destruction(const game::s_game_state& world, game::s_combat_context& combat,
         int16_t ship_idx, game::owner_slot new_owner, int16_t (&ordnance)[15]) {
         Retarget_Missiles_Aimed_At(world, combat, ship_idx);
-        if (factions::Legacy_Code(combat.combat_data[ship_idx].previous_owner) == 11) {
+        if (combat.combat_data[ship_idx].previous_owner.code == 11) {
             for (int16_t i = 1; i < combat.combat_total_ship_count; ++i) {
                 auto& escort = combat.combat_data[i];
-                if (i != ship_idx && factions::Legacy_Code(escort.owner) == 11) {
+                if (i != ship_idx && escort.owner.code == 11) {
                     escort.owner = new_owner;
                     escort.ship_image_seg = nullptr;
                     Clear_Destruction_Links<live>(world, combat, i, ordnance);
@@ -419,7 +419,7 @@ namespace CMBTFIRE {
             const int16_t destruction_type = death_state > 1 ? death_state : 1;
             if (MOX::super_fast_flag == 0) {
                 CMBTSPEC::Destroy_Ship_FX(owner, ship_idx, draw_x, draw_y, destruction_type);
-            } else if (destruction_type > 1 && factions::Legacy_Code(ship.previous_owner) < 10) {
+            } else if (destruction_type > 1 && ship.previous_owner.code < 10) {
                 const int16_t damage = CMBTFIR2::Damage_From_Ship_Exploding(owner, ship_idx);
                 CMBTSPEC::Do_Spherical_SFX(owner, ship_idx, draw_x, draw_y, destruction_type, damage);
                 ship.unit_status = 5;
@@ -447,7 +447,7 @@ namespace CMBTFIRE {
         const auto new_owner = ship.owner == combat.attacking_faction ? combat.defending_faction : combat.attacking_faction;
         ship.is_retreating = 0;
         Clear_Destruction_Links<false>(world, combat, ship_idx, ordnance);
-        if (death_state > 1 && factions::Legacy_Code(ship.previous_owner) < 10) {
+        if (death_state > 1 && ship.previous_owner.code < 10) {
             CMBTSPEC::Resolve_Supplied_Spherical_Effect(world, combat, ship_idx, ship.x * 20, ship.y * 20,
                 death_state, CMBTFIR2::Damage_From_Ship_Exploding(ship), ordnance, explosion_widths, environment);
             ship.unit_status = 5;
@@ -483,7 +483,7 @@ namespace CMBTFIRE {
             is_legal = 0;
         } else {
             if ((TECHDATA::weapons[weapon_id].natural_mods & WEAPON_NATURAL_FLAG_IGNORES_ARMOR_STRUCTURE) != 0) {
-                uint8_t prev_owner = factions::Legacy_Code(target.previous_owner);
+                uint8_t prev_owner = target.previous_owner.code;
                 if (prev_owner >= MAX_PLAYERS &&
                     prev_owner != NONPLAYER_SHIP_TYPE_GUARDIAN &&
                     (prev_owner != NONPLAYER_SHIP_TYPE_ANTARAN ||
@@ -520,7 +520,7 @@ namespace CMBTFIRE {
                         }
                     }
                 } else if (weapon_id == WEAPON_ASSAULT_SHUTTLE) {
-                    if (factions::Legacy_Code(target.owner) > MAX_PLAYERS) {
+                    if (target.owner.code > MAX_PLAYERS) {
                         is_legal = 0;
                     }
                 }
@@ -865,7 +865,7 @@ namespace CMBTFIRE {
     void Apply_Damage_To_Missile(const game::s_game_state& world, int16_t missile_idx, int16_t* damage_io, uint16_t specials, uint16_t weapon_flags) {
         auto& missile = MOX::missile[missile_idx];
         int16_t max_hits = (int16_t)CMBTMIS::Get_Missile_Hits(world,
-            missile.type, factions::From_Legacy(missile.owner.get().code), missile.specials);
+            missile.type, game::owner_slot{static_cast<int>(missile.owner.get().code)}, missile.specials);
         *damage_io = Accumulate_Flyer_Damage(missile, *damage_io, max_hits);
     }
 
@@ -890,7 +890,7 @@ namespace CMBTFIRE {
         const auto& fighter = combat.missile[missile_idx];
         target_unit_idx = fighter.target_unit_idx;
         source_unit_idx = fighter.source_unit_idx;
-        owner = factions::Legacy_Code(combat.combat_data[source_unit_idx].owner);
+        owner = combat.combat_data[source_unit_idx].owner.code;
         CMBTMIS::s_ordnance_damage total{};
 
         weapon_id = loadout.fighter_bombs[owner];
@@ -1096,7 +1096,7 @@ namespace CMBTFIRE {
             ignore_armor = 1;
         }
 
-        if ((weapon_flags & WEAPON_NATURAL_FLAG_IGNORES_ARMOR_STRUCTURE) && factions::Legacy_Code(unit.owner) > 9) {
+        if ((weapon_flags & WEAPON_NATURAL_FLAG_IGNORES_ARMOR_STRUCTURE) && unit.owner.code > 9) {
             *dmg_out /= 4;
         }
 
@@ -1143,7 +1143,7 @@ namespace CMBTFIRE {
         auto& world = owner.world;
         int16_t total_damage = 0;
         (void)unused_target_idx;
-        int32_t ordnance_bonus = MOX::ordnance_bonus[factions::Legacy_Code(MOX::combat_data[ship_idx].owner)];
+        int32_t ordnance_bonus = MOX::ordnance_bonus[MOX::combat_data[ship_idx].owner.code];
         int16_t weapon_id = MOX::combat_data[ship_idx].weapons[weapon_slot_idx].weapon_id;
 
         int16_t min_damage = (int16_t)((TECHDATA::weapons[weapon_id].min_damage * ordnance_bonus) / 100);
@@ -1562,7 +1562,7 @@ namespace CMBTFIRE {
         int32_t hit_bonus;
         Get_Beam_Weapon_Modifiers(source_ship_idx, range, 0, 3, &hit_bonus, &damage_bonus);
 
-        int32_t bonus = MOX::ordnance_bonus[factions::Legacy_Code(MOX::combat_data[source_ship_idx].owner)] + damage_bonus;
+        int32_t bonus = MOX::ordnance_bonus[MOX::combat_data[source_ship_idx].owner.code] + damage_bonus;
         int16_t damage = Saturate_Int16(
             ((int64_t)(bonus - 100) *
                     MOX::combat_data[source_ship_idx].reflected_damage_pool +

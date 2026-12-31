@@ -203,14 +203,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "combat satellite identity disting
     TEST_ABSORBER_CLEANUP::Reset_(owner.world);
 
     s_combat_data& planet = MOX::combat_data[0];
-    planet.owner = factions::From_Legacy(MAX_PLAYERS);
+    planet.owner = game::owner_slot{MAX_PLAYERS};
     planet.ship_id = game::NO_SHIP;
     planet.ftl_type = DRIVE_NO_DRIVE;
     DOCTEST_CHECK_FALSE(COMBINIT::Is_Combat_Satellite(&planet));
 
     s_combat_data& ship = MOX::combat_data[1];
-    ship.owner = factions::From_Legacy(MAX_PLAYERS);
-    ship.previous_owner = factions::From_Legacy(MAX_PLAYERS);
+    ship.owner = game::owner_slot{MAX_PLAYERS};
+    ship.previous_owner = game::owner_slot{MAX_PLAYERS};
     ship.ship_id = game::NO_SHIP;
     ship.officer_id = game::NO_LEADER;
     ship.ftl_type = DRIVE_HYPER_DRIVE;
@@ -221,7 +221,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "combat satellite identity disting
     DOCTEST_CHECK(COMBINIT::Is_Generated_Antaran_Combat_Ship(&ship));
     DOCTEST_CHECK_FALSE(COMBINIT::Is_Combat_Satellite(&ship));
 
-    ship.previous_owner = factions::From_Legacy(0);
+    ship.previous_owner = game::owner_slot{0};
     DOCTEST_CHECK(COMBINIT::Is_Combat_Satellite(&ship));
     DOCTEST_CHECK(COMBINIT::Combat_Satellite_Hull_Class(&ship) ==
                   HULL_STAR_FORTRESS);

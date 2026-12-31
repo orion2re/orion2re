@@ -155,9 +155,9 @@ namespace COMBINIT {
 
         MOX::global_combat_data.owner = ship.owner;
         MOX::global_combat_data.previous_owner = ship.d.previous_owner;
-        if (factions::Legacy_Code(MOX::global_combat_data.owner) >= MAX_PLAYERS) {
+        if (MOX::global_combat_data.owner.code >= MAX_PLAYERS) {
             MOX::global_combat_data.owner =
-                factions::From_Legacy(static_cast<int8_t>(factions::Legacy_Code(MOX::global_combat_data.previous_owner)));
+                game::owner_slot{static_cast<int8_t>(MOX::global_combat_data.previous_owner.code)};
         }
         MOX::global_combat_data.ship_id = ship.id;
         MOX::global_combat_data.shield_type = ship.d.shield_type;
@@ -213,7 +213,7 @@ namespace COMBINIT {
         MOX::global_combat_data.officer_id = game::Arrived_Captain(world, ship);
 
         if (!strategic_combat &&
-            ship.d.ship_type == SHIP_TYPE_COMBAT && factions::Legacy_Code(ship.owner) <= MAX_PLAYERS) {
+            ship.d.ship_type == SHIP_TYPE_COMBAT && ship.owner.code <= MAX_PLAYERS) {
             MOX::global_combat_data.marine_count = (int8_t)TECHDATA::hull_data[MOX::global_combat_data.size_class].marines;
 
             if (struct_::Test_Bit_Field(MOX::global_combat_data.special_device_flags, SPECIAL_TROOP_PODS)) {
@@ -312,7 +312,7 @@ namespace COMBINIT {
                 MOX::global_combat_data.drive_max_hits);
         }
 
-        if (real_tactical_ship && factions::Legacy_Code(MOX::global_combat_data.owner) < MAX_PLAYERS) {
+        if (real_tactical_ship && MOX::global_combat_data.owner.code < MAX_PLAYERS) {
             if (world.players.at(factions::Player(MOX::global_combat_data.owner).id).traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
                 MOX::global_combat_data.current_speed += COMBAT1::td_combat_speed_bonus;
             }
@@ -468,7 +468,7 @@ namespace COMBINIT {
         MOX::attacking_faction = lead_attacker->owner;
 
         if (star_idx == game::ANTARES_POSITION) {
-            MOX::defending_faction = factions::From_Legacy(MAX_PLAYERS);
+            MOX::defending_faction = game::owner_slot{MAX_PLAYERS};
             colony_pop = 0;
         } else if (MOX::cmbt_colony_id == game::NO_COLONY) {
             MOX::defending_faction = lead_defender->owner;
@@ -859,7 +859,7 @@ namespace COMBINIT {
             if (MOX::net_flag != 0) {
                 struct_::Clear_Structure(&MOX::new_message, sizeof(MOX::new_message));
                 int16_t net_plr = MOX::attacking_faction.code;
-                if (MOX::Legacy_Local_Player_Slot() == MOX::attacking_faction.code) {
+                if (legacy_world::Encode_Player_Slot(MOX::local_player) == MOX::attacking_faction.code) {
                     net_plr = MOX::defending_faction.code;
                 }
                 NETMOX::Mox_Send_Message(owner, state.players[net_plr].network_player_id, TACTICAL_NET_PACKET_INIT_SYNC, &MOX::combat_init, sizeof(MOX::combat_init));
@@ -872,7 +872,7 @@ namespace COMBINIT {
             if (MOX::net_flag != 0) {
                 NETMOX::Net_Debug_Log(
                     "tactical combat loop start local_player=%d attacker=%d defender=%d initiative=%d ships=%d winner=%d",
-                    (int)MOX::Legacy_Local_Player_Slot(),
+                    (int)legacy_world::Encode_Player_Slot(MOX::local_player),
                     (int)MOX::attacking_faction.code,
                     (int)MOX::defending_faction.code,
                     (int)MOX::combat_init,
@@ -887,7 +887,7 @@ namespace COMBINIT {
             if (MOX::net_flag != 0) {
                 NETMOX::Net_Debug_Log(
                     "tactical combat loop end local_player=%d winner=%d turn=%d cur_ship=%d cur_ptr=%d choice=%d barrier_counter=%u",
-                    (int)MOX::Legacy_Local_Player_Slot(),
+                    (int)legacy_world::Encode_Player_Slot(MOX::local_player),
                     (int)combat_winner,
                     (int)MOX::combat_turn,
                     (int)MOX::cur_ship,
@@ -977,7 +977,7 @@ namespace COMBINIT {
     }
 
     bool Load_Antares_Defenses(game::s_game_state& world, std::span<s_combat_data> units, int16_t& count) {
-        if (!Append_Antaran_Defenders(world, factions::From_Legacy(MAX_PLAYERS), false, units, count)) return false;
+        if (!Append_Antaran_Defenders(world, game::owner_slot{MAX_PLAYERS}, false, units, count)) return false;
         Build_Antaran_Planet(units.front());
         return true;
     }
@@ -1161,7 +1161,7 @@ namespace COMBINIT {
         unit.ship_id = game::NO_SHIP;
         unit.officer_id = game::NO_LEADER;
         unit.size_class = SHIP_SIZE_DOOM_STAR;
-        unit.owner = unit.previous_owner = factions::From_Legacy(MAX_PLAYERS);
+        unit.owner = unit.previous_owner = game::owner_slot{MAX_PLAYERS};
         unit.ftl_type = DRIVE_NO_DRIVE;
         unit.shield_type = SHIELD_NO_SHIELD;
         unit.computer_type = COMPUTER_MOLECULARTRONIC_COMPUTER;
@@ -1268,8 +1268,8 @@ namespace COMBINIT {
 
     void Load_Colony_Defense(game::s_game& owner, game::id_colony colony_idx) {
         if (colony_idx == game::NO_COLONY) {
-            MOX::combat_data->owner = factions::From_Legacy(MAX_PLAYERS);
-            MOX::combat_data->previous_owner = factions::From_Legacy(MAX_PLAYERS);
+            MOX::combat_data->owner = game::owner_slot{MAX_PLAYERS};
+            MOX::combat_data->previous_owner = game::owner_slot{MAX_PLAYERS};
             MOX::combat_data->ship_id = game::NO_SHIP;
             MOX::combat_data->unit_status = 5;
         } else {
@@ -1698,10 +1698,10 @@ namespace COMBINIT {
                 char lbx_filename[16];
                 int16_t lbx_index;
 
-                if ((uint8_t)factions::Legacy_Code(ship->previous_owner) < MAX_PLAYERS && ship->picture_num != 44) {
+                if ((uint8_t)ship->previous_owner.code < MAX_PLAYERS && ship->picture_num != 44) {
                     strlcpy(lbx_filename, "cmbtshp.lbx", sizeof(lbx_filename));
                     const int16_t image_player_idx =
-                        player_idx > MAX_PLAYERS ? factions::Legacy_Code(ship->previous_owner) : player_idx;
+                        player_idx > MAX_PLAYERS ? ship->previous_owner.code : player_idx;
                     lbx_index = (int16_t)world.players[image_player_idx].color * 45 + ship->picture_num;
                 } else {
                     strlcpy(lbx_filename, "monster.lbx", sizeof(lbx_filename));

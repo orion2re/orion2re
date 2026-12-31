@@ -110,20 +110,20 @@ namespace MAINSCR {
                     GENDRAW::Message_Box(owner, loaded_config_message.c_str());
         }
 
-        if (MOX::given_chance_to_rename_home_star[MOX::Legacy_Local_Player_Slot()] == 0) {
+        if (MOX::given_chance_to_rename_home_star[legacy_world::Encode_Player_Slot(MOX::local_player)] == 0) {
             if (world.stardate == 35000) {
                 fields::Deactivate_Help_List();
                 MAINSCR::Change_Home_Star_Name(owner);
                 EVANHELP::Set_Main_Screen_Help_List();
             }
-            MOX::given_chance_to_rename_home_star[MOX::Legacy_Local_Player_Slot()] = 1;
+            MOX::given_chance_to_rename_home_star[legacy_world::Encode_Player_Slot(MOX::local_player)] = 1;
         }
 
         MAINSCR2::main_screen_fade_in_flag = 1;
         MOX::at_least_one_tactical_combat = 0;
 
         if (MOX::game_type != 0) {
-            uint8_t player_num = (uint8_t)MOX::Legacy_Local_Player_Slot();
+            uint8_t player_num = (uint8_t)legacy_world::Encode_Player_Slot(MOX::local_player);
             if (warn_about_cheaters.test(MOX::local_player)) {
                 warn_about_cheaters.reset(MOX::local_player);
                 MAINSCR::Warn_About_Cheating_Players(owner);
@@ -186,7 +186,7 @@ namespace MAINSCR {
 
                 if (MOVEBOX::Fleet_Box_Selected()) {
                     MAINSCR::Check_Stars_XY(world, mx, my, static_cast<int8_t>(icon_selected_flag));
-                    if (game::Star_Row(world, MOX::mouse_XY.star_id.get()) == -1) {
+                    if (game::Star_Slot(world, MOX::mouse_XY.star_id.get()) == -1) {
                         MAINSCR::Check_Ships_XY(world, mx, my, static_cast<int8_t>(icon_selected_flag));
                     }
                 } else {
@@ -210,7 +210,7 @@ namespace MAINSCR {
                     icon_selected_flag = FLEETPOP::Some_Icon_Selected(world);
                 }
 
-                if (mouse_status == 0 && world.stars.at(game::Star_Key_At_Row(world, selected_target_id)).spectral_class != STAR_CLASS_BLACK_HOLE && merging_relocations != 0) {
+                if (mouse_status == 0 && world.stars.at(game::Star_Key_At_Slot(world, selected_target_id)).spectral_class != STAR_CLASS_BLACK_HOLE && merging_relocations != 0) {
                     merging_relocations = 0;
                     mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
                     HACCESS::Set_All_Star_Relocations(world, game::Star_Key_At_Slot(world, selected_target_id), MOX::local_player);
@@ -219,7 +219,7 @@ namespace MAINSCR {
                     if (mouse_status == 0 && selected_target_id >= 0) {
                         if (!icon_selected_flag) {
                             game::id_colony colony_idx = game::NO_COLONY;
-                            if (MOX::settings.auto_select_colony && world.stars.at(game::Star_Key_At_Row(world, selected_target_id)).spectral_class != STAR_CLASS_BLACK_HOLE) {
+                            if (MOX::settings.auto_select_colony && world.stars.at(game::Star_Key_At_Slot(world, selected_target_id)).spectral_class != STAR_CLASS_BLACK_HOLE) {
                                 colony_idx = HACCESS::Last_Colony_Selected(world, selected_target_id, MOX::local_player);
                             }
                             if (colony_idx == game::NO_COLONY) {
@@ -231,7 +231,7 @@ namespace MAINSCR {
                     }
 
                     if (icon_selected_flag) {
-                        if (selected_target_id > -1 && mouse_status == 0 && world.stars.at(game::Star_Key_At_Row(world, selected_target_id)).spectral_class != STAR_CLASS_BLACK_HOLE) {
+                        if (selected_target_id > -1 && mouse_status == 0 && world.stars.at(game::Star_Key_At_Slot(world, selected_target_id)).spectral_class != STAR_CLASS_BLACK_HOLE) {
                             const auto ships = HACCESS::Selected_Fleet_Ship_Keys(world);
                             const auto destination = game::Destination_At_Row(world, selected_target_id);
                             SHIPMOVE::Evaluate_Fleet_Move(world, ships, destination, &MOX::g_ship_move_info);
@@ -282,10 +282,10 @@ namespace MAINSCR {
                             }
                         } else if (mouse_status == 4 && MOVEBOX::Fleet_Box_Selected()) {
                             MOX::fleet_ship_scanned = -1;
-                            if (world.stars.at(game::Star_Key_At_Row(world, hovered_target_id)).spectral_class == STAR_CLASS_BLACK_HOLE) {
+                            if (world.stars.at(game::Star_Key_At_Slot(world, hovered_target_id)).spectral_class == STAR_CLASS_BLACK_HOLE) {
                                 MOX::eta_star_id = game::NO_STAR;
                             } else {
-                                MOX::eta_star_id = game::Star_Key_At_Row(world, hovered_target_id);
+                                MOX::eta_star_id = game::Star_Key_At_Slot(world, hovered_target_id);
                             }
                         }
                     }
@@ -688,10 +688,10 @@ namespace MAINSCR {
             const bool draw_star_highlights_after_stars =
                 Use_Maximum_Galaxy_Overview(world);
 
-            if (game::Star_Row(world, MOX::eta_star_id) > -1 && MOX::fleet_ship_scanned == -1) {
+            if (game::Star_Slot(world, MOX::eta_star_id) > -1 && MOX::fleet_ship_scanned == -1) {
                 Draw_ETA_Destination_Line(world);
                 if (!draw_star_highlights_after_stars) {
-                    Highlight_Star(world, game::Star_Row(world, MOX::eta_star_id));
+                    Highlight_Star(world, game::Star_Slot(world, MOX::eta_star_id));
                 }
             }
 
@@ -703,8 +703,8 @@ namespace MAINSCR {
             Draw_Ship_Icons(world, false);
 
             if (draw_star_highlights_after_stars) {
-                if (game::Star_Row(world, MOX::eta_star_id) > -1 && MOX::fleet_ship_scanned == -1) {
-                    Highlight_Star(world, game::Star_Row(world, MOX::eta_star_id));
+                if (game::Star_Slot(world, MOX::eta_star_id) > -1 && MOX::fleet_ship_scanned == -1) {
+                    Highlight_Star(world, game::Star_Slot(world, MOX::eta_star_id));
                 }
                 if (main_screen_scanned_star != -1) {
                     Highlight_Star(world, main_screen_scanned_star);
@@ -730,7 +730,7 @@ namespace MAINSCR {
                 int16_t box_id = MOX::moveable_box_order[i];
                 if (MOVEBOX::Moveable_Box_Selected(world, box_id)) {
                     if (box_id == 0) {
-                        Highlight_Star(world, game::Star_Row(world, MOX::moveable_box[0].star_id.get()));
+                        Highlight_Star(world, game::Star_Slot(world, MOX::moveable_box[0].star_id.get()));
                     }
                     if (box_id == 2) {
                         Draw_Fleet_Box_Selected_Ship_Seg(world);

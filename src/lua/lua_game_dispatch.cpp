@@ -19,7 +19,7 @@ extern "C" {
 #include <lua.h>
 }
 
-using game::Star_Key_At_Row;
+using game::Star_Key_At_Slot;
 
 namespace orion2re::lua::game {
     namespace {
@@ -139,7 +139,7 @@ namespace orion2re::lua::game {
             const int values = lua_gettop(lua_state);
             lua_pushinteger(lua_state, event->player_id.id);
             lua_setfield(lua_state, values, "player_id");
-            lua_pushinteger(lua_state, Star_Key_At_Row(internal::Map_Invocation_World(lua_state), event->system_id).id);
+            lua_pushinteger(lua_state, Star_Key_At_Slot(internal::Map_Invocation_World(lua_state), event->system_id).id);
             lua_setfield(lua_state, values, "system_id");
             lua_newtable(lua_state);
             lua_pushvalue(lua_state, values);

@@ -43,7 +43,7 @@ namespace council {
 
         int16_t owned_stars = 0;
         for (const auto& [key, star] : state.stars) {
-            if (factions::Legacy_Code(star.owner) != -1) {
+            if (star.owner.code != -1) {
                 owned_stars++;
             }
         }
@@ -138,7 +138,7 @@ namespace council {
 
         fields::Deactivate_Auto_Function();
         fields::Clear_Fields();
-        world.report_progress.something_interesting_happened[MOX::Legacy_Local_Player_Slot()] = 1;
+        world.report_progress.something_interesting_happened[legacy_world::Encode_Player_Slot(MOX::local_player)] = 1;
         file_ani::Reset_File_Animation_Buffer();
         JIM::Play_Background_Music(owner);
         ERIC::Set_Fade_Percent(0);

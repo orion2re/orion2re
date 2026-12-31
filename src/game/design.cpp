@@ -837,7 +837,7 @@ namespace DESIGN {
         use_augmented_engines = 0;
         target_design->combat_speed = Current_Design_Combat_Speed(MOX::design);
         target_design->speed = static_cast<uint8_t>(
-            INITSHIP::Get_FTL_Speed(world, factions::From_Legacy(player_idx), MOX::design->ftl_type));
+            INITSHIP::Get_FTL_Speed(world, game::owner_slot{static_cast<int>(player_idx)}, MOX::design->ftl_type));
     }
 
     /**

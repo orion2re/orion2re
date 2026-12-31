@@ -89,11 +89,11 @@ namespace PLNTSUM {
 
     bool Planet_Has_Players_Colony(const game::s_game_state& state, game::id_planet planet_idx) {
         const auto colony = state.colonies.find(state.planets.at(planet_idx).colony_id);
-        return colony != state.colonies.end() && legacy_world::Encode_Player_Slot(colony->second.owner) == MOX::Legacy_Local_Player_Slot();
+        return colony != state.colonies.end() && legacy_world::Encode_Player_Slot(colony->second.owner) == legacy_world::Encode_Player_Slot(MOX::local_player);
     }
 
     bool Planet_Has_Been_Visited(const game::s_game_state& state, game::id_planet planet_index) {
-        bool visited = HAROLD::Player_Has_Visited(state, MOX::local_player, game::Star_Row(state, state.planets.at(planet_index).star_id));
+        bool visited = HAROLD::Player_Has_Visited(state, MOX::local_player, game::Star_Slot(state, state.planets.at(planet_index).star_id));
         bool omniscient = HAROLD::Player_Is_Omniscient(state, MOX::local_player);
 
         if (omniscient || visited) {
@@ -112,13 +112,13 @@ namespace PLNTSUM {
     bool Planet_Is_Enemy_Controlled(const game::s_game_state& state, game::id_planet planet_idx, game::id_player player) {
         bool result = false;
         const auto owner = factions::From_Player(player);
-        int16_t star_idx = game::Star_Row(state, state.planets.at(planet_idx).star_id);
+        int16_t star_idx = game::Star_Slot(state, state.planets.at(planet_idx).star_id);
 
         for (int16_t i = 0; i < 5; ++i) {
             if (result) {
                 return result;
             }
-            const auto p_idx = state.stars.at(game::Star_Key_At_Row(state, star_idx)).orbit_planet_ids[i];
+            const auto p_idx = state.stars.at(game::Star_Key_At_Slot(state, star_idx)).orbit_planet_ids[i];
             if (p_idx != game::NO_PLANET) {
                 const auto colony = state.colonies.find(state.planets.at(p_idx).colony_id);
                 if (colony != state.colonies.end() && colony->second.owner != player) {
@@ -190,7 +190,7 @@ namespace PLNTSUM {
             auto& ship = ship_slots::At(world, ship_idx);
             const auto star_row = game::Ship_Target_Row(world, ship.position);
 
-            if (ship.id != game::NO_SHIP && factions::Legacy_Code(ship.owner) == MOX::Legacy_Local_Player_Slot() && star_row >= 0 && ship.status < 3) {
+            if (ship.id != game::NO_SHIP && ship.owner.code == legacy_world::Encode_Player_Slot(MOX::local_player) && star_row >= 0 && ship.status < 3) {
                 const auto ship_type = ship.d.ship_type;
                 if (ship_type == SHIP_TYPE_COLONY || ship_type == SHIP_TYPE_OUTPOST) {
                     int16_t turns = HAROLD::N_Turns_To_Star(world, ship.id, game::Destination_At_Row(world, star_row));
@@ -227,7 +227,7 @@ namespace PLNTSUM {
 
                 const auto planet_index = planet_summary[i].planet_id.get();
 
-                if (game::Star_Row(world, world.planets.at(planet_index).star_id) == star_index) {
+                if (game::Star_Slot(world, world.planets.at(planet_index).star_id) == star_index) {
                     result = i;
                 }
 
@@ -248,7 +248,7 @@ namespace PLNTSUM {
 
             const auto planet_idx = PLNTSUM::planet_summary[i].planet_id.get();
 
-            if (game::Star_Row(world, world.planets.at(planet_idx).star_id) == star_index) {
+            if (game::Star_Slot(world, world.planets.at(planet_idx).star_id) == star_index) {
                 result = i;
             }
         }
@@ -328,7 +328,7 @@ namespace PLNTSUM {
             state.players.at(MOX::local_player.id).traits[TRAIT_OMNISCIENCE] != 0;
 
         for (const auto& [id, planet] : state.planets) {
-            int16_t star_idx = game::Star_Row(state, planet.star_id);
+            int16_t star_idx = game::Star_Slot(state, planet.star_id);
             if (has_omniscience_trait ||
                 HAROLD::Player_Has_Visited(state, MOX::local_player, star_idx)) {
                 explored_planets.insert(id);
@@ -563,7 +563,7 @@ namespace PLNTSUM {
                         int16_t owner = HACCESS::Ship_Owner(world, ship_idx).code;
                         s_ship_data* ship = &ship_slots::At(world, ship_idx);
 
-                        if (ship->id != game::NO_SHIP && ship->d.ship_type == SHIP_TYPE_COLONY && owner == MOX::Legacy_Local_Player_Slot() && ship->status < 3) {
+                        if (ship->id != game::NO_SHIP && ship->d.ship_type == SHIP_TYPE_COLONY && owner == legacy_world::Encode_Player_Slot(MOX::local_player) && ship->status < 3) {
                             ship_summary[n_ships_in_summary].colony_ship = ship->id;
                             if (Ship_Is_Not_Colonizing(world, ship)) {
                                 found_colony_ship = 1;
@@ -572,7 +572,7 @@ namespace PLNTSUM {
                             } else {
                                 ship_summary[n_ships_in_summary].colony_available = false;
                             }
-                        } else if (ship->id != game::NO_SHIP && ship->d.ship_type == SHIP_TYPE_OUTPOST && owner == MOX::Legacy_Local_Player_Slot() && ship->status < 3) {
+                        } else if (ship->id != game::NO_SHIP && ship->d.ship_type == SHIP_TYPE_OUTPOST && owner == legacy_world::Encode_Player_Slot(MOX::local_player) && ship->status < 3) {
                             ship_summary[n_ships_in_summary].outpost_ship = ship->id;
                             if (Ship_Is_Not_Colonizing(world, ship)) {
                                 found_outpost_ship = 1;
@@ -707,7 +707,7 @@ namespace PLNTSUM {
     void Set_Colony_Ship_To_Star_Distances(game::s_game_state& world, int16_t ship_summary_idx, game::id_ship key) {
         const auto ship_entry = world.ships.find(key);
         const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
-        if (!ship || factions::Legacy_Code(ship->owner) != MOX::Legacy_Local_Player_Slot() || ship->status >= 3 || ship->d.ship_type != SHIP_TYPE_COLONY) return;
+        if (!ship || ship->owner.code != legacy_world::Encode_Player_Slot(MOX::local_player) || ship->status >= 3 || ship->d.ship_type != SHIP_TYPE_COLONY) return;
         bool in_stasis_1000 = false;
         bool in_stasis_500 = false;
         const game::id_ship moving_ships[] = {key};
@@ -746,7 +746,7 @@ namespace PLNTSUM {
                     if (planet_summary[summary_planet_idx].best_colony_eta == -1 ||
                         turns < planet_summary[summary_planet_idx].best_colony_eta) {
                         for (int16_t p = 0; p < 5; ++p) {
-                            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[p];
+                            const auto planet_idx = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).orbit_planet_ids[p];
                             if (planet_idx != game::NO_PLANET) {
                                 int16_t summary_id = Planet_Summary_Id(planet_idx);
                                 if (summary_id != -1) {
@@ -772,7 +772,7 @@ namespace PLNTSUM {
     void Set_Outpost_Ship_To_Star_Distances(game::s_game_state& world, int16_t ship_summary_idx, game::id_ship key) {
         const auto ship_entry = world.ships.find(key);
         const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
-        if (!ship || factions::Legacy_Code(ship->owner) != MOX::Legacy_Local_Player_Slot() || ship->status >= 3 || ship->d.ship_type != SHIP_TYPE_OUTPOST) return;
+        if (!ship || ship->owner.code != legacy_world::Encode_Player_Slot(MOX::local_player) || ship->status >= 3 || ship->d.ship_type != SHIP_TYPE_OUTPOST) return;
         bool in_stasis_1000 = false;
         bool in_stasis_500 = false;
         const game::id_ship moving_ships[] = {key};
@@ -805,7 +805,7 @@ namespace PLNTSUM {
                     if (planet_summary[summary_planet_idx].best_outpost_eta == -1 ||
                         turns < planet_summary[summary_planet_idx].best_outpost_eta) {
                         for (int16_t p = 0; p < 5; ++p) {
-                            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[p];
+                            const auto planet_idx = world.stars.at(game::Star_Key_At_Slot(world, star_idx)).orbit_planet_ids[p];
                             if (planet_idx != game::NO_PLANET) {
                                 int16_t summary_id = Planet_Summary_Id(planet_idx);
                                 if (summary_id != -1) {
@@ -898,7 +898,7 @@ namespace PLNTSUM {
         for (int16_t ship_idx = static_cast<int16_t>(world.ship_slots.size()) - 1; ship_idx >= 0; --ship_idx) {
             if (world.ship_slots[ship_idx] == game::NO_SHIP) continue;
             const auto* ship = &ship_slots::At(world, ship_idx);
-            if (ship->id != game::NO_SHIP && ship->d.ship_type == order_type && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot() &&
+            if (ship->id != game::NO_SHIP && ship->d.ship_type == order_type && ship->owner.code == legacy_world::Encode_Player_Slot(MOX::local_player) &&
                 game::Ship_Target_Row(world, ship->position) >= 0 &&
                 Colony_Ship_Auto_Colonization(ship) == planet_idx) {
                 return ship->id;
@@ -964,7 +964,7 @@ namespace PLNTSUM {
             if (GENDRAW::Do_Confirmation_Box(owner, buffer2)) {
                 const auto ship_entry = state.ships.find(key);
                 auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
-                if (ship && *ship == before && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot() &&
+                if (ship && *ship == before && ship->owner.code == legacy_world::Encode_Player_Slot(MOX::local_player) &&
                     SHIPMOVE::Order_Fleet_Move(state, keys, destination, &move_info)) {
                     SHIPS::Clear_Auto_Colonization_Flag(ship);
                     PLNTSUM::Update_Ship_Etas(state);
@@ -995,12 +995,12 @@ namespace PLNTSUM {
                 }
 
                 const auto planet_idx = planet_summary[i].planet_id.get();
-                if (game::Star_Row(world, world.planets.at(planet_idx).star_id) == star_idx) {
+                if (game::Star_Slot(world, world.planets.at(planet_idx).star_id) == star_idx) {
                     // Preserve the old preference for the later roster row.
                     const auto colony = planet_summary[i].best_colony_ship.get();
                     const auto outpost = planet_summary[i].best_outpost_ship.get();
-                    const auto colony_row = game::Ship_Slot(world, colony);
-                    const auto outpost_row = game::Ship_Slot(world, outpost);
+                    const auto colony_row = ::ship_slots::Slot(world, colony);
+                    const auto outpost_row = ::ship_slots::Slot(world, outpost);
                     if (outpost_row > colony_row) best_ship = outpost;
                     else if (colony_row >= 0) best_ship = colony;
                 }

@@ -261,7 +261,7 @@ namespace sound {
 namespace SHIPS {
     void Kill_Ship(game::s_game_state& world, s_ship_data& ship) {
         entity_allocation::Retire_Ship(world, ship);
-        ship.position.Set(game::NO_SHIP_LOCATION);
+        ship.position = game::NO_SHIP_LOCATION;
         ship.officer_id = game::NO_LEADER;
     }
     void Build_Ship_Icons(const game::s_game_state&) {}

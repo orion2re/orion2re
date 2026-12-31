@@ -98,13 +98,13 @@ namespace CMBTMOV1 {
         char message_buffer[80];
 
         opponent_idx = MOX::attacking_faction.code;
-        if (MOX::Legacy_Local_Player_Slot() == MOX::attacking_faction.code) {
+        if (legacy_world::Encode_Player_Slot(MOX::local_player) == MOX::attacking_faction.code) {
             opponent_idx = MOX::defending_faction.code;
         }
 
         NETMOX::Net_Debug_Log(
             "tactical barrier send local_player=%d opponent=%d turn=%d cur_ship=%d cur_ptr=%d counter_before=%u choice=%d show=%d",
-            (int)MOX::Legacy_Local_Player_Slot(),
+            (int)legacy_world::Encode_Player_Slot(MOX::local_player),
             (int)opponent_idx,
             (int)MOX::combat_turn,
             MOX::cur_ship,
@@ -133,7 +133,7 @@ namespace CMBTMOV1 {
         MOX::combat_done_waiting -= 1;
         NETMOX::Net_Debug_Log(
             "tactical barrier complete local_player=%d opponent=%d turn=%d cur_ship=%d cur_ptr=%d counter_after=%u choice=%d",
-            (int)MOX::Legacy_Local_Player_Slot(),
+            (int)legacy_world::Encode_Player_Slot(MOX::local_player),
             (int)opponent_idx,
             (int)MOX::combat_turn,
             MOX::cur_ship,
