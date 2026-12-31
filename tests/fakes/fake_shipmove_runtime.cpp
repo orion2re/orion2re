@@ -14,15 +14,6 @@ namespace COMBFIND {
 
 namespace {
 
-    auto& players = game::current_state.players;
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        return rows;
-    }();
-    test_stars::Slots<MAX_STARS> stars;
-    test_colonies::Slots<MAX_COLONIES> colonies;
-
-    bool hyperspace_flux;
     bool use_seeded_random;
     int16_t movement_speed;
     bool navigator_pointer_supplied;
@@ -34,19 +25,15 @@ namespace TEST_SHIPMOVE {
     int16_t pooled_officer, killed_officer;
     int16_t best_warp[MAX_PLAYERS], ftl_speed[MAX_PLAYERS];
     int drive_queries, speed_queries;
-    void (*on_confirmation)();
+    void (*on_confirmation)(game::s_game&);
     std::vector<std::string> confirmation_messages;
     size_t decline_confirmation;
     std::vector<s_MSG> messages;
     std::vector<int16_t> message_players;
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         use_seeded_random = false;
-        test_planets::Reset(0);
-        players = ::player_roster::Make_Roster();
-        stars.Reset();
-        game::current_state = std::move(*std::make_unique<game::s_game_state>());
-        colonies.Reset();
+        world = std::move(*std::make_unique<game::s_game_state>());
         memset(TECHDATA::fuel, 0, sizeof(TECHDATA::fuel));
         memset(best_warp, 0, sizeof(best_warp));
         memset(ftl_speed, 0, sizeof(ftl_speed));
@@ -59,32 +46,29 @@ namespace TEST_SHIPMOVE {
         messages.clear();
         message_players.clear();
 
-        game::current_state.player_count = 1;
-        ship_slots::Resize(game::current_state, 1);
-        test_stars::Resize(2);
+        world.player_count = 1;
+        ship_slots::Resize(world, 1);
+        test_stars::Resize(2, world);
         MOX::local_player = game::id_player{0};
-        game::current_state.stardate = 35000;
-        hyperspace_flux = false;
+        world.stardate = 35000;
         movement_speed = 0;
         navigator_pointer_supplied = false;
         movement_nebula_count = 0;
         SHIPMOVE::phase_shifter_speed_multiplier = {1, 1};
-        orion2re::lua::game::Reset_Ship_Generations(game::current_state);
+        orion2re::lua::game::Reset_Ship_Generations(world);
 
-        players[0].ship_range = 20;
-        players[0].ship_speed = 4;
-        ships[0].owner = factions::From_Legacy(0);
-        ships[0].officer_id = game::NO_LEADER;
-        ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(game::current_state.stars)));
+        world.players[0].ship_range = 20;
+        world.players[0].ship_speed = 4;
+        auto& ship = test_ships::Rows(world)[0];
+        ship.owner = factions::From_Legacy(0);
+        ship.officer_id = game::NO_LEADER;
+        ship.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars)));
+        test_stars::Slots<2> stars{world};
         stars[0].x = 0;
         stars[0].y = 0;
         stars[0].has_colony = game::player_bitmap::From_Byte(1);
         stars[1].x = 120;
         stars[1].y = 0;
-    }
-
-    void Set_Hyperspace_Flux_(bool active) {
-        hyperspace_flux = active;
     }
 
     int16_t Movement_Speed_() {
@@ -114,11 +98,12 @@ namespace MOX {
 namespace EVENTS {
     game::s_planning_context Planning_Context_For(const game::s_game_state& world) {
         game::s_planning_context context;
-        context.hyperspace_flux = &world == &game::current_state && Event_Check_Hyperspace_Flux(world) != 0;
+        context.hyperspace_flux = Event_Check_Hyperspace_Flux(world) != 0;
         return context;
     }
-    int16_t Event_Check_Hyperspace_Flux(const game::s_game_state&) {
-        return hyperspace_flux ? 1 : 0;
+    int16_t Event_Check_Hyperspace_Flux(const game::s_game_state& world) {
+        const auto status = world.events.records[EVENT_HYPERSPACE_FLUX].status;
+        return status == 2 || status == 4 || status == 6;
     }
 
     void Event_Orion_Discovered(game::s_game_state& state, game::id_player player) {
@@ -137,26 +122,7 @@ namespace MAINSCR {
     }
 } // namespace MAINSCR
 
-namespace HAROLD {
-    int16_t __cdecl XY_To_Star_Id(int16_t x, int16_t y) {
-        for (int16_t i = 0; i < std::ssize(game::current_state.stars); ++i) {
-            if (test_stars::Record(i).x == x && test_stars::Record(i).y == y) {
-                return i;
-            }
-        }
-        return -1;
-    }
-} // namespace HAROLD
-
 namespace GEO {
-    int32_t __cdecl Parsecs_Between_Stars(int16_t star_idx1, int16_t star_idx2) {
-        return Parsecs_Between_Points(
-            test_stars::Record(star_idx1).x,
-            test_stars::Record(star_idx1).y,
-            test_stars::Record(star_idx2).x,
-            test_stars::Record(star_idx2).y);
-    }
-
     int32_t __cdecl Parsecs_Between_Points(int16_t x1, int16_t y1, int16_t x2, int16_t y2) {
         int distance = abs(x2 - x1) + abs(y2 - y1);
         return (distance + 29) / 30;
@@ -230,9 +196,9 @@ namespace OFFICER {
 } // namespace OFFICER
 
 namespace GENDRAW {
-    int16_t Do_Confirmation_Box(game::s_game&, const char* message) {
+    int16_t Do_Confirmation_Box(game::s_game& owner, const char* message) {
         TEST_SHIPMOVE::confirmation_messages.emplace_back(message);
-        if (TEST_SHIPMOVE::on_confirmation) TEST_SHIPMOVE::on_confirmation();
+        if (TEST_SHIPMOVE::on_confirmation) TEST_SHIPMOVE::on_confirmation(owner);
         return TEST_SHIPMOVE::confirmation_messages.size() != TEST_SHIPMOVE::decline_confirmation;
     }
 } // namespace GENDRAW
