@@ -10,39 +10,28 @@ namespace SHIPMOVE {
 #include "../fixtures/colony_roster.h"
 #include "../fixtures/planet_roster.h"
 
-namespace {
-    test_colonies::Slots<MAX_COLONIES> colonies;
-
-    test_stars::Slots<MAX_STARS> stars;
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        return rows;
-    }();
-    auto& players = game::current_state.players;
-}
-
 namespace TEST_COLONIZE {
     s_MSG last_msg;
     int16_t last_msg_player;
     int msg_count;
     uint32_t planet_worth;
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         last_msg = {};
         last_msg_player = -1;
         msg_count = 0;
-        game::current_state.creation_budget = {};
+        world.creation_budget = {};
         planet_worth = 0;
-        colonies.Reset();
-        test_planets::Reset(0);
-        test_stars::Reset(1, true);
-        players = ::player_roster::Make_Roster();
-        test_stars::Resize(1);
-        for (auto& ids : game::current_state.colony_reservations) ids.push_back(game::id_colony{0});
-        ship_slots::Resize(game::current_state, 0);
-        ship_slots::Resize(game::current_state, 2);
-        game::current_state.player_count = 1;
-        game::current_state.stardate = 0;
+        test_colonies::Reset(world);
+        test_planets::Reset(world);
+        test_stars::Reset(world, 1, true);
+        world.players = ::player_roster::Make_Roster();
+        test_stars::Resize(1, world);
+        for (auto& ids : world.colony_reservations) ids.push_back(game::id_colony{0});
+        ship_slots::Resize(world, 0);
+        ship_slots::Resize(world, 2);
+        world.player_count = 1;
+        world.stardate = 0;
         COLONIZE::first_pop_to_production = 0;
     }
 }
