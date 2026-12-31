@@ -5,7 +5,6 @@
 namespace {
     HOMEGEN::s_star_dist star_distances[MAX_STARS];
 
-    test_stars::Slots<MAX_STARS + 1> stars;
     int32_t movement_count;
     int32_t orbit_roll_count;
     int32_t satellite_generation_count;
@@ -18,22 +17,25 @@ namespace {
 }
 
 namespace TEST_HOMEGEN {
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
+        test_stars::Slots<MAX_STARS + 1> stars{world};
+        world.player_count = 1;
         memset(star_distances, 0, sizeof(star_distances));
-        test_planets::Reset(0);
+        test_planets::Reset(world);
         stars.Reset();
         memset(MOX::star_class_table, 0, sizeof(MOX::star_class_table));
         memset(MAPGEN::mineral_class, 0, sizeof(MAPGEN::mineral_class));
         memset(MAPGEN::planet_gravity, 0, sizeof(MAPGEN::planet_gravity));
 
-        test_stars::Resize(2);
+        test_stars::Resize(2, world);
 
         stars[1].orbit_planet_ids[2] = game::id_planet{0};
-        test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(1)};
-        test_planets::Record(0).orbit = 2;
-        test_planets::Record(0).planet_type = PLANET_TYPE_ASTEROID;
+        auto& planet = test_planets::Record(0, world);
+        planet.star_id = game::id_star{1};
+        planet.orbit = 2;
+        planet.planet_type = PLANET_TYPE_ASTEROID;
 
-        test_planets::Resize_Dense(1);
+        test_planets::Resize_Dense(1, world);
         movement_count = 0;
         orbit_roll_count = 0;
         satellite_generation_count = 0;
@@ -75,7 +77,6 @@ namespace TEST_HOMEGEN {
 }
 
 namespace MOX {
-    [[maybe_unused]] const bool initial_player_count = [] { game::current_state.player_count = 1; return true; }();
 
     void* global_data_seg = nullptr;
 
@@ -109,10 +110,6 @@ namespace GEO {
 }
 
 namespace HAROLD {
-    bool __cdecl Habitable_Spectral_Class(int16_t star_idx) {
-        return test_stars::Record(star_idx).spectral_class < STAR_CLASS_BLACK_HOLE;
-    }
-
     uint8_t N_Planets_In_System(const game::s_game_state& world, int16_t star_idx) {
         uint8_t count = 0;
         for (int16_t orbit = 0; orbit < 5; ++orbit) {
