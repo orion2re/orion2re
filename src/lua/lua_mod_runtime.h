@@ -180,7 +180,7 @@ namespace orion2re::lua {
         uint32_t saved_version,
         const uint8_t* bytes,
         size_t size,
-        std::string* diagnostic, ::game::s_game_state* world = nullptr);
+        std::string* diagnostic, ::game::s_game_state* world = nullptr, const uint64_t* ship_generations = nullptr);
     bool Prepare_Active_Mod_Storage_Restore(::game::s_game& owner, s_lua_mod_runtime* runtime,
         uint32_t saved_version,
         const uint8_t* bytes,

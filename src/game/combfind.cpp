@@ -1703,7 +1703,7 @@ namespace COMBFIND {
         // Display attacker alerts in single player mode
         if (not_multiplayer && plr2_is_human) {
             if (is_sneak_attack != 0) {
-                DIP_SCRN::Show_Sneak_Attack_Message(owner, world.players[attacker_idx].id);
+                DIP_SCRN::Show_Sneak_Attack_Message(owner, world.players[attacker_idx].id, factions::Player(defending_owner));
             }
             MAINPUPS::Player_Attacked_Popup(owner, attacking_owner, defending_owner, star_idx, colony_idx);
             COMBFIND::messed_up_fleet_palette = 1;

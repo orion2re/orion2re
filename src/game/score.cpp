@@ -939,7 +939,7 @@ namespace SCORE {
         s_hiscore_tmp_pop* temp_buffer = (s_hiscore_tmp_pop*)allocate::Allocate_Next_Block(MOX::screen_seg, alloc_size);
         memset(temp_buffer, 0, alloc_size);
 
-        for (auto& [roster_id, roster_colony] : world.colonies) {
+        for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             const auto col_idx = roster_id;
             if (limit_reached) break;
 

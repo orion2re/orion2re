@@ -187,7 +187,7 @@ namespace CMBTAI {
             }
 
             // Match Apply_Damage_To_Planet: even shield-piercing beams face this absorption.
-            const bool has_defenses = CMBTFIRE::Does_Combat_Planet_Have_Defenses() != 0;
+            const bool has_defenses = CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) != 0;
             planet_has_damper = has_defenses &&
                 COMBINIT::Does_Combat_Ship_Have_Special(0, SPECIAL_DAMPER_FIELD) != 0;
             points_blocked = MOX::combat_data[0].shield_arc_current[
@@ -248,14 +248,15 @@ namespace CMBTAI {
             max_damage = Expected_Damage_After_Absorber(target_idx, max_damage);
         }
 
-        if (use_planetary_shield_adjustment != 0) {
-            int16_t shield_id = INITSHIP::Best_Ship_Shield(world, MOX::defending_faction);
-            if (weapon.type == WEAPON_TYPE_BEAM) {
-                min_damage /= 2;
-                max_damage /= 2;
+        if (targets_planet && is_beam) {
+            min_damage /= 2;
+            max_damage /= 2;
+            const int32_t best_hit = max_damage - points_blocked;
+            if (best_hit <= 0 || (planet_has_damper && CMBTFIRE::Damper_Field_Remaining_Damage(best_hit) == 0)) {
+                return 0;
             }
         } else if (targets_planet) {
-            int16_t shield_id = INITSHIP::Best_Ship_Shield(MOX::combat_defender_player);
+            int16_t shield_id = INITSHIP::Best_Ship_Shield(world, MOX::defending_faction);
             if (shield_id != SPECIAL_DAMPER_FIELD) {
                 min_damage -= TECHDATA::shields[shield_id].shield_class;
                 max_damage -= TECHDATA::shields[shield_id].shield_class;

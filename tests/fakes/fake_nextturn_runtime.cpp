@@ -154,7 +154,7 @@ namespace MSG_ {
         TEST_NEXTTURN::bookkeeping_order.emplace_back("messages");
     }
     void __cdecl Add_Ongoing_Event_Msgs() { TEST_NEXTTURN::bookkeeping_order.emplace_back("ongoing notices"); }
-    void Add_Ongoing_Event_Msgs(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("ongoing notices"); }
+    void Add_Ongoing_Event_Msgs(game::s_game_state&, bool) { TEST_NEXTTURN::bookkeeping_order.emplace_back("ongoing notices"); }
 }
 
 namespace antarans {

@@ -386,7 +386,7 @@ int main(int argc, char** argv) {
     if (application_paths.remember_game && !startup::Save_Game_Location(application_paths.writable_directory,
             application_paths.game_directory, &startup_error)) fprintf(stderr, "%s\n", startup_error.c_str());
 
-    int result = platform::Run_Main_Loop(owner, nullptr);
+    int result = platform::Run_Main_Loop(owner, nullptr, use_bundle_icon);
 #if defined(ORION2RE_DEBUG_BUILD)
     if (save_load_smoke::Is_Enabled() && result == 0) result = save_load_smoke::Exit_Status();
     if (turn_oracle::Is_Enabled()) {

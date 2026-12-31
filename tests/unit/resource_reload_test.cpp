@@ -163,13 +163,8 @@ namespace {
 
 DOCTEST_TEST_CASE("diplomacy statements use the supplied recipient and handle missing betrayal records") {
     Fixture fixture;
-    constexpr int16_t defender = 0;
-    constexpr int16_t other_human = 1;
-    constexpr int16_t ambassador = 2;
-    constexpr int16_t betrayed_empire = 3;
-    const int16_t saved_player = MOX::PLAYER_NUM;
-    const int16_t saved_player_count = MOX::NUM_PLAYERS;
-    const uint32_t saved_seed = game_random::Get_Random_Seed();
+    constexpr game::id_player defender{0}, other_human{1}, ambassador{2}, betrayed_empire{3};
+    const auto saved_player = MOX::local_player;
     const int16_t saved_music = DIP_SCRN::diplomacy_current_music;
     // One synthetic message variant with the recipient-name and betrayal-name tokens.
     std::string message(5202, '\0');
@@ -179,26 +174,25 @@ DOCTEST_TEST_CASE("diplomacy statements use the supplied recipient and handle mi
     message[4] = static_cast<char>(0x94);
     fixture.Write("data/DIPLOMSE.LBX/177", Fixture::Record(message));
 
-    MOX::PLAYER_NUM = other_human;
-    MOX::NUM_PLAYERS = 4;
-    strlcpy(fixture.players[defender].name, "Defender", sizeof(s_player::name));
-    strlcpy(fixture.players[other_human].name, "Other Human", sizeof(s_player::name));
-    strlcpy(fixture.players[betrayed_empire].race_name, "Third Empire", sizeof(s_player::race_name));
-    fixture.players[ambassador].trust_breaker_player[defender] = betrayed_empire;
-    fixture.players[ambassador].trust_breaker_player[other_human] = -1;
+    MOX::local_player = other_human;
+    fixture.world.player_count = 4;
+    auto& players = fixture.world.players;
+    strlcpy(players[defender.id].name, "Defender", sizeof(s_player::name));
+    strlcpy(players[other_human.id].name, "Other Human", sizeof(s_player::name));
+    strlcpy(players[betrayed_empire.id].race_name, "Third Empire", sizeof(s_player::race_name));
+    players[ambassador.id].trust_breaker_player[defender.id] = betrayed_empire;
+    players[ambassador.id].trust_breaker_player[other_human.id] = game::NO_PLAYER;
 
     char text[80];
-    DIP_SCRN::Get_Diplomacy_Statement(177, defender, ambassador, text, sizeof(text));
+    DIP_SCRN::Get_Diplomacy_Statement(fixture.owner, 177, defender, ambassador, text, sizeof(text));
     DOCTEST_CHECK(std::string(text) == "Defender/Third Empire");
-    DIP_SCRN::Get_Diplomacy_Statement(177, other_human, ambassador, text, sizeof(text));
+    DIP_SCRN::Get_Diplomacy_Statement(fixture.owner, 177, other_human, ambassador, text, sizeof(text));
     DOCTEST_CHECK(std::string(text) == "Other Human/?");
-    fixture.players[ambassador].trust_breaker_player[defender] = MAX_PLAYERS;
-    DIP_SCRN::Get_Diplomacy_Statement(177, defender, ambassador, text, sizeof(text));
+    players[ambassador.id].trust_breaker_player[defender.id] = game::id_player{MAX_PLAYERS};
+    DIP_SCRN::Get_Diplomacy_Statement(fixture.owner, 177, defender, ambassador, text, sizeof(text));
     DOCTEST_CHECK(std::string(text) == "Defender/?");
 
-    MOX::PLAYER_NUM = saved_player;
-    MOX::NUM_PLAYERS = saved_player_count;
-    game_random::Set_Random_Seed(saved_seed);
+    MOX::local_player = saved_player;
     DIP_SCRN::diplomacy_current_music = saved_music;
 }
 
@@ -223,29 +217,29 @@ DOCTEST_TEST_CASE("stock cancellation replies use neutral localized wording with
     fixture.Write("DIPLOMSE.LBX", archive);
     fixture.Write("DIPLOMSF.LBX", archive);
 
-    const uint32_t saved_seed = game_random::Get_Random_Seed();
+    fixture.world.player_count = 2;
+    constexpr game::id_player recipient{0}, ambassador{1};
     const int16_t saved_music = DIP_SCRN::diplomacy_current_music;
     char text[100];
     for (int16_t id : {171, 172}) {
-        DIP_SCRN::Get_Diplomacy_Statement(id, 0, 1, text, sizeof(text));
+        DIP_SCRN::Get_Diplomacy_Statement(fixture.owner, id, recipient, ambassador, text, sizeof(text));
         DOCTEST_CHECK(strstr(text, "The tribute agreement is over.") != nullptr);
     }
-    fixture.players[1].last_broken_treaty[0] = 1;
-    DIP_SCRN::Get_Diplomacy_Statement(157, 0, 1, text, sizeof(text));
+    fixture.world.players[1].last_broken_treaty[0] = 1;
+    DIP_SCRN::Get_Diplomacy_Statement(fixture.owner, 157, recipient, ambassador, text, sizeof(text));
     DOCTEST_CHECK(std::string(text) == "We are ending our non-aggression pact as well.");
-    fixture.players[1].last_broken_treaty[0] = 2;
-    DIP_SCRN::Get_Diplomacy_Statement(159, 0, 1, text, sizeof(text));
+    fixture.world.players[1].last_broken_treaty[0] = 2;
+    DIP_SCRN::Get_Diplomacy_Statement(fixture.owner, 159, recipient, ambassador, text, sizeof(text));
     DOCTEST_CHECK(std::string(text) == "We are ending our alliance as well.");
 
     MOX::settings.language = 2;
-    DIP_SCRN::Get_Diplomacy_Statement(171, 0, 1, text, sizeof(text));
+    DIP_SCRN::Get_Diplomacy_Statement(fixture.owner, 171, recipient, ambassador, text, sizeof(text));
     DOCTEST_CHECK(std::string(text) == "Le tribut prend fin.");
     MOX::settings.language = 0;
     memcpy(message.data() + 2, "Custom reply", sizeof("Custom reply"));
     fixture.Write("data/DIPLOMSE.LBX/171", Fixture::Record(message));
-    DIP_SCRN::Get_Diplomacy_Statement(171, 0, 1, text, sizeof(text));
+    DIP_SCRN::Get_Diplomacy_Statement(fixture.owner, 171, recipient, ambassador, text, sizeof(text));
     DOCTEST_CHECK(std::string(text) == "Custom reply");
-    game_random::Set_Random_Seed(saved_seed);
     DIP_SCRN::diplomacy_current_music = saved_music;
 }
 

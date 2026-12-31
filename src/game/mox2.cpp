@@ -241,6 +241,9 @@ namespace MOX2 {
                 return;
             } catch (const netcode::session_lost& ended) {
                 NETSTART::Mox_Net_Uninit(owner.world);
+                NETMOX::network_session.combat_search.reset();
+                NETMOX::network_session.combat_targets.reset();
+                NETMOX::network_session.received_combat_presence.reset();
                 NETMOX::net = {};
                 NETMOX::in_receive_message = 0;
                 NETMOX::is_updating = 0;

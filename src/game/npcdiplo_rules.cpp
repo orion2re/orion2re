@@ -1,6 +1,10 @@
 #include "pch.h"
 
 namespace npcdiplo {
+    int16_t Existing_Agreement_Score(bool has_trade, bool has_research) {
+        return (has_trade ? 10 : 0) + (has_research ? 10 : 0);
+    }
+
     uint16_t ai_surrender_delay = 150;
 
     int32_t Tech_Trade_Value(const game::s_game_state& state,

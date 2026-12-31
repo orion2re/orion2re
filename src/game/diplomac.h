@@ -85,6 +85,8 @@ namespace diplomac {
      * @param demands_gold Nonzero to allow gold demands.
      * @param demands_system Nonzero to allow system demands.
      */
+    int16_t Sneak_Attack_Evaluations(game::s_game_state& world, game::id_player player, game::id_player target,
+        int16_t* threshold, int16_t* message, s_demand_draft& draft);
     int16_t Get_Demands(game::s_game_state& world, game::id_player player_idx, game::id_player target_idx, int16_t severity, int16_t demands_tribute, int16_t demands_tech, int16_t demands_gold, int16_t demands_system, s_demand_draft& draft);
 
     void Set_Demands(game::s_game_state& world, game::id_player current_player, game::id_player target_player, const s_demand_draft& draft);

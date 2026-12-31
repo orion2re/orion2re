@@ -919,9 +919,14 @@ namespace debug_game_editors {
         }
 
         void Load_Colony_(const game::s_game_state& world, game::id_colony index) {
+            const auto colony = world.colonies.find(index);
+            if (colony == world.colonies.end()) {
+                g_colony_editor.pending_index = game::NO_COLONY;
+                return;
+            }
             g_colony_editor.index = index;
             g_colony_editor.pending_index = game::NO_COLONY;
-            g_colony_editor.baseline = world.colonies.at(index);
+            g_colony_editor.baseline = colony->second;
             g_colony_editor.draft = g_colony_editor.baseline;
             g_colony_editor.open = true;
             g_colony_editor.focus_requested = true;

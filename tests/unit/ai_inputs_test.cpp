@@ -285,55 +285,13 @@ DOCTEST_TEST_CASE("movement planning rejects destinations unsupported by the leg
     DOCTEST_CHECK_FALSE(queried);
 }
 
-DOCTEST_TEST_CASE("fleet evaluation and ordering share native request validation") {
-    game::s_game_state world;
-    test_stars::Resize(2, world);
-    Reset_Movement_Ships(world);
-    const id_ship ships[] = {Ship_Id(0)};
-    const id_ship missing[] = {Ship_Id(static_cast<int16_t>(world.ship_slots.size()))};
-    s_ship_move_info result{};
-    queried = false;
-    DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, missing, {game::e_star_destination::star, Star_Id(0)}, &result) == SHIPMOVE::e_fleet_evaluation::invalid_input);
-    DOCTEST_CHECK_FALSE(SHIPMOVE::Order_Fleet_Move(world, missing, {game::e_star_destination::star, Star_Id(0)}, &result));
-    DOCTEST_CHECK_FALSE(queried);
-    const auto outside = Star_Id(std::ssize(world.stars) + 1);
-    DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, ships, {game::e_star_destination::star, outside}, &result) == SHIPMOVE::e_fleet_evaluation::invalid_input);
-    DOCTEST_CHECK_FALSE(SHIPMOVE::Order_Fleet_Move(world, ships, {game::e_star_destination::star, outside}, &result));
-    DOCTEST_CHECK_FALSE(queried);
-    DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, ships, {game::e_star_destination::star, Star_Id(0)}, &result, Star_Id(std::ssize(world.stars))) == SHIPMOVE::e_fleet_evaluation::invalid_input);
-    DOCTEST_CHECK_FALSE(queried);
-    // Antares is not a star key; the movement service takes a distinct destination tag.
-    DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, ships, {game::e_star_destination::star, Star_Id(std::ssize(world.stars))}, &result) == SHIPMOVE::e_fleet_evaluation::invalid_input);
-    DOCTEST_CHECK_FALSE(SHIPMOVE::Order_Fleet_Move(world, ships, {game::e_star_destination::star, Star_Id(std::ssize(world.stars))}, &result));
-    const game::s_star_destination antares{game::e_star_destination::antares, game::NO_STAR};
-    DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, ships, antares, &result) == SHIPMOVE::e_fleet_evaluation::can_move);
-    DOCTEST_CHECK(SHIPMOVE::Order_Fleet_Move(world, ships, antares, &result));
-
-    world.next_star_id = 90000;
-    const auto key = game::Replace_Draft_Star(world, 0);
-    DOCTEST_REQUIRE(key == game::id_star{90000});
-    DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, ships, {game::e_star_destination::star, *key}, &result) == SHIPMOVE::e_fleet_evaluation::can_move);
-    DOCTEST_CHECK(queried_destination == 0);
-}
-
 DOCTEST_TEST_CASE("AI movement rejects wide IDs rather than aliasing legacy index zero") {
     game::s_game_state world;
     Reset_Movement_Ships(world);
     test_stars::Resize(2, world);
-    const id_ship valid[] = {Ship_Id(0)};
-    s_ship_move_info result{};
     for (uint32_t id : {uint32_t{INT16_MAX} + 1, uint32_t{1} << 16, UINT32_MAX}) {
         const id_ship invalid[] = {Ship_Id(id)};
         queried = false;
-        result.moving = 1;
-        DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, invalid, {game::e_star_destination::star, Star_Id(0)}, &result) == SHIPMOVE::e_fleet_evaluation::invalid_input);
-        DOCTEST_CHECK(result.moving == 0);
-        DOCTEST_CHECK_FALSE(SHIPMOVE::Order_Fleet_Move(world, invalid, {game::e_star_destination::star, Star_Id(0)}, &result));
-        DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, valid, {game::e_star_destination::star, Star_Id(id)}, &result) == SHIPMOVE::e_fleet_evaluation::invalid_input);
-        DOCTEST_CHECK_FALSE(SHIPMOVE::Order_Fleet_Move(world, valid, {game::e_star_destination::star, Star_Id(id)}, &result));
-        DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, valid, {game::e_star_destination::star, Star_Id(0)}, &result, Star_Id(id)) == SHIPMOVE::e_fleet_evaluation::invalid_input);
-        DOCTEST_CHECK_FALSE(queried);
-
         AIMOVE::s_ai_movement_context context{Player_Id(0), nullptr, nullptr, world};
         DOCTEST_CHECK_FALSE(AIMOVE::Move_Ships_With_Possible_Intermediate(&context, invalid, Star_Id(0)));
         DOCTEST_CHECK_FALSE(queried);

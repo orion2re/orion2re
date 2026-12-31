@@ -3,7 +3,6 @@
 #include "ship_ids.h"
 
 namespace AIPOWER {
-    static int16_t Base_Generic_Ocv_For_Owner(game::s_game_state& world, game::owner_slot owner);
     static int16_t Base_Generic_Dcv_For_Owner(game::s_game_state& world, game::owner_slot owner);
 
     uint32_t __cdecl Modified_Weapon_Strength(const s_tech_weapon_mod_data* modifications, uint32_t weapon_strength, uint16_t modification_flags) {
@@ -65,7 +64,7 @@ namespace AIPOWER {
         int16_t temp_defense;
 
         if (strategic_combat != 0) {
-            attack_bonus = Base_Generic_Ocv_For_Owner(world, ship->owner);
+            attack_bonus = Base_Generic_Ocv(world, ship->owner);
             INITSHIP::Update_Strategic_Ship(world, strategic_combat, *ship);
         } else {
             INITSHIP::Get_Ship_Combat_Bonuses(world, strategic_combat, *ship, &temp_attack, &temp_defense, &attack_bonus);
@@ -289,10 +288,10 @@ namespace AIPOWER {
     }
 
     int16_t Base_Generic_Ocv(game::s_game_state& world, game::id_player player_id) {
-        return Base_Generic_Ocv_For_Owner(world, factions::From_Player(player_id));
+        return Base_Generic_Ocv(world, factions::From_Player(player_id));
     }
 
-    static int16_t Base_Generic_Ocv_For_Owner(game::s_game_state& world, game::owner_slot owner) {
+    int16_t Base_Generic_Ocv(game::s_game_state& world, game::owner_slot owner) {
         if (!factions::Valid_Design_Owner(owner)) return 0;
         const auto player = factions::Player(owner);
         const auto computer_idx = INITSHIP::Best_Computer(world, owner);

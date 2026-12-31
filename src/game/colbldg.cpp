@@ -507,14 +507,15 @@ namespace COLBLDG {
         }
 
         std::optional<s_ship_data> replaced;
-        if (ship_idx < 0 || ship_idx >= MAX_SHIPS) {
-            const auto row = game::Ship_Slot(world, replacement_candidate);
-            if (row < 0) return game::NO_SHIP;
+        const auto row = game::Ship_Slot(world, replacement_candidate);
+        if (row >= 0 && (ship_idx < 0 || row < ship_idx)) {
             const auto& old = ship_slots::At(world, row);
-            if (!game::Can_Complete_Queued_Hull(world, world.colonies.at(colony_idx), old)) return game::NO_SHIP;
-            replaced = old;
-            ship_idx = static_cast<int16_t>(row);
+            if (game::Can_Complete_Queued_Hull(world, world.colonies.at(colony_idx), old)) {
+                replaced = old;
+                ship_idx = static_cast<int16_t>(row);
+            }
         }
+        if (ship_idx < 0 || ship_idx >= MAX_SHIPS) return game::NO_SHIP;
         const auto id = ship_slots::Allocate_Key(world, allocation_peer);
         if (id == game::NO_SHIP) return game::NO_SHIP;
         if (!orion2re::lua::game::Advance_Ship_Generation(world, ship_idx)) {

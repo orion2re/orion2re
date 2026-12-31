@@ -162,7 +162,8 @@ namespace DIP_SCRN {
     void Accepted_Npc_Demand_Resolution(game::s_game_state& world, game::id_player player, game::id_player ambassador);
     void Npc_Give_Gift(game::s_game& owner, game::id_player player, game::id_player target);
 
-    void Show_Sneak_Attack_Message(game::s_game& owner, game::id_player attacker);
+    void Show_Sneak_Attack_Message(game::s_game& owner, game::id_player attacker, game::id_player defender);
+    bool Npc_Proposal_Was_Accepted(int16_t proposal_message, int16_t selection);
 
     void Setup_Diplomacy_Help(const game::s_game_state& world, int16_t count, int16_t* help_ids);
 
@@ -176,7 +177,7 @@ namespace DIP_SCRN {
 
     void Get_Human_Demand_Message(game::s_game& owner, game::id_player player, int16_t demand_type, int16_t item_idx);
 
-    int16_t Get_Human_Demand_Choice(game::s_game& owner, game::id_player player, game::id_player other, int16_t demand_type, game::id_star selected_system);
+    int16_t Get_Human_Demand_Choice(game::s_game& owner, game::id_player player, game::id_player other, int16_t demand_type, game::id_star selected_system, bool local_demand = false);
 
     void Setup_Full_Screen_Diplomacy_Help(const game::s_game_state& world, int16_t help_id);
 

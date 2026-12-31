@@ -1844,9 +1844,8 @@ namespace COLONY {
                     }
 
                     snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x107), CR_Building_Name((int16_t)bldg_id), quote->refund);
-                    if (GENDRAW::Do_Confirmation_Box(owner, buffer) && colony_handle == colony && MOX::local_player == player &&
-                        production::Apply_Building_Scrap(owner, *quote)) {
-                        Turn_To_Rubble_CR_Bldg(world, (int16_t)bldg_id);
+                    if (GENDRAW::Do_Confirmation_Box(owner, buffer) && colony_handle == colony && MOX::local_player == player) {
+                        production::Apply_Building_Scrap(owner, *quote, true);
                     }
 
                     Show_Colony_Screen();

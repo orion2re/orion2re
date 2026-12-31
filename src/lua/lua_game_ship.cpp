@@ -602,8 +602,9 @@ namespace orion2re::lua::game::internal {
         Create_Ship_Metatables(lua_state);
         const auto& world = Map_Invocation_World(lua_state);
         const auto* ship = ::game::Find_Legacy_Ship_At_Row(world, ship_id);
+        const auto* staged = Runtime_Storage_Ship_Generations(lua_state);
         if (ship && ship->id != NO_SHIP && Ship_Active_(*ship) &&
-            generation != 0 && Ship_Generation(world, ship_id) == generation) {
+            generation != 0 && (staged ? staged[ship_id] : Ship_Generation(world, ship_id)) == generation) {
             Push_Ship_Proxy_(lua_state, {ship->id});
             return;
         }

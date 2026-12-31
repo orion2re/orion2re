@@ -12,6 +12,9 @@ namespace npcdiplo {
     extern uint16_t ai_surrender_delay;
 
     int16_t Existing_Agreement_Score(bool has_trade, bool has_research);
+    void NPC_Threats(game::s_game_state& state);
+    void Honor_Alliances(game::s_game_state& state, game::id_player player, game::id_player ally);
+    void NPC_To_NPC_Treaty_Negotiations(game::s_game_state& state);
 
     /// Computes the reaction score for a proposed technology exchange.
     /// @param player_idx Player evaluating the exchange.

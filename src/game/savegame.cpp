@@ -1127,9 +1127,8 @@ namespace SAVEGAME {
             orion2re::lua::Lua_Save_Snapshot_Size(&lua_snapshot);
         const uint32_t config_snapshot_size =
             static_cast<uint32_t>(config_snapshot->bytes.size());
-        const uint32_t ship_slot_reservations_size = MAX_SHIPS - MOX::NUM_SHIPS;
         const uint64_t total_payload_size = static_cast<uint64_t>(config_snapshot_size) +
-            lua_snapshot_size + game_origin::SERIALIZED_SIZE + ship_slot_reservations_size;
+            lua_snapshot_size + game_origin::SERIALIZED_SIZE + (save_allowances ? SERIAL::CREATION_ALLOWANCES_BYTES : 0);
         if (config_snapshot_size == 0 || lua_snapshot_size == 0 ||
             total_payload_size > UINT32_MAX) {
             if (error_text != nullptr) {
@@ -1137,9 +1136,7 @@ namespace SAVEGAME {
             }
             return false;
         }
-        const uint32_t payload_size = config_snapshot_size + lua_snapshot_size + game_origin::SERIALIZED_SIZE +
-            (save_allowances ? SERIAL::CREATION_ALLOWANCES_BYTES : 0);
-        if (payload_size < config_snapshot_size + lua_snapshot_size) return false;
+        const auto payload_size = static_cast<uint32_t>(total_payload_size);
         const uint32_t section_count = save_allowances ? 4 : 3;
         const uint32_t extension_size = Extension_Size(payload_size, section_count);
         writer->Write_Uint32(VERSIONED_HEADER);
@@ -1302,7 +1299,6 @@ namespace SAVEGAME {
         game::s_multiplayer_creation_budget loaded_creation;
         bool found_creation = false;
         const uint8_t* legacy_ship_reservations = nullptr;
-        metadata->has_ship_slot_reservations = false;
         config::s_config_snapshot snapshot;
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         const orion2re::lua::s_lua_save_snapshot* lua_snapshot_ptr = nullptr;
@@ -1328,20 +1324,17 @@ namespace SAVEGAME {
                  section_index < section_count;
                  ++section_index) {
                 const s_section_view& section = sections[section_index];
-                const uint16_t supported_version = section.type == SECTION_TYPE_SHIP_SLOT_RESERVATIONS
-                    ? SHIP_SLOT_RESERVATIONS_SECTION_VERSION
-                    : SECTION_FORMAT_VERSION;
-                if (section.version != supported_version) {
+                if (section.version != SECTION_FORMAT_VERSION) {
                     if ((section.flags & SECTION_FLAG_REQUIRED) != 0) {
                         if (error_text != nullptr) {
                             std::string section_name = "required data";
                             if (section.type == SECTION_TYPE_CONFIG) section_name = "game configuration";
                             if (section.type == SECTION_TYPE_LUA) section_name = "mod data";
                             if (section.type == SECTION_TYPE_ORIGIN) section_name = "game origin";
-                            if (section.type == SECTION_TYPE_SHIP_SLOT_RESERVATIONS) section_name = "ship slot reservations";
+                            if (section.type == SECTION_TYPE_LEGACY_SHIP_RESERVATIONS) section_name = "ship slot reservations";
                             *error_text = "Cannot load this save: its '" + section_name +
                                 "' section uses an unsupported format.\nSaved format: " + std::to_string(section.version) +
-                                ".\nSupported format: " + std::to_string(supported_version) + ".";
+                                ".\nSupported format: " + std::to_string(SECTION_FORMAT_VERSION) + ".";
                         }
                         return fail_after_native_read();
                     }
@@ -1414,16 +1407,6 @@ namespace SAVEGAME {
                         return fail_after_native_read();
                     }
                     found_origin = true;
-                } else if (section.type == SECTION_TYPE_SHIP_SLOT_RESERVATIONS) {
-                    if (ship_slot_reservations != nullptr || section.flags != 0 ||
-                        section.size != static_cast<uint32_t>(MAX_SHIPS - MOX::NUM_SHIPS) ||
-                        !std::all_of(section.data, section.data + section.size, [](uint8_t owner) {
-                            return Is_Ship_Slot_Reservation_Owner(static_cast<int8_t>(owner));
-                        })) {
-                        if (error_text != nullptr) *error_text = "Cannot load this save: invalid or duplicate ship slot reservations.";
-                        return fail_after_native_read();
-                    }
-                    ship_slot_reservations = section.data;
                 } else if ((section.flags & SECTION_FLAG_REQUIRED) != 0) {
                     if (error_text != nullptr) {
                         *error_text = "Cannot load this save: it contains required data this game does not recognize. Use a compatible game version.";

@@ -1883,7 +1883,7 @@ namespace orion2re::lua {
             const uint8_t* bytes,
             size_t size,
             int* reference,
-            std::string* diagnostic, ::game::s_game_state* world = nullptr) {
+            std::string* diagnostic, ::game::s_game_state* world = nullptr, const uint64_t* ship_generations = nullptr) {
             s_storage_restore restore;
             restore.bytes = bytes;
             restore.size = size;
@@ -1892,7 +1892,7 @@ namespace orion2re::lua {
             if (!Execute_Runtime_Operation(runtime->state,
                     Deserialize_Storage,
                     &restore,
-                    &result, world)) {
+                    &result, world, ship_generations)) {
                 *diagnostic = restore.diagnostic.empty()
                     ? result.diagnostic
                     : restore.diagnostic;
@@ -2991,7 +2991,7 @@ namespace orion2re::lua {
         uint32_t saved_version,
         const uint8_t* bytes,
         size_t size,
-        std::string* diagnostic, ::game::s_game_state* world) {
+        std::string* diagnostic, ::game::s_game_state* world, const uint64_t* ship_generations) {
         if (runtime == nullptr || bytes == nullptr || diagnostic == nullptr ||
             saved_version == 0) {
             return false;
@@ -3011,7 +3011,7 @@ namespace orion2re::lua {
         if (!world) world = &owner.world;
         lua_State* lua_state = Get_Runtime_State_Handle(runtime->state);
         int candidate_reference = LUA_NOREF;
-        if (!Deserialize_Storage_Reference(runtime, bytes, size, &candidate_reference, diagnostic, world)) {
+        if (!Deserialize_Storage_Reference(runtime, bytes, size, &candidate_reference, diagnostic, world, ship_generations)) {
             *diagnostic = runtime->package_id + ": " + *diagnostic;
             return false;
         }

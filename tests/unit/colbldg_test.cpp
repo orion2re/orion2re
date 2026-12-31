@@ -630,6 +630,32 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "refit design selection follows the 
     DOCTEST_CHECK(COLBLDG::Pending_Refit_Design() == nullptr);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_building_state, "replacement prefers the retiring slot over a later free slot") {
+    TEST_COLBLDG::Reset_(world);
+    const game::id_player player{0};
+    const game::id_colony colony{0};
+    colonies[0].owner = player;
+    colonies[0].planet_id = game::id_planet{0};
+    test_planets::Record(0, world).star_id = game::id_star{0};
+    test_stars::Record(0, world);
+    ship_slots::Resize(world, 2);
+    const game::id_ship retiring{90000};
+    s_ship_data old{.owner = factions::From_Player(player), .status = 6, .id = retiring};
+    old.d.ship_type = SHIP_TYPE_COMBAT;
+    old.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    ship_slots::Put(world, 0, old);
+    ship_slots::Reserve(world, 1, old.owner);
+    s_ship_design design{};
+    design.ship_type = SHIP_TYPE_COMBAT;
+
+    const auto replacement = COLBLDG::Create_Ship_From_Design(world, player, &design, colony, false, retiring);
+    DOCTEST_REQUIRE(replacement != game::NO_SHIP);
+    DOCTEST_CHECK(replacement != retiring);
+    DOCTEST_CHECK(world.ship_slots[0] == replacement);
+    DOCTEST_CHECK(world.ship_slots[1] == game::NO_SHIP);
+    DOCTEST_CHECK_FALSE(world.ships.contains(retiring));
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation skips foreign reservations beyond the saved records") {
     test::s_saved_value mode{MOX::game_type};
     TEST_COLBLDG::Reset_(world);

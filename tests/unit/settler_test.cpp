@@ -41,6 +41,22 @@ namespace {
 
 static void Prepare_Interstar_Move_(game::s_game_state& world);
 
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "settler notices follow planet slots instead of key order") {
+    Prepare_Interstar_Move_(world);
+    world.player_count = 1;
+    world.message_capacity[0] = 1;
+    world.planet_order = {game::id_planet{1}, game::id_planet{0}};
+    uint8_t eta = 1;
+    DOCTEST_SUBCASE("arrivals") { eta = 1; }
+    DOCTEST_SUBCASE("enroute") { eta = 2; }
+    Add_Inbound_Settler_(&world.players[0], 0, 0, eta);
+    Add_Inbound_Settler_(&world.players[0], 0, 1, eta);
+    if (eta == 1) SETTLER::Move_Settlers(world);
+    else SETTLER::Add_Enroute_Msgs(world);
+    DOCTEST_REQUIRE(world.message_count[0] == 1);
+    DOCTEST_CHECK(world.messages[0].View().u.colony.planet_id.get() == game::id_planet{1});
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "enroute messages group only remaining settlers by player, destination and ETA") {
     Prepare_Interstar_Move_(world);
     world.player_count = 2;

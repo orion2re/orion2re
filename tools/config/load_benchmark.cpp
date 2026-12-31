@@ -6,6 +6,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,7 @@
 #include "config/config_decode.h"
 #include "config/config_snapshot.h"
 #include "game/allocate.h"
+#include "game/game_origin.h"
 #include "game/savegame.h"
 #include "game/serialization.h"
 #include "game/vfs.h"
@@ -31,7 +33,7 @@ namespace {
             .count();
     }
 
-    bool Benchmark_Consumers_(const SAVEGAME::s_metadata& metadata,
+    bool Benchmark_Consumers_(game::s_game& owner, const SAVEGAME::s_metadata& metadata,
         const s_settings& settings,
         uint32_t seed) {
         MOX::settings = settings;
@@ -41,7 +43,8 @@ namespace {
             SERIAL::Writer_ writer(buffer.data(), static_cast<uint32_t>(buffer.size()), "benchmark save overflow");
             bool ok = false;
             const double ms = Time_Ms([&] {
-                ok = SAVEGAME::Write_Game(&writer, metadata.description, seed, &error);
+                ok = SAVEGAME::Write_Game(owner, game::current_session, settings, game_origin::state,
+                    &writer, metadata.description, seed, &error);
             });
             std::printf("%s_ms=%.3f save_ok=%d bytes=%u error=%s\n", phase, ms, ok ? 1 : 0, writer.Length(), error.c_str());
             if (ok) output->assign(buffer.begin(), buffer.begin() + writer.Length());
@@ -57,11 +60,11 @@ namespace {
         config::s_config_write write;
         write.variable_id = id;
         write.canonical_path = path;
-        if (!config::Read_State_Value(&config::Get_Active_Config()->baseline.effective.state, id, &write.value)) return false;
+        if (!config::Read_State_Value(&config::Get_Active_Config(owner)->baseline.effective.state, id, &write.value)) return false;
         write.value.integer_value = write.value.integer_value == 12 ? 10 : 12;
         writes.writes.push_back(write);
         config::s_cfg_diagnostic diagnostic;
-        if (!config::Commit_Active_Config_Writes(&writes, &diagnostic) ||
+        if (!config::Commit_Active_Config_Writes(owner, &writes, &diagnostic) ||
             !save("save_after_mutation", &changed) || changed == first) return false;
 
         // Validate the produced save outside the write timing. Never overwrite
@@ -70,16 +73,16 @@ namespace {
         SAVEGAME::s_metadata decoded{};
         s_settings decoded_settings{};
         uint32_t decoded_seed = 0;
-        if (!SAVEGAME::Read_Game(&reader, &decoded, &decoded_settings, &decoded_seed, &error) ||
+        if (!SAVEGAME::Read_Game(owner, &reader, &decoded, &decoded_settings, &decoded_seed, &error) ||
             reader.Remaining() != 0 || decoded_seed != seed ||
-            config::Get_Active_Config()->baseline.effective.state.values[id].integer_value != write.value.integer_value) return false;
+            config::Get_Active_Config(owner)->baseline.effective.state.values[id].integer_value != write.value.integer_value) return false;
         std::printf("save_roundtrip_ok=1\n");
 
         const config::s_prepared_config_snapshot* prepared = nullptr;
         for (const char* phase : {"network_snapshot_cache_miss", "network_snapshot_cache_hit"}) {
             bool ok = false;
             const double ms = Time_Ms([&] {
-                ok = config::Get_Prepared_Active_Config_Snapshot(&config::synchronized_config_snapshot, &prepared, &diagnostic);
+                ok = config::Get_Prepared_Active_Config_Snapshot(owner, &config::synchronized_config_snapshot, &prepared, &diagnostic);
             });
             std::printf("%s_ms=%.3f snapshot_ok=%d\n", phase, ms, ok ? 1 : 0);
             if (!ok) return false;
@@ -87,8 +90,8 @@ namespace {
         const auto config_bytes = prepared->bytes;
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         const std::vector<uint8_t>* identity = nullptr;
-        if (!orion2re::lua::Capture_Lua_Save_Snapshot(&lua_snapshot, &error) ||
-            !config::Get_Canonical_Active_Config_Identity(&identity, &diagnostic) ||
+        if (!orion2re::lua::Capture_Lua_Save_Snapshot(owner, &lua_snapshot, &error) ||
+            !config::Get_Canonical_Active_Config_Identity(owner, &identity, &diagnostic) ||
             !orion2re::lua::Finalize_Registry_Fingerprint_With_Config_Identity(&lua_snapshot.registry, identity, &error)) return false;
         const auto lua_size = orion2re::lua::Lua_Save_Snapshot_Size(&lua_snapshot);
         if (lua_size == 0) return false;
@@ -98,18 +101,18 @@ namespace {
         config::s_network_config_candidate* candidate = nullptr;
         bool ok = false;
         const double stage_ms = Time_Ms([&] {
-            ok = config::Stage_Network_Config_Snapshot(config_bytes.data(), static_cast<uint32_t>(config_bytes.size()), &candidate, &diagnostic);
+            ok = config::Stage_Network_Config_Snapshot(owner, config_bytes.data(), static_cast<uint32_t>(config_bytes.size()), &candidate, &diagnostic);
         });
         std::printf("network_stage_ms=%.3f stage_ok=%d error=%s\n", stage_ms, ok ? 1 : 0, diagnostic.message.c_str());
         if (!ok) return false;
         const double finalize_ms = Time_Ms([&] {
-            ok = config::Finalize_Network_Config_Snapshot(&candidate, lua_bytes.data(), lua_writer.Length(), &error);
+            ok = config::Finalize_Network_Config_Snapshot(owner, &candidate, lua_bytes.data(), lua_writer.Length(), &error);
         });
         std::printf("network_finalize_ms=%.3f finalize_ok=%d error=%s\n", finalize_ms, ok ? 1 : 0, error.c_str());
         config::Discard_Network_Config_Snapshot(&candidate);
         if (!ok) return false;
         const double reconstruct_ms = Time_Ms([&] {
-            ok = config::Reconstruct_Active_Lua_Runtimes(&error);
+            ok = config::Reconstruct_Active_Lua_Runtimes(owner, &error);
         });
         std::printf("host_reconstruct_ms=%.3f reconstruct_ok=%d error=%s\n", reconstruct_ms, ok ? 1 : 0, error.c_str());
         return ok;
@@ -123,13 +126,15 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (vfs::Init(argv[1]) == 0) return 1;
+    auto game_storage = std::make_unique<game::s_game>();
+    auto& owner = *game_storage;
     config::s_effective_config effective;
     config::s_cfg_diagnostic diagnostic;
     bool loaded = false;
     bool startup_ok = false;
     const double startup_ms = Time_Ms([&] {
         startup_ok = config::Load_Startup_Config(
-            "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic);
+            owner, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic);
     });
     const std::chrono::duration<double, std::milli> main_to_config =
         std::chrono::steady_clock::now() - main_start;
@@ -139,7 +144,7 @@ int main(int argc, char** argv) {
         return 2;
     }
     std::printf("startup_ms=%.3f main_to_config_ms=%.3f\n", startup_ms, main_to_config_ms);
-    for (const auto& package : config::Get_Active_Config()->required_mods) {
+    for (const auto& package : config::Get_Active_Config(owner)->required_mods) {
         std::printf("package=%s version=%s\n", package.id.c_str(), package.version.c_str());
     }
     std::fflush(stdout);
@@ -148,7 +153,7 @@ int main(int argc, char** argv) {
 
     // Read_Game backs up native state before parsing; use the game's normal
     // allocation path even though this harness does not create a window.
-    allocate::Allocate_Data_Space();
+    allocate::Allocate_Data_Space(owner.world);
     std::ifstream input(argv[2], std::ios::binary);
     if (!input) return 3;
     std::vector<uint8_t> bytes(
@@ -161,7 +166,7 @@ int main(int argc, char** argv) {
     std::string error;
     bool load_ok = false;
     const double load_ms = Time_Ms([&] {
-        load_ok = SAVEGAME::Read_Game(&reader, &metadata, &settings, &seed, &error);
+        load_ok = SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &seed, &error);
     });
     std::printf("load_ms=%.3f load_ok=%d remaining=%u version=%u error=%s\n",
         load_ms,
@@ -173,16 +178,16 @@ int main(int argc, char** argv) {
     for (int index = 1; load_ok && index < load_count; ++index) {
         SERIAL::Reader_ repeated(bytes.data(), static_cast<uint32_t>(bytes.size()), "benchmark save underflow");
         const double repeated_ms = Time_Ms([&] {
-            load_ok = SAVEGAME::Read_Game(&repeated, &metadata, &settings, &seed, &error);
+            load_ok = SAVEGAME::Read_Game(owner, &repeated, &metadata, &settings, &seed, &error);
         });
         std::printf("repeat_load_ms=%.3f load_ok=%d remaining=%u error=%s\n", repeated_ms, load_ok ? 1 : 0, repeated.Remaining(), error.c_str());
         load_ok = load_ok && repeated.Remaining() == 0;
         std::fflush(stdout);
     }
-    const bool consumers_ok = load_ok && reader.Remaining() == 0 && Benchmark_Consumers_(metadata, settings, seed);
+    const bool consumers_ok = load_ok && reader.Remaining() == 0 && Benchmark_Consumers_(owner, metadata, settings, seed);
     std::fflush(stdout);
-    orion2re::lua::Shutdown_Lua();
-    config::Shutdown_Config_Loader();
+    orion2re::lua::Shutdown_Lua(owner);
+    config::Shutdown_Config_Loader(owner);
     config::Shutdown_Runtime();
     vfs::Shutdown();
     return consumers_ok ? 0 : 4;

@@ -748,7 +748,7 @@ namespace INTERNAL_STATE_DEBUG {
         }
 
         void Initialize_Event_Record_(const game::s_game_state& world, int16_t event) {
-            memset(&g_event_draft, 0, sizeof(g_event_draft));
+            g_event_draft = {};
             g_event_draft.player = legacy_world::Decode_Player_Slot(Event_Is_Global_(event)
                 ? -1
                 : (MOX::Legacy_Local_Player_Slot() >= 0 && MOX::Legacy_Local_Player_Slot() < world.player_count

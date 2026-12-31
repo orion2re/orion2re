@@ -192,8 +192,10 @@ namespace SETTLER {
                 } while (settler_idx < curr_player->settlers_freighted);
             }
 
-            for (const auto& [planet_id, arrival] : arrivals) {
-                if (arrival.count == 0) continue;
+            for (const auto planet_id : state.planet_order) {
+                const auto entry = arrivals.find(planet_id);
+                if (entry == arrivals.end() || entry->second.count == 0) continue;
+                const auto& arrival = entry->second;
                 s_MSG msg = {};
                 msg.msg_type = MSG_TYPE_COLONY;
                 msg.u.colony.planet_id = planet_id;
@@ -221,14 +223,16 @@ namespace SETTLER {
                 }
             }
 
-            for (const auto& [destination, count] : counts) {
-                const auto& [planet_id, eta] = destination;
-                s_MSG msg = {};
-                msg.msg_type = MSG_TYPE_COLONY;
-                msg.u.colony.planet_id = planet_id;
-                msg.u.colony.subtype = MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE;
-                msg.u.colony.c.settlers_enroute = {count, eta};
-                MSG_QUEUE::Add(state, player.id, msg);
+            for (const auto planet_id : state.planet_order) {
+                for (auto entry = counts.lower_bound({planet_id, 0});
+                     entry != counts.end() && entry->first.first == planet_id; ++entry) {
+                    s_MSG msg = {};
+                    msg.msg_type = MSG_TYPE_COLONY;
+                    msg.u.colony.planet_id = planet_id;
+                    msg.u.colony.subtype = MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE;
+                    msg.u.colony.c.settlers_enroute = {entry->second, entry->first.second};
+                    MSG_QUEUE::Add(state, player.id, msg);
+                }
             }
         }
     }

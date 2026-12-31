@@ -806,7 +806,8 @@ namespace INITSHIP {
 
         Get_Design_Combat_Bonuses(ship.d, &attack_bonus, &defense_bonus, &missile_defense_bonus);
 
-        if (const auto captain = game::Arrived_Captain(world, ship); captain != game::NO_LEADER) {
+        if (game::Assigned_Captain(world, ship)) {
+            const auto captain = ship.officer_id;
             const auto& leader = world.leaders.at(captain.id);
             const auto skills = leader.special_skills;
             if (skills & (LEADER_SHIP_SKILL_HELMSMAN | LEADER_SHIP_SKILL_HELMSMAN2 |

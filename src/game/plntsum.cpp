@@ -57,13 +57,18 @@ namespace PLNTSUM {
                     char special_buf[80];
 
                     if (world.stars.at(game::Star_Key_At_Row(world, star_idx)).system_special == SYSTEM_SPECIAL_SPACE_MONSTER) {
-                        int16_t ship_idx = HAROLD::First_Monster_Orbiting_Star(world, planet->star_id);
-                        if (ship_idx != -1) {
-                            special_str = ship_slots::At(world, ship_idx).d.name;
-                        } else if (special_id == SYSTEM_SPECIAL_ANCIENT_ARTIFACTS) {
+                        for (const auto key : world.ship_slots) {
+                            const auto ship = world.ships.find(key);
+                            if (ship != world.ships.end() && ship->second.status == 0 &&
+                                game::Ship_Orbit_Row(world, ship->second.position) == star_idx) {
+                                special_str = ship->second.d.name;
+                                break;
+                            }
+                        }
+                        if (!special_str && special_id == SYSTEM_SPECIAL_ANCIENT_ARTIFACTS) {
                             strlcpy(special_buf, HAROLD::H_Message(140), sizeof(special_buf));
                             special_str = special_buf;
-                        } else {
+                        } else if (!special_str) {
                             special_str = MOX::planet_special_string[special_id];
                         }
                     } else if (planet->planet_special == special_id) {

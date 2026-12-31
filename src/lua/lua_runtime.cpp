@@ -43,6 +43,7 @@ namespace orion2re::lua {
         void* argument_user_data = nullptr;
         const MAPGEN::s_map_generation* galaxy_generation = nullptr;
         ::game::s_game_state* map_world = nullptr;
+        const uint64_t* storage_ship_generations = nullptr;
         uint64_t ship_world = 0;
         game::internal::s_topology_identity* topology = nullptr;
         ::game::s_ruleset_context* ruleset = nullptr;
@@ -1519,7 +1520,7 @@ namespace orion2re::lua {
     bool Execute_Runtime_Operation(s_lua_runtime_state* runtime,
         t_lua_state_operation operation,
         void* user_data,
-        s_lua_result* result, ::game::s_game_state* world) {
+        s_lua_result* result, ::game::s_game_state* world, const uint64_t* ship_generations) {
         if (runtime == nullptr || operation == nullptr || result == nullptr) {
             return false;
         }
@@ -1531,9 +1532,12 @@ namespace orion2re::lua {
         lua_settop(lua_state, 0);
         lua_pushcfunction(lua_state, Execute_Operation);
         auto* prior_world = runtime->map_world;
+        const auto* prior_ship_generations = runtime->storage_ship_generations;
         runtime->map_world = world;
+        runtime->storage_ship_generations = ship_generations;
         const int status = lua_pcall(lua_state, 0, 0, 0);
         runtime->map_world = prior_world;
+        runtime->storage_ship_generations = prior_ship_generations;
         if (status != LUA_OK) {
             result->error = Status_Error(status, runtime);
             result->diagnostic = Diagnostic_Text(lua_state, &runtime->limits);
@@ -1664,6 +1668,11 @@ namespace orion2re::lua {
     ::game::s_game_state* Runtime_Map_World(lua_State* lua_state) {
         const auto* runtime = Runtime_For_State(lua_state);
         return runtime ? runtime->map_world : nullptr;
+    }
+
+    const uint64_t* Runtime_Storage_Ship_Generations(lua_State* lua_state) {
+        const auto* runtime = Runtime_For_State(lua_state);
+        return runtime ? runtime->storage_ship_generations : nullptr;
     }
 
     uint64_t Runtime_Ship_World(lua_State* lua_state) {

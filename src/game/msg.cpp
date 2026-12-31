@@ -505,7 +505,7 @@ namespace MSG_ {
         return;
     }
 
-    void Add_Ongoing_Event_Msgs(game::s_game_state& state) {
+    void Add_Ongoing_Event_Msgs(game::s_game_state& state, bool april_fools) {
         s_MSG msg;
         const auto broadcast = [&state](const s_MSG& notice) {
             for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
@@ -560,17 +560,10 @@ namespace MSG_ {
                 broadcast(msg);
             }
         }
-        if (state.stardate == 35023) {
-            time_t current_time = time(NULL);
-            const tm* time_info = localtime(&current_time);
-
-            if (time_info && time_info->tm_mon == 3 /* April */ && time_info->tm_mday == 1) {
-                s_MSG msg{};
-                msg.msg_type = MSG_TYPE_APRIL1;
-                for (int16_t i = 0; i < state.player_count; ++i) {
-                    MSG_QUEUE::Add(state, state.players[i].id, msg);
-                }
-            }
+        if (state.stardate == 35023 && april_fools) {
+            s_MSG msg{};
+            msg.msg_type = MSG_TYPE_APRIL1;
+            broadcast(msg);
         }
     }
 

@@ -2245,6 +2245,11 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(config::Load_Startup_Config(files.owner,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_CHECK_FALSE(loaded);
+        orion2re::lua::s_lua_save_snapshot snapshot;
+        std::string error;
+        DOCTEST_REQUIRE_MESSAGE(orion2re::lua::Capture_Lua_Save_Snapshot(files.owner, &snapshot, &error), error);
+        DOCTEST_CHECK(snapshot.storage.empty());
+        DOCTEST_CHECK(snapshot.registry.runtime_packages.empty());
     }
 
     DOCTEST_TEST_CASE("optional user config loads without a main config and can enable mods") {
@@ -3130,12 +3135,10 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
 
         files.Write("data/orion2re.cfg", "enable added;\n");
-        DOCTEST_CHECK_FALSE(config::Reload_Active_Config_Groups(files.owner, false, &diagnostic));
-        DOCTEST_CHECK(diagnostic.message ==
-            "active package order changed; restart or perform a full load");
-        DOCTEST_CHECK(COMBINIT::scroll_interval == 2);
+        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(files.owner, false, &diagnostic));
+        DOCTEST_CHECK(COMBINIT::scroll_interval == 1);
         DOCTEST_CHECK(Read_Vfs_Text_("resource.txt") == "base");
-        DOCTEST_CHECK(config::Get_Active_Config()->package_order.empty());
+        DOCTEST_CHECK(config::Get_Active_Config(files.owner)->package_order.empty());
     }
 
     DOCTEST_TEST_CASE("snapshot reapplication replaces package layers and reload keeps them") {
@@ -3188,10 +3191,10 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         // Alt+RE rereads the saved mod's settings, not the unchanged launch selection.
         files.Write("data/mods/saved/config/main.cfg",
             "enable not_installed;\ninterface scroll_interval = 10;\n");
-        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(files.owner, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 10);
         DOCTEST_CHECK(Read_Vfs_Text_("resource.txt") == "saved");
-        DOCTEST_CHECK(config::Get_Active_Config()->required_mods == required_mods);
+        DOCTEST_CHECK(config::Get_Active_Config(files.owner)->required_mods == required_mods);
 
         const std::vector<config::s_mod_requirement> no_required_mods;
         DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(
@@ -3199,7 +3202,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(COMBINIT::scroll_interval == 1);
         DOCTEST_CHECK(vfs::File_Exists("resource.txt") == 0);
         DOCTEST_CHECK(config::Get_Active_Config(files.owner)->package_order.empty());
-        DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 3);
+        DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 4);
     }
 
     DOCTEST_TEST_CASE("snapshot reapplication preserves local Lua hash override") {

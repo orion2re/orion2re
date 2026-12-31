@@ -538,33 +538,33 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty cancellation replies report
         for (int16_t kind : {1, 7, 9}) {
             DOCTEST_CAPTURE(kind);
             DOCTEST_CAPTURE(retaliates);
-            TEST_DIPLOMAC::Reset_();
-            auto& human = MOX::player[0];
-            auto& ai = MOX::player[1];
+            Reset();
+            auto& human = world.players[0];
+            auto& ai = world.players[1];
             human.objectives = PLAYER_OBJECTIVE_HUMAN;
             ai.personality = PLAYER_PERSONALITY_ERRATIC;
             human.total_ship_strength[1] = 1000;
             ai.total_ship_strength[0] = 100;
             human.treaty[1] = ai.treaty[0] = kind == 7 ? 2 : 0;
-            game_random::Set_Random_Seed(retaliates ? 14 : 0);
+            world.random_seed = retaliates ? 14 : 0;
             int16_t response = 0;
             switch (kind) {
                 case 1:
-                    diplomac::Get_Break_Treaty_Message(0, 1, &response);
+                    diplomac::Get_Break_Treaty_Message(world, game::id_player{0}, game::id_player{1}, &response);
                     DOCTEST_CHECK(response == (retaliates ? 155 : 153));
                     DOCTEST_CHECK(human.dishonored_flag[1] == 1);
                     DOCTEST_CHECK(ai.dishonored_flag[0] == 1);
                     break;
                 case 7:
                     human.research_treaty[1] = ai.research_treaty[0] = 1;
-                    diplomac::Get_Break_Trade_Message(0, 1, &response);
+                    diplomac::Get_Break_Trade_Message(world, game::id_player{0}, game::id_player{1}, &response);
                     DOCTEST_CHECK(response == (retaliates ? 157 : 156));
                     DOCTEST_CHECK(human.treaty[1] == (retaliates ? 0 : 2));
                     DOCTEST_CHECK(human.research_treaty[1] == 1);
                     DOCTEST_CHECK(ai.research_treaty[0] == 1);
                     break;
                 case 9:
-                    diplomac::Get_Break_Tribute_Treaty_Message(0, 1, &response);
+                    diplomac::Get_Break_Tribute_Treaty_Message(world, game::id_player{0}, game::id_player{1}, &response);
                     DOCTEST_CHECK(response == (retaliates ? 173 : 171));
                     break;
             }
@@ -575,42 +575,40 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty cancellation replies report
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "honoring an alliance updates the attacked recipient's war message target") {
-    TEST_DIPLOMAC::Reset_();
-    MOX::NUM_PLAYERS = 4;
-    constexpr int16_t attacker = 0;
-    constexpr int16_t ally = 1;
-    constexpr int16_t recipient = 2;
-    constexpr int16_t stale_target = 3;
-    auto& ai = MOX::player[attacker];
-    auto& human = MOX::player[recipient];
+    Reset();
+    world.player_count = 4;
+    constexpr uint32_t attacker = 0, ally = 1, recipient = 2;
+    constexpr game::id_player stale_target{3};
+    auto& ai = world.players[attacker];
+    auto& human = world.players[recipient];
     human.objectives = PLAYER_OBJECTIVE_HUMAN;
-    ai.treaty[ally] = MOX::player[ally].treaty[attacker] = 2;
-    MOX::player[ally].treaty[recipient] = human.treaty[ally] = 4;
+    ai.treaty[ally] = world.players[ally].treaty[attacker] = 2;
+    world.players[ally].treaty[recipient] = human.treaty[ally] = 4;
     ai.contact[recipient] = human.contact[attacker] = 1;
     ai.within_range[recipient] = 1;
     ai.diplomacy_proposal_war_player[recipient] = stale_target;
     ai.diplomacy_proposal_war_player[ally] = stale_target;
-    npcdiplo::Honor_Alliances(attacker, ally);
+    npcdiplo::Honor_Alliances(world, game::id_player{attacker}, game::id_player{ally});
     DOCTEST_CHECK(ai.treaty[recipient] >= 4);
     DOCTEST_CHECK(ai.diplomacy_incident[recipient] == 19);
-    DOCTEST_CHECK(ai.diplomacy_proposal_war_player[recipient] == recipient);
+    DOCTEST_CHECK(ai.diplomacy_proposal_war_player[recipient] == game::id_player{recipient});
     DOCTEST_CHECK(ai.diplomacy_proposal_war_player[ally] == stale_target);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "sneak attack reasons distinguish direct and third-party betrayal") {
-    MOX::stardate = 35001;
-    for (int8_t betrayed_empire : {0, 2}) {
-        TEST_DIPLOMAC::Reset_();
-        MOX::NUM_PLAYERS = 3;
-        auto& attacker = MOX::player[0];
+    for (uint32_t betrayed_empire : {0u, 2u}) {
+        Reset();
+        world.stardate = 35001;
+        world.player_count = 3;
+        auto& attacker = world.players[0];
         attacker.personality = PLAYER_PERSONALITY_AGGRESSIVE;
         attacker.trust_worthiness[1] = -100;
-        attacker.trust_breaker_player[1] = betrayed_empire;
+        attacker.trust_breaker_player[1] = game::id_player{betrayed_empire};
         attacker.last_diplomacy_threat_turn[1] = 30;
         int16_t score = 0;
         int16_t message = 0;
-        int16_t unused = 0;
-        DOCTEST_CHECK(diplomac::Sneak_Attack_Evaluations(0, 1, &score, &message, &unused) != 0);
+        diplomac::s_demand_draft draft{};
+        DOCTEST_CHECK(diplomac::Sneak_Attack_Evaluations(world, game::id_player{0}, game::id_player{1}, &score, &message, draft) != 0);
         DOCTEST_CHECK(message == (betrayed_empire == 0 ? 176 : 177));
     }
 }
@@ -636,16 +634,15 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "sneak attack population advantage 
     };
     for (const auto& test_case : cases) {
         DOCTEST_INFO(std::string(test_case.description));
-        TEST_DIPLOMAC::Reset_();
-        MOX::stardate = 35001;
-        MOX::NUM_PLAYERS = 4; // Three active AIs keep the separate few-rivals bonus out of this case.
-        constexpr int16_t attacker_idx = 1;
-        constexpr int16_t target_idx = 2;
-        for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
-            MOX::player[i].objectives = PLAYER_OBJECTIVE_MILITARIST;
+        Reset();
+        world.stardate = 35001;
+        world.player_count = 4; // Three active AIs keep the separate few-rivals bonus out of this case.
+        constexpr uint32_t attacker_idx = 1, target_idx = 2;
+        for (int16_t i = 0; i < world.player_count; ++i) {
+            world.players[i].objectives = PLAYER_OBJECTIVE_MILITARIST;
         }
-        auto& attacker = MOX::player[attacker_idx];
-        auto& target = MOX::player[target_idx];
+        auto& attacker = world.players[attacker_idx];
+        auto& target = world.players[target_idx];
         target.objectives = PLAYER_OBJECTIVE_HUMAN;
         attacker.total_pop = test_case.attacker_pop;
         target.total_pop = test_case.target_pop;
@@ -657,8 +654,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "sneak attack population advantage 
 
         int16_t threshold = 0;
         int16_t message = 0;
-        int16_t unused = 0;
-        DOCTEST_REQUIRE(diplomac::Sneak_Attack_Evaluations(attacker_idx, target_idx, &threshold, &message, &unused) != 0);
+        diplomac::s_demand_draft draft{};
+        DOCTEST_REQUIRE(diplomac::Sneak_Attack_Evaluations(world, game::id_player{attacker_idx}, game::id_player{target_idx}, &threshold, &message, draft) != 0);
         DOCTEST_CHECK(threshold == test_case.expected_threshold);
     }
 }
@@ -677,17 +674,17 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "AI tribute cannot be re-signed wit
     for (const auto& test_case : cases) {
         DOCTEST_CAPTURE(test_case.existing_tribute);
         DOCTEST_CAPTURE(test_case.other_tribute);
-        TEST_DIPLOMAC::Reset_();
-        MOX::NUM_PLAYERS = 3;
-        MOX::stardate = 35001;
-        MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+        Reset();
+        world.player_count = 3;
+        world.stardate = 35001;
+        world.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
         constexpr int16_t payer_idx = 0;
         constexpr int16_t recipient_idx = 1;
         constexpr int16_t other_idx = 2;
-        auto& payer = MOX::player[payer_idx];
-        auto& recipient = MOX::player[recipient_idx];
+        auto& payer = world.players[payer_idx];
+        auto& recipient = world.players[recipient_idx];
         payer.personality = recipient.personality = PLAYER_PERSONALITY_AGGRESSIVE;
-        MOX::player[other_idx].objectives = PLAYER_OBJECTIVE_HUMAN;
+        world.players[other_idx].objectives = PLAYER_OBJECTIVE_HUMAN;
         payer.contact[recipient_idx] = recipient.contact[payer_idx] = 1;
         payer.treaty[recipient_idx] = recipient.treaty[payer_idx] = 2;
         payer.relations[recipient_idx] = recipient.relations[payer_idx] = 50;
@@ -699,9 +696,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "AI tribute cannot be re-signed wit
         payer.tribute_treaty[recipient_idx] = test_case.existing_tribute;
         payer.tribute_treaty[other_idx] = test_case.other_tribute;
         // The first pair passes the negotiation gate and rolls high enough to sign tribute.
-        game_random::Set_Random_Seed(0);
+        world.random_seed = 0;
 
-        npcdiplo::NPC_To_NPC_Treaty_Negotiations();
+        npcdiplo::NPC_To_NPC_Treaty_Negotiations(world);
 
         DOCTEST_CHECK(payer.tribute_treaty[recipient_idx] == (test_case.signs_tribute ? 2 : test_case.existing_tribute));
         DOCTEST_CHECK(payer.tribute_treaty[other_idx] == test_case.other_tribute);
@@ -716,18 +713,18 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "AI tribute cannot be re-signed wit
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "active AI tribute counts as an agreement for threats") {
     for (int16_t tribute : {-1, 0, 1, 2}) {
         DOCTEST_CAPTURE(tribute);
-        TEST_DIPLOMAC::Reset_();
-        auto& payer = MOX::player[0];
+        Reset();
+        auto& payer = world.players[0];
         payer.personality = PLAYER_PERSONALITY_PACIFIST;
         payer.diplomacy_incident[1] = 1;
         payer.diplomacy_severity[1] = -1; // Cannot pass the ordinary pacifist threat roll.
         payer.tribute_treaty[1] = tribute;
 
-        npcdiplo::NPC_Threats();
+        npcdiplo::NPC_Threats(world);
 
         const int expected = tribute > 0 ? 2 : 0;
         DOCTEST_CHECK(payer.threats[1] == expected);
-        DOCTEST_CHECK(MOX::player[1].threats[0] == expected);
+        DOCTEST_CHECK(world.players[1].threats[0] == expected);
     }
 }
 

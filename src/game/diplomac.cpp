@@ -259,7 +259,7 @@ namespace diplomac {
 
     static void Clear_Last_Threat_Turn(game::s_game_state& state, game::id_player player, game::id_player target);
 
-    static int16_t Sneak_Attack_Evaluations(game::s_game_state& state, game::id_player player_key, game::id_player target_key,
+    int16_t Sneak_Attack_Evaluations(game::s_game_state& state, game::id_player player_key, game::id_player target_key,
         int16_t* out_eval_threshold, int16_t* out_message_id, s_demand_draft& draft) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
@@ -334,11 +334,12 @@ namespace diplomac {
         int16_t trust_mod = (player.trust_worthiness[target_idx] * 3) / 5;
         if (trust_mod < min_mod && legacy_world::Encode_Player_Slot(player.trust_breaker_player[target_idx]) != -1) {
             min_mod = trust_mod;
-            msg_id = 176 /* 0xB0 */ + (legacy_world::Encode_Player_Slot(player.trust_breaker_player[target_idx]) == player_idx);
+            msg_id = player.trust_breaker_player[target_idx] == player_key ? 176 : 177;
         }
         score += trust_mod;
 
-        if ((Fleet_Strength_Comparison(state, player_key, target_key) >= 300 || player.total_pop * 3 <= player.total_pop * 2) &&
+        const auto comparison_population = sneak_attack_population_check ? state.players[target_idx].total_pop : player.total_pop;
+        if ((Fleet_Strength_Comparison(state, player_key, target_key) >= 300 || comparison_population * 3 <= player.total_pop * 2) &&
             player.personality != PLAYER_PERSONALITY_PACIFIST) {
             int16_t str_mod = (int16_t)(Fleet_Strength_Comparison(state, player_key, target_key) / -40);
             if (str_mod < min_mod) {
@@ -2197,10 +2198,10 @@ namespace diplomac {
                     if (threat) {
                         game::id_colony col_idx = state.planets.at(threat->attack.planet_id).colony_id;
                         if (col_idx != game::NO_COLONY) {
-                            const auto star_index = threat->source_star.id;
-                            if (star_index < MAX_STARS && state.colonies.at(col_idx).n_pops > 4 && threat->attack.strength_ratio_percent > 100) {
+                            const auto star_index = game::Star_Slot(state, threat->source_star);
+                            if (star_index >= 0 && star_index < MAX_STARS && state.colonies.at(col_idx).n_pops > 4 && threat->attack.strength_ratio_percent > 100) {
                                 int amount = -((state.colonies.at(col_idx).n_pops - 4) + (threat->attack.strength_ratio_percent / 50));
-                                Change_Relations(state, amount, first.id, second.id, 5, star_index, 0);
+                                Change_Relations(state, amount, first.id, second.id, 5, static_cast<int16_t>(star_index), 0);
                             }
                         }
                     }
@@ -2567,11 +2568,8 @@ namespace diplomac {
         if (war_roll <= war_chance && treaty_break_score > 100) {
             diplomac::Declare_War(world, victim_key, actor_key);
             *msg_id = 155 /* 0x9b */;
-        }
-
-        *msg_id = 154 /* 0x9a */;
-        if (world.players[actor_idx].personality != PLAYER_PERSONALITY_HONORABLE) {
-            *msg_id = 153 /* 0x99 */;
+        } else {
+            *msg_id = personality_idx == PLAYER_PERSONALITY_HONORABLE ? 154 : 153;
         }
 
         world.players[victim_idx].dishonored_flag[actor_idx] = 1;
@@ -2637,12 +2635,6 @@ namespace diplomac {
         if (personality_threshold >= random_150 && score > 75) {
             Declare_War(world, other_player_key, acting_player_key);
             *out_msg_id = 173 /* 0xAD MSG_WAR_BREAK_TRIBUTE */;
-        }
-
-        // Note: The following logic checks the acting player's personality and sets the message ID,
-        // effectively overwriting the value 173 (MSG_WAR_BREAK_TRIBUTE) if war was declared.
-        if (world.players[acting_player_idx].personality == PLAYER_PERSONALITY_HONORABLE) {
-            *out_msg_id = 172 /* 0xAC MSG_PERSONALITY_BREAK_TRIBUTE_AGGRESSIVE */;
         } else {
             *out_msg_id = personality == PLAYER_PERSONALITY_HONORABLE ? 172 : 171;
         }

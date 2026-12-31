@@ -108,6 +108,6 @@ namespace platform {
     void __cdecl Prepare_Exit();
     void __cdecl Update_Cursor_Image();
     void Toggle_Pages_Stub(game::s_game& owner);
-    int Run_Main_Loop(game::s_game& owner, const char* command_line);
+    int Run_Main_Loop(game::s_game& owner, const char* command_line, bool use_bundle_icon = false);
     void __cdecl Copy_Dwords(uint32_t* destination, const uint32_t* source, uint32_t dword_count);
 } // namespace platform

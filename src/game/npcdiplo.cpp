@@ -74,7 +74,7 @@ namespace npcdiplo {
         }
     }
 
-    static void NPC_Threats(game::s_game_state& state) {
+    void NPC_Threats(game::s_game_state& state) {
         for (int p1_idx = 0; p1_idx < state.player_count; ++p1_idx) {
             s_player& p1 = state.players[p1_idx];
             if (p1.objectives == PLAYER_OBJECTIVE_HUMAN) {
@@ -585,7 +585,7 @@ namespace npcdiplo {
         }
     }
 
-    static void Honor_Alliances(game::s_game_state& state, game::id_player player, game::id_player ally) {
+    void Honor_Alliances(game::s_game_state& state, game::id_player player, game::id_player ally) {
         const auto player_idx = player.id;
         const auto ally_idx = ally.id;
         auto& first = state.players[player_idx];
@@ -603,14 +603,14 @@ namespace npcdiplo {
                         diplomac::Change_Relations(state, -10000, enemy.id, player, 19 /* 0x13 */, 0, 0);
                     }
 
-                    first.diplomacy_proposal_war_player[ally_idx] = enemy.id;
+                    first.diplomacy_proposal_war_player[i] = enemy.id;
                     diplomac::Declare_War(state, player, enemy.id);
                 }
             }
         }
     }
 
-    static void NPC_To_NPC_Treaty_Negotiations(game::s_game_state& state) {
+    void NPC_To_NPC_Treaty_Negotiations(game::s_game_state& state) {
         auto& players = state.players;
         const auto count = state.player_count;
         const auto difficulty = state.rules.game_difficulty;
@@ -653,14 +653,14 @@ namespace npcdiplo {
                                 if (players[k].objectives == PLAYER_OBJECTIVE_HUMAN) {
                                     num_player_allies++;
                                 } else {
-                                    ai_war_count++;
+                                    num_nonplayer_allies++;
                                 }
                             }
                             if (plr_i.treaty[k] >= 4) {
                                 if (players[k].objectives == PLAYER_OBJECTIVE_HUMAN) {
                                     num_player_allies++;
                                 } else {
-                                    ai_war_count++;
+                                    num_nonplayer_allies++;
                                 }
                             }
                         }
@@ -698,17 +698,7 @@ namespace npcdiplo {
                         diplodef::personality_relation_modifiers[(uint8_t)plr_i.personality] +
                         plr_i.treaty_modifier[j] + game_random::Random(state, 100);
 
-                    bool is_paying_tribute = false;
-                    if (count > 0) {
-                        int16_t n = count;
-                        do {
-                            if (plr_i.tribute_treaty[j] < 0) {
-                                is_paying_tribute = true;
-                            }
-                        } while (--n != 0);
-                    }
-
-                    if (tribute_score_val > 150 && !is_paying_tribute) {
+                    if (tribute_score_val > 150 && plr_i.tribute_treaty[j] <= 0) {
                         if (diplomac::Fleet_Strength_Comparison(state, plr_i.id, plr_j.id) < 100) {
                             if (plr_i.bc_produced < plr_j.bc_produced &&
                                 (int32_t)game_random::Random(state, 20) <= difficulty + 1) {

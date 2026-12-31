@@ -23,7 +23,8 @@ namespace SERIAL {
         slot.allocated_to = game::id_player{0};
         // A historical empty record can have zero in the planet link, even
         // though zero in a live record refers to planet 0.
-        return slot == s_colony{.planet_id = game::id_planet{0}};
+        return slot == s_colony{.planet_id = game::id_planet{0}, .legacy_officer_slot = 0} ||
+            slot == s_colony{.planet_id = game::id_planet{0}};
     }
 
     inline void Write_Colony_Fields(Writer_& writer, const s_colony& colony, const game::s_game_state* state = nullptr) {

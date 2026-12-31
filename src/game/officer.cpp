@@ -1545,7 +1545,9 @@ namespace OFFICER {
         if (key.id >= state.leaders.size()) return 5;
         const auto* source = previous ? [&] { const auto entry = state.ships.find(previous->ship_location.get()); return entry == state.ships.end() ? nullptr : &entry->second; }()
             : game::Find_Leader_Ship(state, state.leaders.at(key.id));
-        const bool at_same_place = source && source->x == ship.x && source->y == ship.y;
+        const bool retained_captain = !source && ship.officer_id == key &&
+            game::Can_Command_Ship(state.leaders.at(key.id), ship);
+        const bool at_same_place = retained_captain || (source && source->x == ship.x && source->y == ship.y);
         if (!previous) {
             return at_same_place ? 0 : 5;
         }

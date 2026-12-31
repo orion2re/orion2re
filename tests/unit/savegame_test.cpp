@@ -1315,21 +1315,23 @@ DOCTEST_TEST_CASE("historical colony blocks preserve occupied slots and skip hol
     for (const uint16_t version : {0, 7}) {
         DOCTEST_CAPTURE(version);
         const auto record_bytes = SERIAL::LEGACY_COLONY_BYTES - (version == 0);
-        constexpr uint16_t slots = 3;
+        constexpr uint16_t slots = 4;
         const auto records = version == 0 ? ORIGINAL_MAX_COLONIES : slots;
         std::vector<uint8_t> bytes(sizeof(uint16_t) + records * record_bytes);
         SERIAL::Writer_ writer(bytes.data(), bytes.size(), "historical colony overflow");
         writer.Write_Uint16(slots);
 
         for (int i = 0; i < records; ++i) {
-            s_colony colony{.planet_id = game::id_planet{0}};
-            if (i == 1) {
-                colony.allocated_to = legacy_world::Decode_Player_Slot(5); // Reserved but never populated.
-            } else {
-                colony.planet_id = game::id_planet{i == 0 ? 0u : 12u};
-                colony.legacy_officer_slot = -1;
-                colony.n_pops = 1;
+            if (i == 1 || i == 3) {
+                std::array<uint8_t, SERIAL::LEGACY_COLONY_BYTES> record{};
+                if (i == 1) record[1] = 5; // Literal legacy reservation.
+                writer.Write_Bytes(record.data(), record_bytes);
+                continue;
             }
+            s_colony colony{.planet_id = game::id_planet{0}};
+            colony.planet_id = game::id_planet{i == 0 ? 0u : 12u};
+            colony.legacy_officer_slot = 0;
+            colony.n_pops = 1;
             std::array<uint8_t, SERIAL::COLONY_FIELDS_BYTES> record{};
             SERIAL::Writer_ record_writer(record.data(), record.size(), "colony record overflow");
             SERIAL::Write_Colony_Fields(record_writer, colony);
@@ -1347,10 +1349,11 @@ DOCTEST_TEST_CASE("historical colony blocks preserve occupied slots and skip hol
         DOCTEST_REQUIRE(state.colonies.size() == 2);
         DOCTEST_CHECK(state.colonies.at(game::id_colony{0}).planet_id == game::id_planet{0});
         DOCTEST_CHECK_FALSE(state.colonies.contains(game::id_colony{1}));
+        DOCTEST_CHECK_FALSE(state.colonies.contains(game::id_colony{3}));
         DOCTEST_REQUIRE(state.colony_reservations[5].size() == 1);
-        DOCTEST_CHECK(state.colony_reservations[5].front() == game::id_colony{3});
+        DOCTEST_CHECK(state.colony_reservations[5].front() == game::id_colony{4});
         DOCTEST_CHECK(state.colonies.at(game::id_colony{2}).planet_id == game::id_planet{12});
-        DOCTEST_CHECK(game::Create_Colony(state, {}) == game::id_colony{3});
+        DOCTEST_CHECK(game::Create_Colony(state, {}) == game::id_colony{4});
     }
 }
 
@@ -1811,8 +1814,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "version 9 preserves game origin and r
     DOCTEST_REQUIRE(SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
         game_origin::state, &writer, description, 123));
     bytes.resize(writer.Length());
-    const size_t origin_offset = bytes.size() -
-        (MAX_SHIPS - MOX::NUM_SHIPS) - SAVEGAME::SECTION_HEADER_SIZE - game_origin::SERIALIZED_SIZE;
+    const size_t origin_offset = bytes.size() - game_origin::SERIALIZED_SIZE;
     game_origin::state.date = {2027, 1, 2};
     strlcpy(game_origin::state.player_names, "_different", sizeof(game_origin::state.player_names));
     world.council = {};
@@ -2020,11 +2022,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "save versions 5 and 6 preserve ship l
         game_origin::state, &old_writer, description, 0x12345678));
     const uint32_t old_size = Strip_Leader_Ids_(world, bytes.get(), Strip_Planet_Ids_(bytes.get(), Pack_Freight_For_Older_Save_(world, bytes.get(), old_writer.Length())));
     memcpy(bytes.get() + version_offset, &old_version, sizeof(old_version));
-    const uint32_t tail_size = MAX_SHIPS - MOX::NUM_SHIPS;
-    SERIAL::Writer_ optional_header(bytes.get() + old_writer.Length() - tail_size - SAVEGAME::SECTION_HEADER_SIZE,
-        SAVEGAME::SECTION_HEADER_SIZE,
-        "test section overflow");
-    SAVEGAME::Write_Section_Header(&optional_header, 0, SAVEGAME::SECTION_FORMAT_VERSION, 0, tail_size);
 
     Bind_State_(world, *actual);
     Clear_State_(world, *actual);
@@ -2382,9 +2379,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "latest and version 0 save streams res
         sizeof(uint32_t) + sizeof(SAVEGAME::s_metadata::description) +
         sizeof(int32_t) + sizeof(int8_t) + sizeof(uint16_t);
     constexpr uint32_t fake_lua_snapshot_size = sizeof(uint32_t);
-    const uint32_t ship_slot_reservations_size = MAX_SHIPS - MOX::NUM_SHIPS;
     const uint32_t extension_size = SAVEGAME::Extension_Size(
-        saved_config_size + fake_lua_snapshot_size + game_origin::SERIALIZED_SIZE + ship_slot_reservations_size, 4);
+        saved_config_size + fake_lua_snapshot_size + game_origin::SERIALIZED_SIZE, 3);
     DOCTEST_REQUIRE(extension_size != 0);
     const uint32_t extension_offset = writer.Length() - extension_size;
     constexpr uint32_t colonies_offset = versioned_game_header_size +
@@ -2420,7 +2416,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "latest and version 0 save streams res
         &section_count,
         &extension_diagnostic));
     DOCTEST_CHECK((extension_reader.Remaining() == 0));
-    DOCTEST_REQUIRE(section_count == 4);
+    DOCTEST_REQUIRE(section_count == 3);
     DOCTEST_CHECK((sections[0].type == SAVEGAME::SECTION_TYPE_CONFIG));
     DOCTEST_CHECK((sections[0].version == SAVEGAME::SECTION_FORMAT_VERSION));
     DOCTEST_CHECK((sections[0].flags == SAVEGAME::SECTION_FLAG_REQUIRED));
@@ -2431,10 +2427,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "latest and version 0 save streams res
     DOCTEST_CHECK((sections[1].size == fake_lua_snapshot_size));
     DOCTEST_CHECK(sections[2].type == SAVEGAME::SECTION_TYPE_ORIGIN);
     DOCTEST_CHECK(sections[2].size == game_origin::SERIALIZED_SIZE);
-    DOCTEST_CHECK(sections[3].type == SAVEGAME::SECTION_TYPE_SHIP_SLOT_RESERVATIONS);
-    DOCTEST_CHECK(sections[3].version == SAVEGAME::SHIP_SLOT_RESERVATIONS_SECTION_VERSION);
-    DOCTEST_CHECK(sections[3].flags == 0);
-    DOCTEST_REQUIRE(sections[3].size == ship_slot_reservations_size);
     DOCTEST_CHECK(extension_offset > versioned_game_header_size);
 
     constexpr uint32_t antaran_runtime_state_size =
@@ -2591,7 +2583,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "latest and version 0 save streams res
         DOCTEST_CHECK((reader.Length() == size));
         DOCTEST_CHECK((metadata.header == (format == 1 ? SAVEGAME::LEGACY_HEADER : SAVEGAME::VERSIONED_HEADER)));
         DOCTEST_CHECK((metadata.version == (format == 0 ? SAVEGAME::CURRENT_VERSION : 0)));
-        DOCTEST_CHECK(metadata.has_ship_slot_reservations == (format == 0));
         DOCTEST_CHECK((memcmp(metadata.description, description, sizeof(description)) == 0));
         DOCTEST_CHECK((metadata.stardate == 35123));
         DOCTEST_CHECK(world.stardate == metadata.stardate);
@@ -2830,18 +2821,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "latest and version 0 save streams res
         DOCTEST_CHECK(world.planets.size() == 1);
         DOCTEST_CHECK((world.planets.at(game::id_planet{0}).food_per_farmer == 77));
         DOCTEST_CHECK(MOX::cur_map_x == 321);
-        DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
-    }
-
-    {
-        std::vector<uint8_t> changed(versioned, versioned + writer.Length());
-        changed[sections[3].data - versioned] = MAX_PLAYERS + 1;
-        actual.ships[MAX_SHIPS - 1].owner = 3;
-        SERIAL::Reader_ reader(changed.data(), changed.size(), "test reservation section underflow");
-        std::string error;
-        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &error));
-        DOCTEST_CHECK(error.find("ship slot reservations") != std::string::npos);
-        DOCTEST_CHECK(actual.ships[MAX_SHIPS - 1].owner == 3);
         DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
     }
 

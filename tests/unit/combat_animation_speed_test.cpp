@@ -131,13 +131,15 @@ DOCTEST_TEST_CASE("Auto skips beams that cannot damage planetary defenses") {
     s_combat_state state;
     test::s_saved_value saved_colony{MOX::cmbt_colony_id};
     test::s_saved_value saved_damper_ratio{CMBTFIRE::damper_field_ratio};
-    MOX::cmbt_colony_id = 0;
+    MOX::cmbt_colony_id = game::id_colony{0};
     MOX::combat_total_ship_count = 2;
     CMBTFIRE::damper_field_ratio = 25;
-    state.colonies[0].buildings[BUILDING_GROUND_BATTERIES] = 1;
+    auto& colony = state.colonies[0];
+    colony.planet_id = *game::Create_Planet(state.world, {.planet_type = PLANET_TYPE_PLANET});
+    colony.buildings[BUILDING_GROUND_BATTERIES] = 1;
     auto& planet = state.combat[0];
     planet.unit_status = 0;
-    planet.owner = 1;
+    planet.owner = game::owner_slot{1};
     planet.x = 12;
     planet.shield_arc_max = 7;
     planet.shield_arc_current[0] = 10;
@@ -150,27 +152,27 @@ DOCTEST_TEST_CASE("Auto skips beams that cannot damage planetary defenses") {
     int32_t score;
 
     DOCTEST_SUBCASE("the live shield absorbs the full hit") {
-        DOCTEST_CHECK(CMBTAI::Get_Current_Ship_Target(1, -1, &score) == -1);
+        DOCTEST_CHECK(CMBTAI::Get_Current_Ship_Target(state.world, 1, -1, &score) == -1);
     }
     DOCTEST_SUBCASE("shield piercing does not bypass planetary absorption") {
         slot.specials = WEAPON_MOD_FLAG_SHIELD_PIERCING;
-        DOCTEST_CHECK(CMBTAI::Get_Current_Ship_Target(1, -1, &score) == -1);
+        DOCTEST_CHECK(CMBTAI::Get_Current_Ship_Target(state.world, 1, -1, &score) == -1);
     }
     DOCTEST_SUBCASE("anti-shield beams cannot damage installations") {
         planet.shield_arc_current[0] = 0;
         beam.natural_mods |= WEAPON_NATURAL_FLAG_ANTI_SHIELD;
-        DOCTEST_CHECK(CMBTAI::Get_Current_Ship_Target(1, -1, &score) == -1);
+        DOCTEST_CHECK(CMBTAI::Get_Current_Ship_Target(state.world, 1, -1, &score) == -1);
     }
     DOCTEST_SUBCASE("a stronger beam can still target the planet") {
         beam.max_damage = 22;
-        DOCTEST_CHECK(CMBTAI::Get_Current_Ship_Target(1, -1, &score) == 0);
+        DOCTEST_CHECK(CMBTAI::Get_Current_Ship_Target(state.world, 1, -1, &score) == 0);
     }
     DOCTEST_SUBCASE("Damper Field rounds each hit down after planetary absorption") {
         struct_::Set_Bit_Field(planet.special_device_flags, SPECIAL_DAMPER_FIELD);
-        DOCTEST_CHECK(CMBTAI::Get_Current_Ship_Target(1, -1, &score) == -1);
+        DOCTEST_CHECK(CMBTAI::Get_Current_Ship_Target(state.world, 1, -1, &score) == -1);
 
         beam.max_damage = 22;
-        DOCTEST_CHECK(CMBTAI::Get_Current_Ship_Target(1, -1, &score) == 0);
+        DOCTEST_CHECK(CMBTAI::Get_Current_Ship_Target(state.world, 1, -1, &score) == 0);
     }
 }
 

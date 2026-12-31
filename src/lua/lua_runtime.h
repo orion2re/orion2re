@@ -78,7 +78,8 @@ namespace orion2re::lua {
     void Mark_Runtime_Invocation_Error(lua_State* lua_state,
         e_lua_error error);
     bool Execute_Runtime_Operation(s_lua_runtime_state* runtime, t_lua_state_operation operation, void* user_data,
-        s_lua_result* result, ::game::s_game_state* world = nullptr);
+        s_lua_result* result, ::game::s_game_state* world = nullptr, const uint64_t* ship_generations = nullptr);
+    const uint64_t* Runtime_Storage_Ship_Generations(lua_State* lua_state);
     bool Execute_Runtime_Source(s_lua_runtime_state* runtime, const char* source, std::size_t source_size,
         const char* source_name, s_lua_result* result, ::game::s_game_state* world = nullptr);
     bool Invoke_Runtime_Function(s_lua_runtime_state* runtime, int function_reference,

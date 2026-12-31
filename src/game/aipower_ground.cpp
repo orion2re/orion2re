@@ -142,7 +142,7 @@ namespace AIPOWER {
         if (legacy_player >= MAX_PLAYERS) return 0;
         const auto owner = factions::From_Player(player_id);
         int16_t pd_weapon_idx = INITSHIP::Best_Point_Defense_Weapon(world, owner);
-        int16_t bomb_weapon_idx = INITSHIP::Best_Bomb_Weapon(world, world.rules.strategic_combat_flag, owner);
+        int16_t bomb_weapon_idx = INITSHIP::Best_Bomb_Weapon(world, strategic_combat, owner);
         int16_t bomber_count = 0;
         int16_t shield_value = Get_Best_Ship_Shield_Value(world, TECHDATA::shields, factions::From_Player(target_player_id));
         int16_t heavy_fighter_count = 0;

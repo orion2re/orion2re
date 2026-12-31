@@ -476,7 +476,7 @@ namespace orion2re::lua {
         if (snapshot == nullptr || diagnostic == nullptr) return false;
         *snapshot = {};
         diagnostic->clear();
-        if (!game.runtime || !game.runtime->lua.mods) {
+        if (!game.runtime || (!game.runtime->lua.mods && !game.runtime->lua.registry.runtime_packages.empty())) {
             *diagnostic = "world has no bound Lua runtime";
             return false;
         }
@@ -709,8 +709,6 @@ namespace orion2re::lua {
             return false;
         }
         auto* generations = Get_Mod_Runtime_Ship_Generations(candidate_runtimes);
-        std::optional<game::s_ship_generation_scope> generation_scope;
-        if (!world) generation_scope.emplace(owner.world, generations);
         if (!Compare_Registry_Save_Compatibility(&snapshot->registry,
                 candidate_registry,
                 !require_exact_identity && allow_source_hash_mismatch,
@@ -763,23 +761,16 @@ namespace orion2re::lua {
                 diagnostic)) {
             return false;
         }
-        if (world) {
-            const auto count = world->ship_slots.size();
-            if (count > MAX_SHIPS || (snapshot->ship_generation_count != 0 && snapshot->ship_generation_count != count)) {
-                *diagnostic = "invalid Lua ship generations";
-                return false;
-            }
-            world->ship_generations.fill(0);
-            if (snapshot->ship_generation_count == 0) std::fill_n(world->ship_generations.begin(), count, 1);
-            else std::copy_n(snapshot->ship_generations, count, world->ship_generations.begin());
-        } else if (snapshot->ship_generation_count == 0) {
-            game::Restore_Legacy_Ship_Generations(owner.world);
-        } else if (!game::Restore_Ship_Generations(
-                       owner.world, snapshot->ship_generations,
-                       snapshot->ship_generation_count)) {
+        auto& restore_world = world ? *world : owner.world;
+        const auto count = restore_world.ship_slots.size();
+        if (count > MAX_SHIPS || (snapshot->ship_generation_count != 0 && snapshot->ship_generation_count != count)) {
             *diagnostic = "invalid Lua ship generations";
             return false;
         }
+        auto* restored_generations = world ? world->ship_generations.data() : generations;
+        std::fill_n(restored_generations, MAX_SHIPS, 0);
+        if (snapshot->ship_generation_count == 0) std::fill_n(restored_generations, count, 1);
+        else std::copy_n(snapshot->ship_generations, count, restored_generations);
         for (const s_lua_saved_storage& saved : snapshot->storage) {
             s_lua_mod_runtime* runtime = Find_Mod_Runtime(
                 candidate_runtimes, saved.package_id.c_str());
@@ -787,7 +778,7 @@ namespace orion2re::lua {
                     saved.storage_version,
                     saved.bytes.data(),
                     saved.bytes.size(),
-                    diagnostic, world ? world : &owner.world)) {
+                    diagnostic, &restore_world, restored_generations)) {
                 return false;
             }
         }

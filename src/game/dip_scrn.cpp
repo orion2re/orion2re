@@ -2103,7 +2103,7 @@ namespace DIP_SCRN {
             // Keep the demander's ambassador loaded. System confirmation takes
             // the giver first, followed by the receiver.
             int16_t choice = demand_type == 7
-                ? Get_Human_Demand_Choice(owner, target, player, demand_type, selected_system)
+                ? Get_Human_Demand_Choice(owner, target, player, demand_type, selected_system, true)
                 : Get_Human_Demand_Choice(owner, player, target, demand_type, game::NO_STAR);
             *out_choice = choice;
 
@@ -2272,7 +2272,7 @@ namespace DIP_SCRN {
      * @param demand_item_id An additional identifier used for system selection.
      * @return int16_t 1 if a choice was made (or for system demands), 0 if cancelled.
      */
-    int16_t Get_Human_Demand_Choice(game::s_game& owner, game::id_player player, game::id_player other, int16_t demand_type, game::id_star selected_system) {
+    int16_t Get_Human_Demand_Choice(game::s_game& owner, game::id_player player, game::id_player other, int16_t demand_type, game::id_star selected_system, bool local_demand) {
         char cancel_btn_text[40];
         char demand_text[80];
         int16_t result = 0;
@@ -2280,8 +2280,10 @@ namespace DIP_SCRN {
         if (demand_type == 7) {
             const auto slot = game::Star_Slot(owner.world, selected_system);
             if (slot < 0) return 0;
-            const auto choice = system_demand_prompt ? system_demand_prompt(owner.world, selected_system, player, other)
-                : Diplomacy_Generic_System_List(owner, slot, player, other, 1);
+            const auto first = local_demand ? other : player;
+            const auto second = local_demand ? player : other;
+            const auto choice = system_demand_prompt ? system_demand_prompt(owner.world, selected_system, first, second)
+                : Diplomacy_Generic_System_List(owner, slot, first, second, 1);
             return choice != -1 && COLCALC::May_Surrender_Star(owner.world, selected_system, player, other) ? 1 : 0;
         } else {
             JIM::Get_Text_Message(owner, DIP_SCRN::s_jimtext_lbx, 79 /* MSG_DEMAND_HEADER */, demand_text, 40);

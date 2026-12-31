@@ -1615,7 +1615,7 @@ namespace platform {
         video::Toggle_Pages(owner);
     }
 
-    int Run_Main_Loop(game::s_game& owner, const char* command_line) {
+    int Run_Main_Loop(game::s_game& owner, const char* command_line, bool use_bundle_icon) {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "platform: Run_Main_Loop start cmd='%s'", command_line != nullptr ? command_line : "");
 
         SDL_SetHint(SDL_HINT_APP_ID, "orion2re");

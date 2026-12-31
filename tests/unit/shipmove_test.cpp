@@ -496,6 +496,33 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "fleet movement reads and writes the s
     DOCTEST_CHECK((info.has_stargate_route == 0));
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "fleet evaluation and ordering reject invalid keyed requests without changing ships") {
+    Reset();
+    const std::array fleet{Bind_Test_Ship(0)};
+    const auto original = state.ships.at(fleet[0]);
+    const auto target = Destination(1);
+    s_ship_move_info result{};
+    for (const auto id : {2u, 32768u, 65536u, UINT32_MAX}) {
+        const std::array missing{game::id_ship{id}};
+        const game::s_star_destination missing_star{game::e_star_destination::star, game::id_star{id}};
+        result.moving = 1;
+        DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(state, missing, target, &result) == SHIPMOVE::e_fleet_evaluation::invalid_input);
+        DOCTEST_CHECK_FALSE(result.moving);
+        DOCTEST_CHECK_FALSE(SHIPMOVE::Order_Fleet_Move(state, missing, target, &result));
+        DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(state, fleet, missing_star, &result) == SHIPMOVE::e_fleet_evaluation::invalid_input);
+        DOCTEST_CHECK_FALSE(SHIPMOVE::Order_Fleet_Move(state, fleet, missing_star, &result));
+        DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(state, fleet, target, &result, game::id_star{id}) == SHIPMOVE::e_fleet_evaluation::invalid_input);
+        DOCTEST_CHECK(state.ships.at(fleet[0]) == original);
+    }
+    state.next_star_id = 90000;
+    const auto sparse = game::Replace_Draft_Star(state, 1);
+    DOCTEST_REQUIRE(sparse == game::id_star{90000});
+    const game::s_star_destination sparse_target{game::e_star_destination::star, *sparse};
+    DOCTEST_REQUIRE(SHIPMOVE::Evaluate_Fleet_Move(state, fleet, sparse_target, &result) == SHIPMOVE::e_fleet_evaluation::can_move);
+    DOCTEST_REQUIRE(SHIPMOVE::Order_Fleet_Move(state, fleet, sparse_target, &result));
+    DOCTEST_CHECK(state.ships.at(fleet[0]).position.star_id == *sparse);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "real fleet order distinguishes invalid, blocked and accepted moves") {
     Reset();
     const std::array ships{Bind_Test_Ship(0)};

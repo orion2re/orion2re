@@ -38,6 +38,7 @@ namespace AIPOWER {
 
     /** Returns the generic ship attack bonus used for strategic strength estimates. */
     int16_t Base_Generic_Ocv(game::s_game_state& world, game::id_player player_idx);
+    int16_t Base_Generic_Ocv(game::s_game_state& world, game::owner_slot owner);
 
     /** Returns the estimated strength of a star base, battlestation, or fortress against ships. */
     uint16_t Satelite_Strength_Vs_Ships(game::s_game_state& world, int16_t strategic_combat, int16_t building_type, game::id_player owner_idx, game::id_player target_player_idx);

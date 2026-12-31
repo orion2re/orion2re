@@ -50,5 +50,5 @@ namespace production {
     };
     std::optional<s_building_scrap_quote> Quote_Building_Scrap(const game::s_game_state& world,
         game::id_colony colony, game::id_player player, int16_t building, e_scrap kind);
-    bool Apply_Building_Scrap(game::s_game& owner, const s_building_scrap_quote& quote);
+    bool Apply_Building_Scrap(game::s_game& owner, const s_building_scrap_quote& quote, bool mark_surface_rubble = false);
 }

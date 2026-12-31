@@ -465,13 +465,11 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy candidate handles expire after
         orion2re::lua::game::internal::Advance_Topology_Generation();
         bool invoked = false;
         std::string diagnostic;
-        bool succeeded = false;
-        {
-            orion2re::lua::game::s_ship_generation_scope scope(
-                world, candidate_ship_generations);
-            succeeded = orion2re::lua::Dispatch_Active_Galaxy_Generator(game_owner,
-                &invoked, &diagnostic);
-        }
+        auto candidate = std::make_unique<game::s_game_state>(world);
+        REQUIRE(orion2re::lua::game::Restore_Ship_Generation_State(
+            *candidate, candidate_ship_generations, MAX_SHIPS));
+        const bool succeeded = orion2re::lua::Dispatch_Active_Galaxy_Generator(game_owner,
+            &invoked, &diagnostic, nullptr, candidate.get());
         CHECK(invoked);
         CHECK(succeeded != callback_fails);
         if (callback_fails) {
@@ -485,11 +483,10 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy candidate handles expire after
             orion2re::lua::game::internal::Restore_Topology_Generation(
                 live_topology_generation);
         } else {
-            for (uint64_t& generation : candidate_ship_generations) {
+            for (uint64_t& generation : candidate->ship_generations) {
                 ++generation;
             }
-            REQUIRE(orion2re::lua::game::Restore_Ship_Generation_State(
-                world, candidate_ship_generations, MAX_SHIPS));
+            world = std::move(*candidate);
             orion2re::lua::game::internal::Restore_Topology_Generation(
                 live_topology_generation);
             orion2re::lua::game::internal::Advance_Topology_Generation();
@@ -2027,13 +2024,9 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "staged Lua runtime owns ship generations 
         &runtimes,
         &config_diagnostic));
 
-    {
-        orion2re::lua::game::s_ship_generation_scope scope(
-            world, orion2re::lua::Get_Mod_Runtime_Ship_Generations(runtimes));
-        orion2re::lua::game::Restore_Legacy_Ship_Generations(world);
-        REQUIRE(orion2re::lua::game::Advance_Ship_Generation(world, 0));
-        CHECK(orion2re::lua::game::Ship_Generation(world, 0) == 2);
-    }
+    auto* generations = orion2re::lua::Get_Mod_Runtime_Ship_Generations(runtimes);
+    REQUIRE(generations != nullptr);
+    generations[0] = 2;
     CHECK(orion2re::lua::game::Ship_Generation(world, 0) == 0);
     orion2re::lua::Commit_Mod_Runtimes(game_owner, &runtimes);
     CHECK(orion2re::lua::game::Ship_Generation(world, 0) == 2);

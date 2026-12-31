@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include <ctime>
 #include "legacy_ids.h"
 #include "ship_ids.h"
 #include "ship_slots.h"
@@ -126,7 +127,13 @@ namespace NEXTTURN {
             }
         }
 
-        MSG_::Add_Ongoing_Event_Msgs(world);
+        bool april_fools = false;
+        if (world.stardate == 35023) {
+            const auto now = std::time(nullptr);
+            const auto* local = std::localtime(&now);
+            april_fools = local && local->tm_mon == 3 && local->tm_mday == 1;
+        }
+        MSG_::Add_Ongoing_Event_Msgs(world, april_fools);
         // Queue routine transit updates last so other reports get space first.
         SETTLER::Add_Enroute_Msgs(world);
 
