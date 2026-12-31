@@ -13,7 +13,7 @@
 #include "lua/lua_game_ship_identity.h"
 #include "../fixtures/game_state.h"
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "player production orders validate and commit on the supplied world") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "player production orders validate and commit on the supplied world") {
     auto game_owner = std::make_unique<game::s_game>();
     auto* world = &game_owner->world;
     constexpr game::id_player owner{0};
@@ -34,7 +34,9 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "player production orders validate
     std::ranges::fill(yard.producing, COLONY_PRODUCTION_NONE);
     yard.producing[0] = BUILDING_AUTOMATED_FACTORY;
     yard.production_spent = 10;
-    const auto live = std::make_unique<game::s_game_state>(game::current_state);
+    auto& alternate = test::s_local_game::world;
+    alternate = *world;
+    const auto alternate_before = std::make_unique<game::s_game_state>(alternate);
 
     DOCTEST_SUBCASE("queue publication retains repeated hulls and retires only removed orders") {
         ship_slots::Reserve(*world, 0, factions::From_Player(owner));
@@ -92,12 +94,17 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "player production orders validate
         DOCTEST_CHECK(yard.buildings[BUILDING_STAR_BASE] == 0);
         DOCTEST_CHECK(yard.buildings_scrapped_this_turn == 1);
     }
-    DOCTEST_CHECK(game::current_state == *live);
+    DOCTEST_CHECK(alternate == *alternate_before);
+    const auto committed = std::make_unique<game::s_game_state>(*world);
+    const auto independent_quote = production::Quote_Purchase(alternate, colony, owner);
+    DOCTEST_REQUIRE(independent_quote.status == production::e_purchase::ready);
+    DOCTEST_REQUIRE(production::Apply_Purchase(alternate, independent_quote));
+    DOCTEST_CHECK(*world == *committed);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "colony UI counts and orders assigned residents by conquest status") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "colony UI counts and orders assigned residents by conquest status") {
     constexpr game::id_colony id{0};
-    auto& colony = test_colonies::Record(id.id);
+    auto& colony = test_colonies::Record(id.id, world);
     colony.owner = game::id_player{0};
     colony.n_pops = 4;
     colony.pop[0] = {.assigned = true, .conquered = true};
@@ -106,9 +113,9 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "colony UI counts and orders assig
     colony.pop[3] = {};
 
     test::s_saved_value saved_count(COLONY::colonists_count);
-    DOCTEST_CHECK(COLONY::Sum_Colonists(game::current_state, id, -1, -1, -1, -1, 1) == 1);
-    DOCTEST_CHECK(COLONY::Sum_Colonists(game::current_state, id, -1, -1, -1, -1, 0) == 1);
-    DOCTEST_CHECK(COLONY::Sum_Colonists(game::current_state, id, -1, -1, -1, -1, -1) == 2);
+    DOCTEST_CHECK(COLONY::Sum_Colonists(world, id, -1, -1, -1, -1, 1) == 1);
+    DOCTEST_CHECK(COLONY::Sum_Colonists(world, id, -1, -1, -1, -1, 0) == 1);
+    DOCTEST_CHECK(COLONY::Sum_Colonists(world, id, -1, -1, -1, -1, -1) == 2);
 
     s_field field{};
     char shortcut[] = "";
@@ -123,7 +130,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "colony UI counts and orders assig
     ESTRINGS::strings[12] = shortcut;
     int16_t indices[] = {-1, -1, -1, -1};
     int16_t last_slot = -1, scroll = 0, field_id = -1;
-    COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(game::current_state, id, -1, 1, 0, 0, 300, 0,
+    COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(world, id, -1, 1, 0, 0, 300, 0,
         indices, &last_slot, &scroll, &field_id);
     DOCTEST_CHECK(last_slot == 1);
     DOCTEST_CHECK(indices[0] == 1);
@@ -131,12 +138,12 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "colony UI counts and orders assig
     DOCTEST_CHECK(indices[2] == -1);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "colony species counts resolve player groups but do not count androids or natives as owners") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "colony species counts resolve player groups but do not count androids or natives as owners") {
     constexpr game::id_colony id{0};
-    auto& colony = test_colonies::Record(id.id);
+    auto& colony = test_colonies::Record(id.id, world);
     colony.owner = game::id_player{0};
-    game::current_state.players[0].race = STOCK_RACE_HUMAN;
-    game::current_state.players[1].race = STOCK_RACE_HUMAN;
+    players[0].race = STOCK_RACE_HUMAN;
+    players[1].race = STOCK_RACE_HUMAN;
     colony.n_pops = 4;
     colony.pop[0] = {.group = 0, .assigned = true};
     colony.pop[1] = {.group = 1, .assigned = true};
@@ -144,8 +151,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "colony species counts resolve pla
     colony.pop[3] = {.group = POP::RACE_NATIVE, .assigned = true};
 
     test::s_saved_value saved_count(COLONY::colonists_count);
-    DOCTEST_CHECK(COLONY::Sum_Colonists(game::current_state, id, -1, -1, STOCK_RACE_HUMAN, -1, -1) == 2);
-    DOCTEST_CHECK(COLONY::Sum_Colonists(game::current_state, id, -1, -1, -1, -1, -1) == 4);
+    DOCTEST_CHECK(COLONY::Sum_Colonists(world, id, -1, -1, STOCK_RACE_HUMAN, -1, -1) == 2);
+    DOCTEST_CHECK(COLONY::Sum_Colonists(world, id, -1, -1, -1, -1, -1) == 4);
 }
 
 DOCTEST_TEST_CASE("queue deletion addresses a wide colony ID in the supplied state") {
@@ -166,8 +173,8 @@ DOCTEST_TEST_CASE("queue deletion addresses a wide colony ID in the supplied sta
     DOCTEST_CHECK(colony.producing[2] == COLONY_PRODUCTION_NONE);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "queued ship deletion follows the supplied roster across row changes") {
-    auto& live = game::current_state;
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "queued ship deletion follows the supplied roster across row changes") {
+    auto& live = world;
     ship_slots::Resize(live, 2);
     test_ships::Rows(live).resize(2);
     test_ships::Rows(live).Replace_Row(1, s_ship_data{.status = 4, .id = game::id_ship{90000}});
@@ -210,8 +217,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "queued ship deletion follows the 
     DOCTEST_CHECK(test_ships::Rows(live)[1] == live_ship);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "clearing captured production retires the former owner's hull and refunds the new owner") {
-    auto& world = game::current_state;
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "clearing captured production retires the former owner's hull and refunds the new owner") {
     const auto star = game::Create_Star(world);
     DOCTEST_REQUIRE(star);
     const auto planet = game::Create_Planet(world, {.star_id = *star});
@@ -238,8 +244,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "clearing captured production reti
     DOCTEST_CHECK(world.players[1].bc == 1100);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "canceling a decoded wrong-system order refunds once without retiring the hull") {
-    auto& world = game::current_state;
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "canceling a decoded wrong-system order refunds once without retiring the hull") {
     const auto star = game::Create_Star(world);
     const auto other = game::Create_Star(world);
     DOCTEST_REQUIRE(star);
@@ -279,8 +284,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "canceling a decoded wrong-system 
     DOCTEST_CHECK(world.ships.at(key) == hull);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "defense removal refreshes only the supplied system and fleet") {
-    auto& live = game::current_state;
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "defense removal refreshes only the supplied system and fleet") {
+    auto& live = test::s_local_game::world;
     live.player_count = 2;
     const game::id_player owner{0};
     live.next_star_id = 70000;
@@ -328,7 +333,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "defense removal refreshes only th
     DOCTEST_CHECK(live.ships.at(ship) == moving);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "biosphere removal refreshes a colony absent from the live world") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "biosphere removal refreshes a colony absent from another world") {
     auto game_owner = std::make_unique<game::s_game>();
     auto* world = &game_owner->world;
     world->player_count = 1;
@@ -342,18 +347,18 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "biosphere removal refreshes a col
     auto& colony = world->colonies.at(*id);
     std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
     colony.buildings[BUILDING_BIOSPHERES] = 1;
-    const auto live_player = game::current_state.players[0];
+    const auto alternate_before = std::make_unique<game::s_game_state>(test::s_local_game::world);
+    DOCTEST_CHECK_THROWS_AS(ERICNET::Remove_Building(owner, *id, BUILDING_BIOSPHERES), std::out_of_range);
+    DOCTEST_CHECK(colony.buildings[BUILDING_BIOSPHERES] == 1);
 
     ERICNET::Remove_Building(*game_owner, *id, BUILDING_BIOSPHERES);
     DOCTEST_CHECK(colony.buildings[BUILDING_BIOSPHERES] == 0);
     DOCTEST_CHECK(colony.climate == PLANET_CLIMATE_TERRAN);
     DOCTEST_CHECK(colony.food2_per_farmer == 8);
-    DOCTEST_CHECK(game::current_state.colonies.empty());
-    DOCTEST_CHECK(game::current_state.players[0] == live_player);
+    DOCTEST_CHECK(test::s_local_game::world == *alternate_before);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "unresolved imported queue slots never bind to a replacement ship") {
-    auto& world = game::current_state;
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "unresolved imported queue slots never bind to a replacement ship") {
     const auto colony_id = game::Create_Colony(world, {});
     DOCTEST_REQUIRE(colony_id);
     auto& colony = world.colonies.at(*colony_id);
@@ -380,27 +385,27 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "unresolved imported queue slots n
 }
 
 DOCTEST_TEST_CASE("colony navigation wraps over sparse keys and skips outposts") {
-    test::s_game_state fixture;
-    const auto& world = game::current_state;
+    test::s_local_game fixture;
+    auto& world = fixture.world;
     const game::id_colony home{0};
     const game::id_colony outpost{70000};
     const game::id_colony other{80000};
-    test_colonies::Record(home.id).owner = legacy_world::Decode_Player_Slot(0);
-    test_colonies::Set(outpost.id, {.owner = 0, .outpost_flag = 1});
-    test_colonies::Record(other.id).owner = legacy_world::Decode_Player_Slot(0);
+    test_colonies::Record(home.id, world).owner = legacy_world::Decode_Player_Slot(0);
+    test_colonies::Set(outpost.id, {.owner = 0, .outpost_flag = 1}, world);
+    test_colonies::Record(other.id, world).owner = legacy_world::Decode_Player_Slot(0);
     DOCTEST_CHECK(COLONY::Get_Next_Colony(world, home, 0) == other);
     DOCTEST_CHECK(COLONY::Get_Next_Colony(world, home, 1) == other);
     DOCTEST_CHECK(COLONY::Get_Next_Colony(world, other, 0) == home);
 }
 
 DOCTEST_TEST_CASE("colony navigation follows slots under multiplayer creation budgeting") {
-    test::s_game_state fixture;
-    auto& world = game::current_state;
+    test::s_local_game fixture;
+    auto& world = fixture.world;
     const game::id_colony first{10}, second{20}, replacement{30}, outpost{40};
     for (auto key : {first, second, replacement}) {
-        test_colonies::Record(key.id).owner = game::id_player{0};
+        test_colonies::Record(key.id, world).owner = game::id_player{0};
     }
-    test_colonies::Set(outpost.id, {.owner = 0, .outpost_flag = 1});
+    test_colonies::Set(outpost.id, {.owner = 0, .outpost_flag = 1}, world);
     world.colony_slots = {replacement, outpost, game::NO_COLONY, first, second};
     world.creation_budget.enabled = true;
 
@@ -410,7 +415,7 @@ DOCTEST_TEST_CASE("colony navigation follows slots under multiplayer creation bu
 }
 
 namespace {
-    struct s_building_state : test::s_game_state {
+    struct s_building_state : test::s_local_game {
         test::s_saved_array<s_tech_building_data, BUILDING_COUNT> buildings{TECHDATA::buildings};
         test::s_saved_array<COLBLDG::s_build_list_format, COLBLDG::BUILD_LIST_PRODUCT_COUNT> formats{COLBLDG::build_list_format};
         test::s_saved_array<char*, ESTRINGS_COUNT> strings{ESTRINGS::strings};
@@ -446,12 +451,12 @@ namespace {
 }
 
 namespace TEST_COLBLDG {
-    void Reset_();
-    void Set_Buildable_(int16_t building_id, bool value);
+    void Reset_(game::s_game_state& world);
+    void Set_Buildable_(game::s_game_state& world, int16_t building_id, bool value);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "build-list format defaults preserve classic ordering and colors") {
-    TEST_COLBLDG::Reset_();
+    TEST_COLBLDG::Reset_(world);
 
     DOCTEST_CHECK(COLBLDG::build_list_format[COLBLDG::BUILD_LIST_PRODUCT_TRADE_GOODS].order == -2);
     DOCTEST_CHECK(COLBLDG::build_list_format[COLBLDG::BUILD_LIST_PRODUCT_HOUSING].order == -1);
@@ -469,19 +474,19 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "build-list format defaults preserve
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "build-list ordering includes Housing and Trade Goods") {
-    TEST_COLBLDG::Reset_();
+    TEST_COLBLDG::Reset_(world);
 
     static char alpha[] = "Alpha";
     static char zeta[] = "Zeta";
     TECHDATA::buildings[BUILDING_ARMOR_BARRACKS].name = alpha;
     TECHDATA::buildings[BUILDING_AUTOMATED_FACTORY].name = zeta;
-    TEST_COLBLDG::Set_Buildable_(BUILDING_ARMOR_BARRACKS, true);
-    TEST_COLBLDG::Set_Buildable_(BUILDING_AUTOMATED_FACTORY, true);
+    TEST_COLBLDG::Set_Buildable_(world, BUILDING_ARMOR_BARRACKS, true);
+    TEST_COLBLDG::Set_Buildable_(world, BUILDING_AUTOMATED_FACTORY, true);
 
     COLBLDG::build_list_format[COLBLDG::BUILD_LIST_PRODUCT_HOUSING].order = -4;
     COLBLDG::build_list_format[COLBLDG::BUILD_LIST_PRODUCT_TRADE_GOODS].order = 4;
 
-    COLBLDG::Calculate_Building_Array(game::current_state);
+    COLBLDG::Calculate_Building_Array(world);
 
     DOCTEST_REQUIRE(COLBLDG::n_building_indexes == 4);
     DOCTEST_CHECK(COLBLDG::building_indexes[0] == COLONY_PRODUCTION_HOUSING);
@@ -491,10 +496,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "build-list ordering includes Housin
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "disabled Housing is omitted from the build list") {
-    TEST_COLBLDG::Reset_();
+    TEST_COLBLDG::Reset_(world);
     COLCALC::disable_housing = 1;
 
-    COLBLDG::Calculate_Building_Array(game::current_state);
+    COLBLDG::Calculate_Building_Array(world);
 
     DOCTEST_REQUIRE(COLBLDG::n_building_indexes == 1);
     DOCTEST_CHECK(COLBLDG::building_indexes[0] ==
@@ -502,53 +507,55 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "disabled Housing is omitted from th
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "enemy outpost is not a colony base target") {
-    TEST_COLBLDG::Reset_();
+    TEST_COLBLDG::Reset_(world);
 
     for (int16_t i = 0; i < 5; ++i) {
-        test_stars::Record(0).orbit_planet_ids[i] = game::id_planet{static_cast<uint32_t>(i)};
-        test_planets::Record(i).planet_type = PLANET_TYPE_PLANET;
+        stars[0].orbit_planet_ids[i] = game::id_planet{static_cast<uint32_t>(i)};
+        test_planets::Record(i, world).planet_type = PLANET_TYPE_PLANET;
     }
 
-    test_planets::Record(0).colony_id = game::id_colony{0};
-    test_colonies::Record(0).owner = legacy_world::Decode_Player_Slot(0);
+    test_planets::Record(0, world).colony_id = game::id_colony{0};
+    colonies[0].owner = legacy_world::Decode_Player_Slot(0);
 
-    test_planets::Record(1).colony_id = game::NO_COLONY;
+    test_planets::Record(1, world).colony_id = game::NO_COLONY;
 
-    test_planets::Record(2).colony_id = game::id_colony{1};
-    test_colonies::Record(1).owner = legacy_world::Decode_Player_Slot(0);
-    test_colonies::Record(1).outpost_flag = 1;
+    test_planets::Record(2, world).colony_id = game::id_colony{1};
+    colonies[1].owner = legacy_world::Decode_Player_Slot(0);
+    colonies[1].outpost_flag = 1;
 
-    test_planets::Record(3).colony_id = game::id_colony{2};
-    test_colonies::Record(2).owner = legacy_world::Decode_Player_Slot(1);
-    test_colonies::Record(2).outpost_flag = 1;
+    test_planets::Record(3, world).colony_id = game::id_colony{2};
+    colonies[2].owner = legacy_world::Decode_Player_Slot(1);
+    colonies[2].outpost_flag = 1;
 
-    test_planets::Record(4).colony_id = game::NO_COLONY;
-    test_planets::Record(4).planet_type = PLANET_TYPE_ASTEROID;
+    test_planets::Record(4, world).colony_id = game::NO_COLONY;
+    test_planets::Record(4, world).planet_type = PLANET_TYPE_ASTEROID;
 
-    DOCTEST_CHECK(COLBLDG::Star_N_Uncolonized_Worlds(game::current_state, 0) == 2);
+    DOCTEST_CHECK(COLBLDG::Star_N_Uncolonized_Worlds(world, 0) == 2);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "queuing the last legal Colony Base removes it from the military list") {
-    TEST_COLBLDG::Reset_();
+    TEST_COLBLDG::Reset_(world);
 
-    test_colonies::Record(0).owner = legacy_world::Decode_Player_Slot(0);
-    test_colonies::Record(0).planet_id = game::id_planet{0};
-    test_planets::Record(0).colony_id = game::id_colony{0};
-    test_planets::Record(0).planet_type = PLANET_TYPE_PLANET;
-    test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
-    test_planets::Record(1).colony_id = game::NO_COLONY;
-    test_planets::Record(1).planet_type = PLANET_TYPE_PLANET;
-    test_planets::Record(1).star_id = game::id_star{static_cast<uint32_t>(0)};
-    test_stars::Record(0).orbit_planet_ids[0] = game::id_planet{0};
-    test_stars::Record(0).orbit_planet_ids[1] = game::id_planet{1};
-    TEST_COLBLDG::Set_Buildable_(BUILDING_COLONY_BASE, true);
+    colonies[0].owner = legacy_world::Decode_Player_Slot(0);
+    colonies[0].planet_id = game::id_planet{0};
+    auto& home = test_planets::Record(0, world);
+    home.colony_id = game::id_colony{0};
+    home.planet_type = PLANET_TYPE_PLANET;
+    home.star_id = game::id_star{0};
+    auto& other = test_planets::Record(1, world);
+    other.colony_id = game::NO_COLONY;
+    other.planet_type = PLANET_TYPE_PLANET;
+    other.star_id = game::id_star{0};
+    stars[0].orbit_planet_ids[0] = game::id_planet{0};
+    stars[0].orbit_planet_ids[1] = game::id_planet{1};
+    TEST_COLBLDG::Set_Buildable_(world, BUILDING_COLONY_BASE, true);
 
-    COLBLDG::Calculate_Military_Array(game::current_state);
+    COLBLDG::Calculate_Military_Array(world);
     DOCTEST_REQUIRE(COLBLDG::n_military_indexes == 2);
     DOCTEST_CHECK(COLBLDG::military_indexes[0] == BUILDING_COLONY_BASE);
 
     COLBLDG::current_item[0] = BUILDING_COLONY_BASE;
-    COLBLDG::Calculate_Military_Array(game::current_state);
+    COLBLDG::Calculate_Military_Array(world);
 
     DOCTEST_CHECK(COLBLDG::n_military_indexes == 0);
 }
@@ -574,8 +581,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "pending refit design owns an indepe
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "pending refit cannot change a replacement ship") {
-    TEST_COLBLDG::Reset_();
-    auto& state = game::current_state;
+    TEST_COLBLDG::Reset_(world);
+    auto& state = world;
     ship_slots::Resize(state, 1);
     test_ships::Rows(state).Set_Key_At_Row(0, game::id_ship{90000});
     s_ship_design new_design{};
@@ -584,20 +591,20 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "pending refit cannot change a repla
     test_ships::Rows(state).Set_Key_At_Row(0, game::id_ship{90001});
     const auto& ship = test_ships::Rows(state)[0];
     const auto replacement = ship;
-    COLBLDG::Add_Refited_Ship_To_Queue(game::current_game);
+    COLBLDG::Add_Refited_Ship_To_Queue(owner);
     DOCTEST_CHECK(ship == replacement);
     DOCTEST_CHECK(COLBLDG::Pending_Refit_Design() == nullptr);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "refit design selection follows the original ship key") {
-    TEST_COLBLDG::Reset_();
+    TEST_COLBLDG::Reset_(world);
     test::s_saved_array<int16_t, 12> fields{COLREFIT::fields};
     test::s_saved_value<decltype(COLREFIT::esc)> esc{COLREFIT::esc};
     test::s_saved_value<decltype(COLREFIT::scanned_ship_d_index)> scanned{COLREFIT::scanned_ship_d_index};
     test::s_saved_value<decltype(COLREFIT::lscanned_field)> scanned_field{COLREFIT::lscanned_field};
     test::s_saved_value<decltype(MOX::screen_star_id)> star{MOX::screen_star_id};
     test::s_saved_value<decltype(MOX::temp_star_handle)> temp_star{MOX::temp_star_handle};
-    auto& state = game::current_state;
+    auto& state = world;
     ship_slots::Resize(state, 2);
     MOX::screen_star_id = game::Star_Key_At_Row(state, 0);
     const game::id_ship key{90000}, other{90001}, replacement{90002};
@@ -609,58 +616,58 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "refit design selection follows the 
     test_ships::Rows(state).Replace_Row(0, ship);
     ship.id = other;
     test_ships::Rows(state).Replace_Row(1, ship);
-    game::current_state.players[0].ship_designs[0].size = SHIP_SIZE_SMALL;
+    players[0].ship_designs[0].size = SHIP_SIZE_SMALL;
     COLREFIT::fields[5] = 100;
     int16_t selected = 100, hovered = 100;
 
     test_ships::Rows(state).Swap_Rows(0, 1);
-    DOCTEST_CHECK(COLREFIT::Evaluate2_Input(game::current_game, key, &selected, &hovered) == -3);
+    DOCTEST_CHECK(COLREFIT::Evaluate2_Input(owner, key, &selected, &hovered) == -3);
     DOCTEST_CHECK(COLBLDG::refitting_ship == key);
     COLBLDG::Clear_Pending_Refit_Design();
 
     test_ships::Rows(state).Set_Key_At_Row(1, replacement);
-    DOCTEST_CHECK(COLREFIT::Evaluate2_Input(game::current_game, key, &selected, &hovered) == -1);
+    DOCTEST_CHECK(COLREFIT::Evaluate2_Input(owner, key, &selected, &hovered) == -1);
     DOCTEST_CHECK(COLBLDG::Pending_Refit_Design() == nullptr);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation skips foreign reservations beyond the saved records") {
     test::s_saved_value mode{MOX::game_type};
-    TEST_COLBLDG::Reset_();
+    TEST_COLBLDG::Reset_(world);
     MOX::game_type = 2;
-    test_colonies::Record(0).planet_id = game::id_planet{0};
-    test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
-    ship_slots::Resize(game::current_state, 1);
-    test_ships::Rows(game::current_state)[0].owner = factions::From_Legacy(0);
-    test_ships::Rows(game::current_state)[0].status = 0;
-    ship_slots::Reserve(game::current_state, 1, factions::From_Legacy(2));
-    ship_slots::Reserve(game::current_state, 2, factions::From_Legacy(1));
+    colonies[0].planet_id = game::id_planet{0};
+    test_planets::Record(0, world).star_id = game::id_star{0};
+    ship_slots::Resize(world, 1);
+    ships[0].owner = factions::From_Legacy(0);
+    ships[0].status = 0;
+    ship_slots::Reserve(world, 1, factions::From_Legacy(2));
+    ship_slots::Reserve(world, 2, factions::From_Legacy(1));
     s_ship_design design = {};
     design.ship_type = SHIP_TYPE_OUTPOST;
 
     const auto key =
-        COLBLDG::Create_Ship_From_Design(game::current_state, game::id_player{1}, &design,
-            game::id_colony{0}, game::current_state.rules.strategic_combat_flag != 0, game::NO_SHIP,
+        COLBLDG::Create_Ship_From_Design(world, game::id_player{1}, &design,
+            game::id_colony{0}, world.rules.strategic_combat_flag != 0, game::NO_SHIP,
             ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
 
     DOCTEST_REQUIRE(key != game::NO_SHIP);
     DOCTEST_CHECK(key.id % MAX_PLAYERS == MOX::local_player.id);
-    const auto ship_idx = game::Ship_Slot(game::current_state, key);
+    const auto ship_idx = game::Ship_Slot(world, key);
     DOCTEST_REQUIRE(ship_idx == 2);
-    DOCTEST_CHECK(game::current_state.ship_slots.size() == 3);
-    DOCTEST_CHECK(ship_slots::Owner(game::current_state, 1) == factions::From_Legacy(2));
-    DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(game::current_state, 1) == 0);
-    DOCTEST_CHECK(factions::Legacy_Code(test_ships::Rows(game::current_state)[ship_idx].owner) == 1);
-    DOCTEST_CHECK(test_ships::Rows(game::current_state)[ship_idx].d.ship_type == SHIP_TYPE_OUTPOST);
-    DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(game::current_state, ship_idx) == 1);
+    DOCTEST_CHECK(world.ship_slots.size() == 3);
+    DOCTEST_CHECK(ship_slots::Owner(world, 1) == factions::From_Legacy(2));
+    DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(world, 1) == 0);
+    DOCTEST_CHECK(factions::Legacy_Code(ships[ship_idx].owner) == 1);
+    DOCTEST_CHECK(ships[ship_idx].d.ship_type == SHIP_TYPE_OUTPOST);
+    DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(world, ship_idx) == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "single-player creation respects reservations beyond the current extent") {
     test::s_saved_value mode{MOX::game_type};
-    TEST_COLBLDG::Reset_();
+    TEST_COLBLDG::Reset_(world);
     MOX::game_type = 0;
-    auto& state = game::current_state;
-    test_colonies::Record(0).planet_id = game::id_planet{0};
-    test_planets::Record(0).star_id = game::id_star{0};
+    auto& state = world;
+    colonies[0].planet_id = game::id_planet{0};
+    test_planets::Record(0, world).star_id = game::id_star{0};
     ship_slots::Resize(state, 1);
     test_ships::Rows(state)[0].owner = game::owner_slot{0};
     test_ships::Rows(state)[0].status = 0;
@@ -679,16 +686,15 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "single-player creation respects res
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "independent multiplayer builders allocate disjoint ship identities") {
     test::s_saved_value<int8_t> saved_game_type{MOX::game_type};
-    test::s_saved_value saved_antarans{game::current_state.antarans};
-    TEST_COLBLDG::Reset_();
-    auto& state = game::current_state;
+    TEST_COLBLDG::Reset_(world);
+    auto& state = world;
     state.player_count = 3;
     ship_slots::Resize(state, 0);
     MOX::game_type = 2;
-    test_planets::Record(0).star_id = game::id_star{0};
-    test_colonies::Record(0).planet_id = game::id_planet{0};
-    game::current_state.antarans = {};
-    SHIPMOVE::Allocate_New_Ship_Slots(game::current_state);
+    test_planets::Record(0, world).star_id = game::id_star{0};
+    colonies[0].planet_id = game::id_planet{0};
+    world.antarans = {};
+    SHIPMOVE::Allocate_New_Ship_Slots(world);
     const auto reserved = std::make_unique<game::s_game_state>(state);
     s_ship_design design{};
     game::id_ship allocated[2][2];
@@ -708,45 +714,45 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "independent multiplayer builders al
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation reuses only an owner-matched destroyed slot") {
-    TEST_COLBLDG::Reset_();
-    test_colonies::Record(0).planet_id = game::id_planet{0};
-    test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
-    ship_slots::Resize(game::current_state, 2);
-    test_ships::Rows(game::current_state)[0].owner = factions::From_Legacy(0);
-    test_ships::Rows(game::current_state)[0].status = 5;
-    test_ships::Rows(game::current_state)[1].owner = factions::From_Legacy(1);
-    test_ships::Rows(game::current_state)[1].status = 5;
+    TEST_COLBLDG::Reset_(world);
+    colonies[0].planet_id = game::id_planet{0};
+    test_planets::Record(0, world).star_id = game::id_star{0};
+    ship_slots::Resize(world, 2);
+    ships[0].owner = factions::From_Legacy(0);
+    ships[0].status = 5;
+    ships[1].owner = factions::From_Legacy(1);
+    ships[1].status = 5;
     s_ship_design design = {};
 
     const auto key =
-        COLBLDG::Create_Ship_From_Design(game::current_state, game::id_player{1}, &design,
-            game::id_colony{0}, game::current_state.rules.strategic_combat_flag != 0);
+        COLBLDG::Create_Ship_From_Design(world, game::id_player{1}, &design,
+            game::id_colony{0}, world.rules.strategic_combat_flag != 0);
 
     DOCTEST_REQUIRE(key != game::NO_SHIP);
-    const auto ship_idx = game::Ship_Slot(game::current_state, key);
+    const auto ship_idx = game::Ship_Slot(world, key);
     DOCTEST_REQUIRE(ship_idx == 1);
-    DOCTEST_CHECK(game::current_state.ship_slots.size() == 2);
-    DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].status == 5);
-    DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(game::current_state, ship_idx) == 1);
+    DOCTEST_CHECK(world.ship_slots.size() == 2);
+    DOCTEST_CHECK(ships[0].status == 5);
+    DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(world, ship_idx) == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation fails when capacity has no reusable slot") {
-    TEST_COLBLDG::Reset_();
-    test_colonies::Record(0).planet_id = game::id_planet{0};
-    test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
-    ship_slots::Resize(game::current_state, MAX_SHIPS);
+    TEST_COLBLDG::Reset_(world);
+    colonies[0].planet_id = game::id_planet{0};
+    test_planets::Record(0, world).star_id = game::id_star{0};
+    ship_slots::Resize(world, MAX_SHIPS);
     for (int16_t ship_idx = 0; ship_idx < MAX_SHIPS; ++ship_idx) {
-        test_ships::Rows(game::current_state)[ship_idx].owner = factions::From_Legacy(0);
-        test_ships::Rows(game::current_state)[ship_idx].status = 0;
+        ships[ship_idx].owner = factions::From_Legacy(0);
+        ships[ship_idx].status = 0;
     }
     s_ship_design design = {};
 
-    DOCTEST_CHECK(COLBLDG::Create_Ship_From_Design(game::current_state, game::id_player{1}, &design,
-        game::id_colony{0}, game::current_state.rules.strategic_combat_flag != 0) == game::NO_SHIP);
-    DOCTEST_CHECK(game::current_state.ship_slots.size() == MAX_SHIPS);
+    DOCTEST_CHECK(COLBLDG::Create_Ship_From_Design(world, game::id_player{1}, &design,
+        game::id_colony{0}, world.rules.strategic_combat_flag != 0) == game::NO_SHIP);
+    DOCTEST_CHECK(world.ship_slots.size() == MAX_SHIPS);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "detached online hull creation consumes and refunds its own allowance") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "detached online hull creation consumes and refunds its own allowance") {
     const auto world = std::make_unique<game::s_game_state>();
     world->player_count = 2;
     const auto star = game::Create_Star(*world);
@@ -760,7 +766,10 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "detached online hull creation con
     world->creation_budget.peer = game::id_player{1};
     world->creation_budget.ship_id_floor = 90000;
     world->creation_budget.ships[1] = 1;
-    const auto live = std::make_unique<game::s_game_state>(game::current_state);
+    auto& alternate = test::s_local_game::world;
+    alternate = *world;
+    alternate.creation_budget.ships[1] = 0;
+    const auto alternate_before = std::make_unique<game::s_game_state>(alternate);
     s_ship_design design{};
     design.ship_type = SHIP_TYPE_OUTPOST;
     const auto first = COLBLDG::Create_Ship_From_Design(*world, game::id_player{1}, &design, *colony, false);
@@ -777,11 +786,13 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "detached online hull creation con
     DOCTEST_CHECK(world->ship_slots.size() == 1);
     DOCTEST_CHECK(world->ships.size() == 1);
     DOCTEST_CHECK_FALSE(world->ships.contains(first));
-    DOCTEST_CHECK(game::current_state == *live);
+    DOCTEST_CHECK(alternate == *alternate_before);
+    DOCTEST_CHECK(COLBLDG::Create_Ship_From_Design(alternate, game::id_player{1}, &design, *colony, false) == game::NO_SHIP);
+    DOCTEST_CHECK(alternate == *alternate_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "moving a Repeat pair forward preserves unrelated queue entries") {
-    TEST_COLBLDG::Reset_();
+    TEST_COLBLDG::Reset_(world);
     const game::colony_product initial[7] = {
         BUILDING_AUTOMATED_FACTORY,
         BUILDING_RESEARCH_LAB,
@@ -809,7 +820,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "moving a Repeat pair forward preser
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "moving before a Repeat marker preserves its product pair") {
-    TEST_COLBLDG::Reset_();
+    TEST_COLBLDG::Reset_(world);
     const game::colony_product initial[7] = {
         BUILDING_AUTOMATED_FACTORY,
         BUILDING_RESEARCH_LAB,
@@ -837,7 +848,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "moving before a Repeat marker prese
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "moving a Repeat pair backward preserves unrelated queue entries") {
-    TEST_COLBLDG::Reset_();
+    TEST_COLBLDG::Reset_(world);
     const game::colony_product initial[7] = {
         BUILDING_AUTOMATED_FACTORY,
         BUILDING_RESEARCH_LAB,

@@ -14,6 +14,16 @@
 // instead of binding references to the packed members.
 
 namespace {
+    struct s_queue_fixture {
+        std::unique_ptr<game::s_game> storage = std::make_unique<game::s_game>();
+        game::s_game& owner = *storage;
+        game::s_game_state& world = owner.world;
+        test_colonies::Slots<4> colonies{world};
+        test_ships::s_rows ships{world};
+
+        s_queue_fixture() { TEST_BUILD_QUEUE::Reset_(world); }
+    };
+
     void Set_List_(int preset, std::initializer_list<uint8_t> instructions) {
         memset(BUILD_QUEUE::presets[preset], BUILD_QUEUE::INSTRUCTION_END,
                BUILD_QUEUE::INSTRUCTION_CAPACITY);
@@ -26,9 +36,9 @@ namespace {
 
 DOCTEST_TEST_SUITE("automatic build queues") {
 
-DOCTEST_TEST_CASE("append rejects unavailable and duplicate buildings without overflowing") {
-    TEST_BUILD_QUEUE::Reset_();
-    test_colonies::Record(0).producing[0] = BUILDING_AUTOMATED_FACTORY;
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "append rejects unavailable and duplicate buildings without overflowing") {
+    auto& colony = colonies[0];
+    colony.producing[0] = BUILDING_AUTOMATED_FACTORY;
     TEST_BUILD_QUEUE::rejected_product = BUILDING_RESEARCH_LAB;
     Set_List_(0, {
         BUILD_QUEUE::INSTRUCTION_APPEND,
@@ -38,27 +48,27 @@ DOCTEST_TEST_CASE("append rejects unavailable and duplicate buildings without ov
         BUILD_QUEUE::INSTRUCTION_END,
     });
 
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 0));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == BUILDING_AUTOMATED_FACTORY));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[1] == BUILDING_SPACEPORT));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[2] == COLONY_PRODUCTION_NONE));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 0));
+    DOCTEST_CHECK((colony.producing[0] == BUILDING_AUTOMATED_FACTORY));
+    DOCTEST_CHECK((colony.producing[1] == BUILDING_SPACEPORT));
+    DOCTEST_CHECK((colony.producing[2] == COLONY_PRODUCTION_NONE));
 
     for (int slot = 0; slot < 7; ++slot) {
-        test_colonies::Record(0).producing[slot] = BUILDING_ALIEN_CONTROL_CENTER + slot;
+        colony.producing[slot] = BUILDING_ALIEN_CONTROL_CENTER + slot;
     }
     Set_List_(0, {
         static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_SPACE_ACADEMY),
         BUILD_QUEUE::INSTRUCTION_END,
     });
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 0));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[6] == BUILDING_ALIEN_CONTROL_CENTER + 6));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 0));
+    DOCTEST_CHECK((colony.producing[6] == BUILDING_ALIEN_CONTROL_CENTER + 6));
 }
 
-DOCTEST_TEST_CASE("continuous projects are unique and can be cleared explicitly") {
-    TEST_BUILD_QUEUE::Reset_();
-    test_colonies::Record(0).producing[0] = COLONY_PRODUCTION_HOUSING;
-    test_colonies::Record(0).producing[1] = BUILDING_AUTOMATED_FACTORY;
-    test_colonies::Record(0).producing[2] = COLONY_PRODUCTION_TRADE_GOODS;
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "continuous projects are unique and can be cleared explicitly") {
+    auto& colony = colonies[0];
+    colony.producing[0] = COLONY_PRODUCTION_HOUSING;
+    colony.producing[1] = BUILDING_AUTOMATED_FACTORY;
+    colony.producing[2] = COLONY_PRODUCTION_TRADE_GOODS;
     Set_List_(0, {
         BUILD_QUEUE::INSTRUCTION_APPEND,
         BUILD_QUEUE::INSTRUCTION_HOUSING,
@@ -66,11 +76,11 @@ DOCTEST_TEST_CASE("continuous projects are unique and can be cleared explicitly"
         BUILD_QUEUE::INSTRUCTION_END,
     });
 
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 0));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == COLONY_PRODUCTION_HOUSING));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[1] == BUILDING_AUTOMATED_FACTORY));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[2] == COLONY_PRODUCTION_TRADE_GOODS));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[3] == COLONY_PRODUCTION_NONE));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 0));
+    DOCTEST_CHECK((colony.producing[0] == COLONY_PRODUCTION_HOUSING));
+    DOCTEST_CHECK((colony.producing[1] == BUILDING_AUTOMATED_FACTORY));
+    DOCTEST_CHECK((colony.producing[2] == COLONY_PRODUCTION_TRADE_GOODS));
+    DOCTEST_CHECK((colony.producing[3] == COLONY_PRODUCTION_NONE));
 
     Set_List_(0, {
         BUILD_QUEUE::INSTRUCTION_CLEAR_CONTINUOUS,
@@ -78,26 +88,26 @@ DOCTEST_TEST_CASE("continuous projects are unique and can be cleared explicitly"
         BUILD_QUEUE::INSTRUCTION_HOUSING,
         BUILD_QUEUE::INSTRUCTION_END,
     });
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 0));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == COLONY_PRODUCTION_HOUSING));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[1] == BUILDING_AUTOMATED_FACTORY));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[2] == COLONY_PRODUCTION_NONE));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 0));
+    DOCTEST_CHECK((colony.producing[0] == COLONY_PRODUCTION_HOUSING));
+    DOCTEST_CHECK((colony.producing[1] == BUILDING_AUTOMATED_FACTORY));
+    DOCTEST_CHECK((colony.producing[2] == COLONY_PRODUCTION_NONE));
 }
 
-DOCTEST_TEST_CASE("clear continuous preserves a bought front product") {
-    TEST_BUILD_QUEUE::Reset_();
-    test_colonies::Record(0).producing[0] = COLONY_PRODUCTION_TRADE_GOODS;
-    test_colonies::Record(0).producing[1] = COLONY_PRODUCTION_HOUSING;
-    test_colonies::Record(0).bought_outright = 50;
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "clear continuous preserves a bought front product") {
+    auto& colony = colonies[0];
+    colony.producing[0] = COLONY_PRODUCTION_TRADE_GOODS;
+    colony.producing[1] = COLONY_PRODUCTION_HOUSING;
+    colony.bought_outright = 50;
     Set_List_(0, {
         BUILD_QUEUE::INSTRUCTION_CLEAR_CONTINUOUS,
         BUILD_QUEUE::INSTRUCTION_END,
     });
 
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 0));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == COLONY_PRODUCTION_TRADE_GOODS));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[1] == COLONY_PRODUCTION_NONE));
-    DOCTEST_CHECK((test_colonies::Record(0).bought_outright == 50));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 0));
+    DOCTEST_CHECK((colony.producing[0] == COLONY_PRODUCTION_TRADE_GOODS));
+    DOCTEST_CHECK((colony.producing[1] == COLONY_PRODUCTION_NONE));
+    DOCTEST_CHECK((colony.bought_outright == 50));
 }
 
 DOCTEST_TEST_CASE("autobuild queue values encode all presets without changing legacy mode") {
@@ -133,58 +143,56 @@ DOCTEST_TEST_CASE("autobuild queue input and display use hotkey labels") {
     DOCTEST_CHECK(BUILD_QUEUE::Parse_Autobuild_Preset("x") == -2);
 }
 
-DOCTEST_TEST_CASE("custom autobuild applies only when the experiment is enabled") {
-    TEST_BUILD_QUEUE::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "custom autobuild applies only when the experiment is enabled") {
     Set_List_(3, {BUILD_QUEUE::INSTRUCTION_HOUSING, BUILD_QUEUE::INSTRUCTION_END});
-    test_colonies::Record(0).auto_building = BUILD_QUEUE::Encode_Autobuild_Preset(3);
+    colonies[0].auto_building = BUILD_QUEUE::Encode_Autobuild_Preset(3);
 
     BUILD_QUEUE::autobuild_settings.enabled = 0;
-    DOCTEST_CHECK_FALSE(BUILD_QUEUE::Apply_Custom_Autobuild(game::current_state, game::id_colony{0}));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == COLONY_PRODUCTION_NONE));
+    DOCTEST_CHECK_FALSE(BUILD_QUEUE::Apply_Custom_Autobuild(world, game::id_colony{0}));
+    DOCTEST_CHECK((colonies[0].producing[0] == COLONY_PRODUCTION_NONE));
 
     BUILD_QUEUE::autobuild_settings.enabled = 1;
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Custom_Autobuild(game::current_state, game::id_colony{0}));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == COLONY_PRODUCTION_HOUSING));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Custom_Autobuild(world, game::id_colony{0}));
+    DOCTEST_CHECK((colonies[0].producing[0] == COLONY_PRODUCTION_HOUSING));
     DOCTEST_CHECK(TEST_BUILD_QUEUE::colony_calculations == 0);
 }
 
-DOCTEST_TEST_CASE("custom autobuild applies local presets only to the committing player") {
-    TEST_BUILD_QUEUE::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "custom autobuild applies local presets only to the committing player") {
     Set_List_(3, {BUILD_QUEUE::INSTRUCTION_HOUSING, BUILD_QUEUE::INSTRUCTION_END});
     BUILD_QUEUE::autobuild_settings.enabled = 1;
-    test_colonies::Record(0).auto_building = BUILD_QUEUE::Encode_Autobuild_Preset(3);
-    test_colonies::Record(1).auto_building = BUILD_QUEUE::Encode_Autobuild_Preset(3);
-    test_colonies::Record(1).outpost_flag = 1;
-    test_colonies::Record(2).owner = legacy_world::Decode_Player_Slot(1);
-    test_colonies::Record(2).auto_building = BUILD_QUEUE::Encode_Autobuild_Preset(3);
+    colonies[0].auto_building = BUILD_QUEUE::Encode_Autobuild_Preset(3);
+    colonies[1].auto_building = BUILD_QUEUE::Encode_Autobuild_Preset(3);
+    colonies[1].outpost_flag = 1;
+    colonies[2].owner = legacy_world::Decode_Player_Slot(1);
+    colonies[2].auto_building = BUILD_QUEUE::Encode_Autobuild_Preset(3);
 
-    BUILD_QUEUE::Apply_Custom_Autobuild_For_Player(game::current_state, game::id_player{0});
+    BUILD_QUEUE::Apply_Custom_Autobuild_For_Player(world, game::id_player{0});
 
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == COLONY_PRODUCTION_HOUSING));
-    DOCTEST_CHECK((test_colonies::Record(1).producing[0] == COLONY_PRODUCTION_NONE));
-    DOCTEST_CHECK((test_colonies::Record(2).producing[0] == COLONY_PRODUCTION_NONE));
-    DOCTEST_CHECK((test_colonies::Record(3).producing[0] == COLONY_PRODUCTION_NONE));
+    DOCTEST_CHECK((colonies[0].producing[0] == COLONY_PRODUCTION_HOUSING));
+    DOCTEST_CHECK((colonies[1].producing[0] == COLONY_PRODUCTION_NONE));
+    DOCTEST_CHECK((colonies[2].producing[0] == COLONY_PRODUCTION_NONE));
+    DOCTEST_CHECK((colonies[3].producing[0] == COLONY_PRODUCTION_NONE));
 }
 
-DOCTEST_TEST_CASE("prepend and merge preserve deterministic build-list order") {
-    TEST_BUILD_QUEUE::Reset_();
-    test_colonies::Record(0).producing[0] = BUILDING_SPACEPORT;
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "prepend and merge preserve deterministic build-list order") {
+    auto& colony = colonies[0];
+    colony.producing[0] = BUILDING_SPACEPORT;
     Set_List_(1, {
         BUILD_QUEUE::INSTRUCTION_PREPEND,
         static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_AUTOMATED_FACTORY),
         static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_RESEARCH_LAB),
         BUILD_QUEUE::INSTRUCTION_END,
     });
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 1));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == BUILDING_AUTOMATED_FACTORY));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[1] == BUILDING_RESEARCH_LAB));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[2] == BUILDING_SPACEPORT));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 1));
+    DOCTEST_CHECK((colony.producing[0] == BUILDING_AUTOMATED_FACTORY));
+    DOCTEST_CHECK((colony.producing[1] == BUILDING_RESEARCH_LAB));
+    DOCTEST_CHECK((colony.producing[2] == BUILDING_SPACEPORT));
 
-    test_colonies::Record(0).producing[0] = BUILDING_SPACEPORT;
-    test_colonies::Record(0).producing[1] = BUILDING_RESEARCH_LAB;
-    test_colonies::Record(0).producing[2] = BUILDING_AUTOMATED_FACTORY;
+    colony.producing[0] = BUILDING_SPACEPORT;
+    colony.producing[1] = BUILDING_RESEARCH_LAB;
+    colony.producing[2] = BUILDING_AUTOMATED_FACTORY;
     for (int slot = 3; slot < 7; ++slot) {
-        test_colonies::Record(0).producing[slot] = COLONY_PRODUCTION_NONE;
+        colony.producing[slot] = COLONY_PRODUCTION_NONE;
     }
     Set_List_(1, {
         BUILD_QUEUE::INSTRUCTION_MERGE,
@@ -192,52 +200,50 @@ DOCTEST_TEST_CASE("prepend and merge preserve deterministic build-list order") {
         static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_RESEARCH_LAB),
         BUILD_QUEUE::INSTRUCTION_END,
     });
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 1));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == BUILDING_SPACEPORT));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[1] == BUILDING_AUTOMATED_FACTORY));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[2] == BUILDING_RESEARCH_LAB));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 1));
+    DOCTEST_CHECK((colony.producing[0] == BUILDING_SPACEPORT));
+    DOCTEST_CHECK((colony.producing[1] == BUILDING_AUTOMATED_FACTORY));
+    DOCTEST_CHECK((colony.producing[2] == BUILDING_RESEARCH_LAB));
 
-    test_colonies::Record(0).producing[0] = BUILDING_SPACEPORT;
-    test_colonies::Record(0).producing[1] = COLONY_PRODUCTION_NONE;
-    test_colonies::Record(0).producing[2] = COLONY_PRODUCTION_NONE;
+    colony.producing[0] = BUILDING_SPACEPORT;
+    colony.producing[1] = COLONY_PRODUCTION_NONE;
+    colony.producing[2] = COLONY_PRODUCTION_NONE;
     Set_List_(1, {
         BUILD_QUEUE::INSTRUCTION_MERGE,
         static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_AUTOMATED_FACTORY),
         BUILD_QUEUE::INSTRUCTION_END,
     });
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 1));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == BUILDING_AUTOMATED_FACTORY));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[1] == BUILDING_SPACEPORT));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 1));
+    DOCTEST_CHECK((colony.producing[0] == BUILDING_AUTOMATED_FACTORY));
+    DOCTEST_CHECK((colony.producing[1] == BUILDING_SPACEPORT));
 }
 
-DOCTEST_TEST_CASE("clear preserves bought products and refits while clear_refits removes refits") {
-    TEST_BUILD_QUEUE::Reset_();
-    test_colonies::Record(0).producing[0] = BUILDING_AUTOMATED_FACTORY;
-    test_colonies::Record(0).bought_outright = 50;
-    ship_slots::Resize(game::current_state, 1);
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "clear preserves bought products and refits while clear_refits removes refits") {
+    auto& colony = colonies[0];
+    colony.producing[0] = BUILDING_AUTOMATED_FACTORY;
+    colony.bought_outright = 50;
+    ship_slots::Resize(world, 1);
     const auto refit = game::Queued_Ship_Product(game::id_ship{90000});
-    test_ships::Rows(game::current_state)[0].status = 4;
-    test_ships::Rows(game::current_state).Set_Key_At_Row(0, game::id_ship{90000});
-    auto& hull = test_ships::Rows(game::current_state)[0];
+    ships[0].status = 4;
+    ships.Set_Key_At_Row(0, game::id_ship{90000});
+    auto& hull = ships[0];
     hull.owner = game::owner_slot{0};
     hull.position.Set({game::e_ship_location::at_star, game::id_star{0}});
-    test_colonies::Record(0).producing[1] = refit;
-    test_colonies::Record(0).producing[2] = BUILDING_RESEARCH_LAB;
+    colony.producing[1] = refit;
+    colony.producing[2] = BUILDING_RESEARCH_LAB;
     Set_List_(2, {BUILD_QUEUE::INSTRUCTION_CLEAR, BUILD_QUEUE::INSTRUCTION_END});
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 2));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == BUILDING_AUTOMATED_FACTORY));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[1] == refit));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[2] == COLONY_PRODUCTION_NONE));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 2));
+    DOCTEST_CHECK((colony.producing[0] == BUILDING_AUTOMATED_FACTORY));
+    DOCTEST_CHECK((colony.producing[1] == refit));
+    DOCTEST_CHECK((colony.producing[2] == COLONY_PRODUCTION_NONE));
 
     Set_List_(2, {BUILD_QUEUE::INSTRUCTION_CLEAR_REFITS, BUILD_QUEUE::INSTRUCTION_END});
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 2));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[1] == COLONY_PRODUCTION_NONE));
-    DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].status == 5));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 2));
+    DOCTEST_CHECK((colony.producing[1] == COLONY_PRODUCTION_NONE));
+    DOCTEST_CHECK((ships[0].status == 5));
 }
 
-DOCTEST_TEST_CASE("a preset clears a wrong-system refit without retiring the hull") {
-    TEST_BUILD_QUEUE::Reset_();
-    auto& world = game::current_state;
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "a preset clears a wrong-system refit without retiring the hull") {
     const auto other = game::Create_Star(world);
     DOCTEST_REQUIRE(other);
     constexpr game::id_ship key{90000};
@@ -246,37 +252,35 @@ DOCTEST_TEST_CASE("a preset clears a wrong-system refit without retiring the hul
     hull.position.Set({game::e_ship_location::at_star, *other});
     ship_slots::Resize(world, 1);
     test_ships::Rows(world).Replace_Row(0, hull);
-    auto& colony = test_colonies::Record(0);
+    auto& colony = colonies[0];
     colony.producing[0] = BUILDING_AUTOMATED_FACTORY;
     colony.producing[1] = game::Queued_Ship_Product(key);
     colony.producing[2] = BUILDING_RESEARCH_LAB;
     Set_List_(2, {BUILD_QUEUE::INSTRUCTION_CLEAR_REFITS, BUILD_QUEUE::INSTRUCTION_END});
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 2));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 2));
     DOCTEST_CHECK(colony.producing[0] == BUILDING_AUTOMATED_FACTORY);
     DOCTEST_CHECK(colony.producing[1] == BUILDING_RESEARCH_LAB);
     DOCTEST_CHECK(colony.producing[2] == COLONY_PRODUCTION_NONE);
     DOCTEST_CHECK(world.ships.at(key) == hull);
 }
 
-DOCTEST_TEST_CASE("clearing a stale queued ship does not delete its row replacement") {
-    TEST_BUILD_QUEUE::Reset_();
-    auto& state = game::current_state;
-    ship_slots::Resize(state, 1);
-    test_ships::Rows(state).Set_Key_At_Row(0, game::id_ship{90001});
-    test_ships::Rows(state)[0].status = 6;
-    test_colonies::Record(0).producing[0] = game::Queued_Ship_Product(game::id_ship{90000});
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "clearing a stale queued ship does not delete its row replacement") {
+    ship_slots::Resize(world, 1);
+    ships.Set_Key_At_Row(0, game::id_ship{90001});
+    ships[0].status = 6;
+    colonies[0].producing[0] = game::Queued_Ship_Product(game::id_ship{90000});
     Set_List_(2, {BUILD_QUEUE::INSTRUCTION_CLEAR, BUILD_QUEUE::INSTRUCTION_END});
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 2));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == COLONY_PRODUCTION_NONE));
-    DOCTEST_CHECK(test_ships::Rows(state)[0].id == game::id_ship{90001});
-    DOCTEST_CHECK((test_ships::Rows(state)[0].status == 6));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 2));
+    DOCTEST_CHECK((colonies[0].producing[0] == COLONY_PRODUCTION_NONE));
+    DOCTEST_CHECK(ships[0].id == game::id_ship{90001});
+    DOCTEST_CHECK((ships[0].status == 6));
 }
 
-DOCTEST_TEST_CASE("merge commands affect only cells selected by the merge list") {
-    TEST_BUILD_QUEUE::Reset_();
-    test_colonies::Record(0).producing[0] = BUILDING_SPACEPORT;
-    test_colonies::Record(0).producing[1] = BUILDING_RESEARCH_LAB;
-    test_colonies::Record(0).production_spent = 100;
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "merge commands affect only cells selected by the merge list") {
+    auto& colony = colonies[0];
+    colony.producing[0] = BUILDING_SPACEPORT;
+    colony.producing[1] = BUILDING_RESEARCH_LAB;
+    colony.production_spent = 100;
     Set_List_(2, {
         BUILD_QUEUE::INSTRUCTION_MERGE,
         static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_RESEARCH_LAB),
@@ -285,16 +289,14 @@ DOCTEST_TEST_CASE("merge commands affect only cells selected by the merge list")
         BUILD_QUEUE::INSTRUCTION_END,
     });
 
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 2));
-    DOCTEST_CHECK((test_colonies::Record(0).bought_outright == 0));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == BUILDING_SPACEPORT));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[1] == COLONY_PRODUCTION_NONE));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 2));
+    DOCTEST_CHECK((colony.bought_outright == 0));
+    DOCTEST_CHECK((colony.producing[0] == BUILDING_SPACEPORT));
+    DOCTEST_CHECK((colony.producing[1] == COLONY_PRODUCTION_NONE));
 }
 
-DOCTEST_TEST_CASE("merge retires a queued hull only after its replacement succeeds") {
-    TEST_BUILD_QUEUE::Reset_();
-    auto& world = game::current_state;
-    auto& colony = test_colonies::Record(0);
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "merge retires a queued hull only after its replacement succeeds") {
+    auto& colony = colonies[0];
     constexpr game::id_ship old_key{90000};
     s_ship_data old_hull{.status = 6, .id = old_key};
     old_hull.owner = game::owner_slot{0};
@@ -326,7 +328,7 @@ DOCTEST_TEST_CASE("merge retires a queued hull only after its replacement succee
     }
     Set_List_(2, {BUILD_QUEUE::INSTRUCTION_MERGE, BUILD_QUEUE::INSTRUCTION_DESIGN1,
         BUILD_QUEUE::INSTRUCTION_HOUSING, BUILD_QUEUE::INSTRUCTION_END});
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 2));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 2));
     if (succeeds) {
         if (reuses_row) {
             DOCTEST_CHECK_FALSE(world.ships.contains(old_key));
@@ -349,30 +351,30 @@ DOCTEST_TEST_CASE("merge retires a queued hull only after its replacement succee
     DOCTEST_CHECK(static_cast<int32_t>(world.players[0].bc) == bc);
 }
 
-DOCTEST_TEST_CASE("stop ignores trailing products and buying respects thresholds") {
-    TEST_BUILD_QUEUE::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "stop ignores trailing products and buying respects thresholds") {
+    auto& colony = colonies[0];
     Set_List_(3, {
         BUILD_QUEUE::INSTRUCTION_HOUSING,
         BUILD_QUEUE::INSTRUCTION_STOP,
         BUILD_QUEUE::INSTRUCTION_TRADE_GOODS,
         BUILD_QUEUE::INSTRUCTION_END,
     });
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 3));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == COLONY_PRODUCTION_HOUSING));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[1] == COLONY_PRODUCTION_NONE));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 3));
+    DOCTEST_CHECK((colony.producing[0] == COLONY_PRODUCTION_HOUSING));
+    DOCTEST_CHECK((colony.producing[1] == COLONY_PRODUCTION_NONE));
 
-    test_colonies::Record(0).producing[0] = BUILDING_AUTOMATED_FACTORY;
-    test_colonies::Record(0).production_spent = 9;
+    colony.producing[0] = BUILDING_AUTOMATED_FACTORY;
+    colony.production_spent = 9;
     Set_List_(3, {BUILD_QUEUE::INSTRUCTION_BUY10, BUILD_QUEUE::INSTRUCTION_END});
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 3));
-    DOCTEST_CHECK((test_colonies::Record(0).bought_outright == 0));
-    test_colonies::Record(0).production_spent = 10;
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 3));
-    DOCTEST_CHECK((test_colonies::Record(0).bought_outright == 90));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 3));
+    DOCTEST_CHECK((colony.bought_outright == 0));
+    colony.production_spent = 10;
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 3));
+    DOCTEST_CHECK((colony.bought_outright == 90));
 }
 
-DOCTEST_TEST_CASE("repeat follows only repeatable products and ship allocation failure is harmless") {
-    TEST_BUILD_QUEUE::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "repeat follows only repeatable products and ship allocation failure is harmless") {
+    auto& colony = colonies[0];
     Set_List_(5, {
         static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_RESEARCH_LAB),
         BUILD_QUEUE::INSTRUCTION_REPEAT,
@@ -380,18 +382,18 @@ DOCTEST_TEST_CASE("repeat follows only repeatable products and ship allocation f
         BUILD_QUEUE::INSTRUCTION_REPEAT,
         BUILD_QUEUE::INSTRUCTION_END,
     });
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 5));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == BUILDING_RESEARCH_LAB));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[1] == COLONY_PRODUCTION_SPY));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[2] == COLONY_PRODUCTION_REPEAT));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 5));
+    DOCTEST_CHECK((colony.producing[0] == BUILDING_RESEARCH_LAB));
+    DOCTEST_CHECK((colony.producing[1] == COLONY_PRODUCTION_SPY));
+    DOCTEST_CHECK((colony.producing[2] == COLONY_PRODUCTION_REPEAT));
 
     TEST_BUILD_QUEUE::next_ship = -1;
     Set_List_(5, {
         BUILD_QUEUE::INSTRUCTION_DESIGN1,
         BUILD_QUEUE::INSTRUCTION_END,
     });
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 5));
-    DOCTEST_CHECK((test_colonies::Record(0).producing[3] == COLONY_PRODUCTION_NONE));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 5));
+    DOCTEST_CHECK((colony.producing[3] == COLONY_PRODUCTION_NONE));
 }
 
 DOCTEST_TEST_CASE("generated lander designs never overwrite the sixth design") {
@@ -407,36 +409,37 @@ DOCTEST_TEST_CASE("generated lander designs never overwrite the sixth design") {
     };
 
     for (int i = 0; i < 3; ++i) {
-        TEST_BUILD_QUEUE::Reset_();
+        s_queue_fixture fixture;
+        auto& player = fixture.world.players[0];
         s_ship_design& sixth_design =
-            game::current_state.players[0].ship_designs[SHIP_SIZE_DOOM_STAR];
+            player.ship_designs[SHIP_SIZE_DOOM_STAR];
         memset(&sixth_design, 0x5a, sizeof(sixth_design));
         const s_ship_design expected = sixth_design;
 
-        game::current_state.players[0].tech_applications[TECH_APP_COLONY_SHIP] =
+        player.tech_applications[TECH_APP_COLONY_SHIP] =
             TECH_RESEARCH_STATUS_RESEARCHED;
-        game::current_state.players[0].tech_applications[TECH_APP_OUTPOST_SHIP] =
+        player.tech_applications[TECH_APP_OUTPOST_SHIP] =
             TECH_RESEARCH_STATUS_RESEARCHED;
-        game::current_state.players[0].tech_applications[TECH_APP_TRANSPORT] =
+        player.tech_applications[TECH_APP_TRANSPORT] =
             TECH_RESEARCH_STATUS_RESEARCHED;
-        test_colonies::Record(0).buildings[BUILDING_MARINE_BARRACKS] = 1;
+        fixture.colonies[0].buildings[BUILDING_MARINE_BARRACKS] = 1;
 
         Set_List_(5, {instructions[i], BUILD_QUEUE::INSTRUCTION_END});
-        DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 5));
+        DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(fixture.owner, game::id_colony{0}, 5));
         DOCTEST_CHECK(sixth_design == expected);
-        DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].d.ship_type == ship_types[i]));
-        DOCTEST_CHECK(game::Queued_Ship_Key(test_colonies::Record(0).producing[0]) == game::id_ship{90000});
+        DOCTEST_CHECK((fixture.ships[0].d.ship_type == ship_types[i]));
+        DOCTEST_CHECK(game::Queued_Ship_Key(fixture.colonies[0].producing[0]) == game::id_ship{90000});
     }
 }
 
-DOCTEST_TEST_CASE("failed generated ship allocation preserves the sixth design") {
-    TEST_BUILD_QUEUE::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "failed generated ship allocation preserves the sixth design") {
+    auto& player = world.players[0];
     s_ship_design& sixth_design =
-        game::current_state.players[0].ship_designs[SHIP_SIZE_DOOM_STAR];
+        player.ship_designs[SHIP_SIZE_DOOM_STAR];
     memset(&sixth_design, 0xa5, sizeof(sixth_design));
     const s_ship_design expected = sixth_design;
 
-    game::current_state.players[0].tech_applications[TECH_APP_COLONY_SHIP] =
+    player.tech_applications[TECH_APP_COLONY_SHIP] =
         TECH_RESEARCH_STATUS_RESEARCHED;
     TEST_BUILD_QUEUE::next_ship = -1;
     Set_List_(5, {
@@ -444,58 +447,57 @@ DOCTEST_TEST_CASE("failed generated ship allocation preserves the sixth design")
         BUILD_QUEUE::INSTRUCTION_END,
     });
 
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 5));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 5));
     DOCTEST_CHECK(sixth_design == expected);
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == COLONY_PRODUCTION_NONE));
+    DOCTEST_CHECK((colonies[0].producing[0] == COLONY_PRODUCTION_NONE));
 }
 
-DOCTEST_TEST_CASE("unbuy applies a low-32-bit treasury refund") {
-    TEST_BUILD_QUEUE::Reset_();
-    test_colonies::Record(0).producing[0] = BUILDING_AUTOMATED_FACTORY;
-    test_colonies::Record(0).production_spent = 50;
-    test_colonies::Record(0).bought_outright = 50;
-    game::current_state.players[0].bc = INT32_MAX;
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "unbuy applies a low-32-bit treasury refund") {
+    auto& colony = colonies[0];
+    colony.producing[0] = BUILDING_AUTOMATED_FACTORY;
+    colony.production_spent = 50;
+    colony.bought_outright = 50;
+    world.players[0].bc = INT32_MAX;
     Set_List_(6, {BUILD_QUEUE::INSTRUCTION_UNBUY, BUILD_QUEUE::INSTRUCTION_END});
 
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 6));
-    DOCTEST_CHECK((game::current_state.players[0].bc == INT32_MIN + 99));
-    DOCTEST_CHECK((test_colonies::Record(0).bought_outright == 0));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 6));
+    DOCTEST_CHECK((world.players[0].bc == INT32_MIN + 99));
+    DOCTEST_CHECK((colony.bought_outright == 0));
 }
 
-DOCTEST_TEST_CASE("unbuy refunds the original purchase snapshot") {
-    TEST_BUILD_QUEUE::Reset_();
-    test_colonies::Record(0).producing[0] = BUILDING_AUTOMATED_FACTORY;
-    test_colonies::Record(0).production_spent = 10;
-    test_colonies::Record(0).bought_outright = 40;
-    game::current_state.players[0].bc = 100;
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "unbuy refunds the original purchase snapshot") {
+    auto& colony = colonies[0];
+    colony.producing[0] = BUILDING_AUTOMATED_FACTORY;
+    colony.production_spent = 10;
+    colony.bought_outright = 40;
+    world.players[0].bc = 100;
     Set_List_(6, {BUILD_QUEUE::INSTRUCTION_UNBUY, BUILD_QUEUE::INSTRUCTION_END});
 
-    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::current_game, game::id_colony{0}, 6));
-    DOCTEST_CHECK((game::current_state.players[0].bc == 225));
-    DOCTEST_CHECK((test_colonies::Record(0).bought_outright == 0));
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 6));
+    DOCTEST_CHECK((world.players[0].bc == 225));
+    DOCTEST_CHECK((colony.bought_outright == 0));
 }
 
-DOCTEST_TEST_CASE("empire application skips outposts and other players") {
-    TEST_BUILD_QUEUE::Reset_();
-    test_colonies::Record(1).outpost_flag = 1;
-    test_colonies::Record(2).owner = legacy_world::Decode_Player_Slot(1);
+DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "empire application skips outposts and other players") {
+    colonies[1].outpost_flag = 1;
+    colonies[2].owner = legacy_world::Decode_Player_Slot(1);
     Set_List_(4, {BUILD_QUEUE::INSTRUCTION_HOUSING, BUILD_QUEUE::INSTRUCTION_END});
 
-    BUILD_QUEUE::Apply_Preset_To_Empire(game::current_game, game::id_player{0}, 4);
-    DOCTEST_CHECK((test_colonies::Record(0).producing[0] == COLONY_PRODUCTION_HOUSING));
-    DOCTEST_CHECK((test_colonies::Record(1).producing[0] == COLONY_PRODUCTION_NONE));
-    DOCTEST_CHECK((test_colonies::Record(2).producing[0] == COLONY_PRODUCTION_NONE));
-    DOCTEST_CHECK((test_colonies::Record(3).producing[0] == COLONY_PRODUCTION_HOUSING));
+    BUILD_QUEUE::Apply_Preset_To_Empire(owner, game::id_player{0}, 4);
+    DOCTEST_CHECK((colonies[0].producing[0] == COLONY_PRODUCTION_HOUSING));
+    DOCTEST_CHECK((colonies[1].producing[0] == COLONY_PRODUCTION_NONE));
+    DOCTEST_CHECK((colonies[2].producing[0] == COLONY_PRODUCTION_NONE));
+    DOCTEST_CHECK((colonies[3].producing[0] == COLONY_PRODUCTION_HOUSING));
     DOCTEST_CHECK(TEST_BUILD_QUEUE::player_calculations == 1);
 }
 
-DOCTEST_TEST_CASE("supplied-world autobuild retires a keyed refit and buys a new hull without changing live") {
-    TEST_BUILD_QUEUE::Reset_();
+DOCTEST_TEST_CASE("supplied-world autobuild retires a keyed refit and buys a new hull independently") {
+    s_queue_fixture alternate;
     constexpr game::id_ship refit{93000};
     constexpr game::id_colony yard{0};
     auto owner = std::make_unique<game::s_game>();
     auto* world = &owner->world;
-    *world = game::current_state;
+    *world = alternate.world;
     world->next_ship_id = 94000;
     auto& colony = world->colonies.at(yard);
     ship_slots::Resize(*world, 3);
@@ -508,7 +510,7 @@ DOCTEST_TEST_CASE("supplied-world autobuild retires a keyed refit and buys a new
     colony.auto_building = BUILD_QUEUE::Encode_Autobuild_Preset(0);
     BUILD_QUEUE::autobuild_settings.enabled = 1;
     Set_List_(0, {BUILD_QUEUE::INSTRUCTION_CLEAR_REFITS, BUILD_QUEUE::INSTRUCTION_DESIGN1});
-    const auto before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto before = std::make_unique<game::s_game_state>(alternate.world);
     BUILD_QUEUE::Apply_Custom_Autobuild_For_Player(*world, game::id_player{0});
     DOCTEST_CHECK(colony.producing[0] == BUILDING_AUTOMATED_FACTORY);
     DOCTEST_CHECK(colony.bought_outright == 40);
@@ -521,7 +523,12 @@ DOCTEST_TEST_CASE("supplied-world autobuild retires a keyed refit and buys a new
     DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(*owner, yard, 0));
     DOCTEST_CHECK(world->players[0].bc == 9900);
     DOCTEST_CHECK(colony.bought_outright == 100);
-    DOCTEST_CHECK(game::current_state == *before);
+    DOCTEST_CHECK(alternate.world == *before);
+    const auto purchased = std::make_unique<game::s_game_state>(*world);
+    Set_List_(0, {BUILD_QUEUE::INSTRUCTION_HOUSING});
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(alternate.owner, yard, 0));
+    DOCTEST_CHECK(alternate.colonies[0].producing[0] == COLONY_PRODUCTION_HOUSING);
+    DOCTEST_CHECK(*world == *purchased);
 }
 
 }

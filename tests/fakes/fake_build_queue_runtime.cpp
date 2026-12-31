@@ -8,32 +8,22 @@
 #include "fake_build_queue_runtime.h"
 #include "game/build_queue.h"
 
-namespace {
-    test_colonies::Slots<4> colonies;
-
-    test_stars::Slots<2> stars;
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        rows.resize(16);
-        return rows;
-    }();
-    auto& players = game::current_state.players;
-}
-
 namespace TEST_BUILD_QUEUE {
     int16_t rejected_product = INT16_MIN;
     int16_t next_ship = 0;
     int colony_calculations = 0;
     int player_calculations = 0;
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
+        test_colonies::Slots<4> colonies{world};
+        auto& players = world.players;
         colonies.Reset();
-        test_planets::Reset(4);
-        test_stars::Reset(stars.size(), true);
-        ships.assign(16, s_ship_data{});
+        test_planets::Reset(world, 4);
+        test_stars::Reset(world, 2, true);
+        test_ships::Rows(world).assign(16, s_ship_data{});
         players = ::player_roster::Make_Roster();
-        ship_slots::Resize(game::current_state, 0);
-        game::current_state.next_ship_id = 90000;
+        ship_slots::Resize(world, 0);
+        world.next_ship_id = 90000;
         MOX::local_player = game::id_player{0};
         rejected_product = INT16_MIN;
         next_ship = 0;
@@ -46,12 +36,14 @@ namespace TEST_BUILD_QUEUE {
             for (int slot = 0; slot < 7; ++slot) {
                 colonies[colony_idx].producing[slot] = COLONY_PRODUCTION_NONE;
             }
-            test_planets::Record(colony_idx).star_id = game::id_star{static_cast<uint32_t>(0)};
-            test_planets::Record(colony_idx).planet_type = PLANET_TYPE_PLANET;
-            test_planets::Record(colony_idx).colony_id = game::id_colony{static_cast<uint32_t>(colony_idx)};
+            auto& planet = test_planets::Record(colony_idx, world);
+            planet.star_id = game::id_star{0};
+            planet.planet_type = PLANET_TYPE_PLANET;
+            planet.colony_id = game::id_colony{static_cast<uint32_t>(colony_idx)};
         }
-        stars[0].orbit_planet_ids[0] = game::id_planet{0};
-        stars[0].orbit_planet_ids[1] = game::id_planet{1};
+        auto& star = test_stars::Record(0, world);
+        star.orbit_planet_ids[0] = game::id_planet{0};
+        star.orbit_planet_ids[1] = game::id_planet{1};
         players[0].bc = 10000;
         players[0].ship_range = 5;
         players[0].ship_speed = 5;

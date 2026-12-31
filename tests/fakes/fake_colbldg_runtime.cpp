@@ -11,16 +11,16 @@ namespace {
 }
 
 namespace TEST_COLBLDG {
-    void Set_Buildable_(int16_t building_id, bool value) {
+    void Set_Buildable_(game::s_game_state& world, int16_t building_id, bool value) {
         TECHDATA::buildings[building_id].tech_app = value ? TECH_APP_BIOLOGY : TECH_APP_NO_TECH;
-        game::current_state.players[0].tech_applications[TECH_APP_BIOLOGY] = TECH_RESEARCH_STATUS_RESEARCHED;
+        world.players[0].tech_applications[TECH_APP_BIOLOGY] = TECH_RESEARCH_STATUS_RESEARCHED;
     }
 
-    void Reset_() {
-        test_colonies::Reset(1);
-        test_planets::Reset();
-        memset(game::current_state.players.data(), 0, sizeof(s_player) * MAX_PLAYERS);
-        test_stars::Reset(MAX_STARS, true);
+    void Reset_(game::s_game_state& world) {
+        test_colonies::Reset(world, 1);
+        test_planets::Reset(world);
+        memset(world.players.data(), 0, sizeof(s_player) * MAX_PLAYERS);
+        test_stars::Reset(world, MAX_STARS, true);
         for (char*& text : ESTRINGS::strings) text = trade_goods;
         ESTRINGS::strings[ESTR_HOUSING] = housing;
         memset(&MOX::settings, 0, sizeof(MOX::settings));
@@ -37,7 +37,7 @@ namespace TEST_COLBLDG {
         COLBLDG::active_prod[0] = -1;
         COLBLDG::field_mode = 0;
         MOX::local_player = game::id_player{0};
-        ship_slots::Resize(game::current_state, 0);
-        orion2re::lua::game::Reset_Ship_Generations(game::current_state);
+        ship_slots::Resize(world, 0);
+        orion2re::lua::game::Reset_Ship_Generations(world);
     }
 }
