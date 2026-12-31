@@ -296,7 +296,7 @@ namespace SAVEGAME {
             writer->Write_Int16(game::Star_Slot(state, player->offensive_stagepoint));
             writer->Write_Int8(player->best_ftl_drive);
             writer->Write_Uint8(player->ship_speed);
-            writer->Write_Int8(leader_slots::Encode(player->officer_for_hire));
+            writer->Write_Int8(static_cast<int8_t>(leader_slots::Encode(player->officer_for_hire)));
             writer->Write_Int16(player->n_trade_pops);
             Write_Int16_Array(writer, player->current_trade_agreement_level, MAX_PLAYERS);
             Write_Int16_Array(writer, player->trade_agreement_goal, MAX_PLAYERS);

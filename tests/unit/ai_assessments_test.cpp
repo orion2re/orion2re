@@ -1,6 +1,8 @@
 #include "pch.h"
-#include "doctest/doctest.h"
 #include <memory>
+#include <ostream>
+
+#include "doctest/doctest.h"
 
 DOCTEST_TEST_CASE("Orion replacement consumes the retired Guardian credit and gets a fresh key") {
     auto game_owner = std::make_unique<game::s_game>();
@@ -2483,8 +2485,8 @@ DOCTEST_TEST_CASE("population orders apply jobs, arrivals and partial freight to
     DOCTEST_REQUIRE((home && remote));
     initial->stars.at(*remote).x = 300;
     const auto add_colony = [&](game::id_star star, int8_t orbit) {
-        const auto planet = game::Create_Planet(*initial, {.star_id = star, .size = PLANET_SIZE_HUGE,
-            .climate = PLANET_CLIMATE_TERRAN, .planet_type = PLANET_TYPE_PLANET});
+        const auto planet = game::Create_Planet(*initial, {.star_id = star, .planet_type = PLANET_TYPE_PLANET,
+            .size = PLANET_SIZE_HUGE, .climate = PLANET_CLIMATE_TERRAN});
         DOCTEST_REQUIRE(planet);
         initial->stars.at(star).orbit_planet_ids[orbit] = *planet;
         initial->planets.at(*planet).orbit = orbit;
@@ -2738,8 +2740,9 @@ DOCTEST_TEST_CASE("advanced start balances and founds only complete settlement r
         if (row == 0 || row >= 7) continue;
         const auto planet = game::Create_Planet(*draft, {.star_id = *star,
             .planet_type = PLANET_TYPE_PLANET, .size = PLANET_SIZE_MEDIUM,
-            .mineral_class = MINERAL_RESOURCE_ABUNDANT, .gravity_class = PLANET_GRAVITY_NORMAL_G,
-            .climate = static_cast<int8_t>(row < 4 ? PLANET_CLIMATE_GAIA : PLANET_CLIMATE_BARREN)});
+            .gravity_class = PLANET_GRAVITY_NORMAL_G,
+            .climate = static_cast<int8_t>(row < 4 ? PLANET_CLIMATE_GAIA : PLANET_CLIMATE_BARREN),
+            .mineral_class = MINERAL_RESOURCE_ABUNDANT});
         DOCTEST_REQUIRE(planet);
         planets[row] = *planet;
         draft->stars.at(*star).orbit_planet_ids[0] = *planet;

@@ -2,6 +2,7 @@
 #include "../fixtures/ship_rows.h"
 
 #include <memory>
+#include <ostream>
 #include "../fixtures/star_roster.h"
 #include "../fixtures/planet_roster.h"
 

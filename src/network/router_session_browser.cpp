@@ -185,13 +185,13 @@ namespace network::router {
         if (uv_interface_addresses(&interfaces, &count) != 0) return;
         std::set<uint32_t> sent{INADDR_BROADCAST};
         for (int i = 0; i < count; ++i) {
-            const auto& interface = interfaces[i];
-            if (interface.is_internal || interface.address.address4.sin_family != AF_INET ||
-                interface.netmask.netmask4.sin_family != AF_INET) continue;
-            const auto mask = ntohl(interface.netmask.netmask4.sin_addr.s_addr);
+            const auto& interface_address = interfaces[i];
+            if (interface_address.is_internal || interface_address.address.address4.sin_family != AF_INET ||
+                interface_address.netmask.netmask4.sin_family != AF_INET) continue;
+            const auto mask = ntohl(interface_address.netmask.netmask4.sin_addr.s_addr);
             if (mask == 0 || ~mask <= 1u) continue;
-            auto broadcast = interface.address.address4;
-            broadcast.sin_addr.s_addr |= ~interface.netmask.netmask4.sin_addr.s_addr;
+            auto broadcast = interface_address.address.address4;
+            broadcast.sin_addr.s_addr |= ~interface_address.netmask.netmask4.sin_addr.s_addr;
             char host[ROUTER_ADDRESS_SIZE];
             if (sent.insert(broadcast.sin_addr.s_addr).second && uv_ip4_name(&broadcast, host, sizeof(host)) == 0) {
                 Send_Discovery_Probe(state, host);

@@ -2,6 +2,7 @@
 #include "../fixtures/ship_rows.h"
 
 #include <memory>
+#include <ostream>
 #include "game/legacy_ship_location_codec.h"
 #include "game/star_serialization.h"
 #include "../fixtures/star_roster.h"
@@ -2212,7 +2213,7 @@ DOCTEST_TEST_CASE("combat results match survivors by key rather than sender row"
     survivor.crew_experience = 80;
     std::array<uint8_t, 2 * SERIAL::SHIP_PACKET_BYTES + 8> bytes{};
     const auto write = [&](bool duplicate, bool missing_key = false) {
-        SERIAL::Writer_ writer(bytes.data(), bytes.size(), "combat test overflow");
+        SERIAL::Writer_ writer(bytes.data(), static_cast<uint32_t>(bytes.size()), "combat test overflow");
         writer.Write_Int16(2);
         writer.Write_Int16(0);
         auto incoming = survivor;
@@ -2274,7 +2275,7 @@ DOCTEST_TEST_CASE("combat participants retain host order without replacing guest
     game::Set_Leader_Ship(state.leaders.at(0), *off_battle, -1);
 
     std::array<uint8_t, 3 * (sizeof(int16_t) + SERIAL::SHIP_PACKET_BYTES) + 2 * sizeof(int16_t)> bytes{};
-    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "participant test overflow");
+    SERIAL::Writer_ writer(bytes.data(), static_cast<uint32_t>(bytes.size()), "participant test overflow");
     writer.Write_Int16(3);
     writer.Write_Int16(0);
     SERIAL::Write_Ship_Packet(writer, state.ships.at(first));

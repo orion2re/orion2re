@@ -1,5 +1,7 @@
 #include "pch.h"
 
+#include <ostream>
+
 #include "doctest/doctest.h"
 
 #include <algorithm>

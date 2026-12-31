@@ -1,3 +1,5 @@
+#include <ostream>
+
 #include "doctest/doctest.h"
 
 #include "game/netadapter.h"

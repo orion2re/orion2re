@@ -41,7 +41,7 @@ namespace SERIAL {
         writer.Write_Uint8(star.has_artemis_net.To_Byte());
         writer.Write_Uint8(star.has_dimensional_portal.To_Byte());
         writer.Write_Uint8(star.is_stagepoint.To_Byte());
-        for (const auto officer : star.officer_id) writer.Write_Int8(leader_slots::Encode(officer));
+        for (const auto officer : star.officer_id) writer.Write_Int8(static_cast<int8_t>(leader_slots::Encode(officer)));
         for (const auto link : star.orbit_planet_ids) writer.Write_Uint32(link.id);
         for (const auto id : star.relocate_ship_to) writer.Write_Uint32(id.id);
         writer.Write_Int8(star.twinkling1);

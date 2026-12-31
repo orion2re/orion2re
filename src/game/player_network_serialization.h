@@ -226,7 +226,7 @@ namespace NETPROTO {
         } else if constexpr (std::is_same_v<T, game::id_player>) {
             writer.Write_Uint8(static_cast<uint8_t>(field.id));
         } else if constexpr (std::is_same_v<T, game::id_leader>) {
-            writer.Write_Int8(leader_slots::Encode(field));
+            writer.Write_Int8(static_cast<int8_t>(leader_slots::Encode(field)));
         } else if constexpr (std::is_same_v<T, game::owner_slot>) {
             writer.Write_Int8(static_cast<int8_t>(field.code));
         } else if constexpr (std::is_same_v<T, game::id_planet>) {

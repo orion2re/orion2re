@@ -2571,13 +2571,13 @@ namespace NETMOX {
             if (attacking_player != game::NO_PLAYER) {
                 const auto player_id = attacking_player.id;
                 writer.Write_Bytes(state.players[player_id].tech_applications, sizeof(state.players[player_id].tech_applications));
-                writer.Write_Int8(leader_slots::Encode(star.officer_id[player_id]));
+                writer.Write_Int8(static_cast<int8_t>(leader_slots::Encode(star.officer_id[player_id])));
             }
 
             if (target_player != game::NO_PLAYER) {
                 const auto target_player_id = target_player.id;
                 writer.Write_Bytes(state.players[target_player_id].tech_applications, sizeof(state.players[target_player_id].tech_applications));
-                writer.Write_Int8(leader_slots::Encode(star.officer_id[target_player_id]));
+                writer.Write_Int8(static_cast<int8_t>(leader_slots::Encode(star.officer_id[target_player_id])));
             }
 
             RUSS::Mox_Update(owner);
@@ -2687,11 +2687,11 @@ namespace NETMOX {
             const auto& star = destination.kind == game::e_star_destination::antares
                 ? state.antares_destination : state.stars.at(destination.star_id.get());
             if (other_player != game::NO_PLAYER) {
-                writer.Write_Int8(leader_slots::Encode(star.officer_id[other_player.id]));
+                writer.Write_Int8(static_cast<int8_t>(leader_slots::Encode(star.officer_id[other_player.id])));
             }
 
             if (target_player_idx < MAX_PLAYERS) {
-                writer.Write_Int8(leader_slots::Encode(star.officer_id[target_player_idx]));
+                writer.Write_Int8(static_cast<int8_t>(leader_slots::Encode(star.officer_id[target_player_idx])));
             }
 
             RUSS::Mox_Update(owner);
@@ -2780,7 +2780,7 @@ namespace NETMOX {
                 ? state.antares_destination : state.stars.at(destination.star_id.get());
             if (state.player_count > 0) {
                 for (int16_t i = 0; i < state.player_count; i++) {
-                    writer.Write_Int8(leader_slots::Encode(star.officer_id[i]));
+                    writer.Write_Int8(static_cast<int8_t>(leader_slots::Encode(star.officer_id[i])));
                 }
             }
 
