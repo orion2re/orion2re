@@ -8,14 +8,6 @@
 #include "../fixtures/planet_roster.h"
 
 namespace {
-    test_colonies::Slots<MAX_COLONIES> colonies;
-
-    auto& players = game::current_state.players;
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        return rows;
-    }();
-    test_stars::Slots<MAX_STARS> stars;
     char planet_name[] = "Planet";
     char trash_colony_base_fmt[] = "Trash colony base for %d BC?";
     char colonize_preselected_planet_fmt[] = "Colonize %s?";
@@ -53,32 +45,28 @@ namespace TEST_REPORT {
     int16_t confirmation_result;
     game::id_planet selected_planet;
     int scrapped_bases;
-    void (*on_confirmation)();
+    void (*on_confirmation)(game::s_game&);
     bool accept_officer_offer;
-    s_ship_data* cleared_auto_colonization_ship;
+    game::id_ship cleared_auto_colonization_ship;
     game::id_planet colonized_planet;
     bool founding_succeeds;
     int founding_attempts;
     int colony_assets_consumed;
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         founding_succeeds = true;
         founding_attempts = 0;
         colony_assets_consumed = 0;
-        colonies.Reset();
-        test_planets::Reset(0);
-        players = ::player_roster::Make_Roster();
-        test_stars::Reset(1, true);
-        game::current_state = game::s_game_state{};
-        std::ranges::fill(game::current_state.report_progress.done_colonize_check, 0);
+        world = std::move(*std::make_unique<game::s_game_state>());
+        std::ranges::fill(world.report_progress.done_colonize_check, 0);
         memset(&MOX::settings, 0, sizeof(MOX::settings));
-        std::ranges::fill(game::current_state.messages, s_message{});
+        std::ranges::fill(world.messages, s_message{});
         memset(TECHDATA::technology_applications, 0, sizeof(TECHDATA::technology_applications));
-        game::current_state.player_count = 0;
+        world.player_count = 0;
         MOX::local_player = game::id_player{0};
-        game::current_state.stardate = 35000;
+        world.stardate = 35000;
         MOX::game_type = 0;
-        REPORT::Initialize_Reports(game::current_state);
+        REPORT::Initialize_Reports(world);
         REPORT::your_spy_steals_fmt = spy_steals_fmt;
         REPORT::your_spy_destroys_fmt = spy_destroys_fmt;
         REPORT::you_framed_fmt = framed_fmt;
@@ -104,15 +92,17 @@ namespace TEST_REPORT {
         move_attempts = move_calls = recalculation_calls = autosave_calls = 0;
         moved_ship = moved_destination = -1;
 
-        test_stars::Resize(1);
-        ship_slots::Resize(game::current_state, 1);
-        game::current_state.next_ship_id = 91001;
-        test_ships::Rows(game::current_state).Set_Key_At_Row(0, game::id_ship{91000});
-        test_stars::Record(0).colonize_player = factions::From_Legacy(0);
-        test_stars::Record(0).ignore_colony_ships.reset();
-        test_ships::Rows(game::current_state)[0].owner = factions::From_Legacy(0);
-        test_ships::Rows(game::current_state)[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(game::current_state.stars)));
-        test_ships::Rows(game::current_state)[0].d.ship_type = SHIP_TYPE_OUTPOST;
+        test_stars::Resize(1, world);
+        ship_slots::Resize(world, 1);
+        world.next_ship_id = 91001;
+        auto ships = test_ships::Rows(world);
+        ships.Set_Key_At_Row(0, game::id_ship{91000});
+        auto& star = test_stars::Record(0, world);
+        star.colonize_player = factions::From_Legacy(0);
+        star.ignore_colony_ships.reset();
+        ships[0].owner = factions::From_Legacy(0);
+        ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars)));
+        ships[0].d.ship_type = SHIP_TYPE_OUTPOST;
         REPORT::no_outpost_prompt = 0;
         COLONY::allow_native_annihilation = 0;
         OFFICER::rejected_offer_keeps_timer = 0;
@@ -124,26 +114,29 @@ namespace TEST_REPORT {
         selected_planet = game::NO_PLANET;
         scrapped_bases = 0;
         on_confirmation = nullptr;
-        cleared_auto_colonization_ship = nullptr;
+        cleared_auto_colonization_ship = game::NO_SHIP;
         colonized_planet = game::NO_PLANET;
     }
 
-    void Add_Colony_Ship_() {
-        const auto key = game::Allocate_Ship_Id(game::current_state);
-        test_ships::Rows(game::current_state).Set_Key_At_Row(1, key);
-        test_ships::Rows(game::current_state)[1].owner = factions::From_Legacy(0);
-        test_ships::Rows(game::current_state)[1].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(game::current_state.stars)));
-        test_ships::Rows(game::current_state)[1].d.ship_type = SHIP_TYPE_COLONY;
-        ship_slots::Resize(game::current_state, 2);
+    void Add_Colony_Ship_(game::s_game_state& world) {
+        const auto key = game::Allocate_Ship_Id(world);
+        auto ships = test_ships::Rows(world);
+        ships.Set_Key_At_Row(1, key);
+        ships[1].owner = factions::From_Legacy(0);
+        ships[1].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars)));
+        ships[1].d.ship_type = SHIP_TYPE_COLONY;
+        ship_slots::Resize(world, 2);
     }
 
-    void Add_Colony_Base_() {
-        test_stars::Record(0).orbit_planet_ids[0] = game::id_planet{0};
-        test_planets::Record(0).star_id = game::id_star{0};
-        test_planets::Record(0).colony_id = game::id_colony{0};
-        test_colonies::Record(0).planet_id = game::id_planet{0};
-        test_colonies::Record(0).owner = legacy_world::Decode_Player_Slot(0);
-        test_colonies::Record(0).buildings[BUILDING_COLONY_BASE] = 1;
+    void Add_Colony_Base_(game::s_game_state& world) {
+        test_stars::Record(0, world).orbit_planet_ids[0] = game::id_planet{0};
+        auto& planet = test_planets::Record(0, world);
+        planet.star_id = game::id_star{0};
+        planet.colony_id = game::id_colony{0};
+        auto& colony = test_colonies::Record(0, world);
+        colony.planet_id = game::id_planet{0};
+        colony.owner = legacy_world::Decode_Player_Slot(0);
+        colony.buildings[BUILDING_COLONY_BASE] = 1;
     }
 }
 
@@ -180,12 +173,6 @@ namespace OFFICER {
     }
     int32_t __cdecl Calculate_Officer_Cost(game::id_player, game::id_leader) {
         return 0;
-    }
-
-    void __cdecl Set_Officer_To_Player(game::id_leader officer_idx, game::id_player player_key, uint8_t is_instant) {
-        auto& leader = game::current_state.leaders.at(officer_idx.id);
-        leader.employer = player_key;
-        leader.status = is_instant == 0 ? 4 : 0;
     }
 
     std::optional<s_hire_plan> Plan_Hire(const game::s_game_state& world, game::id_player player, game::id_leader officer, bool offer) {
@@ -268,12 +255,9 @@ namespace GENDRAW {
     void Message_Box(game::s_game&, const char* text) {
         TEST_REPORT::message = text;
     }
-    int16_t __cdecl Do_Confirmation_Box(const char*) {
-        if (TEST_REPORT::on_confirmation) TEST_REPORT::on_confirmation();
+    int16_t Do_Confirmation_Box(game::s_game& owner, const char*) {
+        if (TEST_REPORT::on_confirmation) TEST_REPORT::on_confirmation(owner);
         return TEST_REPORT::confirmation_result;
-    }
-    int16_t Do_Confirmation_Box(game::s_game&, const char* text) {
-        return Do_Confirmation_Box(text);
     }
 }
 
@@ -326,7 +310,7 @@ namespace PLNTSUM {
 
 namespace SHIPS {
     void __cdecl Clear_Auto_Colonization_Flag(s_ship_data* ship) {
-        TEST_REPORT::cleared_auto_colonization_ship = ship;
+        TEST_REPORT::cleared_auto_colonization_ship = ship->id;
         ship->colonization_target = game::NO_PLANET;
     }
 
@@ -440,19 +424,19 @@ namespace SCIENCE {
 }
 
 namespace SHIPMOVE {
-    e_fleet_evaluation Evaluate_Fleet_Move(game::s_game_state&, std::span<const game::id_ship> keys, game::s_star_destination destination,
+    e_fleet_evaluation Evaluate_Fleet_Move(game::s_game_state& world, std::span<const game::id_ship> keys, game::s_star_destination destination,
         s_ship_move_info* result, std::optional<game::id_star>) {
-        if (keys.size() != 1 || !game::current_state.ships.contains(keys.front()) ||
-            game::Destination_Row(game::current_state, destination) < 0) return e_fleet_evaluation::invalid_input;
+        if (keys.size() != 1 || !world.ships.contains(keys.front()) ||
+            game::Destination_Row(world, destination) < 0) return e_fleet_evaluation::invalid_input;
         ++TEST_REPORT::move_attempts;
         *result = {};
         result->moving = TEST_REPORT::relocation_allowed;
         return result->moving ? e_fleet_evaluation::can_move : e_fleet_evaluation::blocked;
     }
-    bool Order_Fleet_Move(game::s_game_state&, std::span<const game::id_ship> keys, game::s_star_destination destination, const s_ship_move_info*) {
+    bool Order_Fleet_Move(game::s_game_state& world, std::span<const game::id_ship> keys, game::s_star_destination destination, const s_ship_move_info*) {
         if (keys.size() != 1) return false;
-        const auto row = game::Ship_Slot(game::current_state, keys.front());
-        const auto star = game::Destination_Row(game::current_state, destination);
+        const auto row = game::Ship_Slot(world, keys.front());
+        const auto star = game::Destination_Row(world, destination);
         if (row < 0 || star < 0) return false;
         ++TEST_REPORT::move_calls;
         TEST_REPORT::moved_ship = row;
