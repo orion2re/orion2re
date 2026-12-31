@@ -14,7 +14,7 @@
 #include <fstream>
 
 namespace {
-    struct s_production_state : test::s_game_state {
+    struct s_production_state : test::s_local_game {
         test::s_saved_array<s_tech_building_data, BUILDING_COUNT> buildings{TECHDATA::buildings};
         test::s_saved_array<s_tech_hull_data, HULL_CLASS_COUNT> hulls{TECHDATA::hull_data};
         test::s_saved_array<s_tech_app_data, TECH_APP_COUNT> applications{TECHDATA::technology_applications};
@@ -59,16 +59,15 @@ namespace {
 #include "game/strbuild.h"
 
 namespace TEST_COLONY_REPLICATORS {
-    void Reset_();
+    void Reset_(game::s_game_state& world);
 }
 
 namespace TEST_PLAYER_STATS {
-    void Reset_();
+    void Reset_(game::s_game_state& world);
 }
 
 namespace TEST_GOVERNMENT_BONUS {
-    void Reset_();
-    void Cleanup_();
+    void Reset_(game::s_game_state& world);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "bankruptcy liquidates and retires assets only in the supplied world") {
@@ -154,7 +153,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "bankruptcy liquidates and retires
     solvent->players[owner.id].bc = 200;
     solvent->stars.at(state.star_order[0]).has_colony.reset();
     const auto solvent_before = std::make_unique<game::s_game_state>(*solvent);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const auto allowance = *entity_allocation::Ship_Allowance(state.creation_budget, ship.owner);
     DOCTEST_CHECK(maintain::Ship_Scrap_Value(state, state.ships.at(scrap)) == 10);
     DOCTEST_CHECK(maintain::Ship_Scrap_Value(*solvent, solvent->ships.at(scrap)) == 0);
@@ -202,7 +200,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "bankruptcy liquidates and retires
     DOCTEST_CHECK(*solvent == *solvent_before);
     maintain::Player_Maintenance(*solvent_owner, owner);
     DOCTEST_CHECK(*solvent == *solvent_before);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony construction spends one pool and advances keyed repeat orders only in the supplied world") {
@@ -266,7 +263,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony construction spends one po
     *paused = state;
     paused->events.records[EVENT_TIME_SPACE_ANOMALY] = {.status = 2, .star_target = *star};
     const auto paused_before = std::make_unique<game::s_game_state>(*paused);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     auto ai = std::make_unique<AIDATA::s_state>();
 
     COLCALC::Apply_Production(*game_owner, *ai, *key);
@@ -301,7 +297,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony construction spends one po
     DOCTEST_CHECK(*paused == *paused_before);
     COLCALC::Apply_Production(*paused_owner, *ai, *key);
     DOCTEST_CHECK(*paused == *paused_before);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "system gifts precede empire surrender and defeat cleanup stays in the supplied world") {
@@ -374,7 +369,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "system gifts precede empire surre
 
     auto untouched = std::make_unique<game::s_game_state>(state);
     const auto untouched_before = std::make_unique<game::s_game_state>(*untouched);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     COLCALC::Surrender_Star(state, gift_star, giver, gift_recipient);
     COLCALC::Surrender_Empire(state, giver, heir);
     const game::s_tech_grant_context tech_grant{};
@@ -411,7 +405,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "system gifts precede empire surre
     DOCTEST_CHECK(state.events.records[EVENT_EMPIRE_DESTROYED].status == 1);
     DOCTEST_CHECK(state.events.records[EVENT_EMPIRE_DESTROYED].player == defeated);
     DOCTEST_CHECK(*untouched == *untouched_before);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colonization reserves and founds in the supplied world without changing live rosters") {
@@ -483,7 +476,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colonization reserves and founds 
     auto* other = &other_owner->world;
     *other = state;
     const auto other_before = std::make_unique<game::s_game_state>(*other);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     DOCTEST_CHECK_FALSE(COLONIZE::Found_From_Ship(*other_owner, outpost_ship, *frontier, outpost_site, human, true));
     DOCTEST_CHECK(*other == *other_before);
 
@@ -513,7 +505,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colonization reserves and founds 
     DOCTEST_CHECK(int(state.ships.at(outpost_ship).status) == 5);
     DOCTEST_CHECK(state.colony_reservations[human.id].empty());
     DOCTEST_CHECK(*other == *other_before);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economic settlement posts empire balances before colony decay and production") {
@@ -573,7 +564,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economic settlement posts empire 
     auto* forced_loss = &forced_loss_owner->world;
     *forced_loss = state;
     const auto forced_loss_before = std::make_unique<game::s_game_state>(*forced_loss);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     auto ai = std::make_unique<AIDATA::s_state>();
     const game::s_tech_grant_context tech_grant{};
     COLCALC::Apply_All_Player_Changes(*game_owner, &tech_grant);
@@ -618,7 +608,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economic settlement posts empire 
     DOCTEST_CHECK(forced_loss->players[owner.id].settlers_freighted == 1); // Transit still runs later.
     DOCTEST_CHECK(forced_loss->random_seed == 12345u);
     DOCTEST_CHECK(state.colonies.at(rescued).n_pops == 1);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "rebellion resolves combat and transfers the colony only in the supplied world") {
@@ -666,7 +655,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "rebellion resolves combat and tra
     *defended = state;
     defended->players[rebel.id].traits[TRAIT_GROUND_COMBAT_BONUS] = -120;
     const auto defended_before = std::make_unique<game::s_game_state>(*defended);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     invasion::Check_All_Rebellions(*owner);
     DOCTEST_CHECK(settlement.owner == rebel);
@@ -705,7 +693,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "rebellion resolves combat and tra
     DOCTEST_CHECK(defended->colonies.at(*colony) == defended_before->colonies.at(*colony));
     DOCTEST_CHECK(defended->random_seed == 746216324u);
     DOCTEST_CHECK(settlement.owner == rebel);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "ground invasion forecasts and resolves transport losses and capture in the supplied world") {
@@ -777,7 +764,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "ground invasion forecasts and res
     repelled->players[attacker.id].traits[TRAIT_GROUND_COMBAT_BONUS] = -120;
     repelled->players[defender.id].traits[TRAIT_GROUND_COMBAT_BONUS] = 120;
     const auto repelled_before = std::make_unique<game::s_game_state>(*repelled);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const game::s_tech_grant_context context{};
 
     DOCTEST_CHECK_FALSE(aibomb::AI_Invasion_Will_Succeed(*forecast, attacker, {}, *colony, 0));
@@ -816,23 +802,22 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "ground invasion forecasts and res
     DOCTEST_CHECK(repelled->ships.at(landing).status == 5);
     DOCTEST_CHECK(int(defeat.captured_tech_id) == 0);
     DOCTEST_CHECK(repelled->random_seed == 1695770928u);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "tech grant guards leave state unchanged for invalid identifiers") {
     const s_player before = players[0];
-    COLCALC::Player_Gets_Tech_App(game::current_game, &players[0], -1, MOX::Tech_Grant_Context());
-    COLCALC::Player_Gets_Tech_App(game::current_game, &players[0], TECH_APP_COUNT, MOX::Tech_Grant_Context());
-    COLCALC::Player_Gets_Tech_App(game::current_game, nullptr, 0, MOX::Tech_Grant_Context());
+    COLCALC::Player_Gets_Tech_App(owner, &players[0], -1, MOX::Tech_Grant_Context());
+    COLCALC::Player_Gets_Tech_App(owner, &players[0], TECH_APP_COUNT, MOX::Tech_Grant_Context());
+    COLCALC::Player_Gets_Tech_App(owner, nullptr, 0, MOX::Tech_Grant_Context());
     const int invalid_fields[] = {-1, TECH_FIELD_COUNT};
     for (int field : invalid_fields) {
-        COLCALC::Ensure_Uncreative_Field_OK(game::current_state, &players[0], field, {});
+        COLCALC::Ensure_Uncreative_Field_OK(world, &players[0], field, {});
         COLCALC::Advance_Player_Field(&players[0], field, false);
-        COLCALC::Give_Player_Field(game::current_game, &players[0], field, 0, MOX::Tech_Grant_Context());
+        COLCALC::Give_Player_Field(owner, &players[0], field, 0, MOX::Tech_Grant_Context());
     }
-    COLCALC::Ensure_Uncreative_Field_OK(game::current_state, nullptr, 0, {});
+    COLCALC::Ensure_Uncreative_Field_OK(world, nullptr, 0, {});
     COLCALC::Advance_Player_Field(nullptr, 0, false);
-    COLCALC::Give_Player_Field(game::current_game, nullptr, 0, 0, MOX::Tech_Grant_Context());
+    COLCALC::Give_Player_Field(owner, nullptr, 0, 0, MOX::Tech_Grant_Context());
     DOCTEST_CHECK(memcmp(&before, &players[0], sizeof(before)) == 0);
 }
 
@@ -870,7 +855,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "research completion, technology f
     constexpr game::id_player researcher{1};
     auto first_owner = std::make_unique<game::s_game>();
     auto* first = &first_owner->world;
-    *first = game::current_state;
+    *first = world;
     first->player_count = 2;
     first->random_seed = 0;
     first->stardate = 35121;
@@ -894,7 +879,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "research completion, technology f
     discoverer.traits[TRAIT_UNCREATIVE] = 1;
     discoverer.tech_fields[find_field] = 2;
     const auto second_before = std::make_unique<game::s_game_state>(*second);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     COLCALC::Check_For_Research_Breakthrough(*first_owner, &player, {});
 
@@ -922,7 +906,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "research completion, technology f
     DOCTEST_CHECK(int(discoverer.tech_fields[find_field]) == 2);
     DOCTEST_CHECK(discoverer.research_accumulated == 250);
     DOCTEST_CHECK(*first == *first_after);
-    DOCTEST_CHECK(game::current_state == *live_before);
     DOCTEST_CHECK(MOX::cur_combat_x == 42);
 }
 
@@ -957,7 +940,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "Phase Shifter grants do not requi
     TECHDATA::technology_applications[TECH_APP_PHASE_SHIFTER].tech_field_id = TECH_FIELD_INVALID;
     players[0].current_research_application = TECH_APP_PHASE_SHIFTER;
     players[0].current_research_field = -1;
-    COLCALC::Player_Gets_Tech_App(game::current_game, &players[0], TECH_APP_PHASE_SHIFTER, MOX::Tech_Grant_Context());
+    COLCALC::Player_Gets_Tech_App(owner, &players[0], TECH_APP_PHASE_SHIFTER, MOX::Tech_Grant_Context());
     DOCTEST_CHECK(players[0].tech_applications[TECH_APP_PHASE_SHIFTER] == TECH_RESEARCH_STATUS_RESEARCHED);
     DOCTEST_CHECK(players[0].got_new_app == 1);
 }
@@ -967,38 +950,37 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "government economy bonuses apply 
     memcpy(saved_bonuses, COLCALC::government_bonuses, sizeof(saved_bonuses));
 
     for (int government = 0; government < GOVERNMENT_COUNT; ++government) {
-        TEST_GOVERNMENT_BONUS::Reset_();
-        s_colony* colony = &test_colonies::Record(0);
+        TEST_GOVERNMENT_BONUS::Reset_(world);
+        s_colony* colony = &colonies[0];
         colony->n_pops = 1;
         colony->pop[0] = SERIAL::Decode_Colony_Pop(0x200);
 
-        game::current_state.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = (int8_t)government;
+        players[0].traits[TRAIT_CURRENT_GOVERNMENT] = (int8_t)government;
         COLCALC::government_bonuses[government] = {
             { 0, 1 }, 5, 20, 15, 10,
         };
 
         s_colony_job_production breakdown = {};
-        DOCTEST_CHECK(COLCALC::Colony_Job_Production(game::current_state,
+        DOCTEST_CHECK(COLCALC::Colony_Job_Production(world,
             colony, ECON_FOOD, &breakdown) == 2);
         DOCTEST_CHECK((breakdown.govt_bonus == 30));
 
         colony->pop[0] = SERIAL::Decode_Colony_Pop(0x280);
-        DOCTEST_CHECK(COLCALC::Colony_Job_Production(game::current_state,
+        DOCTEST_CHECK(COLCALC::Colony_Job_Production(world,
             colony, ECON_INDUSTRY, &breakdown) == 2);
         DOCTEST_CHECK((breakdown.govt_bonus == 10));
 
         colony->pop[0] = SERIAL::Decode_Colony_Pop(0x300);
-        DOCTEST_CHECK(COLCALC::Colony_Job_Production(game::current_state,
+        DOCTEST_CHECK(COLCALC::Colony_Job_Production(world,
             colony, ECON_RESEARCH, &breakdown) == 4);
         DOCTEST_CHECK((breakdown.govt_bonus == 15));
 
         colony->pop[0] = {};
-        COLCALC::Colony_BC_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+        COLCALC::Colony_BC_Production(world, game::id_colony{0}, colony, nullptr);
         DOCTEST_CHECK((colony->production[ECON_BC] == 2));
     }
 
     memcpy(COLCALC::government_bonuses, saved_bonuses, sizeof(saved_bonuses));
-    TEST_GOVERNMENT_BONUS::Cleanup_();
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "Android morale policy applies to the selected jobs") {
@@ -1020,124 +1002,120 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "Android morale policy applies to 
 
     for (const s_policy& policy : policies) {
         for (int index = 0; index < 3; ++index) {
-            TEST_GOVERNMENT_BONUS::Reset_();
-            s_colony* colony = &test_colonies::Record(0);
+            TEST_GOVERNMENT_BONUS::Reset_(world);
+            s_colony* colony = &colonies[0];
             colony->n_pops = 1;
             colony->morale = 10;
             colony->pop[0] = SERIAL::Decode_Colony_Pop(0x200u | (static_cast<uint32_t>(jobs[index]) << 7) | 8u);
-            game::current_state.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_FEUDAL;
+            players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_FEUDAL;
             COLCALC::android_morale = COLCALC::ANDROID_MORALE_ALL_DROIDS;
 
             s_colony_job_production all_droids = {};
-            COLCALC::Colony_Job_Production(game::current_state, colony, jobs[index], &all_droids);
+            COLCALC::Colony_Job_Production(world, colony, jobs[index], &all_droids);
             DOCTEST_REQUIRE((all_droids.morale_bonus != 0));
 
             COLCALC::android_morale = policy.value;
             s_colony_job_production configured = {};
-            COLCALC::Colony_Job_Production(game::current_state, colony, jobs[index], &configured);
+            COLCALC::Colony_Job_Production(world, colony, jobs[index], &configured);
             DOCTEST_CHECK((configured.morale_bonus ==
                 (policy.applies[index] ? all_droids.morale_bonus : 0)));
 
-            game::current_state.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_UNIFICATION;
+            players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_UNIFICATION;
             s_colony_job_production unification = {};
-            COLCALC::Colony_Job_Production(game::current_state, colony, jobs[index], &unification);
+            COLCALC::Colony_Job_Production(world, colony, jobs[index], &unification);
             DOCTEST_CHECK((unification.morale_bonus == 0));
         }
     }
 
-    TEST_GOVERNMENT_BONUS::Cleanup_();
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured planet special BC bonuses feed colony income") {
-    TEST_GOVERNMENT_BONUS::Reset_();
+    TEST_GOVERNMENT_BONUS::Reset_(world);
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->n_pops = 5;
     COLCALC::planet_bc_bonus = {7, 13};
 
-    test_planets::Record(0).planet_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
-    COLCALC::Colony_BC_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+    test_planets::Record(0, world).planet_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
+    COLCALC::Colony_BC_Production(world, game::id_colony{0}, colony, nullptr);
     DOCTEST_CHECK((colony->production[ECON_BC] == 12));
 
     colony->buildings[BUILDING_SPACEPORT] = 1;
-    COLCALC::Colony_BC_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+    COLCALC::Colony_BC_Production(world, game::id_colony{0}, colony, nullptr);
     DOCTEST_CHECK((colony->production[ECON_BC] == 18));
 
     colony->buildings[BUILDING_SPACEPORT] = 0;
-    test_planets::Record(0).planet_special = SYSTEM_SPECIAL_GEM_DEPOSITS;
-    COLCALC::Colony_BC_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+    test_planets::Record(0, world).planet_special = SYSTEM_SPECIAL_GEM_DEPOSITS;
+    COLCALC::Colony_BC_Production(world, game::id_colony{0}, colony, nullptr);
     DOCTEST_CHECK((colony->production[ECON_BC] == 18));
 
-    TEST_GOVERNMENT_BONUS::Cleanup_();
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured Trade Goods ratios apply by Fantastic Traders trait") {
-    TEST_GOVERNMENT_BONUS::Reset_();
+    TEST_GOVERNMENT_BONUS::Reset_(world);
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->n_pops = 1;
     colony->producing[0] = COLONY_PRODUCTION_TRADE_GOODS;
     colony->production[ECON_INDUSTRY] = 9;
 
-    COLCALC::Colony_BC_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+    COLCALC::Colony_BC_Production(world, game::id_colony{0}, colony, nullptr);
     DOCTEST_CHECK((colony->production[ECON_BC] == 6));
 
-    game::current_state.players[0].traits[TRAIT_FANTASTIC_TRADERS] = 1;
-    COLCALC::Colony_BC_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+    players[0].traits[TRAIT_FANTASTIC_TRADERS] = 1;
+    COLCALC::Colony_BC_Production(world, game::id_colony{0}, colony, nullptr);
     DOCTEST_CHECK((colony->production[ECON_BC] == 10));
 
     COLCALC::trade_goods_ratio = {40, 175};
-    game::current_state.players[0].traits[TRAIT_FANTASTIC_TRADERS] = 0;
-    COLCALC::Colony_BC_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+    players[0].traits[TRAIT_FANTASTIC_TRADERS] = 0;
+    COLCALC::Colony_BC_Production(world, game::id_colony{0}, colony, nullptr);
     DOCTEST_CHECK((colony->production[ECON_BC] == 5));
 
-    game::current_state.players[0].traits[TRAIT_FANTASTIC_TRADERS] = 1;
-    COLCALC::Colony_BC_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+    players[0].traits[TRAIT_FANTASTIC_TRADERS] = 1;
+    COLCALC::Colony_BC_Production(world, game::id_colony{0}, colony, nullptr);
     DOCTEST_CHECK((colony->production[ECON_BC] == 17));
 
-    TEST_GOVERNMENT_BONUS::Cleanup_();
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured colony BC bonuses apply independently") {
-    TEST_GOVERNMENT_BONUS::Reset_();
+    TEST_GOVERNMENT_BONUS::Reset_(world);
     const COLCALC::s_bc_bonus saved_bonus = COLCALC::bc_bonus;
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->n_pops = 5;
     COLCALC::bc_bonus = {75, 125, 50};
 
-    COLCALC::Colony_BC_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+    COLCALC::Colony_BC_Production(world, game::id_colony{0}, colony, nullptr);
     DOCTEST_CHECK((colony->production[ECON_BC] == 5));
 
     colony->buildings[BUILDING_SPACEPORT] = 1;
-    COLCALC::Colony_BC_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+    COLCALC::Colony_BC_Production(world, game::id_colony{0}, colony, nullptr);
     DOCTEST_CHECK((colony->production[ECON_BC] == 8));
 
     colony->buildings[BUILDING_SPACEPORT] = 0;
     colony->buildings[BUILDING_STOCK_EXCHANGE] = 1;
-    COLCALC::Colony_BC_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+    COLCALC::Colony_BC_Production(world, game::id_colony{0}, colony, nullptr);
     DOCTEST_CHECK((colony->production[ECON_BC] == 11));
 
     colony->buildings[BUILDING_STOCK_EXCHANGE] = 0;
-    game::current_state.players[0].tech_applications[TECH_APP_GALACTIC_CURRENCY_EXCHANGE] =
+    players[0].tech_applications[TECH_APP_GALACTIC_CURRENCY_EXCHANGE] =
         TECH_RESEARCH_STATUS_RESEARCHED;
-    COLCALC::Colony_BC_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+    COLCALC::Colony_BC_Production(world, game::id_colony{0}, colony, nullptr);
     DOCTEST_CHECK((colony->production[ECON_BC] == 7));
 
     COLCALC::bc_bonus = saved_bonus;
-    TEST_GOVERNMENT_BONUS::Cleanup_();
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured research bonuses drive production and predictions") {
-    TEST_GOVERNMENT_BONUS::Reset_();
+    TEST_GOVERNMENT_BONUS::Reset_(world);
 
     COLCALC::research_colony_bonus = {41, 43, 47, 53};
     COLCALC::research_scientist_bonus = {
         7, 11, 13, 17, 19, 23, 29, 31, 37,
     };
 
-    s_colony* colony = &test_colonies::Record(0);
-    s_planet_data* planet = &test_planets::Record(0);
+    s_colony* colony = &colonies[0];
+    s_planet_data* planet = &test_planets::Record(0, world);
     colony->n_pops = 1;
     colony->buildings[BUILDING_ASTRO_UNIVERSITY] = 1;
     colony->buildings[BUILDING_SUPERCOMPUTER] = 1;
@@ -1146,7 +1124,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured research bonuses drive
     planet->planet_special = SYSTEM_SPECIAL_ANCIENT_ARTIFACTS;
 
     s_colony_job_production breakdown = {};
-    DOCTEST_CHECK(COLCALC::Colony_Research_Per_Scientist(game::current_state,
+    DOCTEST_CHECK(COLCALC::Colony_Research_Per_Scientist(world,
         colony, &breakdown) == 106);
     DOCTEST_CHECK(breakdown.base_prod == 7);
     DOCTEST_CHECK((breakdown.artifacts_bonus == 11));
@@ -1156,37 +1134,36 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured research bonuses drive
     DOCTEST_CHECK(breakdown.buildings_prod[BUILDING_RESEARCH_LAB] == 17);
 
     planet->planet_special = SYSTEM_SPECIAL_ORION_STAR;
-    DOCTEST_CHECK(COLCALC::Colony_Research_Per_Scientist(game::current_state,
+    DOCTEST_CHECK(COLCALC::Colony_Research_Per_Scientist(world,
         colony, nullptr) == 108);
 
     memset(colony->buildings, 0, sizeof(colony->buildings));
     planet->planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
     colony->research_per_scientist = 7;
-    game::current_state.players[0].tech_applications[TECH_APP_HEIGHTENED_INTELLIGENCE] =
+    players[0].tech_applications[TECH_APP_HEIGHTENED_INTELLIGENCE] =
         TECH_RESEARCH_STATUS_RESEARCHED;
     DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Research_Produced(
-        game::current_state, colony, game::id_player{0}, 0, nullptr) == 44);
+        world, colony, game::id_player{0}, 0, nullptr) == 44);
     DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Research_Produced(
-        game::current_state, colony, game::id_player{0}, 8, nullptr) == 38);
+        world, colony, game::id_player{0}, 8, nullptr) == 38);
 
     s_potential_colony_info info = {};
     planet->planet_special = SYSTEM_SPECIAL_ANCIENT_ARTIFACTS;
-    COLCALC::Compute_Potential_Colony_Info(&game::current_state.players[0], planet, &info);
+    COLCALC::Compute_Potential_Colony_Info(&players[0], planet, &info);
     DOCTEST_CHECK(info.research == 55);
     planet->planet_special = SYSTEM_SPECIAL_ORION_STAR;
-    COLCALC::Compute_Potential_Colony_Info(&game::current_state.players[0], planet, &info);
+    COLCALC::Compute_Potential_Colony_Info(&players[0], planet, &info);
     DOCTEST_CHECK(info.research == 57);
 
-    game::current_state.players[0].tech_applications[TECH_APP_HEIGHTENED_INTELLIGENCE] = 0;
+    players[0].tech_applications[TECH_APP_HEIGHTENED_INTELLIGENCE] = 0;
     colony->pop[0] = {};
     colony->buildings[BUILDING_RESEARCH_LAB] = 1;
     colony->buildings[BUILDING_SUPERCOMPUTER] = 1;
     colony->buildings[BUILDING_GALACTIC_CYBERNET] = 1;
     colony->buildings[BUILDING_AUTOLAB] = 1;
-    COLCALC::Colony_Research_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+    COLCALC::Colony_Research_Production(world, game::id_colony{0}, colony, nullptr);
     DOCTEST_CHECK((colony->production[ECON_RESEARCH] == 184));
 
-    TEST_GOVERNMENT_BONUS::Cleanup_();
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "hyper-advanced research costs use the configured increment") {
@@ -1258,9 +1235,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured pollution reductions p
     };
 
     for (const s_pollution_case& test_case : cases) {
-        TEST_GOVERNMENT_BONUS::Reset_();
+        TEST_GOVERNMENT_BONUS::Reset_(world);
 
-        s_colony* colony = &test_colonies::Record(0);
+        s_colony* colony = &colonies[0];
         colony->n_pops = 1;
         colony->pop[0] = SERIAL::Decode_Colony_Pop(0x280);
         colony->industry_per_worker = 20;
@@ -1270,7 +1247,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured pollution reductions p
             test_case.has_atmospheric_renewer;
 
         if (test_case.has_nano_disassemblers) {
-            game::current_state.players[0].tech_applications[TECH_APP_NANO_DISASSEMBLERS] =
+            players[0].tech_applications[TECH_APP_NANO_DISASSEMBLERS] =
                 TECH_RESEARCH_STATUS_RESEARCHED;
         }
 
@@ -1279,7 +1256,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured pollution reductions p
         COLCALC::pollution_processor_ratio = test_case.processor_ratio;
         COLCALC::atmospheric_renewer_ratio = test_case.renewer_ratio;
 
-        COLCALC::Colony_Industry_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+        COLCALC::Colony_Industry_Production(world, game::id_colony{0}, colony, nullptr);
 
         DOCTEST_CHECK(colony->pollution == test_case.expected_pollution);
         DOCTEST_CHECK((
@@ -1291,7 +1268,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured pollution reductions p
     COLCALC::nano_disassemblers_coeff = 2;
     COLCALC::pollution_processor_ratio = 50;
     COLCALC::atmospheric_renewer_ratio = 25;
-    TEST_GOVERNMENT_BONUS::Cleanup_();
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "high Pollution Processor ratios preserve wide arithmetic") {
@@ -1308,9 +1284,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "high Pollution Processor ratios p
     };
 
     for (const s_ratio_case& test_case : cases) {
-        TEST_GOVERNMENT_BONUS::Reset_();
+        TEST_GOVERNMENT_BONUS::Reset_(world);
 
-        s_colony* colony = &test_colonies::Record(0);
+        s_colony* colony = &colonies[0];
         colony->n_pops = 1;
         colony->pop[0] = SERIAL::Decode_Colony_Pop(0x280);
         colony->industry_per_worker = 1;
@@ -1318,18 +1294,17 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "high Pollution Processor ratios p
         COLCALC::planet_no_pollution_prod[0] = 0;
         COLCALC::pollution_processor_ratio = test_case.ratio;
 
-        COLCALC::Colony_Industry_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+        COLCALC::Colony_Industry_Production(world, game::id_colony{0}, colony, nullptr);
 
         DOCTEST_CHECK(colony->pollution == test_case.expected_pollution);
         DOCTEST_CHECK((
             colony->production[ECON_INDUSTRY] == test_case.expected_industry));
     }
 
-    TEST_GOVERNMENT_BONUS::Cleanup_();
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured worker production stays consistent across calculations") {
-    TEST_GOVERNMENT_BONUS::Reset_();
+    TEST_GOVERNMENT_BONUS::Reset_(world);
     uint8_t saved_worker_base[8];
     memcpy(saved_worker_base, COLCALC::minerals_per_mine,
            sizeof(saved_worker_base));
@@ -1339,16 +1314,16 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured worker production stay
     COLCALC::minerals_per_mine[MINERAL_RESOURCE_ULTRA_POOR] = 4;
     COLCALC::production_worker_bonus = {2, 3, 4, 5, 1, 7, 5};
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->buildings[BUILDING_ASTRO_UNIVERSITY] = 1;
     colony->buildings[BUILDING_AUTOMATED_FACTORY] = 1;
     colony->buildings[BUILDING_ROBO_MINER_PLANT] = 1;
     colony->buildings[BUILDING_DEEP_CORE_MINE] = 1;
-    game::current_state.players[0].tech_applications[TECH_APP_MICROLITE_CONSTRUCTION] =
+    players[0].tech_applications[TECH_APP_MICROLITE_CONSTRUCTION] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
     s_colony_job_production breakdown = {};
-    DOCTEST_CHECK(COLCALC::Colony_Industry_Per_Worker(game::current_state,
+    DOCTEST_CHECK(COLCALC::Colony_Industry_Per_Worker(world,
         colony, game::id_player{0}, &breakdown) == 19);
     DOCTEST_CHECK(breakdown.base_prod == 4);
     DOCTEST_CHECK(
@@ -1364,47 +1339,45 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured worker production stay
 
     colony->industry_per_worker = 255;
     DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Industry_Produced(
-        game::current_state, colony, game::id_player{0}, 0, nullptr) == 255);
+        world, colony, game::id_player{0}, 0, nullptr) == 255);
 
     colony->industry_per_worker = 6;
     DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Industry_Produced(
-        game::current_state, colony, game::id_player{0}, 8, nullptr) == 13);
+        world, colony, game::id_player{0}, 8, nullptr) == 13);
 
     s_potential_colony_info potential = {};
     COLCALC::Compute_Potential_Colony_Info(
-        &game::current_state.players[0], &test_planets::Record(0), &potential);
+        &players[0], &test_planets::Record(0, world), &potential);
     DOCTEST_CHECK(potential.industry == 9);
 
     memcpy(COLCALC::minerals_per_mine, saved_worker_base,
            sizeof(saved_worker_base));
     COLCALC::production_worker_bonus = saved_worker_bonus;
-    TEST_GOVERNMENT_BONUS::Cleanup_();
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "worker production cache preserves the configured low byte") {
     const uint8_t values[] = {0, 127, 128, 255};
 
     for (uint8_t value : values) {
-        TEST_GOVERNMENT_BONUS::Reset_();
-        s_colony* colony = &test_colonies::Record(0);
+        TEST_GOVERNMENT_BONUS::Reset_(world);
+        s_colony* colony = &colonies[0];
         colony->owner = legacy_world::Decode_Player_Slot(0);
         colony->planet_id = game::id_planet{0};
-        test_planets::Record(0).mineral_class = MINERAL_RESOURCE_ULTRA_POOR;
+        test_planets::Record(0, world).mineral_class = MINERAL_RESOURCE_ULTRA_POOR;
         COLCALC::minerals_per_mine[MINERAL_RESOURCE_ULTRA_POOR] = value;
         COLCALC::production_worker_bonus = {};
 
-        COLCALC::Pre_Import_Computing(game::current_state, game::id_colony{0}, colony);
+        COLCALC::Pre_Import_Computing(world, game::id_colony{0}, colony);
 
         DOCTEST_CHECK(colony->industry_per_worker == value);
         DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Industry_Produced(
-            game::current_state, colony, game::id_player{0}, 0, nullptr) == value);
+            world, colony, game::id_player{0}, 0, nullptr) == value);
     }
 
-    TEST_GOVERNMENT_BONUS::Cleanup_();
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured fixed production and Recyclotron bonuses are applied") {
-    TEST_GOVERNMENT_BONUS::Reset_();
+    TEST_GOVERNMENT_BONUS::Reset_(world);
     const COLCALC::s_production_worker_bonus saved_worker_bonus =
         COLCALC::production_worker_bonus;
     const COLCALC::s_production_colony_bonus saved_colony_bonus =
@@ -1413,12 +1386,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured fixed production and R
     COLCALC::production_worker_bonus.recyclotron = 5;
     COLCALC::production_colony_bonus = {2, 3, 4, {7, 8, 9, 10, 11}};
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->n_pops = 3;
     colony->pop[0] = SERIAL::Decode_Colony_Pop(0x200);
     colony->pop[1] = SERIAL::Decode_Colony_Pop(0x200);
     colony->pop[2] = SERIAL::Decode_Colony_Pop(0x200);
-    test_planets::Record(0).mineral_class = MINERAL_RESOURCE_RICH;
+    test_planets::Record(0, world).mineral_class = MINERAL_RESOURCE_RICH;
     colony->buildings[BUILDING_AUTOMATED_FACTORY] = 1;
     colony->buildings[BUILDING_ROBO_MINER_PLANT] = 1;
     colony->buildings[BUILDING_DEEP_CORE_MINE] = 1;
@@ -1426,39 +1399,38 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured fixed production and R
     colony->buildings[BUILDING_RECYCLOTRON] = 1;
     colony->buildings[BUILDING_CORE_WASTE_DUMP] = 1;
 
-    COLCALC::Colony_Industry_Production(game::current_state, game::id_colony{0}, colony, nullptr);
+    COLCALC::Colony_Industry_Production(world, game::id_colony{0}, colony, nullptr);
 
     DOCTEST_CHECK((colony->production[ECON_INDUSTRY] == 34));
     DOCTEST_CHECK(colony->n_industry_recyclers == 15);
 
     COLCALC::production_worker_bonus = saved_worker_bonus;
     COLCALC::production_colony_bonus = saved_colony_bonus;
-    TEST_GOVERNMENT_BONUS::Cleanup_();
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "Scout Lab research uses the configured bonus for every ship size") {
     for (uint8_t size_class = 0; size_class < SHIP_SIZE_COUNT; ++size_class) {
-        TEST_PLAYER_STATS::Reset_();
+        TEST_PLAYER_STATS::Reset_(world);
         uint8_t expected = (uint8_t)(40 + size_class);
         COLCALC::scout_lab_research_bonus[size_class] = expected;
 
-        s_ship_data* ship = &test_ships::Rows(game::current_state)[0];
+        s_ship_data* ship = &ships[0];
         ship->owner = factions::From_Legacy(0);
         ship->status = 0;
         ship->d.size = size_class;
         ship->d.special_device_flags[SPECIAL_SCOUT_LAB >> 3] |=
             (uint8_t)(1U << (SPECIAL_SCOUT_LAB & 7));
 
-        COLCALC::Update_Player_Stats(game::current_state, &game::current_state.players[0]);
+        COLCALC::Update_Player_Stats(world, &players[0]);
 
-        DOCTEST_CHECK(game::current_state.players[0].research_produced == expected);
+        DOCTEST_CHECK(players[0].research_produced == expected);
     }
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured planet climate modifiers change building maintenance") {
-    TEST_COLONY_REPLICATORS::Reset_();
+    TEST_COLONY_REPLICATORS::Reset_(world);
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->n_pops = 1;
     colony->buildings[BUILDING_AUTOMATED_FACTORY] = 1;
 
@@ -1473,42 +1445,42 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured planet climate modifie
         COLCALC::climate_maintenance_modifiers[PLANET_CLIMATE_TOXIC] =
             test_case.modifier;
         colony->climate = PLANET_CLIMATE_TOXIC;
-        COLCALC::Colony_BC_Maintenance(game::current_state, game::id_colony{0}, colony);
+        COLCALC::Colony_BC_Maintenance(world, game::id_colony{0}, colony);
         DOCTEST_CHECK((uint8_t)colony->maintenance[ECON_BC] ==
                       test_case.expected_maintenance);
     }
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured command-point values and ship usage drive maintenance") {
-    TEST_PLAYER_STATS::Reset_();
-    ship_slots::Resize(game::current_state, 2);
+    TEST_PLAYER_STATS::Reset_(world);
+    ship_slots::Resize(world, 2);
 
-    game::current_state.players[0].traits[TRAIT_WARLORD] = 1;
-    game::current_state.players[0].tech_applications[TECH_APP_HYPERSPACE_COMMUNICATIONS] =
+    players[0].traits[TRAIT_WARLORD] = 1;
+    players[0].tech_applications[TECH_APP_HYPERSPACE_COMMUNICATIONS] =
         TECH_RESEARCH_STATUS_RESEARCHED;
-    test_colonies::Record(0).buildings[BUILDING_STAR_BASE] = 1;
-    test_colonies::Record(1).buildings[BUILDING_BATTLESTATION] = 1;
-    test_colonies::Record(2).buildings[BUILDING_STAR_FORTRESS] = 1;
+    colonies[0].buildings[BUILDING_STAR_BASE] = 1;
+    colonies[1].buildings[BUILDING_BATTLESTATION] = 1;
+    colonies[2].buildings[BUILDING_STAR_FORTRESS] = 1;
 
     COLCALC::command_points = {7, 2, 4, 6, 1, 3, 5, 3};
     const uint8_t usage[SHIP_SIZE_COUNT] = {2, 5, 8, 11, 14, 17};
     memcpy(COLCALC::ship_command_points_usage, usage, sizeof(usage));
 
-    test_ships::Rows(game::current_state)[0].owner = factions::From_Legacy(0);
-    test_ships::Rows(game::current_state)[0].d.ship_type = SHIP_TYPE_COMBAT;
-    test_ships::Rows(game::current_state)[0].d.size = SHIP_SIZE_LARGE;
-    test_ships::Rows(game::current_state)[1].owner = factions::From_Legacy(0);
-    test_ships::Rows(game::current_state)[1].d.ship_type = SHIP_TYPE_COLONY;
-    test_ships::Rows(game::current_state)[1].d.size = SHIP_SIZE_MEDIUM;
+    ships[0].owner = factions::From_Legacy(0);
+    ships[0].d.ship_type = SHIP_TYPE_COMBAT;
+    ships[0].d.size = SHIP_SIZE_LARGE;
+    ships[1].owner = factions::From_Legacy(0);
+    ships[1].d.ship_type = SHIP_TYPE_COLONY;
+    ships[1].d.size = SHIP_SIZE_MEDIUM;
 
-    COLCALC::Compute_Player_Maintenance(game::current_state, &game::current_state.players[0], nullptr);
+    COLCALC::Compute_Player_Maintenance(world, &players[0], nullptr);
 
-    DOCTEST_CHECK(game::current_state.players[0].command_points == 43);
-    DOCTEST_CHECK(game::current_state.players[0].command_points_used == 13);
+    DOCTEST_CHECK(players[0].command_points == 43);
+    DOCTEST_CHECK(players[0].command_points_used == 13);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "detached economy totals use their own colonies and leader anomaly state") {
-    auto& live = game::current_state;
+    auto& live = world;
     live.player_count = 2;
     live.next_star_id = 700;
     live.next_planet_id = 800;
@@ -1609,7 +1581,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "detached economy totals use their
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony production refresh keeps two detached economies independent") {
-    auto& live = game::current_state;
+    auto& live = world;
     live.player_count = 2;
     live.next_star_id = 700;
     live.next_planet_id = 800;
@@ -1679,12 +1651,19 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony production refresh keeps t
     refresh(*first, game::id_player{0});
     DOCTEST_CHECK(*first == *first_after);
     DOCTEST_CHECK(live == *live_before);
+    if (live.colonies.contains(*colony)) {
+        const auto second_after = std::make_unique<game::s_game_state>(*second);
+        refresh(live, game::id_player{0});
+        DOCTEST_CHECK((live.colonies.at(*colony).food2_per_farmer == 0));
+        DOCTEST_CHECK(*first == *first_after);
+        DOCTEST_CHECK(*second == *second_after);
+    }
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economy refresh and population advancement stay in the supplied world") {
     auto first_owner = std::make_unique<game::s_game>();
     auto* first = &first_owner->world;
-    *first = game::current_state;
+    *first = world;
     first->player_count = 2;
     first->random_seed = 0;
     first->next_star_id = 70000;
@@ -1737,7 +1716,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economy refresh and population ad
     second->events.records[EVENT_TIME_SPACE_ANOMALY] = {.status = 2, .star_target = *star};
     second->players[0].tech_fields[1] = 0;
     const auto second_before = std::make_unique<game::s_game_state>(*second);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     COLCALC::Refresh_Colony_Economy(*first_owner);
 
@@ -1783,7 +1761,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economy refresh and population ad
     DOCTEST_CHECK(*second == *suspended);
     DOCTEST_CHECK(second->random_seed == 42u);
     DOCTEST_CHECK(*first == *first_after);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "officer arrivals, cooldowns, and offers use the supplied world") {
@@ -1843,7 +1820,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "officer arrivals, cooldowns, and 
     early->leaders[incoming.id].eta = 2;
     early->leaders[expiring.id].eta = 28;
     const auto early_before = std::make_unique<game::s_game_state>(*early);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     OFFICER::Decrement_Officer_ETA(*game_owner);
     DOCTEST_CHECK(int(governor.eta) == 0);
@@ -1870,7 +1846,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "officer arrivals, cooldowns, and 
     DOCTEST_CHECK(int(early->colonies.at(*colony).production[ECON_BC]) == -17);
     DOCTEST_CHECK(early->players[owner.id].officer_for_hire == game::NO_LEADER);
     DOCTEST_CHECK(early->random_seed == 0);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "fleet training, promotions, and colony repair use the supplied world") {
@@ -1903,7 +1878,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "fleet training, promotions, and c
     constexpr game::id_ship ship_key{90000};
     auto first_owner = std::make_unique<game::s_game>();
     auto* first = &first_owner->world;
-    *first = game::current_state;
+    *first = world;
     first->player_count = 2;
     first->players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
     first->players[0].traits[TRAIT_WARLORD] = 1;
@@ -1960,7 +1935,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "fleet training, promotions, and c
     second->colonies.at(*colony).owner = game::id_player{1};
     second->stars.at(*star).has_colony = game::player_bitmap::From_Byte(2);
     const auto second_before = std::make_unique<game::s_game_state>(*second);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     const auto upkeep = [](game::s_game& owner) {
         auto& state = owner.world;
@@ -1994,7 +1968,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "fleet training, promotions, and c
     DOCTEST_CHECK(int(untrained.structural_damage) == 9);
     DOCTEST_CHECK(int(untrained.d.ship_weapon[0].current_count) == 1);
     DOCTEST_CHECK(*first == *first_after);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "negative command-point settings retain signed capacity and summary semantics") {
@@ -2003,33 +1976,33 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "negative command-point settings r
     char used_msg[] = "used";
 
     for (int8_t value : values) {
-        TEST_PLAYER_STATS::Reset_();
-        ship_slots::Resize(game::current_state, 0);
+        TEST_PLAYER_STATS::Reset_(world);
+        ship_slots::Resize(world, 0);
         COLCALC::command_points.starting = value;
         COLCALC::starting_command_points_msg = starting_msg;
         COLCALC::total_command_points_used_msg = used_msg;
 
         char output[128];
         STRBUILD::s_builder builder = STRBUILD::Init(output, sizeof(output));
-        COLCALC::Compute_Player_Maintenance(game::current_state, &game::current_state.players[0], &builder);
+        COLCALC::Compute_Player_Maintenance(world, &players[0], &builder);
 
         char expected[128];
         snprintf(expected, sizeof(expected),
             "%d starting\n-------------------\n0 used\n-------------------\n",
             value);
-        DOCTEST_CHECK(game::current_state.players[0].command_points == value);
+        DOCTEST_CHECK(players[0].command_points == value);
         DOCTEST_CHECK(strcmp(output, expected) == 0);
 
-        TEST_PLAYER_STATS::Reset_();
-        ship_slots::Resize(game::current_state, 0);
-        test_colonies::Record(0).buildings[BUILDING_STAR_BASE] = 1;
-        game::current_state.players[0].tech_applications[TECH_APP_TACHYON_COMMUNICATIONS] =
+        TEST_PLAYER_STATS::Reset_(world);
+        ship_slots::Resize(world, 0);
+        colonies[0].buildings[BUILDING_STAR_BASE] = 1;
+        players[0].tech_applications[TECH_APP_TACHYON_COMMUNICATIONS] =
             TECH_RESEARCH_STATUS_RESEARCHED;
         COLCALC::command_points = {};
         COLCALC::command_points.tachyon_communications = value;
 
-        COLCALC::Compute_Player_Maintenance(game::current_state, &game::current_state.players[0], nullptr);
-        DOCTEST_CHECK(game::current_state.players[0].command_points == value);
+        COLCALC::Compute_Player_Maintenance(world, &players[0], nullptr);
+        DOCTEST_CHECK(players[0].command_points == value);
     }
 }
 
@@ -2048,10 +2021,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured Food Replicator PP cos
     };
 
     for (const s_case& test_case : cases) {
-        TEST_COLONY_REPLICATORS::Reset_();
+        TEST_COLONY_REPLICATORS::Reset_(world);
         COLCALC::replicator_food_pp = test_case.pp_cost;
 
-        s_colony* colony = &test_colonies::Record(0);
+        s_colony* colony = &colonies[0];
         colony->buildings[BUILDING_FOOD_REPLICATORS] = 1;
         colony->production[ECON_INDUSTRY] = 3;
         colony->food2_needed_for_conquered = 3;
@@ -2077,16 +2050,16 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "Food Replicator BC cost is applie
     };
 
     for (const s_case& test_case : cases) {
-        TEST_COLONY_REPLICATORS::Reset_();
+        TEST_COLONY_REPLICATORS::Reset_(world);
         COLCALC::replicator_food_bc = test_case.bc_cost;
 
-        s_colony* colony = &test_colonies::Record(0);
+        s_colony* colony = &colonies[0];
         colony->n_pops = 1;
         colony->climate = PLANET_CLIMATE_TOXIC;
         colony->buildings[BUILDING_AUTOMATED_FACTORY] = 1;
         colony->n_food_replicated = 2;
 
-        COLCALC::Colony_BC_Maintenance(game::current_state, game::id_colony{0}, colony);
+        COLCALC::Colony_BC_Maintenance(world, game::id_colony{0}, colony);
 
         DOCTEST_CHECK((uint8_t)colony->maintenance[ECON_BC] == test_case.expected_maintenance);
     }
