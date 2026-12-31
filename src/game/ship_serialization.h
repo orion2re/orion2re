@@ -12,6 +12,12 @@ namespace SERIAL {
     inline constexpr size_t SHIP_MISSION_RECORD_BYTES = LEGACY_SHIP_RECORD_BYTES + sizeof(uint32_t);
     inline constexpr size_t SHIP_RECORD_BYTES = SHIP_MISSION_RECORD_BYTES - sizeof(int16_t) + TYPED_SHIP_LOCATION_BYTES;
     inline constexpr size_t KEYED_SHIP_RECORD_BYTES = SHIP_RECORD_BYTES + sizeof(uint32_t);
+    inline constexpr uint16_t SHIP_RESERVATION_TAIL_FLAG = 0x8000;
+    static_assert(MAX_SHIPS < SHIP_RESERVATION_TAIL_FLAG);
+
+    constexpr bool Valid_Ship_Reservation_Owner(int owner) {
+        return owner == -1 || (owner >= 0 && owner < MAX_PLAYERS) || owner == NONPLAYER_SHIP_TYPE_ANTARAN;
+    }
     inline constexpr size_t SHIP_PACKET_BYTES = KEYED_SHIP_RECORD_BYTES + sizeof(uint32_t) + sizeof(int32_t);
 
     inline void Write_Ship_Location(Writer_& writer, const game::s_ship_location& location) {

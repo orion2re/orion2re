@@ -122,8 +122,9 @@ namespace {
         const size_t player_size = 0xf0e + 2 + ORIGINAL_MAX_FREIGHTED_SETTLERS * (SERIAL::SETTLER_BYTES - 8)
             + 2 * (1 + MAX_PLAYERS);
         const size_t ships = player_count_offset + 2 + MAX_PLAYERS * player_size;
+        const size_t reservation_bytes = MAX_SHIPS - world.ship_slots.size();
         const size_t report_count = ships + sizeof(uint16_t) + sizeof(uint32_t) +
-            world.ship_slots.size() * SERIAL::KEYED_SHIP_RECORD_BYTES + 164 +
+            world.ship_slots.size() * SERIAL::KEYED_SHIP_RECORD_BYTES + reservation_bytes + 164 +
             world.geometry.nebula_count * SERIAL::NEBULA_BYTES + SERIAL::HISTORY_METADATA_BYTES;
         constexpr size_t antaran_bytes = 12 + 6 * HULL_CLASS_COUNT;
         const size_t tail = report_count + 2 + MAX_REPORTS * SERIAL::REPORT_BYTES + 1 + MAX_PLAYERS + BITMAP(MAX_STARS) +
@@ -169,6 +170,7 @@ namespace {
         }
         DOCTEST_REQUIRE(read == ships);
         copy(2);
+        data[write - 1] &= ~(SERIAL::SHIP_RESERVATION_TAIL_FLAG >> 8);
         read += sizeof(uint32_t);
         for (int i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
             copy(SERIAL::SHIP_LOCATION_OFFSET);
@@ -185,6 +187,7 @@ namespace {
             copy(SERIAL::LEGACY_SHIP_RECORD_BYTES - SERIAL::SHIP_LOCATION_OFFSET - sizeof(int16_t));
             read += 2 * sizeof(uint32_t);
         }
+        read += reservation_bytes;
         copy(report_count - read);
         copy(2);
         for (int i = 0; i < MAX_REPORTS; ++i) {
@@ -1900,6 +1903,74 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "version 9 preserves game origin and r
     }
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "v9 preserves exact spare ship owners without growing the roster") {
+    auto storage = std::make_unique<State_>();
+    Bind_State_(world, *storage);
+    Fill_State_(world, *storage);
+    config::s_config_state defaults;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&defaults));
+    DOCTEST_REQUIRE(config::Commit_State(&defaults));
+    auto& active_config = game::Ensure_Game_Runtime(owner).ruleset.config;
+    active_config.baseline.effective.state = defaults;
+    active_config.required_mods.clear();
+    game::current_session.game_type = 0;
+    world.creation_budget = {};
+    const auto extent = world.ship_slots.size();
+    DOCTEST_REQUIRE(extent + 5 < MAX_SHIPS);
+    constexpr std::array<int8_t, 5> marker{7, -1, 6, NONPLAYER_SHIP_TYPE_ANTARAN, -1};
+    for (size_t i = 0; i < marker.size(); ++i) {
+        ship_slots::Reserve(world, extent + i, factions::From_Legacy(marker[i]));
+    }
+    ship_slots::Reserve(world, MAX_SHIPS - 1, game::owner_slot{3});
+    const auto slots = world.ship_slots;
+    const auto owners = world.spare_ship_owners;
+    const auto next_id = world.next_ship_id;
+    std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "reservation save overflow");
+    const char description[37] = "Spare ship owners";
+    std::string error;
+    DOCTEST_REQUIRE_MESSAGE(SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
+        game_origin::state, &writer, description, 123, &error), error);
+    bytes.resize(writer.Length());
+    std::vector<uint8_t> expected_tail;
+    for (size_t row = extent; row < MAX_SHIPS; ++row) {
+        expected_tail.push_back(static_cast<uint8_t>(owners[row].code));
+    }
+    const auto tail = std::search(bytes.begin(), bytes.end(), expected_tail.begin(), expected_tail.end());
+    DOCTEST_REQUIRE(tail != bytes.end());
+    const auto tail_offset = tail - bytes.begin();
+    const auto ship_header = tail_offset - sizeof(uint16_t) - sizeof(uint32_t) - extent * SERIAL::KEYED_SHIP_RECORD_BYTES;
+    DOCTEST_CHECK((bytes[ship_header] | (bytes[ship_header + 1] << 8)) == (extent | SERIAL::SHIP_RESERVATION_TAIL_FLAG));
+    const auto load = [&](std::span<const uint8_t> input, SAVEGAME::s_metadata& metadata) {
+        SERIAL::Reader_ reader(input.data(), input.size(), "reservation save underflow", true);
+        s_settings settings{};
+        uint32_t seed = 0;
+        return SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &seed, &error) && reader.Remaining() == 0;
+    };
+
+    world.spare_ship_owners.fill(game::NO_OWNER);
+    const auto before = world.spare_ship_owners;
+    auto corrupted = bytes;
+    corrupted[tail_offset] = MAX_PLAYERS + 1;
+    SAVEGAME::s_metadata metadata{};
+    DOCTEST_CHECK_FALSE(load(corrupted, metadata));
+    DOCTEST_CHECK_FALSE(load(std::span(bytes).first(tail_offset + expected_tail.size() - 1), metadata));
+    DOCTEST_CHECK(world.spare_ship_owners == before);
+
+    DOCTEST_REQUIRE_MESSAGE(load(bytes, metadata), error);
+    DOCTEST_CHECK(metadata.has_ship_slot_reservations);
+    DOCTEST_CHECK(world.spare_ship_owners == owners);
+    DOCTEST_CHECK(world.ship_slots == slots);
+    DOCTEST_CHECK(world.next_ship_id == next_id);
+    DOCTEST_CHECK_FALSE(world.creation_budget.enabled);
+
+    bytes[ship_header + 1] &= ~(SERIAL::SHIP_RESERVATION_TAIL_FLAG >> 8);
+    bytes.erase(bytes.begin() + tail_offset, bytes.begin() + tail_offset + expected_tail.size());
+    DOCTEST_REQUIRE_MESSAGE(load(bytes, metadata), error);
+    DOCTEST_CHECK_FALSE(metadata.has_ship_slot_reservations);
+    DOCTEST_CHECK(world.spare_ship_owners != owners);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "multiplayer saves preserve remaining creation allowances and failed loads restore them") {
     auto storage = std::make_unique<State_>();
     Bind_State_(world, *storage);
@@ -1919,6 +1990,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "multiplayer saves preserve remaining 
     state.creation_budget.ships[1] = 3;
     state.creation_budget.nonplayer_ships = 2;
     state.creation_budget.colonies[1] = 4;
+    state.spare_ship_owners.back() = game::owner_slot{4};
     const auto expected = state.creation_budget;
     const char description[37] = "Online allowances";
     std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
@@ -1931,9 +2003,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "multiplayer saves preserve remaining 
     s_settings settings{};
     uint32_t seed = 0;
     state.creation_budget.ships[1] = 1;
+    state.spare_ship_owners.back() = game::NO_OWNER;
     SERIAL::Reader_ reader(bytes.data(), bytes.size(), "allowance save underflow", true);
     DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &seed, &error));
     DOCTEST_CHECK(state.creation_budget == expected);
+    DOCTEST_CHECK(state.spare_ship_owners.back() == game::owner_slot{4});
+    DOCTEST_CHECK(metadata.has_ship_slot_reservations);
     DOCTEST_CHECK(reader.Remaining() == 0);
     DOCTEST_CHECK(seed == 123);
     const auto allocation = bytes.size() - SAVEGAME::SECTION_HEADER_SIZE - game_origin::SERIALIZED_SIZE -

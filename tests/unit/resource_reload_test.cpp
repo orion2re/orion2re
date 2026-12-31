@@ -1047,6 +1047,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     auto saved_hotseat_reservation = game::NO_COLONY;
     if (from_popup) {
         game::Reserve_Colony_Ids(world, world.player_count, world.stardate);
+        SHIPMOVE::Allocate_New_Ship_Slots(world);
         DOCTEST_REQUIRE(world.colony_reservations[0].size() == 1);
         saved_hotseat_reservation = world.colony_reservations[0].front();
     }
@@ -1125,6 +1126,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     DOCTEST_CHECK(world.players[0].history_btns == saved_history_btns);
     DOCTEST_CHECK(world.ships.size() == 1);
     DOCTEST_CHECK(saved_ship == ship_slots::At(world, 0));
+    if (from_popup) DOCTEST_CHECK(world.spare_ship_owners == saved_world->spare_ship_owners);
     const auto& loaded_colony = world.colonies.at(game::id_colony{0});
     DOCTEST_CHECK(std::equal(saved_queue.begin(), saved_queue.end(), std::begin(loaded_colony.producing)));
     DOCTEST_CHECK((loaded_colony.production_spent == 565));

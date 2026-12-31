@@ -93,7 +93,7 @@ namespace {
 
     // ship_kind: zero is an empty roster, one an unmaterialized row, two a retired record.
     std::vector<uint8_t> Make_Save(bool keyed, int ship_kind = 0, uint16_t ui_lock = 0,
-        size_t* first_message = nullptr, bool with_star = false) {
+        size_t* first_message = nullptr, bool with_star = false, std::span<const uint8_t> spare_owners = {}) {
         std::vector<uint8_t> bytes(605, 0);
         bytes[0] = 0xe1;
         bytes[46] = keyed ? SERIAL::KEYED_STATE_VERSION : SAVEGAME::GAME_ORIGIN_VERSION;
@@ -152,6 +152,12 @@ namespace {
                 DOCTEST_REQUIRE(record.size() == SERIAL::LEGACY_SHIP_RECORD_BYTES);
             }
             bytes.insert(bytes.end(), record.begin(), record.end());
+        }
+        if (!spare_owners.empty()) {
+            DOCTEST_REQUIRE(keyed);
+            DOCTEST_REQUIRE(spare_owners.size() == MAX_SHIPS - (ship_kind != 0));
+            bytes[ship_header + 1] |= SERIAL::SHIP_RESERVATION_TAIL_FLAG >> 8;
+            bytes.insert(bytes.end(), spare_owners.begin(), spare_owners.end());
         }
         bytes.insert(bytes.end(), {0, 0, 0xff, 0xff}); // Closed system box.
         zeroes(164 + SERIAL::HISTORY_METADATA_BYTES - 4);
@@ -407,6 +413,46 @@ DOCTEST_TEST_CASE("oracle permits a fresh colony key in a reused slot but reject
     std::swap(world->colony_slots[0], world->colony_slots[1]);
     DOCTEST_REQUIRE(write_keyed(actual, &error));
     DOCTEST_CHECK_FALSE(turn_oracle::Compare_Files(expected, actual, &error));
+}
+
+DOCTEST_TEST_CASE("oracle compares the v8 reservation section with the v9 ship-slot tail") {
+    s_history_fixture fixture;
+    const auto canonical = turn_oracle::Turn_Path(fixture.directory, 0);
+    const auto actual = turn_oracle::Turn_Path(fixture.directory, 1);
+    auto positional = Make_Save(false, 1);
+    constexpr std::array<uint8_t, 4> magic{'O', '2', 'E', 'X'};
+    const auto found = std::search(positional.begin(), positional.end(), magic.begin(), magic.end());
+    DOCTEST_REQUIRE(found != positional.end());
+    const auto extension = found - positional.begin();
+    SERIAL::Reader_ reader(positional.data() + extension, positional.size() - extension, "test extension underflow", true);
+    reader.Skip(8);
+    const auto payload = reader.Read_Uint32();
+    const auto count = reader.Read_Uint32();
+    constexpr uint32_t spare_count = MAX_SHIPS - 1;
+    const auto section = positional.size();
+    positional.resize(section + SAVEGAME::SECTION_HEADER_SIZE + spare_count);
+    SERIAL::Writer_ header(positional.data() + extension, SAVEGAME::EXTENSION_HEADER_SIZE, "test extension overflow");
+    SAVEGAME::Write_Extension_Header(&header, payload - count * SAVEGAME::SECTION_HEADER_SIZE + spare_count, count + 1);
+    SERIAL::Writer_ tail(positional.data() + section, positional.size() - section, "test reservation overflow");
+    SAVEGAME::Write_Section_Header(&tail, SAVEGAME::SECTION_TYPE_LEGACY_SHIP_RESERVATIONS,
+        SAVEGAME::SECTION_FORMAT_VERSION, 0, spare_count);
+    std::vector<uint8_t> owners(spare_count, 0);
+    owners[0] = 0xff;
+    owners[1] = NONPLAYER_SHIP_TYPE_ANTARAN;
+    tail.Write_Int8(-1);
+    tail.Write_Int8(MAX_PLAYERS);
+
+    std::string error;
+    DOCTEST_REQUIRE(turn_oracle::Write_File(canonical, positional, &error));
+    DOCTEST_REQUIRE(turn_oracle::Write_File(actual, Make_Save(true, 1), &error));
+    DOCTEST_CHECK_FALSE(turn_oracle::Compare_Files(canonical, actual, &error));
+    DOCTEST_REQUIRE(turn_oracle::Write_File(actual, Make_Save(true, 1, 0, nullptr, false, owners), &error));
+    DOCTEST_CHECK_MESSAGE(turn_oracle::Compare_Files(canonical, actual, &error), error);
+    DOCTEST_CHECK_MESSAGE(turn_oracle::Compare_Files(actual, canonical, &error), error);
+    owners[0] = 1;
+    DOCTEST_REQUIRE(turn_oracle::Write_File(actual, Make_Save(true, 1, 0, nullptr, false, owners), &error));
+    DOCTEST_CHECK_FALSE(turn_oracle::Compare_Files(canonical, actual, &error));
+    DOCTEST_CHECK(error.find("reservation mismatch at row 1") != std::string::npos);
 }
 
 DOCTEST_TEST_CASE("oracle projects only an absent ship's empty redirect metadata") {

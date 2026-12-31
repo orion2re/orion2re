@@ -569,9 +569,10 @@ namespace turn_oracle {
             return count + 2 <= bytes.size() ? std::optional{count} : std::nullopt;
         }
 
-        // Mark the fixed v9 fields for the comparison transforms. Reservation
-        // and queue-key data have no positional-v8 counterpart in this view.
-        bool Project_V9_For_Legacy_Comparison(std::vector<uint8_t>& bytes, std::vector<bool>* vacant_rows, s_colony_projection* projection) {
+        // Mark the fixed v9 fields for the comparison transforms, extracting
+        // the ship reservation tail for comparison with v8's SSRV section.
+        bool Project_V9_For_Legacy_Comparison(std::vector<uint8_t>& bytes, std::vector<bool>* vacant_rows,
+            s_colony_projection* projection, std::optional<std::vector<uint8_t>>& spare_owners) {
             constexpr size_t colonies = 605;
             size_t offset = colonies;
             const auto take = [&](size_t width) {
@@ -628,8 +629,20 @@ namespace turn_oracle {
             const size_t players = offset;
             if (!count(MAX_PLAYERS) || !take(MAX_PLAYERS * Player_Record_Bytes(player_flags))) return false;
             const size_t ships = offset;
-            if (!roster(SERIAL::KEYED_SHIP_RECORD_BYTES, MAX_SHIPS) || !take(164)) return false;
-            const auto ship_count = bytes[ships] | (bytes[ships + 1] << 8);
+            if (!take(2)) return false;
+            const auto ship_field = bytes[ships] | (bytes[ships + 1] << 8);
+            const auto ship_count = ship_field & ~SERIAL::SHIP_RESERVATION_TAIL_FLAG;
+            if (ship_count > MAX_SHIPS || !take(4 + ship_count * SERIAL::KEYED_SHIP_RECORD_BYTES)) return false;
+            const auto ship_tail = offset;
+            if (ship_field & SERIAL::SHIP_RESERVATION_TAIL_FLAG) {
+                if (!take(MAX_SHIPS - ship_count)) return false;
+                spare_owners.emplace(bytes.begin() + ship_tail, bytes.begin() + offset);
+                if (!std::ranges::all_of(*spare_owners, [](uint8_t byte) {
+                        return SERIAL::Valid_Ship_Reservation_Owner(static_cast<int8_t>(byte));
+                    })) return false;
+            }
+            const auto ship_tail_end = offset;
+            if (!take(164)) return false;
             vacant_rows->assign(ship_count, false);
             for (size_t row = 0; row < vacant_rows->size(); ++row) {
                 const auto key = ships + 6 + row * SERIAL::KEYED_SHIP_RECORD_BYTES + SERIAL::SHIP_RECORD_BYTES;
@@ -644,9 +657,10 @@ namespace turn_oracle {
             bytes[planets + 1] |= (SERIAL::KEYED_PLANET_COUNT_FLAG | SERIAL::WIDE_PLANET_COLONY_FLAG | SERIAL::WIDE_PLANET_STAR_FLAG) >> 8;
             bytes[stars + 1] |= SERIAL::STAR_BLOCK_FLAGS >> 8;
             bytes[players + 1] |= player_flags >> 8;
-            bytes[ships + 1] |= SERIAL::TYPED_SHIP_LOCATION_FLAG >> 8;
+            bytes[ships + 1] = (ship_count | SERIAL::TYPED_SHIP_LOCATION_FLAG) >> 8;
             bytes[notices + 1] |= (SERIAL::WIDE_NOTICES_FLAG | SERIAL::WIDE_NOTICE_STARS_FLAG | SERIAL::WIDE_EVENT_COLONY_FLAG |
                 SERIAL::WIDE_EVENT_STAR_FLAG | SERIAL::KEYED_REDIRECT_HISTORY_FLAG) >> 8;
+            bytes.erase(bytes.begin() + ship_tail, bytes.begin() + ship_tail_end);
             bytes.erase(bytes.begin() + auxiliary, bytes.begin() + planets);
             return true;
         }
@@ -944,7 +958,8 @@ namespace turn_oracle {
             return extension;
         }
 
-        bool Validate_Comparison_Extension(const std::vector<uint8_t>& bytes) {
+        bool Normalize_Comparison_Extension(std::vector<uint8_t>& bytes, bool positional,
+            size_t ship_extent, const std::optional<std::vector<uint8_t>>& keyed_spare_owners, std::string* error) {
             const auto extension = Comparison_Extension_Offset(bytes);
             if (!extension) return false;
             if (*extension == bytes.size()) return false;
@@ -955,8 +970,18 @@ namespace turn_oracle {
             if (!SAVEGAME::Read_Extension(&reader, sections, std::size(sections), &count, &diagnostic) ||
                 reader.Remaining() != 0) return false;
             bool found = false;
+            const SAVEGAME::s_section_view* reservations = nullptr;
             for (uint32_t i = 0; i < count; ++i) {
                 const auto& section = sections[i];
+                if (positional && section.type == SAVEGAME::SECTION_TYPE_LEGACY_SHIP_RESERVATIONS) {
+                    if (reservations || section.version != SAVEGAME::SECTION_FORMAT_VERSION || section.flags != 0 ||
+                        section.size != MAX_SHIPS - ship_extent) {
+                        *error = "invalid or duplicate oracle ship slot reservations";
+                        return false;
+                    }
+                    reservations = &section;
+                    continue;
+                }
                 if (section.type != SAVEGAME::SECTION_TYPE_ORIGIN) continue;
                 SERIAL::Reader_ origin_reader(section.data, section.size, "oracle origin underflow", true);
                 game_origin::s_origin origin;
@@ -964,6 +989,32 @@ namespace turn_oracle {
                     section.flags != SAVEGAME::SECTION_FLAG_REQUIRED || section.size != game_origin::SERIALIZED_SIZE ||
                     !game_origin::Read(&origin_reader, &origin) || origin_reader.Remaining() != 0) return false;
                 found = true;
+            }
+            if (!found) return false;
+            if (reservations) {
+                if (!keyed_spare_owners || keyed_spare_owners->size() != reservations->size) {
+                    *error = "oracle requires a keyed ship reservation tail to compare legacy reservations";
+                    return false;
+                }
+                for (size_t i = 0; i < keyed_spare_owners->size(); ++i) {
+                    const int owner = static_cast<int8_t>(reservations->data[i]);
+                    if (!SERIAL::Valid_Ship_Reservation_Owner(owner)) {
+                        *error = "invalid oracle ship slot reservation owner";
+                        return false;
+                    }
+                    const int keyed_owner = static_cast<int8_t>((*keyed_spare_owners)[i]);
+                    if (owner != keyed_owner) {
+                        *error = "oracle ship slot reservation mismatch at row " + std::to_string(ship_extent + i) +
+                            ": v8=" + std::to_string(owner) + ", v9=" + std::to_string(keyed_owner);
+                        return false;
+                    }
+                }
+                // The saved v9 tail has now been checked; compare the remaining sections byte-for-byte.
+                const auto start = reservations->data - bytes.data() - SAVEGAME::SECTION_HEADER_SIZE;
+                bytes.erase(bytes.begin() + start, bytes.begin() + start + SAVEGAME::SECTION_HEADER_SIZE + reservations->size);
+                SERIAL::Writer_ header(bytes.data() + *extension, SAVEGAME::EXTENSION_HEADER_SIZE, "oracle extension overflow");
+                const auto payload = bytes.size() - *extension - SAVEGAME::EXTENSION_HEADER_SIZE - (count - 1) * SAVEGAME::SECTION_HEADER_SIZE;
+                SAVEGAME::Write_Extension_Header(&header, static_cast<uint32_t>(payload), count - 1);
             }
             return found;
         }
@@ -1007,9 +1058,10 @@ namespace turn_oracle {
         const bool actual_keyed = Has_Save_Version(actual_bytes, VERSION_WITH_LEADER_IDS);
         if ((expected_legacy && actual_keyed) || (actual_legacy && expected_keyed)) {
             std::vector<bool> vacant_rows;
+            std::optional<std::vector<uint8_t>> spare_owners;
             s_colony_projection colony_projection;
             if (!Upgrade_Positional_Ids(expected_legacy ? expected_bytes : actual_bytes) ||
-                !Project_V9_For_Legacy_Comparison(expected_keyed ? expected_bytes : actual_bytes, &vacant_rows, &colony_projection)) {
+                !Project_V9_For_Legacy_Comparison(expected_keyed ? expected_bytes : actual_bytes, &vacant_rows, &colony_projection, spare_owners)) {
                 *error = "invalid save prefix, planet section, or leader section: " + canonical.string() + " / " + actual.string();
                 return false;
             }
@@ -1208,8 +1260,9 @@ namespace turn_oracle {
                     }
                 }
             }
-            if (!Validate_Comparison_Extension(expected_bytes) || !Validate_Comparison_Extension(actual_bytes)) {
-                *error = "invalid oracle save extension or game origin";
+            if (!Normalize_Comparison_Extension(expected_bytes, expected_legacy, vacant_rows.size(), spare_owners, error) ||
+                !Normalize_Comparison_Extension(actual_bytes, actual_legacy, vacant_rows.size(), spare_owners, error)) {
+                if (error->empty()) *error = "invalid oracle save extension or game origin";
                 return false;
             }
         }

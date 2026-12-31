@@ -754,13 +754,19 @@ namespace SAVEGAME {
             if (stream == e_state_stream::save) SERIAL::Write_Leader_State(state, *writer);
             writer->Write_Uint16(state.player_count);
             for (int i = 0; i < MAX_PLAYERS; ++i) Write_Player(writer, &state.players[i], state);
-            writer->Write_Uint16(static_cast<uint16_t>(state.ship_slots.size()));
+            const auto extent = static_cast<uint16_t>(state.ship_slots.size());
+            writer->Write_Uint16(extent | (stream == e_state_stream::save ? SERIAL::SHIP_RESERVATION_TAIL_FLAG : 0));
             writer->Write_Uint32(state.next_ship_id);
             for (int i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
                 const auto id = state.ship_slots[i];
                 if (id == game::NO_SHIP) SERIAL::Write_Ship(*writer, ship_slots::Vacant(state.spare_ship_owners[i]));
                 else SERIAL::Write_Ship(*writer, state.ships.at(id));
                 writer->Write_Uint32(id.id);
+            }
+            if (stream == e_state_stream::save) {
+                for (size_t row = extent; row < MAX_SHIPS; ++row) {
+                    writer->Write_Int8(static_cast<int8_t>(factions::Legacy_Code(state.spare_ship_owners[row])));
+                }
             }
             for (const auto& box : map.moveable_box) Write_Movable_Box(writer, &box);
             Write_Int16_Array(writer, map.moveable_box_order, std::size(map.moveable_box_order));
@@ -820,7 +826,8 @@ namespace SAVEGAME {
         }
 
         bool Read_Game_State(game::s_game_state& state, game::s_session_state& session, SERIAL::Reader_* reader,
-            uint16_t version, s_settings* settings, uint32_t* random_seed, e_state_stream stream = e_state_stream::save) {
+            uint16_t version, s_settings* settings, uint32_t* random_seed, e_state_stream stream = e_state_stream::save,
+            bool* has_native_reservations = nullptr) {
             auto& map = session.map;
             const bool validate_references = stream == e_state_stream::save;
             Read_Settings(reader, settings);
@@ -840,7 +847,10 @@ namespace SAVEGAME {
                 Read_Player(reader, &state.players[i], version, state);
             }
             if (reader->Failed()) return false;
-            const int extent = reader->Read_Uint16();
+            const auto ship_count = reader->Read_Uint16();
+            const bool has_tail = validate_references && version >= SERIAL::KEYED_STATE_VERSION &&
+                (ship_count & SERIAL::SHIP_RESERVATION_TAIL_FLAG) != 0;
+            const int extent = has_tail ? ship_count & ~SERIAL::SHIP_RESERVATION_TAIL_FLAG : ship_count;
             const int ship_capacity = version < EXPANDED_SHIP_CAPACITY_VERSION
                 ? PREVIOUS_MAX_SHIPS
                 : MAX_SHIPS;
@@ -868,6 +878,15 @@ namespace SAVEGAME {
                 }
                 ship_slots::Put(state, i, ship);
             }
+            if (has_tail) {
+                if (!reader->Require(MAX_SHIPS - extent)) return false;
+                for (int row = extent; row < MAX_SHIPS; ++row) {
+                    const auto code = reader->Read_Int8();
+                    if (!SERIAL::Valid_Ship_Reservation_Owner(code)) return false;
+                    state.spare_ship_owners[row] = factions::From_Legacy(code);
+                }
+            }
+            if (has_native_reservations) *has_native_reservations = has_tail;
             if (!queue_keys.empty()) {
                 for (const auto& entry : queue_keys) {
                     auto& colony = state.colonies.at(entry.colony);
@@ -1080,6 +1099,12 @@ namespace SAVEGAME {
             if (error_text != nullptr) *error_text = "invalid ship count";
             return false;
         }
+        if (!std::ranges::all_of(std::span(world.spare_ship_owners).subspan(world.ship_slots.size()), [](auto owner) {
+                return SERIAL::Valid_Ship_Reservation_Owner(factions::Legacy_Code(owner));
+            })) {
+            if (error_text) *error_text = "invalid ship slot reservation owner";
+            return false;
+        }
         const bool save_allowances = world.creation_budget.enabled && session.Is_Networked();
         if (save_allowances && !entity_allocation::Valid(world, world.creation_budget)) {
             if (error_text) *error_text = "invalid creation allowances";
@@ -1250,11 +1275,13 @@ namespace SAVEGAME {
             free(prior_state);
             return false;
         };
+        bool has_native_ship_reservations = false;
         {
             auto storage = std::make_unique<game::s_game_state>();
             auto& loaded = *storage;
             auto loaded_session = prior_session;
-            if (!Read_Game_State(loaded, loaded_session, reader, metadata->version, saved_settings, random_seed) ||
+            if (!Read_Game_State(loaded, loaded_session, reader, metadata->version, saved_settings, random_seed,
+                    e_state_stream::save, &has_native_ship_reservations) ||
                 reader->Failed()) {
                 return fail_after_native_read();
             }
@@ -1381,8 +1408,7 @@ namespace SAVEGAME {
                     if (legacy_ship_reservations || section.flags != 0 ||
                         section.size != MAX_SHIPS - world.ship_slots.size() ||
                         !std::all_of(section.data, section.data + section.size, [](uint8_t byte) {
-                            const auto owner = static_cast<int8_t>(byte);
-                            return owner == -1 || (owner >= 0 && owner < MAX_PLAYERS) || owner == NONPLAYER_SHIP_TYPE_ANTARAN;
+                            return SERIAL::Valid_Ship_Reservation_Owner(static_cast<int8_t>(byte));
                         })) {
                         if (error_text) *error_text = "Cannot load this save: invalid or duplicate ship slot reservations.";
                         return fail_after_native_read();
@@ -1492,7 +1518,7 @@ namespace SAVEGAME {
         if (found_creation) {
             world.creation_budget = loaded_creation;
             game::Clear_Colony_Reservations(world);
-        } else if (!legacy_ship_reservations || metadata->game_type == 2 || metadata->game_type == 3) {
+        } else if ((!has_native_ship_reservations && !legacy_ship_reservations) || metadata->game_type == 2 || metadata->game_type == 3) {
             ship_slots::Allocate_Reservations(world, game::current_session.local_player,
                 metadata->game_type, metadata->stardate, saved_ship_extent);
             if (world.creation_budget.enabled) {
@@ -1504,8 +1530,8 @@ namespace SAVEGAME {
                 world.spare_ship_owners[row] = factions::From_Legacy(
                     static_cast<int8_t>(legacy_ship_reservations[row - saved_ship_extent]));
             }
-            metadata->has_ship_slot_reservations = true;
         }
+        metadata->has_ship_slot_reservations = has_native_ship_reservations || legacy_ship_reservations != nullptr;
         world.stardate = metadata->stardate;
         world.random_seed = *random_seed;
         world.rules = MOX::Read_Rules(*saved_settings);

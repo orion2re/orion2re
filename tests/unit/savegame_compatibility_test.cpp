@@ -128,6 +128,19 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
             DOCTEST_CHECK(ship_slots::Owner(game_state, extent) == game::owner_slot{1});
             DOCTEST_CHECK(ship_slots::Owner(game_state, extent + 1) == game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
             DOCTEST_CHECK(ship_slots::Owner(game_state, extent + 2) == game::NO_OWNER);
+            const auto imported_owners = game_state.spare_ship_owners;
+            std::vector<uint8_t> keyed_bytes(SAVEGAME::BUFFER_CAPACITY);
+            SERIAL::Writer_ keyed_writer(keyed_bytes.data(), keyed_bytes.size(), "keyed reservation save overflow");
+            DOCTEST_REQUIRE_MESSAGE(SAVEGAME::Write_Game(owner, game::current_session, settings,
+                game_origin::state, &keyed_writer, metadata.description, seed, &error), error);
+            game_state.spare_ship_owners.fill(game::NO_OWNER);
+            SERIAL::Reader_ keyed_reader(keyed_bytes.data(), keyed_writer.Length(), "keyed reservation save underflow", true);
+            DOCTEST_REQUIRE_MESSAGE(FILEDEF::Read_Game_For_Play(owner, &keyed_reader, &metadata, &settings, &seed, &error), error);
+            DOCTEST_CHECK(keyed_reader.Remaining() == 0);
+            DOCTEST_CHECK(metadata.version == SAVEGAME::CURRENT_VERSION);
+            DOCTEST_CHECK(metadata.has_ship_slot_reservations);
+            DOCTEST_CHECK(game_state.ship_slots.size() == extent);
+            DOCTEST_CHECK(game_state.spare_ship_owners == imported_owners);
             SERIAL::Reader_ without_tail(bytes.data(), bytes.size(), "v8 fixture underflow", true);
             DOCTEST_REQUIRE_MESSAGE(SAVEGAME::Read_Game(owner, &without_tail, &metadata, &settings, &seed, &error), error);
         }
@@ -179,8 +192,10 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
 
             std::vector<uint8_t> resaved(SAVEGAME::BUFFER_CAPACITY);
             SERIAL::Writer_ writer(resaved.data(), static_cast<uint32_t>(resaved.size()), "v8 resave overflow");
-            DOCTEST_REQUIRE(SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
-                game_origin::state, &writer, description, seed, &error));
+            auto session = game::current_session;
+            session.game_type = metadata.game_type;
+            DOCTEST_REQUIRE_MESSAGE(SAVEGAME::Write_Game(owner, session, settings,
+                game_origin::state, &writer, description, seed, &error), error);
             resaved.resize(writer.Length());
             DOCTEST_CHECK(std::search(resaved.begin(), resaved.end(), hash.begin(), hash.end()) != resaved.end());
             SERIAL::Reader_ resaved_reader(resaved.data(), writer.Length(), "invalid v8 resave", true);
@@ -195,8 +210,10 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
             const auto origin = game_origin::state;
             std::vector<uint8_t> current(SAVEGAME::BUFFER_CAPACITY);
             SERIAL::Writer_ writer(current.data(), current.size(), "v9 conversion overflow");
-            DOCTEST_REQUIRE(SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
-                game_origin::state, &writer, description, seed, &error));
+            auto session = game::current_session;
+            session.game_type = metadata.game_type;
+            DOCTEST_REQUIRE_MESSAGE(SAVEGAME::Write_Game(owner, session, settings,
+                game_origin::state, &writer, description, seed, &error), error);
             SERIAL::Reader_ converted(current.data(), writer.Length(), "v9 conversion underflow", true);
             DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &converted, &metadata, &settings, &seed, &error));
             DOCTEST_CHECK(metadata.version == 9);

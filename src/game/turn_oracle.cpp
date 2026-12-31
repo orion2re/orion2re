@@ -53,7 +53,7 @@ namespace turn_oracle {
             }
             MOX::settings = settings;
             MOX::game_type = metadata.game_type;
-            SHIPMOVE::Allocate_New_Ship_Slots(owner.world);
+            if (!metadata.has_ship_slot_reservations) SHIPMOVE::Allocate_New_Ship_Slots(owner.world);
             RUSS::all_ai_game = 1;
             BILL::Cache_Player_Scientist_Anim(owner.world);
             if (owner.world.geometry.nebula_count != 0) MAPGEN::Load_Nebula_Pictures(owner);
