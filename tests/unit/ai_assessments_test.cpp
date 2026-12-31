@@ -1957,29 +1957,28 @@ DOCTEST_TEST_CASE("advanced start reservations follow star IDs rather than slots
     const auto reserved = *game::Create_Star(state);
     const game::id_player owner{1};
     const ADVCIV::planned_colony_owners owners{{reserved, owner}};
+    const auto has_colony_at_star = [&](game::id_star star, s_player& player) {
+        s_planet_data planet{.star_id = star, .planet_type = PLANET_TYPE_PLANET};
+        int32_t worth = 0;
+        int8_t has_colony = 0;
+        int16_t proximity_bonus = 0;
+        ADVCIV::Get_Adv_Civ_Planet_Worthiness(state, owners, planet, player, 0, &worth, &has_colony, &proximity_bonus);
+        return has_colony != 0;
+    };
+    auto& player = state.players[owner.id];
 
     DOCTEST_CHECK_FALSE(state.stars.at(reserved).has_colony.test(owner));
     DOCTEST_CHECK(game::Star_Slot(state, reserved) == 1);
-    DOCTEST_CHECK(ADVCIV::Planned_Colony_Owner(owners, reserved) == owner);
+    DOCTEST_CHECK(has_colony_at_star(reserved, player));
 
     std::swap(state.star_order[0], state.star_order[1]);
     state.star_order_sorted = false;
     DOCTEST_CHECK(game::Star_Slot(state, reserved) == 0);
     DOCTEST_CHECK(game::Star_Key_At_Slot(state, 1) == empty);
-    DOCTEST_CHECK(ADVCIV::Planned_Colony_Owner(owners, reserved) == owner);
-    DOCTEST_CHECK(ADVCIV::Planned_Colony_Owner(owners, empty) == game::NO_PLAYER);
-    DOCTEST_CHECK(ADVCIV::Planned_Colony_Owner(owners, game::NO_STAR) == game::NO_PLAYER);
-
-    // The scoring path also consults the plan, not the live system bitmap.
-    s_planet_data planet{.star_id = reserved, .planet_type = PLANET_TYPE_PLANET};
-    auto& player = state.players[owner.id];
-    int32_t worth = 0;
-    int8_t has_colony = 0;
-    int16_t proximity_bonus = 0;
-    ADVCIV::Get_Adv_Civ_Planet_Worthiness(state, owners, planet, player, 0, &worth, &has_colony, &proximity_bonus);
-    DOCTEST_CHECK(has_colony == 1);
-    ADVCIV::Get_Adv_Civ_Planet_Worthiness(state, {}, planet, player, 0, &worth, &has_colony, &proximity_bonus);
-    DOCTEST_CHECK(has_colony == 0);
+    DOCTEST_CHECK(has_colony_at_star(reserved, player));
+    DOCTEST_CHECK_FALSE(has_colony_at_star(empty, player));
+    DOCTEST_CHECK_FALSE(has_colony_at_star(game::NO_STAR, player));
+    DOCTEST_CHECK_FALSE(has_colony_at_star(reserved, state.players[0]));
 }
 
 DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied world into caller storage") {

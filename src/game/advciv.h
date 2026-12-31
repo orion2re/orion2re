@@ -29,9 +29,6 @@ namespace ADVCIV {
      */
     int __cdecl qsort_planet_worth(const void* a, const void* b);
 
-    /** Resolves planned ownership, independently of the star's current slot. */
-    game::id_player Planned_Colony_Owner(const planned_colony_owners& owners, game::id_star star);
-
     /** Scores a candidate against the current advanced-start plan. */
     void Get_Adv_Civ_Planet_Worthiness(game::s_game_state& state, const planned_colony_owners& owners,
         s_planet_data& planet, s_player& player, int16_t base_proximity,

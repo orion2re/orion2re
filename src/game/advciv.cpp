@@ -10,9 +10,9 @@ namespace ADVCIV {
         planned_colony_owners owners;
     };
 
-    game::id_player Planned_Colony_Owner(const planned_colony_owners& owners, game::id_star star) {
+    static bool Player_Has_Colony_At_Star(const planned_colony_owners& owners, game::id_player player, game::id_star star) {
         const auto it = owners.find(star);
-        return it == owners.end() ? game::NO_PLAYER : it->second;
+        return (it == owners.end() ? game::NO_PLAYER : it->second) == player;
     }
 
     static int16_t Proximity_Bonus(const game::s_game_state& state, const s_colony_plan& plan,
@@ -40,7 +40,7 @@ namespace ADVCIV {
 
         *proximity_bonus = (int16_t)((int32_t)base_proximity * (*worth) / 100);
 
-        if (Planned_Colony_Owner(owners, planet.star_id) == player.id) {
+        if (Player_Has_Colony_At_Star(owners, player.id, planet.star_id)) {
             *worth = (*worth * 67) / 100;
             *has_colony = 1;
         }
@@ -95,12 +95,12 @@ namespace ADVCIV {
             candidates.furthest_star_dist_from_home = max_dist_so_far;
 
             for (int16_t colony_slot = 1; colony_slot < std::ssize(state.star_order); ++colony_slot) {
-                const auto colony_star_id = game::Star_Key_At_Slot(state, colony_slot);
+                const auto colony_star_id = state.star_order[colony_slot];
                 const auto& colony_star = state.stars.at(colony_star_id);
                 if (colony_star.system_special != SYSTEM_SPECIAL_SPACE_MONSTER &&
-                    Planned_Colony_Owner(plan.owners, colony_star_id) == player.id) {
+                    Player_Has_Colony_At_Star(plan.owners, player.id, colony_star_id)) {
                     for (int16_t target_slot = 1; target_slot < std::ssize(state.star_order); ++target_slot) {
-                        const auto target_id = game::Star_Key_At_Slot(state, target_slot);
+                        const auto target_id = state.star_order[target_slot];
                         int16_t distance = (int16_t)plan.distances[colony_slot].dist[target_slot];
                         if (distance < 10 && state.stars.at(target_id).system_special != SYSTEM_SPECIAL_SPACE_MONSTER) {
                             auto& star_proximity = candidates.stars[target_slot];
@@ -125,7 +125,7 @@ namespace ADVCIV {
         for (const auto& nearby : player.stars) {
             if (nearby.min_dist_to_colony >= 10 || nearby.star_slot <= 0 || nearby.star_slot >= std::ssize(state.star_order)) continue;
             ++player.candidate_star_count;
-            const auto& star = state.stars.at(game::Star_Key_At_Slot(state, nearby.star_slot));
+            const auto& star = state.stars.at(state.star_order[nearby.star_slot]);
             for (const auto planet_id : star.orbit_planet_ids) {
                 const auto it = state.planets.find(planet_id);
                 if (it == state.planets.end()) continue;
@@ -163,9 +163,9 @@ namespace ADVCIV {
 
                 if (id != game::NO_PLANET && !plan.selected.contains(id)) {
                     const auto star = state.planets.at(id).star_id;
-                    const auto owner = Planned_Colony_Owner(plan.owners, star);
+                    const auto claim = plan.owners.find(star);
 
-                    if (owner == game::NO_PLAYER || owner == player.id) {
+                    if (claim == plan.owners.end() || claim->second == game::NO_PLAYER || claim->second == player.id) {
                         const auto slot = game::Star_Slot(state, star);
                         if (slot < 0) continue;
                         int16_t distance = (int16_t)plan.distances[home_slot].dist[slot];
@@ -501,7 +501,7 @@ namespace ADVCIV {
                 const auto colony_slot = plan.players[player.id].stars[i].star_slot;
                 const auto colony_star = game::Star_Key_At_Slot(state, colony_slot);
 
-                if (colony_star != game::NO_STAR && Planned_Colony_Owner(plan.owners, colony_star) == player) {
+                if (colony_star != game::NO_STAR && Player_Has_Colony_At_Star(plan.owners, player, colony_star)) {
                     const int16_t distance =
                         (int16_t)plan.distances[colony_slot].dist[target_slot];
 
