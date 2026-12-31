@@ -1,7 +1,6 @@
 #include "pch.h"
 
 namespace {
-    auto& players = game::current_state.players;
     uint32_t random_results[16];
     uint32_t random_bounds[16];
     int random_result_count;
@@ -12,12 +11,11 @@ namespace {
 }
 
 namespace TEST_SPY {
-    void Reset_() {
-        game::current_state = game::s_game_state{};
-        game::current_state.player_count = 3;
+    void Reset_(game::s_game_state& world) {
+        world.player_count = 3;
         for (int i = 0; i < 3; ++i) {
-            game::current_state.first_message[i] = i * 4;
-            game::current_state.message_capacity[i] = 4;
+            world.first_message[i] = i * 4;
+            world.message_capacity[i] = 4;
         }
         memset(random_results, 0, sizeof(random_results));
         memset(random_bounds, 0, sizeof(random_bounds));
@@ -27,27 +25,11 @@ namespace TEST_SPY {
         use_seeded_random = false;
         level_call_count = 0;
         for (int index = 0; index < MAX_LEADERS; ++index) {
-            game::current_state.leaders.at(index).id = game::id_leader{static_cast<uint32_t>(index)};
-            game::current_state.leaders.at(index).employer = game::NO_PLAYER;
+            world.leaders.at(index).id = game::id_leader{static_cast<uint32_t>(index)};
+            world.leaders.at(index).employer = game::NO_PLAYER;
         }
-        players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_FEUDAL;
+        world.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_FEUDAL;
         spy::spy_tech_bonus = {10, 0, 5, 10, 10, 10};
-    }
-
-    s_player* Player_() {
-        return &players[0];
-    }
-
-    s_player* Player_(int index) {
-        return &players[index];
-    }
-
-    s_leader_data* Leader_(int index) {
-        return &game::current_state.leaders.at(index);
-    }
-
-    void Set_Assassin_Spies_(uint8_t count) {
-        players[1].spies[0] = count;
     }
 
     void Set_Random_Results_(const uint32_t* values, int count) {
@@ -71,10 +53,6 @@ namespace TEST_SPY {
 
     int16_t Level_Leader_(int index) {
         return level_leaders[index];
-    }
-
-    uint8_t Assassin_Spies_() {
-        return players[1].spies[0];
     }
 
 }
@@ -109,16 +87,8 @@ namespace game_random {
 }
 
 namespace BILL {
-    int16_t __cdecl Get_Their_Spy_Number(game::id_player player, game::id_player enemy) {
-        return Get_Their_Spy_Number(game::current_state, player, enemy);
-    }
-
     int16_t Get_Their_Spy_Number(const game::s_game_state& state, game::id_player player, game::id_player enemy) {
         return state.players[player.id].spies[enemy.id] & spy::MAX_SPIES_PER_TARGET;
-    }
-
-    void __cdecl Set_Their_Spy_Number(game::id_player player, game::id_player enemy, int16_t count) {
-        Set_Their_Spy_Number(game::current_state, player, enemy, count);
     }
 
     void Set_Their_Spy_Number(game::s_game_state& state, game::id_player player, game::id_player enemy, int16_t count) {

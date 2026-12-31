@@ -9,7 +9,7 @@
 #include "game/legacy_ids.h"
 
 namespace TEST_SETTLER {
-    void Reset_();
+    void Reset_(game::s_game_state& world);
     void Set_Pop_Limit_(int32_t race_idx, int16_t pop_limit);
 }
 
@@ -29,12 +29,20 @@ static void Add_Inbound_Settler_(s_player* player, int32_t race_idx, int16_t des
     player->settlers_freighted++;
 }
 
-static void Prepare_Interstar_Move_();
+namespace {
+    struct s_settler_fixture {
+        std::unique_ptr<game::s_game_state> storage = std::make_unique<game::s_game_state>();
+        game::s_game_state& world = *storage;
+        test_colonies::Slots<2> colonies{world};
 
-DOCTEST_TEST_CASE("enroute messages group only remaining settlers by player, destination and ETA") {
-    TEST_SETTLER::Reset_();
-    Prepare_Interstar_Move_();
-    auto& world = game::current_state;
+        s_settler_fixture() { TEST_SETTLER::Reset_(world); }
+    };
+}
+
+static void Prepare_Interstar_Move_(game::s_game_state& world);
+
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "enroute messages group only remaining settlers by player, destination and ETA") {
+    Prepare_Interstar_Move_(world);
     world.player_count = 2;
     world.message_capacity[0] = world.message_capacity[1] = 8;
     world.first_message[1] = 8;
@@ -45,7 +53,7 @@ DOCTEST_TEST_CASE("enroute messages group only remaining settlers by player, des
     Add_Inbound_Settler_(&world.players[0], 1, 0, 2);
     Add_Inbound_Settler_(&world.players[1], 1, 0, 2);
 
-    SETTLER::Move_Settlers(game::current_state);
+    SETTLER::Move_Settlers(world);
     SETTLER::Add_Enroute_Msgs(world);
 
     DOCTEST_REQUIRE(int(world.message_count[0]) == 4);
@@ -68,10 +76,9 @@ DOCTEST_TEST_CASE("enroute messages group only remaining settlers by player, des
     }
 }
 
-DOCTEST_TEST_CASE("settler turn processing keeps freight, arrivals, and notices in the supplied world") {
-    TEST_SETTLER::Reset_();
-    Prepare_Interstar_Move_();
-    auto& live = game::current_state;
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "settler turn processing keeps freight, arrivals, and notices in the supplied world") {
+    Prepare_Interstar_Move_(world);
+    auto& live = world;
     const auto destination = game::id_planet{0};
     const auto colony_id = game::id_colony{0};
     auto& planet = live.planets.at(destination);
@@ -125,70 +132,73 @@ DOCTEST_TEST_CASE("settler turn processing keeps freight, arrivals, and notices 
     advance(*blocked, true, 10);
     DOCTEST_CHECK(*open == *open_after);
     DOCTEST_CHECK(live == *live_before);
+    const auto blocked_after = std::make_unique<game::s_game_state>(*blocked);
+    SETTLER::Move_Settlers(live);
+    DOCTEST_CHECK(live.colonies.at(colony_id).n_pops == 2);
+    DOCTEST_CHECK(*open == *open_after);
+    DOCTEST_CHECK(*blocked == *blocked_after);
 }
 
-static void Prepare_Interstar_Move_() {
+static void Prepare_Interstar_Move_(game::s_game_state& world) {
     TEST_SETTLER::Set_Pop_Limit_(0, 42);
 
-    test_colonies::Record(0).owner = legacy_world::Decode_Player_Slot(0);
-    test_colonies::Record(0).planet_id = game::id_planet{0};
-    test_colonies::Record(0).n_pops = 2;
-    test_colonies::Record(1).owner = legacy_world::Decode_Player_Slot(0);
-    test_colonies::Record(1).planet_id = game::id_planet{1};
-    test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
-    test_planets::Record(1).star_id = game::id_star{static_cast<uint32_t>(1)};
-    game::current_state.players[0].n_freighters = 10000;
+    auto& first = test_colonies::Record(0, world);
+    first.owner = legacy_world::Decode_Player_Slot(0);
+    first.planet_id = game::id_planet{0};
+    first.n_pops = 2;
+    auto& second = test_colonies::Record(1, world);
+    second.owner = legacy_world::Decode_Player_Slot(0);
+    second.planet_id = game::id_planet{1};
+    test_planets::Record(0, world).star_id = game::id_star{0};
+    test_planets::Record(1, world).star_id = game::id_star{1};
+    world.players[0].n_freighters = 10000;
 }
 
 DOCTEST_TEST_SUITE("settler population limits") {
 
-DOCTEST_TEST_CASE("inbound settlers count only when scheduling another settler") {
-    TEST_SETTLER::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "inbound settlers count only when scheduling another settler") {
     TEST_SETTLER::Set_Pop_Limit_(0, 5);
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
     Add_Resident_Pops_(colony, 0, 4);
-    Add_Inbound_Settler_(&game::current_state.players[0], 0, SERIAL::Encode_Legacy_Planet_Reference(colony->planet_id));
+    Add_Inbound_Settler_(&world.players[0], 0, SERIAL::Encode_Legacy_Planet_Reference(colony->planet_id));
 
-    DOCTEST_CHECK(SETTLER::Room_For_Another(game::current_state, colony, 0, 0));
-    DOCTEST_CHECK_FALSE(SETTLER::Room_For_Another(game::current_state, colony, 0, 1));
+    DOCTEST_CHECK(SETTLER::Room_For_Another(world, colony, 0, 0));
+    DOCTEST_CHECK_FALSE(SETTLER::Room_For_Another(world, colony, 0, 1));
 }
 
-DOCTEST_TEST_CASE("settlers heading elsewhere do not consume destination capacity") {
-    TEST_SETTLER::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "settlers heading elsewhere do not consume destination capacity") {
     TEST_SETTLER::Set_Pop_Limit_(0, 5);
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
     Add_Resident_Pops_(colony, 0, 4);
-    Add_Inbound_Settler_(&game::current_state.players[0], 0, 1);
+    Add_Inbound_Settler_(&world.players[0], 0, 1);
 
-    DOCTEST_CHECK(SETTLER::Room_For_Another(game::current_state, colony, 0, 1));
+    DOCTEST_CHECK(SETTLER::Room_For_Another(world, colony, 0, 1));
 }
 
-DOCTEST_TEST_CASE("arrivals resolve existing planets and discard missing destinations") {
-    TEST_SETTLER::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "arrivals resolve existing planets and discard missing destinations") {
     TEST_SETTLER::Set_Pop_Limit_(0, 5);
-    auto& player = game::current_state.players[0];
-    test_colonies::Record(0).owner = legacy_world::Decode_Player_Slot(0);
-    test_planets::Record(0).colony_id = game::id_colony{0};
-    Add_Inbound_Settler_(&player, 0, static_cast<int16_t>(game::current_state.planets.size()));
+    auto& player = world.players[0];
+    colonies[0].owner = legacy_world::Decode_Player_Slot(0);
+    test_planets::Record(0, world).colony_id = game::id_colony{0};
+    Add_Inbound_Settler_(&player, 0, static_cast<int16_t>(world.planets.size()));
     Add_Inbound_Settler_(&player, 0, 0);
     player.settlers[0].eta = 1;
     player.settlers[1].eta = 1;
 
-    SETTLER::Move_Settlers(game::current_state);
+    SETTLER::Move_Settlers(world);
 
     DOCTEST_CHECK(player.settlers_freighted == 0);
-    DOCTEST_CHECK(test_colonies::Record(0).n_pops == 1);
+    DOCTEST_CHECK(colonies[0].n_pops == 1);
 }
 
-DOCTEST_TEST_CASE("actual freight arrival preserves the legacy population word") {
-    TEST_SETTLER::Reset_();
-    auto& colony = test_colonies::Record(0);
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "actual freight arrival preserves the legacy population word") {
+    auto& colony = colonies[0];
     colony.owner = game::id_player{2};
     for (int group : {7, 8, 9}) TEST_SETTLER::Set_Pop_Limit_(group, 42);
 
@@ -197,46 +207,43 @@ DOCTEST_TEST_CASE("actual freight arrival preserves the legacy population word")
     const uint32_t expected_resident[]{0x377, 0x288, 0x299};
     for (size_t i = 0; i < std::size(classic_freight); ++i) {
         colony.pop[i].conquered = true; // A reused entry must clear this flag.
-        DOCTEST_REQUIRE(SETTLER::Add_Settler_To_Colony(game::current_state, SERIAL::Decode_Classic_Settler(classic_freight[i]), &colony));
+        DOCTEST_REQUIRE(SETTLER::Add_Settler_To_Colony(world, SERIAL::Decode_Classic_Settler(classic_freight[i]), &colony));
         DOCTEST_CHECK(SERIAL::Encode_Colony_Pop(colony.pop[i]) == expected_resident[i]);
     }
 }
 
-DOCTEST_TEST_CASE("zero freight ETA still wraps to fifteen and a positive ETA counts down") {
-    TEST_SETTLER::Reset_();
-    auto& player = game::current_state.players[0];
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "zero freight ETA still wraps to fifteen and a positive ETA counts down") {
+    auto& player = world.players[0];
     Add_Inbound_Settler_(&player, 0, 0);
     Add_Inbound_Settler_(&player, 0, 0);
     player.settlers[1].eta = 2;
 
-    SETTLER::Move_Settlers(game::current_state);
+    SETTLER::Move_Settlers(world);
 
     DOCTEST_REQUIRE(player.settlers_freighted == 2);
     DOCTEST_CHECK(player.settlers[0].eta == 15);
     DOCTEST_CHECK(player.settlers[1].eta == 1);
 }
 
-DOCTEST_TEST_CASE("freight capacity rejects nonresident group codes before indexing population tables") {
-    TEST_SETTLER::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "freight capacity rejects nonresident group codes before indexing population tables") {
     TEST_SETTLER::Set_Pop_Limit_(0, 42);
-    auto& colony = test_colonies::Record(0);
-    DOCTEST_CHECK_FALSE(SETTLER::Room_For_Another(game::current_state, &colony, -1, 0));
-    DOCTEST_CHECK_FALSE(SETTLER::Room_For_Another(game::current_state, &colony, 14, 0));
+    auto& colony = colonies[0];
+    DOCTEST_CHECK_FALSE(SETTLER::Room_For_Another(world, &colony, -1, 0));
+    DOCTEST_CHECK_FALSE(SETTLER::Room_For_Another(world, &colony, 14, 0));
     Add_Resident_Pops_(&colony, 14, 1);
-    DOCTEST_CHECK_FALSE(SETTLER::Room_For_Another(game::current_state, &colony, 0, 0));
+    DOCTEST_CHECK_FALSE(SETTLER::Room_For_Another(world, &colony, 0, 0));
     DOCTEST_CHECK(colony.pop[0].group == 14);
 }
 
-DOCTEST_TEST_CASE("actual interstellar transfer copies population group and profession to freight") {
-    TEST_SETTLER::Reset_();
-    Prepare_Interstar_Move_();
-    auto& source = test_colonies::Record(0);
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "actual interstellar transfer copies population group and profession to freight") {
+    Prepare_Interstar_Move_(world);
+    auto& source = colonies[0];
     source.pop[0] = SERIAL::Decode_Colony_Pop(0x333);
     source.pop[1] = SERIAL::Decode_Colony_Pop(0x289);
 
-    SETTLER::Settle_Pop(game::current_state, game::id_colony{0}, 0, game::id_colony{1});
+    SETTLER::Settle_Pop(world, game::id_colony{0}, 0, game::id_colony{1});
 
-    const auto& player = game::current_state.players[0];
+    const auto& player = world.players[0];
     DOCTEST_REQUIRE(player.settlers_freighted == 1);
     DOCTEST_CHECK(player.settlers[0].race == 3);
     DOCTEST_CHECK(player.settlers[0].profession == POP::PROF_SCIENTIST);
@@ -244,41 +251,38 @@ DOCTEST_TEST_CASE("actual interstellar transfer copies population group and prof
     DOCTEST_CHECK(SERIAL::Encode_Colony_Pop(source.pop[0]) == 0x289);
 }
 
-DOCTEST_TEST_CASE("higher mixed-race limit blocks an additional lower-limit settler") {
-    TEST_SETTLER::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "higher mixed-race limit blocks an additional lower-limit settler") {
     TEST_SETTLER::Set_Pop_Limit_(0, 5);
     TEST_SETTLER::Set_Pop_Limit_(1, 10);
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
     Add_Resident_Pops_(colony, 0, 4);
     Add_Resident_Pops_(colony, 1, 6);
 
-    DOCTEST_CHECK_FALSE(SETTLER::Room_For_Another(game::current_state, colony, 0, 1));
+    DOCTEST_CHECK_FALSE(SETTLER::Room_For_Another(world, colony, 0, 1));
 }
 
-DOCTEST_TEST_CASE("absolute colony population limit remains 42") {
-    TEST_SETTLER::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "absolute colony population limit remains 42") {
     TEST_SETTLER::Set_Pop_Limit_(0, 50);
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
     Add_Resident_Pops_(colony, 0, 42);
 
-    DOCTEST_CHECK_FALSE(SETTLER::Room_For_Another(game::current_state, colony, 0, 0));
+    DOCTEST_CHECK_FALSE(SETTLER::Room_For_Another(world, colony, 0, 0));
 }
 
-DOCTEST_TEST_CASE("configured freight capacity may exceed the classic limit") {
-    TEST_SETTLER::Reset_();
-    Prepare_Interstar_Move_();
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "configured freight capacity may exceed the classic limit") {
+    Prepare_Interstar_Move_(world);
     SETTLER::max_pop_freighted = 26;
-    game::current_state.players[0].settlers_freighted = 25;
+    world.players[0].settlers_freighted = 25;
 
     s_settler_settle_result result = {};
     SETTLER::Pop_Tries_To_Settle(
-            game::current_state, game::id_colony{0}, 0, game::id_colony{1}, &result);
+            world, game::id_colony{0}, 0, game::id_colony{1}, &result);
 
     DOCTEST_CHECK(result.can_settle == 1);
     DOCTEST_CHECK(result.max_settlers_in_transit == 0);
@@ -289,46 +293,46 @@ DOCTEST_TEST_CASE("freight limit rejects counts at or above the configured maxim
     const int16_t counts[] = {0, 2, 3};
 
     for (int i = 0; i < 3; ++i) {
-        TEST_SETTLER::Reset_();
-        Prepare_Interstar_Move_();
+        auto world = std::make_unique<game::s_game_state>();
+        TEST_SETTLER::Reset_(*world);
+        Prepare_Interstar_Move_(*world);
         SETTLER::max_pop_freighted = limits[i];
-        game::current_state.players[0].settlers_freighted = counts[i];
+        world->players[0].settlers_freighted = counts[i];
 
         s_settler_settle_result result = {};
         SETTLER::Pop_Tries_To_Settle(
-                game::current_state, game::id_colony{0}, 0, game::id_colony{1}, &result);
+                *world, game::id_colony{0}, 0, game::id_colony{1}, &result);
 
         DOCTEST_CHECK(result.can_settle == 0);
         DOCTEST_CHECK(result.max_settlers_in_transit == 1);
     }
 }
 
-DOCTEST_TEST_CASE("last population transfer follows the configured policy") {
-    TEST_SETTLER::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_settler_fixture, "last population transfer follows the configured policy") {
     TEST_SETTLER::Set_Pop_Limit_(0, 42);
 
-    s_colony* source = &test_colonies::Record(0);
+    s_colony* source = &colonies[0];
     source->owner = legacy_world::Decode_Player_Slot(0);
     source->planet_id = game::id_planet{0};
     source->n_pops = 1;
     source->pop[0].group = 0;
-    s_colony* destination = &test_colonies::Record(1);
+    s_colony* destination = &colonies[1];
     destination->owner = legacy_world::Decode_Player_Slot(0);
     destination->planet_id = game::id_planet{1};
-    test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
-    test_planets::Record(1).star_id = game::id_star{static_cast<uint32_t>(0)};
+    test_planets::Record(0, world).star_id = game::id_star{0};
+    test_planets::Record(1, world).star_id = game::id_star{0};
 
     s_settler_settle_result result = {};
-    SETTLER::Pop_Tries_To_Settle(game::current_state, game::id_colony{0}, 0, game::id_colony{1}, &result);
+    SETTLER::Pop_Tries_To_Settle(world, game::id_colony{0}, 0, game::id_colony{1}, &result);
     DOCTEST_CHECK(result.only_one_pop_left == 1);
     DOCTEST_CHECK(result.can_settle == 0);
 
     SETTLER::allow_last_population_transfer = true;
-    SETTLER::Pop_Tries_To_Settle(game::current_state, game::id_colony{0}, 0, game::id_colony{1}, &result);
+    SETTLER::Pop_Tries_To_Settle(world, game::id_colony{0}, 0, game::id_colony{1}, &result);
     DOCTEST_REQUIRE(result.can_settle == 1);
     DOCTEST_CHECK(result.only_one_pop_left == 0);
 
-    SETTLER::Settle_Pop(game::current_state, game::id_colony{0}, 0, game::id_colony{1});
+    SETTLER::Settle_Pop(world, game::id_colony{0}, 0, game::id_colony{1});
     DOCTEST_CHECK(source->n_pops == 0);
     DOCTEST_CHECK(destination->n_pops == 1);
 

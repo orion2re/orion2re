@@ -3,25 +3,20 @@
 #include "../fixtures/colony_roster.h"
 #include "../fixtures/planet_roster.h"
 
-static test_colonies::Slots<2> colonies;
-
-auto& players = game::current_state.players;
-static test_stars::Slots<2> stars;
 static int16_t pop_limits[10];
 
 namespace TEST_SETTLER {
-    void Reset_() {
-        colonies.Reset();
-        test_planets::Reset(2);
-        players = ::player_roster::Make_Roster();
-        stars.Reset();
+    void Reset_(game::s_game_state& state) {
+        test_colonies::Reset(state, 2);
+        test_planets::Reset(state, 2);
+        state.players = ::player_roster::Make_Roster();
+        test_stars::Reset(state, 2);
         memset(pop_limits, 0, sizeof(pop_limits));
         SETTLER::allow_last_population_transfer = false;
         SETTLER::max_pop_freighted = ORIGINAL_MAX_FREIGHTED_SETTLERS;
-        game::current_state.player_count = 1;
-        test_stars::Resize(2);
-        test_planets::Resize_Dense(2);
-        auto& state = game::current_state;
+        state.player_count = 1;
+        test_stars::Resize(2, state);
+        test_planets::Resize_Dense(2, state);
         std::ranges::fill(state.messages, s_message{});
         std::ranges::fill(state.first_message, 0);
         std::ranges::fill(state.message_count, 0);
