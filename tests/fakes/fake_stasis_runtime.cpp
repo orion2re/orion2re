@@ -18,8 +18,8 @@ namespace {
     int16_t ship_center_offsets[4];
     int16_t destroy_fx_type;
     int16_t destroy_fx_count;
-    void (*destroy_fx_hook)();
-    void (*spherical_hook)();
+    void (*destroy_fx_hook)(game::s_game&);
+    void (*spherical_hook)(game::s_game&);
     int16_t spherical_count;
     int16_t explosion_damage_source;
     int16_t spherical_effect_type;
@@ -33,7 +33,6 @@ namespace {
     int16_t captured_internal_damage;
     uint32_t random_value = 100;
     int16_t beam_target_range = 9;
-    auto& players = game::current_state.players;
 }
 
 namespace TEST_STASIS {
@@ -58,7 +57,6 @@ namespace TEST_STASIS {
         CMBTFIRE::hit_threshold_fixed_value = 40;
         CMBTFIRE::ion_affects_antarans = 0;
         TECHDATA::esd_bonus = 100;
-        players = ::player_roster::Make_Roster();
         has_transporters = false;
         for (int16_t& offset : ship_center_offsets) {
             offset = 10;
@@ -131,11 +129,11 @@ namespace TEST_ENGINE_EXPLOSION {
         return destroy_fx_count;
     }
 
-    void Set_Next_Destroy_FX_Hook_(void (*hook)()) {
+    void Set_Next_Destroy_FX_Hook_(void (*hook)(game::s_game&)) {
         destroy_fx_hook = hook;
     }
 
-    void Set_Next_Spherical_Hook_(void (*hook)()) {
+    void Set_Next_Spherical_Hook_(void (*hook)(game::s_game&)) {
         spherical_hook = hook;
     }
 
@@ -523,19 +521,19 @@ namespace CMBTSPEC {
         int16_t, int16_t, int16_t, int16_t, int16_t, int16_t (&)[15], std::span<const int16_t, 2>,
         const CMBTFIR2::s_tactical_damage_environment&) {}
 
-    void Destroy_Ship_FX(game::s_game&,
+    void Destroy_Ship_FX(game::s_game& owner,
         int16_t ship_idx, int16_t, int16_t, int16_t explosion_type) {
         destroy_fx_type = explosion_type;
         ++destroy_fx_count;
         if (destroy_fx_hook != nullptr) {
             auto hook = destroy_fx_hook;
             destroy_fx_hook = nullptr;
-            hook();
+            hook(owner);
         }
         MOX::combat_data[ship_idx].unit_status = 5;
     }
 
-    void Do_Spherical_SFX(game::s_game&,
+    void Do_Spherical_SFX(game::s_game& owner,
         int16_t source_ship_idx, int16_t, int16_t, int16_t effect_type, int16_t damage) {
         spherical_effect_type = effect_type;
         spherical_damage = damage;
@@ -544,7 +542,7 @@ namespace CMBTSPEC {
         if (spherical_hook != nullptr) {
             auto hook = spherical_hook;
             spherical_hook = nullptr;
-            hook();
+            hook(owner);
         }
     }
 }

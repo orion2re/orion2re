@@ -49,8 +49,8 @@ namespace TEST_ENGINE_EXPLOSION {
     void Reset_();
     int16_t Destroy_FX_Type_();
     int16_t Destroy_FX_Count_();
-    void Set_Next_Destroy_FX_Hook_(void (*hook)());
-    void Set_Next_Spherical_Hook_(void (*hook)());
+    void Set_Next_Destroy_FX_Hook_(void (*hook)(game::s_game&));
+    void Set_Next_Spherical_Hook_(void (*hook)(game::s_game&));
     int16_t Spherical_Count_();
     int16_t Explosion_Damage_Source_();
     int16_t Spherical_Effect_Type_();
@@ -70,20 +70,22 @@ namespace TEST_LUA_EVENT {
 } // namespace TEST_LUA_EVENT
 
 DOCTEST_TEST_CASE("bombing uses unrounded point distance") {
+    game::s_game_state world;
     TEST_BOMBING_RANGE::Reset_();
     MOX::combat_data[1].weapons[0].weapon_id = WEAPON_NUCLEAR_BOMB;
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].type = WEAPON_TYPE_BOMB;
 
     MOX::combat_data[1].x = 3;
     DOCTEST_CHECK(
-        CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 0, 0, 0) == 1);
+        CMBTFIRE::Weapon_In_Range(world, 0, 1, 0, 0, 0) == 1);
 
     MOX::combat_data[1].y = 2;
     DOCTEST_CHECK(
-        CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 0, 0, 0) == 0);
+        CMBTFIRE::Weapon_In_Range(world, 0, 1, 0, 0, 0) == 0);
 }
 
 DOCTEST_TEST_CASE("ordinary bombing uses the configured range") {
+    game::s_game_state world;
     TEST_BOMBING_RANGE::Reset_();
     MOX::combat_data[1].weapons[0].weapon_id = WEAPON_NUCLEAR_BOMB;
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].type = WEAPON_TYPE_BOMB;
@@ -92,15 +94,16 @@ DOCTEST_TEST_CASE("ordinary bombing uses the configured range") {
         CMBTFIRE::bomb_range.normal = range;
         MOX::combat_data[1].x = range;
         DOCTEST_CHECK(
-            CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 0, 0, 0) == 1);
+            CMBTFIRE::Weapon_In_Range(world, 0, 1, 0, 0, 0) == 1);
 
         MOX::combat_data[1].x = range + 1;
         DOCTEST_CHECK(
-            CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 0, 0, 0) == 0);
+            CMBTFIRE::Weapon_In_Range(world, 0, 1, 0, 0, 0) == 0);
     }
 }
 
 DOCTEST_TEST_CASE("Transporters use configured transporter boarding range for bombing") {
+    game::s_game_state world;
     TEST_BOMBING_RANGE::Reset_();
     TEST_BOMBING_RANGE::Set_Has_Transporters_(true);
     CMBTFIRE::bomb_range.normal = 1;
@@ -110,14 +113,15 @@ DOCTEST_TEST_CASE("Transporters use configured transporter boarding range for bo
 
     MOX::combat_data[1].x = 5;
     DOCTEST_CHECK(
-        CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 0, 0, 0) == 1);
+        CMBTFIRE::Weapon_In_Range(world, 0, 1, 0, 0, 0) == 1);
 
     MOX::combat_data[1].y = 2;
     DOCTEST_CHECK(
-        CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 0, 0, 0) == 0);
+        CMBTFIRE::Weapon_In_Range(world, 0, 1, 0, 0, 0) == 0);
 }
 
 DOCTEST_TEST_CASE("destroyed Crystal releases captures and invalidates effects") {
+    game::s_game owner;
     TEST_CRYSTAL_FLEET::Reset_();
 
     MOX::combat_data[1].owner = factions::From_Legacy(11);
@@ -128,7 +132,7 @@ DOCTEST_TEST_CASE("destroyed Crystal releases captures and invalidates effects")
     MOX::combat_data[2].ship_image_seg =
         reinterpret_cast<s_animation_header*>(1);
 
-    CMBTFIRE::Destroy_Ship(game::current_game, 1, 0, 0, 1);
+    CMBTFIRE::Destroy_Ship(owner, 1, 0, 0, 1);
 
     DOCTEST_CHECK(factions::Legacy_Code(MOX::combat_data[2].owner) == 0);
     DOCTEST_CHECK((MOX::combat_data[2].ship_image_seg == nullptr));
@@ -138,24 +142,26 @@ DOCTEST_TEST_CASE("destroyed Crystal releases captures and invalidates effects")
 }
 
 DOCTEST_TEST_CASE("ship destruction publishes one semantic Lua event") {
+    game::s_game owner;
     TEST_ENGINE_EXPLOSION::Reset_();
     TEST_LUA_EVENT::Reset_();
     MOX::apply_damage_to_planet = 0;
     MOX::combat_data[0].unit_status = 0;
     MOX::combat_data[1].unit_status = 0;
 
-    CMBTFIRE::Destroy_Ship_By(game::current_game, 1, 20, 20, 3, 0);
+    CMBTFIRE::Destroy_Ship_By(owner, 1, 20, 20, 3, 0);
 
     DOCTEST_REQUIRE(TEST_LUA_EVENT::Count_() == 1);
     DOCTEST_CHECK(TEST_LUA_EVENT::Last_Event_().destroyed_combat_ship == 1);
     DOCTEST_CHECK(TEST_LUA_EVENT::Last_Event_().killer_combat_ship == 0);
     DOCTEST_CHECK(TEST_LUA_EVENT::Last_Event_().destruction_cause == 3);
 
-    CMBTFIRE::Destroy_Ship_By(game::current_game, 1, 20, 20, 3, 0);
+    CMBTFIRE::Destroy_Ship_By(owner, 1, 20, 20, 3, 0);
     DOCTEST_CHECK(TEST_LUA_EVENT::Count_() == 1);
 }
 
 DOCTEST_TEST_CASE("ship destruction invalidates target before retargeting missiles") {
+    game::s_game owner;
     TEST_ENGINE_EXPLOSION::Reset_();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[1].owner = factions::From_Legacy(1);
@@ -163,7 +169,7 @@ DOCTEST_TEST_CASE("ship destruction invalidates target before retargeting missil
     MOX::missile[0].source_unit_idx = 0;
     MOX::missile[0].target_unit_idx = 1;
 
-    CMBTFIRE::Destroy_Ship(game::current_game, 1, 20, 20, 1);
+    CMBTFIRE::Destroy_Ship(owner, 1, 20, 20, 1);
 
     DOCTEST_CHECK(TEST_STASIS::Last_Retargeted_Missile_() == 0);
     DOCTEST_CHECK(TEST_STASIS::Retargeted_Ship_Status_() == 5);
@@ -185,20 +191,22 @@ DOCTEST_TEST_CASE("destroyed engines follow the configured explosion rule") {
 }
 
 DOCTEST_TEST_CASE("disabled engine explosions make self destruct ordinary") {
+    game::s_game owner;
     TEST_ENGINE_EXPLOSION::Reset_();
     CMBTFIRE::broken_engine_explodes = 0;
 
-    CMBTFIRE::Destroy_Ship(game::current_game, 1, 20, 20, 0);
+    CMBTFIRE::Destroy_Ship(owner, 1, 20, 20, 0);
 
     DOCTEST_CHECK(TEST_ENGINE_EXPLOSION::Destroy_FX_Type_() == 1);
 }
 
 DOCTEST_TEST_CASE("super fast drive explosions resolve spherical damage") {
+    game::s_game owner;
     TEST_ENGINE_EXPLOSION::Reset_();
     MOX::super_fast_flag = 1;
     MOX::combat_data[1].previous_owner = factions::From_Legacy(0);
 
-    CMBTFIRE::Destroy_Ship(game::current_game, 1, 20, 20, 3);
+    CMBTFIRE::Destroy_Ship(owner, 1, 20, 20, 3);
 
     DOCTEST_CHECK(MOX::combat_data[1].unit_status == 5);
     DOCTEST_CHECK(TEST_ENGINE_EXPLOSION::Explosion_Damage_Source_() == 1);
@@ -207,22 +215,24 @@ DOCTEST_TEST_CASE("super fast drive explosions resolve spherical damage") {
 }
 
 DOCTEST_TEST_CASE("super fast drive explosions hit nearby ships before the source is destroyed") {
+    game::s_game owner;
     TEST_ENGINE_EXPLOSION::Reset_();
     MOX::super_fast_flag = 1;
     MOX::combat_data[1].previous_owner = game::owner_slot{0};
 
-    CMBTFIRE::Destroy_Ship(game::current_game, 1, 20, 20, 3);
+    CMBTFIRE::Destroy_Ship(owner, 1, 20, 20, 3);
 
     DOCTEST_CHECK(TEST_ENGINE_EXPLOSION::Spherical_Source_Status_() == 0);
     DOCTEST_CHECK(MOX::combat_data[1].unit_status == 5);
 }
 
 DOCTEST_TEST_CASE("super fast ship destruction clears web damage and rebuilds the grids") {
+    game::s_game owner;
     TEST_ENGINE_EXPLOSION::Reset_();
     MOX::super_fast_flag = 1;
     MOX::combat_data[1].plasma_web_damage = 12;
 
-    CMBTFIRE::Destroy_Ship(game::current_game, 1, 20, 20, 1);
+    CMBTFIRE::Destroy_Ship(owner, 1, 20, 20, 1);
 
     DOCTEST_CHECK(MOX::combat_data[1].unit_status == 5);
     DOCTEST_CHECK(MOX::combat_data[1].plasma_web_damage == 0);
@@ -231,21 +241,22 @@ DOCTEST_TEST_CASE("super fast ship destruction clears web damage and rebuilds th
 }
 
 DOCTEST_TEST_CASE("super fast chained explosions preserve live source ordering and destroy each ship once") {
+    game::s_game owner;
     TEST_ENGINE_EXPLOSION::Reset_();
     TEST_LUA_EVENT::Reset_();
     MOX::super_fast_flag = 1;
     MOX::combat_total_ship_count = 3;
-    TEST_ENGINE_EXPLOSION::Set_Next_Spherical_Hook_([] {
+    TEST_ENGINE_EXPLOSION::Set_Next_Spherical_Hook_([](game::s_game& owner) {
         DOCTEST_CHECK((MOX::combat_data[1].unit_status == 0));
-        TEST_ENGINE_EXPLOSION::Set_Next_Spherical_Hook_([] {
+        TEST_ENGINE_EXPLOSION::Set_Next_Spherical_Hook_([](game::s_game& owner) {
             DOCTEST_CHECK((MOX::combat_data[1].unit_status == 0));
             DOCTEST_CHECK((MOX::combat_data[2].unit_status == 0));
-            CMBTFIRE::Destroy_Ship(game::current_game, 1, 20, 20, 3);
+            CMBTFIRE::Destroy_Ship(owner, 1, 20, 20, 3);
         });
-        CMBTFIRE::Destroy_Ship(game::current_game, 2, 40, 20, 3);
+        CMBTFIRE::Destroy_Ship(owner, 2, 40, 20, 3);
     });
 
-    CMBTFIRE::Destroy_Ship(game::current_game, 1, 20, 20, 3);
+    CMBTFIRE::Destroy_Ship(owner, 1, 20, 20, 3);
 
     DOCTEST_CHECK(TEST_ENGINE_EXPLOSION::Spherical_Count_() == 2);
     DOCTEST_CHECK(TEST_LUA_EVENT::Count_() == 2);
@@ -256,6 +267,7 @@ DOCTEST_TEST_CASE("super fast chained explosions preserve live source ordering a
 }
 
 DOCTEST_TEST_CASE("overlapping ship explosions destroy each ship only once") {
+    game::s_game owner;
     TEST_ENGINE_EXPLOSION::Reset_();
     TEST_LUA_EVENT::Reset_();
     MOX::combat_total_ship_count = 3;
@@ -263,22 +275,22 @@ DOCTEST_TEST_CASE("overlapping ship explosions destroy each ship only once") {
     MOX::combat_data[1].combat_status_flags = teleporter_used;
 
     // Model the blast death sweep before the source is marked destroyed.
-    TEST_ENGINE_EXPLOSION::Set_Next_Destroy_FX_Hook_([] {
+    TEST_ENGINE_EXPLOSION::Set_Next_Destroy_FX_Hook_([](game::s_game& owner) {
         DOCTEST_CHECK((MOX::combat_data[1].combat_status_flags & COMBAT_STATUS_DESTRUCTION_IN_PROGRESS) != 0);
         DOCTEST_CHECK((MOX::combat_data[2].combat_status_flags & COMBAT_STATUS_DESTRUCTION_IN_PROGRESS) == 0);
-        TEST_ENGINE_EXPLOSION::Set_Next_Destroy_FX_Hook_([] {
+        TEST_ENGINE_EXPLOSION::Set_Next_Destroy_FX_Hook_([](game::s_game& owner) {
             DOCTEST_CHECK((MOX::combat_data[2].combat_status_flags & COMBAT_STATUS_DESTRUCTION_IN_PROGRESS) != 0);
             DOCTEST_CHECK(MOX::combat_data[1].unit_status == 0);
             if (MOX::combat_data[1].unit_status == 0) {
-                CMBTFIRE::Destroy_Ship(game::current_game, 1, 20, 20, 3);
+                CMBTFIRE::Destroy_Ship(owner, 1, 20, 20, 3);
             }
         });
-        CMBTFIRE::Destroy_Ship(game::current_game, 2, 40, 20, 3);
+        CMBTFIRE::Destroy_Ship(owner, 2, 40, 20, 3);
         DOCTEST_CHECK((MOX::combat_data[1].combat_status_flags & COMBAT_STATUS_DESTRUCTION_IN_PROGRESS) != 0);
         DOCTEST_CHECK(MOX::combat_data[2].combat_status_flags == 0);
         DOCTEST_CHECK(TEST_LUA_EVENT::Last_Event_().destroyed_combat_ship == 2);
     });
-    CMBTFIRE::Destroy_Ship(game::current_game, 1, 20, 20, 3);
+    CMBTFIRE::Destroy_Ship(owner, 1, 20, 20, 3);
 
     DOCTEST_CHECK(MOX::combat_data[1].combat_status_flags == teleporter_used);
     DOCTEST_CHECK(MOX::combat_data[1].unit_status == 5);
@@ -289,12 +301,13 @@ DOCTEST_TEST_CASE("overlapping ship explosions destroy each ship only once") {
 }
 
 DOCTEST_TEST_CASE("placing a ship in stasis cuts its continuing effects") {
+    game::s_game_state world;
     TEST_STASIS::Reset_();
     MOX::missile[0].type = WEAPON_NUCLEAR_MISSILE;
     MOX::missile[0].source_unit_idx = 0;
     MOX::missile[0].target_unit_idx = 1;
 
-    CMBTFIRE::Place_Ship_In_Stasis(game::current_state, 1, 0);
+    CMBTFIRE::Place_Ship_In_Stasis(world, 1, 0);
 
     DOCTEST_CHECK((MOX::combat_data[1].stasis_source_idx == 0));
     DOCTEST_CHECK(TEST_STASIS::Last_Retargeted_Missile_() == 0);
@@ -302,6 +315,7 @@ DOCTEST_TEST_CASE("placing a ship in stasis cuts its continuing effects") {
 }
 
 DOCTEST_TEST_CASE("missile damage keeps launch armor after source ship capture") {
+    game::s_game_state world;
     TEST_STASIS::Reset_();
     MOX::combat_data[1].owner = factions::From_Legacy(2);
     MOX::missile[0].type = WEAPON_INTERCEPTOR;
@@ -309,7 +323,7 @@ DOCTEST_TEST_CASE("missile damage keeps launch armor after source ship capture")
     MOX::missile[0].source_unit_idx = 1;
 
     int16_t damage = 1;
-    CMBTFIRE::Apply_Damage_To_Missile(game::current_state, 0, &damage, 0, 0);
+    CMBTFIRE::Apply_Damage_To_Missile(world, 0, &damage, 0, 0);
 
     DOCTEST_CHECK(TEST_STASIS::Last_Missile_Hits_Owner_() == 1);
 }
@@ -336,6 +350,7 @@ DOCTEST_TEST_CASE("heavy fighter missile targeting follows scramble setting") {
 }
 
 DOCTEST_TEST_CASE("fighter beams apply the fleet ordnance bonus") {
+    game::s_game owner;
     struct s_case {
         int16_t ordnance_bonus;
         int16_t expected_destroyed;
@@ -364,7 +379,7 @@ DOCTEST_TEST_CASE("fighter beams apply the fleet ordnance bonus") {
 
         int16_t total_damage = 0;
         int16_t total_struct_damage = 0;
-        CMBTFIRE::Fire_Fighter_Beam(game::current_game,
+        CMBTFIRE::Fire_Fighter_Beam(owner,
             0, 0, 1, &total_damage, &total_struct_damage);
 
         DOCTEST_CHECK(total_damage == value.expected_destroyed);
@@ -376,6 +391,7 @@ DOCTEST_TEST_CASE("fighter beams apply the fleet ordnance bonus") {
 }
 
 DOCTEST_TEST_CASE("fighter point defense uses widened ordnance damage") {
+    game::s_game owner;
     struct s_case {
         uint8_t point_defense;
         uint16_t modifier;
@@ -407,7 +423,7 @@ DOCTEST_TEST_CASE("fighter point defense uses widened ordnance damage") {
 
         int16_t total_damage = 0;
         int16_t total_struct_damage = 0;
-        CMBTFIRE::Fire_Fighter_Beam(game::current_game,
+        CMBTFIRE::Fire_Fighter_Beam(owner,
             0, 0, 1, &total_damage, &total_struct_damage);
 
         DOCTEST_CHECK(total_damage == value.expected_destroyed);
@@ -419,6 +435,7 @@ DOCTEST_TEST_CASE("fighter point defense uses widened ordnance damage") {
 }
 
 DOCTEST_TEST_CASE("fighter beam maximum damage follows the clip setting") {
+    game::s_game owner;
     struct s_case {
         uint8_t clip_damage;
         int16_t expected_hits_taken;
@@ -447,7 +464,7 @@ DOCTEST_TEST_CASE("fighter beam maximum damage follows the clip setting") {
 
         int16_t total_damage = 0;
         int16_t total_struct_damage = 0;
-        CMBTFIRE::Fire_Fighter_Beam(game::current_game,
+        CMBTFIRE::Fire_Fighter_Beam(owner,
             0, 0, 1, &total_damage, &total_struct_damage);
 
         DOCTEST_CHECK(total_damage == 0);
@@ -471,6 +488,7 @@ DOCTEST_TEST_CASE("planet non-enveloping setting only suppresses planetary multi
 }
 
 DOCTEST_TEST_CASE("marine-killing weapons honor the configured blocker") {
+    game::s_game owner;
     TEST_STASIS::Reset_();
     s_combat_data& ship = MOX::combat_data[1];
     ship.marine_count = 10;
@@ -479,7 +497,7 @@ DOCTEST_TEST_CASE("marine-killing weapons honor the configured blocker") {
     CMBTFIRE::marine_kill_damage_blocker = SPECIAL_DAMPER_FIELD;
     int16_t damage = 10;
     int16_t shield_damage = 0;
-    CMBTFIRE::Apply_Ship_Damage(game::current_game,
+    CMBTFIRE::Apply_Ship_Damage(owner,
         1, &damage, &shield_damage, 0, 0, WEAPON_NATURAL_FLAG_KILLS_MARINES, 0, 0, 0);
     DOCTEST_CHECK(TEST_STASIS::Crew_Kills_() == 1);
 
@@ -491,7 +509,7 @@ DOCTEST_TEST_CASE("marine-killing weapons honor the configured blocker") {
     struct_::Set_Bit_Field(ship.special_device_flags, SPECIAL_TRANSPORTERS);
     damage = 10;
     shield_damage = 0;
-    CMBTFIRE::Apply_Ship_Damage(game::current_game,
+    CMBTFIRE::Apply_Ship_Damage(owner,
         1, &damage, &shield_damage, 0, 0, WEAPON_NATURAL_FLAG_KILLS_MARINES, 0, 0, 0);
     DOCTEST_CHECK(TEST_STASIS::Crew_Kills_() == 0);
 
@@ -499,6 +517,7 @@ DOCTEST_TEST_CASE("marine-killing weapons honor the configured blocker") {
 }
 
 DOCTEST_TEST_CASE("marine-killing weapons use the full positive byte divisor") {
+    game::s_game owner;
     struct s_case {
         uint8_t divisor;
         int16_t expected_kills;
@@ -520,7 +539,7 @@ DOCTEST_TEST_CASE("marine-killing weapons use the full positive byte divisor") {
 
         int16_t damage = 255;
         int16_t shield_damage = 0;
-        CMBTFIRE::Apply_Ship_Damage(game::current_game,
+        CMBTFIRE::Apply_Ship_Damage(owner,
             1, &damage, &shield_damage, 0, 0, WEAPON_NATURAL_FLAG_KILLS_MARINES, 0, 0, 0);
 
         DOCTEST_CHECK(TEST_STASIS::Crew_Kills_() == 1);
@@ -532,26 +551,27 @@ DOCTEST_TEST_CASE("marine-killing weapons use the full positive byte divisor") {
 }
 
 DOCTEST_TEST_CASE("planetary shields block biological weapons according to the setting") {
+    game::s_game owner;
     TEST_STASIS::Reset_();
     MOX::defending_faction = factions::From_Legacy(0);
     int16_t damage = 100;
 
     MOX::combat_data[0].shield_type = BUILDING_BARRIER_SHIELD;
-    CMBTFIRE::Apply_Damage_To_Planet(game::current_game,
+    CMBTFIRE::Apply_Damage_To_Planet(owner,
         &damage, 0, WEAPON_NATURAL_FLAG_BIOLOGICAL);
     DOCTEST_CHECK((MOX::combat_bomb_result.bio_hits_remaining == 0));
 
     MOX::combat_data[0].shield_type = BUILDING_FLUX_SHIELD;
     damage = 100;
     COMBINIT::planet.shields_block_bioweapons = 0;
-    CMBTFIRE::Apply_Damage_To_Planet(game::current_game,
+    CMBTFIRE::Apply_Damage_To_Planet(owner,
         &damage, 0, WEAPON_NATURAL_FLAG_BIOLOGICAL);
     DOCTEST_CHECK((MOX::combat_bomb_result.bio_hits_remaining == 1));
 
     MOX::combat_bomb_result = {};
     damage = 100;
     COMBINIT::planet.shields_block_bioweapons = 1;
-    CMBTFIRE::Apply_Damage_To_Planet(game::current_game,
+    CMBTFIRE::Apply_Damage_To_Planet(owner,
         &damage, 0, WEAPON_NATURAL_FLAG_BIOLOGICAL);
     DOCTEST_CHECK((MOX::combat_bomb_result.bio_hits_remaining == 0));
 
@@ -559,6 +579,7 @@ DOCTEST_TEST_CASE("planetary shields block biological weapons according to the s
 }
 
 DOCTEST_TEST_CASE("structural analyzer applies its configured damage bonus") {
+    game::s_game owner;
     struct s_case {
         int16_t has_structural_analyzer;
         uint16_t analyzer_bonus;
@@ -578,7 +599,7 @@ DOCTEST_TEST_CASE("structural analyzer applies its configured damage bonus") {
 
         int16_t damage = 103;
         int16_t shield_damage = 0;
-        CMBTFIRE::Apply_Ship_Damage(game::current_game,
+        CMBTFIRE::Apply_Ship_Damage(owner,
             1, &damage, &shield_damage, 0, 0, 0, value.has_structural_analyzer, 0, 0);
 
         DOCTEST_CHECK(damage == value.expected_damage);
@@ -604,6 +625,7 @@ DOCTEST_TEST_CASE("absorber and damper percentage calculations preserve classic 
 }
 
 DOCTEST_TEST_CASE("fighter bombs select the source empire weapon and missile-owner ordnance bonus") {
+    game::s_game owner;
     TEST_FIGHTER_ORDNANCE::Reset_();
     TEST_STASIS::Capture_Internal_Damage_();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
@@ -621,7 +643,7 @@ DOCTEST_TEST_CASE("fighter bombs select the source empire weapon and missile-own
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].max_damage = 10;
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].natural_mods = WEAPON_NATURAL_FLAG_IGNORES_SHIELDS;
     int16_t damage = -1, internal = -1;
-    CMBTFIRE::Fire_Fighter_Bomb(game::current_game, 0, 0, &damage, &internal);
+    CMBTFIRE::Fire_Fighter_Bomb(owner, 0, 0, &damage, &internal);
     DOCTEST_CHECK(damage == 30);
     DOCTEST_CHECK(internal == 0);
     DOCTEST_CHECK(TEST_STASIS::Captured_Internal_Damage_() == 30);
@@ -639,6 +661,7 @@ DOCTEST_TEST_CASE("full absorber charge destroys its ship") {
 }
 
 DOCTEST_TEST_CASE("absorber charge addition wraps at the signed word boundary") {
+    game::s_game owner;
     TEST_STASIS::Reset_();
     s_combat_data& ship = MOX::combat_data[1];
     ship.special_device_flags[SPECIAL_ENERGY_ABSORBER / 8] |=
@@ -649,7 +672,7 @@ DOCTEST_TEST_CASE("absorber charge addition wraps at the signed word boundary") 
     int16_t damage = 12000;
     int16_t system_damage = 0;
 
-    CMBTFIRE::Apply_Ship_Damage(game::current_game,
+    CMBTFIRE::Apply_Ship_Damage(owner,
         1, &damage, &system_damage, 0, 0, 0, 0, 0, 0);
 
     DOCTEST_CHECK(ship.reflected_damage_pool == -32536);
@@ -657,6 +680,7 @@ DOCTEST_TEST_CASE("absorber charge addition wraps at the signed word boundary") 
 }
 
 DOCTEST_TEST_CASE("ship ESD applies and reports the configured bonus once") {
+    game::s_game owner;
     TEST_STASIS::Reset_();
     s_combat_data& ship = MOX::combat_data[1];
     ship.owner = factions::From_Legacy(0);
@@ -665,7 +689,7 @@ DOCTEST_TEST_CASE("ship ESD applies and reports the configured bonus once") {
 
     int16_t damage = 7;
     int16_t system_damage = 0;
-    CMBTFIRE::Apply_Ship_Damage(game::current_game,
+    CMBTFIRE::Apply_Ship_Damage(owner,
         1, &damage, &system_damage, 0, 0, WEAPON_NATURAL_FLAG_EXTRA_STRUCTURAL_DAMAGE, 0, 0, 0);
 
     DOCTEST_CHECK(ship.structure_damage == 3);
@@ -870,19 +894,20 @@ DOCTEST_TEST_CASE("configured beam mount damage clamps negative modifiers") {
 }
 
 DOCTEST_TEST_CASE("simplified beam formula keeps range penalties effective") {
+    game::s_game owner;
     TEST_FAIR_BEAMS::Reset_();
 
     int16_t hit_x = 0;
     int16_t hit_y = 0;
     int16_t reflected_damage = 0;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
+    CMBTFIRE::Fire_Beam_Weapon(owner,
         0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 1);
 
     CMBTFIRE::simplified_beam_formula = 1;
     MOX::missile[0].hits_taken = 0;
     hit_x = 0;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
+    CMBTFIRE::Fire_Beam_Weapon(owner,
         0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 0);
 
@@ -890,6 +915,7 @@ DOCTEST_TEST_CASE("simplified beam formula keeps range penalties effective") {
 }
 
 DOCTEST_TEST_CASE("beam accuracy uses wide arithmetic before saturation") {
+    game::s_game owner;
     int16_t hit_x = 0;
     int16_t hit_y = 0;
     int16_t reflected_damage = 0;
@@ -898,7 +924,7 @@ DOCTEST_TEST_CASE("beam accuracy uses wide arithmetic before saturation") {
     CMBTFIRE::simplified_beam_formula = 1;
     MOX::combat_data[0].tac_val_attack = INT16_MAX;
     MOX::ranged_to_hit_penalty[8] = -1;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
+    CMBTFIRE::Fire_Beam_Weapon(owner,
         0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 1);
 
@@ -907,7 +933,7 @@ DOCTEST_TEST_CASE("beam accuracy uses wide arithmetic before saturation") {
     CMBTFIRE::simplified_beam_formula = 1;
     MOX::combat_data[0].tac_val_attack = 0;
     MOX::ranged_to_hit_penalty[8] = INT16_MAX;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
+    CMBTFIRE::Fire_Beam_Weapon(owner,
         0, 0, WEAPON_LASER_CANNON, WEAPON_MOD_FLAG_POINT_DEFENSE, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 1);
 
@@ -917,7 +943,7 @@ DOCTEST_TEST_CASE("beam accuracy uses wide arithmetic before saturation") {
     MOX::combat_data[1].tac_val_defense = INT16_MIN;
     MOX::combat_data[1].structure_max = INT16_MAX;
     MOX::ranged_to_hit_penalty[8] = 0;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
+    CMBTFIRE::Fire_Beam_Weapon(owner,
         0, 1, WEAPON_LASER_CANNON, 0, TARGET_TYPE_SHIP, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x > 0);
 
@@ -925,12 +951,13 @@ DOCTEST_TEST_CASE("beam accuracy uses wide arithmetic before saturation") {
     TEST_STASIS::Set_Missile_Hits_(1);
     MOX::combat_data[0].tac_val_attack = 0;
     MOX::ranged_to_hit_penalty[8] = INT16_MIN;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
+    CMBTFIRE::Fire_Beam_Weapon(owner,
         0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 0);
 }
 
 DOCTEST_TEST_CASE("beam hit threshold uses the configured fixed value") {
+    game::s_game owner;
     TEST_FAIR_BEAMS::Reset_();
     MOX::combat_data[0].tac_val_attack = 20;
     TEST_STASIS::Set_Missile_Hits_(20);
@@ -940,7 +967,7 @@ DOCTEST_TEST_CASE("beam hit threshold uses the configured fixed value") {
     int16_t hit_y = 0;
     int16_t reflected_damage = 0;
     CMBTFIRE::hit_threshold_fixed_value = 40;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
+    CMBTFIRE::Fire_Beam_Weapon(owner,
         0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 1);
 
@@ -950,12 +977,13 @@ DOCTEST_TEST_CASE("beam hit threshold uses the configured fixed value") {
     MOX::ranged_to_hit_penalty[8] = 0;
     hit_x = 0;
     CMBTFIRE::hit_threshold_fixed_value = 41;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
+    CMBTFIRE::Fire_Beam_Weapon(owner,
         0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 0);
 }
 
 DOCTEST_TEST_CASE("beam hit threshold cap applies in both formula modes") {
+    game::s_game owner;
     struct s_case {
         uint8_t simplified;
         uint8_t threshold;
@@ -983,7 +1011,7 @@ DOCTEST_TEST_CASE("beam hit threshold cap applies in both formula modes") {
         int16_t hit_x = 0;
         int16_t hit_y = 0;
         int16_t reflected_damage = 0;
-        CMBTFIRE::Fire_Beam_Weapon(game::current_game,
+        CMBTFIRE::Fire_Beam_Weapon(owner,
             0, 0, WEAPON_LASER_CANNON, 0, TARGET_TYPE_MISSILE, &hit_x, &hit_y, &reflected_damage);
 
         DOCTEST_CHECK(hit_x == value.expected_destroyed);
@@ -1009,6 +1037,7 @@ DOCTEST_TEST_CASE("ion weapons target Antarans only when enabled") {
 }
 
 DOCTEST_TEST_CASE("Displacement Device beam misses use their independent setting") {
+    game::s_game owner;
     TEST_FAIR_BEAMS::Reset_();
     MOX::combat_data[1].special_device_flags[SPECIAL_DISPLACEMENT_DEVICE / 8] |=
         (uint8_t)(1u << (SPECIAL_DISPLACEMENT_DEVICE % 8));
@@ -1018,7 +1047,7 @@ DOCTEST_TEST_CASE("Displacement Device beam misses use their independent setting
     int16_t hit_x = 0;
     int16_t hit_y = 0;
     int16_t reflected_damage = 0;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
+    CMBTFIRE::Fire_Beam_Weapon(owner,
         0, 1, WEAPON_LASER_CANNON, 0, TARGET_TYPE_SHIP, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x > 0);
 
@@ -1029,12 +1058,13 @@ DOCTEST_TEST_CASE("Displacement Device beam misses use their independent setting
     CMBTMIS::missile_defense.displacement_device_missiles_miss_percent = 0;
 
     hit_x = 0;
-    CMBTFIRE::Fire_Beam_Weapon(game::current_game,
+    CMBTFIRE::Fire_Beam_Weapon(owner,
         0, 1, WEAPON_LASER_CANNON, 0, TARGET_TYPE_SHIP, &hit_x, &hit_y, &reflected_damage);
     DOCTEST_CHECK(hit_x == 0);
 }
 
 DOCTEST_TEST_CASE("Energy Absorber uses the Displacement Device beam setting") {
+    game::s_game owner;
     TEST_STASIS::Reset_();
     TEST_STASIS::Capture_Internal_Damage_();
     MOX::apply_damage_to_planet = 0;
@@ -1047,7 +1077,7 @@ DOCTEST_TEST_CASE("Energy Absorber uses the Displacement Device beam setting") {
     CMBTFIR2::combat_bonus.displacement_device_beam_miss_percent = 10;
     CMBTMIS::missile_defense.displacement_device_missiles_miss_percent = 100;
 
-    CMBTFIRE::Energy_Absorber_Attack(game::current_game, 0, 1);
+    CMBTFIRE::Energy_Absorber_Attack(owner, 0, 1);
 
     DOCTEST_CHECK(TEST_STASIS::Captured_Internal_Damage_() == 10);
 
@@ -1064,12 +1094,13 @@ DOCTEST_TEST_CASE("Energy Absorber uses the Displacement Device beam setting") {
     CMBTMIS::missile_defense.displacement_device_missiles_miss_percent = 0;
     TEST_FAIR_BEAMS::Set_Random_Value_(20);
 
-    CMBTFIRE::Energy_Absorber_Attack(game::current_game, 0, 1);
+    CMBTFIRE::Energy_Absorber_Attack(owner, 0, 1);
 
     DOCTEST_CHECK(TEST_STASIS::Captured_Internal_Damage_() == 0);
 }
 
 DOCTEST_TEST_CASE("defensive installation range bonus is clamped and identity based") {
+    game::s_game_state world;
     TEST_WEAPON_RANGE::Reset_();
     s_combat_data& station = MOX::combat_data[1];
     station.ship_id = game::NO_SHIP;
@@ -1078,36 +1109,38 @@ DOCTEST_TEST_CASE("defensive installation range bonus is clamped and identity ba
     TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
 
     CMBTFIRE::defensive_range_bonus = 0;
-    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 2, 0, 9) == 0);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(world, 0, 1, 2, 0, 9) == 0);
 
     CMBTFIRE::defensive_range_bonus = 1;
-    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 2, 0, 9) != 0);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(world, 0, 1, 2, 0, 9) != 0);
 
     CMBTFIRE::defensive_range_bonus = UINT8_MAX;
-    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 2, 0, 9) != 0);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(world, 0, 1, 2, 0, 9) != 0);
 
     station.ship_id = game::id_ship{static_cast<uint32_t>(4)};
-    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 2, 0, 9) == 0);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(world, 0, 1, 2, 0, 9) == 0);
 }
 
 DOCTEST_TEST_CASE("configured weapon ranges replace fixed special limits") {
+    game::s_game_state world;
     TEST_WEAPON_RANGE::Reset_();
     s_combat_weapon_slot& weapon = MOX::combat_data[0].weapons[0];
 
     weapon.weapon_id = WEAPON_TRACTOR_BEAM;
     TECHDATA::weapons[WEAPON_TRACTOR_BEAM].type = WEAPON_TYPE_SPECIAL;
     CMBTFIRE::weapon_range.tractor_beam = 7;
-    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(game::current_state, 0, 0, 1, 0, 7) == 1);
-    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(game::current_state, 0, 0, 1, 0, 8) == 0);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(world, 0, 0, 1, 0, 7) == 1);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(world, 0, 0, 1, 0, 8) == 0);
 
     weapon.weapon_id = WEAPON_PROTON_TORPEDO;
     TECHDATA::weapons[WEAPON_PROTON_TORPEDO].type = WEAPON_TYPE_TORPEDO;
     CMBTFIRE::weapon_range.proton_torpedo = 10;
-    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(game::current_state, 0, 0, 1, 0, 10) == 1);
-    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(game::current_state, 0, 0, 1, 0, 11) == 0);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(world, 0, 0, 1, 0, 10) == 1);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(world, 0, 0, 1, 0, 11) == 0);
 }
 
 DOCTEST_TEST_CASE("spherical ship range uses configured center-to-edge boundary") {
+    game::s_game_state world;
     TEST_WEAPON_RANGE::Reset_();
     TEST_WEAPON_RANGE::Set_Center_Offset_(0, 0);
     TEST_WEAPON_RANGE::Set_Center_Offset_(1, 10);
@@ -1115,30 +1148,32 @@ DOCTEST_TEST_CASE("spherical ship range uses configured center-to-edge boundary"
 
     MOX::combat_data[1].x = 4;
     MOX::combat_data[1].y = 2;
-    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
+    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(world, game::current_combat,
         0, 1, TARGET_TYPE_SHIP, CMBTFIRE::SPHERICAL_EFFECT_PULSAR));
 
     MOX::combat_data[1].x = 5;
-    DOCTEST_CHECK_FALSE(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
+    DOCTEST_CHECK_FALSE(CMBTFIRE::Spherical_Effect_In_Range(world, game::current_combat,
         0, 1, TARGET_TYPE_SHIP, CMBTFIRE::SPHERICAL_EFFECT_PULSAR));
 }
 
 DOCTEST_TEST_CASE("spherical flyer range includes its configured point boundary") {
+    game::s_game_state world;
     TEST_WEAPON_RANGE::Reset_();
     TEST_WEAPON_RANGE::Set_Center_Offset_(0, 0);
     CMBTFIRE::spherical_range_to_missile.spatial_compressor = 96;
 
     MOX::missile[0].x = 80;
     MOX::missile[0].y = 32;
-    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
+    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(world, game::current_combat,
         0, 0, TARGET_TYPE_MISSILE, CMBTFIRE::SPHERICAL_EFFECT_SPATIAL_COMPRESSOR));
 
     MOX::missile[0].x = 81;
-    DOCTEST_CHECK_FALSE(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
+    DOCTEST_CHECK_FALSE(CMBTFIRE::Spherical_Effect_In_Range(world, game::current_combat,
         0, 0, TARGET_TYPE_MISSILE, CMBTFIRE::SPHERICAL_EFFECT_SPATIAL_COMPRESSOR));
 }
 
 DOCTEST_TEST_CASE("spherical effects select independent configured radii") {
+    game::s_game_state world;
     TEST_WEAPON_RANGE::Reset_();
     TEST_WEAPON_RANGE::Set_Center_Offset_(0, 0);
     MOX::missile[0].x = 100;
@@ -1149,12 +1184,12 @@ DOCTEST_TEST_CASE("spherical effects select independent configured radii") {
         102,
     };
 
-    DOCTEST_CHECK_FALSE(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
+    DOCTEST_CHECK_FALSE(CMBTFIRE::Spherical_Effect_In_Range(world, game::current_combat,
         0, 0, TARGET_TYPE_MISSILE, CMBTFIRE::SPHERICAL_EFFECT_PULSAR));
-    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
+    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(world, game::current_combat,
         0, 0, TARGET_TYPE_MISSILE, CMBTFIRE::SPHERICAL_EFFECT_SPATIAL_COMPRESSOR));
-    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
+    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(world, game::current_combat,
         0, 0, TARGET_TYPE_MISSILE, CMBTFIRE::SPHERICAL_EFFECT_PLASMA_FLUX));
-    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
+    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(world, game::current_combat,
         0, 0, TARGET_TYPE_MISSILE, CMBTFIRE::SPHERICAL_EFFECT_DRIVE_EXPLOSION));
 }
