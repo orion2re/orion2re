@@ -9,19 +9,15 @@
 #include "game/diplomac.h"
 
 namespace TEST_DIPLOMAC {
-    void Reset_();
+    void Reset_(game::s_game_state& world);
 }
 
 namespace {
     struct s_diplomacy_scope {
 
-        std::unique_ptr<game::s_game_state> state =
-            std::make_unique<game::s_game_state>(game::current_state);
-        int16_t player_count = game::current_state.player_count;
-        int16_t ship_count = static_cast<int16_t>(game::current_state.ship_slots.size());
-        int16_t star_count = std::ssize(game::current_state.stars);
+        std::unique_ptr<game::s_game_state> storage = std::make_unique<game::s_game_state>();
+        game::s_game_state& world = *storage;
         decltype(diplodef::personality_relation_modifiers) modifiers;
-        uint32_t seed = game::current_state.random_seed;
         decltype(diplomac::alternate_diplomacy) alternate = diplomac::alternate_diplomacy;
         uint8_t population_check = diplomac::sneak_attack_population_check;
 
@@ -30,26 +26,22 @@ namespace {
         }
 
         ~s_diplomacy_scope() {
-
-            game::current_state = std::move(*state);
-            game::current_state.player_count = player_count;
-            ship_slots::Resize(game::current_state, ship_count);
-            test_stars::Resize(star_count);
             memcpy(diplodef::personality_relation_modifiers, modifiers, sizeof(modifiers));
-            game::current_state.random_seed = seed;
             diplomac::alternate_diplomacy = alternate;
             diplomac::sneak_attack_population_check = population_check;
         }
+
+        void Reset() { TEST_DIPLOMAC::Reset_(world); }
     };
 
-    int16_t Check_Proposal_(int16_t proposal_type, int16_t* response, diplomac::s_conversation* conversation = nullptr) {
+    int16_t Check_Proposal_(game::s_game_state& world, int16_t proposal_type, int16_t* response, diplomac::s_conversation* conversation = nullptr) {
         int16_t demand_type = 0;
         int16_t demand_tech = 0;
         int16_t demand_gold = 0;
         int16_t demand_system = 0;
         int16_t demand_tribute = 0;
         return diplomac::Check_Treaty_Proposal(
-            game::current_state, game::id_player{0}, game::id_player{1}, proposal_type, response, &demand_type, &demand_tech,
+            world, game::id_player{0}, game::id_player{1}, proposal_type, response, &demand_type, &demand_tech,
             &demand_gold, &demand_system, &demand_tribute, conversation);
     }
 }
@@ -69,18 +61,18 @@ DOCTEST_TEST_CASE("ordinary AI proposals accept OK but not Decline") {
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "Meklar and Bulrathi starting relations are symmetric") {
-    TEST_DIPLOMAC::Reset_();
-    game::current_state.players[0].race = STOCK_RACE_BULRATHI;
-    game::current_state.players[1].race = STOCK_RACE_MEKLAR;
+    Reset();
+    world.players[0].race = STOCK_RACE_BULRATHI;
+    world.players[1].race = STOCK_RACE_MEKLAR;
 
-    diplomac::Init_Diplomatic_Relations(game::current_state);
+    diplomac::Init_Diplomatic_Relations(world);
 
-    DOCTEST_CHECK(game::current_state.players[0].relations[1] == -12);
-    DOCTEST_CHECK(game::current_state.players[1].relations[0] == -12);
-    DOCTEST_CHECK(game::current_state.players[0].base_relations[1] == -12);
-    DOCTEST_CHECK(game::current_state.players[1].base_relations[0] == -12);
-    DOCTEST_CHECK(game::current_state.council.phase == game::e_council_phase::not_convened);
-    DOCTEST_CHECK(game::current_state.council.next_meeting_turn == 25);
+    DOCTEST_CHECK(world.players[0].relations[1] == -12);
+    DOCTEST_CHECK(world.players[1].relations[0] == -12);
+    DOCTEST_CHECK(world.players[0].base_relations[1] == -12);
+    DOCTEST_CHECK(world.players[1].base_relations[0] == -12);
+    DOCTEST_CHECK(world.council.phase == game::e_council_phase::not_convened);
+    DOCTEST_CHECK(world.council.next_meeting_turn == 25);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "contact, treaty escalation and peace terms resolve in the supplied world") {
@@ -120,7 +112,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "contact, treaty escalation and pea
     auto council_war = std::make_unique<game::s_game_state>(state);
     council_war->council.phase = game::e_council_phase::other_nominee_won;
     const auto council_before = std::make_unique<game::s_game_state>(*council_war);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     diplomac::Determine_First_Contacts(state);
     DOCTEST_CHECK(viewer.first_contact[newcomer.id] == 1);
@@ -157,11 +148,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "contact, treaty escalation and pea
     DOCTEST_CHECK(council_war->players[bound_ally.id].trade_treaty[human.id] == 1);
     DOCTEST_CHECK(council_war->players[negotiator.id].diplomacy_message[human.id] == 0);
     DOCTEST_CHECK(council_war->random_seed == 12345u);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "NPC treaty reactions use the supplied relations, difficulty, and RNG") {
-    auto hard = std::make_unique<game::s_game_state>();
+    auto* hard = &world;
     hard->player_count = 5;
     hard->rules.game_difficulty = GAME_DIFFICULTY_HARD;
     hard->random_seed = 3;
@@ -188,11 +178,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "NPC treaty reactions use the suppl
     other_human.contact[3] = 0;
     const auto impossible_before = std::make_unique<game::s_game_state>(*impossible);
 
-    auto& live = game::current_state;
-    live = *hard;
-    live.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
-    live.random_seed = 42;
-    const auto live_before = std::make_unique<game::s_game_state>(live);
     auto expected_hard = std::make_unique<game::s_game_state>(*hard);
     // Score 50: seed 3 misses the first roll and hits the second, in slot order.
     expected_hard->players[2].relations[0] = 14;
@@ -203,7 +188,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "NPC treaty reactions use the suppl
 
     DOCTEST_CHECK(*hard == *expected_hard);
     DOCTEST_CHECK(*impossible == *impossible_before);
-    DOCTEST_CHECK(live == *live_before);
 
     auto expected_impossible = std::make_unique<game::s_game_state>(*impossible);
     // Xeno Psychology turns 300 into 200. The one eligible NPC still consumes a roll.
@@ -214,7 +198,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "NPC treaty reactions use the suppl
 
     DOCTEST_CHECK(*impossible == *expected_impossible);
     DOCTEST_CHECK(*hard == *expected_hard);
-    DOCTEST_CHECK(live == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy preparation and growth retain turn and draw order") {
@@ -247,7 +230,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy preparation and
     }
     first.treaty_modifier[1] = -5;
 
-    auto& live = game::current_state;
+    auto& live = world;
     live = *draft;
     live.random_seed = 42;
     live.players[0].peace_duration[1] = 10;
@@ -280,6 +263,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy preparation and
     DOCTEST_CHECK(int(first.stop_blockading_duration[1]) == 0);
     DOCTEST_CHECK(draft->random_seed == 3239669037u);
     DOCTEST_CHECK(live == *live_before);
+    const auto draft_after = std::make_unique<game::s_game_state>(*draft);
+    diplomac::Clear_Diplomacy_Messages(live);
+    DOCTEST_CHECK(int(live.players[0].peace_duration[1]) == 9);
+    DOCTEST_CHECK(*draft == *draft_after);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy finalization routes treaty changes before snapshotting them") {
@@ -315,9 +302,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy finalization ro
     hidden->players[2].contact[0] = 0; // This viewer knows neither treaty party.
     hidden->random_seed = 3;
     const auto hidden_before = std::make_unique<game::s_game_state>(*hidden);
-    auto& live = game::current_state;
-    live = *first;
-    const auto live_before = std::make_unique<game::s_game_state>(live);
     const auto previous_viewer = MOX::local_player;
     MOX::local_player = game::id_player{2};
 
@@ -347,7 +331,6 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy finalization ro
     DOCTEST_CHECK(int(observer.relations[0]) == 19);
     DOCTEST_CHECK(first->random_seed == 12345u);
     DOCTEST_CHECK(*hidden == *hidden_before);
-    DOCTEST_CHECK(live == *live_before);
     const auto first_after = std::make_unique<game::s_game_state>(*first);
 
     diplomac::End_Of_Turn_Diplomacy_Adjustments(*hidden, game::id_player{2});
@@ -357,13 +340,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy finalization ro
     DOCTEST_CHECK(int(hidden->players[0].relations[2]) == 20);
     DOCTEST_CHECK(hidden->random_seed == 3310558080u);
     DOCTEST_CHECK(*first == *first_after);
-    DOCTEST_CHECK(live == *live_before);
 }
 
 DOCTEST_TEST_CASE("detached Council elections use their own schedule, votes, relations, and outcome") {
     using game::e_council_phase;
     constexpr game::id_player a{0}, b{1}, voter{2}, eliminated{3};
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     auto first = std::make_unique<game::s_game_state>();
     first->player_count = 4;
     first->stardate = 35025;
@@ -440,7 +421,6 @@ DOCTEST_TEST_CASE("detached Council elections use their own schedule, votes, rel
     DOCTEST_CHECK(second->council.phase == e_council_phase::convened);
     DOCTEST_CHECK(council::Accepted_Winner(*second) == game::NO_PLAYER);
     DOCTEST_CHECK(*first == *first_after);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE("Only a unique accepted council ruling yields a winner") {
@@ -465,20 +445,20 @@ DOCTEST_TEST_CASE("Only a unique accepted council ruling yields a winner") {
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "diplomacy fixtures preserve deterministic proposal modifier rolls") {
-    TEST_DIPLOMAC::Reset_();
-    DOCTEST_CHECK(game_random::Random(game::current_state, 100) == 1);
-    DOCTEST_CHECK(game_random::Random(game::current_state, 30) == 1);
-    TEST_DIPLOMAC::Reset_();
-    DOCTEST_CHECK(game_random::Random(game::current_state, 100) == 1);
-    DOCTEST_CHECK(game_random::Random(game::current_state, 50) == 1);
+    Reset();
+    DOCTEST_CHECK(game_random::Random(world, 100) == 1);
+    DOCTEST_CHECK(game_random::Random(world, 30) == 1);
+    Reset();
+    DOCTEST_CHECK(game_random::Random(world, 100) == 1);
+    DOCTEST_CHECK(game_random::Random(world, 50) == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "diplomacy does not resolve missing or out-of-roster player keys") {
-    TEST_DIPLOMAC::Reset_();
-    auto& state = game::current_state;
+    Reset();
+    auto& state = world;
     const auto player = state.players.at(0).id;
     const auto before = state.players.at(0);
-    const auto seed = game::current_state.random_seed;
+    const auto seed = state.random_seed;
     void (*const cancellations[])(game::s_game_state&, game::id_player, game::id_player) = {
         diplomac::Break_Trade, diplomac::Break_Research, diplomac::Break_Tribute};
     for (const auto missing : {game::NO_PLAYER, game::id_player{65536}}) {
@@ -491,24 +471,24 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "diplomacy does not resolve missing
         }
     }
     DOCTEST_CHECK(state.players.at(0) == before);
-    DOCTEST_CHECK(game::current_state.random_seed == seed);
+    DOCTEST_CHECK(state.random_seed == seed);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "accepted stop spying demand protects the requester instead of slot zero") {
-    TEST_DIPLOMAC::Reset_();
-    game::current_state.player_count = 3;
+    Reset();
+    world.player_count = 3;
     const int16_t requester = 1;
     const int16_t responder = 2;
-    game::current_state.players[requester].objectives = PLAYER_OBJECTIVE_HUMAN;
-    game::current_state.players[responder].objectives = PLAYER_OBJECTIVE_MILITARIST;
+    world.players[requester].objectives = PLAYER_OBJECTIVE_HUMAN;
+    world.players[responder].objectives = PLAYER_OBJECTIVE_MILITARIST;
 
     int16_t accepted = 0;
     int16_t response_code = 0;
-    diplomac::Get_Demand_Response(game::current_state, legacy_world::Decode_Player_Slot(requester), legacy_world::Decode_Player_Slot(responder), 5, 0, &accepted, &response_code);
+    diplomac::Get_Demand_Response(world, legacy_world::Decode_Player_Slot(requester), legacy_world::Decode_Player_Slot(responder), 5, 0, &accepted, &response_code);
 
     DOCTEST_REQUIRE(accepted == 1);
-    DOCTEST_CHECK(game::current_state.players[responder].stop_spying_duration[requester] > 0);
-    DOCTEST_CHECK(game::current_state.players[responder].stop_spying_duration[0] == 0);
+    DOCTEST_CHECK(world.players[responder].stop_spying_duration[requester] > 0);
+    DOCTEST_CHECK(world.players[responder].stop_spying_duration[0] == 0);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "breaking research scores wars and fleet strength from the responding AI's side") {
@@ -530,8 +510,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "breaking research scores wars and 
     for (const auto& scenario : cases) {
         DOCTEST_CAPTURE(scenario.at_war);
         DOCTEST_CAPTURE(scenario.responder_stronger);
-        TEST_DIPLOMAC::Reset_();
-        auto& world = game::current_state;
+        Reset();
         world.player_count = 3;
         world.players[sender].objectives = PLAYER_OBJECTIVE_HUMAN;
         world.players[responder].personality = PLAYER_PERSONALITY_AGGRESSIVE;
@@ -544,9 +523,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "breaking research scores wars and 
             world.players[third_party].treaty[scenario.at_war] = war;
         }
 
-        game::current_state.random_seed = 14; // Score roll 120, personality roll 48.
+        world.random_seed = 14; // Score roll 120, personality roll 48.
         int16_t response = 0;
-        diplomac::Get_Break_Research_Message(game::current_state, game::id_player{sender}, game::id_player{responder}, &response);
+        diplomac::Get_Break_Research_Message(world, game::id_player{sender}, game::id_player{responder}, &response);
 
         const int8_t expected_treaty = scenario.breaks_pact ? 0 : nonaggression;
         DOCTEST_CHECK(world.players[sender].treaty[responder] == expected_treaty);
@@ -753,17 +732,17 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "active AI tribute counts as an agr
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "configured starting relations initialize current and base values") {
-    TEST_DIPLOMAC::Reset_();
-    game::current_state.players[0].race = STOCK_RACE_HUMAN;
-    game::current_state.players[1].race = STOCK_RACE_TRILARIAN;
+    Reset();
+    world.players[0].race = STOCK_RACE_HUMAN;
+    world.players[1].race = STOCK_RACE_TRILARIAN;
     const int16_t original =
         diplomac::starting_relations[STOCK_RACE_HUMAN][STOCK_RACE_TRILARIAN];
     diplomac::starting_relations[STOCK_RACE_HUMAN][STOCK_RACE_TRILARIAN] = -37;
 
-    diplomac::Init_Diplomatic_Relations(game::current_state);
+    diplomac::Init_Diplomatic_Relations(world);
 
-    DOCTEST_CHECK(game::current_state.players[0].relations[1] == -37);
-    DOCTEST_CHECK(game::current_state.players[0].base_relations[1] == -37);
+    DOCTEST_CHECK(world.players[0].relations[1] == -37);
+    DOCTEST_CHECK(world.players[0].base_relations[1] == -37);
     diplomac::starting_relations[STOCK_RACE_HUMAN][STOCK_RACE_TRILARIAN] = original;
 }
 
@@ -780,21 +759,22 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "alternate diplomacy selects propos
 
     for (uint8_t enabled = 0; enabled <= 1; ++enabled) {
         for (const s_proposal_case& proposal : cases) {
-            TEST_DIPLOMAC::Reset_();
+            Reset();
             diplomac::alternate_diplomacy = enabled;
-            game::current_state.players[0].time_since_last_attack[1] = 10;
+            auto& player = world.players[0];
+            player.time_since_last_attack[1] = 10;
 
             int16_t response = 0;
-            Check_Proposal_(proposal.proposal_type, &response);
+            Check_Proposal_(world, proposal.proposal_type, &response);
 
             const int16_t selected =
                 enabled != 0 ? proposal.alternate_modifier_type : 0;
-            DOCTEST_CHECK((game::current_state.players[0].treaty_modifier[1] ==
+            DOCTEST_CHECK((player.treaty_modifier[1] ==
                           (selected == 0 ? -31 : -10)));
-            DOCTEST_CHECK((game::current_state.players[0].trade_modifier[1] ==
+            DOCTEST_CHECK((player.trade_modifier[1] ==
                           (selected == 1 ? -31 : -10)));
-            DOCTEST_CHECK((game::current_state.players[0].tech_exchange_modifier[1] == -10));
-            DOCTEST_CHECK((game::current_state.players[0].peace_modifier[1] ==
+            DOCTEST_CHECK((player.tech_exchange_modifier[1] == -10));
+            DOCTEST_CHECK((player.peace_modifier[1] ==
                           (selected == 3 ? -61 : -10)));
         }
     }
@@ -802,7 +782,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "alternate diplomacy selects propos
     diplomac::alternate_diplomacy = 0;
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "NPC diplomacy chooses surrender or peace before exchanging technologies") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "NPC diplomacy chooses surrender or peace before exchanging technologies") {
     constexpr game::id_player weakened{0}, rival{1}, partner{2};
     test::s_saved_value surrender_delay{npcdiplo::ai_surrender_delay};
     test::s_saved_value jump_gate{TECHDATA::technology_applications[TECH_APP_JUMP_GATE]};
@@ -813,7 +793,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "NPC diplomacy chooses surrender o
     TECHDATA::technology_applications[TECH_APP_STAR_GATE].tech_field_id = TECH_FIELD_PHYSICS;
     TECHDATA::technology_fields[TECH_FIELD_PHYSICS].cost = 100;
 
-    auto& state = game::current_state;
+    auto& state = world;
     state.player_count = 3;
     state.stardate = 35151; // Slot zero is scheduled to exchange technology.
     state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
@@ -846,7 +826,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "NPC diplomacy chooses surrender o
 
     const auto& event = state.events.records[EVENT_EMPIRE_SURRENDERS];
     DOCTEST_SUBCASE("after the surrender delay") {
-        npcdiplo::NPC_Diplomacy(game::current_game);
+        npcdiplo::NPC_Diplomacy(owner);
         DOCTEST_CHECK(first.threats[rival.id] == 1);
         DOCTEST_CHECK(second.threats[weakened.id] == 1);
         DOCTEST_CHECK(first.treaty[rival.id] == 4); // Surrender queues a transfer; it doesn't declare peace.
@@ -858,7 +838,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "NPC diplomacy chooses surrender o
     }
     DOCTEST_SUBCASE("before the surrender delay") {
         state.stardate = 35001; // The same player still gets an exchange turn.
-        npcdiplo::NPC_Diplomacy(game::current_game);
+        npcdiplo::NPC_Diplomacy(owner);
         DOCTEST_CHECK(first.surrender_to == game::NO_PLAYER);
         DOCTEST_CHECK(first.treaty[rival.id] == 3);
         DOCTEST_CHECK(second.treaty[weakened.id] == 3);
@@ -872,26 +852,26 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "NPC diplomacy chooses surrender o
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "demand drafts remain independent until explicitly published") {
-    TEST_DIPLOMAC::Reset_();
+    Reset();
     constexpr game::id_player requester{0};
     constexpr game::id_player target{1};
-    auto& players = game::current_state.players;
+    auto& players = world.players;
     players[0].total_maintenance = 10;
     players[1].bc = 1000;
     diplomac::s_demand_draft first;
     diplomac::s_demand_draft second;
 
-    DOCTEST_REQUIRE(diplomac::Get_Demands(game::current_state, requester, target, 2, 0, 0, 1, 0, first) == 1);
-    DOCTEST_REQUIRE(diplomac::Get_Demands(game::current_state, requester, target, 4, 0, 0, 1, 0, second) == 1);
+    DOCTEST_REQUIRE(diplomac::Get_Demands(world, requester, target, 2, 0, 0, 1, 0, first) == 1);
+    DOCTEST_REQUIRE(diplomac::Get_Demands(world, requester, target, 4, 0, 0, 1, 0, second) == 1);
     DOCTEST_CHECK(first.gold == 200);
     DOCTEST_CHECK(second.gold == 400);
     DOCTEST_CHECK(players[0].diplomacy_proposal_gold_bribe[1] == 0);
     DOCTEST_CHECK(players[1].diplomacy_proposal_gold_bribe[0] == 0);
 
-    diplomac::Set_Demands(game::current_state, requester, target, first);
+    diplomac::Set_Demands(world, requester, target, first);
     DOCTEST_CHECK(players[0].diplomacy_proposal_gold_bribe[1] == 200);
     DOCTEST_CHECK(players[1].diplomacy_proposal_gold_bribe[0] == 200);
-    DOCTEST_CHECK(diplomac::Get_Demands(game::current_state, requester, target, 0, 0, 0, 1, 0, second) == 0);
+    DOCTEST_CHECK(diplomac::Get_Demands(world, requester, target, 0, 0, 0, 1, 0, second) == 0);
     DOCTEST_CHECK(second.gold == 0);
     DOCTEST_CHECK(first.gold == 200);
     DOCTEST_CHECK(players[0].diplomacy_proposal_gold_bribe[1] == 200);
@@ -912,10 +892,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty replies thank the proposer 
 
     for (const auto& proposal : cases) {
         DOCTEST_CAPTURE(proposal.proposal_type);
-        TEST_DIPLOMAC::Reset_();
+        Reset();
         diplomac::s_conversation conversation;
         diplomac::alternate_diplomacy = 0;
-        auto& players = game::current_state.players;
+        auto& players = world.players;
         players[0].objectives = PLAYER_OBJECTIVE_MILITARIST;
         players[1].objectives = PLAYER_OBJECTIVE_HUMAN;
         players[0].time_since_last_attack[1] = 120;
@@ -923,37 +903,37 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty replies thank the proposer 
         players[1].relations[0] = 100;
 
         const uint32_t seed = 9;
-        game::current_state.random_seed = seed;
-        game_random::Random(game::current_state, 100);
-        game_random::Random(game::current_state, 30);
+        world.random_seed = seed;
+        game_random::Random(world, 100);
+        game_random::Random(world, 30);
         if (proposal.rolls_for_alliance) {
-            game_random::Random(game::current_state, 3);
+            game_random::Random(world, 3);
         }
-        DOCTEST_REQUIRE(game_random::Random(game::current_state, 4) == 1);
-        const uint32_t expected_seed = game::current_state.random_seed;
+        DOCTEST_REQUIRE(game_random::Random(world, 4) == 1);
+        const uint32_t expected_seed = world.random_seed;
 
         const auto check_reply = [&](int16_t expected_response, diplomac::s_conversation& active) {
             players[0].treaty_modifier[1] = 0;
-            game::current_state.random_seed = seed;
+            world.random_seed = seed;
             int16_t response = 0;
-            DOCTEST_CHECK(Check_Proposal_(proposal.proposal_type, &response, &active) == 3);
+            DOCTEST_CHECK(Check_Proposal_(world, proposal.proposal_type, &response, &active) == 3);
             DOCTEST_CHECK(response == expected_response);
-            DOCTEST_CHECK(game::current_state.random_seed == expected_seed);
+            DOCTEST_CHECK(world.random_seed == expected_seed);
         };
 
         check_reply(proposal.default_response, conversation);
 
         int16_t gift_response = 0;
-        diplomac::Get_Gift_Response(game::current_state, game::id_player{0}, game::id_player{1}, 2, 1, &gift_response, &conversation);
+        diplomac::Get_Gift_Response(world, game::id_player{0}, game::id_player{1}, 2, 1, &gift_response, &conversation);
         check_reply(proposal.default_response, conversation);
 
-        diplomac::Get_Gift_Response(game::current_state, game::id_player{1}, game::id_player{0}, 2, 1, &gift_response, &conversation);
+        diplomac::Get_Gift_Response(world, game::id_player{1}, game::id_player{0}, 2, 1, &gift_response, &conversation);
         diplomac::s_conversation next_conversation;
         check_reply(proposal.default_response, next_conversation);
         check_reply(0x89, conversation);
         check_reply(proposal.default_response, conversation);
 
-        diplomac::Get_Gift_Response(game::current_state, game::id_player{1}, game::id_player{0}, 2, 1, &gift_response, &conversation);
+        diplomac::Get_Gift_Response(world, game::id_player{1}, game::id_player{0}, 2, 1, &gift_response, &conversation);
         check_reply(proposal.default_response, next_conversation);
         DOCTEST_CHECK(players[0].last_gift[1] == 2);
     }
