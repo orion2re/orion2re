@@ -55,8 +55,8 @@ namespace MOX {
 } // namespace MOX
 
 namespace TEST_NETTURN_DROP {
-    int (*confirm_hook)(const char*) = nullptr;
-    void (*turn_hook)() = nullptr;
+    int (*confirm_hook)(game::s_game&, const char*) = nullptr;
+    void (*turn_hook)(game::s_game&) = nullptr;
     std::string prompt;
     int16_t saved_slot = -1;
     int ended_for_player = -1;
@@ -105,14 +105,14 @@ namespace CMBTFIR2 {
 } // namespace CMBTFIR2
 
 namespace MULTPLAY {
-    void (*g_chat_box_input_loop_hook)() = nullptr;
+    void (*g_chat_box_input_loop_hook)(game::s_game&) = nullptr;
 
     void Load_Net_Next_Turn_Screen(game::s_game&, int8_t) {}
     void __cdecl Draw_Net_Next_Turn_Screen(game::s_game&) {}
     void Add_Net_Next_Turn_Fields(const game::s_game_state&) {}
-    void Chat_Box_Input_Loop(game::s_game&) {
+    void Chat_Box_Input_Loop(game::s_game& owner) {
         if (g_chat_box_input_loop_hook != nullptr) {
-            g_chat_box_input_loop_hook();
+            g_chat_box_input_loop_hook(owner);
         }
     }
 } // namespace MULTPLAY
@@ -171,21 +171,21 @@ namespace COLCALC {
 } // namespace COLCALC
 
 namespace NEXTTURN {
-    void Next_Turn(game::s_game&, AIDATA::s_state&) {
+    void Next_Turn(game::s_game& owner, AIDATA::s_state&) {
         if (TEST_NETTURN_DROP::turn_hook != nullptr) {
-            TEST_NETTURN_DROP::turn_hook();
+            TEST_NETTURN_DROP::turn_hook(owner);
         }
     }
 } // namespace NEXTTURN
 
 namespace TEST_NETTURN_SYNC {
-    void (*combat_hook)() = nullptr;
+    void (*combat_hook)(game::s_game&) = nullptr;
 }
 
 namespace COMBFIND {
 
-    void Client_Combat_Loop(game::s_game&, s_combfind_target&, s_star_presence*, s_battle_search*) {
-        if (TEST_NETTURN_SYNC::combat_hook != nullptr) TEST_NETTURN_SYNC::combat_hook();
+    void Client_Combat_Loop(game::s_game& owner, s_combfind_target&, s_star_presence*, s_battle_search*) {
+        if (TEST_NETTURN_SYNC::combat_hook != nullptr) TEST_NETTURN_SYNC::combat_hook(owner);
     }
     void Do_Net_Combat_Update(game::s_game&, s_battle_search&, s_combfind_target&) {}
     game::id_planet Target_Colony_To_Planet(const game::s_game_state&, game::id_colony colony_idx) {
@@ -215,9 +215,9 @@ namespace diplomac {
 
 namespace GENDRAW {
     void Message_Box(game::s_game&, char const*) {}
-    int16_t Do_Confirmation_Box(game::s_game&, const char* message) {
+    int16_t Do_Confirmation_Box(game::s_game& owner, const char* message) {
         TEST_NETTURN_DROP::prompt = message;
-        return TEST_NETTURN_DROP::confirm_hook != nullptr ? TEST_NETTURN_DROP::confirm_hook(message) : 1;
+        return TEST_NETTURN_DROP::confirm_hook != nullptr ? TEST_NETTURN_DROP::confirm_hook(owner, message) : 1;
     }
 } // namespace GENDRAW
 
@@ -235,11 +235,11 @@ namespace netcode {
         TEST_NETTURN_DROP::ended_for_player = static_cast<int>(player.id);
     }
     void (*g_net_update_hook)() = nullptr;
-    void (*g_net_send_hook)(int32_t, int16_t, void*, uint32_t) = nullptr;
+    void (*g_net_send_hook)(game::s_game&, int32_t, int16_t, void*, uint32_t) = nullptr;
 
-    uint32_t Net_Send_Message(game::s_game&, int32_t recipient, int16_t packet_id, void* packet, uint32_t packet_len) {
+    uint32_t Net_Send_Message(game::s_game& owner, int32_t recipient, int16_t packet_id, void* packet, uint32_t packet_len) {
         if (g_net_send_hook != nullptr) {
-            g_net_send_hook(recipient, packet_id, packet, packet_len);
+            g_net_send_hook(owner, recipient, packet_id, packet, packet_len);
         }
         return 1;
     }

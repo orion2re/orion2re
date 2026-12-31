@@ -42,7 +42,7 @@
 
 namespace netcode {
     extern void (*g_net_update_hook)();
-    extern void (*g_net_send_hook)(int32_t, int16_t, void*, uint32_t);
+    extern void (*g_net_send_hook)(game::s_game&, int32_t, int16_t, void*, uint32_t);
 }
 
 namespace TEST_LUA_NETWORK {
@@ -154,14 +154,14 @@ namespace {
         netcode::g_net_update_hook = nullptr;
     }
 
-    void Capture_Game_Orders_(int32_t, int16_t packet_id, void* packet, uint32_t packet_len) {
+    void Capture_Game_Orders_(game::s_game&, int32_t, int16_t packet_id, void* packet, uint32_t packet_len) {
         if (packet_id == NET_PACKET_GAME_ORDERS_PAYLOAD) {
             uint8_t* bytes = static_cast<uint8_t*>(packet);
             g_game_orders_payload.assign(bytes, bytes + packet_len);
         }
     }
 
-    void Capture_Pick_Position_(int32_t, int16_t packet_id, void* packet, uint32_t packet_len) {
+    void Capture_Pick_Position_(game::s_game&, int32_t, int16_t packet_id, void* packet, uint32_t packet_len) {
         if (packet_id == NET_PACKET_PICK_YOUR_POSITION) {
             uint8_t* bytes = (uint8_t*)packet;
             g_pick_position_payload.assign(bytes, bytes + packet_len);
@@ -235,7 +235,7 @@ namespace {
         uint32_t saved_random_seed = game::current_state.random_seed;
         std::unique_ptr<game::s_game_state> saved_state = std::make_unique<game::s_game_state>(std::move(game::current_state));
         s_animation_header* saved_screen_seg = MOX::screen_seg;
-        void (*saved_net_send_hook)(int32_t, int16_t, void*, uint32_t) = netcode::g_net_send_hook;
+        decltype(netcode::g_net_send_hook) saved_net_send_hook = netcode::g_net_send_hook;
         std::vector<uint8_t> saved_baseline = std::exchange(NETMOX::network_session.snapshot_baseline, {});
 
         std::vector<s_star_data> stars = std::vector<s_star_data>(MAX_STARS + 1);
