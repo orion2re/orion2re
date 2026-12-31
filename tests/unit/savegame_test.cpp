@@ -46,7 +46,6 @@ namespace TEST_CONFIG_SNAPSHOT {
     extern int commit_count;
     extern config::s_config_state committed_state;
     extern std::vector<config::s_mod_requirement> required_mods;
-    extern config::s_active_config& active_config;
     extern bool reapply_succeeds;
     extern std::string reapply_error;
 } // namespace TEST_CONFIG_SNAPSHOT
@@ -1635,19 +1634,13 @@ DOCTEST_TEST_CASE("explicit save capture refuses to borrow another game's rulese
 }
 
 DOCTEST_TEST_CASE("detached save captures its owner and a late load failure restores the live world") {
-    struct s_saved_world {
-        std::unique_ptr<game::s_game_state> prior =
-            std::make_unique<game::s_game_state>(std::move(game::current_state));
-        ~s_saved_world() { game::current_state = std::move(*prior); }
-    } saved_world;
-    game::current_state = std::move(*std::make_unique<game::s_game_state>());
+    auto owner = std::make_unique<game::s_game>();
     test::s_saved_value saved_session{game::current_session};
     test::s_saved_value saved_origin{game_origin::state};
     test::s_saved_value saved_settings{MOX::settings};
     test::s_saved_value saved_config_prompt{SAVEGAME::loaded_config_prompt};
     MOX::settings = {};
     SAVEGAME::loaded_config_prompt = false;
-    test::s_saved_value saved_active_config{TEST_CONFIG_SNAPSHOT::active_config};
     test::s_saved_value saved_commit_count{TEST_CONFIG_SNAPSHOT::commit_count};
     test::s_saved_value saved_committed_config{TEST_CONFIG_SNAPSHOT::committed_state};
     test::s_saved_value saved_required_mods{TEST_CONFIG_SNAPSHOT::required_mods};
@@ -1656,7 +1649,7 @@ DOCTEST_TEST_CASE("detached save captures its owner and a late load failure rest
     test::s_saved_value saved_fingerprint_count{TEST_LUA_SAVE::finalize_fingerprint_count};
 
     auto detached = std::make_unique<game::s_game>();
-    auto& live = game::current_state;
+    auto& live = owner->world;
     auto& source = detached->world;
     const auto populate = [](game::s_game_state& world, int16_t tag) {
         world.player_count = 2;
@@ -1713,7 +1706,7 @@ DOCTEST_TEST_CASE("detached save captures its owner and a late load failure rest
     s_settings preferences{};
     preferences.animations_on = 1;
 
-    auto& live_config = TEST_CONFIG_SNAPSHOT::active_config;
+    auto& live_config = game::Ensure_Game_Runtime(*owner).ruleset.config;
     live_config.required_mods.clear();
     DOCTEST_REQUIRE(config::Initialize_Defaults(&live_config.baseline.effective.state));
     auto& ruleset = game::Ensure_Game_Runtime(*detached).ruleset;
@@ -1730,7 +1723,7 @@ DOCTEST_TEST_CASE("detached save captures its owner and a late load failure rest
     const auto capture_live = [&] {
         std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
         SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test save overflow");
-        DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+        DOCTEST_REQUIRE(SAVEGAME::Write_Game(*owner, game::current_session, MOX::settings,
             game_origin::state, &writer, description, live.random_seed));
         bytes.resize(writer.Length());
         return bytes;
@@ -1748,7 +1741,7 @@ DOCTEST_TEST_CASE("detached save captures its owner and a late load failure rest
         SAVEGAME::s_metadata metadata{};
         s_settings settings{};
         uint32_t seed = 0;
-        if (!SAVEGAME::Read_Game(game::current_game, &reader, &metadata, &settings, &seed, &error)) return false;
+        if (!SAVEGAME::Read_Game(*owner, &reader, &metadata, &settings, &seed, &error)) return false;
         DOCTEST_CHECK(reader.Remaining() == 0);
         DOCTEST_CHECK(metadata.game_type == source_session.game_type);
         DOCTEST_CHECK((settings.animations_on == preferences.animations_on));
@@ -1796,8 +1789,9 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
     config::s_config_state default_config;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&default_config));
     DOCTEST_REQUIRE(config::Commit_State(&default_config));
-    TEST_CONFIG_SNAPSHOT::active_config.baseline.effective.state = default_config;
-    TEST_CONFIG_SNAPSHOT::active_config.required_mods.clear();
+    auto& active_config = game::Ensure_Game_Runtime(game::current_game).ruleset.config;
+    active_config.baseline.effective.state = default_config;
+    active_config.required_mods.clear();
     game_origin::state = {};
     game_origin::state.date = {2026, 11, 29};
     strlcpy(game_origin::state.player_names, "_ir_tom", sizeof(game_origin::state.player_names));
@@ -1902,8 +1896,9 @@ DOCTEST_TEST_CASE("multiplayer saves preserve remaining creation allowances and 
     config::s_config_state defaults;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&defaults));
     DOCTEST_REQUIRE(config::Commit_State(&defaults));
-    TEST_CONFIG_SNAPSHOT::active_config.baseline.effective.state = defaults;
-    TEST_CONFIG_SNAPSHOT::active_config.required_mods.clear();
+    auto& active_config = game::Ensure_Game_Runtime(game::current_game).ruleset.config;
+    active_config.baseline.effective.state = defaults;
+    active_config.required_mods.clear();
     auto& state = game::current_state;
     for (auto& queue : state.colony_reservations) queue.clear();
     state.creation_budget.enabled = true;
@@ -1959,8 +1954,9 @@ DOCTEST_TEST_CASE("save versions 5 and 6 preserve ship limits and fixed location
     config::s_config_state default_config;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&default_config));
     DOCTEST_REQUIRE(config::Commit_State(&default_config));
-    TEST_CONFIG_SNAPSHOT::active_config.baseline.effective.state = default_config;
-    TEST_CONFIG_SNAPSHOT::active_config.required_mods.clear();
+    auto& active_config = game::Ensure_Game_Runtime(game::current_game).ruleset.config;
+    active_config.baseline.effective.state = default_config;
+    active_config.required_mods.clear();
 
     ship_slots::Resize(game::current_state, MAX_SHIPS);
     expected->ships[0].position.Set({game::e_ship_location::in_flight, game::id_star{0}});
@@ -2186,9 +2182,9 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     DOCTEST_REQUIRE(config::Track_State_Non_Default_Values(
         &saved_interface_config));
     DOCTEST_REQUIRE(config::Validate_State(&saved_interface_config));
-    TEST_CONFIG_SNAPSHOT::active_config.baseline.effective.state =
-        saved_interface_config;
-    TEST_CONFIG_SNAPSHOT::active_config.required_mods = {
+    auto& active_config = game::Ensure_Game_Runtime(game::current_game).ruleset.config;
+    active_config.baseline.effective.state = saved_interface_config;
+    active_config.required_mods = {
         {"saved-balance", "1.2.0"},
         {"saved-assets", "3.4.5"},
     };
@@ -2369,7 +2365,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     config::s_config_state saved_config;
     DOCTEST_REQUIRE(config::Read_Current_State(&saved_config));
     const uint32_t saved_config_size = config::Config_Snapshot_Size(
-        &config::saved_config_snapshot, &saved_config, &TEST_CONFIG_SNAPSHOT::active_config.required_mods);
+        &config::saved_config_snapshot, &saved_config, &active_config.required_mods);
     DOCTEST_REQUIRE(saved_config_size != 0);
     DOCTEST_REQUIRE((writer.Length() > saved_config_size));
 
@@ -2571,7 +2567,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
             config::variable_count));
         if (format == 0) {
             DOCTEST_CHECK((TEST_CONFIG_SNAPSHOT::required_mods ==
-                TEST_CONFIG_SNAPSHOT::active_config.required_mods));
+                active_config.required_mods));
             DOCTEST_CHECK((TEST_CONFIG_SNAPSHOT::committed_state.values[saved_variable].integer_value == saved_value.integer_value));
             DOCTEST_CHECK((TEST_CONFIG_SNAPSHOT::committed_state.values[saved_maintenance].integer_value == maintenance_value.integer_value));
             DOCTEST_CHECK((TEST_CONFIG_SNAPSHOT::committed_state.values[saved_worker_base].integer_value == worker_base_value.integer_value));
@@ -3058,8 +3054,9 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     config::s_config_state defaults;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&defaults));
     DOCTEST_REQUIRE(config::Commit_State(&defaults));
-    TEST_CONFIG_SNAPSHOT::active_config.baseline.effective.state = defaults;
-    TEST_CONFIG_SNAPSHOT::active_config.required_mods.clear();
+    auto& active_config = game::Ensure_Game_Runtime(game::current_game).ruleset.config;
+    active_config.baseline.effective.state = defaults;
+    active_config.required_mods.clear();
     std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
     const char description[37] = "boundary validation";
 

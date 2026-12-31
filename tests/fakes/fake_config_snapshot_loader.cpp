@@ -8,7 +8,6 @@ namespace TEST_CONFIG_SNAPSHOT {
     int commit_count;
     config::s_config_state committed_state;
     std::vector<config::s_mod_requirement> required_mods;
-    config::s_active_config& active_config = game::Ensure_Game_Runtime(game::current_game).ruleset.config;
     bool reapply_succeeds = true;
     std::string reapply_error;
 } // namespace TEST_CONFIG_SNAPSHOT
@@ -39,15 +38,15 @@ namespace config {
         return true;
     }
 
-    const s_active_config* Get_Active_Config(const game::s_game&) {
-        return &TEST_CONFIG_SNAPSHOT::active_config;
+    const s_active_config* Get_Active_Config(const game::s_game& owner) {
+        return owner.runtime ? &owner.runtime->ruleset.config : nullptr;
     }
 
-    bool Get_Prepared_Active_Config_Snapshot(const game::s_game&,
+    bool Get_Prepared_Active_Config_Snapshot(const game::s_game& owner,
         const s_config_snapshot_descriptor* descriptor,
         const s_prepared_config_snapshot** snapshot,
         s_cfg_diagnostic* diagnostic) {
-        return Get_Prepared_Config_Snapshot(game::current_game.runtime->ruleset, descriptor, snapshot, diagnostic);
+        return owner.runtime && Get_Prepared_Config_Snapshot(owner.runtime->ruleset, descriptor, snapshot, diagnostic);
     }
 
     bool Get_Prepared_Config_Snapshot(const game::s_ruleset_context& ruleset,
@@ -65,10 +64,10 @@ namespace config {
         return true;
     }
 
-    bool Get_Canonical_Active_Config_Identity(const game::s_game&,
+    bool Get_Canonical_Active_Config_Identity(const game::s_game& owner,
         const std::vector<uint8_t>** identity,
         s_cfg_diagnostic* diagnostic) {
-        return Get_Canonical_Config_Identity(game::current_game.runtime->ruleset, identity, diagnostic);
+        return owner.runtime && Get_Canonical_Config_Identity(owner.runtime->ruleset, identity, diagnostic);
     }
 
     bool Get_Canonical_Config_Identity(const game::s_ruleset_context&,
