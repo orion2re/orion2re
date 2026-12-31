@@ -137,14 +137,14 @@ namespace aitech {
         }
     }
 
-    void __cdecl Compute_AI_Tech_Info(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat) {
-        for (auto& player : ai->players) player.technology = {};
+    void __cdecl Compute_AI_Tech_Info(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat) {
+        for (auto& player : ai.players) player.technology = {};
 
         for (int p_idx = 0; p_idx < world.player_count; ++p_idx) {
             s_player* plr = &world.players[p_idx];
             if (plr->eliminated) continue;
 
-            AIDATA::s_technology_assessment* plr_info = &ai->players[p_idx].technology;
+            AIDATA::s_technology_assessment* plr_info = &ai.players[p_idx].technology;
 
             plr_info->best_shield = aitech::Player_Best_Ship_Shield(TECHDATA::shields, plr);
             plr_info->best_armor = aitech::Player_Best_Armor(TECHDATA::armor, plr);
@@ -201,11 +201,11 @@ namespace aitech {
             s_player* plr = &world.players[p_idx];
             if (plr->eliminated) continue;
 
-            AIDATA::s_technology_assessment* plr_info = &ai->players[p_idx].technology;
+            AIDATA::s_technology_assessment* plr_info = &ai.players[p_idx].technology;
 
             for (int other_idx = 0; other_idx < world.player_count; ++other_idx) {
                 if (p_idx != other_idx && world.players[other_idx].eliminated == 0) {
-                    AIDATA::s_technology_assessment* other_info = &ai->players[other_idx].technology;
+                    AIDATA::s_technology_assessment* other_info = &ai.players[other_idx].technology;
                     bool has_contact = plr->contact[other_idx] != 0;
 
                     int16_t best_shield_delta = (uint8_t)other_info->best_shield - (uint8_t)plr_info->best_shield;
@@ -299,13 +299,13 @@ namespace aitech {
             // Check for Colonization status
             bool can_colonize =
                 (plr->tech_applications[TECH_APP_THORIUM_FUEL_CELLS] == TECH_RESEARCH_STATUS_RESEARCHED) ||
-                AIMOVE::Best_Uncolonized_Undestined_Planet(ai, world, difficulty, strategic_combat, plr->id).has_value();
+                AIMOVE::Best_Uncolonized_Undestined_Planet(&ai, world, difficulty, strategic_combat, plr->id).has_value();
 
             plr_info->colonization_idle = can_colonize ? 0 : 1;
         }
     }
 
-    void All_AI_Tech_Select(AIDATA::s_state* ai, game::s_game& owner, const newtech::s_research_context& context) {
+    void All_AI_Tech_Select(AIDATA::s_state& ai, game::s_game& owner, const newtech::s_research_context& context) {
         auto& world = owner.world;
         aitech::Compute_AI_Tech_Info(ai, world, world.rules.game_difficulty, world.rules.strategic_combat_flag != 0);
 

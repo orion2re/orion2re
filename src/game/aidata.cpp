@@ -129,12 +129,12 @@ namespace AIDATA {
 
     bool Compute_AI_Data(s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, int32_t stardate, const game::s_planning_context& planning) {
         if (Validate_Inputs(world) != nullptr) {
-            Reset(ai);
+            Reset(*ai);
             return false;
         }
         const auto inputs = planning;
         RUSS::Assert_Settings();
-        Begin_Turn(ai, stardate);
+        Begin_Turn(*ai, stardate);
         ai->planning = inputs;
 
         for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
@@ -410,7 +410,7 @@ namespace AIDATA {
 
         Compute_Base_Planet_Values(ai, world, difficulty);
         Compute_Contextual_Planet_Values(ai, world);
-        ::aitech::Compute_AI_Tech_Info(ai, world, difficulty, strategic_combat);
+        ::aitech::Compute_AI_Tech_Info(*ai, world, difficulty, strategic_combat);
 
         for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
             if (world.ship_slots[i] == ::game::NO_SHIP) continue;

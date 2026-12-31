@@ -11,7 +11,7 @@ namespace NEXTTURN {
     bool Validate_Turn_Inputs(const game::s_game_state& world, AIDATA::s_state& ai) {
         if (const char* reason = AIDATA::Validate_Inputs(world)) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot calculate next turn: %s", reason);
-            AIDATA::Reset(&ai);
+            AIDATA::Reset(ai);
             return false;
         }
         return true;
@@ -38,12 +38,12 @@ namespace NEXTTURN {
         diplomac::Prepare_Turn_Diplomacy(world, ai);
         npcdiplo::NPC_Diplomacy(owner);
         diplomac::Diplomacy_Growth(world, ai);
-        aileader::Do_AI_Leaders(&ai, owner, MOX::Tech_Grant_Context(), true);
+        aileader::Do_AI_Leaders(ai, owner, MOX::Tech_Grant_Context(), true);
         aidudes::Run_Colony_AI(owner, ai, MOX::cur_combat_x, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
         AIMOVE::Move_All_AI(&ai, world, rules.game_difficulty, rules.strategic_combat_flag,
             ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
         COLONIZE::All_AI_Colonize(owner);
-        aitech::All_AI_Tech_Select(&ai, owner, newtech::Installed_Research_Context());
+        aitech::All_AI_Tech_Select(ai, owner, newtech::Installed_Research_Context());
         RUSS::Mox_Update(owner);
         maintain::Make_Scrap_Ships_Dead(world);
         REPORT::Initialize_Reports(world);
@@ -63,7 +63,7 @@ namespace NEXTTURN {
         COLCALC::Apply_All_Player_Changes(owner);
         COLCALC::Apply_All_Colony_Changes(owner, ai, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
         COLCALC::Do_Surrenders(owner, MOX::Tech_Grant_Context(), true);
-        AIDATA::Complete_Turn(&ai);
+        AIDATA::Complete_Turn(ai);
         COMBFIND::Search_For_Battles(owner, ai);
         aitech::Apply_Evolutionary_Upgrades(world);
         EVENTS::Determine_Event(world, EVENTS::force_event_type);

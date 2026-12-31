@@ -106,7 +106,7 @@ DOCTEST_TEST_CASE("opportunity and threat scoring use the same supplied events a
     const s_nebula geometry[]{{30, 0, 0}};
     const auto compare = [&](bool expected) {
         AIDATA::s_movement_workspace work;
-        AIMOVE::s_ai_movement_context ctx{game::id_player{0}, &world->players[0], &work, world, GAME_DIFFICULTY_AVERAGE, 0, ai.planning};
+        AIMOVE::s_ai_movement_context ctx{game::id_player{0}, &world->players[0], &work, *world, GAME_DIFFICULTY_AVERAGE, 0, ai.planning};
         AIMOVE::s_attack_info ordinary{};
         ordinary.target_player = game::id_player{1};
         ordinary.minimum_strength_ratio_percent = 150;
@@ -219,7 +219,7 @@ DOCTEST_TEST_CASE("prepared diplomacy forecasts attacks before issuing world-loc
     DOCTEST_CHECK(*blocked == *blocked_before);
 
     AIDATA::s_movement_workspace work;
-    AIMOVE::s_ai_movement_context context{attacker, &player, &work, &state, GAME_DIFFICULTY_HARD, 0, assessment.planning};
+    AIMOVE::s_ai_movement_context context{attacker, &player, &work, state, GAME_DIFFICULTY_HARD, 0, assessment.planning};
     AIMOVE::Launch_Attacks(assessment, context, 6, 2);
     const auto& launched = state.ships.at(hull);
     DOCTEST_CHECK(ships::Destination(launched.position.Get()) == game::s_star_destination{game::e_star_destination::star, *target});
@@ -239,7 +239,7 @@ DOCTEST_TEST_CASE("prepared diplomacy forecasts attacks before issuing world-loc
     sneak_player.sneak_attack_planet = *planet;
     sneak_player.sneak_attack_player = defender;
     sneak_ai.stars[*target].enroute_strengths[attacker.id][defender.id][1] = 100;
-    AIMOVE::s_ai_movement_context sneak_context{attacker, &sneak_player, &work, sneak.get(), GAME_DIFFICULTY_HARD, 0, sneak_ai.planning};
+    AIMOVE::s_ai_movement_context sneak_context{attacker, &sneak_player, &work, *sneak, GAME_DIFFICULTY_HARD, 0, sneak_ai.planning};
     AIMOVE::Launch_Sneak_Attack(sneak_ai, sneak_context);
     DOCTEST_CHECK(sneak_player.treaty[defender.id] == 6);
     DOCTEST_CHECK(int(sneak->ships.at(hull).mission) == 6);
@@ -1102,9 +1102,9 @@ DOCTEST_TEST_CASE("ground-tech assessment uses the supplied player's researched 
     live.players[0].tech_applications[TECH_APP_POWERED_ARMOR] = TECH_RESEARCH_STATUS_RESEARCHED;
     world->players[0].tech_applications[TECH_APP_BATTLEOIDS] = TECH_RESEARCH_STATUS_RESEARCHED;
     AIDATA::s_state ai{};
-    aitech::Compute_AI_Tech_Info(&ai, live, GAME_DIFFICULTY_AVERAGE, 0);
+    aitech::Compute_AI_Tech_Info(ai, live, GAME_DIFFICULTY_AVERAGE, 0);
     DOCTEST_CHECK(ai.players[0].technology.ground_tech_score == 8);
-    aitech::Compute_AI_Tech_Info(&ai, *world, GAME_DIFFICULTY_AVERAGE, 0);
+    aitech::Compute_AI_Tech_Info(ai, *world, GAME_DIFFICULTY_AVERAGE, 0);
     DOCTEST_CHECK(ai.players[0].technology.ground_tech_score == 5);
     DOCTEST_CHECK(live.players[0].tech_applications[TECH_APP_BATTLEOIDS] != TECH_RESEARCH_STATUS_RESEARCHED);
 }
@@ -1525,7 +1525,7 @@ DOCTEST_TEST_CASE("attack forecast buys queued reinforcements at the supplied sh
     DOCTEST_REQUIRE(cheap < expensive);
     AIDATA::s_state ai{};
     AIDATA::s_movement_workspace work{};
-    AIMOVE::s_ai_movement_context ctx{game::id_player{0}, &world->players[0], &work, world.get(), 0, 0};
+    AIMOVE::s_ai_movement_context ctx{game::id_player{0}, &world->players[0], &work, *world, 0, 0};
     ai.ships[attacker].strengths[1] = 8;
     ai.stars[*star].possible_strengths[1][0][1] = 1;
     DOCTEST_REQUIRE(AIPOWER::Ship_Strength_Vs_Ships(*world, 0, queued, game::owner_slot{0}) > 6);
@@ -1751,7 +1751,7 @@ DOCTEST_TEST_CASE("detached route caches and high-level planning share supplied 
     DOCTEST_REQUIRE(AIDATA::Compute_AI_Data(&ai, *world, GAME_DIFFICULTY_TUTOR, 0, 35000));
     DOCTEST_CHECK(AIDATA::N_Turns_From_To(&ai.routes, *source, *target, player.id).value_or(0) == 3);
     DOCTEST_CHECK(ai.routes.ship_direct.Find(ship_key, *alternate).value_or(0) == 2);
-    AIMOVE::s_ai_movement_context ctx{player.id, &player, nullptr, world.get(), 0, 0, ai.planning};
+    AIMOVE::s_ai_movement_context ctx{player.id, &player, nullptr, *world, 0, 0, ai.planning};
     const game::id_ship fleet[]{ship_key};
     auto route = AIMOVE::Move_Ships_With_Possible_Intermediate(&ctx, fleet, *target);
     DOCTEST_REQUIRE(route);
@@ -1838,7 +1838,7 @@ DOCTEST_TEST_CASE("AI hiring and rescue change only the supplied roster") {
     const auto expected_cost = OFFICER::Officer_Cost(world, game::id_player{0}, world.leaders[0].id);
     DOCTEST_REQUIRE(expected_cost > 0);
     AIDATA::s_state ai{};
-    aileader::Do_AI_Leaders(&ai, *owner, {}, false);
+    aileader::Do_AI_Leaders(ai, *owner, {}, false);
     DOCTEST_CHECK(world.players[0].bc == 1000 - expected_cost);
     DOCTEST_CHECK(world.players[0].officer_for_hire == game::NO_LEADER);
     DOCTEST_CHECK(world.leaders[0].employer == game::id_player{0});
@@ -2927,9 +2927,9 @@ DOCTEST_TEST_CASE("AI strength lookup does not narrow a ship identity to a legac
     world.player_count = 2;
     test_stars::Set(0, stars[0], world);
     const auto faction = game::owner_bitmap{}.set(1);
-    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(&ai, &world, 0, ship_id, faction, Star_Id(0)) == 123);
+    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(&ai, world, 0, ship_id, faction, Star_Id(0)) == 123);
     test_stars::Record(0, world).in_nebula = 1;
-    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(&ai, &world, 0, ship_id, faction, Star_Id(0)) == 277);
+    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(&ai, world, 0, ship_id, faction, Star_Id(0)) == 277);
     DOCTEST_CHECK(ai.ships.size() == 2);
 }
 
@@ -2997,7 +2997,7 @@ DOCTEST_TEST_CASE("AI staging and officer assignment use keyed systems in their 
     leader.type = LEADER_TYPE_COLONY;
     leader.status = 0;
     leader.special_skills = LEADER_COLONY_SKILL_FINANCIAL_LEADER;
-    aileader::Assign_Star_Officer(world, &ai, Player_Id(0), game::id_leader{0});
+    aileader::Assign_Star_Officer(world, ai, Player_Id(0), game::id_leader{0});
     DOCTEST_CHECK(leader.star_location == home);
     DOCTEST_CHECK(leader.eta == 0);
     DOCTEST_CHECK(state.stars.at(home).officer_id[0] == game::id_leader{0});

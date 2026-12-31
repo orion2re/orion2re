@@ -119,7 +119,7 @@ namespace INITGAME {
                 (int)MAX_PLAYERS);
             return false;
         }
-        AIDATA::Reset(&AIDATA::state);
+        AIDATA::Reset(AIDATA::state);
         orion2re::lua::game::Reset_Semantic_State();
         const bool random_player_count =
             num_players == NEW_GAME_RANDOM_PLAYER_COUNT;

@@ -2032,7 +2032,7 @@ namespace COMBFIND {
                 }
 
                 if (is_valid) {
-                    uint32_t worth = (uint32_t)AIMOVE::Enemy_Colony_Worth_To_Player(&ai, &world, colony_idx, player);
+                    uint32_t worth = (uint32_t)AIMOVE::Enemy_Colony_Worth_To_Player(&ai, world, colony_idx, player);
 
                     if (enemy_space_str * 3 < our_space_str) {
                         our_space_str = 3;

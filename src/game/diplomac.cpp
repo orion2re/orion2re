@@ -1826,8 +1826,8 @@ namespace diplomac {
 
         int16_t base_chance = (int16_t)time_since_attack - 9;
 
-        int32_t p1_attacks = AIMOVE::Number_Of_Attacks_Underway(&state, player_key, target_key);
-        int32_t p2_attacks = AIMOVE::Number_Of_Attacks_Underway(&state, target_key, player_key);
+        int32_t p1_attacks = AIMOVE::Number_Of_Attacks_Underway(state, player_key, target_key);
+        int32_t p2_attacks = AIMOVE::Number_Of_Attacks_Underway(state, target_key, player_key);
 
         int16_t war_count_p2_p1 = Get_War_Count(state, target_key, player_key);
         int16_t war_count_p1_p2 = Get_War_Count(state, player_key, target_key);
@@ -1845,7 +1845,7 @@ namespace diplomac {
 
         for (int16_t p = 0; p < (int16_t)state.player_count; ++p) {
             if (p != player_idx && p != target_idx) {
-                score += (int16_t)(AIMOVE::Number_Of_Attacks_Underway(&state, state.players[p].id, target_key) * 20);
+                score += (int16_t)(AIMOVE::Number_Of_Attacks_Underway(state, state.players[p].id, target_key) * 20);
             }
         }
 
@@ -3322,8 +3322,8 @@ namespace diplomac {
                 break;
             }
             case 3: {
-                int attacks_out = AIMOVE::Number_Of_Attacks_Underway(&world, player_key, target_key);
-                int attacks_in = AIMOVE::Number_Of_Attacks_Underway(&world, target_key, player_key);
+                int attacks_out = AIMOVE::Number_Of_Attacks_Underway(world, player_key, target_key);
+                int attacks_in = AIMOVE::Number_Of_Attacks_Underway(world, target_key, player_key);
                 int16_t war_count_out = Get_War_Count(world, player_key, target_key);
                 int16_t war_count_in = Get_War_Count(world, target_key, player_key);
                 int fleet_cmp = Fleet_Strength_Comparison(world, player_key, target_key);

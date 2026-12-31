@@ -2,7 +2,7 @@
 #include "legacy_ids.h"
 
 namespace aileader {
-    void Do_AI_Leaders(AIDATA::s_state* ai, game::s_game& owner, const game::s_tech_grant_context& context, bool publish_deassignment) {
+    void Do_AI_Leaders(AIDATA::s_state& ai, game::s_game& owner, const game::s_tech_grant_context& context, bool publish_deassignment) {
         auto& world = owner.world;
         for (int16_t i = 0; i < world.player_count; ++i) {
             s_player* player = &world.players[i];
@@ -70,7 +70,7 @@ namespace aileader {
         }
     }
 
-    void Assign_Star_Officer(game::s_game_state& world, AIDATA::s_state* ai, game::id_player player_id, game::id_leader leader_index) {
+    void Assign_Star_Officer(game::s_game_state& world, AIDATA::s_state& ai, game::id_player player_id, game::id_leader leader_index) {
         const uint32_t player_index = legacy_world::Slot(player_id);
         auto& state = world;
         if (std::ssize(world.stars) == 0) return;
@@ -88,7 +88,7 @@ namespace aileader {
 
                 if (state.stars.at(star_id).officer_id[player_index] == game::NO_LEADER) {
                     if ((skills & (LEADER_COLONY_SKILL_ENVIRONMENTALIST | LEADER_COLONY_SKILL_ENVIRONMENTALIST2)) &&
-                        ai->colonies[roster_id].pollution_controls_relevant) {
+                        ai.colonies[roster_id].pollution_controls_relevant) {
                         star_scores[star_index] += colony->pollution;
                     }
 
@@ -115,15 +115,15 @@ namespace aileader {
                     }
 
                     if (skills & (LEADER_COLONY_SKILL_MEDICINE | LEADER_COLONY_SKILL_MEDICINE2)) {
-                        int32_t bonus = (uint8_t)ai->colonies[roster_id].population_limit - (uint8_t)colony->n_pops;
+                        int32_t bonus = (uint8_t)ai.colonies[roster_id].population_limit - (uint8_t)colony->n_pops;
                         if (bonus > 0) {
                             star_scores[star_index] += bonus;
                         }
                     }
 
                     if (skills & (LEADER_COLONY_SKILL_TACTICS | LEADER_COLONY_SKILL_TACTICS2)) {
-                        star_scores[star_index] += (uint8_t)ai->stars[star_id].neighborhood.per_player[player_index].neutral_players_in_range +
-                            (uint8_t)ai->stars[star_id].neighborhood.per_player[player_index].hostile_players_in_range;
+                        star_scores[star_index] += (uint8_t)ai.stars[star_id].neighborhood.per_player[player_index].neutral_players_in_range +
+                            (uint8_t)ai.stars[star_id].neighborhood.per_player[player_index].hostile_players_in_range;
                     }
                 }
             }
@@ -170,7 +170,7 @@ namespace aileader {
     }
 
 
-    void Assign_Unassigned_Leaders(AIDATA::s_state* ai, game::s_game_state& world, game::id_player player_id) {
+    void Assign_Unassigned_Leaders(AIDATA::s_state& ai, game::s_game_state& world, game::id_player player_id) {
         const uint32_t player_idx = legacy_world::Slot(player_id);
         auto& state = world;
         for (int16_t leader_index = 0; leader_index < MAX_LEADERS; ++leader_index) {

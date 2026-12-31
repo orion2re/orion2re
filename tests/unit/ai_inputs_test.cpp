@@ -129,7 +129,7 @@ DOCTEST_TEST_CASE("AI turn reset does not own or reset world inputs") {
     first.players[0].build.transports.current = 3;
     first.ships[Ship_Id(UINT32_MAX)].refit_desirability = 9;
 
-    AIDATA::Begin_Turn(&first, 42);
+    AIDATA::Begin_Turn(first, 42);
     DOCTEST_CHECK(first.ships.empty());
     DOCTEST_CHECK(first.players[0].build.transports.current == 0);
     state.player_count = 2;
@@ -237,7 +237,7 @@ DOCTEST_TEST_CASE("fleet collection preserves cached order and mission filtering
     AIDATA::s_state ai;
     ai.combat_ships = {Ship_Id(0), Ship_Id(1)};
     ai.players[0].combat_ship_groups[Star_Id(0)] = {0, 2};
-    AIMOVE::s_ai_movement_context context{Player_Id(0), &player, nullptr, &world};
+    AIMOVE::s_ai_movement_context context{Player_Id(0), &player, nullptr, world};
     std::vector<id_ship> collected{Ship_Id(UINT32_MAX)};
 
     AIMOVE::Gather_Player_Ships_At_Star(&ai, &context, Player_Id(0), Star_Id(0), &collected);
@@ -259,7 +259,7 @@ DOCTEST_TEST_CASE("fleet planning returns the evaluated direct route") {
     game::s_game_state world;
     test_stars::Resize(2, world);
     Reset_Movement_Ships(world);
-    AIMOVE::s_ai_movement_context context{Player_Id(0), nullptr, nullptr, &world};
+    AIMOVE::s_ai_movement_context context{Player_Id(0), nullptr, nullptr, world};
     const id_ship ids[] = {Ship_Id(0)};
     queried = false;
     const auto route = AIMOVE::Move_Ships_With_Possible_Intermediate(&context, ids, Star_Id(1));
@@ -277,7 +277,7 @@ DOCTEST_TEST_CASE("movement planning rejects destinations unsupported by the leg
     ship_slots::Resize(state, 1);
     state.next_ship_id = 1;
     auto& world = state;
-    AIMOVE::s_ai_movement_context context{Player_Id(0), nullptr, nullptr, &world};
+    AIMOVE::s_ai_movement_context context{Player_Id(0), nullptr, nullptr, world};
     const id_ship ids[] = {Ship_Id(0)};
     queried = false;
     auto route = AIMOVE::Move_Ships_With_Possible_Intermediate(&context, ids, Star_Id(UINT32_MAX));
@@ -334,7 +334,7 @@ DOCTEST_TEST_CASE("AI movement rejects wide IDs rather than aliasing legacy inde
         DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(world, valid, {game::e_star_destination::star, Star_Id(0)}, &result, Star_Id(id)) == SHIPMOVE::e_fleet_evaluation::invalid_input);
         DOCTEST_CHECK_FALSE(queried);
 
-        AIMOVE::s_ai_movement_context context{Player_Id(0), nullptr, nullptr, &world};
+        AIMOVE::s_ai_movement_context context{Player_Id(0), nullptr, nullptr, world};
         DOCTEST_CHECK_FALSE(AIMOVE::Move_Ships_With_Possible_Intermediate(&context, invalid, Star_Id(0)));
         DOCTEST_CHECK_FALSE(queried);
     }

@@ -439,7 +439,7 @@ namespace AIDATA {
     // Temporary session owner. Only integration boundaries may access this object.
     extern s_state state;
 
-    void Begin_Turn(s_state* ai, int32_t stardate);
-    void Complete_Turn(s_state* ai);
-    void Reset(s_state* ai);
+    void Begin_Turn(s_state& ai, int32_t stardate);
+    void Complete_Turn(s_state& ai);
+    void Reset(s_state& ai);
 } // namespace AIDATA

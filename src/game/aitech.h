@@ -16,10 +16,10 @@ namespace aitech {
 
     /// Populates aggregate AI technology metrics for each active player.
     /// @param ai AI workspace receiving the computed technology data.
-    void __cdecl Compute_AI_Tech_Info(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat);
+    void __cdecl Compute_AI_Tech_Info(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat);
 
     /// Recomputes AI technology priorities for all active AI players.
-    void All_AI_Tech_Select(AIDATA::s_state* ai, game::s_game& owner, const newtech::s_research_context& context);
+    void All_AI_Tech_Select(AIDATA::s_state& ai, game::s_game& owner, const newtech::s_research_context& context);
 
     /// Chooses the next research application for a player when a reselection is needed.
     /// @param player Player whose research target may be updated.

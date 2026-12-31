@@ -173,7 +173,7 @@ namespace AIDATA {
         TEST_NEXTTURN::ai_service_order.emplace_back("ai_data");
         return true;
     }
-    void Complete_Turn(s_state*) {}
+    void Complete_Turn(s_state&) {}
 }
 
 namespace DIP_SCRN {
@@ -194,7 +194,7 @@ namespace npcdiplo {
 }
 
 namespace aileader {
-    void Do_AI_Leaders(AIDATA::s_state*, game::s_game&, const game::s_tech_grant_context&, bool) {}
+    void Do_AI_Leaders(AIDATA::s_state&, game::s_game&, const game::s_tech_grant_context&, bool) {}
 }
 
 namespace AIBUILD {
@@ -214,7 +214,7 @@ namespace COLONIZE {
 }
 
 namespace aitech {
-    void All_AI_Tech_Select(AIDATA::s_state*, game::s_game&, const newtech::s_research_context&) {
+    void All_AI_Tech_Select(AIDATA::s_state&, game::s_game&, const newtech::s_research_context&) {
         TEST_NEXTTURN::ai_service_order.emplace_back("ai_tech");
     }
     void __cdecl Apply_Evolutionary_Upgrades(game::s_game_state&) {}

@@ -12,8 +12,8 @@ using legacy_world::Player_Id;
 DOCTEST_TEST_CASE("AI workspaces own independent assessments and operation data") {
     AIDATA::s_state first;
     AIDATA::s_state second;
-    AIDATA::Begin_Turn(&first, 35010);
-    AIDATA::Begin_Turn(&second, 35020);
+    AIDATA::Begin_Turn(first, 35010);
+    AIDATA::Begin_Turn(second, 35020);
 
     first.ships[Ship_Id(1000000)].strengths[2] = 42;
     first.players[0].build.transports.additional_wanted = 3;
@@ -29,12 +29,12 @@ DOCTEST_TEST_CASE("AI workspaces own independent assessments and operation data"
     DOCTEST_CHECK(first.ships.size() == 1);
     DOCTEST_CHECK(first.players[0].movement.flee_stars.size() == 1);
 
-    AIDATA::Complete_Turn(&first);
+    AIDATA::Complete_Turn(first);
     DOCTEST_CHECK(first.complete);
     DOCTEST_CHECK_FALSE(second.complete);
     DOCTEST_CHECK(first.ships.at(Ship_Id(1000000)).strengths[2] == 42);
 
-    AIDATA::Begin_Turn(&first, 35030);
+    AIDATA::Begin_Turn(first, 35030);
     DOCTEST_CHECK(first.initialized);
     DOCTEST_CHECK_FALSE(first.complete);
     DOCTEST_CHECK(first.ships.empty());
@@ -43,7 +43,7 @@ DOCTEST_TEST_CASE("AI workspaces own independent assessments and operation data"
     DOCTEST_CHECK(first.stardate == 35030);
     DOCTEST_CHECK(second.stardate == 35020);
 
-    AIDATA::Reset(&first);
+    AIDATA::Reset(first);
     DOCTEST_CHECK_FALSE(first.initialized);
 }
 
