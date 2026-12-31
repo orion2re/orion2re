@@ -19,8 +19,8 @@
 #include "game/russ.h"
 
 namespace TEST_CONFIG_NETTURN {
-    void (*chat_box_input_loop_hook)();
-    void (*next_turn_hook)();
+    void (*chat_box_input_loop_hook)(game::s_game&);
+    void (*next_turn_hook)(game::s_game&);
     int next_turn_calls;
 
     void Reset_() {
@@ -94,9 +94,9 @@ namespace MULTPLAY {
     void Load_Net_Next_Turn_Screen(game::s_game&, int8_t) {}
     void __cdecl Draw_Net_Next_Turn_Screen(game::s_game&) {}
     void Add_Net_Next_Turn_Fields(const game::s_game_state&) {}
-    void Chat_Box_Input_Loop(game::s_game&) {
+    void Chat_Box_Input_Loop(game::s_game& owner) {
         if (TEST_CONFIG_NETTURN::chat_box_input_loop_hook != nullptr) {
-            TEST_CONFIG_NETTURN::chat_box_input_loop_hook();
+            TEST_CONFIG_NETTURN::chat_box_input_loop_hook(owner);
         }
     }
 } // namespace MULTPLAY
@@ -107,10 +107,10 @@ namespace fields {
 } // namespace fields
 
 namespace NEXTTURN {
-    void Next_Turn(game::s_game&, AIDATA::s_state&) {
+    void Next_Turn(game::s_game& owner, AIDATA::s_state&) {
         ++TEST_CONFIG_NETTURN::next_turn_calls;
         if (TEST_CONFIG_NETTURN::next_turn_hook != nullptr) {
-            TEST_CONFIG_NETTURN::next_turn_hook();
+            TEST_CONFIG_NETTURN::next_turn_hook(owner);
         }
     }
 } // namespace NEXTTURN
