@@ -8,15 +8,6 @@
 #include "game/officer_roster.h"
 
 namespace {
-    auto& players = game::current_state.players;
-    test_colonies::Slots<2> colonies;
-
-    test_stars::Slots<1> stars;
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        rows.resize(2);
-        return rows;
-    }();
     int16_t officer_ids[MAX_LEADERS];
     int colony_officer;
     s_animation_header animation;
@@ -39,7 +30,7 @@ namespace test_ground_commando_runtime {
     int rebel_choices;
     uint8_t rebel_weights[MAX_PLAYERS];
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         killed_ships.clear();
         messages.clear();
         message_players.clear();
@@ -48,18 +39,21 @@ namespace test_ground_commando_runtime {
         random_seed = 0x1234;
         memset(rebel_weights, 0, sizeof(rebel_weights));
         OFFICER::leader_page = 0;
-        game::current_state = game::s_game_state{};
-        game::current_state.player_count = 2;
-        ship_slots::Resize(game::current_state, 2);
+        world = std::move(*std::make_unique<game::s_game_state>());
+        auto ships = test_ships::Rows(world);
+        auto& players = world.players;
+        world.player_count = 2;
+        ship_slots::Resize(world, 2);
         ships.resize(2);
-        colonies.Reset();
-        test_planets::Reset(1);
-        stars.Reset();
+        test_colonies::Reset(world, 2);
+        test_planets::Reset(world, 1);
+        test_stars::Reset(world, 1);
         ships.assign(2, s_ship_data{});
         memset(&animation, 0, sizeof(animation));
-        colonies[0].planet_id = game::id_planet{0};
-        colonies[0].owner = legacy_world::Decode_Player_Slot(0);
-        test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
+        auto& colony = test_colonies::Record(0, world);
+        colony.planet_id = game::id_planet{0};
+        colony.owner = legacy_world::Decode_Player_Slot(0);
+        test_planets::Record(0, world).star_id = game::id_star{0};
         players[0].home_planet_id = game::NO_PLANET;
         players[1].home_planet_id = game::NO_PLANET;
         for (int skill_idx = 0; skill_idx < 54; ++skill_idx) {
@@ -72,7 +66,7 @@ namespace test_ground_commando_runtime {
         MOX::skill_data[28].skill_mask = LEADER_GENERAL_SKILL_MEGAWEALTH;
         MOX::skill_data[29].skill_mask = LEADER_GENERAL_SKILL_MEGAWEALTH2;
         for (int i = 0; i < MAX_LEADERS; ++i) {
-            auto& leader = game::current_state.leaders[i];
+            auto& leader = world.leaders[i];
             leader.status = -1;
             leader.employer = game::NO_PLAYER;
             leader.location = -1;
@@ -93,35 +87,16 @@ namespace test_ground_commando_runtime {
         invasion::settings.roll_random_bonus = invasion::classic_ground_combat_roll_caps;
     }
 
-    s_colony* Colony_(int index) {
-        return &colonies[index];
-    }
-
-    s_leader_data* Leader_(int index) {
-        return &game::current_state.leaders.at(index);
-    }
-
-    s_ship_data* Ship_(int index) {
-        return &ships[index];
-    }
-
     void Set_Colony_Officer_(int leader_idx) {
         colony_officer = leader_idx;
     }
 
-    void Set_Officer_Level_(int16_t level) {
+    void Set_Officer_Level_(game::s_game_state& world, int16_t level) {
         const int16_t level_thresholds[] = {0, 60, 150, 300, 500, 1000};
         int leader_idx = colony_officer >= 0 ? colony_officer : 0;
-        auto& leader = game::current_state.leaders.at(leader_idx);
+        auto& leader = world.leaders.at(leader_idx);
         if (leader.employer == game::NO_PLAYER) leader.employer = game::id_player{0};
         leader.xp = level_thresholds[level];
-    }
-
-    void Set_Leader_(int index, int8_t player, int8_t type, int8_t status) {
-        auto& leader = game::current_state.leaders.at(index);
-        leader.employer = legacy_world::Decode_Player_Slot(player);
-        leader.type = type;
-        leader.status = status;
     }
 
     const int16_t* Officer_Ids_() {
@@ -240,9 +215,6 @@ namespace COLCALC {
     void Compute_Star_Colony_Stuff(const game::s_game_state&, s_star_data&) {
     }
 
-    void __cdecl Compute_Star_Colony_Stuff(s_star_data* star) {
-        Compute_Star_Colony_Stuff(game::current_state, *star);
-    }
 }
 
 namespace RUSS {
@@ -280,10 +252,6 @@ namespace game_random {
 } // namespace game_random
 
 namespace SHIPS {
-    void Kill_Ship(s_ship_data& ship) {
-        Kill_Ship(game::current_state, ship);
-    }
-
     void Kill_Ship(game::s_game_state& state, s_ship_data& ship) {
         const auto ship_idx = test_ships::Rows(state).Row_Of(ship);
         DOCTEST_REQUIRE(ship_idx >= 0);
@@ -294,9 +262,9 @@ namespace SHIPS {
 }
 
 namespace MAINSCR {
-    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state& world) {
         ++test_ground_commando_runtime::icon_updates;
-        test_ground_commando_runtime::owner_at_icon_update = legacy_world::Encode_Player_Slot(test_colonies::Record(0).owner);
+        test_ground_commando_runtime::owner_at_icon_update = legacy_world::Encode_Player_Slot(test_colonies::Record(0, world).owner);
     }
 }
 
@@ -323,9 +291,9 @@ namespace ERICNET {
     void Add_Building(game::s_game_state&, game::id_colony, int16_t) {
     }
 
-    void Remove_Building(game::s_game&, game::id_colony id, int16_t building_idx) {
+    void Remove_Building(game::s_game& owner, game::id_colony id, int16_t building_idx) {
         const auto colony_idx = static_cast<int16_t>(id.id);
-        test_colonies::Record(colony_idx).buildings[building_idx] = 0;
+        test_colonies::Record(colony_idx, owner.world).buildings[building_idx] = 0;
     }
 } // namespace ERICNET
 
