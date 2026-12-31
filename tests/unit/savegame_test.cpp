@@ -73,6 +73,13 @@ namespace {
         s_nebula nebulas[MAX_NEBULAS] = {};
     };
 
+    struct s_save_fixture {
+        std::unique_ptr<game::s_game> storage = std::make_unique<game::s_game>();
+        game::s_game& owner = *storage;
+        game::s_game_state& world = owner.world;
+        test_ships::s_rows rows{world};
+    };
+
     void Fill_Bytes_(void* data, size_t size, uint32_t seed) {
         uint8_t* bytes = static_cast<uint8_t*>(data);
         uint32_t value = seed;
@@ -96,8 +103,8 @@ namespace {
         sizeof(SAVEGAME::s_metadata::description) + sizeof(int32_t) +
         sizeof(int8_t) + sizeof(uint16_t) + sizeof(s_settings) + sizeof(uint32_t) + sizeof(uint16_t);
 
-    uint32_t Pack_Freight_For_Older_Save_(uint8_t* data, uint32_t size) {
-        const size_t start = COLONY_RECORDS_OFFSET + 4 + game::current_state.colonies.size() * SERIAL::COLONY_BYTES;
+    uint32_t Pack_Freight_For_Older_Save_(const game::s_game_state& world, uint8_t* data, uint32_t size) {
+        const size_t start = COLONY_RECORDS_OFFSET + 4 + world.colonies.size() * SERIAL::COLONY_BYTES;
         DOCTEST_REQUIRE(start + 2 <= size);
         SERIAL::Reader_ lists(data + start, size - start, "test colony list underflow");
         const auto reservations = lists.Read_Uint16();
@@ -107,17 +114,17 @@ namespace {
         const auto length = lists.Length();
         memmove(data + start, data + start + length, size - start - length);
         size -= length;
-        const size_t player_count_offset = COLONY_RECORDS_OFFSET + 4 + game::current_state.colonies.size() * SERIAL::COLONY_BYTES +
-            2 + 4 + static_cast<int16_t>(game::current_state.planets.size()) * SERIAL::PLANET_BYTES +
-            2 + 4 + std::ssize(game::current_state.stars) * SERIAL::KEYED_STAR_BYTES + SERIAL::LEADER_STATE_BYTES;
+        const size_t player_count_offset = COLONY_RECORDS_OFFSET + 4 + world.colonies.size() * SERIAL::COLONY_BYTES +
+            2 + 4 + static_cast<int16_t>(world.planets.size()) * SERIAL::PLANET_BYTES +
+            2 + 4 + std::ssize(world.stars) * SERIAL::KEYED_STAR_BYTES + SERIAL::LEADER_STATE_BYTES;
         constexpr size_t sneak_offset = 0x82c;
         constexpr size_t opportunity_offset = 0x89c;
         const size_t player_size = 0xf0e + 2 + ORIGINAL_MAX_FREIGHTED_SETTLERS * (SERIAL::SETTLER_BYTES - 8)
             + 2 * (1 + MAX_PLAYERS);
         const size_t ships = player_count_offset + 2 + MAX_PLAYERS * player_size;
         const size_t report_count = ships + sizeof(uint16_t) + sizeof(uint32_t) +
-            game::current_state.ship_slots.size() * SERIAL::KEYED_SHIP_RECORD_BYTES + 164 +
-            game::current_state.geometry.nebula_count * SERIAL::NEBULA_BYTES + SERIAL::HISTORY_METADATA_BYTES;
+            world.ship_slots.size() * SERIAL::KEYED_SHIP_RECORD_BYTES + 164 +
+            world.geometry.nebula_count * SERIAL::NEBULA_BYTES + SERIAL::HISTORY_METADATA_BYTES;
         constexpr size_t antaran_bytes = 12 + 6 * HULL_CLASS_COUNT;
         const size_t tail = report_count + 2 + MAX_REPORTS * SERIAL::REPORT_BYTES + 1 + MAX_PLAYERS + BITMAP(MAX_STARS) +
             EVENT_COUNT * SERIAL::EVENT_BYTES + MAX_MESSAGES * SERIAL::MESSAGE_BYTES +
@@ -163,12 +170,12 @@ namespace {
         DOCTEST_REQUIRE(read == ships);
         copy(2);
         read += sizeof(uint32_t);
-        for (int i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
+        for (int i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
             copy(SERIAL::SHIP_LOCATION_OFFSET);
             SERIAL::Reader_ location_reader(data + read, SERIAL::TYPED_SHIP_LOCATION_BYTES, "test location underflow");
             game::s_ship_location location;
             DOCTEST_REQUIRE(SERIAL::Read_Ship_Location(location_reader, location));
-            const auto index = location.target == game::e_ship_target::antares ? std::ssize(game::current_state.stars) : location.star_id.id;
+            const auto index = location.target == game::e_ship_target::antares ? std::ssize(world.stars) : location.star_id.id;
             const auto encoded = location.target == game::e_ship_target::none ? -1
                 : static_cast<int16_t>(index + static_cast<uint8_t>(location.kind) * SHIP_LOCATION_STEP);
             SERIAL::Writer_ location_writer(data + write, sizeof(int16_t), "test location overflow");
@@ -193,9 +200,9 @@ namespace {
         for (int i = 0; i < EVENT_COUNT; ++i) {
             game::s_event_data event{};
             SERIAL::Reader_ reader(data + read, SERIAL::EVENT_BYTES, "test event underflow");
-            SERIAL::Read_Event(reader, game::current_state, event, i);
+            SERIAL::Read_Event(reader, world, event, i);
             SERIAL::Writer_ writer(data + write, SERIAL::LEGACY_EVENT_BYTES, "test event overflow");
-            SERIAL::Write_Legacy_Event(writer, game::current_state, event, i);
+            SERIAL::Write_Legacy_Event(writer, world, event, i);
             read += SERIAL::EVENT_BYTES;
             write += SERIAL::LEGACY_EVENT_BYTES;
         }
@@ -204,7 +211,7 @@ namespace {
             SERIAL::Reader_ reader(data + read, SERIAL::MESSAGE_BYTES, "test message underflow");
             SERIAL::Read_Message(&reader, &msg);
             SERIAL::Writer_ writer(data + write, SERIAL::LEGACY_MESSAGE_BYTES, "test message overflow");
-            SERIAL::Write_Legacy_Message(&writer, &msg, &game::current_state);
+            SERIAL::Write_Legacy_Message(&writer, &msg, &world);
             read += SERIAL::MESSAGE_BYTES;
             write += SERIAL::LEGACY_MESSAGE_BYTES;
         }
@@ -214,11 +221,11 @@ namespace {
         write += SAVEGAME::LEGACY_UNUSED_ANTARAN_BYTES;
         copy(tail - read);
         for (size_t i = 0; i < tail_records; ++i) record();
-        for (size_t i = 0; i < game::current_state.ship_slots.size(); ++i) {
+        for (size_t i = 0; i < world.ship_slots.size(); ++i) {
             SERIAL::Reader_ reader(data + read, sizeof(uint32_t), "test redirect underflow");
             const game::id_star key{reader.Read_Uint32()};
             SERIAL::Writer_ writer(data + write, sizeof(int16_t), "test redirect overflow");
-            writer.Write_Int16(game::Star_Row(game::current_state, key));
+            writer.Write_Int16(game::Star_Row(world, key));
             read += sizeof(uint32_t);
             write += sizeof(int16_t);
             copy(sizeof(int32_t));
@@ -295,10 +302,10 @@ namespace {
         return size - static_cast<uint32_t>(read - write);
     }
 
-    uint32_t Strip_Leader_Ids_(uint8_t* data, uint32_t size) {
+    uint32_t Strip_Leader_Ids_(const game::s_game_state& world, uint8_t* data, uint32_t size) {
         std::array<uint8_t, SERIAL::LEADER_STATE_BYTES> roster;
         SERIAL::Writer_ writer(roster.data(), roster.size(), "test leader overflow");
-        SERIAL::Write_Leader_State(game::current_state, writer);
+        SERIAL::Write_Leader_State(world, writer);
         uint8_t* start = std::search(data, data + size, roster.begin(), roster.end());
         DOCTEST_REQUIRE(start != data + size);
         auto* read = start;
@@ -306,9 +313,9 @@ namespace {
         for (int slot = 0; slot < MAX_LEADERS; ++slot) {
             read += sizeof(uint32_t);
             memmove(write, read, SERIAL::LEGACY_LEADER_BYTES);
-            const auto key = game::current_state.leaders[slot].star_location;
+            const auto key = world.leaders[slot].star_location;
             if (key != game::NO_STAR) {
-                const auto position = static_cast<uint16_t>(game::Star_Row(game::current_state, key));
+                const auto position = static_cast<uint16_t>(game::Star_Row(world, key));
                 write[SERIAL::LEGACY_LEADER_LOCATION_OFFSET] = static_cast<uint8_t>(position);
                 write[SERIAL::LEGACY_LEADER_LOCATION_OFFSET + 1] = static_cast<uint8_t>(position >> 8);
             }
@@ -332,14 +339,14 @@ namespace {
         }
     }
 
-    void Bind_State_(State_& state) {
-        game::current_state.creation_budget = {};
+    void Bind_State_(game::s_game_state& world, const State_& state) {
+        world.creation_budget = {};
         for (uint32_t i = 0; i < MAX_PLAYERS; ++i) {
-            game::current_state.players[i] = state.players[i];
-            game::current_state.players[i].id = game::id_player{i};
+            world.players[i] = state.players[i];
+            world.players[i].id = game::id_player{i};
         }
-        const auto extent = std::min(game::current_state.ship_slots.size(), std::size(state.ships));
-        test_ships::Rows(game::current_state).assign(state.ships, state.ships + extent);
+        const auto extent = std::min(world.ship_slots.size(), std::size(state.ships));
+        test_ships::Rows(world).assign(state.ships, state.ships + extent);
     }
 
     bool Is_Unused_Planet_(const s_planet_data& planet) {
@@ -362,7 +369,7 @@ namespace {
         return star == expected;
     }
 
-    void Fill_Messages_() {
+    void Fill_Messages_(game::s_game_state& world) {
         constexpr int legacy_colony_subtype_count = MSG_COLONY_SUBTYPE_ANDROID_KILLED_ORGANIC + 1;
         for (int i = 0; i < MAX_MESSAGES; ++i) {
             s_MSG message{};
@@ -498,13 +505,13 @@ namespace {
                 default:
                     break;
             }
-            game::current_state.messages[i] = s_message(message);
+            world.messages[i] = s_message(message);
         }
     }
 
-    void Fill_Reports_() {
+    void Fill_Reports_(game::s_game_state& world) {
         for (int i = 0; i < MAX_REPORTS; ++i) {
-            auto& report = game::current_state.reports[i];
+            auto& report = world.reports[i];
             const auto recipient = game::id_player{static_cast<uint32_t>(i % MAX_PLAYERS)};
             const game::id_player other{static_cast<uint32_t>((i + 1) % MAX_PLAYERS)};
             const auto id = game::id_planet{static_cast<uint32_t>(i)};
@@ -517,7 +524,7 @@ namespace {
         }
     }
 
-    void Fill_State_(State_& state) {
+    void Fill_State_(game::s_game_state& world, State_& state) {
         Fill_Bytes_(state.colonies, sizeof(state.colonies), 1);
         // Use representable links in fixtures also down-converted to old saves.
         for (uint32_t i = 0; i < MAX_COLONIES; ++i) {
@@ -546,7 +553,7 @@ namespace {
                 star.surrender_to[i] = SERIAL::Decode_Star_Surrender(surrender_bytes[i]);
             }
         }
-        game::current_state = std::move(*Legacy_Leaders_());
+        world = std::move(*Legacy_Leaders_());
         Fill_Bytes_(state.players, sizeof(state.players), 5);
         const auto signed_byte_ref = [](auto& field) {
             field = game::id_player{static_cast<uint32_t>(static_cast<int8_t>(field.id))};
@@ -569,13 +576,13 @@ namespace {
             for (auto& design : player.ship_designs) {
                 design.previous_owner = game::owner_slot{static_cast<uint8_t>(design.previous_owner.code)};
             }
-            game::current_state.players[i] = player;
+            world.players[i] = player;
         }
         Fill_Ships_(state.ships, 6);
         for (int i = 0; i < MAX_NEBULAS; ++i) {
             state.nebulas[i] = {static_cast<int16_t>(-300 + i), static_cast<int16_t>(500 + i), static_cast<int8_t>(i % 12)};
         }
-        std::ranges::copy(state.nebulas, game::current_state.geometry.nebulas.begin());
+        std::ranges::copy(state.nebulas, world.geometry.nebulas.begin());
         for (int i = 0; i < MAX_SHIPS; ++i) {
             state.ships[i].id = game::id_ship{static_cast<uint32_t>(i)};
             state.ships[i].position.Set({static_cast<game::e_ship_location>(i % 3), game::id_star{static_cast<uint32_t>(i % 512)}});
@@ -583,11 +590,11 @@ namespace {
             state.ships[i].prior_jump_gate_stardate = 35123;
         }
         Fill_Bytes_(&MOX::settings, sizeof(MOX::settings), 8);
-        game::current_state.rules = MOX::Read_Rules(MOX::settings);
+        world.rules = MOX::Read_Rules(MOX::settings);
         std::array<uint8_t, SERIAL::ANTARAN_BASE_BYTES> antaran_bytes{};
         Fill_Bytes_(antaran_bytes.data(), antaran_bytes.size(), 9);
         SERIAL::Reader_ antaran_reader(antaran_bytes.data(), antaran_bytes.size(), "classic Antaran underflow");
-        auto& antaran = game::current_state.antarans;
+        auto& antaran = world.antarans;
         DOCTEST_REQUIRE(SERIAL::Read_Antaran_Base(antaran_reader, antaran));
         antaran.offensive_titan_built = 1;
         antaran.offensive_limit_exhausted_mask = 0x05;
@@ -601,8 +608,8 @@ namespace {
         MOX::moveable_box[0].id = 0;
         MOX::moveable_box[0].star_id = game::id_star{0};
         Fill_Bytes_(MOX::moveable_box_order, sizeof(MOX::moveable_box_order), 11);
-        game::current_state.history_metadata = {12, 7, 21, 24, 27, 30};
-        auto& progress = game::current_state.report_progress;
+        world.history_metadata = {12, 7, 21, 24, 27, 30};
+        auto& progress = world.report_progress;
         Fill_Bytes_(progress.something_interesting_happened, sizeof(progress.something_interesting_happened), 13);
         Fill_Bytes_(progress.done_colonize_check, sizeof(progress.done_colonize_check), 14);
         std::array<uint8_t, EVENT_COUNT * SERIAL::LEGACY_EVENT_BYTES> events{};
@@ -611,85 +618,85 @@ namespace {
             auto* bytes = events.data() + i * SERIAL::LEGACY_EVENT_BYTES;
             bytes[1] = 0;
             SERIAL::Reader_ reader(bytes, SERIAL::LEGACY_EVENT_BYTES, "test event underflow");
-            SERIAL::Read_Event(reader, game::current_state, game::current_state.events.records[i], i, 7);
+            SERIAL::Read_Event(reader, world, world.events.records[i], i, 7);
         }
-        std::ranges::fill(game::current_state.first_message, 0);
-        std::ranges::fill(game::current_state.message_capacity, 0);
-        std::ranges::fill(game::current_state.message_count, 0);
-        Fill_Reports_();
-        Fill_Messages_();
+        std::ranges::fill(world.first_message, 0);
+        std::ranges::fill(world.message_capacity, 0);
+        std::ranges::fill(world.message_count, 0);
+        Fill_Reports_(world);
+        Fill_Messages_(world);
 
-        game::current_state.next_colony_id = 700;
-        test_planets::Resize_Dense(900);
-        test_stars::Resize(512);
-        for (int i = 0; i < static_cast<int16_t>(game::current_state.planets.size()); ++i) {
-            state.planets[i].star_id = game::id_star{static_cast<uint32_t>(i % std::ssize(game::current_state.stars))};
+        world.next_colony_id = 700;
+        test_planets::Resize_Dense(900, world);
+        test_stars::Resize(512, world);
+        for (int i = 0; i < static_cast<int16_t>(world.planets.size()); ++i) {
+            state.planets[i].star_id = game::id_star{static_cast<uint32_t>(i % std::ssize(world.stars))};
             state.planets[i].orbit = i % 5;
             state.planets[i].colony_id = game::NO_COLONY;
             state.planets[i].id = game::id_planet{static_cast<uint32_t>(i)};
-            test_planets::Set(i, state.planets[i]);
+            test_planets::Set(i, state.planets[i], world);
         }
-        for (int i = 0; i < std::ssize(game::current_state.stars); ++i) {
-            for (int j = 0; j < 5; ++j) state.stars[i].orbit_planet_ids[j] = game::id_planet{static_cast<uint32_t>((i * 5 + j) % static_cast<int16_t>(game::current_state.planets.size()))};
+        for (int i = 0; i < std::ssize(world.stars); ++i) {
+            for (int j = 0; j < 5; ++j) state.stars[i].orbit_planet_ids[j] = game::id_planet{static_cast<uint32_t>((i * 5 + j) % static_cast<int16_t>(world.planets.size()))};
         }
-        for (uint32_t i = 0; i < std::ssize(game::current_state.stars); ++i) {
+        for (uint32_t i = 0; i < std::ssize(world.stars); ++i) {
             state.stars[i].id = game::id_star{i};
-            test_stars::Set(i, state.stars[i]);
+            test_stars::Set(i, state.stars[i], world);
         }
-        game::current_state.player_count = 8;
-        test_ships::Rows(game::current_state).assign(state.ships, state.ships + 1000);
-        game::current_state.next_ship_id = 1000;
+        world.player_count = 8;
+        test_ships::Rows(world).assign(state.ships, state.ships + 1000);
+        world.next_ship_id = 1000;
         MOX::local_player = game::id_player{7};
         MOX::max_map_scale = 31;
         MOX::max_zoom_count = 19;
         MOX::star_bg_index = 6;
-        game::current_state.geometry.max_x = 311;
-        game::current_state.geometry.max_y = 177;
+        world.geometry.max_x = 311;
+        world.geometry.max_y = 177;
         MOX::fleet_icon_button_count = 421;
-        game::current_state.geometry.nebula_count = MAX_NEBULAS;
-        game::current_state.report_count = MAX_REPORTS;
-        game::current_state.report_progress.done_player_reports = game::player_bitmap::From_Byte(0xA5);
-        game::current_state.report_progress.displayed_msgs = game::player_bitmap::From_Byte(0x5A);
-        game::current_state.report_progress.displayed_gnn = game::player_bitmap::From_Byte(0xC3);
-        game::current_state.council = {game::e_council_phase::other_nominee_won, 1777};
+        world.geometry.nebula_count = MAX_NEBULAS;
+        world.report_count = MAX_REPORTS;
+        progress.done_player_reports = game::player_bitmap::From_Byte(0xA5);
+        progress.displayed_msgs = game::player_bitmap::From_Byte(0x5A);
+        progress.displayed_gnn = game::player_bitmap::From_Byte(0xC3);
+        world.council = {game::e_council_phase::other_nominee_won, 1777};
         game::current_session.save_load_ui_lock_code = 0xBEEF;
-        game::current_state.events.last_event_stardate = 0x12345678;
-        game::current_state.events.delay_count = -123;
+        world.events.last_event_stardate = 0x12345678;
+        world.events.delay_count = -123;
         MOX::cur_map_scale = 23;
         MOX::cur_map_x = -144;
         MOX::cur_map_y = 155;
-        game::current_state.stardate = 35123;
+        world.stardate = 35123;
         MOX::game_type = 2;
     }
 
-    void Clear_State_(State_& state) {
+    void Clear_State_(game::s_game_state& world, State_& state) {
         memset(&state, 0, sizeof(state));
         std::ranges::fill(state.ships, s_ship_data{});
-        game::current_state = std::move(*std::make_unique<game::s_game_state>());
+        world = std::move(*std::make_unique<game::s_game_state>());
         memset(&MOX::settings, 0, sizeof(MOX::settings));
         std::ranges::fill(MOX::moveable_box, s_movable_box{});
         memset(MOX::moveable_box_order, 0, sizeof(MOX::moveable_box_order));
-        game::current_state.history_metadata = {};
-        std::ranges::fill(game::current_state.report_progress.something_interesting_happened, 0);
-        std::ranges::fill(game::current_state.report_progress.done_colonize_check, 0);
-        std::ranges::fill(game::current_state.messages, s_message{});
-        std::ranges::fill(game::current_state.first_message, 0);
-        std::ranges::fill(game::current_state.message_capacity, 0);
-        std::ranges::fill(game::current_state.message_count, 0);
-        game::current_state.next_colony_id = 0;
-        test_planets::Resize_Dense(0);
-        test_stars::Resize(0);
-        game::current_state.player_count = 0;
-        ship_slots::Resize(game::current_state, 0);
+        world.history_metadata = {};
+        std::ranges::fill(world.report_progress.something_interesting_happened, 0);
+        std::ranges::fill(world.report_progress.done_colonize_check, 0);
+        std::ranges::fill(world.messages, s_message{});
+        std::ranges::fill(world.first_message, 0);
+        std::ranges::fill(world.message_capacity, 0);
+        std::ranges::fill(world.message_count, 0);
+        world.next_colony_id = 0;
+        test_planets::Resize_Dense(0, world);
+        test_stars::Resize(0, world);
+        world.player_count = 0;
+        ship_slots::Resize(world, 0);
         MOX::local_player = game::id_player{0};
         MOX::max_map_scale = 0;
         MOX::max_zoom_count = 0;
         MOX::star_bg_index = 0;
         MOX::fleet_icon_button_count = 0;
-        game::current_state.geometry = {};
-        game::current_state.report_progress.done_player_reports.reset();
-        game::current_state.report_progress.displayed_msgs.reset();
-        game::current_state.report_progress.displayed_gnn.reset();
+        world.geometry = {};
+        world.report_progress.done_player_reports.reset();
+        world.report_progress.displayed_msgs.reset();
+        world.report_progress.displayed_gnn.reset();
         game::current_session.save_load_ui_lock_code = 0;
         MOX::cur_map_scale = 0;
         MOX::cur_map_x = 0;
@@ -727,35 +734,37 @@ namespace {
         }
     }
 
-    void Check_Versioned_State_(const State_& expected, const State_& actual) {
-        auto projected = std::make_unique<game::s_game_state>(game::current_state);
+    void Check_Versioned_State_(game::s_game_state& world, const State_& expected) {
+        auto projected = std::make_unique<game::s_game_state>(world);
+        auto rows = test_ships::Rows(world);
         std::ranges::copy(expected.players, projected->players.begin());
-        for (int i = 0; i < game::current_state.next_colony_id; ++i) {
+        for (int i = 0; i < world.next_colony_id; ++i) {
             DOCTEST_CAPTURE(i);
             auto colony = expected.colonies[i];
             game::Import_Colony_Queue(*projected, colony, false);
-            DOCTEST_CHECK(colony == game::current_state.colonies.at(game::id_colony{static_cast<uint32_t>(i)}));
+            DOCTEST_CHECK(colony == world.colonies.at(game::id_colony{static_cast<uint32_t>(i)}));
         }
-        for (const auto& [id, planet] : game::current_state.planets) {
+        for (const auto& [id, planet] : world.planets) {
             DOCTEST_CHECK(planet == expected.planets[id.id]);
         }
-        for (const auto& [id, star] : game::current_state.stars) DOCTEST_CHECK(star == expected.stars[id.id]);
+        for (const auto& [id, star] : world.stars) DOCTEST_CHECK(star == expected.stars[id.id]);
         for (int i = 0; i < MAX_PLAYERS; ++i) {
             const auto& left = projected->players[i];
-            const auto& right = game::current_state.players[i];
+            const auto& right = world.players[i];
             DOCTEST_CHECK(right.id == game::id_player{static_cast<uint32_t>(i)});
             DOCTEST_CHECK(left == right);
         }
-        for (int row = 0; row < static_cast<int16_t>(game::current_state.ship_slots.size()); ++row) {
+        for (int row = 0; row < static_cast<int16_t>(world.ship_slots.size()); ++row) {
             auto ship = expected.ships[row];
             if (ship.id == game::NO_SHIP) ship.id = game::id_ship{static_cast<uint32_t>(row)};
-            DOCTEST_CHECK(ship == test_ships::Rows(game::current_state)[row]);
+            DOCTEST_CHECK(ship == rows[row]);
         }
-        DOCTEST_CHECK(std::ssize(test_ships::Rows(game::current_state)) == static_cast<int16_t>(game::current_state.ship_slots.size()));
-        DOCTEST_CHECK(std::ranges::equal(expected.nebulas, game::current_state.geometry.nebulas));
+        DOCTEST_CHECK(std::ssize(rows) == static_cast<int16_t>(world.ship_slots.size()));
+        DOCTEST_CHECK(std::ranges::equal(expected.nebulas, world.geometry.nebulas));
     }
 
-    void Check_Legacy_State_Except_Players_(const State_& expected, const State_& actual) {
+    void Check_Legacy_State_Except_Players_(game::s_game_state& world, const State_& expected) {
+        auto rows = test_ships::Rows(world);
         auto legacy_ships = std::make_unique<s_ship_data[]>(MAX_SHIPS);
         Fill_Ships_(legacy_ships.get(), 6, true);
         // Keep roster-sized comparison buffers off the sanitizer build's stack.
@@ -781,44 +790,44 @@ namespace {
         for (auto& planet : expected_planets) planet.colony_id = game::NO_COLONY;
         for (const auto& [colony, planet] : surviving) expected_planets[planet].colony_id = game::id_colony{colony};
         Expand_Legacy_Stars_(expected_stars.data());
-        auto projected = std::make_unique<game::s_game_state>(game::current_state);
-        for (int i = 0; i < game::current_state.next_colony_id; ++i) {
+        auto projected = std::make_unique<game::s_game_state>(world);
+        for (int i = 0; i < world.next_colony_id; ++i) {
             DOCTEST_CAPTURE(i);
-            const auto live = game::current_state.colonies.find(game::id_colony{static_cast<uint32_t>(i)});
+            const auto live = world.colonies.find(game::id_colony{static_cast<uint32_t>(i)});
             if (!surviving.contains(i)) {
-                DOCTEST_CHECK(live == game::current_state.colonies.end());
+                DOCTEST_CHECK(live == world.colonies.end());
             } else {
-                DOCTEST_REQUIRE(live != game::current_state.colonies.end());
+                DOCTEST_REQUIRE(live != world.colonies.end());
                 game::Import_Colony_Queue(*projected, expected_colonies[i]);
                 DOCTEST_CHECK(live->second == expected_colonies[i]);
             }
         }
-        for (const auto& [id, planet] : game::current_state.planets) {
+        for (const auto& [id, planet] : world.planets) {
             DOCTEST_CHECK(planet == expected_planets[id.id]);
         }
-        for (const auto& [id, star] : game::current_state.stars) DOCTEST_CHECK(star == expected_stars[id.id]);
-        DOCTEST_CHECK(game::current_state.leaders == Legacy_Leaders_()->leaders);
+        for (const auto& [id, star] : world.stars) DOCTEST_CHECK(star == expected_stars[id.id]);
+        DOCTEST_CHECK(world.leaders == Legacy_Leaders_()->leaders);
         int converted_locations = 0;
-        for (int i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
+        for (int i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
             s_ship_data expected_ship = expected.ships[i];
             expected_ship.position = legacy_ships[i].position;
             expected_ship.prior_jump_gate_destination = game::NO_STAR;
             expected_ship.prior_jump_gate_stardate = 0;
             expected_ship.id = game::id_ship{static_cast<uint32_t>(i)};
-            if (!SERIAL::Ship_Star_References_Are_Valid(expected_ship, game::current_state)) {
+            if (!SERIAL::Ship_Star_References_Are_Valid(expected_ship, world)) {
                 expected_ship.status = 5;
                 expected_ship.position.Set(game::NO_SHIP_LOCATION);
                 expected_ship.officer_id = game::NO_LEADER;
             }
             converted_locations += expected_ship.position.kind != game::e_ship_location::at_star;
-            DOCTEST_CHECK(expected_ship == test_ships::Rows(game::current_state)[i]);
+            DOCTEST_CHECK(expected_ship == rows[i]);
         }
-        DOCTEST_CHECK(std::ssize(test_ships::Rows(game::current_state)) == static_cast<int16_t>(game::current_state.ship_slots.size()));
-        for (int i = static_cast<int16_t>(game::current_state.ship_slots.size()); i < ORIGINAL_MAX_SHIPS; ++i) {
-            DOCTEST_CHECK(game::current_state.spare_ship_owners[i] == expected.ships[i].owner);
+        DOCTEST_CHECK(std::ssize(rows) == static_cast<int16_t>(world.ship_slots.size()));
+        for (int i = static_cast<int16_t>(world.ship_slots.size()); i < ORIGINAL_MAX_SHIPS; ++i) {
+            DOCTEST_CHECK(world.spare_ship_owners[i] == expected.ships[i].owner);
         }
         DOCTEST_CHECK(converted_locations > 0);
-        const auto& nebulas = game::current_state.geometry.nebulas;
+        const auto& nebulas = world.geometry.nebulas;
         DOCTEST_CHECK(std::ranges::equal(expected_nebulas, std::span(nebulas).first(ORIGINAL_MAX_NEBULAS)));
         for (const auto& nebula : std::span(nebulas).subspan(ORIGINAL_MAX_NEBULAS)) {
             DOCTEST_CHECK(nebula == s_nebula{});
@@ -1780,16 +1789,16 @@ DOCTEST_TEST_CASE("detached save captures its owner and a late load failure rest
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::committed_state.values.Read(variable).bool_value == value.bool_value);
 }
 
-DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata on a failed load") {
+DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "version 9 preserves game origin and rolls back world metadata on a failed load") {
     auto state = std::make_unique<State_>();
-    Bind_State_(*state);
-    Fill_State_(*state);
-    for (auto& player : game::current_state.players) player.won_council_vote = 0;
-    game::current_state.players[1].won_council_vote = 1;
+    Bind_State_(world, *state);
+    Fill_State_(world, *state);
+    for (auto& player : world.players) player.won_council_vote = 0;
+    world.players[1].won_council_vote = 1;
     config::s_config_state default_config;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&default_config));
     DOCTEST_REQUIRE(config::Commit_State(&default_config));
-    auto& active_config = game::Ensure_Game_Runtime(game::current_game).ruleset.config;
+    auto& active_config = game::Ensure_Game_Runtime(owner).ruleset.config;
     active_config.baseline.effective.state = default_config;
     active_config.required_mods.clear();
     game_origin::state = {};
@@ -1799,18 +1808,18 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
     SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test save overflow");
     const char description[37] = "Origin round trip";
     const auto saved_session = game::current_session;
-    DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+    DOCTEST_REQUIRE(SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
         game_origin::state, &writer, description, 123));
     bytes.resize(writer.Length());
     const size_t origin_offset = bytes.size() -
         (MAX_SHIPS - MOX::NUM_SHIPS) - SAVEGAME::SECTION_HEADER_SIZE - game_origin::SERIALIZED_SIZE;
     game_origin::state.date = {2027, 1, 2};
     strlcpy(game_origin::state.player_names, "_different", sizeof(game_origin::state.player_names));
-    game::current_state.council = {};
-    game::current_state.players[1].won_council_vote = 0;
-    game::current_state.stardate = 35900;
-    game::current_state.random_seed = 456;
-    game::current_state.rules = {};
+    world.council = {};
+    world.players[1].won_council_vote = 0;
+    world.stardate = 35900;
+    world.random_seed = 456;
+    world.rules = {};
     game::s_session_state hotseat_session{};
     hotseat_session.local_player = game::id_player{1};
     hotseat_session.game_type = 1;
@@ -1819,7 +1828,7 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
     s_settings settings = {};
     uint32_t seed = 0;
     SERIAL::Reader_ reader(bytes.data(), bytes.size(), "test save underflow", true);
-    DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &reader, &metadata, &settings, &seed));
+    DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &seed));
     DOCTEST_CHECK(metadata.version == 9);
     DOCTEST_CHECK(metadata.game_type == saved_session.game_type);
     DOCTEST_CHECK(game::current_session.game_type == 1);
@@ -1827,12 +1836,12 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
     DOCTEST_CHECK(game::current_session.map == saved_session.map);
     DOCTEST_CHECK(game::current_session.save_load_ui_lock_code == 0xBEEF);
     DOCTEST_CHECK(game::current_session.Save_Load_UI_Locked());
-    DOCTEST_CHECK(game::current_state.stardate == 35123);
-    DOCTEST_CHECK(game::current_state.stardate == metadata.stardate);
-    DOCTEST_CHECK(game::current_state.random_seed == 123);
-    DOCTEST_CHECK(game::current_state.rules == MOX::Read_Rules(settings));
-    DOCTEST_CHECK(game::current_state.council.next_meeting_turn == 1777);
-    DOCTEST_CHECK(council::Accepted_Winner(game::current_state) == game::id_player{1});
+    DOCTEST_CHECK(world.stardate == 35123);
+    DOCTEST_CHECK(world.stardate == metadata.stardate);
+    DOCTEST_CHECK(world.random_seed == 123);
+    DOCTEST_CHECK(world.rules == MOX::Read_Rules(settings));
+    DOCTEST_CHECK(world.council.next_meeting_turn == 1777);
+    DOCTEST_CHECK(council::Accepted_Winner(world) == game::id_player{1});
     DOCTEST_CHECK(game_origin::state.date.year == 2026);
     DOCTEST_CHECK(game_origin::state.date.month == 11);
     DOCTEST_CHECK(game_origin::state.date.day == 29);
@@ -1851,17 +1860,17 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
         }
         game_origin::state.date = {2027, 1, 2};
         const game::s_history_metadata prior_history{19, 345, 12, 23, 34, 45};
-        game::current_state.history_metadata = prior_history;
+        world.history_metadata = prior_history;
         game::s_galaxy_geometry prior_geometry{.max_x = 900, .max_y = 800, .nebula_count = 1};
         prior_geometry.nebulas[0] = {80, 90, 4};
-        game::current_state.geometry = prior_geometry;
+        world.geometry = prior_geometry;
         constexpr game::s_council_progression prior_council{game::e_council_phase::convened, 32};
-        game::current_state.council = prior_council;
-        game::current_state.players[1].won_council_vote = 0;
-        game::current_state.stardate = 35901;
-        game::current_state.random_seed = 789;
+        world.council = prior_council;
+        world.players[1].won_council_vote = 0;
+        world.stardate = 35901;
+        world.random_seed = 789;
         const game::s_game_rules prior_rules{.game_difficulty = 3, .start_of_game_seed = 987};
-        game::current_state.rules = prior_rules;
+        world.rules = prior_rules;
         auto prior_session = game::current_session;
         prior_session.local_player = game::id_player{1};
         prior_session.save_load_ui_lock_code = 0;
@@ -1872,16 +1881,16 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
         game::current_session = prior_session;
         SERIAL::Reader_ invalid(changed.data(), changed.size(), "test save underflow", true);
         std::string error;
-        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(game::current_game, &invalid, &metadata, &settings, &seed, &error));
+        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(owner, &invalid, &metadata, &settings, &seed, &error));
         DOCTEST_CHECK(error.find("game origin") != std::string::npos);
-        DOCTEST_CHECK(game::current_state.history_metadata == prior_history);
-        DOCTEST_CHECK(game::current_state.geometry == prior_geometry);
-        DOCTEST_CHECK(game::current_state.council == prior_council);
-        DOCTEST_CHECK(game::current_state.stardate == 35901);
-        DOCTEST_CHECK(game::current_state.random_seed == 789);
-        DOCTEST_CHECK(game::current_state.rules == prior_rules);
+        DOCTEST_CHECK(world.history_metadata == prior_history);
+        DOCTEST_CHECK(world.geometry == prior_geometry);
+        DOCTEST_CHECK(world.council == prior_council);
+        DOCTEST_CHECK(world.stardate == 35901);
+        DOCTEST_CHECK(world.random_seed == 789);
+        DOCTEST_CHECK(world.rules == prior_rules);
         DOCTEST_CHECK(game::current_session == prior_session);
-        DOCTEST_CHECK(game::current_state.players[1].won_council_vote == 0);
+        DOCTEST_CHECK(world.players[1].won_council_vote == 0);
         DOCTEST_CHECK(game_origin::state.date.year == 2027);
         DOCTEST_CHECK(game_origin::state.date.month == 1);
         DOCTEST_CHECK(game_origin::state.date.day == 2);
@@ -1889,17 +1898,17 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
     }
 }
 
-DOCTEST_TEST_CASE("multiplayer saves preserve remaining creation allowances and failed loads restore them") {
+DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "multiplayer saves preserve remaining creation allowances and failed loads restore them") {
     auto storage = std::make_unique<State_>();
-    Bind_State_(*storage);
-    Fill_State_(*storage);
+    Bind_State_(world, *storage);
+    Fill_State_(world, *storage);
     config::s_config_state defaults;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&defaults));
     DOCTEST_REQUIRE(config::Commit_State(&defaults));
-    auto& active_config = game::Ensure_Game_Runtime(game::current_game).ruleset.config;
+    auto& active_config = game::Ensure_Game_Runtime(owner).ruleset.config;
     active_config.baseline.effective.state = defaults;
     active_config.required_mods.clear();
-    auto& state = game::current_state;
+    auto& state = world;
     for (auto& queue : state.colony_reservations) queue.clear();
     state.creation_budget.enabled = true;
     state.creation_budget.peer = MOX::local_player;
@@ -1913,7 +1922,7 @@ DOCTEST_TEST_CASE("multiplayer saves preserve remaining creation allowances and 
     std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
     SERIAL::Writer_ writer(bytes.data(), bytes.size(), "allowance save overflow");
     std::string error;
-    DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+    DOCTEST_REQUIRE(SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
         game_origin::state, &writer, description, 123, &error));
     bytes.resize(writer.Length());
     SAVEGAME::s_metadata metadata{};
@@ -1921,7 +1930,7 @@ DOCTEST_TEST_CASE("multiplayer saves preserve remaining creation allowances and 
     uint32_t seed = 0;
     state.creation_budget.ships[1] = 1;
     SERIAL::Reader_ reader(bytes.data(), bytes.size(), "allowance save underflow", true);
-    DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &reader, &metadata, &settings, &seed, &error));
+    DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &seed, &error));
     DOCTEST_CHECK(state.creation_budget == expected);
     DOCTEST_CHECK(reader.Remaining() == 0);
     DOCTEST_CHECK(seed == 123);
@@ -1940,76 +1949,76 @@ DOCTEST_TEST_CASE("multiplayer saves preserve remaining creation allowances and 
         state.creation_budget.ships[1] = 1;
         const auto before = state.creation_budget;
         SERIAL::Reader_ bad(invalid.data(), invalid.size(), "allowance save underflow", true);
-        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(game::current_game, &bad, &metadata, &settings, &seed, &error));
+        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(owner, &bad, &metadata, &settings, &seed, &error));
         DOCTEST_CHECK(state.creation_budget == before);
         DOCTEST_CHECK(error.find("creation allowances") != std::string::npos);
     }
 }
 
-DOCTEST_TEST_CASE("save versions 5 and 6 preserve ship limits and fixed location ranges") {
+DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "save versions 5 and 6 preserve ship limits and fixed location ranges") {
     auto expected = std::make_unique<State_>();
     auto actual = std::make_unique<State_>();
-    Bind_State_(*expected);
-    Fill_State_(*expected);
+    Bind_State_(world, *expected);
+    Fill_State_(world, *expected);
     config::s_config_state default_config;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&default_config));
     DOCTEST_REQUIRE(config::Commit_State(&default_config));
-    auto& active_config = game::Ensure_Game_Runtime(game::current_game).ruleset.config;
+    auto& active_config = game::Ensure_Game_Runtime(owner).ruleset.config;
     active_config.baseline.effective.state = default_config;
     active_config.required_mods.clear();
 
-    ship_slots::Resize(game::current_state, MAX_SHIPS);
+    ship_slots::Resize(world, MAX_SHIPS);
     expected->ships[0].position.Set({game::e_ship_location::in_flight, game::id_star{0}});
     expected->ships[8999].position.Set({game::e_ship_location::in_wormhole, game::id_star{1}});
     expected->ships[MAX_SHIPS - 1].position.Set({game::e_ship_location::in_flight, game::id_star{511}});
     expected->ships[MAX_SHIPS - 1].prior_jump_gate_destination = game::id_star{511};
-    test_ships::Rows(game::current_state).assign(expected->ships, expected->ships + MAX_SHIPS);
-    game::current_state.next_ship_id = MAX_SHIPS;
+    rows.assign(expected->ships, expected->ships + MAX_SHIPS);
+    world.next_ship_id = MAX_SHIPS;
 
     auto bytes = std::make_unique<uint8_t[]>(SAVEGAME::BUFFER_CAPACITY);
     SERIAL::Writer_ writer(bytes.get(), SAVEGAME::BUFFER_CAPACITY, "test save overflow");
     const char description[37] = "Ship capacity boundary";
-    DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+    DOCTEST_REQUIRE(SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
         game_origin::state, &writer, description, 0x12345678));
     DOCTEST_CHECK((writer.Length() <= SAVEGAME::BUFFER_CAPACITY));
 
-    Bind_State_(*actual);
-    Clear_State_(*actual);
+    Bind_State_(world, *actual);
+    Clear_State_(world, *actual);
     SERIAL::Reader_ reader(bytes.get(), writer.Length(), "test save underflow");
     SAVEGAME::s_metadata metadata = {};
     s_settings settings = {};
     uint32_t seed = 0;
-    DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &reader, &metadata, &settings, &seed));
+    DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &seed));
     DOCTEST_CHECK((reader.Remaining() == 0));
     DOCTEST_CHECK((metadata.version == SAVEGAME::CURRENT_VERSION));
-    DOCTEST_CHECK(game::current_state.ship_slots.size() == MAX_SHIPS);
-    DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].position == expected->ships[0].position);
-    DOCTEST_CHECK(test_ships::Rows(game::current_state)[8999].position == expected->ships[8999].position);
-    DOCTEST_CHECK(test_ships::Rows(game::current_state)[MAX_SHIPS - 1].position == expected->ships[MAX_SHIPS - 1].position);
-    DOCTEST_CHECK(test_ships::Rows(game::current_state)[MAX_SHIPS - 1].prior_jump_gate_destination == game::id_star{511});
-    DOCTEST_CHECK((test_ships::Rows(game::current_state)[MAX_SHIPS - 1].prior_jump_gate_stardate == 35123));
+    DOCTEST_CHECK(world.ship_slots.size() == MAX_SHIPS);
+    DOCTEST_CHECK(rows[0].position == expected->ships[0].position);
+    DOCTEST_CHECK(rows[8999].position == expected->ships[8999].position);
+    DOCTEST_CHECK(rows[MAX_SHIPS - 1].position == expected->ships[MAX_SHIPS - 1].position);
+    DOCTEST_CHECK(rows[MAX_SHIPS - 1].prior_jump_gate_destination == game::id_star{511});
+    DOCTEST_CHECK((rows[MAX_SHIPS - 1].prior_jump_gate_stardate == 35123));
     DOCTEST_CHECK(seed == 0x12345678);
 
     constexpr size_t version_offset = sizeof(uint32_t) +
         sizeof(SAVEGAME::s_metadata::description) + sizeof(int32_t) + sizeof(int8_t);
     const uint16_t old_version = 5;
-    const uint32_t invalid_old_size = Strip_Leader_Ids_(bytes.get(), Strip_Planet_Ids_(bytes.get(),
-        Pack_Freight_For_Older_Save_(bytes.get(), writer.Length())));
+    const uint32_t invalid_old_size = Strip_Leader_Ids_(world, bytes.get(), Strip_Planet_Ids_(bytes.get(),
+        Pack_Freight_For_Older_Save_(world, bytes.get(), writer.Length())));
     SERIAL::Reader_ wrong_v9_layout(bytes.get(), invalid_old_size, "test save underflow");
-    DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(game::current_game, &wrong_v9_layout, &metadata, &settings, &seed));
+    DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(owner, &wrong_v9_layout, &metadata, &settings, &seed));
     memcpy(bytes.get() + version_offset, &old_version, sizeof(old_version));
     SERIAL::Reader_ invalid_old_reader(bytes.get(), invalid_old_size, "test save underflow");
     DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(
-        game::current_game, &invalid_old_reader, &metadata, &settings, &seed));
+        owner, &invalid_old_reader, &metadata, &settings, &seed));
 
-    Bind_State_(*expected);
-    game::current_state.leaders = Legacy_Leaders_()->leaders;
-    ship_slots::Resize(game::current_state, 9000);
-    game::current_state.next_colony_id = 0;
+    Bind_State_(world, *expected);
+    world.leaders = Legacy_Leaders_()->leaders;
+    ship_slots::Resize(world, 9000);
+    world.next_colony_id = 0;
     SERIAL::Writer_ old_writer(bytes.get(), SAVEGAME::BUFFER_CAPACITY, "test save overflow");
-    DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+    DOCTEST_REQUIRE(SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
         game_origin::state, &old_writer, description, 0x12345678));
-    const uint32_t old_size = Strip_Leader_Ids_(bytes.get(), Strip_Planet_Ids_(bytes.get(), Pack_Freight_For_Older_Save_(bytes.get(), old_writer.Length())));
+    const uint32_t old_size = Strip_Leader_Ids_(world, bytes.get(), Strip_Planet_Ids_(bytes.get(), Pack_Freight_For_Older_Save_(world, bytes.get(), old_writer.Length())));
     memcpy(bytes.get() + version_offset, &old_version, sizeof(old_version));
     const uint32_t tail_size = MAX_SHIPS - MOX::NUM_SHIPS;
     SERIAL::Writer_ optional_header(bytes.get() + old_writer.Length() - tail_size - SAVEGAME::SECTION_HEADER_SIZE,
@@ -2017,25 +2026,25 @@ DOCTEST_TEST_CASE("save versions 5 and 6 preserve ship limits and fixed location
         "test section overflow");
     SAVEGAME::Write_Section_Header(&optional_header, 0, SAVEGAME::SECTION_FORMAT_VERSION, 0, tail_size);
 
-    Bind_State_(*actual);
-    Clear_State_(*actual);
+    Bind_State_(world, *actual);
+    Clear_State_(world, *actual);
     SERIAL::Reader_ old_reader(bytes.get(), old_size, "test save underflow");
-    DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &old_reader, &metadata, &settings, &seed));
+    DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &old_reader, &metadata, &settings, &seed));
     DOCTEST_CHECK((old_reader.Remaining() == 0));
     DOCTEST_CHECK((metadata.version == old_version));
-    DOCTEST_CHECK(game::current_state.next_colony_id == 0);
-    DOCTEST_CHECK(game::current_state.ship_slots.size() == 9000);
-    DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].position.Get() == game::s_ship_location{game::e_ship_location::in_flight, game::id_star{0}}));
-    DOCTEST_CHECK((test_ships::Rows(game::current_state)[8999].position.Get() == game::s_ship_location{game::e_ship_location::in_wormhole, game::id_star{1}}));
-    DOCTEST_CHECK(test_ships::Rows(game::current_state).size() == 9000);
+    DOCTEST_CHECK(world.next_colony_id == 0);
+    DOCTEST_CHECK(world.ship_slots.size() == 9000);
+    DOCTEST_CHECK((rows[0].position.Get() == game::s_ship_location{game::e_ship_location::in_flight, game::id_star{0}}));
+    DOCTEST_CHECK((rows[8999].position.Get() == game::s_ship_location{game::e_ship_location::in_wormhole, game::id_star{1}}));
+    DOCTEST_CHECK(rows.size() == 9000);
 
-    Bind_State_(*expected);
+    Bind_State_(world, *expected);
     std::string error;
     for (int invalid_count : {MAX_SHIPS + 1}) {
-        ship_slots::Resize(game::current_state, invalid_count);
+        ship_slots::Resize(world, invalid_count);
         SERIAL::Writer_ invalid_writer(bytes.get(), SAVEGAME::BUFFER_CAPACITY, "test save overflow");
         DOCTEST_CHECK_FALSE(SAVEGAME::Write_Game(
-            game::current_game, game::current_session, MOX::settings, game_origin::state,
+            owner, game::current_session, MOX::settings, game_origin::state,
             &invalid_writer, description, 0x12345678, &error));
         DOCTEST_CHECK(error == "invalid ship count");
         DOCTEST_CHECK((invalid_writer.Length() == 0));
@@ -2132,15 +2141,15 @@ DOCTEST_TEST_CASE("invasion bonus codec distinguishes catalog slot zero from no 
     }
 }
 
-DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persisted state") {
+DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "latest and version 0 save streams restore the complete persisted state") {
     // Each State_ is over a megabyte, too large for the stack.
     auto expected_state = std::make_unique<State_>();
     auto actual_state = std::make_unique<State_>();
     State_& expected = *expected_state;
     State_& actual = *actual_state;
-    Bind_State_(expected);
-    Fill_State_(expected);
-    const auto expected_leaders = game::current_state.leaders;
+    Bind_State_(world, expected);
+    Fill_State_(world, expected);
+    const auto expected_leaders = world.leaders;
     config::s_config_state default_config;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&default_config));
     DOCTEST_REQUIRE(config::Commit_State(&default_config));
@@ -2182,7 +2191,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     DOCTEST_REQUIRE(config::Track_State_Non_Default_Values(
         &saved_interface_config));
     DOCTEST_REQUIRE(config::Validate_State(&saved_interface_config));
-    auto& active_config = game::Ensure_Game_Runtime(game::current_game).ruleset.config;
+    auto& active_config = game::Ensure_Game_Runtime(owner).ruleset.config;
     active_config.baseline.effective.state = saved_interface_config;
     active_config.required_mods = {
         {"saved-balance", "1.2.0"},
@@ -2194,7 +2203,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     expected.colonies[2].industry_per_worker = 128;
     expected.colonies[3].industry_per_worker = 255;
     expected.planets[0].food_per_farmer = 3;
-    test_planets::Record(0).food_per_farmer = 3;
+    test_planets::Record(0, world).food_per_farmer = 3;
     expected.players[0].tech_applications[TECH_APP_ION_DRIVE] =
         TECH_RESEARCH_STATUS_AVAILABLE;
     expected.players[0].tech_applications[TECH_APP_ION_PULSE_CANNON] =
@@ -2209,7 +2218,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         TECH_RESEARCH_STATUS_UNAVAILABLE;
 
     s_settings expected_settings = MOX::settings;
-    const auto expected_antarans = game::current_state.antarans;
+    const auto expected_antarans = world.antarans;
     s_movable_box expected_boxes[5] = {};
     int16_t expected_box_order[5] = {};
     s_MSG expected_messages[MAX_MESSAGES] = {};
@@ -2232,9 +2241,9 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     expected.players[0].settlers[MAX_FREIGHTED_SETTLERS - 1] = SERIAL::Decode_Packed_Settler(0x123456789ABCDEF0ull);
     const uint16_t legacy_crew_experience = expected.ships[0].crew_experience;
     expected.ships[0].crew_experience = UINT16_MAX;
-    test_ships::Rows(game::current_state)[0].crew_experience = UINT16_MAX;
-    auto expected_legacy_reports = game::current_state.reports;
-    std::ranges::transform(game::current_state.messages, expected_legacy_messages, &s_message::View);
+    rows[0].crew_experience = UINT16_MAX;
+    auto expected_legacy_reports = world.reports;
+    std::ranges::transform(world.messages, expected_legacy_messages, &s_message::View);
     for (s_MSG& message : expected_legacy_messages) {
         switch (message.msg_type) {
             case MSG_TYPE_LOST_SHIP:
@@ -2271,16 +2280,16 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     }
 
     expected.planets[358].star_id = game::id_star{static_cast<uint32_t>(511)};
-    test_planets::Record(358).star_id = game::id_star{static_cast<uint32_t>(511)};
+    test_planets::Record(358, world).star_id = game::id_star{511};
     expected.stars[70].wormhole_star_id = game::id_star{static_cast<uint32_t>(510)};
     expected.stars[70].next_wfi_in_list = game::id_star{static_cast<uint32_t>(509)};
-    test_stars::Set(70, expected.stars[70]);
+    test_stars::Set(70, expected.stars[70], world);
     expected.players[0].offensive_stagepoint = game::id_star{508};
     expected.players[0].diplomacy_system[1] = game::id_star{509};
     expected.players[0].diplomacy_proposal_system_bribe[1] = game::id_star{510};
-    std::get<s_report_sabotage>(game::current_state.reports[2].payload).planet_id = game::id_planet{359};
-    std::get<s_report_enemy_sabotage>(game::current_state.reports[3].payload).planet_id = game::id_planet{358};
-    for (auto& entry : game::current_state.messages) {
+    std::get<s_report_sabotage>(world.reports[2].payload).planet_id = game::id_planet{359};
+    std::get<s_report_enemy_sabotage>(world.reports[3].payload).planet_id = game::id_planet{358};
+    for (auto& entry : world.messages) {
         auto message = entry.View();
         switch (message.msg_type) {
             case MSG_TYPE_COLONY:
@@ -2329,35 +2338,35 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     enroute_msg.u.colony.planet_id = game::id_planet{359};
     enroute_msg.u.colony.subtype = MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE;
     enroute_msg.u.colony.c.settlers_enroute = {300, 7};
-    game::current_state.messages[MAX_MESSAGES - 1] = s_message(enroute_msg);
+    world.messages[MAX_MESSAGES - 1] = s_message(enroute_msg);
 
     memcpy(expected_boxes, MOX::moveable_box, sizeof(MOX::moveable_box));
     memcpy(expected_box_order, MOX::moveable_box_order, sizeof(MOX::moveable_box_order));
-    const auto expected_history = game::current_state.history_metadata;
-    const auto expected_reports = game::current_state.reports;
-    const auto expected_events = game::current_state.events.records;
-    std::ranges::transform(game::current_state.messages, expected_messages, &s_message::View);
-    std::ranges::copy(game::current_state.report_progress.something_interesting_happened, expected_interesting);
-    std::ranges::copy(game::current_state.report_progress.done_colonize_check, expected_colonize_check);
-    std::ranges::copy(game::current_state.first_message, expected_first_msg);
-    std::ranges::copy(game::current_state.message_capacity, expected_max_msgs);
-    std::ranges::copy(game::current_state.message_count, expected_n_msgs);
+    const auto expected_history = world.history_metadata;
+    const auto expected_reports = world.reports;
+    const auto expected_events = world.events.records;
+    std::ranges::transform(world.messages, expected_messages, &s_message::View);
+    std::ranges::copy(world.report_progress.something_interesting_happened, expected_interesting);
+    std::ranges::copy(world.report_progress.done_colonize_check, expected_colonize_check);
+    std::ranges::copy(world.first_message, expected_first_msg);
+    std::ranges::copy(world.message_capacity, expected_max_msgs);
+    std::ranges::copy(world.message_count, expected_n_msgs);
 
     uint8_t* versioned = static_cast<uint8_t*>(malloc(SAVEGAME::BUFFER_CAPACITY));
     DOCTEST_REQUIRE(versioned != nullptr);
     SERIAL::Writer_ writer(versioned, SAVEGAME::BUFFER_CAPACITY, "test save overflow");
     char description[37] = "Exhaustive save state";
     constexpr uint32_t random_seed = 0xCAFEBABE;
-    for (uint32_t i = 0; i < game::current_state.next_colony_id; ++i) {
+    for (uint32_t i = 0; i < world.next_colony_id; ++i) {
         expected.colonies[i].id = game::id_colony{i};
-        test_colonies::Set(i, expected.colonies[i]);
+        test_colonies::Set(i, expected.colonies[i], world);
         expected.planets[i].colony_id = game::id_colony{i};
-        test_planets::Record(i).colony_id = game::id_colony{i};
+        test_planets::Record(i, world).colony_id = game::id_colony{i};
     }
-    std::copy(std::begin(expected.players), std::end(expected.players), game::current_state.players.begin());
+    std::copy(std::begin(expected.players), std::end(expected.players), world.players.begin());
     TEST_LUA_SAVE::finalize_fingerprint_count = 0;
     DOCTEST_REQUIRE(SAVEGAME::Write_Game(
-        game::current_game, game::current_session, MOX::settings, game_origin::state,
+        owner, game::current_session, MOX::settings, game_origin::state,
         &writer, description, random_seed));
     DOCTEST_CHECK(TEST_LUA_SAVE::finalize_fingerprint_count == 1);
     DOCTEST_CHECK((writer.Length() < SAVEGAME::BUFFER_CAPACITY));
@@ -2382,22 +2391,22 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         sizeof(s_settings) + sizeof(uint32_t) + sizeof(int16_t);
     constexpr size_t old_colony_size = 0x169;
     auto packed = std::vector<uint8_t>(versioned, versioned + writer.Length());
-    const auto packed_size = Pack_Freight_For_Older_Save_(packed.data(), packed.size());
-    uint32_t previous_colony_format_size = packed_size - 4 - 7 * game::current_state.next_colony_id;
+    const auto packed_size = Pack_Freight_For_Older_Save_(world, packed.data(), packed.size());
+    uint32_t previous_colony_format_size = packed_size - 4 - 7 * world.next_colony_id;
     uint8_t* previous_colony_format = static_cast<uint8_t*>(malloc(previous_colony_format_size));
     DOCTEST_REQUIRE(previous_colony_format != nullptr);
     memcpy(previous_colony_format, packed.data(), colonies_offset);
-    for (int i = 0; i < game::current_state.next_colony_id; ++i) {
+    for (int i = 0; i < world.next_colony_id; ++i) {
         auto* output = previous_colony_format + colonies_offset + i * old_colony_size;
         const auto* input = packed.data() + colonies_offset + 4 + i * SERIAL::COLONY_BYTES + 4;
         memcpy(output, input, 4);
         memcpy(output + 4, input + 6, old_colony_size - 4);
     }
-    memcpy(previous_colony_format + colonies_offset + game::current_state.next_colony_id * old_colony_size,
-        packed.data() + colonies_offset + 4 + game::current_state.next_colony_id * SERIAL::COLONY_BYTES,
-        packed_size - colonies_offset - 4 - game::current_state.next_colony_id * SERIAL::COLONY_BYTES);
+    memcpy(previous_colony_format + colonies_offset + world.next_colony_id * old_colony_size,
+        packed.data() + colonies_offset + 4 + world.next_colony_id * SERIAL::COLONY_BYTES,
+        packed_size - colonies_offset - 4 - world.next_colony_id * SERIAL::COLONY_BYTES);
     previous_colony_format_size = Strip_Planet_Ids_(previous_colony_format, previous_colony_format_size, old_colony_size);
-    previous_colony_format_size = Strip_Leader_Ids_(previous_colony_format, previous_colony_format_size);
+    previous_colony_format_size = Strip_Leader_Ids_(world, previous_colony_format, previous_colony_format_size);
     SERIAL::Reader_ extension_reader(versioned + extension_offset,
         extension_size,
         "test extension underflow");
@@ -2435,7 +2444,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS) *
         sizeof(uint64_t);
     const uint32_t jump_gate_redirect_state_size =
-        static_cast<int16_t>(game::current_state.ship_slots.size()) * (sizeof(int16_t) + sizeof(int32_t));
+        static_cast<int16_t>(world.ship_slots.size()) * (sizeof(int16_t) + sizeof(int32_t));
     const uint32_t version_one_size = previous_colony_format_size -
         jump_gate_redirect_state_size - freight_capacity_state_size -
         antaran_runtime_state_size - extension_size;
@@ -2451,10 +2460,10 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     uint8_t* short_nebula_save = static_cast<uint8_t*>(malloc(SAVEGAME::BUFFER_CAPACITY));
     DOCTEST_REQUIRE(short_nebula_save != nullptr);
     SERIAL::Writer_ short_nebula_writer(short_nebula_save, SAVEGAME::BUFFER_CAPACITY, "test save overflow");
-    game::current_state.geometry.nebula_count = ORIGINAL_MAX_NEBULAS;
-    SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+    world.geometry.nebula_count = ORIGINAL_MAX_NEBULAS;
+    SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
         game_origin::state, &short_nebula_writer, description, random_seed);
-    game::current_state.geometry.nebula_count = MAX_NEBULAS;
+    world.geometry.nebula_count = MAX_NEBULAS;
     DOCTEST_CHECK((writer.Length() - short_nebula_writer.Length() ==
         (MAX_NEBULAS - ORIGINAL_MAX_NEBULAS) * SERIAL::NEBULA_BYTES));
     free(short_nebula_save);
@@ -2507,11 +2516,11 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
 
     TEST_CONFIG_SNAPSHOT::commit_count = 0;
     for (int format = 0; format < 3; ++format) {
-        Bind_State_(actual);
-        Clear_State_(actual);
-        orion2re::lua::game::Reset_Ship_Generations(game::current_state);
-        DOCTEST_REQUIRE(orion2re::lua::game::Advance_Ship_Generation(game::current_state, 0));
-        DOCTEST_REQUIRE(orion2re::lua::game::Advance_Ship_Generation(game::current_state, 0));
+        Bind_State_(world, actual);
+        Clear_State_(world, actual);
+        orion2re::lua::game::Reset_Ship_Generations(world);
+        DOCTEST_REQUIRE(orion2re::lua::game::Advance_Ship_Generation(world, 0));
+        DOCTEST_REQUIRE(orion2re::lua::game::Advance_Ship_Generation(world, 0));
         const uint8_t* data = format == 0 ? versioned : format == 1 ? legacy
                                                                     : version_zero;
         uint32_t size = format == 0 ? writer.Length() : format == 1 ? legacy_size
@@ -2521,13 +2530,13 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         s_settings loaded_settings = {};
         uint32_t loaded_seed = 0;
 
-        DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &reader, &metadata, &loaded_settings, &loaded_seed));
-        if (format == 0 && !game::current_state.creation_budget.enabled) {
-            const auto& loaded = game::current_state;
+        DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &reader, &metadata, &loaded_settings, &loaded_seed));
+        if (format == 0 && !world.creation_budget.enabled) {
+            const auto& loaded = world;
             DOCTEST_REQUIRE(loaded.ship_slots.size() < MAX_SHIPS);
             constexpr game::owner_slot antaran{NONPLAYER_SHIP_TYPE_ANTARAN};
             int quota = 0;
-            for (const auto& count : game::current_state.antarans.offensive_ships) quota += count;
+            for (const auto& count : loaded.antarans.offensive_ships) quota += count;
             quota = quota > 20 ? 20 : std::max(quota, 0) + 2;
             int saved_reservations = 0;
             int tail_reservations = 0;
@@ -2543,7 +2552,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
             DOCTEST_CHECK(ship_slots::Owner(loaded, first_spawn) == antaran);
             if (saved_reservations == 0) DOCTEST_CHECK(first_spawn == loaded.ship_slots.size());
         } else if (format == 0) {
-            const auto& loaded = game::current_state;
+            const auto& loaded = world;
             DOCTEST_CHECK(loaded.creation_budget.enabled);
             DOCTEST_CHECK(loaded.creation_budget.nonplayer_ships > 0);
             DOCTEST_CHECK(entity_allocation::Valid(loaded, loaded.creation_budget));
@@ -2552,13 +2561,13 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
             DOCTEST_CHECK(ship_slots::Available(loaded, row));
         }
         const std::string loaded_config_message =
-            SAVEGAME::Consume_Loaded_Config_Message(game::current_game);
+            SAVEGAME::Consume_Loaded_Config_Message(owner);
         if (format == 0) {
             DOCTEST_CHECK(
                 loaded_config_message ==
                 "Loaded config: saved-balance, saved-assets");
             DOCTEST_CHECK(
-                SAVEGAME::Consume_Loaded_Config_Message(game::current_game).empty());
+                SAVEGAME::Consume_Loaded_Config_Message(owner).empty());
         } else {
             DOCTEST_CHECK((loaded_config_message.empty()));
         }
@@ -2585,56 +2594,56 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         DOCTEST_CHECK(metadata.has_ship_slot_reservations == (format == 0));
         DOCTEST_CHECK((memcmp(metadata.description, description, sizeof(description)) == 0));
         DOCTEST_CHECK((metadata.stardate == 35123));
-        DOCTEST_CHECK(game::current_state.stardate == metadata.stardate);
+        DOCTEST_CHECK(world.stardate == metadata.stardate);
         DOCTEST_CHECK((metadata.game_type == 2));
         DOCTEST_CHECK(loaded_seed == random_seed);
         DOCTEST_CHECK(memcmp(&loaded_settings, &expected_settings, sizeof(expected_settings)) == 0);
         if (format == 0) {
-            Check_Versioned_State_(expected, actual);
-            DOCTEST_CHECK(game::current_state.leaders == expected_leaders);
-            DOCTEST_CHECK((game::current_state.colonies.at(game::id_colony{0}).industry_per_worker == 0));
-            DOCTEST_CHECK((game::current_state.colonies.at(game::id_colony{1}).industry_per_worker == 127));
-            DOCTEST_CHECK((game::current_state.colonies.at(game::id_colony{2}).industry_per_worker == 128));
-            DOCTEST_CHECK((game::current_state.colonies.at(game::id_colony{3}).industry_per_worker == 255));
-            DOCTEST_CHECK(test_ships::Rows(game::current_state)[511].prior_jump_gate_destination == game::id_star{511});
-            DOCTEST_CHECK((test_ships::Rows(game::current_state)[511].prior_jump_gate_stardate == 35123));
-            DOCTEST_CHECK((game::current_state.players[0]
+            Check_Versioned_State_(world, expected);
+            DOCTEST_CHECK(world.leaders == expected_leaders);
+            DOCTEST_CHECK((world.colonies.at(game::id_colony{0}).industry_per_worker == 0));
+            DOCTEST_CHECK((world.colonies.at(game::id_colony{1}).industry_per_worker == 127));
+            DOCTEST_CHECK((world.colonies.at(game::id_colony{2}).industry_per_worker == 128));
+            DOCTEST_CHECK((world.colonies.at(game::id_colony{3}).industry_per_worker == 255));
+            DOCTEST_CHECK(rows[511].prior_jump_gate_destination == game::id_star{511});
+            DOCTEST_CHECK((rows[511].prior_jump_gate_stardate == 35123));
+            DOCTEST_CHECK((world.players[0]
                               .tech_applications[TECH_APP_ION_DRIVE] ==
                 TECH_RESEARCH_STATUS_AVAILABLE));
-            DOCTEST_CHECK((game::current_state.players[0]
+            DOCTEST_CHECK((world.players[0]
                               .tech_applications[TECH_APP_ION_PULSE_CANNON] ==
                 TECH_RESEARCH_STATUS_UNAVAILABLE));
-            DOCTEST_CHECK((game::current_state.players[0]
+            DOCTEST_CHECK((world.players[0]
                               .tech_applications[TECH_APP_PHASOR] ==
                 TECH_RESEARCH_STATUS_UNAVAILABLE));
-            DOCTEST_CHECK((game::current_state.players[0]
+            DOCTEST_CHECK((world.players[0]
                               .tech_applications[TECH_APP_PHASOR_RIFLE] ==
                 TECH_RESEARCH_STATUS_AVAILABLE));
-            DOCTEST_CHECK((game::current_state.players[0]
+            DOCTEST_CHECK((world.players[0]
                               .tech_applications[TECH_APP_CLOAKING_DEVICE] ==
                 TECH_RESEARCH_STATUS_AVAILABLE));
-            DOCTEST_CHECK((game::current_state.players[0]
+            DOCTEST_CHECK((world.players[0]
                               .tech_applications[TECH_APP_STASIS_FIELD] ==
                 TECH_RESEARCH_STATUS_UNAVAILABLE));
-            DOCTEST_CHECK(game::current_state.players[0].home_planet_id == game::id_planet{70000});
-            DOCTEST_CHECK(game::current_state.players[1].home_planet_id == game::NO_PLANET);
-            DOCTEST_CHECK(game::current_state.players[0].sneak_attack_planet == game::id_planet{73000});
-            DOCTEST_CHECK(game::current_state.players[0].opportunity_planet_id[MAX_PLAYERS - 1] == game::id_planet{80000});
-            DOCTEST_CHECK(game::current_state.players[1].sneak_attack_planet == game::NO_PLANET);
-            DOCTEST_CHECK(game::current_state.players[1].opportunity_planet_id[0] == game::NO_PLANET);
-            DOCTEST_CHECK(game::current_state.players[0].settlers[0].source_colony == game::id_colony{699});
-            DOCTEST_CHECK(game::current_state.players[0].settlers[0].destination == game::id_planet{70000});
+            DOCTEST_CHECK(world.players[0].home_planet_id == game::id_planet{70000});
+            DOCTEST_CHECK(world.players[1].home_planet_id == game::NO_PLANET);
+            DOCTEST_CHECK(world.players[0].sneak_attack_planet == game::id_planet{73000});
+            DOCTEST_CHECK(world.players[0].opportunity_planet_id[MAX_PLAYERS - 1] == game::id_planet{80000});
+            DOCTEST_CHECK(world.players[1].sneak_attack_planet == game::NO_PLANET);
+            DOCTEST_CHECK(world.players[1].opportunity_planet_id[0] == game::NO_PLANET);
+            DOCTEST_CHECK(world.players[0].settlers[0].source_colony == game::id_colony{699});
+            DOCTEST_CHECK(world.players[0].settlers[0].destination == game::id_planet{70000});
         } else {
-            DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(game::current_state, 0) == 1);
+            DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(world, 0) == 1);
             DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(
-                game::current_state,
-                              static_cast<int16_t>(game::current_state.ship_slots.size()) - 1) == 1);
+                world,
+                              static_cast<int16_t>(world.ship_slots.size()) - 1) == 1);
             expected.ships[0].crew_experience = legacy_crew_experience;
-            Check_Legacy_State_Except_Players_(expected, actual);
+            Check_Legacy_State_Except_Players_(world, expected);
             expected.ships[0].crew_experience = UINT16_MAX;
             for (int player_idx = 0; player_idx < MAX_PLAYERS; ++player_idx) {
                 const s_ship_design& sixth_design =
-                    game::current_state.players[player_idx].ship_designs[SHIP_SIZE_DOOM_STAR];
+                    world.players[player_idx].ship_designs[SHIP_SIZE_DOOM_STAR];
                 DOCTEST_CHECK((sixth_design.ship_type == SHIP_TYPE_COMBAT));
                 DOCTEST_CHECK((sixth_design.size == SHIP_SIZE_DOOM_STAR));
                 DOCTEST_CHECK(sixth_design.previous_owner == game::owner_slot{player_idx});
@@ -2643,23 +2652,23 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
                             ? 0x2B
                             : 0)));
             }
-            DOCTEST_CHECK(game::current_state.players[0].settlers[0] == SERIAL::Decode_Packed_Settler(0x00007C1700F2FFFFull));
-            DOCTEST_CHECK(game::current_state.players[0].settlers[0].source_colony == game::NO_COLONY);
-            DOCTEST_CHECK(game::current_state.players[0].settlers[1] == SERIAL::Decode_Packed_Settler(0x0000A01400730027ull));
-            DOCTEST_CHECK(game::current_state.players[0].settlers[24] == SERIAL::Decode_Packed_Settler(0x0000A58E00130067ull));
-            DOCTEST_CHECK(game::current_state.players[7].settlers[0] == SERIAL::Decode_Packed_Settler(0x0000478B00CD000Aull));
-            DOCTEST_CHECK(game::current_state.players[7].settlers[24] == SERIAL::Decode_Packed_Settler(0x0000D81700EE00D1ull));
+            DOCTEST_CHECK(world.players[0].settlers[0] == SERIAL::Decode_Packed_Settler(0x00007C1700F2FFFFull));
+            DOCTEST_CHECK(world.players[0].settlers[0].source_colony == game::NO_COLONY);
+            DOCTEST_CHECK(world.players[0].settlers[1] == SERIAL::Decode_Packed_Settler(0x0000A01400730027ull));
+            DOCTEST_CHECK(world.players[0].settlers[24] == SERIAL::Decode_Packed_Settler(0x0000A58E00130067ull));
+            DOCTEST_CHECK(world.players[7].settlers[0] == SERIAL::Decode_Packed_Settler(0x0000478B00CD000Aull));
+            DOCTEST_CHECK(world.players[7].settlers[24] == SERIAL::Decode_Packed_Settler(0x0000D81700EE00D1ull));
             DOCTEST_CHECK((Is_Zero_(
-                &game::current_state.players[0].settlers[ORIGINAL_MAX_FREIGHTED_SETTLERS],
+                &world.players[0].settlers[ORIGINAL_MAX_FREIGHTED_SETTLERS],
                 (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS) *
-                    sizeof(game::current_state.players[0].settlers[0]))));
+                    sizeof(world.players[0].settlers[0]))));
         }
         auto expected_loaded_antarans = expected_antarans;
         if (format != 0) {
             expected_loaded_antarans.offensive_titan_built = 0;
             expected_loaded_antarans.offensive_limit_exhausted_mask = 0;
         }
-        DOCTEST_CHECK(game::current_state.antarans == expected_loaded_antarans);
+        DOCTEST_CHECK(world.antarans == expected_loaded_antarans);
         auto expected_system_box = expected_boxes[0];
         if (format != 0) {
             // The classic fixture's patterned box slot does not name a live star.
@@ -2669,27 +2678,27 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         DOCTEST_CHECK(memcmp(&MOX::moveable_box[0], &expected_system_box, sizeof(expected_system_box)) == 0);
         DOCTEST_CHECK(memcmp(MOX::moveable_box + 1, expected_boxes + 1, 4 * sizeof(s_movable_box)) == 0);
         DOCTEST_CHECK(memcmp(MOX::moveable_box_order, expected_box_order, sizeof(MOX::moveable_box_order)) == 0);
-        DOCTEST_CHECK(game::current_state.history_metadata == (format == 0 ? expected_history : expected_legacy_history));
-        DOCTEST_CHECK(game::current_state.reports == (format == 0 ? expected_reports : expected_legacy_reports));
+        DOCTEST_CHECK(world.history_metadata == (format == 0 ? expected_history : expected_legacy_history));
+        DOCTEST_CHECK(world.reports == (format == 0 ? expected_reports : expected_legacy_reports));
         for (int type = 0; type < EVENT_COUNT; ++type) {
             DOCTEST_CAPTURE(type);
             auto event = expected_events[type];
-            SERIAL::Import_Event_Ship_Target(game::current_state, event, type);
-            DOCTEST_CHECK(game::current_state.events.records[type] == event);
+            SERIAL::Import_Event_Ship_Target(world, event, type);
+            DOCTEST_CHECK(world.events.records[type] == event);
         }
         for (int i = 0; i < MAX_MESSAGES; ++i) {
             DOCTEST_CAPTURE(i);
             auto message = format == 0 ? expected_messages[i] : expected_legacy_messages[i];
-            if (format != 0) SERIAL::Import_Legacy_Notice_Ships(game::current_state, message, 0, 0);
+            if (format != 0) SERIAL::Import_Legacy_Notice_Ships(world, message, 0, 0);
             const auto expected_message = s_message(message);
-            const auto& loaded_message = game::current_state.messages[i];
+            const auto& loaded_message = world.messages[i];
             DOCTEST_CAPTURE(format);
             DOCTEST_CAPTURE(int(loaded_message.View().msg_type));
             DOCTEST_CAPTURE(int(message.msg_type));
             DOCTEST_CHECK(int(loaded_message.priority) == int(message.priority));
             DOCTEST_CHECK(loaded_message == expected_message);
         }
-        const auto& progress = game::current_state.report_progress;
+        const auto& progress = world.report_progress;
         for (size_t byte = 0; byte < std::size(expected_interesting); ++byte) {
             DOCTEST_CAPTURE(format);
             DOCTEST_CAPTURE(byte);
@@ -2705,32 +2714,32 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         for (int i = 0; i < MAX_PLAYERS; ++i) {
             DOCTEST_CAPTURE(format);
             DOCTEST_CAPTURE(i);
-            DOCTEST_CHECK(int(game::current_state.first_message[i]) == int(expected_first_msg[i]));
-            DOCTEST_CHECK(int(game::current_state.message_capacity[i]) == int(expected_max_msgs[i]));
-            DOCTEST_CHECK(int(game::current_state.message_count[i]) == int(expected_n_msgs[i]));
+            DOCTEST_CHECK(int(world.first_message[i]) == int(expected_first_msg[i]));
+            DOCTEST_CHECK(int(world.message_capacity[i]) == int(expected_max_msgs[i]));
+            DOCTEST_CHECK(int(world.message_count[i]) == int(expected_n_msgs[i]));
         }
-        DOCTEST_CHECK(game::current_state.next_colony_id == (format == 0 ? 700 : 249));
-        DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == (format == 0 ? 900 : 359));
-        DOCTEST_CHECK(std::ssize(game::current_state.stars) == (format == 0 ? 512 : 71));
-        DOCTEST_CHECK(game::current_state.player_count == 8);
-        DOCTEST_CHECK(game::current_state.ship_slots.size() == (format == 0 ? 1000 : 499));
+        DOCTEST_CHECK(world.next_colony_id == (format == 0 ? 700 : 249));
+        DOCTEST_CHECK(static_cast<int16_t>(world.planets.size()) == (format == 0 ? 900 : 359));
+        DOCTEST_CHECK(std::ssize(world.stars) == (format == 0 ? 512 : 71));
+        DOCTEST_CHECK(world.player_count == 8);
+        DOCTEST_CHECK(world.ship_slots.size() == (format == 0 ? 1000 : 499));
         DOCTEST_CHECK(MOX::Legacy_Local_Player_Slot() == 7);
         DOCTEST_CHECK(MOX::max_map_scale == 31);
         DOCTEST_CHECK(MOX::max_zoom_count == 19);
         DOCTEST_CHECK(MOX::star_bg_index == 6);
-        DOCTEST_CHECK(game::current_state.geometry.max_x == 311);
-        DOCTEST_CHECK(game::current_state.geometry.max_y == 177);
+        DOCTEST_CHECK(world.geometry.max_x == 311);
+        DOCTEST_CHECK(world.geometry.max_y == 177);
         DOCTEST_CHECK(MOX::fleet_icon_button_count == 421);
-        DOCTEST_CHECK(game::current_state.geometry.nebula_count == (format == 0 ? MAX_NEBULAS : ORIGINAL_MAX_NEBULAS));
-        DOCTEST_CHECK(game::current_state.report_count == MAX_REPORTS);
-        DOCTEST_CHECK(game::current_state.report_progress.done_player_reports.To_Byte() == 0xA5);
-        DOCTEST_CHECK(game::current_state.report_progress.displayed_msgs.To_Byte() == 0x5A);
-        DOCTEST_CHECK(game::current_state.report_progress.displayed_gnn.To_Byte() == 0xC3);
-        DOCTEST_CHECK(game::current_state.council.phase == game::e_council_phase::other_nominee_won);
-        DOCTEST_CHECK(game::current_state.council.next_meeting_turn == 1777);
+        DOCTEST_CHECK(world.geometry.nebula_count == (format == 0 ? MAX_NEBULAS : ORIGINAL_MAX_NEBULAS));
+        DOCTEST_CHECK(world.report_count == MAX_REPORTS);
+        DOCTEST_CHECK(progress.done_player_reports.To_Byte() == 0xA5);
+        DOCTEST_CHECK(progress.displayed_msgs.To_Byte() == 0x5A);
+        DOCTEST_CHECK(progress.displayed_gnn.To_Byte() == 0xC3);
+        DOCTEST_CHECK(world.council.phase == game::e_council_phase::other_nominee_won);
+        DOCTEST_CHECK(world.council.next_meeting_turn == 1777);
         DOCTEST_CHECK(game::current_session.save_load_ui_lock_code == 0xBEEF);
-        DOCTEST_CHECK(game::current_state.events.last_event_stardate == 0x12345678);
-        DOCTEST_CHECK(game::current_state.events.delay_count == -123);
+        DOCTEST_CHECK(world.events.last_event_stardate == 0x12345678);
+        DOCTEST_CHECK(world.events.delay_count == -123);
         DOCTEST_CHECK(MOX::cur_map_scale == 23);
         DOCTEST_CHECK(MOX::cur_map_x == -144);
         DOCTEST_CHECK(MOX::cur_map_y == 155);
@@ -2738,45 +2747,27 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 3);
     const uint16_t version_six_number = 6;
     memcpy(previous_colony_format + version_offset, &version_six_number, sizeof(version_six_number));
-    Bind_State_(actual);
-    Clear_State_(actual);
+    Bind_State_(world, actual);
+    Clear_State_(world, actual);
     SERIAL::Reader_ version_six_reader(previous_colony_format,
         previous_colony_format_size,
         "test save underflow");
     SAVEGAME::s_metadata version_six_metadata = {};
     s_settings version_six_settings = {};
     uint32_t version_six_seed = 0;
-    DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &version_six_reader,
+    DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &version_six_reader,
         &version_six_metadata,
         &version_six_settings,
         &version_six_seed));
     DOCTEST_CHECK((version_six_reader.Remaining() == 0));
     DOCTEST_CHECK((version_six_metadata.version == 6));
-    DOCTEST_CHECK((game::current_state.colonies.at(game::id_colony{0}).buildings_scrapped_this_turn ==
-        (game::current_state.colonies.at(game::id_colony{0}).last_turn_building_destroyed != 0 ? 1 : 0)));
+    DOCTEST_CHECK((world.colonies.at(game::id_colony{0}).buildings_scrapped_this_turn ==
+        (world.colonies.at(game::id_colony{0}).last_turn_building_destroyed != 0 ? 1 : 0)));
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 4);
     TEST_CONFIG_SNAPSHOT::commit_count = 1;
 
-    // An older v8 save has the same native state and extension, but no reservation section.
-    {
-        std::vector<uint8_t> older(static_cast<const uint8_t*>(versioned), sections[3].data - SAVEGAME::SECTION_HEADER_SIZE);
-        SERIAL::Writer_ header(older.data() + extension_offset, SAVEGAME::EXTENSION_HEADER_SIZE, "test extension overflow");
-        SAVEGAME::Write_Extension_Header(&header, sections[0].size + sections[1].size + sections[2].size, 3);
-        Bind_State_(actual);
-        Clear_State_(actual);
-        SERIAL::Reader_ older_reader(older.data(), older.size(), "test save underflow");
-        SAVEGAME::s_metadata metadata = {};
-        s_settings settings = {};
-        uint32_t seed = 0;
-        DOCTEST_REQUIRE(SAVEGAME::Read_Game(&older_reader, &metadata, &settings, &seed));
-        DOCTEST_CHECK(metadata.version == SAVEGAME::CURRENT_VERSION);
-        DOCTEST_CHECK_FALSE(metadata.has_ship_slot_reservations);
-        DOCTEST_CHECK(Is_Unused_Ship_(actual.ships[MOX::NUM_SHIPS]));
-        TEST_CONFIG_SNAPSHOT::commit_count = 1;
-    }
-
-    Bind_State_(actual);
-    Clear_State_(actual);
+    Bind_State_(world, actual);
+    Clear_State_(world, actual);
     TEST_CONFIG_SNAPSHOT::reapply_succeeds = false;
     TEST_CONFIG_SNAPSHOT::reapply_error =
         "Required mod 'saved-balance' was not found.";
@@ -2787,24 +2778,24 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     uint32_t unavailable_package_seed = 0;
     std::string unavailable_package_error;
     DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(
-        game::current_game, &unavailable_package_reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &unavailable_package_error));
+        owner, &unavailable_package_reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &unavailable_package_error));
     DOCTEST_CHECK(
         unavailable_package_error ==
         "Cannot load this save: its game configuration could not be restored.\nRequired mod 'saved-balance' was not found.");
-    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(game::current_game).empty());
+    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(owner).empty());
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
-    test_planets::Resize_Dense(1);
-    test_planets::Record(0).food_per_farmer = 77;
+    test_planets::Resize_Dense(1, world);
+    test_planets::Record(0, world).food_per_farmer = 77;
     MOX::cur_map_x = 321;
     SERIAL::Reader_ legacy_config_failure_reader(
         legacy, legacy_size, "test save underflow");
     TEST_CONFIG_SNAPSHOT::reapply_error = "unable to activate vanilla config";
     DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(
-        game::current_game, &legacy_config_failure_reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &unavailable_package_error));
+        owner, &legacy_config_failure_reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &unavailable_package_error));
     DOCTEST_CHECK(unavailable_package_error ==
         "Cannot load this save: its game configuration could not be restored.\nunable to activate vanilla config");
-    DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == 1);
-    DOCTEST_CHECK((game::current_state.planets.at(game::id_planet{0}).food_per_farmer == 77));
+    DOCTEST_CHECK(static_cast<int16_t>(world.planets.size()) == 1);
+    DOCTEST_CHECK((world.planets.at(game::id_planet{0}).food_per_farmer == 77));
     DOCTEST_CHECK(MOX::cur_map_x == 321);
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
     TEST_CONFIG_SNAPSHOT::reapply_succeeds = true;
@@ -2834,10 +2825,10 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         SAVEGAME::Write_Section_Header(&section_writer, failure.type, failure.version, failure.flags, sections[failure.index].size);
         SERIAL::Reader_ changed_reader(changed.data(), changed.size(), "test section underflow");
         std::string error;
-        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(game::current_game, &changed_reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &error));
+        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(owner, &changed_reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &error));
         DOCTEST_CHECK(error == failure.message);
-        DOCTEST_CHECK(game::current_state.planets.size() == 1);
-        DOCTEST_CHECK((game::current_state.planets.at(game::id_planet{0}).food_per_farmer == 77));
+        DOCTEST_CHECK(world.planets.size() == 1);
+        DOCTEST_CHECK((world.planets.at(game::id_planet{0}).food_per_farmer == 77));
         DOCTEST_CHECK(MOX::cur_map_x == 321);
         DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
     }
@@ -2861,15 +2852,15 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         ++changed[format_offset];
         SERIAL::Reader_ changed_reader(changed.data(), changed.size(), "test configuration underflow");
         std::string error;
-        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(game::current_game, &changed_reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &error));
+        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(owner, &changed_reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &error));
         DOCTEST_CHECK(error == "Cannot load this save: The recorded game configuration uses an unsupported format.\nRecorded format: " + std::to_string(format + 1) + ".\nSupported format: " + std::to_string(format) + ".");
         DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
     }
 
-    Bind_State_(actual);
-    Clear_State_(actual);
-    test_planets::Resize_Dense(1);
-    test_planets::Record(0).food_per_farmer = 77;
+    Bind_State_(world, actual);
+    Clear_State_(world, actual);
+    test_planets::Resize_Dense(1, world);
+    test_planets::Record(0, world).food_per_farmer = 77;
     MOX::cur_map_x = 321;
     SERIAL::Reader_ missing_extension_reader(
         versioned, extension_offset, "test save underflow");
@@ -2877,20 +2868,20 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     s_settings missing_extension_settings = {};
     uint32_t missing_extension_seed = 0;
     std::string missing_extension_error;
-    DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(game::current_game, &missing_extension_reader,
+    DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(owner, &missing_extension_reader,
         &missing_extension_metadata,
         &missing_extension_settings,
         &missing_extension_seed,
         &missing_extension_error));
     DOCTEST_CHECK((missing_extension_error.find("save extensions") !=
         std::string::npos));
-    DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == 1);
-    DOCTEST_CHECK((game::current_state.planets.at(game::id_planet{0}).food_per_farmer == 77));
+    DOCTEST_CHECK(static_cast<int16_t>(world.planets.size()) == 1);
+    DOCTEST_CHECK((world.planets.at(game::id_planet{0}).food_per_farmer == 77));
     DOCTEST_CHECK(MOX::cur_map_x == 321);
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
 
-    Bind_State_(actual);
-    Clear_State_(actual);
+    Bind_State_(world, actual);
+    Clear_State_(world, actual);
     versioned[writer.Length()] = 0xA5;
     SERIAL::Reader_ malformed_snapshot_reader(
         versioned, writer.Length() + 1, "test save underflow");
@@ -2899,14 +2890,14 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     uint32_t malformed_snapshot_seed = 0;
     std::string malformed_snapshot_error = "stale error";
     DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(
-        game::current_game, &malformed_snapshot_reader, &malformed_snapshot_metadata, &malformed_snapshot_settings, &malformed_snapshot_seed, &malformed_snapshot_error));
+        owner, &malformed_snapshot_reader, &malformed_snapshot_metadata, &malformed_snapshot_settings, &malformed_snapshot_seed, &malformed_snapshot_error));
     DOCTEST_CHECK((malformed_snapshot_error.find("save extensions") !=
         std::string::npos));
-    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(game::current_game).empty());
+    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(owner).empty());
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
 
-    Bind_State_(actual);
-    Clear_State_(actual);
+    Bind_State_(world, actual);
+    Clear_State_(world, actual);
     SAVEGAME::loaded_config_prompt = false;
     SERIAL::Reader_ disabled_prompt_reader(
         versioned, writer.Length(), "test save underflow");
@@ -2914,8 +2905,8 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     s_settings disabled_prompt_settings = {};
     uint32_t disabled_prompt_seed = 0;
     DOCTEST_REQUIRE(SAVEGAME::Read_Game(
-        game::current_game, &disabled_prompt_reader, &disabled_prompt_metadata, &disabled_prompt_settings, &disabled_prompt_seed));
-    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(game::current_game).empty());
+        owner, &disabled_prompt_reader, &disabled_prompt_metadata, &disabled_prompt_settings, &disabled_prompt_seed));
+    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(owner).empty());
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 2);
     SAVEGAME::loaded_config_prompt = true;
 
@@ -2926,21 +2917,21 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     memcpy(version_three, previous_colony_format, previous_version_three_size);
     const uint16_t version_three_number = 3;
     memcpy(version_three + version_offset, &version_three_number, sizeof(version_three_number));
-    Bind_State_(actual);
-    Clear_State_(actual);
+    Bind_State_(world, actual);
+    Clear_State_(world, actual);
     SERIAL::Reader_ previous_version_three_reader(
         version_three, previous_version_three_size, "test save underflow");
     SAVEGAME::s_metadata previous_version_three_metadata = {};
     s_settings previous_version_three_settings = {};
     uint32_t previous_version_three_seed = 0;
     DOCTEST_REQUIRE(SAVEGAME::Read_Game(
-        game::current_game, &previous_version_three_reader, &previous_version_three_metadata, &previous_version_three_settings, &previous_version_three_seed));
-    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(game::current_game).empty());
+        owner, &previous_version_three_reader, &previous_version_three_metadata, &previous_version_three_settings, &previous_version_three_seed));
+    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(owner).empty());
     DOCTEST_CHECK((previous_version_three_metadata.version == 3));
     DOCTEST_CHECK((previous_version_three_reader.Length() ==
         previous_version_three_size));
-    DOCTEST_CHECK(test_ships::Rows(game::current_state)[511].prior_jump_gate_destination == game::NO_STAR);
-    DOCTEST_CHECK((test_ships::Rows(game::current_state)[511].prior_jump_gate_stardate == 0));
+    DOCTEST_CHECK(rows[511].prior_jump_gate_destination == game::NO_STAR);
+    DOCTEST_CHECK((rows[511].prior_jump_gate_stardate == 0));
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 3);
     DOCTEST_CHECK((TEST_CONFIG_SNAPSHOT::required_mods.empty()));
     TEST_CONFIG_SNAPSHOT::commit_count = 2;
@@ -2957,67 +2948,67 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     memcpy(version_three_with_snapshot + version_offset,
         &version_three_number,
         sizeof(version_three_number));
-    Bind_State_(actual);
-    Clear_State_(actual);
+    Bind_State_(world, actual);
+    Clear_State_(world, actual);
     SERIAL::Reader_ version_three_snapshot_reader(
         version_three_with_snapshot, version_three_with_snapshot_size, "test save underflow");
     SAVEGAME::s_metadata version_three_snapshot_metadata = {};
     s_settings version_three_snapshot_settings = {};
     uint32_t version_three_snapshot_seed = 0;
     DOCTEST_REQUIRE(SAVEGAME::Read_Game(
-        game::current_game, &version_three_snapshot_reader, &version_three_snapshot_metadata, &version_three_snapshot_settings, &version_three_snapshot_seed));
+        owner, &version_three_snapshot_reader, &version_three_snapshot_metadata, &version_three_snapshot_settings, &version_three_snapshot_seed));
     DOCTEST_CHECK((version_three_snapshot_metadata.version == 3));
     DOCTEST_CHECK((version_three_snapshot_reader.Length() ==
         version_three_with_snapshot_size));
     DOCTEST_CHECK(
-        SAVEGAME::Consume_Loaded_Config_Message(game::current_game) ==
+        SAVEGAME::Consume_Loaded_Config_Message(owner) ==
         "Loaded config: saved-balance, saved-assets");
-    DOCTEST_CHECK(test_ships::Rows(game::current_state)[511].prior_jump_gate_destination == game::NO_STAR);
-    DOCTEST_CHECK((test_ships::Rows(game::current_state)[511].prior_jump_gate_stardate == 0));
+    DOCTEST_CHECK(rows[511].prior_jump_gate_destination == game::NO_STAR);
+    DOCTEST_CHECK((rows[511].prior_jump_gate_stardate == 0));
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 3);
 
-    Bind_State_(actual);
-    Clear_State_(actual);
+    Bind_State_(world, actual);
+    Clear_State_(world, actual);
     SERIAL::Reader_ version_one_reader(
         version_one, version_one_size, "test save underflow");
     SAVEGAME::s_metadata version_one_metadata = {};
     s_settings version_one_settings = {};
     uint32_t version_one_seed = 0;
     DOCTEST_REQUIRE(SAVEGAME::Read_Game(
-        game::current_game, &version_one_reader, &version_one_metadata, &version_one_settings, &version_one_seed));
+        owner, &version_one_reader, &version_one_metadata, &version_one_settings, &version_one_seed));
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 4);
     DOCTEST_CHECK((TEST_CONFIG_SNAPSHOT::required_mods.empty()));
     DOCTEST_CHECK((version_one_metadata.version == 1));
-    DOCTEST_CHECK((game::current_state.planets.at(game::id_planet{0}).food_per_farmer == 6));
-    DOCTEST_CHECK((game::current_state.colonies.at(game::id_colony{0}).food2_per_farmer == 7));
-    DOCTEST_CHECK(game::current_state.antarans.offensive_titan_built == 0);
-    DOCTEST_CHECK(game::current_state.antarans.offensive_limit_exhausted_mask == 0);
+    DOCTEST_CHECK((world.planets.at(game::id_planet{0}).food_per_farmer == 6));
+    DOCTEST_CHECK((world.colonies.at(game::id_colony{0}).food2_per_farmer == 7));
+    DOCTEST_CHECK(world.antarans.offensive_titan_built == 0);
+    DOCTEST_CHECK(world.antarans.offensive_limit_exhausted_mask == 0);
     DOCTEST_CHECK((Is_Zero_(
-        &game::current_state.players[0].settlers[ORIGINAL_MAX_FREIGHTED_SETTLERS],
+        &world.players[0].settlers[ORIGINAL_MAX_FREIGHTED_SETTLERS],
         (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS) *
-            sizeof(game::current_state.players[0].settlers[0]))));
+            sizeof(world.players[0].settlers[0]))));
 
     const uint16_t version_two_number = 2;
     memcpy(version_one + version_offset, &version_two_number, sizeof(version_two_number));
-    Bind_State_(actual);
-    Clear_State_(actual);
+    Bind_State_(world, actual);
+    Clear_State_(world, actual);
     SERIAL::Reader_ version_two_reader(
         version_one, version_one_size, "test save underflow");
     SAVEGAME::s_metadata version_two_metadata = {};
     s_settings version_two_settings = {};
     uint32_t version_two_seed = 0;
     DOCTEST_REQUIRE(SAVEGAME::Read_Game(
-        game::current_game, &version_two_reader, &version_two_metadata, &version_two_settings, &version_two_seed));
+        owner, &version_two_reader, &version_two_metadata, &version_two_settings, &version_two_seed));
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 5);
     DOCTEST_CHECK((TEST_CONFIG_SNAPSHOT::required_mods.empty()));
     DOCTEST_CHECK((version_two_metadata.version == 2));
-    DOCTEST_CHECK((game::current_state.planets.at(game::id_planet{0}).food_per_farmer == 3));
-    DOCTEST_CHECK(game::current_state.antarans.offensive_titan_built == 0);
-    DOCTEST_CHECK(game::current_state.antarans.offensive_limit_exhausted_mask == 0);
+    DOCTEST_CHECK((world.planets.at(game::id_planet{0}).food_per_farmer == 3));
+    DOCTEST_CHECK(world.antarans.offensive_titan_built == 0);
+    DOCTEST_CHECK(world.antarans.offensive_limit_exhausted_mask == 0);
     DOCTEST_CHECK((Is_Zero_(
-        &game::current_state.players[0].settlers[ORIGINAL_MAX_FREIGHTED_SETTLERS],
+        &world.players[0].settlers[ORIGINAL_MAX_FREIGHTED_SETTLERS],
         (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS) *
-            sizeof(game::current_state.players[0].settlers[0]))));
+            sizeof(world.players[0].settlers[0]))));
     DOCTEST_REQUIRE(config::Commit_State(&default_config));
     free(version_three_with_snapshot);
     free(version_three);
@@ -3048,57 +3039,57 @@ DOCTEST_TEST_CASE("recoverable readers report sticky failure without advancing o
     DOCTEST_CHECK(empty.Remaining() == 0);
 }
 
-DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior events exactly") {
+DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "save validation rejects corrupt input and restores the prior events exactly") {
     auto state = std::make_unique<State_>();
-    Bind_State_(*state);
+    Bind_State_(world, *state);
     config::s_config_state defaults;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&defaults));
     DOCTEST_REQUIRE(config::Commit_State(&defaults));
-    auto& active_config = game::Ensure_Game_Runtime(game::current_game).ruleset.config;
+    auto& active_config = game::Ensure_Game_Runtime(owner).ruleset.config;
     active_config.baseline.effective.state = defaults;
     active_config.required_mods.clear();
     std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
     const char description[37] = "boundary validation";
 
     const auto setup = [&]() {
-        Clear_State_(*state);
-        game::current_state.player_count = 2;
-        for (uint32_t slot = 0; slot < game::current_state.leaders.size(); ++slot) {
-            game::current_state.leaders[slot].id = game::id_leader{slot};
+        Clear_State_(world, *state);
+        world.player_count = 2;
+        for (uint32_t slot = 0; slot < world.leaders.size(); ++slot) {
+            world.leaders[slot].id = game::id_leader{slot};
         }
-        test_planets::Resize_Dense(1);
-        test_stars::Resize(1);
-        ship_slots::Resize(game::current_state, 1);
-        test_colonies::Record(0).planet_id = game::id_planet{0};
-        test_planets::Record(0).colony_id = game::id_colony{0};
+        test_planets::Resize_Dense(1, world);
+        test_stars::Resize(1, world);
+        ship_slots::Resize(world, 1);
+        test_colonies::Record(0, world).planet_id = game::id_planet{0};
+        test_planets::Record(0, world).colony_id = game::id_colony{0};
         MOX::max_map_scale = MOX::cur_map_scale = 10;
-        for (int j = 1; j < 5; ++j) test_stars::Record(0).orbit_planet_ids[j] = game::NO_PLANET;
+        for (int j = 1; j < 5; ++j) test_stars::Record(0, world).orbit_planet_ids[j] = game::NO_PLANET;
     };
     const auto load = [&](uint32_t size) {
         SERIAL::Reader_ reader(bytes.data(), size, "save underflow", true);
         SAVEGAME::s_metadata metadata = {};
         s_settings settings = {};
         uint32_t seed = 0;
-        return SAVEGAME::Read_Game(game::current_game, &reader, &metadata, &settings, &seed);
+        return SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &seed);
     };
     const auto write = [&]() {
         SERIAL::Writer_ writer(bytes.data(), static_cast<uint32_t>(bytes.size()), "save overflow");
-        DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+        DOCTEST_REQUIRE(SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
             game_origin::state, &writer, description, 123));
         return writer.Length();
     };
     setup();
     const game::id_planet remote_planet{90000};
     const game::id_colony remote_colony{70000};
-    test_colonies::Record(remote_colony.id).planet_id = remote_planet;
-    test_planets::Set(remote_planet.id, {.colony_id = remote_colony, .star_id = game::id_star{static_cast<uint32_t>(0)}, .orbit = 1});
-    test_stars::Record(0).orbit_planet_ids[1] = remote_planet;
+    test_colonies::Record(remote_colony.id, world).planet_id = remote_planet;
+    test_planets::Set(remote_planet.id, {.colony_id = remote_colony, .star_id = game::id_star{0}, .orbit = 1}, world);
+    test_stars::Record(0, world).orbit_planet_ids[1] = remote_planet;
     const game::id_planet open_planet{90001};
-    test_planets::Set(open_planet.id, {.star_id = game::id_star{0}, .orbit = 2});
-    test_stars::Record(0).orbit_planet_ids[2] = open_planet;
-    test_stars::Record(0).colonize_player = game::owner_slot{0};
+    test_planets::Set(open_planet.id, {.star_id = game::id_star{0}, .orbit = 2}, world);
+    test_stars::Record(0, world).orbit_planet_ids[2] = open_planet;
+    test_stars::Record(0, world).colonize_player = game::owner_slot{0};
     for (int i = 0; i < EVENT_COUNT; ++i) {
-        auto& event = game::current_state.events.records[i];
+        auto& event = world.events.records[i];
         event = {game::id_player{0}, 2, 0, 0, 0, 1};
         if (SERIAL::Event_Targets_Colony(i)) event.colony_target = game::id_colony{0};
         if (SERIAL::Event_Targets_Star(i) || i == EVENT_UNSTABLE_WORMHOLE) {
@@ -3106,38 +3097,38 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
         }
         if (SERIAL::Legacy_Event_Targets_Planet(i, 2, 1)) event.planet_target = game::id_planet{0};
     }
-    game::current_state.events.records[EVENT_PLAGUE].colony_target = remote_colony;
-    game::current_state.colony_reservations[1] = {game::id_colony{70010}, game::id_colony{70011}};
+    world.events.records[EVENT_PLAGUE].colony_target = remote_colony;
+    world.colony_reservations[1] = {game::id_colony{70010}, game::id_colony{70011}};
     // This case exercises legacy reservation persistence; online games use allowances.
     MOX::game_type = 0;
-    game::current_state.creation_budget = {};
-    const auto queues = game::current_state.colony_reservations;
+    world.creation_budget = {};
+    const auto queues = world.colony_reservations;
     const auto valid_size = write();
-    Clear_State_(*state);
-    const auto blank_catalog = game::current_state.leaders;
+    Clear_State_(world, *state);
+    const auto blank_catalog = world.leaders;
     DOCTEST_REQUIRE_FALSE(load(valid_size - 1));
-    DOCTEST_CHECK(game::current_state.leaders == blank_catalog);
+    DOCTEST_CHECK(world.leaders == blank_catalog);
     DOCTEST_REQUIRE(load(valid_size));
-    DOCTEST_CHECK(game::current_state.colony_reservations == queues);
+    DOCTEST_CHECK(world.colony_reservations == queues);
     for (int i = 0; i < EVENT_COUNT; ++i) {
-        DOCTEST_CHECK(game::current_state.events.records[i].status == (SERIAL::Event_Targets_Ship(i) ? 3 : 2));
+        DOCTEST_CHECK(world.events.records[i].status == (SERIAL::Event_Targets_Ship(i) ? 3 : 2));
     }
-    DOCTEST_CHECK(game::current_state.events.records[EVENT_COMET].colony_target == game::id_colony{0});
-    DOCTEST_CHECK(game::current_state.events.records[EVENT_PLAGUE].colony_target == remote_colony);
+    DOCTEST_CHECK(world.events.records[EVENT_COMET].colony_target == game::id_colony{0});
+    DOCTEST_CHECK(world.events.records[EVENT_PLAGUE].colony_target == remote_colony);
 
     setup();
-    auto& roster = game::current_state;
+    auto& roster = world;
     ship_slots::Resize(roster, 2);
     roster.next_ship_id = 90002;
-    test_ships::Rows(game::current_state).Set_Key_At_Row(0, game::id_ship{90000});
-    test_ships::Rows(game::current_state).Set_Key_At_Row(1, game::id_ship{90001});
+    rows.Set_Key_At_Row(0, game::id_ship{90000});
+    rows.Set_Key_At_Row(1, game::id_ship{90001});
     roster.colonies.at(game::id_colony{0}).producing[0] = game::Queued_Ship_Product(game::id_ship{90000});
     auto& officer = roster.leaders[1];
     officer.type = LEADER_TYPE_SHIP;
     officer.status = 1;
     officer.employer = game::id_player{0};
-    test_ships::Rows(game::current_state)[0].officer_id = game::id_leader{1};
-    game::Set_Leader_Ship(officer, test_ships::Rows(game::current_state)[0], 0);
+    rows[0].officer_id = game::id_leader{1};
+    game::Set_Leader_Ship(officer, rows[0], 0);
     auto& legacy_officer = roster.leaders[2];
     legacy_officer.type = LEADER_TYPE_SHIP;
     legacy_officer.status = 1;
@@ -3151,10 +3142,10 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_REQUIRE(high_star == game::id_star{90000});
     roster.planets.at(game::id_planet{0}).star_id = *high_star;
     roster.stars.at(*high_star).orbit_planet_ids[0] = game::id_planet{0};
-    test_ships::Rows(game::current_state)[0].position.Set({game::e_ship_location::at_star, *high_star});
-    test_ships::Rows(game::current_state)[1].position.Set({game::e_ship_location::at_star, *high_star});
-    test_ships::Rows(game::current_state)[0].prior_jump_gate_destination = *high_star;
-    auto& records = game::current_state.events.records;
+    rows[0].position.Set({game::e_ship_location::at_star, *high_star});
+    rows[1].position.Set({game::e_ship_location::at_star, *high_star});
+    rows[0].prior_jump_gate_destination = *high_star;
+    auto& records = world.events.records;
     records[EVENT_SUPERNOVA] = {.player = game::id_player{0}, .status = 2, .turn_count = 3, .star_target = *high_star};
     records[EVENT_FREAK_ACCIDENT] = {.player = game::id_player{0}, .status = 2, .target_id = 1, .amount = -1};
     records[EVENT_UNSTABLE_WORMHOLE] = {
@@ -3164,13 +3155,13 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     MOX::moveable_box[0].star_id = *high_star;
     s_MSG artemis{.msg_type = MSG_TYPE_ARTEMIS};
     artemis.u.artemis.destination = {game::e_star_destination::star, *high_star};
-    game::current_state.messages[0] = s_message(artemis);
+    world.messages[0] = s_message(artemis);
     s_MSG scrap{.msg_type = MSG_TYPE_SCRAP_SHIP};
     scrap.u.scrap_ship.destination = {game::e_star_destination::star, *high_star};
     game::Set_Ship_Notice(scrap.u.scrap_ship, 1, game::id_ship{90001});
-    game::current_state.messages[1] = s_message(scrap);
+    world.messages[1] = s_message(scrap);
     scrap.u.scrap_ship.ship_idx = 1;
-    game::current_state.messages[2] = s_message(scrap);
+    world.messages[2] = s_message(scrap);
     const auto owned_size = write();
     DOCTEST_REQUIRE((bytes[COLONY_RECORDS_OFFSET - 2] | (bytes[COLONY_RECORDS_OFFSET - 1] << 8)) == roster.colonies.size());
     const auto reservation_count_offset = COLONY_RECORDS_OFFSET + 4 + roster.colonies.size() * SERIAL::COLONY_BYTES;
@@ -3195,23 +3186,23 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(roster.leaders[2].location == -1);
     DOCTEST_CHECK(roster.leaders[2].ship_location == game::id_ship{90001});
     DOCTEST_CHECK(records[EVENT_FREAK_ACCIDENT].ship_target == game::id_ship{90001});
-    DOCTEST_CHECK(game::current_state.messages[1].View().u.scrap_ship.ship_id.get() == game::id_ship{90001});
-    DOCTEST_CHECK(game::current_state.messages[2].View().u.scrap_ship.ship_idx == 1);
-    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, game::current_state.messages[2].View().u.scrap_ship) == nullptr);
+    DOCTEST_CHECK(world.messages[1].View().u.scrap_ship.ship_id.get() == game::id_ship{90001});
+    DOCTEST_CHECK(world.messages[2].View().u.scrap_ship.ship_idx == 1);
+    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, world.messages[2].View().u.scrap_ship) == nullptr);
     DOCTEST_CHECK(test_ships::Rows(roster)[0] == before);
     DOCTEST_CHECK(MOX::moveable_box[0].star_id.get() == *high_star);
-    DOCTEST_CHECK(game::current_state.messages[0].View().u.artemis.destination.star_id.get() == *high_star);
+    DOCTEST_CHECK(world.messages[0].View().u.artemis.destination.star_id.get() == *high_star);
     DOCTEST_CHECK(records[EVENT_SUPERNOVA].star_target == *high_star);
     DOCTEST_CHECK(records[EVENT_UNSTABLE_WORMHOLE].amount == EVENTS::UNSTABLE_WORMHOLE_ANTARES);
     DOCTEST_CHECK(records[EVENT_UNSTABLE_WORMHOLE].star_target == game::NO_STAR);
     DOCTEST_CHECK_FALSE(roster.stars.contains(game::id_star{0}));
     DOCTEST_CHECK(game::Star_Key_At_Row(roster, 0) == *high_star);
     DOCTEST_CHECK(roster.planets.at(game::id_planet{0}).star_id == *high_star);
-    DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].position.star_id == *high_star);
-    DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].prior_jump_gate_destination == *high_star);
+    DOCTEST_CHECK(rows[0].position.star_id == *high_star);
+    DOCTEST_CHECK(rows[0].prior_jump_gate_destination == *high_star);
     test_ships::Rows(roster).Replace_Row(1, s_ship_data{.id = game::id_ship{90002}});
     DOCTEST_CHECK(game::Find_Leader_Ship(roster, roster.leaders[2]) == nullptr);
-    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, game::current_state.messages[1].View().u.scrap_ship) == nullptr);
+    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, world.messages[1].View().u.scrap_ship) == nullptr);
 
     setup();
     ship_slots::Resize(roster, 2);
@@ -3263,11 +3254,11 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     paid.production_spent = 50;
     paid.bought_outright = 50;
     paid.just_produced = COLONY_PRODUCTION_QUEUED_SHIP_BASE;
-    auto& accident = game::current_state.events.records[EVENT_FREAK_ACCIDENT];
+    auto& accident = world.events.records[EVENT_FREAK_ACCIDENT];
     accident = {.player = game::id_player{0}, .status = 2, .target_id = 0, .amount = -1};
     s_MSG notice{.msg_type = MSG_TYPE_SCRAP_SHIP};
     notice.u.scrap_ship.ship_idx = 0;
-    game::current_state.messages[0] = s_message(notice);
+    world.messages[0] = s_message(notice);
     const auto repair_size = write();
     DOCTEST_CHECK_FALSE(load(repair_size - 10));
     DOCTEST_CHECK(roster.players[0].bc == 1000);
@@ -3281,7 +3272,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(repaired.producing[2] == BUILDING_RESEARCH_LAB);
     DOCTEST_CHECK(repaired.just_produced == COLONY_PRODUCTION_NONE);
     DOCTEST_CHECK(accident.status == 3);
-    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, game::current_state.messages[0].View().u.scrap_ship) == nullptr);
+    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, world.messages[0].View().u.scrap_ship) == nullptr);
 
     constexpr game::id_ship reused{91001};
     test_ships::Rows(roster).Replace_Row(0, s_ship_data{.id = reused});
@@ -3294,7 +3285,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(roster.colonies.at(game::id_colony{0}).just_produced == COLONY_PRODUCTION_NONE);
     DOCTEST_CHECK(accident.status == 3);
     DOCTEST_CHECK(accident.ship_target == game::NO_SHIP);
-    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, game::current_state.messages[0].View().u.scrap_ship) == nullptr);
+    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, world.messages[0].View().u.scrap_ship) == nullptr);
     DOCTEST_CHECK(roster.ships.contains(reused));
 
     setup();
@@ -3329,7 +3320,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
         DOCTEST_CAPTURE(keyed);
         DOCTEST_CAPTURE(fault);
         setup();
-        test_stars::Resize(2);
+        test_stars::Resize(2, world);
         s_ship_data hull{};
         hull.id = reused;
         hull.status = fault == 0 ? 5 : 4;
@@ -3373,20 +3364,20 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
 
     for (int8_t status : {1, 2, 4, 5, 6}) {
         setup();
-        game::current_state.events.records[EVENT_SPACE_AMOEBA] = {game::NO_PLAYER, status, 0, static_cast<int16_t>(status == 1 ? 0 : -1), -1, -1};
+        world.events.records[EVENT_SPACE_AMOEBA] = {game::NO_PLAYER, status, 0, static_cast<int16_t>(status == 1 ? 0 : -1), -1, -1};
         DOCTEST_REQUIRE(load(write()));
-        DOCTEST_CHECK(game::current_state.events.records[EVENT_SPACE_AMOEBA].status == status);
+        DOCTEST_CHECK(world.events.records[EVENT_SPACE_AMOEBA].status == status);
     }
     setup();
-    game::current_state.events.records[EVENT_EARTHQUAKE] = {game::id_player{100}, 3, 0, 5000, 0, 0};
+    world.events.records[EVENT_EARTHQUAKE] = {game::id_player{100}, 3, 0, 5000, 0, 0};
     DOCTEST_REQUIRE(load(write()));
-    DOCTEST_CHECK(game::current_state.events.records[EVENT_EARTHQUAKE].status == 3);
+    DOCTEST_CHECK(world.events.records[EVENT_EARTHQUAKE].status == 3);
 
     for (const bool recorded_planet : {false, true}) {
         setup();
-        game::current_state.colonies.erase(game::id_colony{0});
-        test_planets::Record(0).colony_id = game::NO_COLONY;
-        auto& report = game::current_state.events.records[EVENT_EARTHQUAKE];
+        world.colonies.erase(game::id_colony{0});
+        test_planets::Record(0, world).colony_id = game::NO_COLONY;
+        auto& report = world.events.records[EVENT_EARTHQUAKE];
         report = {.player = game::id_player{0}, .status = 5, .amount = 2, .max_amount = 1,
             .planet_target = recorded_planet ? game::id_planet{0} : game::NO_PLANET,
             .colony_target = recorded_planet ? game::NO_COLONY : game::id_colony{0}};
@@ -3400,51 +3391,51 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
         DOCTEST_CAPTURE(scenario);
         setup();
         switch (scenario) {
-            case 0: game::current_state.player_count = MAX_PLAYERS + 1; break;
-            case 1: game::current_state.player_count = 0; break;
+            case 0: world.player_count = MAX_PLAYERS + 1; break;
+            case 1: world.player_count = 0; break;
             case 2: MOX::local_player = game::NO_PLAYER; break;
             case 3: MOX::local_player = game::id_player{2}; break;
             case 4: MOX::max_map_scale = 0; break;
             case 5: MOX::cur_map_scale = 0; break;
-            case 6: game::current_state.report_count = MAX_REPORTS + 1; break;
-            case 7: game::current_state.report_count = -1; break;
+            case 6: world.report_count = MAX_REPORTS + 1; break;
+            case 7: world.report_count = -1; break;
             case 8:
-                game::current_state.first_message[0] = MAX_MESSAGES;
-                game::current_state.message_count[0] = 1;
+                world.first_message[0] = MAX_MESSAGES;
+                world.message_count[0] = 1;
                 break;
             case 9:
-                game::current_state.first_message[0] = MAX_MESSAGES;
-                game::current_state.message_capacity[0] = 1;
+                world.first_message[0] = MAX_MESSAGES;
+                world.message_capacity[0] = 1;
                 break;
-            case 10: test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(5000)}; break;
-            case 11: test_planets::Record(0).orbit = -1; break;
-            case 12: test_stars::Record(0).orbit_planet_ids[0] = game::id_planet{5000}; break;
-            case 13: game::current_state.events.records[EVENT_DERELICT] = {game::id_player{0}, 2, 0, TECH_APP_COUNT, 0, 1}; break;
-            case 14: game::current_state.events.records[EVENT_COMET] = {game::id_player{0}, 6, 3, 0, 50, 0}; break;
-            case 15: game::current_state.events.records[EVENT_PLAGUE] = {game::id_player{100}, 2, 0, 0, 0, 1}; break;
-            case 16: game::current_state.events.records[EVENT_EMPIRES_RANKING] = {game::NO_PLAYER, 6, 0, -1, 20, -1}; break;
-            case 17: game::current_state.events.records[EVENT_SUPERNOVA].status = 9; break;
+            case 10: test_planets::Record(0, world).star_id = game::id_star{5000}; break;
+            case 11: test_planets::Record(0, world).orbit = -1; break;
+            case 12: test_stars::Record(0, world).orbit_planet_ids[0] = game::id_planet{5000}; break;
+            case 13: world.events.records[EVENT_DERELICT] = {game::id_player{0}, 2, 0, TECH_APP_COUNT, 0, 1}; break;
+            case 14: world.events.records[EVENT_COMET] = {game::id_player{0}, 6, 3, 0, 50, 0}; break;
+            case 15: world.events.records[EVENT_PLAGUE] = {game::id_player{100}, 2, 0, 0, 0, 1}; break;
+            case 16: world.events.records[EVENT_EMPIRES_RANKING] = {game::NO_PLAYER, 6, 0, -1, 20, -1}; break;
+            case 17: world.events.records[EVENT_SUPERNOVA].status = 9; break;
             case 18:
-                test_stars::Resize(2);
-                test_stars::Record(1);
-                game::current_state.events.records[EVENT_SPACE_AMOEBA] = {game::NO_PLAYER, 4, 0, -1, -1, -1, game::id_planet{1}, game::id_colony{0}};
+                test_stars::Resize(2, world);
+                test_stars::Record(1, world);
+                world.events.records[EVENT_SPACE_AMOEBA] = {game::NO_PLAYER, 4, 0, -1, -1, -1, game::id_planet{1}, game::id_colony{0}};
                 break;
-            case 19: test_planets::Record(0).colony_id = game::id_colony{70000}; break;
-            case 20: test_colonies::Record(0).planet_id = game::id_planet{70000}; break;
-            case 21: test_planets::Record(0).colony_id = game::NO_COLONY; break;
-            case 22: test_planets::Record(1).colony_id = game::id_colony{0}; break;
+            case 19: test_planets::Record(0, world).colony_id = game::id_colony{70000}; break;
+            case 20: test_colonies::Record(0, world).planet_id = game::id_planet{70000}; break;
+            case 21: test_planets::Record(0, world).colony_id = game::NO_COLONY; break;
+            case 22: test_planets::Record(1, world).colony_id = game::id_colony{0}; break;
             case 23:
-                test_ships::Rows(game::current_state)[0].status = 1;
-                test_ships::Rows(game::current_state)[0].position.Set({game::e_ship_location::in_flight, game::id_star{90000}});
+                rows[0].status = 1;
+                rows[0].position.Set({game::e_ship_location::in_flight, game::id_star{90000}});
                 break;
         }
         const auto size = write();
         setup();
-        game::current_state.events.records[EVENT_COMET] = {game::id_player{100}, 9, 4, 5000, -129, 0};
-        game::current_state.events.last_event_stardate = 35200;
-        game::current_state.events.delay_count = 37;
-        const auto prior_events = game::current_state.events;
-        auto& antaran = game::current_state.antarans;
+        world.events.records[EVENT_COMET] = {game::id_player{100}, 9, 4, 5000, -129, 0};
+        world.events.last_event_stardate = 35200;
+        world.events.delay_count = 37;
+        const auto prior_events = world.events;
+        auto& antaran = world.antarans;
         antaran.attack_pressure = 123;
         antaran.offensive_ships[1] = 7;
         antaran.offensive_deployed[1] = 3;
@@ -3453,19 +3444,19 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
         antaran.offensive_limit_exhausted_mask = 0x10;
         const auto prior_antarans = antaran;
         MOX::cur_map_x = 42;
-        game::current_state.colony_reservations = queues;
-        game::current_state.player_count = 3;
-        game::current_state.players[2].bc = 42;
-        game::current_state.players[MAX_PLAYERS - 1].bc = 77;
+        world.colony_reservations = queues;
+        world.player_count = 3;
+        world.players[2].bc = 42;
+        world.players[MAX_PLAYERS - 1].bc = 77;
         DOCTEST_CHECK_FALSE(load(size));
-        DOCTEST_CHECK(game::current_state.events == prior_events);
-        DOCTEST_CHECK(game::current_state.antarans == prior_antarans);
+        DOCTEST_CHECK(world.events == prior_events);
+        DOCTEST_CHECK(world.antarans == prior_antarans);
         DOCTEST_CHECK(MOX::cur_map_x == 42);
-        DOCTEST_CHECK(game::current_state.colony_reservations == queues);
-        DOCTEST_CHECK(game::current_state.player_count == 3);
-        DOCTEST_CHECK(game::current_state.players[2].id == game::id_player{2});
-        DOCTEST_CHECK(game::current_state.players[2].bc == 42);
-        DOCTEST_CHECK(game::current_state.players[MAX_PLAYERS - 1].bc == 77);
+        DOCTEST_CHECK(world.colony_reservations == queues);
+        DOCTEST_CHECK(world.player_count == 3);
+        DOCTEST_CHECK(world.players[2].id == game::id_player{2});
+        DOCTEST_CHECK(world.players[2].bc == 42);
+        DOCTEST_CHECK(world.players[MAX_PLAYERS - 1].bc == 77);
     }
 
     setup();
@@ -3477,7 +3468,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     }
 }
 
-DOCTEST_TEST_CASE("save reader rejects invalid and unsupported headers") {
+DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "save reader rejects invalid and unsupported headers") {
     uint8_t buffer[64] = {};
     uint8_t description[37] = {};
     s_settings settings = {};
@@ -3488,7 +3479,7 @@ DOCTEST_TEST_CASE("save reader rejects invalid and unsupported headers") {
         SERIAL::Writer_ writer(buffer, sizeof(buffer), "test overflow");
         writer.Write_Uint32(0xDEADBEEF);
         SERIAL::Reader_ reader(buffer, writer.Length(), "test underflow");
-        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(game::current_game, &reader, &metadata, &settings, &random_seed));
+        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &random_seed));
     }
 
     {
@@ -3500,7 +3491,7 @@ DOCTEST_TEST_CASE("save reader rejects invalid and unsupported headers") {
         writer.Write_Uint16(SAVEGAME::CURRENT_VERSION + 1);
         SERIAL::Reader_ reader(buffer, writer.Length(), "test underflow");
         std::string error;
-        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(game::current_game, &reader, &metadata, &settings, &random_seed, &error));
+        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &random_seed, &error));
         DOCTEST_CHECK(error ==
             "Cannot load this save: its save format is newer than this game supports.\nSave format: " +
                 std::to_string(SAVEGAME::CURRENT_VERSION + 1) + ".\nHighest supported format: " +
