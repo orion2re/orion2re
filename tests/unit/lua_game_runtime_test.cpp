@@ -36,7 +36,7 @@ extern "C" {
 
 namespace TEST_LUA_GAME {
     void Prepare_Names_(MAPGEN::s_map_generation& generation);
-    void Reset_();
+    void Reset_(game::s_game_state& world);
 }
 
 namespace {
@@ -76,9 +76,9 @@ namespace {
                             transaction, {"scavenger"}, &diagnostic) == 1);
     }
 
-    void Shutdown_Files_(s_package_files* files) {
+    void Shutdown_Files_(game::s_game& owner, s_package_files* files) {
         orion2re::lua::game::Reset_Semantic_State();
-        orion2re::lua::Reset_Mod_Runtimes(::game::current_game);
+        orion2re::lua::Reset_Mod_Runtimes(owner);
         vfs::Shutdown();
         std::error_code error;
         fs::remove_all(files->root, error);
@@ -153,7 +153,9 @@ namespace {
 } // namespace
 
 TEST_CASE("technology setup composes writes and preserves completed RNG draws") {
-    TEST_LUA_GAME::Reset_();
+    auto owner = std::make_unique<game::s_game>();
+    auto& world = owner->world;
+    TEST_LUA_GAME::Reset_(world);
     orion2re::lua::game::Reset_Semantic_State();
     s_technology_state_guard technology_guard;
     s_package_files files;
@@ -195,67 +197,69 @@ TEST_CASE("technology setup composes writes and preserves completed RNG draws") 
     orion2re::lua::s_lua_registry registry;
     orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
     config::s_cfg_diagnostic stage_diagnostic;
-    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(::game::current_state,
+    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(world,
         &packages, &limits, &registry, &runtimes, &stage_diagnostic));
-    orion2re::lua::Commit_Mod_Runtimes(game::current_game, &runtimes);
+    orion2re::lua::Commit_Mod_Runtimes(*owner, &runtimes);
 
     constexpr uint32_t SEED = 0x24681357;
     uint32_t expected_seed = SEED;
     game_random::Random_From_Seed(expected_seed, 100);
     game_random::Random_From_Seed(expected_seed, 100);
-    game::current_state.random_seed = SEED;
+    world.random_seed = SEED;
     const orion2re::lua::game::s_technology_setup_event event = {7};
     std::string diagnostic;
     CAPTURE(diagnostic);
-    REQUIRE(orion2re::lua::game::Technology_Setup(game::current_game, &event, &diagnostic));
+    REQUIRE(orion2re::lua::game::Technology_Setup(*owner, &event, &diagnostic));
     REQUIRE(TECHINIT::Validate_And_Rebuild_Technology(
         TECHDATA::technology_applications,
         TECHDATA::technology_fields,
         TECHDATA::starting_tech_field_ids,
         &diagnostic));
-    CHECK(game::current_state.random_seed == expected_seed);
+    CHECK(world.random_seed == expected_seed);
     CHECK(TECHDATA::technology_applications[TECH_APP_PLASMA_CANNON]
               .tech_field_id == TECH_FIELD_PLASMA_PHYSICS);
     const orion2re::lua::game::s_player_setup_event player_event = {game::id_player{0}};
-    orion2re::lua::game::Player_Setup(game::current_game, &player_event);
+    orion2re::lua::game::Player_Setup(*owner, &player_event);
 
     const std::int16_t installed_field =
         TECHDATA::technology_applications[TECH_APP_PLASMA_CANNON]
             .tech_field_id;
-    orion2re::lua::Reset_Mod_Runtimes(::game::current_game);
+    orion2re::lua::Reset_Mod_Runtimes(*owner);
     orion2re::lua::s_lua_registry reconstructed_registry;
     orion2re::lua::s_lua_mod_runtime_set* reconstructed = nullptr;
-    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(::game::current_state, &packages,
+    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(world, &packages,
         &limits,
         &reconstructed_registry,
         &reconstructed,
         &stage_diagnostic));
     std::string load_diagnostic;
-    REQUIRE(orion2re::lua::Dispatch_Loaded_Event(::game::current_game,
+    REQUIRE(orion2re::lua::Dispatch_Loaded_Event(*owner,
         reconstructed, &load_diagnostic));
     CHECK(TECHDATA::technology_applications[TECH_APP_PLASMA_CANNON]
               .tech_field_id == installed_field);
-    CHECK(game::current_state.random_seed == expected_seed);
-    orion2re::lua::Commit_Mod_Runtimes(game::current_game, &reconstructed);
+    CHECK(world.random_seed == expected_seed);
+    orion2re::lua::Commit_Mod_Runtimes(*owner, &reconstructed);
     CHECK(TECHDATA::technology_applications[TECH_APP_PLASMA_CANNON]
               .tech_field_id == installed_field);
-    CHECK(game::current_state.random_seed == expected_seed);
+    CHECK(world.random_seed == expected_seed);
 
     MOX::game_type = 3;
-    game::current_state.random_seed = SEED;
+    world.random_seed = SEED;
     {
         orion2re::lua::game::s_network_new_game_host_scope host_setup;
-        REQUIRE(TECHINIT::Finalize_Configured_New_Game_Technology(game::current_game, &diagnostic));
+        REQUIRE(TECHINIT::Finalize_Configured_New_Game_Technology(*owner, &diagnostic));
     }
-    CHECK(game::current_state.random_seed == expected_seed);
-    game::current_state.random_seed = SEED;
-    REQUIRE(TECHINIT::Finalize_Configured_New_Game_Technology(game::current_game, &diagnostic));
-    CHECK(game::current_state.random_seed == SEED);
-    Shutdown_Files_(&files);
+    CHECK(world.random_seed == expected_seed);
+    world.random_seed = SEED;
+    REQUIRE(TECHINIT::Finalize_Configured_New_Game_Technology(*owner, &diagnostic));
+    CHECK(world.random_seed == SEED);
+    Shutdown_Files_(*owner, &files);
 }
 
 TEST_CASE("technology setup failures preserve completed live writes and RNG draws") {
-    TEST_LUA_GAME::Reset_();
+    auto owner = std::make_unique<game::s_game>();
+    auto& world = owner->world;
+    TEST_LUA_GAME::Reset_(world);
     orion2re::lua::game::Reset_Semantic_State();
     s_technology_state_guard technology_guard;
     s_package_files files;
@@ -275,9 +279,9 @@ TEST_CASE("technology setup failures preserve completed live writes and RNG draw
         orion2re::lua::s_lua_registry registry;
         orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
         config::s_cfg_diagnostic diagnostic;
-        REQUIRE(orion2re::lua::Stage_Mod_Runtimes(::game::current_state,
+        REQUIRE(orion2re::lua::Stage_Mod_Runtimes(world,
             &packages, &limits, &registry, &runtimes, &diagnostic));
-        orion2re::lua::Commit_Mod_Runtimes(game::current_game, &runtimes);
+        orion2re::lua::Commit_Mod_Runtimes(*owner, &runtimes);
     };
     const auto unchanged = [&]() {
         CHECK(std::memcmp(TECHDATA::technology_applications,
@@ -297,29 +301,29 @@ TEST_CASE("technology setup failures preserve completed live writes and RNG draw
           "end)\n");
     uint32_t one_draw_seed = SEED;
     game_random::Random_From_Seed(one_draw_seed, 100);
-    game::current_state.random_seed = SEED;
+    world.random_seed = SEED;
     std::string diagnostic;
     CHECK_FALSE(TECHINIT::Finalize_Configured_New_Game_Technology(
-        game::current_game, &diagnostic));
-    CHECK(game::current_state.random_seed == one_draw_seed);
+        *owner, &diagnostic));
+    CHECK(world.random_seed == one_draw_seed);
     CHECK(TECHDATA::technology_applications[TECH_APP_PLASMA_CANNON]
               .tech_field_id == TECH_FIELD_ADVANCED_BIOLOGY);
     technology_guard.Restore_();
     unchanged();
 
-    orion2re::lua::Reset_Mod_Runtimes(::game::current_game);
+    orion2re::lua::Reset_Mod_Runtimes(*owner);
     stage("events.on('new_game.technology_setup', function()\n"
           "  game.rng:integer(0, 100)\n"
           "  while true do end\n"
           "end)\n",
         2000);
-    game::current_state.random_seed = SEED;
+    world.random_seed = SEED;
     CHECK_FALSE(TECHINIT::Finalize_Configured_New_Game_Technology(
-        game::current_game, &diagnostic));
-    CHECK(game::current_state.random_seed == one_draw_seed);
+        *owner, &diagnostic));
+    CHECK(world.random_seed == one_draw_seed);
     unchanged();
 
-    orion2re::lua::Reset_Mod_Runtimes(::game::current_game);
+    orion2re::lua::Reset_Mod_Runtimes(*owner);
     stage("events.on('new_game.technology_setup', function()\n"
           "  game.rng:integer(0, 100)\n"
           "  local applications = game.technology.applications\n"
@@ -330,11 +334,11 @@ TEST_CASE("technology setup failures preserve completed live writes and RNG draw
           "  applications:get('advanced_damage_control').field = field\n"
           "  applications:get('alien_management_center').field = field\n"
           "end)\n");
-    game::current_state.random_seed = SEED;
+    world.random_seed = SEED;
     CHECK_FALSE(TECHINIT::Finalize_Configured_New_Game_Technology(
-        game::current_game, &diagnostic));
+        *owner, &diagnostic));
     CAPTURE(diagnostic);
-    CHECK(game::current_state.random_seed == one_draw_seed);
+    CHECK(world.random_seed == one_draw_seed);
     const std::int16_t reassigned_applications[] = {
         TECH_APP_ACHILLES_TARGETING_UNIT,
         TECH_APP_ADAMANTIUM_ARMOR,
@@ -348,11 +352,12 @@ TEST_CASE("technology setup failures preserve completed live writes and RNG draw
     }
     technology_guard.Restore_();
     unchanged();
-    Shutdown_Files_(&files);
+    Shutdown_Files_(*owner, &files);
 }
 
 TEST_CASE("game RNG directly advances the native deterministic stream") {
-    TEST_LUA_GAME::Reset_();
+    game::s_game_state world;
+    TEST_LUA_GAME::Reset_(world);
     orion2re::lua::game::Reset_Semantic_State();
 
     constexpr uint32_t INITIAL_SEED = 0x12345678;
@@ -365,7 +370,7 @@ TEST_CASE("game RNG directly advances the native deterministic stream") {
         static_cast<lua_Integer>(game_random::Random_From_Seed(expected_seed, 10)) + 10;
     lua_Integer expected_rule =
         static_cast<lua_Integer>(game_random::Random_From_Seed(expected_seed, 20)) + 20;
-    game::current_state.random_seed = INITIAL_SEED;
+    world.random_seed = INITIAL_SEED;
 
     const orion2re::lua::s_lua_event_descriptor events[] = {
         {"test.setup", 1},
@@ -435,25 +440,25 @@ TEST_CASE("game RNG directly advances the native deterministic stream") {
         std::size(rules),
         &limits,
         &runtime,
-        &result, &game::current_state));
+        &result, &world));
 
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(runtime,
         "test.setup",
         Build_Integer_Context_,
         &expected_setup,
-        &result, nullptr, &game::current_state));
+        &result, nullptr, &world));
     MOX::game_type = 2;
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(runtime,
         "test.read_only",
         Build_Integer_Context_,
         &expected_read_only,
-        &result, nullptr, &game::current_state));
+        &result, nullptr, &world));
     MOX::game_type = 3;
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(runtime,
         "test.mutable",
         Build_Integer_Context_,
         &expected_mutable,
-        &result, nullptr, &game::current_state));
+        &result, nullptr, &world));
     std::int64_t rule_result = 0;
     REQUIRE(orion2re::lua::Dispatch_Mod_Rule(runtime,
         "test.value",
@@ -462,17 +467,18 @@ TEST_CASE("game RNG directly advances the native deterministic stream") {
         0,
         100,
         &rule_result,
-        &result, nullptr, &game::current_state));
+        &result, nullptr, &world));
     CHECK(rule_result == expected_rule);
-    CHECK(game::current_state.random_seed == expected_seed);
+    CHECK(world.random_seed == expected_seed);
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.invalid", nullptr, nullptr, &result, nullptr, &game::current_state));
-    CHECK(game::current_state.random_seed == expected_seed);
+        runtime, "test.invalid", nullptr, nullptr, &result, nullptr, &world));
+    CHECK(world.random_seed == expected_seed);
     orion2re::lua::Destroy_Mod_Runtime(runtime);
 }
 
 TEST_CASE("player trait reads include canonical built-in traits") {
-    TEST_LUA_GAME::Reset_();
+    game::s_game_state world;
+    TEST_LUA_GAME::Reset_(world);
     orion2re::lua::game::Reset_Semantic_State();
 
     const orion2re::lua::s_lua_event_descriptor events[] = {
@@ -544,31 +550,31 @@ TEST_CASE("player trait reads include canonical built-in traits") {
 
     CAPTURE(result.diagnostic);
     for (int index = 0; index < raceopt::SPECIAL_PICK_COUNT; ++index) {
-        memset(game::current_state.players[0].traits + TRAIT_LOW_G_WORLD,
+        memset(world.players[0].traits + TRAIT_LOW_G_WORLD,
             0,
             TRAIT_COUNT - TRAIT_LOW_G_WORLD);
         const raceopt::s_special_pick_identity& identity =
             raceopt::special_pick_identities[index];
-        game::current_state.players[0].traits[identity.trait] = identity.selected_value;
+        world.players[0].traits[identity.trait] = identity.selected_value;
         REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-            runtime, "test.selected", nullptr, nullptr, &result, nullptr, &game::current_state));
+            runtime, "test.selected", nullptr, nullptr, &result, nullptr, &world));
     }
-    game::current_state.players[0].traits[TRAIT_RICH_HOME_WORLD] = -1;
+    world.players[0].traits[TRAIT_RICH_HOME_WORLD] = -1;
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.poor", nullptr, nullptr, &result, nullptr, &game::current_state));
-    memset(game::current_state.players[0].traits + TRAIT_LOW_G_WORLD,
+        runtime, "test.poor", nullptr, nullptr, &result, nullptr, &world));
+    memset(world.players[0].traits + TRAIT_LOW_G_WORLD,
         0,
         TRAIT_COUNT - TRAIT_LOW_G_WORLD);
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.false", nullptr, nullptr, &result, nullptr, &game::current_state));
-    auto& player = game::current_state.players[0];
+        runtime, "test.false", nullptr, nullptr, &result, nullptr, &world));
+    auto& player = world.players[0];
     strlcpy(player.race_name, "Psilon", sizeof(player.race_name));
     player.traits[TRAIT_EATS_MINERALS] = 1;
     player.traits[TRAIT_ANCIENT_HOME_WORLD] = 2;
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.unrelated", nullptr, nullptr, &result, nullptr, &game::current_state));
+        runtime, "test.unrelated", nullptr, nullptr, &result, nullptr, &world));
     CHECK_FALSE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.invalid", nullptr, nullptr, &result, nullptr, &game::current_state));
+        runtime, "test.invalid", nullptr, nullptr, &result, nullptr, &world));
     CHECK(result.diagnostic.find("player 0 (Psilon) has invalid native race trait "
         "'artifacts_home_world' (16): value 2; expected 0..1") != std::string::npos);
     orion2re::lua::Destroy_Mod_Runtime(runtime);
@@ -648,12 +654,15 @@ TEST_CASE("built-in player trait reads reject malformed metadata and players") {
 }
 
 TEST_CASE("scavenger trait awards research and retains event history") {
-    TEST_LUA_GAME::Reset_();
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] =
+    auto owner = std::make_unique<game::s_game>();
+    auto& world = owner->world;
+    TEST_LUA_GAME::Reset_(world);
+    auto& player = world.players[0];
+    player.tech_applications[TECH_APP_PLASMA_CANNON] =
         TECH_RESEARCH_STATUS_AVAILABLE;
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_RIFLE] =
+    player.tech_applications[TECH_APP_PLASMA_RIFLE] =
         TECH_RESEARCH_STATUS_RESEARCHED;
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_TORPEDOES] =
+    player.tech_applications[TECH_APP_PLASMA_TORPEDOES] =
         TECH_RESEARCH_STATUS_UNAVAILABLE;
     orion2re::lua::game::Reset_Semantic_State();
     s_package_files files;
@@ -818,24 +827,24 @@ TEST_CASE("scavenger trait awards research and retains event history") {
     orion2re::lua::s_lua_registry registry;
     orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
     config::s_cfg_diagnostic diagnostic;
-    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(::game::current_state,
+    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(world,
         &packages, &limits, &registry, &runtimes, &diagnostic));
-    orion2re::lua::Commit_Mod_Runtimes(game::current_game, &runtimes);
+    orion2re::lua::Commit_Mod_Runtimes(*owner, &runtimes);
 
     const orion2re::lua::s_lua_game_traits* traits =
-        orion2re::lua::Get_Active_Game_Traits(::game::current_game);
+        orion2re::lua::Get_Active_Game_Traits(*owner);
     CHECK_FALSE(registry.prototype_identity.empty());
     REQUIRE(orion2re::lua::Get_Race_Trait_Prototype_Count(traits) == 1);
     orion2re::lua::s_lua_race_trait_prototype trait;
     REQUIRE(orion2re::lua::Find_Race_Trait_Prototype(
         traits, "scavenger", &trait));
     CHECK(trait.cost == 5);
-    REQUIRE(orion2re::lua::game::Set_Player_Race_Trait(::game::current_game,
+    REQUIRE(orion2re::lua::game::Set_Player_Race_Trait(*owner,
         game::id_player{0}, "scavenger", true));
     std::string load_diagnostic;
     CAPTURE(load_diagnostic);
-    REQUIRE(orion2re::lua::Dispatch_Active_Loaded_Event(::game::current_game, &load_diagnostic));
-    CHECK((game::current_state.players[0].research_accumulated == 0));
+    REQUIRE(orion2re::lua::Dispatch_Active_Loaded_Event(*owner, &load_diagnostic));
+    CHECK((player.research_accumulated == 0));
 
     MOX::combat_data[0].ship_id = game::id_ship{static_cast<uint32_t>(0)};
     MOX::combat_data[0].owner = factions::From_Legacy(0);
@@ -843,19 +852,19 @@ TEST_CASE("scavenger trait awards research and retains event history") {
     MOX::combat_data[1].ship_id = game::id_ship{static_cast<uint32_t>(1)};
     MOX::combat_data[1].owner = factions::From_Legacy(1);
     strcpy(MOX::combat_data[1].name, "Target");
-    test_ships::Rows(game::current_state)[1].d.cost = 200;
+    test_ships::Rows(world)[1].d.cost = 200;
 
     const orion2re::lua::game::s_ship_destroyed_event event = {
         1,
         0,
         1,
     };
-    orion2re::lua::game::Ship_Destroyed(game::current_game, &event);
-    CHECK((game::current_state.players[0].research_accumulated == 10));
-    orion2re::lua::game::Ship_Destroyed(game::current_game, &event);
-    CHECK((game::current_state.players[0].research_accumulated == 21));
+    orion2re::lua::game::Ship_Destroyed(*owner, &event);
+    CHECK((player.research_accumulated == 10));
+    orion2re::lua::game::Ship_Destroyed(*owner, &event);
+    CHECK((player.research_accumulated == 21));
 
-    Shutdown_Files_(&files);
+    Shutdown_Files_(*owner, &files);
 }
 
 TEST_CASE("race trait prototype registration rejects invalid definitions") {
@@ -869,6 +878,7 @@ TEST_CASE("race trait prototype registration rejects invalid definitions") {
     };
     for (const s_case& value : cases) {
         CAPTURE(value.prototype);
+        auto owner = std::make_unique<game::s_game>();
         s_package_files files;
         Initialize_Files_(&files);
         Write_File_(files, "main.lua", "prototypes.race_traits:add(" + std::string(value.prototype) + ")\n");
@@ -883,22 +893,24 @@ TEST_CASE("race trait prototype registration rejects invalid definitions") {
         orion2re::lua::s_lua_registry registry;
         orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
         config::s_cfg_diagnostic diagnostic;
-        CHECK_FALSE(orion2re::lua::Stage_Mod_Runtimes(::game::current_state,
+        CHECK_FALSE(orion2re::lua::Stage_Mod_Runtimes(owner->world,
             &packages, &limits, &registry, &runtimes, &diagnostic));
         CHECK(diagnostic.message.find(value.message) != std::string::npos);
         orion2re::lua::Destroy_Mod_Runtime_Set(runtimes);
-        Shutdown_Files_(&files);
+        Shutdown_Files_(*owner, &files);
     }
 }
 
 TEST_CASE("player technology mutations use existing callback capabilities") {
-    TEST_LUA_GAME::Reset_();
+    game::s_game_state world;
+    TEST_LUA_GAME::Reset_(world);
     orion2re::lua::game::Reset_Semantic_State();
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] =
+    auto& applications = world.players[0].tech_applications;
+    applications[TECH_APP_PLASMA_CANNON] =
         TECH_RESEARCH_STATUS_AVAILABLE;
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_RIFLE] =
+    applications[TECH_APP_PLASMA_RIFLE] =
         TECH_RESEARCH_STATUS_RESEARCHED;
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_WEB] =
+    applications[TECH_APP_PLASMA_WEB] =
         TECH_RESEARCH_STATUS_UNAVAILABLE;
 
     const orion2re::lua::s_lua_event_descriptor events[] = {
@@ -995,51 +1007,54 @@ TEST_CASE("player technology mutations use existing callback capabilities") {
 
     CAPTURE(result.diagnostic);
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.read_only", nullptr, nullptr, &result, nullptr, &game::current_state));
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] ==
+        runtime, "test.read_only", nullptr, nullptr, &result, nullptr, &world));
+    CHECK(applications[TECH_APP_PLASMA_CANNON] ==
         TECH_RESEARCH_STATUS_AVAILABLE);
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] = 2;
+    applications[TECH_APP_PLASMA_CANNON] = 2;
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.invalid_status", nullptr, nullptr, &result, nullptr, &game::current_state));
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_WEB] ==
+        runtime, "test.invalid_status", nullptr, nullptr, &result, nullptr, &world));
+    CHECK(applications[TECH_APP_PLASMA_WEB] ==
         TECH_RESEARCH_STATUS_UNAVAILABLE);
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] =
+    applications[TECH_APP_PLASMA_CANNON] =
         TECH_RESEARCH_STATUS_AVAILABLE;
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.mutable", nullptr, nullptr, &result, nullptr, &game::current_state));
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PHASE_SHIFTER] ==
+        runtime, "test.mutable", nullptr, nullptr, &result, nullptr, &world));
+    CHECK(applications[TECH_APP_PHASE_SHIFTER] ==
         TECH_RESEARCH_STATUS_AVAILABLE);
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] ==
+    CHECK(applications[TECH_APP_PLASMA_CANNON] ==
         TECH_RESEARCH_STATUS_UNAVAILABLE);
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_RIFLE] ==
+    CHECK(applications[TECH_APP_PLASMA_RIFLE] ==
         TECH_RESEARCH_STATUS_RESEARCHED);
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_WEB] ==
+    CHECK(applications[TECH_APP_PLASMA_WEB] ==
         TECH_RESEARCH_STATUS_AVAILABLE);
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] =
+    applications[TECH_APP_PLASMA_CANNON] =
         TECH_RESEARCH_STATUS_AVAILABLE;
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_RIFLE] =
+    applications[TECH_APP_PLASMA_RIFLE] =
         TECH_RESEARCH_STATUS_RESEARCHED;
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_WEB] =
+    applications[TECH_APP_PLASMA_WEB] =
         TECH_RESEARCH_STATUS_RESEARCHED;
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "new_game.player_setup", nullptr, nullptr, &result, nullptr, &game::current_state));
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_RIFLE] ==
+        runtime, "new_game.player_setup", nullptr, nullptr, &result, nullptr, &world));
+    CHECK(applications[TECH_APP_PLASMA_RIFLE] ==
         TECH_RESEARCH_STATUS_UNAVAILABLE);
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_WEB] ==
+    CHECK(applications[TECH_APP_PLASMA_WEB] ==
         TECH_RESEARCH_STATUS_AVAILABLE);
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] ==
+    CHECK(applications[TECH_APP_PLASMA_CANNON] ==
         TECH_RESEARCH_STATUS_UNAVAILABLE);
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PHASE_SHIFTER] ==
+    CHECK(applications[TECH_APP_PHASE_SHIFTER] ==
         TECH_RESEARCH_STATUS_RESEARCHED);
     orion2re::lua::Destroy_Mod_Runtime(runtime);
 }
 
 TEST_CASE("new game player setup dispatches a mutable player ID event") {
-    TEST_LUA_GAME::Reset_();
+    auto owner = std::make_unique<game::s_game>();
+    auto& world = owner->world;
+    TEST_LUA_GAME::Reset_(world);
     orion2re::lua::game::Reset_Semantic_State();
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] =
+    auto& applications = world.players[0].tech_applications;
+    applications[TECH_APP_PLASMA_CANNON] =
         TECH_RESEARCH_STATUS_AVAILABLE;
-    game::current_state.players[1].tech_applications[TECH_APP_PHASE_SHIFTER] =
+    world.players[1].tech_applications[TECH_APP_PHASE_SHIFTER] =
         TECH_RESEARCH_STATUS_UNAVAILABLE;
 
     s_package_files files;
@@ -1074,46 +1089,48 @@ TEST_CASE("new game player setup dispatches a mutable player ID event") {
     orion2re::lua::s_lua_registry registry;
     orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
     config::s_cfg_diagnostic diagnostic;
-    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(::game::current_state,
+    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(world,
         &packages, &limits, &registry, &runtimes, &diagnostic));
-    orion2re::lua::Commit_Mod_Runtimes(game::current_game, &runtimes);
+    orion2re::lua::Commit_Mod_Runtimes(*owner, &runtimes);
 
     const orion2re::lua::game::s_player_setup_event first = {game::id_player{0}};
     const orion2re::lua::game::s_player_setup_event second = {game::id_player{1}};
-    orion2re::lua::game::Player_Setup(game::current_game, &first);
-    orion2re::lua::game::Player_Setup(game::current_game, &second);
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] ==
+    orion2re::lua::game::Player_Setup(*owner, &first);
+    orion2re::lua::game::Player_Setup(*owner, &second);
+    CHECK(applications[TECH_APP_PLASMA_CANNON] ==
         TECH_RESEARCH_STATUS_UNAVAILABLE);
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_WEB] ==
+    CHECK(applications[TECH_APP_PLASMA_WEB] ==
         TECH_RESEARCH_STATUS_AVAILABLE);
-    CHECK(game::current_state.players[1].tech_applications[TECH_APP_PHASE_SHIFTER] ==
+    CHECK(world.players[1].tech_applications[TECH_APP_PHASE_SHIFTER] ==
         TECH_RESEARCH_STATUS_AVAILABLE);
 
     MOX::game_type = 3;
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] =
+    applications[TECH_APP_PLASMA_CANNON] =
         TECH_RESEARCH_STATUS_AVAILABLE;
     {
         orion2re::lua::game::s_network_new_game_host_scope host_setup;
-        orion2re::lua::game::Player_Setup(game::current_game, &first);
+        orion2re::lua::game::Player_Setup(*owner, &first);
     }
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] ==
+    CHECK(applications[TECH_APP_PLASMA_CANNON] ==
         TECH_RESEARCH_STATUS_UNAVAILABLE);
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_WEB] ==
+    CHECK(applications[TECH_APP_PLASMA_WEB] ==
         TECH_RESEARCH_STATUS_AVAILABLE);
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] =
+    applications[TECH_APP_PLASMA_CANNON] =
         TECH_RESEARCH_STATUS_AVAILABLE;
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_WEB] =
+    applications[TECH_APP_PLASMA_WEB] =
         TECH_RESEARCH_STATUS_UNAVAILABLE;
-    orion2re::lua::game::Player_Setup(game::current_game, &first);
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] ==
+    orion2re::lua::game::Player_Setup(*owner, &first);
+    CHECK(applications[TECH_APP_PLASMA_CANNON] ==
         TECH_RESEARCH_STATUS_AVAILABLE);
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_WEB] ==
+    CHECK(applications[TECH_APP_PLASMA_WEB] ==
         TECH_RESEARCH_STATUS_UNAVAILABLE);
-    Shutdown_Files_(&files);
+    Shutdown_Files_(*owner, &files);
 }
 
 TEST_CASE("planet mutation requires a staged home-system callback") {
-    TEST_LUA_GAME::Reset_();
+    auto owner = std::make_unique<game::s_game>();
+    auto& world = owner->world;
+    TEST_LUA_GAME::Reset_(world);
     orion2re::lua::game::Reset_Semantic_State();
     s_package_files files;
     Initialize_Files_(&files);
@@ -1137,20 +1154,23 @@ TEST_CASE("planet mutation requires a staged home-system callback") {
     orion2re::lua::s_lua_registry registry;
     orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
     config::s_cfg_diagnostic diagnostic;
-    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(::game::current_state,
+    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(world,
         &packages, &limits, &registry, &runtimes, &diagnostic));
-    orion2re::lua::Commit_Mod_Runtimes(game::current_game, &runtimes);
+    orion2re::lua::Commit_Mod_Runtimes(*owner, &runtimes);
 
     const orion2re::lua::game::s_player_setup_event event = {game::id_player{0}};
-    orion2re::lua::game::Player_Setup(game::current_game, &event);
-    CHECK(test_planets::Record(0).size == PLANET_SIZE_MEDIUM);
-    CHECK(test_planets::Record(0).climate == PLANET_CLIMATE_TERRAN);
-    CHECK(test_planets::Record(0).planet_special == SYSTEM_SPECIAL_NO_SPECIAL);
-    Shutdown_Files_(&files);
+    orion2re::lua::game::Player_Setup(*owner, &event);
+    const auto& planet = world.planets.at(game::id_planet{0});
+    CHECK(planet.size == PLANET_SIZE_MEDIUM);
+    CHECK(planet.climate == PLANET_CLIMATE_TERRAN);
+    CHECK(planet.planet_special == SYSTEM_SPECIAL_NO_SPECIAL);
+    Shutdown_Files_(*owner, &files);
 }
 
 TEST_CASE("home-system planet mutations validate semantic operations") {
-    TEST_LUA_GAME::Reset_();
+    auto owner = std::make_unique<game::s_game>();
+    auto& world = owner->world;
+    TEST_LUA_GAME::Reset_(world);
     orion2re::lua::game::Reset_Semantic_State();
     s_package_files files;
     Initialize_Files_(&files);
@@ -1187,36 +1207,36 @@ TEST_CASE("home-system planet mutations validate semantic operations") {
     orion2re::lua::s_lua_registry registry;
     orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
     config::s_cfg_diagnostic diagnostic;
-    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(::game::current_state,
+    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(world,
         &packages, &limits, &registry, &runtimes, &diagnostic));
-    orion2re::lua::Commit_Mod_Runtimes(game::current_game, &runtimes);
+    orion2re::lua::Commit_Mod_Runtimes(*owner, &runtimes);
 
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] =
+    world.players[0].tech_applications[TECH_APP_PLASMA_CANNON] =
         TECH_RESEARCH_STATUS_UNAVAILABLE;
-    auto candidate = std::make_unique<game::s_game_state>(game::current_state);
+    auto candidate = std::make_unique<game::s_game_state>(world);
     const auto home = candidate->players[0].home_planet_id;
     const auto star = candidate->planets.at(home).star_id;
     strlcpy(candidate->stars.at(star).name, "Draft", sizeof(candidate->stars.at(star).name));
-    const auto live_special = game::current_state.stars.at(star).system_special;
+    const auto live_special = world.stars.at(star).system_special;
     candidate->stars.at(star).system_special = SYSTEM_SPECIAL_NO_SPECIAL;
     for (const auto id : candidate->stars.at(star).orbit_planet_ids) {
         if (id != game::NO_PLANET) candidate->planets.at(id).planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
     }
     const orion2re::lua::game::s_home_system_generated_event event = {game::id_player{0}, 0};
-    orion2re::lua::game::Home_System_Generated(game::current_game, *candidate, &event);
+    orion2re::lua::game::Home_System_Generated(*owner, *candidate, &event);
     const orion2re::lua::game::s_planet_generated_event planet_event{home};
-    orion2re::lua::game::Planet_Generated(game::current_game, *candidate, &planet_event);
+    orion2re::lua::game::Planet_Generated(*owner, *candidate, &planet_event);
     CHECK(candidate->planets.at(home).size == PLANET_SIZE_HUGE);
     CHECK(candidate->planets.at(home).climate == PLANET_CLIMATE_GAIA);
     CHECK(candidate->planets.at(home).planet_special == SYSTEM_SPECIAL_GOLD_DEPOSITS);
     CHECK(candidate->stars.at(star).system_special == SYSTEM_SPECIAL_GOLD_DEPOSITS);
-    CHECK(game::current_state.stars.at(star).system_special == live_special);
-    CHECK(test_planets::Record(0).size == PLANET_SIZE_MEDIUM);
-    CHECK(test_planets::Record(0).climate == PLANET_CLIMATE_TERRAN);
-    CHECK(test_planets::Record(0).planet_special == SYSTEM_SPECIAL_NO_SPECIAL);
-    CHECK(game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] ==
+    CHECK(world.stars.at(star).system_special == live_special);
+    CHECK(test_planets::Record(0, world).size == PLANET_SIZE_MEDIUM);
+    CHECK(test_planets::Record(0, world).climate == PLANET_CLIMATE_TERRAN);
+    CHECK(test_planets::Record(0, world).planet_special == SYSTEM_SPECIAL_NO_SPECIAL);
+    CHECK(world.players[0].tech_applications[TECH_APP_PLASMA_CANNON] ==
         TECH_RESEARCH_STATUS_UNAVAILABLE);
-    Shutdown_Files_(&files);
+    Shutdown_Files_(*owner, &files);
 }
 
 TEST_CASE("prepared star name lookup reads only the supplied generation") {
@@ -1236,7 +1256,8 @@ TEST_CASE("prepared star name lookup reads only the supplied generation") {
 }
 
 TEST_CASE("stable game collections honor callback capabilities") {
-    TEST_LUA_GAME::Reset_();
+    game::s_game_state world;
+    TEST_LUA_GAME::Reset_(world);
     orion2re::lua::game::Reset_Semantic_State();
     const orion2re::lua::s_lua_event_descriptor events[] = {
         {"game.loaded", 1},
@@ -1412,20 +1433,20 @@ TEST_CASE("stable game collections honor callback capabilities") {
         &result));
 
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "game.loaded", nullptr, nullptr, &result, nullptr, &game::current_state));
-    CHECK((game::current_state.players[0].research_accumulated == 0));
+        runtime, "game.loaded", nullptr, nullptr, &result, nullptr, &world));
+    CHECK((world.players[0].research_accumulated == 0));
 
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.topology", nullptr, nullptr, &result, nullptr, &game::current_state));
+        runtime, "test.topology", nullptr, nullptr, &result, nullptr, &world));
     orion2re::lua::game::s_semantic_state_replacement replacement;
     orion2re::lua::game::Begin_Semantic_State_Replacement(&replacement);
     orion2re::lua::game::Abort_Semantic_State_Replacement(&replacement);
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.topology_valid", nullptr, nullptr, &result, nullptr, &game::current_state));
+        runtime, "test.topology_valid", nullptr, nullptr, &result, nullptr, &world));
     orion2re::lua::game::Begin_Semantic_State_Replacement(&replacement);
     orion2re::lua::game::Commit_Semantic_State_Replacement(&replacement);
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.topology", nullptr, nullptr, &result, nullptr, &game::current_state));
+        runtime, "test.topology", nullptr, nullptr, &result, nullptr, &world));
 
     std::int64_t value = 7;
     CAPTURE(result.diagnostic);
@@ -1436,61 +1457,62 @@ TEST_CASE("stable game collections honor callback capabilities") {
         0,
         10,
         &value,
-        &result, nullptr, &game::current_state));
+        &result, nullptr, &world));
     CHECK(value == 7);
-    CHECK((game::current_state.players[0].research_accumulated == 0));
+    CHECK((world.players[0].research_accumulated == 0));
 
     CHECK_FALSE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.mutable", nullptr, nullptr, &result, nullptr, &game::current_state));
+        runtime, "test.mutable", nullptr, nullptr, &result, nullptr, &world));
     CHECK(result.diagnostic.find("replaced the engine-owned game root") !=
         std::string::npos);
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "game.loaded", nullptr, nullptr, &result, nullptr, &game::current_state));
+        runtime, "game.loaded", nullptr, nullptr, &result, nullptr, &world));
 
-    game::current_state.player_count = MAX_PLAYERS + 1;
-    ship_slots::Resize(game::current_state, MAX_SHIPS + 1);
-    test_planets::Resize_Dense(MAX_PLANETS + 1);
-    test_stars::Resize(MAX_STARS + 1);
+    world.player_count = MAX_PLAYERS + 1;
+    ship_slots::Resize(world, MAX_SHIPS + 1);
+    test_planets::Resize_Dense(MAX_PLANETS + 1, world);
+    test_stars::Resize(MAX_STARS + 1, world);
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.invalid_counts", nullptr, nullptr, &result, nullptr, &game::current_state));
-    game::current_state.player_count = 2;
-    ship_slots::Resize(game::current_state, 2);
-    test_planets::Resize_Dense(3);
-    test_stars::Resize(2);
+        runtime, "test.invalid_counts", nullptr, nullptr, &result, nullptr, &world));
+    world.player_count = 2;
+    ship_slots::Resize(world, 2);
+    test_planets::Resize_Dense(3, world);
+    test_stars::Resize(2, world);
 
-    game::current_state.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_COUNT;
-    game::current_state.players[0].home_planet_id = game::id_planet{99};
+    auto& player = world.players[0];
+    player.traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_COUNT;
+    player.home_planet_id = game::id_planet{99};
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.invalid_player", nullptr, nullptr, &result, nullptr, &game::current_state));
-    game::current_state.players[0].traits[TRAIT_CURRENT_GOVERNMENT] =
+        runtime, "test.invalid_player", nullptr, nullptr, &result, nullptr, &world));
+    player.traits[TRAIT_CURRENT_GOVERNMENT] =
         GOVERNMENT_DEMOCRACY;
-    game::current_state.players[0].home_planet_id = game::id_planet{0};
+    player.home_planet_id = game::id_planet{0};
 
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] = 2;
+    player.tech_applications[TECH_APP_PLASMA_CANNON] = 2;
     TECHDATA::technology_applications[TECH_APP_PLASMA_CANNON]
         .tech_field_id = TECH_FIELD_COUNT;
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(runtime,
         "test.invalid_player_technology",
         nullptr,
         nullptr,
-        &result, nullptr, &game::current_state));
-    game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] =
+        &result, nullptr, &world));
+    player.tech_applications[TECH_APP_PLASMA_CANNON] =
         TECH_RESEARCH_STATUS_UNAVAILABLE;
     TECHDATA::technology_applications[TECH_APP_PLASMA_CANNON]
         .tech_field_id = TECH_FIELD_PLASMA_PHYSICS;
 
-    game::current_state.players[0].tech_fields[TECH_FIELD_PLASMA_PHYSICS] = 4;
+    player.tech_fields[TECH_FIELD_PLASMA_PHYSICS] = 4;
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(runtime,
         "test.invalid_player_technology_field",
         nullptr,
         nullptr,
-        &result, nullptr, &game::current_state));
-    game::current_state.players[0].tech_fields[TECH_FIELD_PLASMA_PHYSICS] = 0;
+        &result, nullptr, &world));
+    player.tech_fields[TECH_FIELD_PLASMA_PHYSICS] = 0;
 
     TECHDATA::technology_applications[137].tech_app_id = 0;
     TECHDATA::technology_fields[59].next_field_id = TECH_FIELD_COUNT;
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.invalid_technology", nullptr, nullptr, &result, nullptr, &game::current_state));
+        runtime, "test.invalid_technology", nullptr, nullptr, &result, nullptr, &world));
     TECHDATA::technology_applications[137].tech_app_id = 137;
     TECHDATA::technology_fields[59].next_field_id = 51;
 
@@ -1513,7 +1535,7 @@ TEST_CASE("stable game collections honor callback capabilities") {
         TECHDATA::technology_applications[application_id].tech_field_id = 59;
     }
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
-        runtime, "test.invalid_technology_field", nullptr, nullptr, &result, nullptr, &game::current_state));
+        runtime, "test.invalid_technology_field", nullptr, nullptr, &result, nullptr, &world));
     TECHDATA::technology_applications[137].tech_field_id = 59;
     TECHDATA::technology_fields[59].prev_field_id = prior_previous_field;
     TECHDATA::starting_tech_field_ids[0] = prior_starting_field;
@@ -1527,11 +1549,11 @@ TEST_CASE("stable game collections honor callback capabilities") {
 }
 
 TEST_CASE("Lua ship handles expire on committed world replacement but not rollback") {
-    TEST_LUA_GAME::Reset_();
+    game::s_game_state state;
+    TEST_LUA_GAME::Reset_(state);
     namespace lua_game = orion2re::lua::game;
     namespace handles = lua_game::internal;
     lua_game::Reset_Semantic_State();
-    auto& state = game::current_state;
     const game::id_ship key{90000};
     test_ships::Rows(state).Replace_Row(0, s_ship_data{.id = key});
     state.next_ship_id = key.id + 1;
@@ -1597,11 +1619,11 @@ TEST_CASE("Lua ship handles expire on committed world replacement but not rollba
 }
 
 TEST_CASE("legacy stored ship references bind once after checking the saved generation") {
-    TEST_LUA_GAME::Reset_();
+    game::s_game_state state;
+    TEST_LUA_GAME::Reset_(state);
     namespace lua_game = orion2re::lua::game;
     lua_game::Reset_Semantic_State();
-    lua_game::Restore_Legacy_Ship_Generations(game::current_state);
-    auto& state = game::current_state;
+    lua_game::Restore_Legacy_Ship_Generations(state);
     const game::id_ship original{90000};
     test_ships::Rows(state).Set_Key_At_Row(0, original);
     state.next_ship_id = original.id + 1;
@@ -1616,7 +1638,7 @@ TEST_CASE("legacy stored ship references bind once after checking the saved gene
     };
     REQUIRE(valid(1));
     CHECK_FALSE(valid(2));
-    REQUIRE(lua_game::Advance_Ship_Generation(game::current_state, 0));
+    REQUIRE(lua_game::Advance_Ship_Generation(state, 0));
     test_ships::Rows(state).Swap_Rows(0, 1);
     CHECK(valid(1));
     CHECK_FALSE(valid(2));
@@ -1633,9 +1655,11 @@ TEST_CASE("legacy stored ship references bind once after checking the saved gene
 }
 
 TEST_CASE("stored keyed ship references survive recreation and expire on slot reuse") {
-    TEST_LUA_GAME::Reset_();
+    auto owner = std::make_unique<game::s_game>();
+    auto& world = owner->world;
+    TEST_LUA_GAME::Reset_(world);
     orion2re::lua::game::Reset_Semantic_State();
-    orion2re::lua::game::Restore_Legacy_Ship_Generations(game::current_state);
+    orion2re::lua::game::Restore_Legacy_Ship_Generations(world);
     s_package_files files;
     Initialize_Files_(&files);
     Write_File_(files, "main.lua", "events.on('ship.destroyed', function(event)\n"
@@ -1666,15 +1690,16 @@ TEST_CASE("stored keyed ship references survive recreation and expire on slot re
     orion2re::lua::s_lua_registry registry;
     orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
     config::s_cfg_diagnostic diagnostic;
-    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(::game::current_state,
+    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(world,
         &packages, &limits, &registry, &runtimes, &diagnostic));
     registry.packages_high_to_low_priority.push_back(
         {"scavenger", "1.0.0"});
-    orion2re::lua::Commit_Registry(game::current_game, &registry);
-    orion2re::lua::Commit_Mod_Runtimes(game::current_game, &runtimes);
+    orion2re::lua::Commit_Registry(*owner, &registry);
+    orion2re::lua::Commit_Mod_Runtimes(*owner, &runtimes);
 
-    test_ships::Rows(game::current_state)[0].owner = factions::From_Legacy(0);
-    test_ships::Rows(game::current_state)[0].status = 0;
+    auto ships = test_ships::Rows(world);
+    ships[0].owner = factions::From_Legacy(0);
+    ships[0].status = 0;
     MOX::combat_data[0].ship_id = game::id_ship{static_cast<uint32_t>(0)};
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[1].ship_id = game::id_ship{static_cast<uint32_t>(1)};
@@ -1684,12 +1709,12 @@ TEST_CASE("stored keyed ship references survive recreation and expire on slot re
         0,
         1,
     };
-    orion2re::lua::game::Ship_Destroyed(game::current_game, &event);
+    orion2re::lua::game::Ship_Destroyed(*owner, &event);
 
     orion2re::lua::s_lua_save_snapshot captured;
     std::string storage_diagnostic;
     REQUIRE(orion2re::lua::Capture_Lua_Save_Snapshot(
-        game::current_game, &captured, &storage_diagnostic));
+        *owner, &captured, &storage_diagnostic));
     REQUIRE(captured.ship_generation_count == 2);
     CHECK(captured.ship_generations[0] == 1);
     const uint32_t snapshot_size =
@@ -1704,15 +1729,15 @@ TEST_CASE("stored keyed ship references survive recreation and expire on slot re
         encoded.data(), encoded.size(), "Lua save snapshot underflow");
     orion2re::lua::s_lua_save_snapshot decoded;
     REQUIRE(orion2re::lua::Read_Lua_Save_Snapshot(
-        &reader, game::current_state.ship_slots.size(), &decoded, &storage_diagnostic));
+        &reader, world.ship_slots.size(), &decoded, &storage_diagnostic));
     CHECK(reader.Remaining() == 0);
 
-    REQUIRE(orion2re::lua::game::Advance_Ship_Generation(game::current_state, 0));
-    CHECK(orion2re::lua::game::Ship_Generation(game::current_state, 0) == 2);
+    REQUIRE(orion2re::lua::game::Advance_Ship_Generation(world, 0));
+    CHECK(orion2re::lua::game::Ship_Generation(world, 0) == 2);
 
     orion2re::lua::s_lua_registry restored_registry;
     orion2re::lua::s_lua_mod_runtime_set* restored = nullptr;
-    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(::game::current_state,
+    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(world,
         &packages,
         &limits,
         &restored_registry,
@@ -1720,25 +1745,25 @@ TEST_CASE("stored keyed ship references survive recreation and expire on slot re
         &diagnostic));
     restored_registry.packages_high_to_low_priority.push_back(
         {"scavenger", "1.0.0"});
-    REQUIRE(orion2re::lua::Restore_Lua_Save_Snapshot(::game::current_game, &decoded,
+    REQUIRE(orion2re::lua::Restore_Lua_Save_Snapshot(*owner, &decoded,
         &restored_registry,
         restored,
         &storage_diagnostic));
-    CHECK(orion2re::lua::game::Ship_Generation(game::current_state, 0) == 2);
-    orion2re::lua::Commit_Registry(game::current_game, &restored_registry);
-    orion2re::lua::Commit_Mod_Runtimes(game::current_game, &restored);
-    CHECK(orion2re::lua::game::Ship_Generation(game::current_state, 0) == 1);
+    CHECK(orion2re::lua::game::Ship_Generation(world, 0) == 2);
+    orion2re::lua::Commit_Registry(*owner, &restored_registry);
+    orion2re::lua::Commit_Mod_Runtimes(*owner, &restored);
+    CHECK(orion2re::lua::game::Ship_Generation(world, 0) == 1);
 
-    orion2re::lua::game::Ship_Destroyed(game::current_game, &event);
-    CHECK((game::current_state.players[0].research_accumulated == 3));
+    orion2re::lua::game::Ship_Destroyed(*owner, &event);
+    CHECK((world.players[0].research_accumulated == 3));
 
-    REQUIRE(orion2re::lua::game::Advance_Ship_Generation(game::current_state, 0));
-    const auto replacement_key = game::Allocate_Ship_Id(game::current_state);
+    REQUIRE(orion2re::lua::game::Advance_Ship_Generation(world, 0));
+    const auto replacement_key = game::Allocate_Ship_Id(world);
     REQUIRE(replacement_key != game::NO_SHIP);
-    test_ships::Rows(game::current_state).Set_Key_At_Row(0, replacement_key);
+    ships.Set_Key_At_Row(0, replacement_key);
     MOX::combat_data[0].ship_id = replacement_key;
-    orion2re::lua::game::Ship_Destroyed(game::current_game, &event);
-    CHECK((game::current_state.players[0].research_accumulated == 10));
+    orion2re::lua::game::Ship_Destroyed(*owner, &event);
+    CHECK((world.players[0].research_accumulated == 10));
 
-    Shutdown_Files_(&files);
+    Shutdown_Files_(*owner, &files);
 }

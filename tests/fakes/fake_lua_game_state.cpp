@@ -9,15 +9,7 @@
 #include "lua/lua_game_ship_identity.h"
 
 namespace {
-    auto& players = game::current_state.players;
     s_combat_data combat_ships[4];
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        return rows;
-    }();
-    test_stars::Slots<MAX_STARS> systems;
-
-    test_colonies::Slots<MAX_PLAYERS> colonies;
 } // namespace
 
 namespace TEST_LUA_GAME {
@@ -32,24 +24,23 @@ namespace TEST_LUA_GAME {
         MAPGEN::Prepare_Generated_Star_Names(generation, star_names, star_name_indices);
     }
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         game::current_combat.combat_data = combat_ships;
-        players = ::player_roster::Make_Roster();
         memset(combat_ships, 0, sizeof(combat_ships));
-        systems.Reset();
-        test_planets::Reset(0);
-        colonies.Reset();
-        game::current_state = std::move(*std::make_unique<game::s_game_state>());
-        game::current_state.geometry.max_x = 506;
-        game::current_state.geometry.max_y = 400;
+        world = std::move(*std::make_unique<game::s_game_state>());
+        auto& players = world.players;
+        auto ships = test_ships::Rows(world);
+        test_stars::Slots<MAX_STARS> systems{world};
+        world.geometry.max_x = 506;
+        world.geometry.max_y = 400;
         MOX::game_type = 0;
-        game::current_state.player_count = 2;
-        ship_slots::Resize(game::current_state, 2);
-        game::current_state.next_ship_id = 2;
+        world.player_count = 2;
+        ship_slots::Resize(world, 2);
+        world.next_ship_id = 2;
         ships.Set_Key_At_Row(0, game::id_ship{0});
         ships.Set_Key_At_Row(1, game::id_ship{1});
-        test_stars::Resize(2);
-        test_planets::Resize_Dense(3);
+        test_stars::Resize(2, world);
+        test_planets::Resize_Dense(3, world);
         MOX::combat_total_ship_count = 2;
         players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
         players[0].eliminated = 1;
@@ -60,38 +51,41 @@ namespace TEST_LUA_GAME {
         players[1].traits[TRAIT_CURRENT_GOVERNMENT] =
             GOVERNMENT_UNIFICATION;
         players[1].home_planet_id = game::NO_PLANET;
-        for (auto& [id, system] : game::current_state.stars) {
+        for (auto& [id, system] : world.stars) {
             for (int index = 0; index < 5; ++index) {
                 system.orbit_planet_ids[index] = game::NO_PLANET;
             }
         }
-        for (auto& [id, planet] : game::current_state.planets) {
+        for (auto& [id, planet] : world.planets) {
             planet.colony_id = game::NO_COLONY;
         }
-        test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
-        test_planets::Record(0).orbit = 0;
-        test_planets::Record(0).planet_type = PLANET_TYPE_PLANET;
-        test_planets::Record(0).size = PLANET_SIZE_MEDIUM;
-        test_planets::Record(0).gravity_class = PLANET_GRAVITY_NORMAL_G;
-        test_planets::Record(0).climate = PLANET_CLIMATE_TERRAN;
-        test_planets::Record(0).mineral_class = MINERAL_RESOURCE_ABUNDANT;
-        test_planets::Record(0).planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
-        test_planets::Record(1).star_id = game::id_star{static_cast<uint32_t>(1)};
-        test_planets::Record(1).orbit = 3;
-        test_planets::Record(1).planet_type = PLANET_TYPE_GAS_GIANT;
-        test_planets::Record(1).size = PLANET_SIZE_LARGE;
-        test_planets::Record(1).gravity_class = PLANET_GRAVITY_HEAVY_G;
-        test_planets::Record(1).climate = PLANET_CLIMATE_BARREN;
-        test_planets::Record(1).mineral_class = MINERAL_RESOURCE_RICH;
-        test_planets::Record(1).planet_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
-        test_planets::Record(2).star_id = game::id_star{static_cast<uint32_t>(0)};
-        test_planets::Record(2).orbit = 2;
-        test_planets::Record(2).planet_type = PLANET_TYPE_ASTEROID;
-        test_planets::Record(2).size = PLANET_SIZE_SMALL;
-        test_planets::Record(2).gravity_class = PLANET_GRAVITY_LOW_G;
-        test_planets::Record(2).climate = PLANET_CLIMATE_TOXIC;
-        test_planets::Record(2).mineral_class = MINERAL_RESOURCE_ULTRA_POOR;
-        test_planets::Record(2).planet_special = SYSTEM_SPECIAL_SPACE_DEBRIS;
+        auto& home = test_planets::Record(0, world);
+        home.star_id = game::id_star{0};
+        home.orbit = 0;
+        home.planet_type = PLANET_TYPE_PLANET;
+        home.size = PLANET_SIZE_MEDIUM;
+        home.gravity_class = PLANET_GRAVITY_NORMAL_G;
+        home.climate = PLANET_CLIMATE_TERRAN;
+        home.mineral_class = MINERAL_RESOURCE_ABUNDANT;
+        home.planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
+        auto& giant = test_planets::Record(1, world);
+        giant.star_id = game::id_star{1};
+        giant.orbit = 3;
+        giant.planet_type = PLANET_TYPE_GAS_GIANT;
+        giant.size = PLANET_SIZE_LARGE;
+        giant.gravity_class = PLANET_GRAVITY_HEAVY_G;
+        giant.climate = PLANET_CLIMATE_BARREN;
+        giant.mineral_class = MINERAL_RESOURCE_RICH;
+        giant.planet_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
+        auto& asteroid = test_planets::Record(2, world);
+        asteroid.star_id = game::id_star{0};
+        asteroid.orbit = 2;
+        asteroid.planet_type = PLANET_TYPE_ASTEROID;
+        asteroid.size = PLANET_SIZE_SMALL;
+        asteroid.gravity_class = PLANET_GRAVITY_LOW_G;
+        asteroid.climate = PLANET_CLIMATE_TOXIC;
+        asteroid.mineral_class = MINERAL_RESOURCE_ULTRA_POOR;
+        asteroid.planet_special = SYSTEM_SPECIAL_SPACE_DEBRIS;
         systems[0].orbit_planet_ids[0] = game::id_planet{0};
         systems[0].orbit_planet_ids[2] = game::id_planet{2};
         systems[0].x = 10;
@@ -113,8 +107,10 @@ namespace TEST_LUA_GAME {
                 TECHDATA::technology_applications[application_id];
             application.tech_app_id = application_id;
         }
-        orion2re::lua::game::Restore_Legacy_Ship_Generations(game::current_state);
+        orion2re::lua::game::Restore_Legacy_Ship_Generations(world);
     }
+
+    void Reset_() { Reset_(game::current_state); }
 
 } // namespace TEST_LUA_GAME
 
