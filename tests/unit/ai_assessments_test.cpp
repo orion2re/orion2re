@@ -57,11 +57,6 @@ static_assert(game::player_bitmap::Only(game::id_player{65536}).none());
 #include "../fixtures/planet_roster.h"
 
 namespace {
-    struct s_saved_rng {
-        uint32_t seed = game::current_state.random_seed;
-        ~s_saved_rng() { game::current_state.random_seed = seed; }
-    };
-
     template<class T>
     struct s_saved_table {
         T& target;
@@ -72,9 +67,8 @@ namespace {
 }
 
 DOCTEST_TEST_CASE("opportunity and threat scoring use the same supplied events and geometry as ordinary scoring") {
-    test::s_game_state fixture;
-    s_saved_rng rng;
-    auto world = std::make_unique<game::s_game_state>();
+    test::s_local_game fixture;
+    auto* world = &fixture.world;
     world->player_count = 2;
     world->players[0].ship_range = 100;
     world->players[0].ship_speed = 2;
@@ -112,7 +106,7 @@ DOCTEST_TEST_CASE("opportunity and threat scoring use the same supplied events a
     const s_nebula geometry[]{{30, 0, 0}};
     const auto compare = [&](bool expected) {
         AIDATA::s_movement_workspace work;
-        AIMOVE::s_ai_movement_context ctx{game::id_player{0}, &world->players[0], &work, world.get(), GAME_DIFFICULTY_AVERAGE, 0, ai.planning};
+        AIMOVE::s_ai_movement_context ctx{game::id_player{0}, &world->players[0], &work, world, GAME_DIFFICULTY_AVERAGE, 0, ai.planning};
         AIMOVE::s_attack_info ordinary{};
         ordinary.target_player = game::id_player{1};
         ordinary.minimum_strength_ratio_percent = 150;
@@ -129,12 +123,10 @@ DOCTEST_TEST_CASE("opportunity and threat scoring use the same supplied events a
         }
         if (ordinary.target_planet && threat) DOCTEST_CHECK(threat->attack.planet_id == *ordinary.target_planet);
     };
-    game::current_state.events.records[EVENT_HYPERSPACE_FLUX].status = 0;
     compare(true);
     ai.planning.hyperspace_flux = true;
     compare(false);
     ai.planning.hyperspace_flux = false;
-    game::current_state.events.records[EVENT_HYPERSPACE_FLUX].status = 2;
     compare(true);
     ai.planning.nebulas = geometry;
     ai.stars[*target].possible_strengths[1][0][3] = 1000;
@@ -143,12 +135,10 @@ DOCTEST_TEST_CASE("opportunity and threat scoring use the same supplied events a
     DOCTEST_REQUIRE(SHIPMOVE::Evaluate_Fleet_Move(*world, fleet, {game::e_star_destination::star, *target}, &movement, ai.planning) == SHIPMOVE::e_fleet_evaluation::can_move);
     DOCTEST_CHECK(movement.turns_left == 3);
     compare(false);
-    game::current_state.events.records[EVENT_HYPERSPACE_FLUX].status = 0;
-    compare(false);
 }
 
 DOCTEST_TEST_CASE("prepared diplomacy forecasts attacks before issuing world-local fleet orders") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     constexpr game::id_player attacker{0}, defender{1}, eliminated{2};
     constexpr game::id_ship hull{90000};
     auto world = std::make_unique<game::s_game_state>();
@@ -212,7 +202,6 @@ DOCTEST_TEST_CASE("prepared diplomacy forecasts attacks before issuing world-loc
     blocked->players[attacker.id].opportunity_planet_id[defender.id] = *planet;
     auto sneak = std::make_unique<game::s_game_state>(state);
     const auto blocked_before = std::make_unique<game::s_game_state>(*blocked);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     auto blocked_ai = assessment;
     auto sneak_ai = assessment;
 
@@ -255,12 +244,10 @@ DOCTEST_TEST_CASE("prepared diplomacy forecasts attacks before issuing world-loc
     DOCTEST_CHECK(sneak_player.treaty[defender.id] == 6);
     DOCTEST_CHECK(int(sneak->ships.at(hull).mission) == 6);
     DOCTEST_CHECK(sneak->random_seed == 12345u);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE("planet generation links only the supplied world and uses its resolved star") {
-    test::s_game_state fixture;
-    s_saved_rng rng;
+    test::s_local_game fixture;
     test::s_saved_value settings{MOX::settings};
     test::s_saved_array farms{MOX::planet_max_farms};
     test::s_saved_array food{MOX::food_per_farmer_table};
@@ -269,7 +256,7 @@ DOCTEST_TEST_CASE("planet generation links only the supplied world and uses its 
     MOX::settings.galaxy_age = 0;
     std::ranges::fill(MOX::planet_max_farms, 7);
     std::ranges::fill(MOX::food_per_farmer_table, 3);
-    auto& live = game::current_state;
+    auto& live = fixture.world;
     const auto star = game::Create_Star(live);
     DOCTEST_REQUIRE(star);
     live.stars.at(*star).spectral_class = STAR_CLASS_BLACK_HOLE;
@@ -277,7 +264,7 @@ DOCTEST_TEST_CASE("planet generation links only the supplied world and uses its 
     world->stars.at(*star).spectral_class = STAR_CLASS_F;
     const auto initial = std::make_unique<game::s_game_state>(*world);
     const auto original_live = live.stars;
-    game::current_state.random_seed = 1;
+    live.random_seed = 1;
     MAPGEN::Planet_Generation(*world, *star);
     DOCTEST_REQUIRE(world->planets.size() == 1);
     const auto& planet = world->planets.begin()->second;
@@ -290,15 +277,23 @@ DOCTEST_TEST_CASE("planet generation links only the supplied world and uses its 
     live.stars.at(*star).spectral_class = STAR_CLASS_B;
     for (auto& orbit : live.stars.at(*star).orbit_planet_ids) orbit = game::id_planet{80000};
     const auto changed_live = live.stars;
-    game::current_state.random_seed = 1;
+    live.random_seed = 1;
     MAPGEN::Planet_Generation(*initial, *star);
     DOCTEST_CHECK(initial->planets == world->planets);
     DOCTEST_CHECK(initial->stars == world->stars);
     DOCTEST_CHECK(live.stars == changed_live);
+    std::ranges::fill(live.stars.at(*star).orbit_planet_ids, game::NO_PLANET);
+    const auto supplied_before = std::make_unique<game::s_game_state>(*world);
+    MAPGEN::Planet_Generation(live, *star);
+    DOCTEST_REQUIRE(live.planets.size() == 1);
+    const auto& other_planet = live.planets.begin()->second;
+    DOCTEST_CHECK(other_planet.star_id == *star);
+    DOCTEST_CHECK(live.stars.at(*star).orbit_planet_ids[other_planet.orbit] == other_planet.id);
+    DOCTEST_CHECK(*world == *supplied_before);
 }
 
 DOCTEST_TEST_CASE("planetary population and pruning use the supplied layout, age and random stream") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     s_saved_table counts{MOX::class_to_num_satellites};
     s_saved_table types{MOX::orbit_to_satellite_type};
     s_saved_table orbits{MAPGEN::satellite_orbit_weight};
@@ -339,9 +334,6 @@ DOCTEST_TEST_CASE("planetary population and pruning use the supplied layout, age
     *aged = *young;
     aged->rules.galaxy_age = GALAXY_AGE_OLD;
     const auto aged_before = std::make_unique<game::s_game_state>(*aged);
-    game::current_state = *young;
-    game::current_state.random_seed = 17;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     const auto populate = [](game::s_game& owner, int orbit, int climate) {
         auto& world = owner.world;
@@ -374,8 +366,6 @@ DOCTEST_TEST_CASE("planetary population and pruning use the supplied layout, age
     DOCTEST_CHECK(aged->next_planet_id == 71003);
     DOCTEST_CHECK(young->random_seed == 3430460382u);
     DOCTEST_CHECK(aged->random_seed == young->random_seed);
-    DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game::current_state.random_seed == 17);
 }
 
 DOCTEST_TEST_CASE("classic and automatic maximum galaxy presets retain their grids and dimensions") {
@@ -400,16 +390,15 @@ DOCTEST_TEST_CASE("classic and automatic maximum galaxy presets retain their gri
 }
 
 DOCTEST_TEST_CASE("layout connectivity recomputes lane blocks and draws only for new component joins") {
-    test::s_game_state fixture;
-    auto draft = std::make_unique<game::s_game_state>();
+    test::s_local_game fixture;
+    auto* draft = &fixture.world;
     draft->next_star_id = 70000;
     const auto left = game::Create_Star(*draft, {.x = 100, .y = 100, .spectral_class = STAR_CLASS_G});
     const auto right = game::Create_Star(*draft, {.x = 300, .y = 100, .spectral_class = STAR_CLASS_G});
     const auto hole = game::Create_Star(*draft, {.x = 200, .y = 100, .spectral_class = STAR_CLASS_BLACK_HOLE});
     DOCTEST_REQUIRE((left && right && hole));
-    game::current_state = *draft;
-    game::current_state.random_seed = 17;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto other = std::make_unique<game::s_game_state>(*draft);
+    other->random_seed = 17;
 
     GEO::Initialize_Black_Hole_Blocks(*draft, 45);
     DOCTEST_CHECK(struct_::Read_Bit_Field(draft->stars.at(*left).black_hole_blocks, 1));
@@ -422,12 +411,15 @@ DOCTEST_TEST_CASE("layout connectivity recomputes lane blocks and draws only for
     DOCTEST_CHECK_FALSE(struct_::Read_Bit_Field(draft->stars.at(*left).black_hole_blocks, 1));
     DOCTEST_CHECK(GEO::Map_Is_Connected(*draft));
     DOCTEST_CHECK(draft->random_seed == 12345u);
-    DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game::current_state.random_seed == 17);
+    const auto joined = std::make_unique<game::s_game_state>(*draft);
+    GEO::Initialize_Black_Hole_Blocks(*other, 45);
+    DOCTEST_CHECK_FALSE(GEO::Map_Is_Connected(*other));
+    DOCTEST_CHECK(other->random_seed == 17);
+    DOCTEST_CHECK(*draft == *joined);
 }
 
 DOCTEST_TEST_CASE("native homeworld generation founds separated empires and reserves food systems in its own world") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     test::s_saved_value orion{MAPGEN::special_generation_config.generate_orion};
     test::s_saved_value minimum{MAPGEN::home_system_config.minimum_planets};
     test::s_saved_value fleet{ERICNET::starting_ships};
@@ -481,9 +473,6 @@ DOCTEST_TEST_CASE("native homeworld generation founds separated empires and rese
     *repeated = *world;
     *crowded = *world;
     for (auto& [id, star] : crowded->stars) star.x = 0;
-    game::current_state = *world;
-    game::current_state.random_seed = 17;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     std::array<int16_t, MAX_PLAYERS> food{}, repeated_food{};
     const auto classic_size = Galaxy_Size_For_Classic_Rules_(world->rules.galaxy_size);
@@ -521,35 +510,33 @@ DOCTEST_TEST_CASE("native homeworld generation founds separated empires and rese
         const auto it = world->planets.find(planet);
         return it != world->planets.end() && it->second.climate == PLANET_CLIMATE_GAIA && it->second.star_id == orion_star.id;
     }));
-    DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game::current_state.random_seed == 17);
 }
 
 DOCTEST_TEST_CASE("black hole repair uses the supplied roster and nebula probes") {
-    test::s_game_state fixture;
-    s_saved_rng rng;
+    test::s_local_game fixture;
     test::s_saved_value settings{MOX::settings};
     s_saved_table satellites{MOX::class_to_num_satellites};
     s_saved_table types{MOX::orbit_to_satellite_type};
     for (auto& row : MOX::orbit_to_satellite_type) std::ranges::fill(row, MAPGEN_SATELLITE_PLANET);
     for (auto& row : MOX::class_to_num_satellites) std::ranges::fill(row, 1);
     MOX::settings.galaxy_age = 0;
-    const auto star = game::Create_Star(game::current_state);
+    auto& live = fixture.world;
+    const auto star = game::Create_Star(live);
     DOCTEST_REQUIRE(star);
-    const auto live_stars = game::current_state.stars;
+    const auto live_stars = live.stars;
     struct Animation { s_animation_header header{}; uint32_t offset = offsetof(Animation, pixel); uint8_t pixel = 6; } animation;
     animation.header.width = animation.header.height = animation.header.frame_count = 1;
     test::s_saved_value picture{MOX::nebula_pict_seg[0][3]};
     MOX::nebula_pict_seg[0][3] = &animation.header;
     for (const auto [dx, dy] : {std::pair{0, 0}, {24, 0}, {0, 24}, {24, 24}, {12, 0}, {24, 12}, {12, 24}, {0, 12}}) {
-        auto world = std::make_unique<game::s_game_state>(game::current_state);
+        auto world = std::make_unique<game::s_game_state>(live);
         auto& system = world->stars.at(*star);
         system.spectral_class = STAR_CLASS_BLACK_HOLE;
         system.x = 100;
         system.y = 200;
         system.visited.set_slot(0);
         const s_nebula geometry[]{{static_cast<int16_t>(100 + dx), static_cast<int16_t>(200 + dy), 0}};
-        game::current_state.random_seed = 1;
+        live.random_seed = 1;
         world->random_seed = 1;
         MAPGEN::Black_Hole_Fix(*world, 0, geometry, world->rules.galaxy_age);
         DOCTEST_CHECK(system.spectral_class < STAR_CLASS_BLACK_HOLE);
@@ -558,27 +545,25 @@ DOCTEST_TEST_CASE("black hole repair uses the supplied roster and nebula probes"
         DOCTEST_CHECK(planet.star_id == *star);
         DOCTEST_CHECK(system.orbit_planet_ids[planet.orbit] == planet.id);
         DOCTEST_CHECK(system.visited.none());
-        DOCTEST_CHECK(game::current_state.stars == live_stars);
-        DOCTEST_CHECK(game::current_state.planets.empty());
-        DOCTEST_CHECK(game::current_state.random_seed == 1);
+        DOCTEST_CHECK(live.stars == live_stars);
+        DOCTEST_CHECK(live.planets.empty());
+        DOCTEST_CHECK(live.random_seed == 1);
     }
-    game::current_state.geometry.nebulas[0] = {100, 200, 0};
-    game::current_state.geometry.nebula_count = 1;
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
-    world->stars.at(*star).spectral_class = STAR_CLASS_BLACK_HOLE;
-    world->stars.at(*star).x = 100;
-    world->stars.at(*star).y = 200;
-    MAPGEN::Black_Hole_Fix(*world, 0, {}, world->rules.galaxy_age);
-    DOCTEST_CHECK(world->stars.at(*star).spectral_class == STAR_CLASS_BLACK_HOLE);
-    DOCTEST_CHECK(world->planets.empty());
+    live.geometry.nebulas[0] = {100, 200, 0};
+    live.geometry.nebula_count = 1;
+    live.stars.at(*star).spectral_class = STAR_CLASS_BLACK_HOLE;
+    live.stars.at(*star).x = 100;
+    live.stars.at(*star).y = 200;
+    MAPGEN::Black_Hole_Fix(live, 0, {}, live.rules.galaxy_age);
+    DOCTEST_CHECK(live.stars.at(*star).spectral_class == STAR_CLASS_BLACK_HOLE);
+    DOCTEST_CHECK(live.planets.empty());
 }
 
 DOCTEST_TEST_CASE("monster setup assigns RNG draws and allocations in draft roster order") {
-    test::s_game_state fixture;
-    s_saved_rng rng;
+    test::s_local_game fixture;
     test::s_saved_array names{MOX::race_names};
     for (int i = 14; i < 20; ++i) MOX::race_names[i] = const_cast<char*>("Monster");
-    auto& world = game::current_state;
+    auto& world = fixture.world;
     for (int i = 0; i < 3; ++i) DOCTEST_REQUIRE(game::Create_Star(world));
     const auto replaced = game::Replace_Draft_Star(world, 0);
     DOCTEST_REQUIRE(replaced);
@@ -593,11 +578,11 @@ DOCTEST_TEST_CASE("monster setup assigns RNG draws and allocations in draft rost
         }
     }
     const auto original = std::make_unique<game::s_game_state>(world);
-    game::current_state.random_seed = 1;
+    world.random_seed = 1;
     int row = 0;
     for (const auto key : world.star_order) {
         auto& star = world.stars.at(key);
-        const auto type = game_random::Random(game::current_state, 5) + 9;
+        const auto type = game_random::Random(world, 5) + 9;
         if (row == 0) DOCTEST_CHECK(type == 11);
         const auto planet = HOMEGEN::Random_Planet(world, key);
         ship_slots::Reserve(world, static_cast<int16_t>(world.ship_slots.size()), game::owner_slot{MAX_PLAYERS});
@@ -611,9 +596,9 @@ DOCTEST_TEST_CASE("monster setup assigns RNG draws and allocations in draft rost
         ++row;
     }
     const auto expected = std::make_unique<game::s_game_state>(world);
-    const auto expected_seed = game::current_state.random_seed;
+    const auto expected_seed = world.random_seed;
     world = *original;
-    game::current_state.random_seed = 1;
+    world.random_seed = 1;
     MAPGEN::s_generation_rolls rolls;
     INITGAME::Make_System_Monsters_Into_Ships(world, rolls, MOX2::user_wants_n_space_monsters != 0,
         SHIPS::Live_Nonplayer_Placement());
@@ -623,11 +608,11 @@ DOCTEST_TEST_CASE("monster setup assigns RNG draws and allocations in draft rost
     DOCTEST_CHECK(world.stars == expected->stars);
     DOCTEST_CHECK(world.next_ship_id == expected->next_ship_id);
     DOCTEST_CHECK(world.ship_generations == expected->ship_generations);
-    DOCTEST_CHECK(game::current_state.random_seed == expected_seed);
+    DOCTEST_CHECK(world.random_seed == expected_seed);
 }
 
 DOCTEST_TEST_CASE("new galaxy seeds guards, paired wormholes and distinct officers") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     test::s_saved_array names{MOX::race_names};
     for (int i = 14; i < 20; ++i) MOX::race_names[i] = const_cast<char*>("Monster");
     test::s_saved_value wormholes{MAPGEN::special_generation_config.generate_wormholes};
@@ -640,7 +625,7 @@ DOCTEST_TEST_CASE("new galaxy seeds guards, paired wormholes and distinct office
     MOX2::user_wants_n_space_monsters = 3;
     MOX::cur_map_scale = MOX::max_map_scale = 30;
     MOX::star_width = MOX::star_height = 37;
-    auto& state = game::current_state;
+    auto& state = fixture.world;
     state.player_count = 2;
     state.rules.galaxy_size = GALAXY_SIZE_SMALL;
     state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
@@ -675,7 +660,7 @@ DOCTEST_TEST_CASE("new galaxy seeds guards, paired wormholes and distinct office
 
     const int16_t protected_food_rows[]{4, 5, 6};
     MAPGEN::s_generation_rolls rolls{.wormholes = 1};
-    INITGAME::Seed_Galaxy_Encounters(game::current_game, protected_food_rows, rolls);
+    INITGAME::Seed_Galaxy_Encounters(fixture.owner, protected_food_rows, rolls);
     DOCTEST_REQUIRE(state.ship_slots.size() == 2);
     DOCTEST_CHECK(state.ships.at(state.ship_slots[0]).position.star_id == guarded.id);
     const auto& guardian = state.ships.at(state.ship_slots[1]);
@@ -757,7 +742,7 @@ DOCTEST_TEST_CASE("system demand choice and acceptance retain identity across mo
 }
 
 DOCTEST_TEST_CASE("government grants leave existing templates, builds and refits priced as before") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     test::s_saved_array saved_hulls{TECHDATA::hull_data};
     test::s_saved_array saved_drives{TECHDATA::drives};
     test::s_saved_array saved_armor{TECHDATA::armor};
@@ -797,23 +782,21 @@ DOCTEST_TEST_CASE("government grants leave existing templates, builds and refits
             world->ships.emplace(building, s_ship_data{.d = design, .owner = game::owner_slot{0}, .status = 6, .id = building});
             world->ships.emplace(refitting, s_ship_data{.d = design, .owner = game::owner_slot{0}, .status = 4, .id = refitting});
             world->ships.at(refitting).d.cost = 17;
-            const auto seed = game::current_state.random_seed;
-            const auto live_player = game::current_state.players[0];
+            const auto seed = world->random_seed;
             COLCALC::Player_Gets_Tech_App(*game_owner, &player, app, {.combat_x = -1000});
             DOCTEST_CHECK(design == before);
             DOCTEST_CHECK(world->ships.at(building).d == before);
             DOCTEST_CHECK(world->ships.at(refitting).d.cost == 17);
             DOCTEST_CHECK(player.ship_designs[1] == s_ship_design{});
             DOCTEST_CHECK(player.traits[TRAIT_CURRENT_GOVERNMENT] == government);
-            DOCTEST_CHECK(game::current_state.random_seed == seed);
-            DOCTEST_CHECK(game::current_state.players[0] == live_player);
+            DOCTEST_CHECK(world->random_seed == seed);
         }
     }
 }
 
 DOCTEST_TEST_CASE("system offers and strategic queries retain sparse star keys across confirmation changes") {
-    test::s_game_state fixture;
-    auto& world = game::current_state;
+    test::s_local_game fixture;
+    auto& world = fixture.world;
     world.player_count = 2;
     world.next_star_id = 70000;
     world.players[0].home_planet_id = world.players[1].home_planet_id = game::NO_PLANET;
@@ -843,7 +826,7 @@ DOCTEST_TEST_CASE("system offers and strategic queries retain sparse star keys a
     DOCTEST_CHECK(COMBFIND::Closest_Other_Colony_Star(world, game::id_player{0}, game::NO_STAR) == game::NO_STAR);
     DOCTEST_CHECK(HACCESS::Player_Has_Colony_In_System(world, game::id_player{0}, selection));
     DOCTEST_CHECK_FALSE(HACCESS::Player_Has_Colony_In_System(world, game::id_player{0}, game::NO_STAR));
-    DOCTEST_REQUIRE(DIP_SCRN::Commit_System_Offer(game::current_state, selection, game::id_player{0}, game::id_player{1}));
+    DOCTEST_REQUIRE(DIP_SCRN::Commit_System_Offer(world, selection, game::id_player{0}, game::id_player{1}));
     DOCTEST_CHECK(world.stars.at(selection).surrender_to[0].Ordered_Recipient() == game::id_player{1});
     DOCTEST_CHECK(world.stars.at(*keeper).surrender_to[0].Is_None());
     const auto selected_slot = game::Star_Slot(world, selection);
@@ -852,7 +835,7 @@ DOCTEST_TEST_CASE("system offers and strategic queries retain sparse star keys a
     std::ranges::fill(world.stars.at(*replacement).surrender_to, game::star_surrender_order::None());
     world.stars.at(*replacement).has_colony.set_slot(0);
     DOCTEST_REQUIRE(COLCALC::May_Surrender_Star(world, *replacement, game::id_player{0}, game::id_player{1}));
-    DOCTEST_CHECK_FALSE(DIP_SCRN::Commit_System_Offer(game::current_state, selection, game::id_player{0}, game::id_player{1}));
+    DOCTEST_CHECK_FALSE(DIP_SCRN::Commit_System_Offer(world, selection, game::id_player{0}, game::id_player{1}));
     DOCTEST_CHECK(world.stars.at(*replacement).surrender_to[0].Is_None());
 
     game::owner_bitmap pending[MAX_STARS + 1]{};
@@ -907,8 +890,8 @@ DOCTEST_TEST_CASE("combat presence packets keep the legacy fields and decode onl
 }
 
 DOCTEST_TEST_CASE("detached AI buying charges only its own budget once and uses its own hull price") {
-    test::s_game_state fixture;
-    auto& live = game::current_state;
+    test::s_local_game fixture;
+    auto& live = fixture.world;
     live.player_count = 1;
     const auto star = game::Create_Star(live);
     DOCTEST_REQUIRE(star);
@@ -933,7 +916,7 @@ DOCTEST_TEST_CASE("detached AI buying charges only its own budget once and uses 
     DOCTEST_SUBCASE("the colony key exists only in the supplied world") { live.colonies.clear(); }
     const auto live_colonies = live.colonies;
     const auto live_player = live.players[0];
-    const auto live_seed = game::current_state.random_seed;
+    const auto live_seed = live.random_seed;
     world->random_seed = 0;
     AIBUILD::Empire_Buy_Outright(&ai, world.get(), game::id_player{0});
     DOCTEST_CHECK(world->players[0].bc == 1000 - expected_cost);
@@ -944,12 +927,24 @@ DOCTEST_TEST_CASE("detached AI buying charges only its own budget once and uses 
     DOCTEST_CHECK(live.players[0] == live_player);
     DOCTEST_CHECK(live.colonies == live_colonies);
     DOCTEST_CHECK(world->random_seed == 12345u);
-    DOCTEST_CHECK(game::current_state.random_seed == live_seed);
+    DOCTEST_CHECK(live.random_seed == live_seed);
+    if (live.colonies.contains(*colony)) {
+        const auto first_after = std::make_unique<game::s_game_state>(*world);
+        live.ships.emplace(hull, s_ship_data{.id = hull});
+        live.ships.at(hull).d.cost = 200;
+        auto& other = live.colonies.at(*colony);
+        other.producing[0] = game::Queued_Ship_Product(hull);
+        other.production_spent = 50;
+        other.production[ECON_INDUSTRY] = 5;
+        AIBUILD::Empire_Buy_Outright(&ai, &live, game::id_player{0});
+        DOCTEST_CHECK(live.players[0].bc == 9000 - COLCALC::Production_Cost_To_Buy(200, 50));
+        DOCTEST_CHECK(*world == *first_after);
+    }
 }
 
 DOCTEST_TEST_CASE("detached autobuild eligibility uses its own tech and system queues") {
-    test::s_game_state fixture;
-    auto& live = game::current_state;
+    test::s_local_game fixture;
+    auto& live = fixture.world;
     live.player_count = 1;
     const auto star = game::Create_Star(live);
     DOCTEST_REQUIRE(star);
@@ -991,7 +986,7 @@ DOCTEST_TEST_CASE("detached autobuild eligibility uses its own tech and system q
 }
 
 DOCTEST_TEST_CASE("tech grants use the supplied world's difficulty for production, taxes, upkeep and growth") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     test::s_saved_value settings{MOX::settings};
     auto base = std::make_unique<game::s_game_state>();
     base->player_count = 1;
@@ -1032,8 +1027,8 @@ DOCTEST_TEST_CASE("tech grants use the supplied world's difficulty for productio
 }
 
 DOCTEST_TEST_CASE("Doom Star refresh and instant upgrade use the detached player's equipment and cost") {
-    test::s_game_state fixture;
-    auto& live = game::current_state;
+    test::s_local_game fixture;
+    auto& live = fixture.world;
     live.player_count = 1;
     constexpr game::id_player player_id{0};
     const auto live_player = live.players[0];
@@ -1055,8 +1050,7 @@ DOCTEST_TEST_CASE("Doom Star refresh and instant upgrade use the detached player
     auto& reduction = COLCALC::government_bonuses[GOVERNMENT_DEMOCRACY].cost_reduction;
     test::s_saved_value saved_reduction{reduction};
     reduction = {1, 4};
-    test::s_saved_value saved_date{game::current_state.stardate};
-    game::current_state.stardate = 35000;
+    live.stardate = 35000;
 
     const auto star = game::Create_Star(*world);
     DOCTEST_REQUIRE(star);
@@ -1085,11 +1079,11 @@ DOCTEST_TEST_CASE("Doom Star refresh and instant upgrade use the detached player
         ship_slots::Put(*world, 0, ship);
         ai.players[0].empire.colony_count = 2;
         ai.players[0].refits.push_back({key, 500});
-        const auto seed = game::current_state.random_seed;
+        const auto seed = live.random_seed;
         world->random_seed = 1;
         aidudes::Do_Ship_Upgrade_Cheats(&ai, *owner, &ctx);
         DOCTEST_CHECK(world->random_seed == 2524885223u);
-        DOCTEST_CHECK(game::current_state.random_seed == seed);
+        DOCTEST_CHECK(live.random_seed == seed);
         DOCTEST_CHECK(ai.players[0].refits.empty());
     }
     const auto& installed = world->ships.at(key).d;
@@ -1101,8 +1095,8 @@ DOCTEST_TEST_CASE("Doom Star refresh and instant upgrade use the detached player
 }
 
 DOCTEST_TEST_CASE("ground-tech assessment uses the supplied player's researched equipment") {
-    test::s_game_state fixture;
-    auto& live = game::current_state;
+    test::s_local_game fixture;
+    auto& live = fixture.world;
     live.player_count = 1;
     auto world = std::make_unique<game::s_game_state>(live);
     live.players[0].tech_applications[TECH_APP_POWERED_ARMOR] = TECH_RESEARCH_STATUS_RESEARCHED;
@@ -1116,8 +1110,8 @@ DOCTEST_TEST_CASE("ground-tech assessment uses the supplied player's researched 
 }
 
 DOCTEST_TEST_CASE("home climate and planet selection use the supplied orbits and spectral class") {
-    test::s_game_state fixture;
-    auto& live = game::current_state;
+    test::s_local_game fixture;
+    auto& live = fixture.world;
     const auto star = game::Create_Star(live);
     DOCTEST_REQUIRE(star);
     const auto live_planet = game::Create_Planet(live, {.star_id = *star});
@@ -1151,8 +1145,8 @@ DOCTEST_TEST_CASE("home climate and planet selection use the supplied orbits and
 }
 
 DOCTEST_TEST_CASE("colony AI classifies, sorts and recalculates the supplied colonies") {
-    test::s_game_state fixture;
-    auto& live = game::current_state;
+    test::s_local_game fixture;
+    auto& live = fixture.world;
     live.player_count = 1;
     const game::id_player owner{0};
     live.players[0].objectives = PLAYER_OBJECTIVE_INDUSTRIALIST;
@@ -1207,7 +1201,7 @@ DOCTEST_TEST_CASE("colony AI classifies, sorts and recalculates the supplied col
 }
 
 DOCTEST_TEST_CASE("the AI colony pass assesses spies and rushes orders in the supplied empire") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     constexpr game::id_player owner{0}, rival{1};
     constexpr game::id_ship escort{90000};
     auto ai_owner = std::make_unique<game::s_game>();
@@ -1270,10 +1264,6 @@ DOCTEST_TEST_CASE("the AI colony pass assesses spies and rushes orders in the su
     poor->players[owner.id].bc = 0;
     BILL::Set_Their_Spy_Number(*poor, owner, owner, spy::MAX_SPIES_PER_TARGET);
     auto poor_ai = ai;
-    game::current_state = state;
-    BILL::Set_Their_Spy_Number(game::current_state, owner, owner, 25);
-    game::current_state.random_seed = 17;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     aidudes::Run_Colony_AI(*ai_owner, ai, 0);
     DOCTEST_CHECK(ai.players[owner.id].build.spies.current == 2);
@@ -1291,13 +1281,11 @@ DOCTEST_TEST_CASE("the AI colony pass assesses spies and rushes orders in the su
     DOCTEST_CHECK(poor->colonies.at(*colony).bought_outright == 0);
     DOCTEST_CHECK(poor->players[owner.id].bc == 0);
     DOCTEST_CHECK(poor->random_seed == 2802067423u); // Two needs rolls and freighter check.
-    DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game::current_state.random_seed == 17);
 }
 
 DOCTEST_TEST_CASE("detached empire production recalculates the world whose order changed") {
-    test::s_game_state fixture;
-    auto& live = game::current_state;
+    test::s_local_game fixture;
+    auto& live = fixture.world;
     live.player_count = 1;
     const auto star = game::Create_Star(live);
     DOCTEST_REQUIRE(star);
@@ -1337,8 +1325,8 @@ DOCTEST_TEST_CASE("detached empire production recalculates the world whose order
 }
 
 DOCTEST_TEST_CASE("detached empire production queues a new hull without allocating in the live roster") {
-    test::s_game_state fixture;
-    auto& live = game::current_state;
+    test::s_local_game fixture;
+    auto& live = fixture.world;
     live.player_count = 1;
     const auto star = game::Create_Star(live);
     DOCTEST_REQUIRE(star);
@@ -1379,7 +1367,7 @@ DOCTEST_TEST_CASE("detached empire production queues a new hull without allocati
 
     const auto live_player = live.players[0];
     const auto live_next_id = live.next_ship_id;
-    const auto live_seed = game::current_state.random_seed;
+    const auto live_seed = live.random_seed;
     world->random_seed = 0;
     aidudes::Assign_Empire_Building(&ai, *ai_owner, 0, 1, 35000, 0, game::id_player{0});
     const auto key = game::Queued_Ship_Key(order.producing[0]);
@@ -1395,12 +1383,12 @@ DOCTEST_TEST_CASE("detached empire production queues a new hull without allocati
     DOCTEST_CHECK(live.next_ship_id == live_next_id);
     DOCTEST_CHECK(live.players[0] == live_player);
     DOCTEST_CHECK(world->random_seed == 3554416254u);
-    DOCTEST_CHECK(game::current_state.random_seed == live_seed);
+    DOCTEST_CHECK(live.random_seed == live_seed);
 }
 
 DOCTEST_TEST_CASE("blockaded colonists farm according to their own planet's food output") {
-    test::s_game_state fixture;
-    auto& live = game::current_state;
+    test::s_local_game fixture;
+    auto& live = fixture.world;
     live.player_count = 1;
     live.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
     live.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_UNIFICATION;
@@ -1458,8 +1446,8 @@ DOCTEST_TEST_CASE("Dragon popup captures a star key at selection before roster o
 }
 
 DOCTEST_TEST_CASE("ship pricing uses the priced hull without changing the editor template") {
-    test::s_game_state fixture;
-    auto& world = game::current_state;
+    test::s_local_game fixture;
+    auto& world = fixture.world;
     world.player_count = 1;
     const auto player = world.players[0].id;
     world.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = -1;
@@ -1504,7 +1492,7 @@ DOCTEST_TEST_CASE("ship pricing uses the priced hull without changing the editor
 }
 
 DOCTEST_TEST_CASE("attack forecast buys queued reinforcements at the supplied ship's price") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto world = std::make_unique<game::s_game_state>();
     world->player_count = 2;
     const auto star = game::Create_Star(*world);
@@ -1530,7 +1518,6 @@ DOCTEST_TEST_CASE("attack forecast buys queued reinforcements at the supplied sh
     weapon.type = WEAPON_TYPE_BEAM;
     world->ships.emplace(queued, reinforcement);
     reinforcement.d.cost = 10;
-    game::current_state.ships.emplace(queued, reinforcement);
     world->colonies.at(*colony).producing[0] = game::Queued_Ship_Product(queued);
     const auto cheap = COLCALC::Production_Cost_To_Buy(10, 0);
     const auto expensive = COLCALC::Production_Cost_To_Buy(100, 0);
@@ -1551,12 +1538,10 @@ DOCTEST_TEST_CASE("attack forecast buys queued reinforcements at the supplied sh
     };
     DOCTEST_CHECK_FALSE(would_flee(cheap));
     DOCTEST_CHECK(would_flee(expensive));
-    game::current_state.ships.erase(queued);
-    DOCTEST_CHECK_FALSE(would_flee(cheap));
 }
 
 DOCTEST_TEST_CASE("detached leader tech grants refresh designs, fleet range, and colony production") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto& fuel = TECHDATA::fuel[FUEL_COUNT - 1];
     test::s_saved_value saved_fuel{fuel};
     fuel.tech_app_id = TECH_APP_DEUTERIUM_FUEL_CELLS;
@@ -1587,9 +1572,6 @@ DOCTEST_TEST_CASE("detached leader tech grants refresh designs, fleet range, and
     ship.owner = factions::From_Player(player.id);
     ship.status = 6;
     ship.d.armor_type = ARMOR_TITANIUM_ARMOR;
-    game::current_state.player_count = 1;
-    game::current_state.players[0].ship_range = 2;
-    const auto live = game::current_state.players[0];
 
     world->rules.game_difficulty = GAME_DIFFICULTY_TUTOR;
     world->rules.xenons_exist = 1;
@@ -1615,11 +1597,10 @@ DOCTEST_TEST_CASE("detached leader tech grants refresh designs, fleet range, and
     COLCALC::Player_Gets_Tech_App(*game_owner, &player, TECH_APP_TRITANIUM_ARMOR, design_context);
     DOCTEST_CHECK(player.ship_designs[SHIP_SIZE_SMALL].armor_type == ARMOR_TRITANIUM_ARMOR);
     DOCTEST_CHECK(player.ship_designs[SHIP_SIZE_SMALL].date_of_design == 35123);
-    DOCTEST_CHECK(game::current_state.players[0] == live);
 }
 
 DOCTEST_TEST_CASE("detached uncreative tech grants repair both research paths with supplied eligibility") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto game_owner = std::make_unique<game::s_game>();
     auto* world = &game_owner->world;
     world->player_count = 1;
@@ -1655,7 +1636,6 @@ DOCTEST_TEST_CASE("detached uncreative tech grants repair both research paths wi
     DOCTEST_SUBCASE("a different application was granted") {
         player.current_research_application = TECH_APP_NO_TECH;
     }
-    const auto live = game::current_state.players[0];
     world->rules.game_difficulty = GAME_DIFFICULTY_TUTOR;
     world->rules.xenons_exist = 1;
     world->stardate = 35000;
@@ -1664,11 +1644,10 @@ DOCTEST_TEST_CASE("detached uncreative tech grants repair both research paths wi
     DOCTEST_CHECK(player.tech_fields[field] == 2);
     DOCTEST_CHECK(player.tech_fields[successor] != 2);
     if (player.current_research_field == field) DOCTEST_CHECK(player.current_research_application == remaining);
-    DOCTEST_CHECK(game::current_state.players[0] == live);
 }
 
 DOCTEST_TEST_CASE("detached ETA uses the world's nebula geometry, not the live geometry") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto game_owner = std::make_unique<game::s_game>();
     auto* world = &game_owner->world;
     const auto destination = game::Create_Star(*world);
@@ -1690,7 +1669,7 @@ DOCTEST_TEST_CASE("detached ETA uses the world's nebula geometry, not the live g
     animation.header.width = animation.header.height = animation.header.frame_count = 1;
     test::s_saved_value picture{MOX::nebula_pict_seg[0][3]};
     MOX::nebula_pict_seg[0][3] = &animation.header;
-    auto& live_geometry = game::current_state.geometry;
+    auto& live_geometry = fixture.world.geometry;
     live_geometry.nebulas[0] = {30, 0, 0};
     live_geometry.nebula_count = 1;
 
@@ -1725,11 +1704,10 @@ DOCTEST_TEST_CASE("detached ETA uses the world's nebula geometry, not the live g
     DOCTEST_REQUIRE(SHIPMOVE::Evaluate_Fleet_Move(*world, fleet, target, &info, std::nullopt, nebulas) == SHIPMOVE::e_fleet_evaluation::can_move);
     DOCTEST_CHECK(info.turns_left == 3);
     DOCTEST_CHECK(world->ships.at(key).turns_left == 3);
-    DOCTEST_CHECK(game::current_state.ships.empty());
 }
 
 DOCTEST_TEST_CASE("detached route caches and high-level planning share supplied geometry including in-flight alternatives") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto world = std::make_unique<game::s_game_state>();
     world->player_count = 1;
     auto& player = world->players[0];
@@ -1766,7 +1744,7 @@ DOCTEST_TEST_CASE("detached route caches and high-level planning share supplied 
     MOX::nebula_pict_seg[0][3] = &animation.header;
     world->geometry.nebulas[0] = {30, 0, 0};
     world->geometry.nebula_count = 1;
-    auto& live_geometry = game::current_state.geometry;
+    auto& live_geometry = fixture.world.geometry;
     live_geometry.nebulas[0] = {300, 0, 0};
     live_geometry.nebula_count = 1;
     AIDATA::s_state ai{};
@@ -1782,11 +1760,10 @@ DOCTEST_TEST_CASE("detached route caches and high-level planning share supplied 
     route = AIMOVE::Move_Ships_With_Possible_Intermediate(&ctx, fleet, *target);
     DOCTEST_REQUIRE(route);
     DOCTEST_CHECK(route->turns == 3);
-    DOCTEST_CHECK(game::current_state.ships.empty());
 }
 
 DOCTEST_TEST_CASE("detached settlement and fleet preflight consult their own event records") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto world = std::make_unique<game::s_game_state>();
     world->player_count = 1;
     world->next_colony_id = 70000;
@@ -1808,7 +1785,7 @@ DOCTEST_TEST_CASE("detached settlement and fleet preflight consult their own eve
     world->players[0].ship_speed = 2;
     world->stars.at(*from).has_colony.set_slot(0);
     world->stars.at(*to).has_colony.set_slot(0);
-    auto& live_events = game::current_state.events.records;
+    auto& live_events = fixture.world.events.records;
     live_events[EVENT_TIME_SPACE_ANOMALY] = {.status = 2, .star_target = *from};
     live_events[EVENT_PLAGUE] = {.status = 2, .colony_target = *c1};
     live_events[EVENT_HYPERSPACE_FLUX].status = 2;
@@ -1840,7 +1817,7 @@ DOCTEST_TEST_CASE("detached settlement and fleet preflight consult their own eve
 }
 
 DOCTEST_TEST_CASE("AI hiring and rescue change only the supplied roster") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto owner = std::make_unique<game::s_game>();
     auto& world = owner->world;
     world.player_count = 1;
@@ -1851,7 +1828,6 @@ DOCTEST_TEST_CASE("AI hiring and rescue change only the supplied roster") {
     world.leaders[0].type = LEADER_TYPE_SHIP;
     world.leaders[0].special_skills = LEADER_SHIP_SKILL_HELMSMAN;
     world.leaders[0].skill_value = 10;
-    game::current_state.leaders[0].skill_value = 1000;
     const auto rescue = game::Create_Star(world, {.system_special = 80});
     DOCTEST_REQUIRE(rescue);
     world.leaders[1].id = game::id_leader{1};
@@ -1869,12 +1845,10 @@ DOCTEST_TEST_CASE("AI hiring and rescue change only the supplied roster") {
     DOCTEST_CHECK(world.leaders[0].status == 0);
     DOCTEST_CHECK(world.leaders[1].employer == game::id_player{0});
     DOCTEST_CHECK(world.leaders[1].star_location == game::NO_STAR);
-    DOCTEST_CHECK(game::current_state.leaders[0].employer == game::NO_PLAYER);
-    DOCTEST_CHECK(game::current_state.leaders[1].employer == game::NO_PLAYER);
 }
 
 DOCTEST_TEST_CASE("destroying a detached colony clears its own officer and system flags") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto owner = std::make_unique<game::s_game>();
     auto& world = owner->world;
     world.player_count = 1;
@@ -1893,7 +1867,6 @@ DOCTEST_TEST_CASE("destroying a detached colony clears its own officer and syste
     world.leaders[0].status = 1;
     world.leaders[0].Set_Star_Location(*star);
     world.colonies.at(*colony).bought_outright = 20;
-    const auto live_cash = game::current_state.players[0].bc;
 
     BOMB::Destroy_Colony(*owner, *colony, -1);
     DOCTEST_CHECK_FALSE(world.colonies.contains(*colony));
@@ -1902,8 +1875,6 @@ DOCTEST_TEST_CASE("destroying a detached colony clears its own officer and syste
     DOCTEST_CHECK(world.stars.at(*star).officer_id[0] == game::NO_LEADER);
     DOCTEST_CHECK(world.leaders[0].status == -2);
     DOCTEST_CHECK(world.players[0].bc > 0);
-    DOCTEST_CHECK(game::current_state.players[0].bc == live_cash);
-    DOCTEST_CHECK(game::current_state.leaders[0].status == -1);
 }
 
 using game::id_ship;
@@ -2012,7 +1983,7 @@ DOCTEST_TEST_CASE("advanced start reservations follow star IDs rather than slots
 }
 
 DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied world into caller storage") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     test::s_saved_value slots{COMBINIT::ground_defense.garrison_slots};
     test::s_saved_value limit{COMBINIT::max_ships_per_side};
     COMBINIT::ground_defense.garrison_slots = 1;
@@ -2074,9 +2045,6 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
     second->world.leaders.at(captain.id).eta = 2;
     second->world.players[defender.id].tech_applications[TECH_APP_HEAVY_FIGHTER_BAYS] = TECH_RESEARCH_STATUS_RESEARCHED;
     struct_::Set_Bit_Field(second->world.ships.at(flagship).d.special_device_flags, SPECIAL_HARD_SHIELDS);
-    game::current_state = world;
-    game::current_state.random_seed = 17;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     for (auto* owner : {draft.get(), second.get()}) {
         std::array attacking_keys{small, retired, transport, flagship, game::id_ship{90005}};
@@ -2106,12 +2074,10 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
         DOCTEST_CHECK(units[0].weapons[3].weapon_id == WEAPON_STELLAR_CONVERTER);
         DOCTEST_CHECK(units[0].weapons[4].weapon_id == WEAPON_NUCLEAR_MISSILE);
     }
-    DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game::current_state.random_seed == 17);
 }
 
 DOCTEST_TEST_CASE("officer offers accept, decline and release only against the approved world") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     test::s_saved_value keep_timer{OFFICER::rejected_offer_keeps_timer};
     OFFICER::rejected_offer_keeps_timer = 1;
     auto game_owner = std::make_unique<game::s_game>();
@@ -2128,7 +2094,6 @@ DOCTEST_TEST_CASE("officer offers accept, decline and release only against the a
     player.bc = 10000;
     player.officer_for_hire = captain;
     player.stardate_last_offered_hero = 35004;
-    const auto live = std::make_unique<game::s_game_state>(game::current_state);
     const auto quote = OFFICER::Plan_Hire(*world, owner, captain, true);
     DOCTEST_REQUIRE(quote);
     const game::s_tech_grant_context context{};
@@ -2159,12 +2124,12 @@ DOCTEST_TEST_CASE("officer offers accept, decline and release only against the a
     DOCTEST_REQUIRE(OFFICER::Apply_Release(*world, *release, true, false, false));
     DOCTEST_CHECK(leader.employer == game::NO_PLAYER);
     DOCTEST_CHECK(leader.status == -1);
-    DOCTEST_CHECK(game::current_state == *live);
+    DOCTEST_CHECK(declined->leaders[captain.id].status == 4);
 }
 
-DOCTEST_TEST_CASE("player choices leave the unrelated live campaign unchanged") {
-    test::s_game_state fixture;
-    auto world = std::make_unique<game::s_game_state>();
+DOCTEST_TEST_CASE("player choices enforce preconditions before applying world changes") {
+    test::s_local_game fixture;
+    auto* world = &fixture.world;
     constexpr game::id_player owner{0}, rival{1};
     world->player_count = 2;
     world->stardate = 35001;
@@ -2175,7 +2140,6 @@ DOCTEST_TEST_CASE("player choices leave the unrelated live campaign unchanged") 
     strlcpy(name, "Vega", sizeof(name));
     const auto colony = game::Create_Colony(*world, {.owner = owner});
     DOCTEST_REQUIRE(colony);
-    const auto live = std::make_unique<game::s_game_state>(game::current_state);
     DOCTEST_CHECK_FALSE(player_orders::Transfer_Credits(*world, owner, rival, 31));
     DOCTEST_REQUIRE(player_orders::Transfer_Credits(*world, owner, rival, 10));
     DOCTEST_CHECK(world->players[owner.id].bc == 20);
@@ -2201,11 +2165,10 @@ DOCTEST_TEST_CASE("player choices leave the unrelated live campaign unchanged") 
     DOCTEST_REQUIRE(player_orders::Select_Evolution(*world, owner, 35001, old_traits, choices));
     DOCTEST_CHECK(player.evolutionary_upgrade_traits[TRAIT_AQUATIC] == 1);
     DOCTEST_CHECK(player.traits[TRAIT_AQUATIC] == old_traits[TRAIT_AQUATIC]);
-    DOCTEST_CHECK(game::current_state == *live);
 }
 
 DOCTEST_TEST_CASE("officer assignments preview and commit captain and governor changes in the supplied world") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto draft = std::make_unique<game::s_game_state>();
     auto& world = *draft;
     constexpr game::id_player owner{0}, foreign{1};
@@ -2262,8 +2225,7 @@ DOCTEST_TEST_CASE("officer assignments preview and commit captain and governor c
     world.stars.at(*home).officer_id[owner.id] = governor;
     world.stars.at(*colony).officer_id[owner.id] = incumbent;
 
-    game::current_state = world;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto before = std::make_unique<game::s_game_state>(world);
     DOCTEST_CHECK_FALSE(OFFICER::Plan_Assignment(world, foreign, navigator, target, 5));
     DOCTEST_CHECK_FALSE(OFFICER::Plan_Assignment(world, owner, navigator, *home, 5));
     DOCTEST_CHECK_FALSE(OFFICER::Plan_Assignment(world, owner, governor, *rival, 5));
@@ -2274,10 +2236,10 @@ DOCTEST_TEST_CASE("officer assignments preview and commit captain and governor c
     DOCTEST_CHECK(ship_order->routes.source.reason == SHIPMOVE::e_fleet_warning::delayed);
     DOCTEST_CHECK(ship_order->routes.source.delay > 0);
     DOCTEST_CHECK(star_order->incumbent == incumbent);
-    DOCTEST_CHECK(world == *live_before);
+    DOCTEST_CHECK(world == *before);
     DOCTEST_CHECK_FALSE(OFFICER::Apply_Assignment(world, *ship_order, {.replace_incumbent = true}));
     DOCTEST_CHECK_FALSE(OFFICER::Apply_Assignment(world, *star_order));
-    DOCTEST_CHECK(world == *live_before);
+    DOCTEST_CHECK(world == *before);
 
     auto stale = std::make_unique<game::s_game_state>(world);
     stale->leaders[incumbent.id].eta = 2;
@@ -2300,7 +2262,6 @@ DOCTEST_TEST_CASE("officer assignments preview and commit captain and governor c
     DOCTEST_CHECK(world.leaders[incumbent.id].status == 0);
     DOCTEST_CHECK(world.leaders[incumbent.id].star_location == game::NO_STAR);
     DOCTEST_CHECK(world.random_seed == 141);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE("lost moving fleets do not return arrived captains to the pool") {
@@ -2333,7 +2294,7 @@ DOCTEST_TEST_CASE("lost moving fleets do not return arrived captains to the pool
 }
 
 DOCTEST_TEST_CASE("scrap orders refund, salvage and retire only the approved hulls in the supplied world") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     test::s_saved_value percent{maintain::ship_scrap_refund_percent};
     maintain::ship_scrap_refund_percent = 25;
     auto draft = std::make_unique<game::s_game>();
@@ -2375,9 +2336,6 @@ DOCTEST_TEST_CASE("scrap orders refund, salvage and retire only the approved hul
     DOCTEST_REQUIRE((tech > 0 && tech < TECH_APP_COUNT));
     const game::s_tech_grant_context passed_context{};
 
-    game::current_state = world;
-    game::current_state.random_seed = 17;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const auto before = std::make_unique<game::s_game_state>(world);
     DOCTEST_CHECK_FALSE(ship_scrap::Prepare(world, owner, std::array{captured, captured}));
     const auto plan = ship_scrap::Prepare(world, owner, std::array{captured, ordinary});
@@ -2416,12 +2374,10 @@ DOCTEST_TEST_CASE("scrap orders refund, salvage and retire only the approved hul
     DOCTEST_CHECK(world.ships.at(spared).status == 0);
     DOCTEST_CHECK(leader.status == 0);
     DOCTEST_CHECK(leader.ship_location == game::NO_SHIP);
-    DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game::current_state.random_seed == 17);
 }
 
 DOCTEST_TEST_CASE("refit orders validate, price, queue and cancel the keyed hull in the supplied world") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto draft = std::make_unique<game::s_game>();
     auto& world = draft->world;
     constexpr game::id_player owner{0};
@@ -2466,15 +2422,14 @@ DOCTEST_TEST_CASE("refit orders validate, price, queue and cancel the keyed hull
     std::ranges::fill(yard.producing, COLONY_PRODUCTION_NONE);
     yard.producing[0] = BUILDING_BIOSPHERES;
     yard.bought_outright = 1;
-    game::current_state = world;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const auto original = world.ships.at(key);
     using refit_order::e_captain;
     using refit_order::e_enqueue;
 
+    const auto before = std::make_unique<game::s_game_state>(world);
     const auto quote = refit_order::Quote(world, colony, key, replacement, refit_order::e_source::player);
     DOCTEST_REQUIRE(quote);
-    DOCTEST_CHECK(world == *live_before);
+    DOCTEST_CHECK(world == *before);
     DOCTEST_CHECK(quote->cost == AIBUILD::Refit_Cost(&world.players[owner.id], &original.d, &quote->replacement));
 
     DOCTEST_SUBCASE("the detached order appends without replacing the bought head") {
@@ -2506,11 +2461,10 @@ DOCTEST_TEST_CASE("refit orders validate, price, queue and cancel the keyed hull
         DOCTEST_CHECK(officer.ship_location == key);
         DOCTEST_CHECK(refit_order::Enqueue(*draft, colony, key, replacement, e_captain::keep) == e_enqueue::ineligible);
     }
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE("population orders apply jobs, arrivals and partial freight to the supplied world") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     test::s_saved_value limit{SETTLER::max_pop_freighted};
     SETTLER::max_pop_freighted = 2;
     auto order_owner = std::make_unique<game::s_game>();
@@ -2551,7 +2505,6 @@ DOCTEST_TEST_CASE("population orders apply jobs, arrivals and partial freight to
     residents.max_farms = 1;
     residents.pop[1] = {.profession = POP::PROF_FARMER, .assigned = true};
     residents.pop[2] = {.group = 1, .profession = POP::PROF_SCIENTIST, .assigned = true};
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     using stop = COLMOVE::e_population_order_stop;
     s_settler_settle_result route{};
 
@@ -2571,11 +2524,10 @@ DOCTEST_TEST_CASE("population orders apply jobs, arrivals and partial freight to
     }
 
     DOCTEST_CHECK(initial->random_seed == 141);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE("orbital stations and Antares defenses build from the supplied world") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     test::s_saved_value cap{COMBINIT::max_ships_per_side};
     test::s_saved_value average{SHIP_CONFIG::antaran_defensive_templates[GAME_DIFFICULTY_AVERAGE][HULL_TITAN]};
     test::s_saved_value hard{SHIP_CONFIG::antaran_defensive_templates[GAME_DIFFICULTY_HARD][HULL_TITAN]};
@@ -2604,8 +2556,6 @@ DOCTEST_TEST_CASE("orbital stations and Antares defenses build from the supplied
     second->rules.game_difficulty = GAME_DIFFICULTY_HARD;
     second->colonies.at(*colony).buildings[BUILDING_STAR_BASE] = 0;
     second->players[defender.id].tech_applications[shield] = 0;
-    game::current_state.random_seed = 17;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     std::array<s_combat_data, 2> orbit{};
     int16_t count = 1;
@@ -2650,18 +2600,16 @@ DOCTEST_TEST_CASE("orbital stations and Antares defenses build from the supplied
         DOCTEST_CHECK(world->antarans.defensive_ships[HULL_FRIGATE] == 3);
         DOCTEST_CHECK(world->random_seed == 141);
     }
-    DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game::current_state.random_seed == 17);
 }
 
 DOCTEST_TEST_CASE("tactical aftermath settles ships, officers and captured satellites") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     constexpr game::id_player attacker{0}, defender{1};
     constexpr game::id_ship lost{90000}, survivor{90001}, enemy{90002};
     const auto captain = leader_slots::Decode(0);
     const auto attacking = factions::From_Player(attacker);
     const auto defending = factions::From_Player(defender);
-    auto& state = game::current_state;
+    auto& state = fixture.world;
     state.player_count = 2;
     state.stardate = 35000;
     state.random_seed = 141;
@@ -2750,7 +2698,7 @@ DOCTEST_TEST_CASE("tactical aftermath settles ships, officers and captured satel
     COMBINIT::real_attack_flag = 0;
     COMBINIT::satellite_capture_enabled = 1;
     COMBINIT::Reset_Satellite_Capture();
-    COMBINIT::End_Of_Combat(game::current_game, game::Star_Row(state, *star), 0, 1);
+    COMBINIT::End_Of_Combat(fixture.owner, game::Star_Row(state, *star), 0, 1);
 
     DOCTEST_CHECK(COMBINIT::Take_Captured_Satellite(colony) == BUILDING_STAR_BASE);
     DOCTEST_CHECK(state.colonies.at(colony).buildings[BUILDING_STAR_BASE] == 0);
@@ -2771,7 +2719,7 @@ DOCTEST_TEST_CASE("tactical aftermath settles ships, officers and captured satel
 }
 
 DOCTEST_TEST_CASE("advanced start balances and founds only complete settlement rounds in the supplied world") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     test::s_saved_value trace{MAPGEN::MAPGEN_TRACE};
     MAPGEN::MAPGEN_TRACE = 1;
     auto draft_owner = std::make_unique<game::s_game>();
@@ -2807,9 +2755,6 @@ DOCTEST_TEST_CASE("advanced start balances and founds only complete settlement r
     auto* limited = &limited_owner->world;
     *limited = *draft;
     limited->planets.at(planets[6]).planet_type = PLANET_TYPE_ASTEROID;
-    game::current_state = *draft;
-    game::current_state.random_seed = 17;
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const auto limited_before = std::make_unique<game::s_game_state>(*limited);
 
     MAPGEN::s_generation_rolls rolls{};
@@ -2835,22 +2780,28 @@ DOCTEST_TEST_CASE("advanced start balances and founds only complete settlement r
     const int first_empire_colonies = (limited->planets.at(planets[2]).colony_id != game::NO_COLONY) +
         (limited->planets.at(planets[3]).colony_id != game::NO_COLONY);
     DOCTEST_CHECK(first_empire_colonies == 1);
-    DOCTEST_CHECK(game::current_state == *live_before);
     DOCTEST_CHECK(MAPGEN::MAPGEN_TRACE == 0);
 }
 
-DOCTEST_TEST_CASE("nested game-state fixtures restore the outer roster") {
-    test::s_game_state outer;
+DOCTEST_TEST_CASE("nested game fixtures keep independent rosters and restore the outer UI setting") {
+    test::s_local_game outer;
     outer.ships.resize(2);
-    ship_slots::Resize(game::current_state, 2);
-    game::current_state.player_count = 3;
+    ship_slots::Resize(outer.world, 2);
+    outer.world.player_count = 3;
+    MOX::local_player = game::id_player{2};
     {
-        test::s_game_state inner;
-        DOCTEST_CHECK(game::current_state.ship_slots.size() == 0);
-        DOCTEST_CHECK(game::current_state.player_count == 0);
+        test::s_local_game inner;
+        DOCTEST_CHECK(inner.world.ship_slots.empty());
+        DOCTEST_CHECK(inner.world.player_count == 0);
+        ship_slots::Resize(inner.world, 1);
+        inner.world.player_count = 1;
+        MOX::local_player = game::id_player{0};
+        DOCTEST_CHECK(outer.world.ship_slots.size() == 2);
+        DOCTEST_CHECK(outer.world.player_count == 3);
     }
-    DOCTEST_CHECK(game::current_state.ship_slots.size() == 2);
-    DOCTEST_CHECK(game::current_state.player_count == 3);
+    DOCTEST_CHECK(outer.world.ship_slots.size() == 2);
+    DOCTEST_CHECK(outer.world.player_count == 3);
+    DOCTEST_CHECK(MOX::local_player == game::id_player{2});
 }
 
 DOCTEST_TEST_CASE("technology defaults bind to canonical starting fields") {
@@ -2901,27 +2852,27 @@ DOCTEST_TEST_CASE("AI strength and technology leaves read supplied records inste
 }
 
 DOCTEST_TEST_CASE("star assessments name treaty partners and hostile players by actual treaty state") {
-    test::s_game_state game_state;
-    auto& players = game::current_state.players;
+    test::s_local_game fixture;
+    auto& world = fixture.world;
+    auto& players = world.players;
     s_colony colonies[3] = {};
-    test_planets::Resize_Dense(3);
+    test_planets::Resize_Dense(3, world);
     s_star_data stars[1] = {};
-    game::current_state.player_count = 3;
+    world.player_count = 3;
     int16_t colony_count = 3;
     int16_t star_count = 1;
     stars[0].has_colony = game::player_bitmap::From_Byte(7);
     stars[0].wormhole_star_id = game::NO_STAR;
-    test_stars::Set(0, stars[0]);
+    test_stars::Set(0, stars[0], world);
     for (uint32_t i = 0; i < 3; ++i) {
         players[i].ship_range = 6;
         colonies[i].owner = legacy_world::Decode_Player_Slot((int8_t)i);
         colonies[i].planet_id = SERIAL::Decode_Legacy_Planet_Reference((int16_t)i);
-        game::current_state.colonies.insert_or_assign(game::id_colony{static_cast<uint32_t>(i)}, colonies[i]);
+        world.colonies.insert_or_assign(game::id_colony{static_cast<uint32_t>(i)}, colonies[i]);
     }
     players[0].treaty[1] = 1;
     players[0].treaty[2] = 4;
     AIDATA::s_state ai;
-    auto& world = game::current_state;
     AIDATA::Compute_Star_Player_Range_Info(&ai, &world);
     const auto& assessment = ai.stars.at(Star_Id(0)).neighborhood.per_player[0];
     DOCTEST_CHECK(assessment.treaty_partners_in_range == 1);
@@ -2966,25 +2917,25 @@ DOCTEST_TEST_CASE("queued hull exchange at the ship cap uses a fresh key without
 }
 
 DOCTEST_TEST_CASE("AI strength lookup does not narrow a ship identity to a legacy index") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     AIDATA::s_state ai;
     constexpr id_ship ship_id = Ship_Id(0x12345678u);
     ai.ships[ship_id].strengths[1] = 123;
     ai.ships[ship_id].strengths_in_nebula[1] = 277;
     ai.ships[Ship_Id(0)].strengths[1] = 7;
     s_star_data stars[1] = {};
-    game::current_state.player_count = 2;
-    test_stars::Set(0, stars[0]);
-    auto& world = game::current_state;
+    auto& world = fixture.world;
+    world.player_count = 2;
+    test_stars::Set(0, stars[0], world);
     const auto faction = game::owner_bitmap{}.set(1);
     DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(&ai, &world, 0, ship_id, faction, Star_Id(0)) == 123);
-    test_stars::Record(0).in_nebula = 1;
+    test_stars::Record(0, world).in_nebula = 1;
     DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(&ai, &world, 0, ship_id, faction, Star_Id(0)) == 277);
     DOCTEST_CHECK(ai.ships.size() == 2);
 }
 
 DOCTEST_TEST_CASE("range assessments use the supplied star keys, parents, and coordinates") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto state_storage = std::make_unique<game::s_game_state>();
     auto& state = *state_storage;
     state.next_star_id = 90000;
@@ -2994,12 +2945,6 @@ DOCTEST_TEST_CASE("range assessments use the supplied star keys, parents, and co
     state.stars.at(home).wormhole_star_id = via;
     const auto planet = *game::Create_Planet(state, {.star_id = home});
     DOCTEST_REQUIRE(game::Create_Colony(state, {.owner = 0, .planet_id = planet}));
-
-    test_stars::Set(far.id, {.x = 0});
-    test_stars::Set(home.id, {.x = 0});
-    test_stars::Set(via.id, {.x = 0});
-    game::current_state.star_order = {far, home, via};
-    game::current_state.star_order_sorted = false;
 
     auto& player = state.players[0];
     player.ship_range = 1;
@@ -3015,11 +2960,17 @@ DOCTEST_TEST_CASE("range assessments use the supplied star keys, parents, and co
     DOCTEST_CHECK(normal[0] == 0);
     DOCTEST_CHECK(extended[0] == 0);
     DOCTEST_CHECK_FALSE(AIDATA::Star_In_Range_Of_Given_Star(&world, home, far, 1));
+    auto& nearby = fixture.world;
+    nearby = world;
+    nearby.stars.at(far).x = 0;
+    nearby.star_order = {far, home, via};
+    nearby.star_order_sorted = false;
+    DOCTEST_CHECK(AIDATA::Star_In_Range_Of_Given_Star(&nearby, home, far, 1));
+    DOCTEST_CHECK_FALSE(AIDATA::Star_In_Range_Of_Given_Star(&world, home, far, 1));
 }
 
-DOCTEST_TEST_CASE("AI staging and officer assignment ignore the singleton roster and player array") {
-    test::s_game_state fixture;
-    test_stars::Reset(2);
+DOCTEST_TEST_CASE("AI staging and officer assignment use keyed systems in their supplied world") {
+    test::s_local_game fixture;
     auto state_storage = std::make_unique<game::s_game_state>();
     auto& state = *state_storage;
     state.next_star_id = 90000;
@@ -3055,7 +3006,7 @@ DOCTEST_TEST_CASE("AI staging and officer assignment ignore the singleton roster
 }
 
 DOCTEST_TEST_CASE("colony proximity scores do not depend on star rows") {
-    test::s_game_state fixture;
+    test::s_local_game fixture;
     auto state_storage = std::make_unique<game::s_game_state>();
     auto& state = *state_storage;
     state.next_star_id = 90000;
