@@ -14,6 +14,7 @@
 
 namespace TEST_COLONY_POP_GROWTH {
     void Reset_();
+    void Reset_(game::s_game_state& world);
     int32_t Destroy_Colony_Reason_();
     void Set_Add_Spy_Result_(int16_t result);
     int16_t Deleted_Product_();
@@ -30,6 +31,17 @@ namespace TEST_COLONY_POP_GROWTH {
 }
 
 namespace {
+    struct s_growth_fixture {
+        std::unique_ptr<game::s_game> storage = std::make_unique<game::s_game>();
+        game::s_game& owner = *storage;
+        game::s_game_state& world = owner.world;
+        test_ships::s_rows ships{world};
+        test_stars::Slots<MAX_STARS> stars{world};
+        test_colonies::Slots<MAX_COLONIES> colonies{world};
+
+        void Reset() { TEST_COLONY_POP_GROWTH::Reset_(world); }
+    };
+
     game::s_game_state* AI_World_() {
         return &game::current_state;
     }
@@ -39,23 +51,23 @@ namespace {
             ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
     }
 
-    s_colony* Prepare_Growth_Modifier_() {
-        TEST_COLONY_POP_GROWTH::Reset_();
+    s_colony* Prepare_Growth_Modifier_(game::s_game_state& world) {
+        TEST_COLONY_POP_GROWTH::Reset_(world);
 
-        s_colony* colony = &test_colonies::Record(0);
+        s_colony* colony = &test_colonies::Record(0, world);
         colony->owner = legacy_world::Decode_Player_Slot(0);
         colony->planet_id = game::id_planet{0};
         colony->climate = PLANET_CLIMATE_GAIA;
         colony->n_pops = 1;
         colony->pop[0] = {};
-        game::current_state.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
+        world.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
         return colony;
     }
 
-    s_colony* Prepare_Housing_Growth_() {
-        TEST_COLONY_POP_GROWTH::Reset_();
+    s_colony* Prepare_Housing_Growth_(game::s_game_state& world) {
+        TEST_COLONY_POP_GROWTH::Reset_(world);
 
-        s_colony* colony = &test_colonies::Record(0);
+        s_colony* colony = &test_colonies::Record(0, world);
         colony->owner = legacy_world::Decode_Player_Slot(0);
         colony->planet_id = game::id_planet{0};
         colony->occupation_policy = 4;
@@ -70,8 +82,8 @@ namespace {
         return colony;
     }
 
-    s_colony* Prepare_Housing_Growth_Modifier_() {
-        s_colony* colony = Prepare_Growth_Modifier_();
+    s_colony* Prepare_Housing_Growth_Modifier_(game::s_game_state& world) {
+        s_colony* colony = Prepare_Growth_Modifier_(world);
         colony->n_pops = 2;
         colony->pop[1] = {};
         colony->producing[0] = COLONY_PRODUCTION_HOUSING;
@@ -93,28 +105,28 @@ namespace {
         return colony;
     }
 
-    s_colony* Prepare_Mixed_Race_Colony_() {
-        TEST_COLONY_POP_GROWTH::Reset_();
+    s_colony* Prepare_Mixed_Race_Colony_(game::s_game_state& world) {
+        TEST_COLONY_POP_GROWTH::Reset_(world);
 
-        s_colony* colony = &test_colonies::Record(0);
+        s_colony* colony = &test_colonies::Record(0, world);
         colony->owner = legacy_world::Decode_Player_Slot(0);
         colony->n_pops = 2;
         colony->pop[0] = {};
         colony->pop[1] = SERIAL::Decode_Colony_Pop(1);
-        game::current_state.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_FEDERATION;
+        world.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_FEDERATION;
         return colony;
     }
 
-    s_colony* Prepare_Weather_Controller_() {
-        TEST_COLONY_POP_GROWTH::Reset_();
+    s_colony* Prepare_Weather_Controller_(game::s_game_state& world) {
+        TEST_COLONY_POP_GROWTH::Reset_(world);
 
-        s_colony* colony = &test_colonies::Record(0);
+        s_colony* colony = &test_colonies::Record(0, world);
         colony->owner = legacy_world::Decode_Player_Slot(0);
         colony->climate = PLANET_CLIMATE_TOXIC;
         colony->food2_per_farmer = 2;
         TECHDATA::buildings[BUILDING_WEATHER_CONTROLLER].tech_app =
             TECH_APP_WEATHER_CONTROL_SYSTEM;
-        game::current_state.players[0].tech_applications[TECH_APP_WEATHER_CONTROL_SYSTEM] =
+        world.players[0].tech_applications[TECH_APP_WEATHER_CONTROL_SYSTEM] =
             TECH_RESEARCH_STATUS_RESEARCHED;
         return colony;
     }
@@ -178,25 +190,25 @@ namespace {
     }
 }
 
-DOCTEST_TEST_CASE("government mixed-race policy preserves the classic default") {
-    s_colony* colony = Prepare_Mixed_Race_Colony_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "government mixed-race policy preserves the classic default") {
+    s_colony* colony = Prepare_Mixed_Race_Colony_(world);
 
-    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(game::current_state, colony) == -4);
+    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(world, colony) == -4);
 
     COLCALC::ignore_mixed_race_penalty[GOVERNMENT_FEDERATION] = 1;
 
-    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(game::current_state, colony) == 0);
+    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(world, colony) == 0);
 
-    game::current_state.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_DEMOCRACY;
+    world.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_DEMOCRACY;
 
-    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(game::current_state, colony) == -4);
+    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(world, colony) == -4);
 
     COLCALC::ignore_mixed_race_penalty[GOVERNMENT_DEMOCRACY] = 1;
 
-    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(game::current_state, colony) == 0);
+    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(world, colony) == 0);
 }
 
-DOCTEST_TEST_CASE("Alien Control Center mixed-race restriction is Federation-only") {
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "Alien Control Center mixed-race restriction is Federation-only") {
     struct Test_Case {
         uint8_t government;
         uint8_t classic_result;
@@ -210,147 +222,147 @@ DOCTEST_TEST_CASE("Alien Control Center mixed-race restriction is Federation-onl
     };
 
     for (const Test_Case& test_case : test_cases) {
-        s_colony* colony = Prepare_Mixed_Race_Colony_();
+        s_colony* colony = Prepare_Mixed_Race_Colony_(world);
         TECHDATA::buildings[BUILDING_ALIEN_CONTROL_CENTER].tech_app =
             TECH_APP_ALIEN_MANAGEMENT_CENTER;
-        game::current_state.players[0].tech_applications[TECH_APP_ALIEN_MANAGEMENT_CENTER] =
+        world.players[0].tech_applications[TECH_APP_ALIEN_MANAGEMENT_CENTER] =
             TECH_RESEARCH_STATUS_RESEARCHED;
-        game::current_state.players[0].traits[TRAIT_CURRENT_GOVERNMENT] =
+        world.players[0].traits[TRAIT_CURRENT_GOVERNMENT] =
             test_case.government;
 
-        DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
+        DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(world,
             colony, BUILDING_ALIEN_CONTROL_CENTER) ==
             test_case.classic_result);
 
         COLCALC::ignore_mixed_race_penalty[test_case.government] = 1;
 
-        DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
+        DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(world,
             colony, BUILDING_ALIEN_CONTROL_CENTER) ==
             test_case.configured_result);
 
         colony->pop[1].conquered = true;
 
-        DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
+        DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(world,
             colony, BUILDING_ALIEN_CONTROL_CENTER) == 1);
     }
 }
 
-DOCTEST_TEST_CASE("Dimensional Portal is limited to one per player per system") {
-    TEST_COLONY_POP_GROWTH::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "Dimensional Portal is limited to one per player per system") {
+    Reset();
 
     for (int i = 0; i < 5; ++i) {
-        test_stars::Record(0).orbit_planet_ids[i] = game::NO_PLANET;
+        stars[0].orbit_planet_ids[i] = game::NO_PLANET;
     }
-    test_stars::Record(0).orbit_planet_ids[0] = game::id_planet{0};
-    test_stars::Record(0).orbit_planet_ids[1] = game::id_planet{1};
+    stars[0].orbit_planet_ids[0] = game::id_planet{0};
+    stars[0].orbit_planet_ids[1] = game::id_planet{1};
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
-    test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
-    test_planets::Record(0).colony_id = game::id_colony{0};
+    test_planets::Record(0, world).star_id = game::id_star{0};
+    test_planets::Record(0, world).colony_id = game::id_colony{0};
 
-    s_colony* other_colony = &test_colonies::Record(1);
+    s_colony* other_colony = &colonies[1];
     other_colony->owner = legacy_world::Decode_Player_Slot(1);
     other_colony->planet_id = game::id_planet{1};
-    test_planets::Record(1).star_id = game::id_star{static_cast<uint32_t>(0)};
-    test_planets::Record(1).colony_id = game::id_colony{1};
+    test_planets::Record(1, world).star_id = game::id_star{0};
+    test_planets::Record(1, world).colony_id = game::id_colony{1};
     for (int i = 0; i < 7; ++i) {
         other_colony->producing[i] = COLONY_PRODUCTION_NONE;
     }
 
     TECHDATA::buildings[BUILDING_DIMENSIONAL_PORTAL].tech_app =
         TECH_APP_DIMENSIONAL_PORTAL;
-    game::current_state.players[0].tech_applications[TECH_APP_DIMENSIONAL_PORTAL] =
+    world.players[0].tech_applications[TECH_APP_DIMENSIONAL_PORTAL] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
     other_colony->buildings[BUILDING_DIMENSIONAL_PORTAL] = 1;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(world,
         colony, BUILDING_DIMENSIONAL_PORTAL) == 1);
 
     other_colony->owner = legacy_world::Decode_Player_Slot(0);
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(world,
         colony, BUILDING_DIMENSIONAL_PORTAL) == 2);
 
     other_colony->buildings[BUILDING_DIMENSIONAL_PORTAL] = 0;
     other_colony->producing[0] = BUILDING_DIMENSIONAL_PORTAL;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(world,
         colony, BUILDING_DIMENSIONAL_PORTAL) == 2);
 }
 
-DOCTEST_TEST_CASE("Weather Controller preserves classic climate eligibility") {
-    s_colony* colony = Prepare_Weather_Controller_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "Weather Controller preserves classic climate eligibility") {
+    s_colony* colony = Prepare_Weather_Controller_(world);
 
     colony->food2_per_farmer = 0;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(world,
         colony, BUILDING_WEATHER_CONTROLLER) == 2);
 
     colony->food2_per_farmer = 2;
     colony->climate = PLANET_CLIMATE_RADIATED;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(world,
         colony, BUILDING_WEATHER_CONTROLLER) == 1);
 }
 
-DOCTEST_TEST_CASE("Weather Controller uses the configured climate") {
-    s_colony* colony = Prepare_Weather_Controller_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "Weather Controller uses the configured climate") {
+    s_colony* colony = Prepare_Weather_Controller_(world);
     COLCALC::weather_control_climate = PLANET_CLIMATE_DESERT;
 
     colony->climate = PLANET_CLIMATE_BARREN;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(world,
         colony, BUILDING_WEATHER_CONTROLLER) == 2);
 
     colony->climate = PLANET_CLIMATE_DESERT;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(world,
         colony, BUILDING_WEATHER_CONTROLLER) == 1);
 
     COLCALC::weather_control_climate = PLANET_CLIMATE_RADIATED;
     colony->climate = PLANET_CLIMATE_TOXIC;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(world,
         colony, BUILDING_WEATHER_CONTROLLER) == 1);
 
     colony->climate = PLANET_CLIMATE_RADIATED;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(world,
         colony, BUILDING_WEATHER_CONTROLLER) == 2);
 }
 
-DOCTEST_TEST_CASE("configured building converts derived Toxic climate to Barren") {
-    TEST_COLONY_POP_GROWTH::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "configured building converts derived Toxic climate to Barren") {
+    Reset();
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
-    test_planets::Record(0).climate = PLANET_CLIMATE_TOXIC;
+    test_planets::Record(0, world).climate = PLANET_CLIMATE_TOXIC;
 
-    COLCALC::Colony_Environmental_Stuff(game::current_state, *colony);
+    COLCALC::Colony_Environmental_Stuff(world, *colony);
     DOCTEST_CHECK(colony->climate == PLANET_CLIMATE_TOXIC);
 
     COLCALC::terraform_toxic_building = BUILDING_ATMOSPHERE_RENEWER;
     colony->buildings[BUILDING_ATMOSPHERE_RENEWER] = 1;
-    COLCALC::Colony_Environmental_Stuff(game::current_state, *colony);
+    COLCALC::Colony_Environmental_Stuff(world, *colony);
 
     DOCTEST_CHECK(colony->climate == PLANET_CLIMATE_BARREN);
-    DOCTEST_CHECK(test_planets::Record(0).climate == PLANET_CLIMATE_TOXIC);
+    DOCTEST_CHECK(test_planets::Record(0, world).climate == PLANET_CLIMATE_TOXIC);
 
     colony->buildings[BUILDING_ATMOSPHERE_RENEWER] = 0;
-    COLCALC::Colony_Environmental_Stuff(game::current_state, *colony);
+    COLCALC::Colony_Environmental_Stuff(world, *colony);
     DOCTEST_CHECK(colony->climate == PLANET_CLIMATE_TOXIC);
 }
 
-DOCTEST_TEST_CASE("population growth preserves the classic base modifier") {
-    s_colony* colony = Prepare_Growth_Modifier_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "population growth preserves the classic base modifier") {
+    s_colony* colony = Prepare_Growth_Modifier_(world);
 
-    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(owner, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 100);
 }
 
-DOCTEST_TEST_CASE("population growth passes the final native value through the Lua rule boundary") {
-    s_colony* colony = Prepare_Growth_Modifier_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "population growth passes the final native value through the Lua rule boundary") {
+    s_colony* colony = Prepare_Growth_Modifier_(world);
     colony->n_pops = 2;
     colony->pop[1] = {};
     TEST_COLONY_POP_GROWTH::Set_Population_Growth_Adjustment_(25);
 
-    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(owner, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 125);
     DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Population_Growth_Calls_() == 1);
@@ -369,15 +381,15 @@ DOCTEST_TEST_CASE("population growth passes the final native value through the L
     DOCTEST_CHECK_FALSE(context.plague);
 }
 
-DOCTEST_TEST_CASE("population growth rules receive races at capacity") {
-    s_colony* colony = Prepare_Growth_Modifier_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "population growth rules receive races at capacity") {
+    s_colony* colony = Prepare_Growth_Modifier_(world);
     colony->n_pops = 25;
     for (int index = 1; index < 25; ++index) {
         colony->pop[index] = {};
     }
     TEST_COLONY_POP_GROWTH::Set_Population_Growth_Adjustment_(25);
 
-    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(owner, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 25);
     DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Population_Growth_Calls_() == 1);
@@ -388,153 +400,153 @@ DOCTEST_TEST_CASE("population growth rules receive races at capacity") {
     DOCTEST_CHECK(context.population_limit == 25);
 }
 
-DOCTEST_TEST_CASE("population growth widens the configured formula before taking its square root") {
-    s_colony* colony = Prepare_Growth_Modifier_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "population growth widens the configured formula before taking its square root") {
+    s_colony* colony = Prepare_Growth_Modifier_(world);
     colony->n_pops = 22;
     for (int index = 0; index < 21; ++index) {
         colony->pop[index] = {};
     }
     colony->pop[21] = SERIAL::Decode_Colony_Pop(1);
-    game::current_state.player_count = 2;
-    game::current_state.players[0].traits[TRAIT_POP_GROWTH_BONUS] = -75;
-    game::current_state.players[1].traits[TRAIT_POP_GROWTH_BONUS] = -100;
+    world.player_count = 2;
+    world.players[0].traits[TRAIT_POP_GROWTH_BONUS] = -75;
+    world.players[1].traits[TRAIT_POP_GROWTH_BONUS] = -100;
     COLCALC::growth_formula_factor = INT32_MAX;
 
-    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(owner, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Population_Growth_Calls_() == 2);
     DOCTEST_CHECK(colony->pop_growth[0] == 18390);
 }
 
-DOCTEST_TEST_CASE("Cloning Center growth uses the configured bonus") {
-    s_colony* colony = Prepare_Growth_Modifier_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "Cloning Center growth uses the configured bonus") {
+    s_colony* colony = Prepare_Growth_Modifier_(world);
     colony->buildings[BUILDING_CLONING_CENTER] = 1;
 
-    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(owner, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 200);
 
-    colony = Prepare_Growth_Modifier_();
+    colony = Prepare_Growth_Modifier_(world);
     colony->buildings[BUILDING_CLONING_CENTER] = 1;
     COLCALC::cloning_center_growth_bonus = 37;
 
-    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(owner, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 137);
 }
 
-DOCTEST_TEST_CASE("general population growth modifier is independent of Housing") {
-    s_colony* colony = Prepare_Growth_Modifier_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "general population growth modifier is independent of Housing") {
+    s_colony* colony = Prepare_Growth_Modifier_(world);
     COLCALC::growth_rate_bonus.general_modifier = 40;
 
-    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(owner, game::id_colony{0}, colony);
 
     DOCTEST_CHECK((colony->producing[0] != COLONY_PRODUCTION_HOUSING));
     DOCTEST_CHECK(colony->pop_growth[0] == 140);
 }
 
-DOCTEST_TEST_CASE("Housing may ignore the total population divisor") {
-    s_colony* colony = Prepare_Housing_Growth_Modifier_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "Housing may ignore the total population divisor") {
+    s_colony* colony = Prepare_Housing_Growth_Modifier_(world);
 
-    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(owner, game::id_colony{0}, colony);
     const int16_t classic_growth = colony->pop_growth[0];
 
-    colony = Prepare_Housing_Growth_Modifier_();
+    colony = Prepare_Housing_Growth_Modifier_(world);
     COLCALC::housing_no_popagg = 1;
-    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(owner, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] - classic_growth == 200);
 }
 
-DOCTEST_TEST_CASE("population growth uses configured technology modifiers") {
-    s_colony* colony = Prepare_Growth_Modifier_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "population growth uses configured technology modifiers") {
+    s_colony* colony = Prepare_Growth_Modifier_(world);
     COLCALC::growth_rate_bonus.microbiotics_tech = 7;
-    game::current_state.players[0].tech_applications[TECH_APP_MICROBIOTICS] =
+    world.players[0].tech_applications[TECH_APP_MICROBIOTICS] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
-    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(owner, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 107);
 
-    colony = Prepare_Growth_Modifier_();
+    colony = Prepare_Growth_Modifier_(world);
     COLCALC::growth_rate_bonus.microbiotics_tech = 7;
     COLCALC::growth_rate_bonus.antidote_tech = 13;
-    game::current_state.players[0].tech_applications[TECH_APP_MICROBIOTICS] =
+    world.players[0].tech_applications[TECH_APP_MICROBIOTICS] =
         TECH_RESEARCH_STATUS_RESEARCHED;
-    game::current_state.players[0].tech_applications[TECH_APP_UNIVERSAL_ANTIDOTE] =
+    world.players[0].tech_applications[TECH_APP_UNIVERSAL_ANTIDOTE] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
-    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(owner, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 113);
 
-    colony = Prepare_Growth_Modifier_();
+    colony = Prepare_Growth_Modifier_(world);
     COLCALC::growth_rate_bonus.microbiotics_tech = 7;
     COLCALC::growth_rate_bonus.antidote_tech = 13;
     COLCALC::cumulative_growth_tech_bonuses = 1;
-    game::current_state.players[0].tech_applications[TECH_APP_MICROBIOTICS] =
+    world.players[0].tech_applications[TECH_APP_MICROBIOTICS] =
         TECH_RESEARCH_STATUS_RESEARCHED;
-    game::current_state.players[0].tech_applications[TECH_APP_UNIVERSAL_ANTIDOTE] =
+    world.players[0].tech_applications[TECH_APP_UNIVERSAL_ANTIDOTE] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
-    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(owner, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 120);
 }
 
-DOCTEST_TEST_CASE("population growth uses configured event modifiers") {
-    s_colony* colony = Prepare_Growth_Modifier_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "population growth uses configured event modifiers") {
+    s_colony* colony = Prepare_Growth_Modifier_(world);
     COLCALC::growth_rate_bonus.boom_event = 11;
     COLCALC::growth_rate_bonus.plague_event = -22;
     TEST_COLONY_POP_GROWTH::Set_Population_Boom_(true);
     TEST_COLONY_POP_GROWTH::Set_Plague_(true);
 
-    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(owner, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 89);
 }
 
-DOCTEST_TEST_CASE("classic Housing growth may create a farmer") {
-    s_colony* colony = Prepare_Housing_Growth_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "classic Housing growth may create a farmer") {
+    s_colony* colony = Prepare_Housing_Growth_(world);
 
-    COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
+    COLCALC::Apply_Colony_Pop_Growth(world, game::id_colony{0}, colony);
 
     DOCTEST_REQUIRE(colony->n_pops == 2);
     DOCTEST_CHECK(New_Colonist_Job_(colony) == 0);
 }
 
-DOCTEST_TEST_CASE("configured Housing growth bypasses farmer assignment") {
-    s_colony* colony = Prepare_Housing_Growth_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "configured Housing growth bypasses farmer assignment") {
+    s_colony* colony = Prepare_Housing_Growth_(world);
     COLCALC::housing_creates_no_farmers = 1;
 
-    COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
+    COLCALC::Apply_Colony_Pop_Growth(world, game::id_colony{0}, colony);
 
     DOCTEST_REQUIRE(colony->n_pops == 2);
     DOCTEST_CHECK(New_Colonist_Job_(colony) == 1);
 }
 
-DOCTEST_TEST_CASE("new farmer food threshold requires strictly greater base food") {
-    s_colony* colony = Prepare_Housing_Growth_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "new farmer food threshold requires strictly greater base food") {
+    s_colony* colony = Prepare_Housing_Growth_(world);
     colony->producing[0] = COLONY_PRODUCTION_NONE;
     COLCALC::new_farmer_food_threshold = 2;
 
-    COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
+    COLCALC::Apply_Colony_Pop_Growth(world, game::id_colony{0}, colony);
 
     DOCTEST_REQUIRE(colony->n_pops == 2);
     DOCTEST_CHECK(New_Colonist_Job_(colony) == 1);
 
-    colony = Prepare_Housing_Growth_();
+    colony = Prepare_Housing_Growth_(world);
     colony->producing[0] = COLONY_PRODUCTION_NONE;
     colony->food2_per_farmer = 3;
     COLCALC::new_farmer_food_threshold = 2;
 
-    COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
+    COLCALC::Apply_Colony_Pop_Growth(world, game::id_colony{0}, colony);
 
     DOCTEST_REQUIRE(colony->n_pops == 2);
     DOCTEST_CHECK(New_Colonist_Job_(colony) == 0);
 }
 
-DOCTEST_TEST_CASE("farmer selection uses unsigned food before applying Housing suppression") {
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "farmer selection uses unsigned food before applying Housing suppression") {
     struct s_growth_case {
         uint8_t food2_per_farmer;
         uint8_t housing_creates_no_farmers;
@@ -550,13 +562,13 @@ DOCTEST_TEST_CASE("farmer selection uses unsigned food before applying Housing s
     };
 
     for (const s_growth_case& test_case : cases) {
-        s_colony* colony = Prepare_Housing_Growth_();
+        s_colony* colony = Prepare_Housing_Growth_(world);
         colony->food2_per_farmer = test_case.food2_per_farmer;
         COLCALC::new_farmer_food_threshold = 127;
         COLCALC::housing_creates_no_farmers =
             test_case.housing_creates_no_farmers;
 
-        COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
+        COLCALC::Apply_Colony_Pop_Growth(world, game::id_colony{0}, colony);
 
         DOCTEST_REQUIRE(colony->n_pops == 2);
         DOCTEST_CHECK(New_Colonist_Job_(colony) == test_case.expected_job);
