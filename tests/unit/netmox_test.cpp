@@ -41,7 +41,7 @@
 #include <vector>
 
 namespace netcode {
-    extern void (*g_net_update_hook)();
+    extern void (*g_net_update_hook)(game::s_game&);
     extern void (*g_net_send_hook)(game::s_game&, int32_t, int16_t, void*, uint32_t);
 }
 
@@ -69,14 +69,13 @@ namespace {
     std::vector<uint8_t> g_game_orders_payload;
     std::vector<uint8_t> g_pick_position_payload;
 
-    std::vector<uint8_t> Ship_Orders_(int player_idx,
+    std::vector<uint8_t> Ship_Orders_(const game::s_game_state& state, int player_idx,
                                      std::initializer_list<int16_t> colony_ids,
                                      std::initializer_list<int16_t> ship_ids) {
         std::vector<uint8_t> bytes(65536);
         NETPROTO::Packet_Writer_ writer(bytes.data(), bytes.size(), "test orders overflow");
-        writer.Write_Int32(game::current_state.stardate);
+        writer.Write_Int32(state.stardate);
         writer.Write_Uint8(player_idx);
-        const auto& state = game::current_state;
         NETPROTO::Write_Player(writer, state.players[player_idx], state);
         writer.Write_Uint16(static_cast<uint16_t>(state.stars.size()));
         for (const auto& [key, star] : state.stars) {
@@ -100,25 +99,25 @@ namespace {
         return bytes;
     }
 
-    void Prepare_Ship_Orders_State_() {
-        auto& state = game::current_state;
+    void Prepare_Ship_Orders_State_(game::s_game_state& state) {
         state = {};
         MOX::local_player = game::id_player{0};
         state.player_count = 3;
-        test_stars::Resize(1);
-        test_planets::Resize_Dense(2);
+        test_stars::Resize(1, state);
+        test_planets::Resize_Dense(2, state);
         ship_slots::Resize(state, 2);
-        game::current_state.stardate = 35073;
+        state.stardate = 35073;
         MOX::game_type = 3;
         NETMOX::net = {};
         SETTLER::max_pop_freighted = MAX_FREIGHTED_SETTLERS;
         strcpy(state.players[1].name, "Tom");
         strcpy(state.players[2].name, "Moz");
-        strcpy(test_stars::Record(0).name, "Jacob");
-        test_planets::Record(0).orbit = 3;
-        test_planets::Record(1).orbit = 1;
-        test_stars::Record(0).orbit_planet_ids[3] = game::id_planet{0};
-        test_stars::Record(0).orbit_planet_ids[1] = game::id_planet{1};
+        auto& star = test_stars::Record(0, state);
+        strcpy(star.name, "Jacob");
+        test_planets::Record(0, state).orbit = 3;
+        test_planets::Record(1, state).orbit = 1;
+        star.orbit_planet_ids[3] = game::id_planet{0};
+        star.orbit_planet_ids[1] = game::id_planet{1};
         for (uint32_t i = 0; i < MAX_LEADERS; ++i) {
             state.leaders[i].id = game::id_leader{i};
             state.leaders[i].employer = game::NO_PLAYER;
@@ -126,11 +125,12 @@ namespace {
         }
         for (int i = 0; i < 2; ++i) {
             const auto id = static_cast<uint32_t>(i);
-            auto& colony = test_colonies::Record(i);
+            auto& colony = test_colonies::Record(i, state);
             colony.owner = game::id_player{id + 1};
             colony.planet_id = game::id_planet{id};
-            test_planets::Record(i).star_id = game::id_star{0};
-            test_planets::Record(i).colony_id = colony.id;
+            auto& planet = test_planets::Record(i, state);
+            planet.star_id = game::id_star{0};
+            planet.colony_id = colony.id;
             s_ship_data ship{};
             ship.id = game::id_ship{id};
             ship.owner = game::owner_slot{i + 1};
@@ -148,9 +148,9 @@ namespace {
         state.creation_budget.ships[1] = state.creation_budget.ships[2] = 4;
     }
 
-    void Snapshot_Encode_Mutation_Hook_() {
+    void Snapshot_Encode_Mutation_Hook_(game::s_game& owner) {
         ++g_net_update_hook_invocations;
-        game::current_state.players[1].bc += 999;
+        owner.world.players[1].bc += 999;
         netcode::g_net_update_hook = nullptr;
     }
 
@@ -223,17 +223,21 @@ namespace {
         return reader.Length();
     }
 
+    template<bool local = false>
     struct Scoped_Netmox_Roundtrip_State_ {
+        std::unique_ptr<game::s_game> storage = local ? std::make_unique<game::s_game>() : nullptr;
+        game::s_game& owner = local ? *storage : game::current_game;
+        game::s_game_state& world = owner.world;
         game_origin::s_origin saved_origin = game_origin::state;
         s_network saved_net = NETMOX::net;
         s_settings saved_settings = MOX::settings;
         const game::s_session_state saved_session = game::current_session;
-        int16_t saved_num_players = game::current_state.player_count;
-        int16_t saved_num_stars = std::ssize(game::current_state.stars);
-        int16_t saved_num_ships = static_cast<int16_t>(game::current_state.ship_slots.size());
+        int16_t saved_num_players = world.player_count;
+        int16_t saved_num_stars = std::ssize(world.stars);
+        int16_t saved_num_ships = static_cast<int16_t>(world.ship_slots.size());
         uint16_t saved_max_pop_freighted = SETTLER::max_pop_freighted;
-        uint32_t saved_random_seed = game::current_state.random_seed;
-        std::unique_ptr<game::s_game_state> saved_state = std::make_unique<game::s_game_state>(std::move(game::current_state));
+        uint32_t saved_random_seed = world.random_seed;
+        std::unique_ptr<game::s_game_state> saved_state;
         s_animation_header* saved_screen_seg = MOX::screen_seg;
         decltype(netcode::g_net_send_hook) saved_net_send_hook = netcode::g_net_send_hook;
         std::vector<uint8_t> saved_baseline = std::exchange(NETMOX::network_session.snapshot_baseline, {});
@@ -242,7 +246,10 @@ namespace {
         std::vector<s_colony> colonies = std::vector<s_colony>(MAX_COLONIES);
 
         Scoped_Netmox_Roundtrip_State_() {
-            game::current_state = std::move(*std::make_unique<game::s_game_state>());
+            if constexpr (!local) {
+                saved_state = std::make_unique<game::s_game_state>(std::move(world));
+                world = std::move(*std::make_unique<game::s_game_state>());
+            }
         }
 
         ~Scoped_Netmox_Roundtrip_State_() {
@@ -254,112 +261,114 @@ namespace {
                 std::free((s_alloc_header*)MOX::screen_seg - 1);
             }
 
-            game::current_state = std::move(*saved_state);
+            if constexpr (!local) world = std::move(*saved_state);
 
             NETMOX::net = saved_net;
             MOX::settings = saved_settings;
             game::current_session = saved_session;
-            game::current_state.player_count = saved_num_players;
-            test_stars::Resize(saved_num_stars);
-            ship_slots::Resize(game::current_state, saved_num_ships);
+            if constexpr (!local) {
+                world.player_count = saved_num_players;
+                test_stars::Resize(saved_num_stars, world);
+                ship_slots::Resize(world, saved_num_ships);
+            }
             SETTLER::max_pop_freighted = saved_max_pop_freighted;
             MOX::screen_seg = saved_screen_seg;
             netcode::g_net_send_hook = saved_net_send_hook;
-            game::current_state.random_seed = saved_random_seed;
+            if constexpr (!local) world.random_seed = saved_random_seed;
 
             NETMOX::network_session.snapshot_baseline = std::move(saved_baseline);
         }
     };
 
-    void Fill_Netmox_Roundtrip_State_() {
+    void Fill_Netmox_Roundtrip_State_(game::s_game_state& state) {
         MOX::local_player = game::id_player{1};
         constexpr int fixture_colony_count = 5;
-        ship_slots::Resize(game::current_state, 7);
         NETMOX::net.host_election_id = 77;
-
-        test_stars::Reset();
-        test_planets::Reset();
-        test_colonies::Reset();
-        game::current_state = std::move(*std::make_unique<game::s_game_state>());
-        game::current_state.stardate = 35123;
-        game::current_state.random_seed = 0x13572468u;
-        game::current_state.rules = {.random_events = 1, .xenons_exist = 1, .game_difficulty = 3,
+        state = std::move(*std::make_unique<game::s_game_state>());
+        state.stardate = 35123;
+        state.random_seed = 0x13572468u;
+        state.rules = {.random_events = 1, .xenons_exist = 1, .game_difficulty = 3,
             .strategic_combat_flag = 1, .galaxy_size = 2, .galaxy_age = 1,
             .starting_civilization_level = 4, .number_of_players = 3, .start_of_game_seed = 0xabcdef01u};
-        game::current_state.council = {game::e_council_phase::convened, 42};
-        game::current_state.player_count = 3;
-        ship_slots::Resize(game::current_state, 7);
-        test_ships::Rows(game::current_state).resize(static_cast<int16_t>(game::current_state.ship_slots.size()));
-        game::current_state.spare_ship_owners[7] = game::owner_slot{MAX_PLAYERS};
-        game::current_state.spare_ship_owners[MAX_SHIPS - 1] = game::owner_slot{1};
-        test_stars::Resize(4);
-        test_planets::Resize_Dense(6);
-        game::current_state.geometry.nebula_count = 2;
-        game::current_state.report_count = 3;
-        game::current_state.events.last_event_stardate = 123456u;
-        game::current_state.events.delay_count = 9;
-        game::current_state.history_metadata = {};
+        state.council = {game::e_council_phase::convened, 42};
+        state.player_count = 3;
+        ship_slots::Resize(state, 7);
+        auto ships = test_ships::Rows(state);
+        ships.resize(static_cast<int16_t>(state.ship_slots.size()));
+        state.spare_ship_owners[7] = game::owner_slot{MAX_PLAYERS};
+        state.spare_ship_owners[MAX_SHIPS - 1] = game::owner_slot{1};
+        test_stars::Resize(4, state);
+        test_planets::Resize_Dense(6, state);
+        state.geometry.nebula_count = 2;
+        state.report_count = 3;
+        state.events.last_event_stardate = 123456u;
+        state.events.delay_count = 9;
+        state.history_metadata = {};
 
-        for (int i = 0; i < game::current_state.player_count; ++i) {
-            game::current_state.players[i].network_player_id = (int16_t)(100 + i);
-            game::current_state.players[i].objectives = (i == 2) ? PLAYER_OBJECTIVE_MILITARIST : PLAYER_OBJECTIVE_HUMAN;
-            game::current_state.players[i].race = (uint8_t)(i + 3);
-            game::current_state.players[i].color = (uint8_t)(i + 1);
-            game::current_state.players[i].home_planet_id = game::id_planet{static_cast<uint32_t>(i)};
-            game::current_state.players[i].ship_range = (int16_t)(30 + i);
-            game::current_state.players[i].bc = 1000 + i * 77;
-            game::current_state.players[i].tech_applications[0] = (uint8_t)(11 + i);
-            game::current_state.players[i].tech_applications[17] = (uint8_t)(22 + i);
-            game::current_state.players[i].name[0] = (char)('A' + i);
-            game::current_state.players[i].race_name[0] = (char)('K' + i);
+        for (int i = 0; i < state.player_count; ++i) {
+            auto& player = state.players[i];
+            player.network_player_id = (int16_t)(100 + i);
+            player.objectives = (i == 2) ? PLAYER_OBJECTIVE_MILITARIST : PLAYER_OBJECTIVE_HUMAN;
+            player.race = (uint8_t)(i + 3);
+            player.color = (uint8_t)(i + 1);
+            player.home_planet_id = game::id_planet{static_cast<uint32_t>(i)};
+            player.ship_range = (int16_t)(30 + i);
+            player.bc = 1000 + i * 77;
+            player.tech_applications[0] = (uint8_t)(11 + i);
+            player.tech_applications[17] = (uint8_t)(22 + i);
+            player.name[0] = (char)('A' + i);
+            player.race_name[0] = (char)('K' + i);
         }
 
-        for (int i = 0; i <= std::ssize(game::current_state.stars); ++i) {
-            auto& star = i == std::ssize(game::current_state.stars) ? game::current_state.antares_destination : test_stars::Record(i);
+        for (int i = 0; i <= std::ssize(state.stars); ++i) {
+            auto& star = i == std::ssize(state.stars) ? state.antares_destination : test_stars::Record(i, state);
             star.x = (int16_t)(10 + i * 3);
             star.y = (int16_t)(20 + i * 5);
-            star.owner = factions::From_Legacy((int8_t)(i % game::current_state.player_count));
+            star.owner = factions::From_Legacy((int8_t)(i % state.player_count));
             star.surrender_to[0] = SERIAL::Decode_Star_Surrender(static_cast<int8_t>(i + 1));
             star.surrender_to[1] = SERIAL::Decode_Star_Surrender(static_cast<int8_t>(i + 2));
             star.officer_id[0] = leader_slots::Decode(30 + i);
         }
 
-        for (int i = 0; i < static_cast<int16_t>(game::current_state.planets.size()); ++i) {
-            test_planets::Record(i).star_id = game::id_star{static_cast<uint32_t>((int8_t)(i % std::ssize(game::current_state.stars)))};
-            test_planets::Record(i).orbit = (int8_t)(i % 5);
-            test_planets::Record(i).colony_id = i < fixture_colony_count ? game::id_colony{static_cast<uint32_t>(i)} : game::NO_COLONY;
-            test_planets::Record(i).planet_type = (int8_t)(i + 1);
-            test_planets::Record(i).climate = (char)(i + 2);
+        for (int i = 0; i < static_cast<int16_t>(state.planets.size()); ++i) {
+            auto& planet = test_planets::Record(i, state);
+            planet.star_id = game::id_star{static_cast<uint32_t>((int8_t)(i % std::ssize(state.stars)))};
+            planet.orbit = (int8_t)(i % 5);
+            planet.colony_id = i < fixture_colony_count ? game::id_colony{static_cast<uint32_t>(i)} : game::NO_COLONY;
+            planet.planet_type = (int8_t)(i + 1);
+            planet.climate = (char)(i + 2);
         }
 
         for (int i = 0; i < fixture_colony_count; ++i) {
-            test_colonies::Record(i).owner = legacy_world::Decode_Player_Slot((int8_t)(i % game::current_state.player_count));
-            test_colonies::Record(i).planet_id = SERIAL::Decode_Legacy_Planet_Reference((int16_t)i);
-            test_colonies::Record(i).morale = (int8_t)(50 + i);
-            test_colonies::Record(i).pollution = (int16_t)(i * 2);
-            test_colonies::Record(i).pop_growth[0] = (int16_t)(100 + i);
+            auto& colony = test_colonies::Record(i, state);
+            colony.owner = legacy_world::Decode_Player_Slot((int8_t)(i % state.player_count));
+            colony.planet_id = SERIAL::Decode_Legacy_Planet_Reference((int16_t)i);
+            colony.morale = (int8_t)(50 + i);
+            colony.pollution = (int16_t)(i * 2);
+            colony.pop_growth[0] = (int16_t)(100 + i);
         }
 
-        game::current_state.next_ship_id = 91000;
-        for (int i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
-            test_ships::Rows(game::current_state).Set_Key_At_Row(i, game::Allocate_Ship_Id(game::current_state));
-            test_ships::Rows(game::current_state)[i].owner = factions::From_Legacy((int8_t)(i % game::current_state.player_count));
-            test_ships::Rows(game::current_state)[i].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, (int16_t)(i % std::ssize(game::current_state.stars)), std::ssize(game::current_state.stars)));
-            test_ships::Rows(game::current_state)[i].status = 0;
-            test_ships::Rows(game::current_state)[i].turns_left = (int8_t)(i + 1);
-            test_ships::Rows(game::current_state)[i].d.ship_type = (int8_t)(i % 3);
+        state.next_ship_id = 91000;
+        for (int i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
+            ships.Set_Key_At_Row(i, game::Allocate_Ship_Id(state));
+            auto& ship = ships[i];
+            ship.owner = factions::From_Legacy((int8_t)(i % state.player_count));
+            ship.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, (int16_t)(i % std::ssize(state.stars)), std::ssize(state.stars)));
+            ship.status = 0;
+            ship.turns_left = (int8_t)(i + 1);
+            ship.d.ship_type = (int8_t)(i % 3);
         }
 
         for (int i = 0; i < MAX_LEADERS; ++i) {
-            auto& leader = game::current_state.leaders.at(i);
+            auto& leader = state.leaders.at(i);
             leader.id = game::id_leader{static_cast<uint32_t>(i)};
-            leader.employer = legacy_world::Decode_Player_Slot((i % game::current_state.player_count));
-            leader.location = (int8_t)(i % std::ssize(game::current_state.stars));
+            leader.employer = legacy_world::Decode_Player_Slot((i % state.player_count));
+            leader.location = (int8_t)(i % std::ssize(state.stars));
             leader.eta = (int8_t)(i + 3);
         }
 
-        for (int i = 0; i < game::current_state.report_count; ++i) {
-            auto& report = game::current_state.reports[i];
+        for (int i = 0; i < state.report_count; ++i) {
+            auto& report = state.reports[i];
             const auto recipient = game::id_player{static_cast<uint32_t>(i)};
             if (i == 2) {
                 report = Make_Report(recipient, s_report_artifacts{game::id_planet{1}, static_cast<int16_t>(100 + i)});
@@ -371,8 +380,8 @@ namespace {
         }
 
         for (int i = 0; i < EVENT_COUNT; ++i) {
-            auto& event = game::current_state.events.records[i];
-            event.player = legacy_world::Decode_Player_Slot((int8_t)(i % game::current_state.player_count));
+            auto& event = state.events.records[i];
+            event.player = legacy_world::Decode_Player_Slot((int8_t)(i % state.player_count));
             event.status = (int8_t)(i % 7);
             event.turn_count = (int8_t)(i * 3);
             event.target_id = (int16_t)(1000 + i);
@@ -380,29 +389,29 @@ namespace {
             event.max_amount = (int16_t)(3000 + i);
             if (SERIAL::Event_Targets_Ship(i)) {
                 event.target_id = 1;
-                event.ship_target = game::current_state.ship_slots[1];
+                event.ship_target = state.ship_slots[1];
             }
         }
 
-        for (int i = 0; i < game::current_state.player_count; ++i) {
-            game::current_state.first_message[i] = (uint8_t)(i * 2);
-            game::current_state.message_capacity[i] = (uint8_t)(10 + i);
-            game::current_state.message_count[i] = (uint8_t)(3 + i);
+        for (int i = 0; i < state.player_count; ++i) {
+            state.first_message[i] = (uint8_t)(i * 2);
+            state.message_capacity[i] = (uint8_t)(10 + i);
+            state.message_count[i] = (uint8_t)(3 + i);
         }
 
         for (int i = 0; i < 100; ++i) {
             s_MSG draft{.msg_type = MSG_TYPE_FINANCIAL, .priority = static_cast<uint8_t>(i % 5)};
             draft.u.financial = {static_cast<int16_t>(500 + i), static_cast<int16_t>(700 + i)};
-            game::current_state.messages[i] = s_message(draft);
+            state.messages[i] = s_message(draft);
         }
 
-        for (int i = 0; i < game::current_state.geometry.nebula_count; ++i) {
-            game::current_state.geometry.nebulas[i] = {int16_t(5 + i), int16_t(7 + i), int8_t(9 + i)};
+        for (int i = 0; i < state.geometry.nebula_count; ++i) {
+            state.geometry.nebulas[i] = {int16_t(5 + i), int16_t(7 + i), int8_t(9 + i)};
         }
 
-        game::current_state.history_metadata = {600, 61, 602, 603, 604, 605};
+        state.history_metadata = {600, 61, 602, 603, 604, 605};
 
-        auto& antaran = game::current_state.antarans;
+        auto& antaran = state.antarans;
         antaran.attack_notified_mask = game::player_bitmap::From_Byte(3);
         antaran.attack_pressure = 4;
         antaran.resource_offensive = 5;
@@ -795,7 +804,7 @@ DOCTEST_TEST_CASE("battle results preserve typed star, planet, and invasion colo
 
 DOCTEST_TEST_CASE("pick-position packet preserves expanded freight storage") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
     game::current_state.player_count = MAX_PLAYERS;
     const s_settler_info freight{.source_colony = game::id_colony{80000}, .destination = game::id_planet{70000}, .race = 3, .eta = 2, .profession = 1};
     game::current_state.players[MAX_PLAYERS - 1].settlers[MAX_FREIGHTED_SETTLERS - 1] = freight;
@@ -868,7 +877,7 @@ DOCTEST_TEST_CASE("player wire records do not encode or overwrite the destinatio
 
 DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized game state") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
     game_origin::state = game_origin::Capture(game::current_state.players.data(), game::current_state.player_count, {2026, 11, 29});
     const game_origin::s_origin expected_origin = game_origin::state;
     DOCTEST_REQUIRE(game::Erase_Planet(game::current_state, game::id_planet{5}));
@@ -1056,7 +1065,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
 
 DOCTEST_TEST_CASE("explicit snapshots use their owner without borrowing the live transport or Lua load queue") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
     const auto encode_live = [] {
         std::vector<uint8_t> bytes(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
         bytes.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, bytes.data(), bytes.size()));
@@ -1114,7 +1123,7 @@ DOCTEST_TEST_CASE("explicit snapshots use their owner without borrowing the live
 
 DOCTEST_TEST_CASE("rejected snapshots preserve native state, peer session and baseline") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
     auto& world = game::current_state;
     std::vector<uint8_t> payload(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
     uint32_t size = 0;
@@ -1193,7 +1202,7 @@ DOCTEST_TEST_CASE("rejected snapshots preserve native state, peer session and ba
 
 DOCTEST_TEST_CASE("Lua state extends the current native snapshot") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
     orion2re::lua::Reset_Lua_Network_Session();
 
     NETMOX::net.host_election_id = 306;
@@ -1279,7 +1288,7 @@ DOCTEST_TEST_CASE("Lua state extends the current native snapshot") {
 
 DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prior snapshot") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
     game_origin::state.date = {2026, 11, 29};
     strlcpy(game_origin::state.player_names, "_ir_tom", sizeof(game_origin::state.player_names));
 
@@ -1467,8 +1476,8 @@ DOCTEST_TEST_CASE("snapshot difference decoder accepts legacy copy and literal r
 }
 
 DOCTEST_TEST_CASE("broadcast snapshot encode suppresses live network updates while serializing") {
-    Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Scoped_Netmox_Roundtrip_State_<true> scope;
+    Fill_Netmox_Roundtrip_State_(scope.world);
 
     MOX::game_type = 3;
     NETMOX::net.is_network_active = 1;
@@ -1477,28 +1486,28 @@ DOCTEST_TEST_CASE("broadcast snapshot encode suppresses live network updates whi
     netcode::g_net_update_hook = &Snapshot_Encode_Mutation_Hook_;
 
     std::vector<uint8_t> payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const int32_t expected_bc = game::current_state.players[1].bc;
-    const uint32_t payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, payload.data(), (uint32_t)payload.size());
+    const int32_t expected_bc = scope.world.players[1].bc;
+    const uint32_t payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, payload.data(), (uint32_t)payload.size());
 
     DOCTEST_CHECK(payload_len > 0);
     DOCTEST_CHECK(g_net_update_hook_invocations == 0);
-    DOCTEST_CHECK((game::current_state.players[1].bc == expected_bc));
+    DOCTEST_CHECK((scope.world.players[1].bc == expected_bc));
 
     netcode::g_net_update_hook = nullptr;
 }
 
 DOCTEST_TEST_CASE("client snapshots retain host creation allowances regardless of local player") {
-    Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
-    auto& state = game::current_state;
+    Scoped_Netmox_Roundtrip_State_<true> scope;
+    auto& state = scope.world;
+    Fill_Netmox_Roundtrip_State_(state);
     entity_allocation::Refresh_Ships(state, game::id_player{0}, state.stardate, 2);
     const auto expected = state.creation_budget;
     const auto count = state.ship_slots.size();
     std::vector<uint8_t> payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const uint32_t size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(game::current_game, payload.data(), payload.size());
+    const uint32_t size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, payload.data(), payload.size());
     MOX::local_player = game::id_player{2};
     state.creation_budget.ships.fill(0);
-    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(game::current_game, payload.data(), size, 1) == 1);
+    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(scope.owner, payload.data(), size, 1) == 1);
     DOCTEST_CHECK(state.ship_slots.size() == count);
     DOCTEST_CHECK(state.creation_budget.ships == expected.ships);
     DOCTEST_CHECK(state.creation_budget.nonplayer_ships == expected.nonplayer_ships);
@@ -1506,11 +1515,11 @@ DOCTEST_TEST_CASE("client snapshots retain host creation allowances regardless o
 }
 
 DOCTEST_TEST_CASE("peer orders encode, validate and commit without binding a live world") {
-    Scoped_Netmox_Roundtrip_State_ scope;
+    Scoped_Netmox_Roundtrip_State_<true> scope;
     const auto updates_before = TEST_NETMOX_UI::mox_update_count;
-    Prepare_Ship_Orders_State_();
+    Prepare_Ship_Orders_State_(scope.world);
     constexpr game::id_player sender{1};
-    const auto& live = game::current_state;
+    const auto& live = scope.world;
     const auto live_before = std::make_unique<game::s_game_state>(live);
     auto source = std::make_unique<game::s_game_state>(live);
     auto receiver = std::make_unique<game::s_game_state>(live);
@@ -1570,13 +1579,13 @@ DOCTEST_TEST_CASE("peer orders encode, validate and commit without binding a liv
 }
 
 DOCTEST_TEST_CASE("independent reserved ship orders merge without aliasing either colony queue") {
-    Scoped_Netmox_Roundtrip_State_ scope;
-    Prepare_Ship_Orders_State_();
-    auto& state = game::current_state;
+    Scoped_Netmox_Roundtrip_State_<true> scope;
+    auto& state = scope.world;
+    Prepare_Ship_Orders_State_(state);
     state.creation_budget = {};
     ship_slots::Resize(state, 0);
     for (int i = 0; i < 2; ++i) {
-        test_colonies::Record(i).producing[0] = COLONY_PRODUCTION_NONE;
+        test_colonies::Record(i, state).producing[0] = COLONY_PRODUCTION_NONE;
     }
     state.creation_budget.enabled = true;
     state.creation_budget.peer = game::id_player{0};
@@ -1596,28 +1605,28 @@ DOCTEST_TEST_CASE("independent reserved ship orders merge without aliasing eithe
         ship.position.Set({game::e_ship_location::at_star, game::id_star{0}});
         ship_slots::Grow(state, 1);
         ship_slots::Put(state, 0, ship);
-        test_colonies::Record(peer - 1).producing[0] = game::Queued_Ship_Product(ship.id);
-        orders[peer - 1] = Ship_Orders_(peer, {static_cast<int16_t>(peer - 1)}, {0});
+        test_colonies::Record(peer - 1, state).producing[0] = game::Queued_Ship_Product(ship.id);
+        orders[peer - 1] = Ship_Orders_(state, peer, {static_cast<int16_t>(peer - 1)}, {0});
     }
     state = *base;
     std::string diagnostic;
     for (uint32_t peer = 1; peer <= 2; ++peer) {
         auto& packet = orders[peer - 1];
-        DOCTEST_REQUIRE(NETMOX::Validate_Game_Orders(game::current_state, packet.data(), packet.size(), &diagnostic));
-        DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_game, packet.data(), packet.size(), game::id_player{peer}));
+        DOCTEST_REQUIRE(NETMOX::Validate_Game_Orders(state, packet.data(), packet.size(), &diagnostic));
+        DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(scope.owner, packet.data(), packet.size(), game::id_player{peer}));
     }
     DOCTEST_CHECK(keys[0] != keys[1]);
-    DOCTEST_CHECK(test_colonies::Record(0).producing[0] == game::Queued_Ship_Product(keys[0]));
-    DOCTEST_CHECK(test_colonies::Record(1).producing[0] == game::Queued_Ship_Product(keys[1]));
+    DOCTEST_CHECK(test_colonies::Record(0, state).producing[0] == game::Queued_Ship_Product(keys[0]));
+    DOCTEST_CHECK(test_colonies::Record(1, state).producing[0] == game::Queued_Ship_Product(keys[1]));
     DOCTEST_CHECK(state.ships.at(keys[0]).owner == game::owner_slot{1});
     DOCTEST_CHECK(state.ships.at(keys[1]).owner == game::owner_slot{2});
     DOCTEST_CHECK(BUILD_QUEUE::Validate_Queued_Ships(&state, &diagnostic));
 }
 
 DOCTEST_TEST_CASE("ship slot collisions are rejected before any orders mutate host state") {
-    Scoped_Netmox_Roundtrip_State_ scope;
-    Prepare_Ship_Orders_State_();
-    auto& state = game::current_state;
+    Scoped_Netmox_Roundtrip_State_<true> scope;
+    auto& state = scope.world;
+    Prepare_Ship_Orders_State_(state);
     int target = 0, sender = 2;
     DOCTEST_SUBCASE("existing foreign ship") {}
     DOCTEST_SUBCASE("retired foreign identity") {
@@ -1631,52 +1640,53 @@ DOCTEST_TEST_CASE("ship slot collisions are rejected before any orders mutate ho
     const int colony_idx = sender - 1;
     const auto before = std::make_unique<game::s_game_state>(state);
     auto& ship = ship_slots::At(state, target);
-    test_colonies::Record(colony_idx).producing[0] = game::Queued_Ship_Product(ship.id);
+    test_colonies::Record(colony_idx, state).producing[0] = game::Queued_Ship_Product(ship.id);
     ship.owner = game::owner_slot{sender};
     ship.status = 6;
-    auto orders = Ship_Orders_(sender, {static_cast<int16_t>(colony_idx)}, {static_cast<int16_t>(target)});
+    auto orders = Ship_Orders_(state, sender, {static_cast<int16_t>(colony_idx)}, {static_cast<int16_t>(target)});
     state = *before;
     std::string diagnostic;
-    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(game::current_state, orders.data(), orders.size(), &diagnostic));
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(state, orders.data(), orders.size(), &diagnostic));
     DOCTEST_CHECK(diagnostic.find("collision") != std::string::npos);
-    DOCTEST_CHECK_FALSE(NETMOX::Try_Decode_Game_Orders(game::current_game, orders.data(), orders.size(), &diagnostic));
+    DOCTEST_CHECK_FALSE(NETMOX::Try_Decode_Game_Orders(scope.owner, orders.data(), orders.size(), &diagnostic));
     DOCTEST_CHECK(state == *before);
 }
 
 DOCTEST_TEST_CASE("queued ship orders require a live unique owned construction record at the colony star") {
-    Scoped_Netmox_Roundtrip_State_ scope;
-    Prepare_Ship_Orders_State_();
+    Scoped_Netmox_Roundtrip_State_<true> scope;
+    auto& state = scope.world;
+    Prepare_Ship_Orders_State_(state);
     std::string diagnostic;
     DOCTEST_SUBCASE("valid refit") {
-        ship_slots::At(game::current_state, 0).status = 4;
-        const auto orders = Ship_Orders_(1, {0}, {0});
-        DOCTEST_CHECK(NETMOX::Validate_Game_Orders(game::current_state, orders.data(), orders.size(), &diagnostic));
+        ship_slots::At(state, 0).status = 4;
+        const auto orders = Ship_Orders_(state, 1, {0}, {0});
+        DOCTEST_CHECK(NETMOX::Validate_Game_Orders(state, orders.data(), orders.size(), &diagnostic));
         return;
     }
     DOCTEST_SUBCASE("missing ship") {
-        const auto orders = Ship_Orders_(1, {0}, {});
-        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(game::current_state, orders.data(), orders.size(), &diagnostic));
+        const auto orders = Ship_Orders_(state, 1, {0}, {});
+        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(state, orders.data(), orders.size(), &diagnostic));
         return;
     }
-    DOCTEST_SUBCASE("already completed ship") { ship_slots::At(game::current_state, 0).status = 0; }
+    DOCTEST_SUBCASE("already completed ship") { ship_slots::At(state, 0).status = 0; }
     DOCTEST_SUBCASE("wrong location") {
-        test_stars::Resize(2);
-        ship_slots::At(game::current_state, 0).position.Set({game::e_ship_location::at_star, game::id_star{1}});
+        test_stars::Resize(2, state);
+        ship_slots::At(state, 0).position.Set({game::e_ship_location::at_star, game::id_star{1}});
     }
-    DOCTEST_SUBCASE("out of range queue reference") { test_colonies::Record(0).producing[0] = INT16_MIN; }
-    DOCTEST_SUBCASE("duplicate queue reference") { test_colonies::Record(0).producing[1] = test_colonies::Record(0).producing[0]; }
-    const auto orders = Ship_Orders_(1, {0}, {0});
-    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(game::current_state, orders.data(), orders.size(), &diagnostic));
+    DOCTEST_SUBCASE("out of range queue reference") { test_colonies::Record(0, state).producing[0] = INT16_MIN; }
+    DOCTEST_SUBCASE("duplicate queue reference") { test_colonies::Record(0, state).producing[1] = test_colonies::Record(0, state).producing[0]; }
+    const auto orders = Ship_Orders_(state, 1, {0}, {0});
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(state, orders.data(), orders.size(), &diagnostic));
     DOCTEST_CHECK_FALSE(diagnostic.empty());
     DOCTEST_CHECK(diagnostic.find("Tom - Jacob IV") != std::string::npos);
 }
 
 DOCTEST_TEST_CASE("overlapping ship diagnostics identify both colonies without changing their records") {
-    Scoped_Netmox_Roundtrip_State_ scope;
-    Prepare_Ship_Orders_State_();
-    auto& world = game::current_state;
-    test_colonies::Record(1).owner = game::id_player{1};
-    test_colonies::Record(1).producing[0] = test_colonies::Record(0).producing[0];
+    Scoped_Netmox_Roundtrip_State_<true> scope;
+    auto& world = scope.world;
+    Prepare_Ship_Orders_State_(world);
+    test_colonies::Record(1, world).owner = game::id_player{1};
+    test_colonies::Record(1, world).producing[0] = test_colonies::Record(0, world).producing[0];
     const auto before = std::make_unique<game::s_game_state>(world);
     std::string diagnostic;
     DOCTEST_CHECK_FALSE(BUILD_QUEUE::Validate_Queued_Ships(&world, &diagnostic));
@@ -1687,39 +1697,41 @@ DOCTEST_TEST_CASE("overlapping ship diagnostics identify both colonies without c
 }
 
 DOCTEST_TEST_CASE("ship warning labels bound unterminated saved names") {
-    Scoped_Netmox_Roundtrip_State_ scope;
-    Prepare_Ship_Orders_State_();
-    auto& world = game::current_state;
+    Scoped_Netmox_Roundtrip_State_<true> scope;
+    auto& world = scope.world;
+    Prepare_Ship_Orders_State_(world);
     memset(world.players[1].name, 'T', sizeof(world.players[1].name));
-    memset(test_stars::Record(0).name, 'J', sizeof(test_stars::Record(0).name));
-    test_colonies::Record(0).producing[1] = test_colonies::Record(0).producing[0];
+    auto& star = test_stars::Record(0, world);
+    memset(star.name, 'J', sizeof(star.name));
+    test_colonies::Record(0, world).producing[1] = test_colonies::Record(0, world).producing[0];
     std::string diagnostic;
     DOCTEST_CHECK_FALSE(BUILD_QUEUE::Validate_Queued_Ships(&world, &diagnostic));
     DOCTEST_CHECK(diagnostic.find(std::string(20, 'T') + " - " + std::string(15, 'J') + " IV") != std::string::npos);
 }
 
 DOCTEST_TEST_CASE("game orders preflight rejects truncated and duplicate records without mutation") {
-    Scoped_Netmox_Roundtrip_State_ scope;
-    Prepare_Ship_Orders_State_();
-    const auto orders = Ship_Orders_(1, {0}, {0});
+    Scoped_Netmox_Roundtrip_State_<true> scope;
+    auto& world = scope.world;
+    Prepare_Ship_Orders_State_(world);
+    const auto orders = Ship_Orders_(world, 1, {0}, {0});
     std::string diagnostic;
     for (uint32_t length : {0u, 4u, 5u, static_cast<uint32_t>(5 + sizeof(s_player)),
                             static_cast<uint32_t>(orders.size() - 1)}) {
-        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(game::current_state, orders.data(), length, &diagnostic));
+        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(world, orders.data(), length, &diagnostic));
         DOCTEST_CHECK_FALSE(diagnostic.empty());
     }
-    const auto duplicate_ships = Ship_Orders_(1, {0}, {0, 0});
-    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(game::current_state, duplicate_ships.data(), duplicate_ships.size(), &diagnostic));
-    const auto duplicate_colonies = Ship_Orders_(1, {0, 0}, {0});
-    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(game::current_state, duplicate_colonies.data(), duplicate_colonies.size(), &diagnostic));
-    DOCTEST_CHECK(ship_slots::At(game::current_state, 0).status == 6);
-    DOCTEST_CHECK(test_colonies::Record(0).producing[0] == game::Queued_Ship_Product(game::id_ship{0}));
+    const auto duplicate_ships = Ship_Orders_(world, 1, {0}, {0, 0});
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(world, duplicate_ships.data(), duplicate_ships.size(), &diagnostic));
+    const auto duplicate_colonies = Ship_Orders_(world, 1, {0, 0}, {0});
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(world, duplicate_colonies.data(), duplicate_colonies.size(), &diagnostic));
+    DOCTEST_CHECK(ship_slots::At(world, 0).status == 6);
+    DOCTEST_CHECK(test_colonies::Record(0, world).producing[0] == game::Queued_Ship_Product(game::id_ship{0}));
 }
 
 DOCTEST_TEST_CASE("only live peer-order entry points service the game, including each committed colony") {
-    Scoped_Netmox_Roundtrip_State_ scope;
-    Prepare_Ship_Orders_State_();
-    auto& world = game::current_state;
+    Scoped_Netmox_Roundtrip_State_<true> scope;
+    auto& world = scope.world;
+    Prepare_Ship_Orders_State_(world);
     constexpr game::id_player sender{1};
     MOX::local_player = sender;
     world.colonies.at(game::id_colony{1}).owner = sender;
@@ -1742,7 +1754,7 @@ DOCTEST_TEST_CASE("only live peer-order entry points service the game, including
 
     g_game_orders_payload.clear();
     netcode::g_net_send_hook = &Capture_Game_Orders_;
-    NETMOX::Send_Game_Orders(game::current_game);
+    NETMOX::Send_Game_Orders(scope.owner);
     netcode::g_net_send_hook = nullptr;
     DOCTEST_REQUIRE(g_game_orders_payload == bytes);
     // Player, star, colony, and ship sections, plus the pre-send update.
@@ -1751,12 +1763,12 @@ DOCTEST_TEST_CASE("only live peer-order entry points service the game, including
 
     DOCTEST_REQUIRE(NETMOX::Apply_Game_Orders(world, sender, bytes.data(), bytes.size(), nullptr));
     DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == after_send);
-    DOCTEST_CHECK_FALSE(NETMOX::Decode_Game_Orders(game::current_game, bytes.data(), bytes.size() - 1, sender));
+    DOCTEST_CHECK_FALSE(NETMOX::Decode_Game_Orders(scope.owner, bytes.data(), bytes.size() - 1, sender));
     DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == after_send);
 
     world.colonies.at(game::id_colony{0}).production_spent = 0;
     world.colonies.at(game::id_colony{1}).production_spent = 0;
-    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_game, bytes.data(), bytes.size(), sender));
+    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(scope.owner, bytes.data(), bytes.size(), sender));
     // Five section boundaries and one update per colony.
     DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count - after_send == 7);
     DOCTEST_CHECK((world.colonies.at(game::id_colony{0}).production_spent == 10));
@@ -1765,7 +1777,7 @@ DOCTEST_TEST_CASE("only live peer-order entry points service the game, including
 
 DOCTEST_TEST_CASE("game orders preserve expanded freight storage") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
 
     MOX::game_type = 3;
     MOX::local_player = game::id_player{1};
@@ -1804,7 +1816,7 @@ DOCTEST_TEST_CASE("game orders preserve expanded freight storage") {
 
 DOCTEST_TEST_CASE("game orders preserve the advanced XP of a deassigned leader") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
 
     MOX::game_type = 3;
     MOX::local_player = game::id_player{1};
@@ -1850,7 +1862,7 @@ DOCTEST_TEST_CASE("game orders preserve the advanced XP of a deassigned leader")
 
 DOCTEST_TEST_CASE("rejected game orders do not apply earlier sections") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
     MOX::game_type = 3;
     MOX::local_player = game::id_player{1};
     ship_slots::Resize(game::current_state, 0);
@@ -1899,7 +1911,7 @@ DOCTEST_TEST_CASE("rejected game orders do not apply earlier sections") {
 
 DOCTEST_TEST_CASE("game orders require both ship identity and a valid wide destination") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
     MOX::game_type = 3;
     MOX::local_player = game::id_player{1};
     ship_slots::Resize(game::current_state, 1);
@@ -1945,7 +1957,7 @@ DOCTEST_TEST_CASE("game orders require both ship identity and a valid wide desti
 
 DOCTEST_TEST_CASE("orders reconcile a collision between peer ship rows by stable key") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
     MOX::game_type = 3;
     MOX::local_player = game::id_player{1};
     MOX::screen_seg = static_cast<s_animation_header*>(allocate::Allocate_Space(
@@ -1988,7 +2000,7 @@ DOCTEST_TEST_CASE("orders reconcile a collision between peer ship rows by stable
 
 DOCTEST_TEST_CASE("compact snapshots scale with records, preserve ordering, and bind allowances to the guest") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
     auto& state = game::current_state;
     entity_allocation::Refresh_Ships(state, game::id_player{0}, state.stardate, 2);
     std::array<size_t, MAX_PLAYERS> demand{};
@@ -2048,7 +2060,7 @@ DOCTEST_TEST_CASE("compact snapshots scale with records, preserve ordering, and 
 
 DOCTEST_TEST_CASE("online orders admit only current-lane creations within host-issued allowances") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
     auto& state = game::current_state;
     MOX::game_type = 3;
     MOX::local_player = game::id_player{1};

@@ -234,7 +234,7 @@ namespace netcode {
     void Net_End_Game_After_Save(const game::s_game_state&, game::id_player player) {
         TEST_NETTURN_DROP::ended_for_player = static_cast<int>(player.id);
     }
-    void (*g_net_update_hook)() = nullptr;
+    void (*g_net_update_hook)(game::s_game&) = nullptr;
     void (*g_net_send_hook)(game::s_game&, int32_t, int16_t, void*, uint32_t) = nullptr;
 
     uint32_t Net_Send_Message(game::s_game& owner, int32_t recipient, int16_t packet_id, void* packet, uint32_t packet_len) {
@@ -243,9 +243,9 @@ namespace netcode {
         }
         return 1;
     }
-    void Net_Update(game::s_game&) {
+    void Net_Update(game::s_game& owner) {
         if (g_net_update_hook != nullptr) {
-            g_net_update_hook();
+            g_net_update_hook(owner);
         }
     }
     int32_t __cdecl Net_Is_Sending() {
