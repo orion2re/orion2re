@@ -575,33 +575,33 @@ DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "farmer selection uses unsigned food
     }
 }
 
-DOCTEST_TEST_CASE("reported population capacities do not exceed colony storage") {
-    TEST_COLONY_POP_GROWTH::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "reported population capacities do not exceed colony storage") {
+    Reset();
 
     const uint8_t previous_max_population =
         COLCALC::population_capacity.size[PLANET_SIZE_HUGE];
     COLCALC::population_capacity.size[PLANET_SIZE_HUGE] = 50;
 
-    s_planet_data* planet = &test_planets::Record(0);
+    s_planet_data* planet = &test_planets::Record(0, world);
     planet->colony_id = game::NO_COLONY;
     planet->size = PLANET_SIZE_HUGE;
     planet->climate = PLANET_CLIMATE_GAIA;
 
-    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(game::current_state, planet, game::id_player{0}) == 42);
+    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(world, planet, game::id_player{0}) == 42);
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
     colony->climate = PLANET_CLIMATE_GAIA;
 
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 42);
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(world, colony, 0) == 42);
 
     COLCALC::population_capacity.size[PLANET_SIZE_HUGE] =
         previous_max_population;
 }
 
-DOCTEST_TEST_CASE("population capacity tables reproduce every classic formula result") {
-    TEST_COLONY_POP_GROWTH::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "population capacity tables reproduce every classic formula result") {
+    Reset();
     const bool previous_enabled = COLCALC::population_capacity_table_enabled;
     const uint8_t expected[PLANET_CLIMATE_COUNT][PLANET_SIZE_COUNT] = {
         {1, 3, 4, 5, 6},
@@ -634,8 +634,8 @@ DOCTEST_TEST_CASE("population capacity tables reproduce every classic formula re
     COLCALC::population_capacity_table_enabled = previous_enabled;
 }
 
-DOCTEST_TEST_CASE("population table overrides are independent of formula settings") {
-    TEST_COLONY_POP_GROWTH::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "population table overrides are independent of formula settings") {
+    Reset();
     const bool previous_enabled = COLCALC::population_capacity_table_enabled;
     const auto previous_capacity = COLCALC::population_capacity;
     const int8_t previous_tolerant = COLCALC::population_bonus.tolerant;
@@ -658,12 +658,12 @@ DOCTEST_TEST_CASE("population table overrides are independent of formula setting
                       PLANET_SIZE_SMALL, PLANET_CLIMATE_TOXIC, 1) == 18);
 
     COLCALC::population_capacity_table_enabled = true;
-    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
+    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(world,
                       PLANET_SIZE_SMALL, PLANET_CLIMATE_TOXIC, 0) == 7);
-    game::current_state.players[0].traits[TRAIT_ENVIRONMENT_IMMUNE] = 1;
-    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
+    world.players[0].traits[TRAIT_ENVIRONMENT_IMMUNE] = 1;
+    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(world,
                       PLANET_SIZE_SMALL, PLANET_CLIMATE_TOXIC, 0) == 11);
-    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
+    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(world,
                       PLANET_SIZE_SMALL, PLANET_CLIMATE_TOXIC, MAX_PLAYERS) == 11);
     DOCTEST_CHECK(COLCALC::Size_And_Climate_Max_Population(
                       PLANET_SIZE_SMALL, PLANET_CLIMATE_BARREN, 0) == 3);
@@ -675,8 +675,8 @@ DOCTEST_TEST_CASE("population table overrides are independent of formula setting
     COLCALC::population_capacity_table_enabled = previous_enabled;
 }
 
-DOCTEST_TEST_CASE("population tables preserve climate adjustments bonuses and storage cap") {
-    TEST_COLONY_POP_GROWTH::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "population tables preserve climate adjustments bonuses and storage cap") {
+    Reset();
     const bool previous_enabled = COLCALC::population_capacity_table_enabled;
     const uint8_t previous_aquatic_treatment = COLCALC::aquatic_treats_tundra_as_swamp;
     uint8_t& normal = COLCALC::population_capacity_table
@@ -688,31 +688,32 @@ DOCTEST_TEST_CASE("population tables preserve climate adjustments bonuses and st
     normal = 13;
     tolerant = 35;
     COLCALC::population_capacity_table_enabled = true;
-    game::current_state.players[0].traits[TRAIT_AQUATIC] = 1;
+    auto& player = world.players[0];
+    player.traits[TRAIT_AQUATIC] = 1;
 
-    s_planet_data* planet = &test_planets::Record(0);
+    s_planet_data* planet = &test_planets::Record(0, world);
     planet->colony_id = game::NO_COLONY;
     planet->size = PLANET_SIZE_SMALL;
     planet->climate = PLANET_CLIMATE_TUNDRA;
-    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(game::current_state, planet, game::id_player{0}) == 13);
-    game::current_state.players[0].traits[TRAIT_ENVIRONMENT_IMMUNE] = 1;
-    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(game::current_state, planet, game::id_player{0}) == 35);
-    game::current_state.players[0].traits[TRAIT_SUBTERRANEAN] = 1;
-    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(game::current_state, planet, game::id_player{0}) == 39);
+    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(world, planet, game::id_player{0}) == 13);
+    player.traits[TRAIT_ENVIRONMENT_IMMUNE] = 1;
+    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(world, planet, game::id_player{0}) == 35);
+    player.traits[TRAIT_SUBTERRANEAN] = 1;
+    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(world, planet, game::id_player{0}) == 39);
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
     colony->climate = PLANET_CLIMATE_TUNDRA;
     colony->buildings[BUILDING_BIOSPHERES] = 1;
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 41);
-    game::current_state.players[0].tech_applications[TECH_APP_ADVANCED_CITY_PLANNING] =
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(world, colony, 0) == 41);
+    player.tech_applications[TECH_APP_ADVANCED_CITY_PLANNING] =
         TECH_RESEARCH_STATUS_RESEARCHED;
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 42);
-    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(game::current_state, planet, game::id_player{0}) == 42);
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(world, colony, 0) == 42);
+    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(world, planet, game::id_player{0}) == 42);
 
     COLCALC::aquatic_treats_tundra_as_swamp = 1;
-    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
+    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(world,
                       PLANET_SIZE_SMALL, PLANET_CLIMATE_TUNDRA, 0) == 11);
 
     normal = previous_normal;
@@ -721,24 +722,24 @@ DOCTEST_TEST_CASE("population tables preserve climate adjustments bonuses and st
     COLCALC::population_capacity_table_enabled = previous_enabled;
 }
 
-DOCTEST_TEST_CASE("Android room check supports a capacity of exactly 42") {
-    TEST_COLONY_POP_GROWTH::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "Android room check supports a capacity of exactly 42") {
+    Reset();
 
     const uint8_t previous_max_population =
         COLCALC::population_capacity.size[PLANET_SIZE_HUGE];
     COLCALC::population_capacity.size[PLANET_SIZE_HUGE] = 42;
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
     colony->climate = PLANET_CLIMATE_GAIA;
-    test_planets::Record(SERIAL::Encode_Legacy_Planet_Reference(colony->planet_id)).size = PLANET_SIZE_HUGE;
+    test_planets::Record(SERIAL::Encode_Legacy_Planet_Reference(colony->planet_id), world).size = PLANET_SIZE_HUGE;
 
     DOCTEST_REQUIRE(
-        COLCALC::Colony_Race_Pop_Limit(game::current_state,
+        COLCALC::Colony_Race_Pop_Limit(world,
             colony, (int16_t)POP::RACE_ANDROID) == 42);
     DOCTEST_CHECK(
-        SETTLER::Room_For_Another(game::current_state, colony, (int16_t)POP::RACE_ANDROID, 0));
+        SETTLER::Room_For_Another(world, colony, (int16_t)POP::RACE_ANDROID, 0));
 
     colony->n_pops = 42;
     for (int32_t i = 0; i < 42; ++i) {
@@ -746,66 +747,66 @@ DOCTEST_TEST_CASE("Android room check supports a capacity of exactly 42") {
     }
 
     DOCTEST_CHECK_FALSE(
-        SETTLER::Room_For_Another(game::current_state, colony, (int16_t)POP::RACE_ANDROID, 0));
+        SETTLER::Room_For_Another(world, colony, (int16_t)POP::RACE_ANDROID, 0));
 
     COLCALC::population_capacity.size[PLANET_SIZE_HUGE] =
         previous_max_population;
 }
 
-DOCTEST_TEST_CASE("Biospheres population bonus is configurable") {
-    TEST_COLONY_POP_GROWTH::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "Biospheres population bonus is configurable") {
+    Reset();
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
     colony->climate = PLANET_CLIMATE_GAIA;
     colony->buildings[BUILDING_BIOSPHERES] = 1;
 
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 27);
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(world, colony, 0) == 27);
 
     COLCALC::pop_bonus_biospheres = 7;
 
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 32);
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(world, colony, 0) == 32);
 }
 
-DOCTEST_TEST_CASE("Advanced City Planning population bonus is configurable") {
-    TEST_COLONY_POP_GROWTH::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "Advanced City Planning population bonus is configurable") {
+    Reset();
 
-    s_colony* colony = &test_colonies::Record(0);
+    s_colony* colony = &colonies[0];
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
     colony->climate = PLANET_CLIMATE_GAIA;
-    game::current_state.players[0].tech_applications[TECH_APP_ADVANCED_CITY_PLANNING] =
+    world.players[0].tech_applications[TECH_APP_ADVANCED_CITY_PLANNING] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 30);
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(world, colony, 0) == 30);
 
     COLCALC::population_bonus.advanced_city_planning = 7;
 
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 32);
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(world, colony, 0) == 32);
 }
 
-DOCTEST_TEST_CASE("Tolerant population capacity uses the configured percentage") {
-    TEST_COLONY_POP_GROWTH::Reset_();
-    game::current_state.players[0].traits[TRAIT_ENVIRONMENT_IMMUNE] = 1;
-    DOCTEST_REQUIRE(game::current_state.players[0].traits[TRAIT_ENVIRONMENT_IMMUNE] == 1);
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "Tolerant population capacity uses the configured percentage") {
+    Reset();
+    world.players[0].traits[TRAIT_ENVIRONMENT_IMMUNE] = 1;
+    DOCTEST_REQUIRE(world.players[0].traits[TRAIT_ENVIRONMENT_IMMUNE] == 1);
 
-    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
+    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(world,
         PLANET_SIZE_SMALL, PLANET_CLIMATE_TOXIC, 0) == 5);
 
     COLCALC::population_bonus.tolerant = 50;
 
-    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
+    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(world,
         PLANET_SIZE_SMALL, PLANET_CLIMATE_TOXIC, 0) == 8);
 }
 
-DOCTEST_TEST_CASE("Subterranean population bonus is configurable by planet size") {
-    TEST_COLONY_POP_GROWTH::Reset_();
-    game::current_state.players[0].traits[TRAIT_SUBTERRANEAN] = 1;
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "Subterranean population bonus is configurable by planet size") {
+    Reset();
+    world.players[0].traits[TRAIT_SUBTERRANEAN] = 1;
 
     for (int size = 0; size < PLANET_SIZE_COUNT; ++size) {
         DOCTEST_CHECK(
-            COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
+            COLCALC::Size_And_Climate_Race_Pop_Limit(world,
                 (int8_t)size, PLANET_CLIMATE_GAIA, 0) ==
             COLCALC::population_capacity.size[size] +
                 COLCALC::pop_bonus_subterranean[size]);
@@ -814,14 +815,14 @@ DOCTEST_TEST_CASE("Subterranean population bonus is configurable by planet size"
     COLCALC::pop_bonus_subterranean[PLANET_SIZE_SMALL] = 9;
 
     DOCTEST_CHECK(
-        COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
+        COLCALC::Size_And_Climate_Race_Pop_Limit(world,
             PLANET_SIZE_SMALL, PLANET_CLIMATE_GAIA, 0) == 19);
 }
 
-DOCTEST_TEST_CASE("uncolonized planet AI separates size weight from Subterranean capacity") {
-    TEST_COLONY_POP_GROWTH::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "uncolonized planet AI separates size weight from Subterranean capacity") {
+    Reset();
 
-    s_planet_data* planet = &test_planets::Record(0);
+    s_planet_data* planet = &test_planets::Record(0, world);
     planet->colony_id = game::NO_COLONY;
     planet->planet_type = PLANET_TYPE_PLANET;
     planet->size = PLANET_SIZE_MEDIUM;
@@ -830,18 +831,16 @@ DOCTEST_TEST_CASE("uncolonized planet AI separates size weight from Subterranean
     planet->gravity_class = PLANET_GRAVITY_NORMAL_G;
 
     DOCTEST_CHECK(AIDATA::Uncolonized_Planet_Worth_To_Player(
-        AI_World_(),
-        planet, &game::current_state.players[0]) == 27);
+        &world, planet, &world.players[0]) == 27);
 
-    game::current_state.players[0].traits[TRAIT_SUBTERRANEAN] = 1;
+    world.players[0].traits[TRAIT_SUBTERRANEAN] = 1;
     COLCALC::pop_bonus_subterranean[PLANET_SIZE_MEDIUM] = 9;
 
     DOCTEST_CHECK(AIDATA::Uncolonized_Planet_Worth_To_Player(
-        AI_World_(),
-        planet, &game::current_state.players[0]) == 43);
+        &world, planet, &world.players[0]) == 43);
 }
 
-DOCTEST_TEST_CASE("configured Growth values drive both AI planet-worth consumers") {
+DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "configured Growth values drive both AI planet-worth consumers") {
     struct s_growth_case {
         raceopt::e_primary_choice choice;
     };
@@ -852,13 +851,13 @@ DOCTEST_TEST_CASE("configured Growth values drive both AI planet-worth consumers
     };
 
     for (const s_growth_case& test_case : cases) {
-        TEST_COLONY_POP_GROWTH::Reset_();
+        Reset();
         AIDATA::s_state ai;
         ai.colonies[game::id_colony{0}].dominant_race = legacy_world::Player_Id(0);
-        game::current_state.player_count = 1;
+        world.player_count = 1;
         MOX::settings.game_difficulty = GAME_DIFFICULTY_TUTOR;
 
-        s_planet_data* planet = &test_planets::Record(0);
+        s_planet_data* planet = &test_planets::Record(0, world);
         planet->planet_type = PLANET_TYPE_PLANET;
         planet->size = PLANET_SIZE_MEDIUM;
         planet->climate = PLANET_CLIMATE_GAIA;
@@ -867,7 +866,7 @@ DOCTEST_TEST_CASE("configured Growth values drive both AI planet-worth consumers
         planet->food_per_farmer = 4;
         planet->colony_id = game::id_colony{0};
 
-        s_colony* colony = &test_colonies::Record(0);
+        s_colony* colony = &colonies[0];
         colony->owner = legacy_world::Decode_Player_Slot(0);
         colony->planet_id = game::id_planet{0};
         colony->climate = PLANET_CLIMATE_GAIA;
@@ -881,31 +880,29 @@ DOCTEST_TEST_CASE("configured Growth values drive both AI planet-worth consumers
         const int8_t original_value = configured_value;
         const int8_t replacement_value = 127;
 
-        game::current_state.players[0].traits[TRAIT_POP_GROWTH_BONUS] = original_value;
+        auto& player = world.players[0];
+        player.traits[TRAIT_POP_GROWTH_BONUS] = original_value;
         const int16_t original_colony_worth =
-            AIDATA::Colony_Worth_To_Player(&ai, AI_World_(), MOX::settings.game_difficulty, game::id_colony{0}, colony, &game::current_state.players[0]);
+            AIDATA::Colony_Worth_To_Player(&ai, &world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
         const int32_t original_planet_worth =
             AIDATA::Uncolonized_Planet_Worth_To_Player(
-                AI_World_(),
-                planet, &game::current_state.players[0]);
+                &world, planet, &player);
 
-        game::current_state.players[0].traits[TRAIT_POP_GROWTH_BONUS] = replacement_value;
+        player.traits[TRAIT_POP_GROWTH_BONUS] = replacement_value;
         const int16_t unmatched_colony_worth =
-            AIDATA::Colony_Worth_To_Player(&ai, AI_World_(), MOX::settings.game_difficulty, game::id_colony{0}, colony, &game::current_state.players[0]);
+            AIDATA::Colony_Worth_To_Player(&ai, &world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
         const int32_t unmatched_planet_worth =
             AIDATA::Uncolonized_Planet_Worth_To_Player(
-                AI_World_(),
-                planet, &game::current_state.players[0]);
+                &world, planet, &player);
         DOCTEST_CHECK(unmatched_colony_worth != original_colony_worth);
         DOCTEST_CHECK(unmatched_planet_worth != original_planet_worth);
 
         configured_value = replacement_value;
         const int16_t configured_colony_worth =
-            AIDATA::Colony_Worth_To_Player(&ai, AI_World_(), MOX::settings.game_difficulty, game::id_colony{0}, colony, &game::current_state.players[0]);
+            AIDATA::Colony_Worth_To_Player(&ai, &world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
         const int32_t configured_planet_worth =
             AIDATA::Uncolonized_Planet_Worth_To_Player(
-                AI_World_(),
-                planet, &game::current_state.players[0]);
+                &world, planet, &player);
         configured_value = original_value;
 
         DOCTEST_CHECK(configured_colony_worth == original_colony_worth);
