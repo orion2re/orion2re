@@ -150,9 +150,9 @@ DOCTEST_TEST_CASE("auto-backup uses saved identity and turn with exact single-en
     DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), bytes.size(), false, &error));
     DOCTEST_CHECK(Files_(folder) == 2);
 
-    // Current runtime identity and turn must not label an older checkpoint.
-    test::s_game_state state;
-    game::current_state.stardate = 35999;
+    // The saved identity wins over runtime settings; the saved stardate sets the turn.
+    test::s_saved_value settings{MOX::settings};
+    test::s_saved_value origin{game_origin::state};
     MOX::settings.start_of_game_seed = 123;
     game_origin::state.date = {2030, 1, 1};
     DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2026, 11, 30}, bytes.data(), bytes.size(), true, &error));

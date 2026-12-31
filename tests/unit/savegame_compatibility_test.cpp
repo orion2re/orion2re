@@ -23,11 +23,12 @@ namespace {
     namespace fs = std::filesystem;
 
     struct Config_Scope_ {
+        game::s_game& owner;
         fs::path temp_path;
 
         ~Config_Scope_() {
-            orion2re::lua::Shutdown_Lua(game::current_game);
-            config::Shutdown_Config_Loader(game::current_game);
+            orion2re::lua::Shutdown_Lua(owner);
+            config::Shutdown_Config_Loader(owner);
             vfs::Shutdown();
             if (!temp_path.empty()) {
                 std::error_code error;
@@ -38,7 +39,10 @@ namespace {
 } // namespace
 
 DOCTEST_TEST_CASE("every released savegame version loads through the game runtime") {
-    Config_Scope_ config_scope;
+    auto storage = std::make_unique<game::s_game>();
+    auto& owner = *storage;
+    auto& game_state = owner.world;
+    Config_Scope_ config_scope{owner, {}};
     test::s_saved_value saved_origin(game_origin::state);
     // The v0 Doom Star design migration normally gets this name from the game assets.
     char doom_star_name[] = "Doom Star";
@@ -49,7 +53,7 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
     config::s_cfg_diagnostic diagnostic;
     bool loaded = false;
     DOCTEST_INFO(diagnostic.message);
-    DOCTEST_REQUIRE(config::Load_Startup_Config(game::current_game,
+    DOCTEST_REQUIRE(config::Load_Startup_Config(owner,
         "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
 
     constexpr uint16_t last_fixture_version = 8;
@@ -65,7 +69,19 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         file.seekg(0);
         DOCTEST_REQUIRE(file.read(reinterpret_cast<char*>(bytes.data()), size));
 
-        test::s_game_state state;
+        s_current_design design{};
+        test::s_saved_value saved_design{MOX::design};
+        test::s_saved_value saved_settings{MOX::settings};
+        test::s_saved_value saved_player{MOX::local_player};
+        MOX::design = &design;
+        MOX::settings = {};
+        MOX::local_player = game::id_player{0};
+        game_state = std::move(*std::make_unique<game::s_game_state>());
+        game_state.stardate = 35000;
+        for (auto& leader : game_state.leaders) {
+            leader.employer = game::NO_PLAYER;
+            leader.status = -1;
+        }
 
         SERIAL::Reader_ reader(bytes.data(), static_cast<uint32_t>(size), "invalid save fixture", true);
         SAVEGAME::s_metadata metadata = {};
@@ -73,7 +89,7 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         uint32_t seed = 0;
         std::string error;
         DOCTEST_INFO(error);
-        DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &reader, &metadata, &settings, &seed, &error));
+        DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &seed, &error));
         DOCTEST_CHECK_FALSE(reader.Failed());
         DOCTEST_CHECK(reader.Remaining() == 0);
         DOCTEST_CHECK((metadata.header ==
@@ -86,7 +102,7 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
             DOCTEST_CHECK(game_origin::state.date.day == 29);
             DOCTEST_CHECK(std::string(game_origin::state.player_names) == "_ir_tom");
             DOCTEST_CHECK_FALSE(metadata.has_ship_slot_reservations);
-            const auto extent = game::current_state.ship_slots.size();
+            const auto extent = game_state.ship_slots.size();
             const auto tail = MAX_SHIPS - extent;
             DOCTEST_REQUIRE(tail >= 3);
             const uint8_t magic[]{'O', '2', 'E', 'X'};
@@ -107,54 +123,54 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
             reserves.Write_Int8(1);
             reserves.Write_Int8(NONPLAYER_SHIP_TYPE_ANTARAN);
             SERIAL::Reader_ with_tail(with_reservations.data(), with_reservations.size(), "SSRV fixture underflow", true);
-            DOCTEST_REQUIRE_MESSAGE(FILEDEF::Read_Game_For_Play(game::current_game, &with_tail, &metadata, &settings, &seed, &error), error);
+            DOCTEST_REQUIRE_MESSAGE(FILEDEF::Read_Game_For_Play(owner, &with_tail, &metadata, &settings, &seed, &error), error);
             DOCTEST_CHECK(metadata.has_ship_slot_reservations);
-            DOCTEST_CHECK(ship_slots::Owner(game::current_state, extent) == game::owner_slot{1});
-            DOCTEST_CHECK(ship_slots::Owner(game::current_state, extent + 1) == game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
-            DOCTEST_CHECK(ship_slots::Owner(game::current_state, extent + 2) == game::NO_OWNER);
+            DOCTEST_CHECK(ship_slots::Owner(game_state, extent) == game::owner_slot{1});
+            DOCTEST_CHECK(ship_slots::Owner(game_state, extent + 1) == game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
+            DOCTEST_CHECK(ship_slots::Owner(game_state, extent + 2) == game::NO_OWNER);
             SERIAL::Reader_ without_tail(bytes.data(), bytes.size(), "v8 fixture underflow", true);
-            DOCTEST_REQUIRE_MESSAGE(SAVEGAME::Read_Game(game::current_game, &without_tail, &metadata, &settings, &seed, &error), error);
+            DOCTEST_REQUIRE_MESSAGE(SAVEGAME::Read_Game(owner, &without_tail, &metadata, &settings, &seed, &error), error);
         }
         constexpr char description[sizeof(metadata.description)] = "Exhaustive save state";
         DOCTEST_CHECK(memcmp(metadata.description, description, sizeof(description)) == 0);
         DOCTEST_CHECK((metadata.stardate == 35123));
         DOCTEST_CHECK(seed == 0xCAFEBABE);
-        DOCTEST_CHECK(game::current_state.next_colony_id == 249);
-        auto& game_state = game::current_state;
+        DOCTEST_CHECK(game_state.next_colony_id == 249);
         DOCTEST_CHECK(game_state.planets.size() == 359);
         DOCTEST_REQUIRE(game_state.planet_order.size() == 359);
         DOCTEST_CHECK(game_state.planet_order.front() == game::id_planet{0});
         DOCTEST_CHECK(game_state.planet_order.back() == game::id_planet{358});
         DOCTEST_CHECK(game_state.next_planet_id == 359);
-        DOCTEST_CHECK(std::ssize(game::current_state.stars) == 71);
-        DOCTEST_CHECK(game::current_state.ship_slots.size() == 499);
+        DOCTEST_CHECK(std::ssize(game_state.stars) == 71);
+        DOCTEST_CHECK(game_state.ship_slots.size() == 499);
         DOCTEST_CHECK(MOX::cur_map_x == -144);
 
         // Assert the migrated values, not just successful parsing. Copy packed fields
         // by value rather than having doctest bind a potentially misaligned reference.
         DOCTEST_REQUIRE(game_state.planets.contains(game::id_planet{0}));
         DOCTEST_CHECK(game_state.planets.at(game::id_planet{0}).food_per_farmer == 54);
-        DOCTEST_CHECK((game::current_state.antarans.offensive_titan_built == (version >= 3 ? 1 : 0)));
-        DOCTEST_CHECK((game::current_state.antarans.offensive_limit_exhausted_mask == (version >= 3 ? 4 : 0)));
-        const auto& settler = state.players[0].settlers[ORIGINAL_MAX_FREIGHTED_SETTLERS];
+        DOCTEST_CHECK((game_state.antarans.offensive_titan_built == (version >= 3 ? 1 : 0)));
+        DOCTEST_CHECK((game_state.antarans.offensive_limit_exhausted_mask == (version >= 3 ? 4 : 0)));
+        const auto& settler = game_state.players[0].settlers[ORIGINAL_MAX_FREIGHTED_SETTLERS];
         DOCTEST_CHECK(settler.source_colony == game::id_colony{version >= 3 ? 4u : 0u});
         DOCTEST_CHECK(settler.destination == game::id_planet{version >= 3 ? 3u : 0u});
         DOCTEST_CHECK(settler.race == (version >= 3 ? 2 : 0));
         DOCTEST_CHECK(settler.eta == 0);
         DOCTEST_CHECK(settler.profession == 0);
-        DOCTEST_CHECK(state.ships[0].prior_jump_gate_destination == (version >= 4 ? game::id_star{3} : game::NO_STAR));
-        DOCTEST_CHECK((state.ships[0].prior_jump_gate_stardate == (version >= 4 ? 35122 : 0)));
+        const auto& first_ship = ship_slots::At(game_state, 0);
+        DOCTEST_CHECK(first_ship.prior_jump_gate_destination == (version >= 4 ? game::id_star{3} : game::NO_STAR));
+        DOCTEST_CHECK((first_ship.prior_jump_gate_stardate == (version >= 4 ? 35122 : 0)));
         DOCTEST_CHECK_FALSE(game_state.colonies.contains(game::id_colony{0}));
         // The synthetic legacy records contain dangling and out-of-range links.
         DOCTEST_CHECK_FALSE(game_state.colonies.contains(game::id_colony{3}));
         DOCTEST_CHECK(game_state.colonies.at(game::id_colony{60}).buildings_scrapped_this_turn == 1);
         DOCTEST_CHECK(game_state.planets.at(game::id_planet{292}).colony_id == game::id_colony{60});
-        DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(game::current_game) ==
+        DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(owner) ==
             (version >= 3 ? "Loaded config: base_game" : ""));
         if (version == 8) {
             const std::vector<uint8_t>* identity = nullptr;
-            DOCTEST_REQUIRE(config::Get_Canonical_Active_Config_Identity(game::current_game, &identity, &diagnostic));
-            auto registry = *orion2re::lua::Get_Active_Registry(game::current_game);
+            DOCTEST_REQUIRE(config::Get_Canonical_Active_Config_Identity(owner, &identity, &diagnostic));
+            auto registry = *orion2re::lua::Get_Active_Registry(owner);
             DOCTEST_REQUIRE(orion2re::lua::Finalize_Registry_Fingerprint_With_Config_Identity(
                 &registry, identity, &error));
             const auto& hash = registry.synchronized_config_hash;
@@ -163,12 +179,12 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
 
             std::vector<uint8_t> resaved(SAVEGAME::BUFFER_CAPACITY);
             SERIAL::Writer_ writer(resaved.data(), static_cast<uint32_t>(resaved.size()), "v8 resave overflow");
-            DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+            DOCTEST_REQUIRE(SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
                 game_origin::state, &writer, description, seed, &error));
             resaved.resize(writer.Length());
             DOCTEST_CHECK(std::search(resaved.begin(), resaved.end(), hash.begin(), hash.end()) != resaved.end());
             SERIAL::Reader_ resaved_reader(resaved.data(), writer.Length(), "invalid v8 resave", true);
-            DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &resaved_reader, &metadata, &settings, &seed, &error));
+            DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &resaved_reader, &metadata, &settings, &seed, &error));
             DOCTEST_CHECK(metadata.version == SAVEGAME::CURRENT_VERSION);
             DOCTEST_CHECK(seed == 0xCAFEBABE);
             DOCTEST_CHECK(resaved_reader.Remaining() == 0);
@@ -179,10 +195,10 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
             const auto origin = game_origin::state;
             std::vector<uint8_t> current(SAVEGAME::BUFFER_CAPACITY);
             SERIAL::Writer_ writer(current.data(), current.size(), "v9 conversion overflow");
-            DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+            DOCTEST_REQUIRE(SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
                 game_origin::state, &writer, description, seed, &error));
             SERIAL::Reader_ converted(current.data(), writer.Length(), "v9 conversion underflow", true);
-            DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &converted, &metadata, &settings, &seed, &error));
+            DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &converted, &metadata, &settings, &seed, &error));
             DOCTEST_CHECK(metadata.version == 9);
             DOCTEST_CHECK(converted.Remaining() == 0);
             DOCTEST_CHECK(seed == 0xCAFEBABE);
@@ -201,7 +217,7 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         const auto saved_extent = version == 0 ? size_t{ORIGINAL_MAX_SHIPS} : game_state.ship_slots.size();
         const game::owner_slot antaran{NONPLAYER_SHIP_TYPE_ANTARAN};
         int quota = 0;
-        for (const auto& count : game::current_state.antarans.offensive_ships) quota += count;
+        for (const auto& count : game_state.antarans.offensive_ships) quota += count;
         quota = quota > 20 ? 20 : std::max(quota, 0) + 2;
         size_t first = MAX_SHIPS;
         int saved_reservations = 0;
@@ -272,7 +288,7 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
                 candidate[record + SERIAL::SHIP_LOCATION_OFFSET] = static_cast<uint8_t>(location);
                 candidate[record + SERIAL::SHIP_LOCATION_OFFSET + 1] = static_cast<uint8_t>(location >> 8);
                 SERIAL::Reader_ import(candidate.data(), static_cast<uint32_t>(candidate.size()), "v7 ship destination underflow", true);
-                DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &import, &metadata, &settings, &seed, &error));
+                DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &import, &metadata, &settings, &seed, &error));
                 const auto& ship = game_state.ships.at(game::id_ship{hull_slot});
                 DOCTEST_CHECK(ship.status == (location > star_count ? 5 : status));
                 if (status != 5 && location > star_count) DOCTEST_CHECK(ship.position.Get() == game::NO_SHIP_LOCATION);
@@ -280,15 +296,15 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
                 if (location == star_count) DOCTEST_CHECK(ship.position.target == game::e_ship_target::antares);
                 std::vector<uint8_t> current(SAVEGAME::BUFFER_CAPACITY);
                 SERIAL::Writer_ save(current.data(), static_cast<uint32_t>(current.size()), "v9 imported ship overflow");
-                DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+                DOCTEST_REQUIRE(SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
                     game_origin::state, &save, description, seed, &error));
                 SERIAL::Reader_ reload(current.data(), save.Length(), "v9 imported ship underflow", true);
-                DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &reload, &metadata, &settings, &seed, &error));
+                DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &reload, &metadata, &settings, &seed, &error));
             }
 
             // Restore the unmodified v7 world before testing reservation repair.
             SERIAL::Reader_ original(bytes.data(), static_cast<uint32_t>(bytes.size()), "v7 fixture underflow", true);
-            DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &original, &metadata, &settings, &seed, &error));
+            DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &original, &metadata, &settings, &seed, &error));
 
             // Preserve one claim inside the saved extent, for a different player.
             for (size_t i = 0; i < colony_count; ++i) bytes[colony_records + i * SERIAL::LEGACY_COLONY_BYTES + 1] = 0xff;
@@ -317,18 +333,18 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
             DOCTEST_REQUIRE(target != game::NO_PLANET);
 
             SERIAL::Reader_ modified(bytes.data(), bytes.size(), "invalid v7 reservation fixture", true);
-            DOCTEST_REQUIRE(SAVEGAME::Read_Game(game::current_game, &modified, &metadata, &settings, &seed, &error));
+            DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &modified, &metadata, &settings, &seed, &error));
             DOCTEST_CHECK(game_state.colony_reservations[0].empty());
             DOCTEST_CHECK(game_state.colony_reservations[1] == std::vector{game::id_colony{249}});
 
             SERIAL::Reader_ for_play(bytes.data(), bytes.size(), "invalid v7 reservation fixture", true);
-            DOCTEST_REQUIRE(FILEDEF::Read_Game_For_Play(game::current_game, &for_play, &metadata, &settings, &seed, &error));
+            DOCTEST_REQUIRE(FILEDEF::Read_Game_For_Play(owner, &for_play, &metadata, &settings, &seed, &error));
             DOCTEST_CHECK(game_state.next_colony_id == colony_count);
             DOCTEST_CHECK(game_state.colony_reservations[1] == std::vector{game::id_colony{249}});
             DOCTEST_REQUIRE(game_state.colony_reservations[0].size() == demand);
             const auto first_claim = game_state.colony_reservations[0].front();
             DOCTEST_CHECK(first_claim == game::id_colony{250});
-            DOCTEST_REQUIRE(COLONIZE::Found_Settlement(game::current_game, target, game::id_player{0}, true));
+            DOCTEST_REQUIRE(COLONIZE::Found_Settlement(owner, target, game::id_player{0}, true));
             DOCTEST_CHECK(game_state.planets.at(target).colony_id == first_claim);
             DOCTEST_CHECK(game_state.colony_reservations[0].size() == demand - 1);
         }
@@ -336,16 +352,17 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
 }
 
 DOCTEST_TEST_CASE("a save loads a renamed mod and resaves with its canonical ID") {
-    Config_Scope_ config_scope;
+    test::s_local_game state;
+    auto& owner = state.owner;
+    Config_Scope_ config_scope{owner, {}};
     test::s_saved_value saved_origin(game_origin::state);
-    test::s_game_state state;
     DOCTEST_REQUIRE(vfs::Init(SAVEGAME_TEST_DATA_DIR));
 
     config::s_effective_config effective;
     config::s_cfg_diagnostic diagnostic;
     bool loaded = false;
     DOCTEST_INFO(diagnostic.message);
-    DOCTEST_REQUIRE(config::Load_Startup_Config(game::current_game,
+    DOCTEST_REQUIRE(config::Load_Startup_Config(owner,
         "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
     std::ifstream fixture(SAVEGAME_TEST_DATA_DIR "/savegame_v8.sav", std::ios::binary);
     DOCTEST_REQUIRE(fixture.is_open());
@@ -357,13 +374,13 @@ DOCTEST_TEST_CASE("a save loads a renamed mod and resaves with its canonical ID"
     DOCTEST_INFO(error);
     const auto read_game = [&](const std::vector<uint8_t>& bytes) {
         SERIAL::Reader_ reader(bytes.data(), static_cast<uint32_t>(bytes.size()), "invalid save fixture", true);
-        return SAVEGAME::Read_Game(game::current_game, &reader, &metadata, &settings, &seed, &error);
+        return SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &seed, &error);
     };
     const auto write_game = [&]() {
         std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
         SERIAL::Writer_ writer(bytes.data(), static_cast<uint32_t>(bytes.size()), "test save overflow");
         constexpr char description[sizeof(metadata.description)] = "Mod alias round trip";
-        DOCTEST_REQUIRE(SAVEGAME::Write_Game(game::current_game, game::current_session, MOX::settings,
+        DOCTEST_REQUIRE(SAVEGAME::Write_Game(owner, game::current_session, MOX::settings,
             game_origin::state, &writer, description, seed));
         bytes.resize(writer.Length());
         return bytes;
@@ -394,21 +411,21 @@ DOCTEST_TEST_CASE("a save loads a renamed mod and resaves with its canonical ID"
     write(mods / "v150i/main.lua", "local saved_value = 5\n");
     DOCTEST_REQUIRE(vfs::Set_User_Config_Path(config_scope.temp_path.string().c_str()));
     DOCTEST_REQUIRE(vfs::Set_User_Mods_Path(mods.string().c_str()));
-    DOCTEST_REQUIRE(config::Load_Startup_Config(game::current_game,
+    DOCTEST_REQUIRE(config::Load_Startup_Config(owner,
         "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
     const std::vector<config::s_mod_requirement> original = {{"v150i", "1.0.0"}, {"v150", "1.0.0"}};
-    DOCTEST_REQUIRE(config::Get_Active_Config(game::current_game)->required_mods == original);
+    DOCTEST_REQUIRE(config::Get_Active_Config(owner)->required_mods == original);
     const auto original_save = write_game();
     DOCTEST_REQUIRE(read_game(original_save));
-    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(game::current_game) == "Loaded config: Improved, Basic");
+    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(owner) == "Loaded config: Improved, Basic");
 
     fs::rename(mods / "v150i", mods / "improved");
     write(mods / "improved/mod.json5", manifest("improved", "Improved", improved_manifest_fields + " aliases: ['v150i'],"));
     DOCTEST_REQUIRE(read_game(original_save));
-    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(game::current_game) == "Loaded config: Improved, Basic");
+    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message(owner) == "Loaded config: Improved, Basic");
     const std::vector<config::s_mod_requirement> canonical = {{"improved", "1.0.0"}, {"v150", "1.0.0"}};
-    DOCTEST_CHECK(config::Get_Active_Config(game::current_game)->required_mods == canonical);
-    const auto& runtimes = orion2re::lua::Get_Active_Registry(game::current_game)->runtime_packages;
+    DOCTEST_CHECK(config::Get_Active_Config(owner)->required_mods == canonical);
+    const auto& runtimes = orion2re::lua::Get_Active_Registry(owner)->runtime_packages;
     DOCTEST_REQUIRE(runtimes.size() == 1);
     DOCTEST_CHECK(runtimes.front().package_id == "improved");
     const auto new_save = write_game();
@@ -417,5 +434,5 @@ DOCTEST_TEST_CASE("a save loads a renamed mod and resaves with its canonical ID"
     DOCTEST_CHECK_FALSE(read_game(original_save));
     DOCTEST_CHECK(error.find("Required mod 'v150i' was not found") != std::string::npos);
     DOCTEST_REQUIRE(read_game(new_save));
-    DOCTEST_CHECK(config::Get_Active_Config(game::current_game)->required_mods == canonical);
+    DOCTEST_CHECK(config::Get_Active_Config(owner)->required_mods == canonical);
 }
