@@ -113,6 +113,4 @@ namespace game {
         std::unique_ptr<s_game_runtime, void (*)(s_game_runtime*)> runtime{nullptr, nullptr};
     };
 
-    inline s_game current_game;
-    inline s_game_state& current_state = current_game.world;
 } // namespace game

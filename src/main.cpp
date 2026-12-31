@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include <memory>
 #include <SDL3/SDL_main.h>
 #if defined(ORION2RE_ASAN_BUILD)
 #include <sanitizer/common_interface_defs.h>
@@ -320,7 +321,8 @@ int main(int argc, char** argv) {
     }
 
     orion2re::lua::Set_Lua_Output(Lua_Output_);
-    auto& owner = game::current_game;
+    auto game_storage = std::make_unique<game::s_game>();
+    auto& owner = *game_storage;
     config::s_effective_config effective_config;
     config::s_cfg_diagnostic config_diagnostic;
     bool config_loaded = false;

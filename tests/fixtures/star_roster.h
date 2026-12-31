@@ -5,12 +5,7 @@
 #include "game/game_state.h"
 
 namespace test_stars {
-    inline const s_star_data& At_Position(int32_t position) {
-        const auto& state = game::current_state;
-        return state.stars.at(game::Star_Key_At_Row(state, position));
-    }
-
-    inline s_star_data& Record(uint32_t key, game::s_game_state& state = game::current_state) {
+    inline s_star_data& Record(uint32_t key, game::s_game_state& state) {
         const game::id_star id{key};
         state.next_star_id = std::max(state.next_star_id, key + 1);
         const auto [it, inserted] = state.stars.try_emplace(id, s_star_data{.id = id});
@@ -18,12 +13,12 @@ namespace test_stars {
         return it->second;
     }
 
-    inline s_star_data& Set(uint32_t key, s_star_data star, game::s_game_state& state = game::current_state) {
+    inline s_star_data& Set(uint32_t key, s_star_data star, game::s_game_state& state) {
         star.id = game::id_star{key};
         return Record(key, state) = star;
     }
 
-    inline void Resize(uint32_t count, game::s_game_state& state = game::current_state) {
+    inline void Resize(uint32_t count, game::s_game_state& state) {
         while (state.star_order.size() > count) {
             state.stars.erase(state.star_order.back());
             state.star_order.pop_back();
@@ -45,13 +40,9 @@ namespace test_stars {
         }
     }
 
-    inline void Reset(uint32_t count = 0, bool erased_fields = false) {
-        Reset(game::current_state, count, erased_fields);
-    }
-
     template<size_t N>
     struct Slots {
-        game::s_game_state& state = game::current_state;
+        game::s_game_state& state;
         struct Iterator {
             game::s_game_state* state;
             uint32_t index;

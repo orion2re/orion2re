@@ -68,5 +68,5 @@ namespace test_ships {
         }
     };
 
-    inline s_rows Rows(game::s_game_state& state = game::current_state) { return {state}; }
+    inline s_rows Rows(game::s_game_state& state) { return {state}; }
 }

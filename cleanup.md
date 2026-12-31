@@ -1,16 +1,15 @@
 # Game-state refactor cleanup
 
-The current finish line is to delete `game::current_game` and
-`game::current_state` after migrating their production and test callers. The
-driver will own one `game::s_game` and pass it or its world to callers. Do not
-replace either singleton with an ambient binding. `game::current_session` and
-`game::current_combat` are outside this removal. The inventory and individual
-batch receipts below record migration history, not completion of this goal.
+The game and world singletons are removed. The driver owns one live
+`game::s_game` and passes it or its world to callers. Tests own local fixtures
+and pass their worlds explicitly. Do not add an ambient binding.
+`game::current_session` and `game::current_combat` are unchanged. The inventory
+and individual batch receipts below record migration history.
 
 ## Behavior-preserving callback and binding cleanup
 
-The C01–C05 queue below records the earlier callback cleanup. The remaining
-state/world propagation now feeds the singleton removal described above.
+The C01–C05 queue below records the earlier callback cleanup and state/world
+propagation.
 
 Baseline: `53f223dc` (branch audit against `471ef282`). This queue supersedes
 any earlier recommendation to leave a temporary gameplay callback or ambient
@@ -21,13 +20,9 @@ genuinely unconverted path explicitly live rather than presenting it as a
 detached implementation. Keep named legacy data, operation results, and actual
 human decisions; do not introduce substitute state for rules or UI scratch.
 
-**One game state, one world during the transition.** The live game always has
-one authoritative world, `game::current_state`. An unconverted live caller
-passes that existing singleton directly when calling a converted function.
-A converted caller forwards the world it received rather than looking up the
-singleton again. Passing state explicitly changes how callers access the same
-world, not how many worlds the game runs. Do not introduce a second live world,
-an active-world selector, or an adapter just to bridge the two call styles.
+**One live game, one live world.** Callers forward the owner or world they
+receive. Temporary staging, replay, and tactical scratch data are not live
+campaigns. Do not introduce a second live world or an active-world selector.
 
 **Technical callbacks are forbidden as migration adapters.** Do not add or
 retain function pointers, type-erased callables, callback bundles, or injected
@@ -325,7 +320,7 @@ snapshots per battle, RNG, and aftermath saves matched against `c2e0eed4`.
 ## Follow-up: game world and arena propagation audit
 
 Audit basis: `963a0530`. The static inventory covers all 693 tracked files in
-`src/game/`. It found 3,965 direct `current_state` references in 176 files and
+`src/game/`. It found 3,965 direct world-singleton references in 176 files and
 1,859 uses of `MOX` combat-arena aliases in 40 files. These are search hits,
 not defect counts; they include declarations and intentional live adapters.
 The complete per-file inventory is embedded below. The generated
@@ -1930,7 +1925,7 @@ patch. Scanned tracked C/C++ sources and headers across `src/game`, `src/lua`,
 `src/config`, `src/network`, startup, tools, and test support, then followed
 gameplay call chains, including calls that reach live resources indirectly.
 This is a source inventory, not a proof that every path is detached-safe. A
-`current_state` match alone is not a defect: it may be the intended live entry
+historical singleton match alone is not a defect: it may be the intended live entry
 point, an identity check gating live effects, or a read used only to draw UI.
 
 **Finish line for the current scope:** native main-world operations can read and
@@ -2247,7 +2242,7 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
       to finish that path under one installed ruleset.
 - [ ] **X03 — Lua execution and world ownership.** Bind registry/handles,
       dispatch and semantic state to the supplied owner/candidate rather than
-      `current_state` in [`src/lua`](src/lua). Start with the generation swaps
+      ambient world lookup in [`src/lua`](src/lua). Start with the generation swaps
       (`s_generated_map_scope`, `s_galaxy_candidate_scope` in
       [`mapgen.cpp`](src/game/mapgen.cpp#L861)), then population, tactical/beam,
       research and other live gameplay hooks. Audit entity lifetime over
@@ -2854,8 +2849,8 @@ positions are not ship identities and do not need to become IDs.
       Keep non-planet event targets separate and serialize planet keys explicitly
       in v8 saves and multiplayer. Historical narrow values are converted at
       the format boundary; the v0–v7 fixtures remain unchanged.
-- [ ] Thread `s_game_state` into the legacy call chains still reading
-      `game::current_state` directly (UI, colony rules, combat, and turn events).
+- [x] Thread `s_game_state` or its owner into legacy UI, colony, combat, and
+      turn-event call chains.
 
 ## Remaining world-state ownership
 

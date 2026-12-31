@@ -34,10 +34,9 @@ namespace test {
         s_saved_array& operator=(const s_saved_array&) = delete;
     };
 
-    template<bool local>
-    struct s_game_fixture {
-        std::unique_ptr<game::s_game> storage = local ? std::make_unique<game::s_game>() : nullptr;
-        game::s_game& owner = local ? *storage : game::current_game;
+    struct s_local_game {
+        std::unique_ptr<game::s_game> storage = std::make_unique<game::s_game>();
+        game::s_game& owner = *storage;
         game::s_game_state& world = owner.world;
         std::array<s_player, MAX_PLAYERS>& players = world.players;
         test_ships::s_rows ships{world};
@@ -45,16 +44,11 @@ namespace test {
         test_colonies::Slots<MAX_COLONIES> colonies{world};
         s_current_design design = {};
 
-        std::unique_ptr<game::s_game_state> old_state;
         s_current_design* old_design = MOX::design;
         s_settings old_settings = MOX::settings;
         const game::id_player old_player_num = MOX::local_player;
 
-        s_game_fixture() {
-            if constexpr (!local) {
-                old_state = std::make_unique<game::s_game_state>(std::move(world));
-                world = std::move(*std::make_unique<game::s_game_state>());
-            }
+        s_local_game() {
             MOX::design = &design;
             MOX::settings = {};
             MOX::local_player = game::id_player{0};
@@ -67,17 +61,14 @@ namespace test {
             }
         }
 
-        ~s_game_fixture() {
-            if constexpr (!local) world = std::move(*old_state);
+        ~s_local_game() {
             MOX::design = old_design;
             MOX::settings = old_settings;
             MOX::local_player = old_player_num;
         }
 
-        s_game_fixture(const s_game_fixture&) = delete;
-        s_game_fixture& operator=(const s_game_fixture&) = delete;
+        s_local_game(const s_local_game&) = delete;
+        s_local_game& operator=(const s_local_game&) = delete;
     };
 
-    using s_game_state = s_game_fixture<false>;
-    using s_local_game = s_game_fixture<true>;
 } // namespace test
