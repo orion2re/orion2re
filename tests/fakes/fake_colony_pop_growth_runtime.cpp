@@ -8,15 +8,6 @@
 #include "lua/lua_game.h"
 
 namespace {
-    test_colonies::Slots<2> colonies;
-
-    auto& players = game::current_state.players;
-    test_stars::Slots<2> stars;
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        rows.resize(2);
-        return rows;
-    }();
     char race_name[] = "Fixture race";
     int32_t destroy_colony_reason;
     int16_t add_spy_result;
@@ -35,31 +26,23 @@ namespace {
 namespace TEST_COLONY_POP_GROWTH {
     s_services services;
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         services = {};
-        test_stars::Resize(0);
-        ship_slots::Resize(game::current_state, 1);
-        std::ranges::fill(game::current_state.report_progress.something_interesting_happened, 0);
         for (char*& name : MOX::race_names) {
             name = race_name;
         }
-        colonies.Reset();
-        test_planets::Reset(2);
-        players = ::player_roster::Make_Roster();
-        stars.Reset();
-        ships.assign(2, s_ship_data{});
-        game::current_state = game::s_game_state{};
-        game::current_state.stardate = 35000;
-        game::current_state.player_count = 1;
-        ships.resize(2);
+        world = std::move(*std::make_unique<game::s_game_state>());
+        world.stardate = 35000;
+        world.player_count = 1;
+        test_ships::Rows(world).resize(2);
         memset(TECHDATA::buildings, 0, sizeof(TECHDATA::buildings));
         memset(
             TECHDATA::technology_applications,
             0,
             sizeof(TECHDATA::technology_applications));
-        test_planets::Record(0).size = PLANET_SIZE_HUGE;
-        colonies[1].buildings[BUILDING_CAPITOL] = 1;
-        stars[0].officer_id[0] = game::NO_LEADER;
+        test_planets::Record(0, world).size = PLANET_SIZE_HUGE;
+        test_colonies::Record(1, world).buildings[BUILDING_CAPITOL] = 1;
+        test_stars::Record(0, world).officer_id[0] = game::NO_LEADER;
         TECHDATA::buildings[BUILDING_CAPITOL].tech_app = TECH_APP_CAPITOL;
         destroy_colony_reason = -1;
         add_spy_result = 1;
@@ -134,8 +117,13 @@ namespace TEST_COLONY_POP_GROWTH {
         memset(MOX::food_per_farmer_table, 0, sizeof(MOX::food_per_farmer_table));
     }
 
-    void Reset_Services_() {
-        Reset_();
+    void Reset_() { Reset_(game::current_state); }
+
+    void Reset_Services_(game::s_game_state& world) {
+        Reset_(world);
+        test_colonies::Slots<2> colonies{world};
+        test_stars::Slots<2> stars{world};
+        auto ships = test_ships::Rows(world);
         static char command_title[] = "Command summary";
         static char industry_title[] = "Industry summary";
         static char research_title[] = "Research summary";
@@ -143,10 +131,10 @@ namespace TEST_COLONY_POP_GROWTH {
         COLCALC::industry_summary_msg = industry_title;
         COLCALC::research_summary_msg = research_title;
         memset(&MOX::settings, 0, sizeof(MOX::settings));
-        game::current_state.player_count = 2;
-        test_stars::Resize(1);
-        ship_slots::Resize(game::current_state, 2);
-        for (auto& leader : game::current_state.leaders) {
+        world.player_count = 2;
+        test_stars::Resize(1, world);
+        ship_slots::Resize(world, 2);
+        for (auto& leader : world.leaders) {
             leader.employer = game::NO_PLAYER;
             leader.status = -1;
             leader.location = -1;
@@ -155,7 +143,7 @@ namespace TEST_COLONY_POP_GROWTH {
             auto& ship = ships[row];
             ship.officer_id = game::NO_LEADER;
         }
-        for (auto& player : players) {
+        for (auto& player : world.players) {
             player.home_planet_id = game::NO_PLANET;
             player.last_attacker = game::NO_OWNER;
         }
@@ -170,8 +158,8 @@ namespace TEST_COLONY_POP_GROWTH {
             for (int slot = 0; slot < 7; ++slot) {
                 colonies[i].producing[slot] = COLONY_PRODUCTION_NONE;
             }
-            test_planets::Record(i).colony_id = game::id_colony{static_cast<uint32_t>(i)};
-            test_planets::Record(i).star_id = game::id_star{static_cast<uint32_t>(i)};
+            test_planets::Record(i, world).colony_id = game::id_colony{static_cast<uint32_t>(i)};
+            test_planets::Record(i, world).star_id = game::id_star{static_cast<uint32_t>(i)};
             stars[i].orbit_planet_ids[0] = game::id_planet{static_cast<uint32_t>(i)};
             stars[i].has_colony = game::player_bitmap::From_Byte(1);
         }
@@ -607,10 +595,6 @@ namespace spy {
 }
 
 namespace SHIPS {
-    void Kill_Ship(s_ship_data& ship) {
-        Kill_Ship(game::current_state, ship);
-    }
-
     void Kill_Ship(game::s_game_state& state, s_ship_data& ship) {
         TEST_COLONY_POP_GROWTH::services.killed.push_back(test_ships::Rows(state).Row_Of(ship));
         ship.status = 5;
@@ -639,10 +623,6 @@ namespace diplomac {
 }
 
 namespace invasion {
-    void __cdecl Enforce_Population_Limits_At_Colony(s_colony* colony) {
-        Enforce_Population_Limits_At_Colony(game::current_state, *colony);
-    }
-
     void Enforce_Population_Limits_At_Colony(game::s_game_state& state, s_colony& colony) {
         TEST_COLONY_POP_GROWTH::services.population_limits.push_back(static_cast<int16_t>(state.planets.at(colony.planet_id).colony_id.id));
     }

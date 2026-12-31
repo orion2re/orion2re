@@ -37,5 +37,5 @@ namespace TEST_COLONY_POP_GROWTH {
     };
 
     extern s_services services;
-    void Reset_Services_();
+    void Reset_Services_(game::s_game_state& world);
 }
