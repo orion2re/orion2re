@@ -14,19 +14,21 @@ namespace TEST_STASIS_AREA_EFFECTS {
 } // namespace TEST_STASIS_AREA_EFFECTS
 
 DOCTEST_TEST_CASE("stasis disables wide area jammer") {
+    game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     TEST_STASIS_AREA_EFFECTS::Set_Special_(0, SPECIAL_WIDE_AREA_JAMMER);
 
     int16_t base_bonus = 0;
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Defensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}, 1, &base_bonus) == 70);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Defensive_Bonus(world, game::current_combat, game::owner_slot{0}, 1, &base_bonus) == 70);
 
     TEST_STASIS_AREA_EFFECTS::Set_In_Stasis_(0, true);
     base_bonus = 0;
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Defensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}, 1, &base_bonus) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Defensive_Bonus(world, game::current_combat, game::owner_slot{0}, 1, &base_bonus) == 0);
 }
 
 DOCTEST_TEST_CASE("breaking an unused duplicate Stasis Field preserves its target") {
+    game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& source = MOX::combat_data[0];
     source.weapons[0].weapon_id = WEAPON_STASIS_FIELD;
@@ -38,18 +40,19 @@ DOCTEST_TEST_CASE("breaking an unused duplicate Stasis Field preserves its targe
     source.weapon_hits[1] = 1;
     source.weapon_hits_per_unit[1] = 1;
     MOX::combat_data[1].stasis_source_idx = 0;
-    COMBAT1::Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, 0);
+    COMBAT1::Init_Ship_For_Start_Of_Turn(world, game::current_combat, 0);
     DOCTEST_REQUIRE(source.weapons[0].shots_left == 0);
     DOCTEST_REQUIRE(source.weapons[1].shots_left == 1);
 
     int16_t damage = 1;
-    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 0, &damage, 3, 1, 0, CMBTFIR2::Live_Damage_Environment());
+    CMBTFIR2::Apply_Internal_Damage(world, game::current_combat, 0, &damage, 3, 1, 0, CMBTFIR2::Live_Damage_Environment());
 
     DOCTEST_CHECK((MOX::combat_data[1].stasis_source_idx == 0));
     DOCTEST_CHECK(source.weapons[1].shots_left == 0);
 }
 
 DOCTEST_TEST_CASE("breaking a committed duplicate Stasis Field releases one target") {
+    game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& source = MOX::combat_data[0];
     source.weapons[0].weapon_id = WEAPON_STASIS_FIELD;
@@ -61,16 +64,17 @@ DOCTEST_TEST_CASE("breaking a committed duplicate Stasis Field releases one targ
     source.weapon_hits[1] = 1;
     source.weapon_hits_per_unit[1] = 1;
     MOX::combat_data[1].stasis_source_idx = 0;
-    COMBAT1::Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, 0);
+    COMBAT1::Init_Ship_For_Start_Of_Turn(world, game::current_combat, 0);
     DOCTEST_REQUIRE(source.weapons[0].shots_left == 0);
 
     int16_t damage = 1;
-    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 0, &damage, 3, 0, 0, CMBTFIR2::Live_Damage_Environment());
+    CMBTFIR2::Apply_Internal_Damage(world, game::current_combat, 0, &damage, 3, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
     DOCTEST_CHECK((MOX::combat_data[1].stasis_source_idx == COMBAT_SHIP_NONE));
 }
 
 DOCTEST_TEST_CASE("breaking duplicate Black Hole Generators follows slot reservation") {
+    game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     COMBAT1::continuous_bhg = 1;
     s_combat_data& source = MOX::combat_data[0];
@@ -84,17 +88,17 @@ DOCTEST_TEST_CASE("breaking duplicate Black Hole Generators follows slot reserva
     source.weapon_hits_per_unit[1] = 1;
     MOX::combat_data[1].black_hole_flag = 1;
     MOX::combat_data[1].black_hole_source_idx = 0;
-    COMBAT1::Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, 0);
+    COMBAT1::Init_Ship_For_Start_Of_Turn(world, game::current_combat, 0);
     DOCTEST_REQUIRE(source.weapons[0].shots_left == 0);
     DOCTEST_REQUIRE(source.weapons[1].shots_left == 1);
 
     int16_t damage = 1;
-    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 0, &damage, 3, 1, 0, CMBTFIR2::Live_Damage_Environment());
+    CMBTFIR2::Apply_Internal_Damage(world, game::current_combat, 0, &damage, 3, 1, 0, CMBTFIR2::Live_Damage_Environment());
     DOCTEST_CHECK((MOX::combat_data[1].black_hole_source_idx == 0));
     DOCTEST_CHECK(MOX::combat_data[1].black_hole_flag == 1);
 
     damage = 1;
-    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 0, &damage, 3, 0, 0, CMBTFIR2::Live_Damage_Environment());
+    CMBTFIR2::Apply_Internal_Damage(world, game::current_combat, 0, &damage, 3, 0, 0, CMBTFIR2::Live_Damage_Environment());
     DOCTEST_CHECK((MOX::combat_data[1].black_hole_source_idx == COMBAT_SHIP_NONE));
     DOCTEST_CHECK(MOX::combat_data[1].black_hole_flag == 0);
 }
@@ -114,6 +118,7 @@ DOCTEST_TEST_CASE("onboard missile jammers use priority and stack with inertial 
 }
 
 DOCTEST_TEST_CASE("fleet jammer de-duplication retains onboard inertial defense") {
+    game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[1].owner = factions::From_Legacy(0);
@@ -121,24 +126,26 @@ DOCTEST_TEST_CASE("fleet jammer de-duplication retains onboard inertial defense"
     TEST_STASIS_AREA_EFFECTS::Set_Special_(0, SPECIAL_INERTIAL_NULLIFIER);
     TEST_STASIS_AREA_EFFECTS::Set_Special_(1, SPECIAL_WIDE_AREA_JAMMER);
 
-    DOCTEST_CHECK(CMBTFIR2::Defensive_Combat_Bonus(game::current_state, game::current_combat, 0, 1) == 120);
+    DOCTEST_CHECK(CMBTFIR2::Defensive_Combat_Bonus(world, game::current_combat, 0, 1) == 120);
 }
 
 DOCTEST_TEST_CASE("planetary defenses optionally receive racial defense") {
+    game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[0].ship_id = game::NO_SHIP;
-    game::current_state.players[0].traits[TRAIT_SHIP_DEFENSE] = 20;
+    world.players[0].traits[TRAIT_SHIP_DEFENSE] = 20;
     CMBTFIR2::satellite_racial_defense_bonus = false;
 
-    DOCTEST_CHECK(CMBTFIR2::Defensive_Combat_Bonus(game::current_state, game::current_combat, 0, 1) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Defensive_Combat_Bonus(world, game::current_combat, 0, 1) == 0);
 
     CMBTFIR2::satellite_racial_defense_bonus = true;
-    DOCTEST_CHECK(CMBTFIR2::Defensive_Combat_Bonus(game::current_state, game::current_combat, 0, 1) == 20);
+    DOCTEST_CHECK(CMBTFIR2::Defensive_Combat_Bonus(world, game::current_combat, 0, 1) == 20);
     CMBTFIR2::satellite_racial_defense_bonus = false;
 }
 
 DOCTEST_TEST_CASE("stasis disables satellite attack bonus") {
+    game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& station = MOX::combat_data[1];
     station.owner = factions::From_Legacy(0);
@@ -146,13 +153,14 @@ DOCTEST_TEST_CASE("stasis disables satellite attack bonus") {
     station.ftl_type = DRIVE_NO_DRIVE;
     station.size_class = SHIP_SIZE_HUGE;
 
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 10);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(world, game::current_combat, game::owner_slot{0}) == 10);
 
     TEST_STASIS_AREA_EFFECTS::Set_In_Stasis_(1, true);
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(world, game::current_combat, game::owner_slot{0}) == 0);
 }
 
 DOCTEST_TEST_CASE("Star Base fleet attack bonus is configurable and disabled by stasis") {
+    game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& station = MOX::combat_data[1];
     station.owner = factions::From_Legacy(0);
@@ -160,13 +168,13 @@ DOCTEST_TEST_CASE("Star Base fleet attack bonus is configurable and disabled by 
     station.ftl_type = DRIVE_NO_DRIVE;
     station.size_class = SHIP_SIZE_LARGE;
 
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(world, game::current_combat, game::owner_slot{0}) == 0);
 
     CMBTFIR2::combat_bonus.starbase_fleet_beam_offense = 17;
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 17);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(world, game::current_combat, game::owner_slot{0}) == 17);
 
     TEST_STASIS_AREA_EFFECTS::Set_In_Stasis_(1, true);
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(world, game::current_combat, game::owner_slot{0}) == 0);
 }
 
 DOCTEST_TEST_CASE("Battle Scanner tactical offense uses the configured bonus") {
@@ -182,6 +190,7 @@ DOCTEST_TEST_CASE("Battle Scanner tactical offense uses the configured bonus") {
 }
 
 DOCTEST_TEST_CASE("ordinary no-drive ships do not receive satellite attack bonuses") {
+    game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& ship = MOX::combat_data[1];
     ship.owner = factions::From_Legacy(0);
@@ -189,10 +198,11 @@ DOCTEST_TEST_CASE("ordinary no-drive ships do not receive satellite attack bonus
     ship.ftl_type = DRIVE_NO_DRIVE;
     ship.size_class = SHIP_SIZE_HUGE;
 
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(world, game::current_combat, game::owner_slot{0}) == 0);
 }
 
 DOCTEST_TEST_CASE("generated no-drive Antaran ships do not receive satellite attack bonuses") {
+    game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& ship = MOX::combat_data[1];
     ship.owner = factions::From_Legacy(MAX_PLAYERS);
@@ -202,13 +212,14 @@ DOCTEST_TEST_CASE("generated no-drive Antaran ships do not receive satellite att
     ship.ftl_type = DRIVE_NO_DRIVE;
     ship.size_class = SHIP_SIZE_HUGE;
 
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{MAX_PLAYERS}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(world, game::current_combat, game::owner_slot{MAX_PLAYERS}) == 0);
 
     TEST_STASIS_AREA_EFFECTS::Set_In_Stasis_(1, true);
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{MAX_PLAYERS}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(world, game::current_combat, game::owner_slot{MAX_PLAYERS}) == 0);
 }
 
 DOCTEST_TEST_CASE("satellite attack bonuses remain tied to station tier") {
+    game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     s_combat_data& station = MOX::combat_data[1];
     station.owner = factions::From_Legacy(0);
@@ -217,25 +228,27 @@ DOCTEST_TEST_CASE("satellite attack bonuses remain tied to station tier") {
     station.size_class = SHIP_SIZE_TITAN;
     COMBINIT::satellite_size_class_plus_one = 1;
 
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 10);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(world, game::current_combat, game::owner_slot{0}) == 10);
 
     COMBINIT::satellite_size_class_plus_one = 0;
 }
 
 DOCTEST_TEST_CASE("stasis disables scout lab") {
+    game::s_game_state world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     MOX::attacking_faction = factions::From_Legacy(9);
     MOX::combat_data[0].owner = factions::From_Legacy(0);
     MOX::combat_data[0].ftl_type = 1;
     TEST_STASIS_AREA_EFFECTS::Set_Special_(0, SPECIAL_SCOUT_LAB);
 
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 20);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(world, game::current_combat, game::owner_slot{0}) == 20);
 
     TEST_STASIS_AREA_EFFECTS::Set_In_Stasis_(0, true);
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(world, game::current_combat, game::owner_slot{0}) == 0);
 }
 
 DOCTEST_TEST_CASE("final fire selects missile defenses by weapon identity and active state") {
+    game::s_game owner;
     struct s_final_fire_case {
         const char* description;
         int16_t weapon_id;
@@ -282,7 +295,7 @@ DOCTEST_TEST_CASE("final fire selects missile defenses by weapon identity and ac
             ? WEAPON_TYPE_BEAM
             : WEAPON_TYPE_SPECIAL;
 
-        CMBTFIR2::Final_Fire(game::current_game, 0, 7, 9, 0, test_case.is_seeking);
+        CMBTFIR2::Final_Fire(owner, 0, 7, 9, 0, test_case.is_seeking);
 
         DOCTEST_CHECK(
             TEST_STASIS_AREA_EFFECTS::Final_Fire_Count_() ==
@@ -295,6 +308,8 @@ DOCTEST_TEST_CASE("final fire selects missile defenses by weapon identity and ac
 }
 
 DOCTEST_TEST_CASE("artemis restores the network turn random seed before rolling") {
+    game::s_game owner;
+    auto& world = owner.world;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     MOX::game_type = 3;
     MOX::qcombat_data[1].size = 0;
@@ -302,21 +317,21 @@ DOCTEST_TEST_CASE("artemis restores the network turn random seed before rolling"
     CMBTFIR2::artemis_system_net.trigger_chance[0] = 100;
 
     constexpr uint32_t synchronized_seed = 0x13572468u;
-    game::current_state.random_seed = synchronized_seed;
-    CMBTFIR2::Save_Artemis_Random_Seed(game::current_state.random_seed);
+    world.random_seed = synchronized_seed;
+    CMBTFIR2::Save_Artemis_Random_Seed(world.random_seed);
 
-    game::current_state.random_seed = synchronized_seed;
-    game_random::Random(game::current_state, 100);
-    game_random::Random(game::current_state, 201);
-    const uint32_t expected_seed = game::current_state.random_seed;
+    world.random_seed = synchronized_seed;
+    game_random::Random(world, 100);
+    game_random::Random(world, 201);
+    const uint32_t expected_seed = world.random_seed;
 
-    game::current_state.random_seed = synchronized_seed;
-    game_random::Random(game::current_state, 5);
-    game_random::Random(game::current_state, 5);
+    world.random_seed = synchronized_seed;
+    game_random::Random(world, 5);
+    game_random::Random(world, 5);
 
-    CMBTFIR2::Apply_Combat_Artemis_Net(game::current_game, 1);
+    CMBTFIR2::Apply_Combat_Artemis_Net(owner, 1);
 
-    DOCTEST_CHECK(game::current_state.random_seed == expected_seed);
+    DOCTEST_CHECK(world.random_seed == expected_seed);
 
     CMBTFIR2::artemis_system_net.trigger_chance[0] = 20;
 }
@@ -333,7 +348,8 @@ DOCTEST_TEST_CASE("artemis widens inherent natural properties without sign exten
         CMBTFIR2::artemis_system_net.inherent_modifications = inherent_value;
         CMBTFIR2::artemis_system_net.trigger_chance[SHIP_SIZE_SMALL] = 100;
 
-        CMBTFIR2::Apply_Combat_Artemis_Net(game::current_game, 0);
+        game::s_game owner;
+        CMBTFIR2::Apply_Combat_Artemis_Net(owner, 0);
 
         DOCTEST_CHECK(TEST_STASIS_AREA_EFFECTS::Artemis_Damage_Count_() == 1);
         DOCTEST_CHECK(
@@ -343,6 +359,7 @@ DOCTEST_TEST_CASE("artemis widens inherent natural properties without sign exten
 }
 
 DOCTEST_TEST_CASE("artemis damage pool advances by the configured counter") {
+    game::s_game owner;
     TEST_STASIS_AREA_EFFECTS::Reset_();
     MOX::combat_data[1].size_class = SHIP_SIZE_SMALL;
     CMBTFIR2::artemis_system_net.random_total_damage = 1;
@@ -350,7 +367,7 @@ DOCTEST_TEST_CASE("artemis damage pool advances by the configured counter") {
     CMBTFIR2::artemis_system_net.counter = 2;
     CMBTFIR2::artemis_system_net.trigger_chance[SHIP_SIZE_SMALL] = 100;
 
-    CMBTFIR2::Apply_Combat_Artemis_Net(game::current_game, 0);
+    CMBTFIR2::Apply_Combat_Artemis_Net(owner, 0);
 
     DOCTEST_CHECK(TEST_STASIS_AREA_EFFECTS::Artemis_Damage_Count_() == 3);
 }

@@ -4,7 +4,6 @@ namespace {
     s_combat_data combat_data[2];
     s_missile missile_data[MAX_COMBAT_FLYERS];
     s_qship qcombat_data[2];
-    auto& players = game::current_state.players;
     int final_fire_count;
     int retarget_count;
     int cloak_draw_count;
@@ -20,8 +19,6 @@ namespace TEST_STASIS_AREA_EFFECTS {
         memset(combat_data, 0, sizeof(combat_data));
         memset(missile_data, 0, sizeof(missile_data));
         memset(qcombat_data, 0, sizeof(qcombat_data));
-        game::current_state = game::s_game_state{};
-        players = ::player_roster::Make_Roster();
         memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
         final_fire_count = 0;
         retarget_count = 0;
