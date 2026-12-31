@@ -39,10 +39,11 @@
 ### Bundled mods
 
 - **Improved 26.15** (also inherited by **Improved Multiplayer**):
-  - Stealthy AI races can equip ships with Stealth Fields, and the AI sneak-attack population check is on by default.
-  - Ship crews and leaders can each earn up to 32,767 XP.
+  - Ship crews and leaders can each earn up to 32,767 XP. Classic values were 500 and 30,000 respectively.
+  - Stealthy AI races can equip ships with Stealth Fields
+  - Enabled the new AI sneak-attack population check.
   - System Dragons get two more Phasor Eyes, and space eels spawn offspring every 15 turns instead of 20.
-  - Monster settings now live in `BEASTS.CFG`, and `PICKS_SP.CFG` was renamed to `PICKS.CFG`.
+  - Monster settings now live in `BEASTS.CFG`. The file `PICKS_SP.CFG` was renamed to `PICKS.CFG`.
 
 ### Installation and file locations
 
