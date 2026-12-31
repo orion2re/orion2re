@@ -6,8 +6,6 @@
 #include "../fixtures/colony_roster.h"
 #include "../fixtures/planet_roster.h"
 
-using game::current_state;
-
 #include <stdexcept>
 
 #include "lua/lua_game.h"
@@ -18,13 +16,6 @@ using game::current_state;
 namespace {
     alignas(std::max_align_t) uint8_t allocation_pool[512 * 1024];
 
-    test_stars::Slots<MAX_STARS> stars;
-    auto& players = game::current_state.players;
-    test_colonies::Slots<MAX_COLONIES> colonies;
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        return rows;
-    }();
     uint32_t allocation_offset;
     int16_t weighted_choices[8];
     int16_t weighted_choice_count;
@@ -67,13 +58,9 @@ namespace {
 }
 
 namespace TEST_MAPGEN {
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         memset(allocation_pool, 0, sizeof(allocation_pool));
-        test_planets::Reset(0);
-        stars.Reset();
-        players = ::player_roster::Make_Roster();
-        colonies.Reset();
-        game::current_state = std::move(*std::make_unique<game::s_game_state>());
+        world = std::move(*std::make_unique<game::s_game_state>());
         memset(MOX::food_per_farmer_table, 0, sizeof(MOX::food_per_farmer_table));
         memset(MOX::planet_size_table, 0, sizeof(MOX::planet_size_table));
         memset(MOX::climate_modifier_table, 0, sizeof(MOX::climate_modifier_table));
@@ -86,19 +73,19 @@ namespace TEST_MAPGEN {
                sizeof(MOX::old_gal_climate_roll_table));
 
         for (int16_t planet_idx = 0; planet_idx < MAX_PLANETS; ++planet_idx) {
-            test_planets::Record(planet_idx).colony_id = game::NO_COLONY;
+            test_planets::Record(planet_idx, world).colony_id = game::NO_COLONY;
         }
 
-        test_stars::Resize(0);
-        game::current_state.player_count = 0;
-        test_planets::Resize_Dense(0);
-        ship_slots::Resize(game::current_state, 0);
+        test_stars::Resize(0, world);
+        world.player_count = 0;
+        test_planets::Resize_Dense(0, world);
+        ship_slots::Resize(world, 0);
         MOX::game_type = 0;
-        current_state.geometry.max_x = 506;
-        current_state.geometry.max_y = 400;
+        world.geometry.max_x = 506;
+        world.geometry.max_y = 400;
         const uint64_t empty_ship_generations[MAX_SHIPS] = {};
         orion2re::lua::game::Restore_Ship_Generation_State(
-            game::current_state, empty_ship_generations, MAX_SHIPS);
+            world, empty_ship_generations, MAX_SHIPS);
         allocation_offset = 0;
         memset(weighted_choices, 0, sizeof(weighted_choices));
         weighted_choice_count = 0;
@@ -133,13 +120,14 @@ namespace TEST_MAPGEN {
         orion2re::lua::game::internal::Restore_Topology_Generation(1);
     }
 
-    void Set_Planet_(int16_t planet_idx, int16_t star_idx, int8_t orbit,
+    void Set_Planet_(game::s_game_state& world, int16_t planet_idx, int16_t star_idx, int8_t orbit,
                      int8_t planet_type, game::id_colony colony_idx) {
-        test_planets::Record(planet_idx).star_id = game::id_star{static_cast<uint32_t>(star_idx)};
-        test_planets::Record(planet_idx).orbit = orbit;
-        test_planets::Record(planet_idx).planet_type = planet_type;
-        test_planets::Record(planet_idx).colony_id = colony_idx;
-        stars[star_idx].orbit_planet_ids[(uint8_t)orbit] = game::id_planet{static_cast<uint32_t>(planet_idx)};
+        auto& planet = test_planets::Record(planet_idx, world);
+        planet.star_id = game::id_star{static_cast<uint32_t>(star_idx)};
+        planet.orbit = orbit;
+        planet.planet_type = planet_type;
+        planet.colony_id = colony_idx;
+        test_stars::Record(star_idx, world).orbit_planet_ids[(uint8_t)orbit] = game::id_planet{static_cast<uint32_t>(planet_idx)};
     }
 
 
@@ -337,10 +325,10 @@ namespace orion2re::lua::game {
 } // namespace orion2re::lua::game
 
 namespace orion2re::lua::game {
-    void Home_System_Generated(const ::game::s_game&, ::game::s_game_state& world, const s_home_system_generated_event* event) {
+    void Home_System_Generated(const ::game::s_game& owner, ::game::s_game_state& world, const s_home_system_generated_event* event) {
         home_system_player_order[home_system_event_calls++] = static_cast<int16_t>(event->player_id.id);
         home_system_observed_staged_hero_removal |= world.leaders[0].status == -1 &&
-            ::game::current_state.leaders[0].status == 5;
+            owner.world.leaders[0].status == 5;
         if (!home_system_edits_enabled) return;
         auto& homeworld = world.planets.at(world.players.at(event->player_id.id).home_planet_id);
         homeworld.size = PLANET_SIZE_HUGE;
@@ -489,17 +477,6 @@ namespace COLCALC {
 
 namespace MOX2 {
     uint8_t user_wants_n_space_monsters;
-}
-
-namespace HAROLD {
-    bool __cdecl Habitable_Spectral_Class(int16_t) {
-        return true;
-    }
-
-    int16_t __cdecl Planet_Type(int16_t star_idx, int16_t orbit) {
-        const auto planet_id = test_stars::Record(star_idx).orbit_planet_ids[orbit];
-        return planet_id == game::NO_PLANET ? -1 : game::current_state.planets.at(planet_id).planet_type;
-    }
 }
 
 namespace key {
