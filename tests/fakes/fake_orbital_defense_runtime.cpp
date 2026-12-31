@@ -57,9 +57,6 @@ namespace DESIGN {
 }
 
 namespace TEST_ORBITAL_DEFENSE {
-    game::s_game_state* World_() {
-        return &game::current_state;
-    }
     AIDATA::s_state* State_() {
         return &ai;
     }
@@ -68,12 +65,12 @@ namespace TEST_ORBITAL_DEFENSE {
     int choice_calls;
     std::vector<const s_colony*> priced_colonies;
 
-    void Reset_(int16_t preferred, bool large_ships) {
+    void Reset_(game::s_game_state& world, int16_t preferred, bool large_ships) {
         memset(MOX::ship_node, 0xff, sizeof(MOX::ship_node));
-        test_colonies::Reset(2);
-        test_planets::Reset(2);
-        test_stars::Reset(1);
-        memset(game::current_state.players.data(), 0, sizeof(s_player) * MAX_PLAYERS);
+        test_colonies::Reset(world, 2);
+        test_planets::Reset(world, 2);
+        test_stars::Reset(world, 1);
+        memset(world.players.data(), 0, sizeof(s_player) * MAX_PLAYERS);
         ai = {};
         memset(station_weights, 0, sizeof(station_weights));
         preferred_station = preferred;
@@ -81,16 +78,18 @@ namespace TEST_ORBITAL_DEFENSE {
         choice_calls = 0;
         priced_colonies.clear();
         printed.clear();
-        test_colonies::Record(0).owner = legacy_world::Decode_Player_Slot(0);
-        test_colonies::Record(0).planet_id = game::id_planet{0};
-        test_colonies::Record(0).n_pops = 10;
-        test_colonies::Record(0).producing[0] = COLONY_PRODUCTION_NONE;
-        test_colonies::Record(1).planet_id = game::id_planet{1};
-        game::current_state.players[0].ship_range = 4;
-        game::current_state.players[0].ship_speed = 2;
-        game::current_state.players[0].tech_applications[TECH_APP_STAR_BASE] = TECH_RESEARCH_STATUS_RESEARCHED;
-        game::current_state.players[0].tech_applications[TECH_APP_BATTLESTATION] = TECH_RESEARCH_STATUS_RESEARCHED;
-        game::current_state.players[0].tech_applications[TECH_APP_STAR_FORTRESS] = TECH_RESEARCH_STATUS_RESEARCHED;
+        auto& colony = test_colonies::Record(0, world);
+        colony.owner = legacy_world::Decode_Player_Slot(0);
+        colony.planet_id = game::id_planet{0};
+        colony.n_pops = 10;
+        colony.producing[0] = COLONY_PRODUCTION_NONE;
+        test_colonies::Record(1, world).planet_id = game::id_planet{1};
+        auto& player = world.players[0];
+        player.ship_range = 4;
+        player.ship_speed = 2;
+        player.tech_applications[TECH_APP_STAR_BASE] = TECH_RESEARCH_STATUS_RESEARCHED;
+        player.tech_applications[TECH_APP_BATTLESTATION] = TECH_RESEARCH_STATUS_RESEARCHED;
+        player.tech_applications[TECH_APP_STAR_FORTRESS] = TECH_RESEARCH_STATUS_RESEARCHED;
         ai.players[0].build.combat_strength.total = 0;
         ai.players[0].build.combat_strength.additional_wanted = 100;
         AIBUILD::rules.strategic.emergency_defense.enabled = false;

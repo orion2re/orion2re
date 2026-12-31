@@ -5,14 +5,6 @@
 #include "../fixtures/colony_roster.h"
 
 namespace {
-    test_colonies::Slots<1> colonies;
-    auto& players = game::current_state.players;
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        rows.resize(3);
-        return rows;
-    }();
-    test_stars::Slots<1> stars;
     int32_t ship_worths[MAX_SHIPS];
     int pre_import_calls;
     int8_t status_during_recalculation;
@@ -25,22 +17,19 @@ namespace {
 namespace TEST_AIDUDES {
     std::span<const int32_t, MAX_SHIPS> Ship_Worths_() { return ship_worths; }
     bool colony_researching;
-    game::s_game_state* World_() {
-        return &game::current_state;
-    }
-
     AIDATA::s_state* State_() {
         return &ai;
     }
 
-    aidudes::s_ai_colony_context Context_() {
-        return {legacy_world::Player_Id(0), &players[0], &ai.players[0].colony_work, World_(),
-            MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, game::current_state.stardate, 0};
+    aidudes::s_ai_colony_context Context_(game::s_game_state& world) {
+        return {legacy_world::Player_Id(0), &world.players[0], &ai.players[0].colony_work, &world,
+            MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, world.stardate, 0};
     }
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
+        test_colonies::Slots<1> colonies{world};
         colonies.Reset();
-        players = ::player_roster::Make_Roster();
+        world.players = ::player_roster::Make_Roster();
         pre_import_calls = 0;
         colony_researching = false;
 
@@ -51,10 +40,9 @@ namespace TEST_AIDUDES {
         colonies[0].food2_needed_for_our_empire = 2;
     }
 
-    void Reset_Maintenance_Scrap_(bool add_replacement) {
-        players = ::player_roster::Make_Roster();
-        ships.assign(3, s_ship_data{});
-        game::current_state = game::s_game_state{};
+    void Reset_Maintenance_Scrap_(game::s_game_state& world, bool add_replacement) {
+        auto ships = test_ships::Rows(world);
+        test_stars::Slots<1> stars{world};
         ships.resize(3);
         stars.Reset();
         memset(ship_worths, 0, sizeof(ship_worths));
@@ -62,10 +50,10 @@ namespace TEST_AIDUDES {
 
         status_during_recalculation = -1;
         pooled_officer = -1;
-        ship_slots::Resize(game::current_state, add_replacement ? 2 : 1);
+        ship_slots::Resize(world, add_replacement ? 2 : 1);
 
-        players[0].bc = -10;
-        players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
+        world.players[0].bc = -10;
+        world.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
         stars[0].has_colony = game::player_bitmap::From_Byte(1);
 
         ships[0].owner = factions::From_Legacy(0);
@@ -89,16 +77,17 @@ namespace TEST_AIDUDES {
             ship_worths[1] = 1;
         }
 
-        auto& leader = game::current_state.leaders[0];
+        auto& leader = world.leaders[0];
         leader.employer = game::id_player{0};
         leader.type = LEADER_TYPE_SHIP;
         leader.status = 1;
         game::Set_Leader_Ship(leader, ships[0], 0);
     }
 
-    void Reset_Maintenance_Scrap_With_Incomparable_Replacements_() {
-        Reset_Maintenance_Scrap_(true);
-        ship_slots::Resize(game::current_state, 3);
+    void Reset_Maintenance_Scrap_With_Incomparable_Replacements_(game::s_game_state& world) {
+        Reset_Maintenance_Scrap_(world, true);
+        ship_slots::Resize(world, 3);
+        auto ships = test_ships::Rows(world);
 
         ships[1].d.size = 4;
         ships[1].d.shield_type = 2;
@@ -114,12 +103,14 @@ namespace TEST_AIDUDES {
         ship_worths[2] = 1;
     }
 
-    void Reset_Doom_Star_Update_() {
+    void Reset_Doom_Star_Update_(game::s_game_state& world) {
+        test_colonies::Slots<1> colonies{world};
+        auto ships = test_ships::Rows(world);
         colonies.Reset();
-        players = ::player_roster::Make_Roster();
+        world.players = ::player_roster::Make_Roster();
         ships.assign(3, s_ship_data{});
-        ship_slots::Resize(game::current_state, 1);
-        game::current_state.next_ship_id = 91001;
+        ship_slots::Resize(world, 1);
+        world.next_ship_id = 91001;
         ships.Set_Key_At_Row(0, game::id_ship{91000});
         ai = {};
         memset(&MOX::settings, 0, sizeof(MOX::settings));
@@ -134,12 +125,14 @@ namespace TEST_AIDUDES {
         MOX::settings.strategic_combat_flag = 1;
     }
 
-    void Reset_Doom_Star_Refit_() {
-        Reset_Doom_Star_Update_();
+    void Reset_Doom_Star_Refit_(game::s_game_state& world) {
+        Reset_Doom_Star_Update_(world);
+        test_stars::Slots<1> stars{world};
+        auto ships = test_ships::Rows(world);
         stars.Reset();
 
-        game::current_state.stardate = 35036;
-        players[0].total_pop = 9;
+        world.stardate = 35036;
+        world.players[0].total_pop = 9;
         ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1));
         stars[0].has_colony = game::player_bitmap::From_Byte(1);
         ai.players[0].refits.push_back({ships[0].id, 1000});

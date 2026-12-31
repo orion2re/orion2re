@@ -26,8 +26,12 @@ namespace test_planets {
         for (uint32_t i = 0; i < count; ++i) Record(i, state);
     }
 
+    inline void Reset(game::s_game_state& world, uint32_t count = 0) {
+        game::Reset_Planets(world);
+        Resize_Dense(count, world);
+    }
+
     inline void Reset(uint32_t count = 0) {
-        game::Reset_Planets(game::current_state);
-        Resize_Dense(count);
+        Reset(game::current_state, count);
     }
 }
