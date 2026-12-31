@@ -31,65 +31,70 @@ namespace {
         },
     };
 
-    void Reset_() {
+    void Reset_Config_() {
         antarans::fleet_config = classic_fleet_config;
         MOX::settings = {};
-        game::current_state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
-        game::current_state.rules.starting_civilization_level =
+    }
+
+    std::unique_ptr<game::s_game_state> Campaign_() {
+        Reset_Config_();
+        auto world = std::make_unique<game::s_game_state>();
+        world->rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+        world->rules.starting_civilization_level =
             STARTING_CIVILIZATION_LEVEL_AVERAGE;
-        game::current_state.stardate = 35000;
-        game::current_state.antarans = {};
+        world->stardate = 35000;
+        return world;
     }
 
 }
 
 DOCTEST_TEST_CASE("Antaran delay follows configured classic civilization bands") {
-    Reset_();
+    auto world = Campaign_();
     antarans::fleet_config.growth_delay[antarans::ANTARAN_CIVILIZATION_PREWARP] = 105;
     antarans::fleet_config.growth_delay[antarans::ANTARAN_CIVILIZATION_AVERAGE] = 80;
     antarans::fleet_config.growth_delay[antarans::ANTARAN_CIVILIZATION_ADVANCED] = 15;
 
-    game::current_state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_PRE_WARP;
-    DOCTEST_CHECK(antarans::Antaran_Delay(game::current_state) == 105);
-    game::current_state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_AVERAGE;
-    DOCTEST_CHECK(antarans::Antaran_Delay(game::current_state) == 80);
-    game::current_state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
-    DOCTEST_CHECK(antarans::Antaran_Delay(game::current_state) == 15);
-    game::current_state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_POST_WARP;
-    DOCTEST_CHECK(antarans::Antaran_Delay(game::current_state) == 80);
+    world->rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_PRE_WARP;
+    DOCTEST_CHECK(antarans::Antaran_Delay(*world) == 105);
+    world->rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_AVERAGE;
+    DOCTEST_CHECK(antarans::Antaran_Delay(*world) == 80);
+    world->rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
+    DOCTEST_CHECK(antarans::Antaran_Delay(*world) == 15);
+    world->rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_POST_WARP;
+    DOCTEST_CHECK(antarans::Antaran_Delay(*world) == 80);
 }
 
 DOCTEST_TEST_CASE("Antaran delay preserves unsigned word timing semantics") {
-    Reset_();
-    game::current_state.rules.starting_civilization_level =
+    auto world = Campaign_();
+    world->rules.starting_civilization_level =
         STARTING_CIVILIZATION_LEVEL_PRE_WARP;
     antarans::fleet_config.growth_delay[
         antarans::ANTARAN_CIVILIZATION_PREWARP] = 65535;
     antarans::fleet_config.resource_growth.frequency = 25;
 
-    DOCTEST_CHECK(antarans::Antaran_Delay(game::current_state) == 65535);
+    DOCTEST_CHECK(antarans::Antaran_Delay(*world) == 65535);
 
-    game::current_state.stardate = 35024;
-    auto& fleet = game::current_state.antarans;
-    antarans::Increment_Antaran_Resource_Level(game::current_state);
+    world->stardate = 35024;
+    auto& fleet = world->antarans;
+    antarans::Increment_Antaran_Resource_Level(*world);
     DOCTEST_CHECK(fleet.resource_offensive == 0);
     DOCTEST_CHECK(fleet.resource_defensive == 0);
 
-    game::current_state.stardate = 35000 + 65535 + 25;
-    antarans::Increment_Antaran_Resource_Level(game::current_state);
+    world->stardate = 35000 + 65535 + 25;
+    antarans::Increment_Antaran_Resource_Level(*world);
     DOCTEST_CHECK(fleet.resource_offensive == 1);
     DOCTEST_CHECK(fleet.resource_defensive == 1);
 
-    game::current_state.stardate = 35101;
+    world->stardate = 35101;
     fleet.resource_defensive = antarans::fleet_config.ship_cost[antarans::ANTARAN_SHIP_RAIDER];
     antarans::fleet_config.ship_limit.defensive[antarans::ANTARAN_SHIP_RAIDER] = 1;
-    antarans::Build_Antaran_Ships(game::current_state, false);
+    antarans::Build_Antaran_Ships(*world, false);
     DOCTEST_CHECK(fleet.defensive_ships[antarans::ANTARAN_SHIP_RAIDER] == 1);
 }
 
 DOCTEST_TEST_CASE("Antaran resource growth uses independent configured fleet multipliers") {
-    Reset_();
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto delayed = Campaign_();
+    auto world = std::make_unique<game::s_game_state>(*delayed);
     world->rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
     antarans::fleet_config.resource_growth.frequency = 10;
     antarans::fleet_config.resource_growth.offensive_multiplier[
@@ -103,11 +108,16 @@ DOCTEST_TEST_CASE("Antaran resource growth uses independent configured fleet mul
 
     DOCTEST_CHECK(fleet.resource_offensive == 2);
     DOCTEST_CHECK(fleet.resource_defensive == 1);
-    DOCTEST_CHECK(game::current_state.antarans == game::s_antaran_progression{});
+    DOCTEST_CHECK(delayed->antarans == game::s_antaran_progression{});
+    delayed->stardate = world->stardate;
+    antarans::Increment_Antaran_Resource_Level(*delayed);
+    DOCTEST_CHECK(delayed->antarans == game::s_antaran_progression{});
+    DOCTEST_CHECK(fleet.resource_offensive == 2);
+    DOCTEST_CHECK(fleet.resource_defensive == 1);
 }
 
 DOCTEST_TEST_CASE("Antaran retirement uses direct normal limits and independent divisors") {
-    Reset_();
+    Reset_Config_();
     antarans::fleet_config.retirement[antarans::ANTARAN_RETIREMENT_RAIDER]
         .normal_turn_limit = 80;
     antarans::fleet_config.retirement[antarans::ANTARAN_RETIREMENT_RAIDER]
@@ -125,13 +135,13 @@ DOCTEST_TEST_CASE("Antaran retirement uses direct normal limits and independent 
 }
 
 DOCTEST_TEST_CASE("Antaran force values derive Titan discounts from configured base costs") {
-    Reset_();
+    const auto base = Campaign_();
     antarans::fleet_config.ship_cost[antarans::ANTARAN_SHIP_RAIDER] = 10;
     antarans::fleet_config.ship_cost[antarans::ANTARAN_SHIP_INTRUDER] = 30;
-    auto& live = game::current_state.antarans;
+    auto& live = base->antarans;
     live.defensive_ships[antarans::ANTARAN_SHIP_RAIDER] = 2;
     live.offensive_ships[antarans::ANTARAN_SHIP_INTRUDER] = 3;
-    const auto detached = std::make_unique<game::s_game_state>(game::current_state);
+    const auto detached = std::make_unique<game::s_game_state>(*base);
     detached->antarans.offensive_titan_built = 1;
 
     DOCTEST_CHECK(antarans::Antaran_Defensive_Force(live) == 20);
@@ -141,9 +151,9 @@ DOCTEST_TEST_CASE("Antaran force values derive Titan discounts from configured b
 }
 
 DOCTEST_TEST_CASE("Antaran exhausted offensive limits remain disabled after losses") {
-    Reset_();
+    auto fresh = Campaign_();
     antarans::fleet_config.ship_limit.offensive[antarans::ANTARAN_SHIP_RAIDER] = 1;
-    auto detached = std::make_unique<game::s_game_state>(game::current_state);
+    auto detached = std::make_unique<game::s_game_state>(*fresh);
     auto& fleet = detached->antarans;
     fleet.resource_offensive = antarans::fleet_config.ship_cost[antarans::ANTARAN_SHIP_RAIDER];
     antarans::Build_Antaran_Ships(*detached, true);
@@ -158,20 +168,24 @@ DOCTEST_TEST_CASE("Antaran exhausted offensive limits remain disabled after loss
     antarans::Build_Antaran_Ships(*detached, true);
 
     DOCTEST_CHECK(fleet.offensive_ships[antarans::ANTARAN_SHIP_RAIDER] == 0);
-    DOCTEST_CHECK(game::current_state.antarans == game::s_antaran_progression{});
+    DOCTEST_CHECK(fresh->antarans == game::s_antaran_progression{});
+    fresh->antarans.resource_offensive = antarans::fleet_config.ship_cost[antarans::ANTARAN_SHIP_RAIDER];
+    antarans::Build_Antaran_Ships(*fresh, true);
+    DOCTEST_CHECK(fresh->antarans.offensive_ships[antarans::ANTARAN_SHIP_RAIDER] == 1);
+    DOCTEST_CHECK(fleet.offensive_ships[antarans::ANTARAN_SHIP_RAIDER] == 0);
 }
 
 DOCTEST_TEST_CASE("Defensive Antaran construction can exhaust offensive limits") {
-    Reset_();
+    auto world = Campaign_();
     antarans::fleet_config.ship_limit.offensive[antarans::ANTARAN_SHIP_RAIDER] = 0;
     antarans::fleet_config.ship_limit.offensive[antarans::ANTARAN_SHIP_MARAUDER] = 0;
     antarans::fleet_config.ship_limit.offensive[antarans::ANTARAN_SHIP_INTRUDER] = 3;
     antarans::fleet_config.ship_limit.defensive[antarans::ANTARAN_SHIP_INTRUDER] = 3;
 
-    auto& fleet = game::current_state.antarans;
+    auto& fleet = world->antarans;
     fleet.resource_defensive = antarans::fleet_config.ship_cost[antarans::ANTARAN_SHIP_INTRUDER];
     fleet.defensive_ships[antarans::ANTARAN_SHIP_INTRUDER] = 2;
-    antarans::Build_Antaran_Ships(game::current_state, false);
+    antarans::Build_Antaran_Ships(*world, false);
 
     DOCTEST_CHECK(fleet.defensive_ships[antarans::ANTARAN_SHIP_INTRUDER] == 3);
     DOCTEST_CHECK(
@@ -180,27 +194,27 @@ DOCTEST_TEST_CASE("Defensive Antaran construction can exhaust offensive limits")
 
     fleet.resource_offensive = antarans::fleet_config.ship_cost[antarans::ANTARAN_SHIP_INTRUDER];
     fleet.offensive_ships[antarans::ANTARAN_SHIP_INTRUDER] = 2;
-    antarans::Build_Antaran_Ships(game::current_state, true);
+    antarans::Build_Antaran_Ships(*world, true);
 
     DOCTEST_CHECK(fleet.offensive_ships[antarans::ANTARAN_SHIP_INTRUDER] == 2);
 }
 
 DOCTEST_TEST_CASE("Antaran attack eligibility uses the configured offensive force shift") {
-    Reset_();
+    auto world = Campaign_();
     antarans::fleet_config.attack.roll_range = 1;
     antarans::fleet_config.ship_cost[antarans::ANTARAN_SHIP_RAIDER] = 10;
-    auto& fleet = game::current_state.antarans;
+    auto& fleet = world->antarans;
     fleet.offensive_ships[antarans::ANTARAN_SHIP_RAIDER] = 1;
     fleet.resource_defensive = 1;
 
     antarans::fleet_config.attack.minimum_offensive_force_shift = 0;
-    DOCTEST_CHECK_FALSE(antarans::Antarans_Should_Attack(game::current_state));
+    DOCTEST_CHECK_FALSE(antarans::Antarans_Should_Attack(*world));
 
     antarans::fleet_config.attack.minimum_offensive_force_shift = 1;
-    DOCTEST_CHECK(antarans::Antarans_Should_Attack(game::current_state));
+    DOCTEST_CHECK(antarans::Antarans_Should_Attack(*world));
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "Antaran raid buildup, targeting, and deployment use only the supplied campaign") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "Antaran raid buildup, targeting, and deployment use only the supplied campaign") {
     test::s_saved_value saved_config{antarans::fleet_config};
     test::s_saved_value saved_crew{antarans::offensive_crew};
     antarans::fleet_config = classic_fleet_config;
@@ -248,7 +262,6 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "Antaran raid buildup, targeting, 
     delayed->antarans = {};
     delayed->random_seed = 42;
     const auto delayed_before = std::make_unique<game::s_game_state>(*delayed);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     const SHIPS::s_nonplayer_placement placement{10, 10, 10};
 
@@ -290,5 +303,4 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "Antaran raid buildup, targeting, 
     antarans::Antaran_Invasion_Check(*delayed, placement);
     DOCTEST_CHECK(*delayed == *delayed_before);
     DOCTEST_CHECK(*raid == *raid_after);
-    DOCTEST_CHECK(game::current_state == *live_before);
 }

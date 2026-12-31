@@ -10,11 +10,6 @@
 namespace {
     constexpr int16_t kPlayer = 0;
 
-    auto& players = game::current_state.players;
-
-    game::s_game_state* AI_World_() {
-        return &game::current_state;
-    }
     bool ship_name_requested;
     int16_t requested_race;
     int16_t requested_design;
@@ -27,7 +22,19 @@ namespace {
         int16_t heavy_mods;
     };
 
-    void Reset_Aidesign_() {
+    struct s_design_fixture {
+        std::unique_ptr<game::s_game> storage = std::make_unique<game::s_game>();
+        game::s_game& owner = *storage;
+        game::s_game_state& world = owner.world;
+        std::array<s_player, MAX_PLAYERS>& players = world.players;
+
+        void Reset_Aidesign_();
+        void Add_Beam_(int16_t weapon_id, int16_t tech_app_id, int16_t damage,
+                       uint16_t available_mods, uint16_t natural_mods = 0);
+        s_beam_choices Determine_Beams_();
+    };
+
+    void s_design_fixture::Reset_Aidesign_() {
         players = ::player_roster::Make_Roster();
         memset(TECHDATA::technology_applications, 0, sizeof(TECHDATA::technology_applications));
         memset(TECHDATA::technology_fields, 0, sizeof(TECHDATA::technology_fields));
@@ -51,8 +58,8 @@ namespace {
         players[kPlayer].objectives = PLAYER_OBJECTIVE_HUMAN;
     }
 
-    void Add_Beam_(int16_t weapon_id, int16_t tech_app_id, int16_t damage,
-                   uint16_t available_mods, uint16_t natural_mods = 0) {
+    void s_design_fixture::Add_Beam_(int16_t weapon_id, int16_t tech_app_id, int16_t damage,
+                   uint16_t available_mods, uint16_t natural_mods) {
         TECHDATA::weapons[weapon_id].tech_app_id = tech_app_id;
         TECHDATA::weapons[weapon_id].type = WEAPON_TYPE_BEAM;
         TECHDATA::weapons[weapon_id].max_damage = damage;
@@ -61,13 +68,13 @@ namespace {
         players[kPlayer].tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
     }
 
-    s_beam_choices Determine_Beams_() {
+    s_beam_choices s_design_fixture::Determine_Beams_() {
         int16_t types[3] = {};
         int16_t specials[3] = {};
         int16_t arcs[3] = {};
 
         aidesign::Determine_Beam_Weapon_Modifications(
-            AI_World_(), MOX::settings.game_difficulty,
+            &world, MOX::settings.game_difficulty,
             legacy_world::Player_Id(kPlayer), SHIP_SIZE_SMALL,
             &types[0], &specials[0], &arcs[0],
             &types[1], &specials[1], &arcs[1],
@@ -225,7 +232,7 @@ namespace game_random {
     }
 }
 
-DOCTEST_TEST_CASE("Missile frigate autodesign rejects Improved missiles against Class X shields") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Missile frigate autodesign rejects Improved missiles against Class X shields") {
     Reset_Aidesign_();
     constexpr int16_t kDesigner = 1;
     constexpr int16_t kHull = SHIP_SIZE_SMALL;
@@ -239,7 +246,7 @@ DOCTEST_TEST_CASE("Missile frigate autodesign rejects Improved missiles against 
         -1, -1, -1, 10, -1, -1, -1, 85, -1, -1, 5, 0,
     };
 
-    auto research_missile = [](int16_t weapon_id, int16_t tech_app_id, int16_t tech_field_id,
+    auto research_missile = [&players = players](int16_t weapon_id, int16_t tech_app_id, int16_t tech_field_id,
                                uint16_t damage, uint8_t ai_tier) {
         auto& weapon = TECHDATA::weapons[weapon_id];
         weapon.type = WEAPON_TYPE_MISSILE;
@@ -254,18 +261,18 @@ DOCTEST_TEST_CASE("Missile frigate autodesign rejects Improved missiles against 
 
     s_ship_design design{};
     const auto designer_id = legacy_world::Player_Id(kDesigner);
-    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, designer_id, &design, kHull);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, designer_id, &design, kHull);
     for (const auto& weapon : design.ship_weapon) {
         DOCTEST_CHECK(weapon.type == WEAPON_NO_WEAPONS);
     }
 
     TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].max_damage = 14;
-    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, designer_id, &design, kHull);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, designer_id, &design, kHull);
     DOCTEST_CHECK(design.ship_weapon[0].type == WEAPON_MERCULITE_MISSILE);
     DOCTEST_CHECK(design.ship_weapon[0].count > 0);
 }
 
-DOCTEST_TEST_CASE("heavy autodesign ignores beams without Heavy Mount") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "heavy autodesign ignores beams without Heavy Mount") {
     Reset_Aidesign_();
     Add_Beam_(WEAPON_LASER_CANNON, TECH_APP_LASER_CANNON, 10,
               WEAPON_MOD_FLAG_HEAVY_MOUNT);
@@ -277,7 +284,7 @@ DOCTEST_TEST_CASE("heavy autodesign ignores beams without Heavy Mount") {
     DOCTEST_CHECK((choices.heavy_mods & WEAPON_MOD_FLAG_HEAVY_MOUNT) != 0);
 }
 
-DOCTEST_TEST_CASE("heavy autodesign retains one legal beam") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "heavy autodesign retains one legal beam") {
     Reset_Aidesign_();
     Add_Beam_(WEAPON_LASER_CANNON, TECH_APP_LASER_CANNON, 10,
               WEAPON_MOD_FLAG_HEAVY_MOUNT);
@@ -288,7 +295,7 @@ DOCTEST_TEST_CASE("heavy autodesign retains one legal beam") {
     DOCTEST_CHECK((choices.heavy_mods & WEAPON_MOD_FLAG_HEAVY_MOUNT) != 0);
 }
 
-DOCTEST_TEST_CASE("heavy autodesign rejects one legal beam at the score sentinel") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "heavy autodesign rejects one legal beam at the score sentinel") {
     Reset_Aidesign_();
     Add_Beam_(WEAPON_LASER_CANNON, TECH_APP_LASER_CANNON, 0,
               WEAPON_MOD_FLAG_HEAVY_MOUNT);
@@ -299,7 +306,7 @@ DOCTEST_TEST_CASE("heavy autodesign rejects one legal beam at the score sentinel
     DOCTEST_CHECK(choices.heavy_mods == 0);
 }
 
-DOCTEST_TEST_CASE("heavy autodesign clears output when no beam supports Heavy Mount") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "heavy autodesign clears output when no beam supports Heavy Mount") {
     Reset_Aidesign_();
     Add_Beam_(WEAPON_LASER_CANNON, TECH_APP_LASER_CANNON, 10, 0);
     Add_Beam_(WEAPON_PARTICLE_BEAM, TECH_APP_PARTICLE_BEAM, 20, 0);
@@ -310,7 +317,7 @@ DOCTEST_TEST_CASE("heavy autodesign clears output when no beam supports Heavy Mo
     DOCTEST_CHECK(choices.heavy_mods == 0);
 }
 
-DOCTEST_TEST_CASE("Capture autodesign values marine-killing heavy beams") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Capture autodesign values marine-killing heavy beams") {
     Reset_Aidesign_();
     players[kPlayer].ship_special_theme = AI_SHIP_SPECIAL_THEME_CAPTURE;
     Add_Beam_(WEAPON_LASER_CANNON, TECH_APP_LASER_CANNON, 10,
@@ -324,7 +331,7 @@ DOCTEST_TEST_CASE("Capture autodesign values marine-killing heavy beams") {
     DOCTEST_CHECK(choices.heavy_type == WEAPON_LASER_CANNON);
 }
 
-DOCTEST_TEST_CASE("beam autodesign compares modification levels as unsigned bytes") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "beam autodesign compares modification levels as unsigned bytes") {
     struct s_case {
         uint8_t level;
         bool expected_auto_fire;
@@ -356,7 +363,7 @@ DOCTEST_TEST_CASE("beam autodesign compares modification levels as unsigned byte
     }
 }
 
-DOCTEST_TEST_CASE("AI special themes use source-owned priority lists") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "AI special themes use source-owned priority lists") {
     Reset_Aidesign_();
     players[kPlayer].ship_special_theme = AI_SHIP_SPECIAL_THEME_BIO_WEAPON;
     aidesign::rules.priorities.special_priority.bio_weapon[0] = {
@@ -370,14 +377,14 @@ DOCTEST_TEST_CASE("AI special themes use source-owned priority lists") {
     s_ship_design design = {};
     int16_t weapon_slot = 0;
     aidesign::Add_Theme_Special_To_Design(
-        AI_World_(),
+        &world,
         legacy_world::Player_Id(kPlayer), &design, 100, &weapon_slot);
 
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_TRANSPORTERS) != 0);
 }
 
-DOCTEST_TEST_CASE("AI armor and shield themes use configured priority lists") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "AI armor and shield themes use configured priority lists") {
     Reset_Aidesign_();
     aidesign::rules.priorities.special_priority.armor[0] = {
         SPECIAL_TRANSPORTERS,
@@ -399,7 +406,7 @@ DOCTEST_TEST_CASE("AI armor and shield themes use configured priority lists") {
     int16_t weapon_slot = 0;
     players[kPlayer].ship_special_theme = AI_SHIP_SPECIAL_THEME_ARMOR;
     aidesign::Add_Theme_Special_To_Design(
-        AI_World_(),
+        &world,
         legacy_world::Player_Id(kPlayer), &design, 100, &weapon_slot);
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_TRANSPORTERS) != 0);
@@ -408,13 +415,13 @@ DOCTEST_TEST_CASE("AI armor and shield themes use configured priority lists") {
     design.shield_type = 1;
     players[kPlayer].ship_special_theme = AI_SHIP_SPECIAL_THEME_SHIELD;
     aidesign::Add_Theme_Special_To_Design(
-        AI_World_(),
+        &world,
         legacy_world::Player_Id(kPlayer), &design, 100, &weapon_slot);
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_AUGMENTED_ENGINES) != 0);
 }
 
-DOCTEST_TEST_CASE("AI special-device and defense priorities use source-owned lists") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "AI special-device and defense priorities use source-owned lists") {
     Reset_Aidesign_();
     aidesign::rules.priorities.special_device_priority[0] = {
         SPECIAL_TRANSPORTERS,
@@ -434,7 +441,7 @@ DOCTEST_TEST_CASE("AI special-device and defense priorities use source-owned lis
     DOCTEST_CHECK(aidesign::Special_Devices_Available(&aidesign::rules.priorities, &players[kPlayer]) == 1);
 }
 
-DOCTEST_TEST_CASE("AI design legality enforces every stealth and cloak pairing") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "AI design legality enforces every stealth and cloak pairing") {
     struct s_exclusion_pair {
         int16_t installed;
         int16_t candidate;
@@ -468,7 +475,7 @@ DOCTEST_TEST_CASE("AI design legality enforces every stealth and cloak pairing")
         &design, SPECIAL_STEALTH_FIELD));
 }
 
-DOCTEST_TEST_CASE("human design legality enforces stealth and cloak exclusions") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "human design legality enforces stealth and cloak exclusions") {
     struct s_exclusion_pair {
         int16_t installed;
         int16_t candidate;
@@ -510,7 +517,7 @@ DOCTEST_TEST_CASE("human design legality enforces stealth and cloak exclusions")
     MOX::design = nullptr;
 }
 
-DOCTEST_TEST_CASE("Doom Star autodesign uses a race-specific name") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Doom Star autodesign uses a race-specific name") {
     Reset_Aidesign_();
     players[kPlayer].race = 4;
     players[kPlayer].tech_applications[TECH_APP_LASER_CANNON] =
@@ -518,7 +525,7 @@ DOCTEST_TEST_CASE("Doom Star autodesign uses a race-specific name") {
     TECHDATA::hull_data[SHIP_SIZE_DOOM_STAR].size = 100;
 
     s_ship_design design{};
-    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
 
     DOCTEST_CHECK(design.picture_num == 0x2b);
     DOCTEST_CHECK(ship_name_requested);
@@ -528,14 +535,14 @@ DOCTEST_TEST_CASE("Doom Star autodesign uses a race-specific name") {
     DOCTEST_CHECK(strcmp(design.name, "Race Doom Star") == 0);
 }
 
-DOCTEST_TEST_CASE("tactical autodesign clears the unused eighth weapon slot before serialization") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "tactical autodesign clears the unused eighth weapon slot before serialization") {
     Reset_Aidesign_();
     auto& profile = aidesign::rules.allocations.profiles[0][SHIP_SIZE_SMALL];
     const auto saved_profile = profile;
     memset(&profile, -1, sizeof(profile)); // No weapon allocation for combat class 7.
     s_ship_design design{};
     design.ship_weapon[7] = {WEAPON_LASER_CANNON, 4, 3, 1, 2, 6};
-    aidesign::Auto_Design_Ship(game::current_game, GAME_DIFFICULTY_AVERAGE, 35000, -1000,
+    aidesign::Auto_Design_Ship(owner, GAME_DIFFICULTY_AVERAGE, 35000, -1000,
         game::id_player{kPlayer}, &design, SHIP_SIZE_SMALL);
     profile = saved_profile;
     DOCTEST_CHECK(design.ship_weapon[7] == s_ship_weapons{});
@@ -551,7 +558,7 @@ DOCTEST_TEST_CASE("tactical autodesign clears the unused eighth weapon slot befo
     DOCTEST_CHECK(restored.ship_weapon[7] == s_ship_weapons{});
 }
 
-DOCTEST_TEST_CASE("Megafluxers keeps the Auto Design budget wide through Battle Pods") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Megafluxers keeps the Auto Design budget wide through Battle Pods") {
     Reset_Aidesign_();
     players[kPlayer].tech_applications[TECH_APP_MEGAFLUXERS] =
         TECH_RESEARCH_STATUS_RESEARCHED;
@@ -568,7 +575,7 @@ DOCTEST_TEST_CASE("Megafluxers keeps the Auto Design budget wide through Battle 
     MOX::cur_combat_x = -1000;
 
     s_ship_design design = {};
-    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_SMALL);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_SMALL);
 
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_BATTLE_PODS));
@@ -578,7 +585,7 @@ DOCTEST_TEST_CASE("Megafluxers keeps the Auto Design budget wide through Battle 
     DESIGN::megafluxers_tactical_bonus = 25;
 }
 
-DOCTEST_TEST_CASE("Black Hole Generator chance selects the special-weapon design class") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Black Hole Generator chance selects the special-weapon design class") {
     Reset_Aidesign_();
     players[kPlayer].tech_applications[TECH_APP_LASER_CANNON] =
         TECH_RESEARCH_STATUS_RESEARCHED;
@@ -598,15 +605,15 @@ DOCTEST_TEST_CASE("Black Hole Generator chance selects the special-weapon design
 
     aidesign::rules.black_hole_generator_chance = 0;
     s_ship_design design = {};
-    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_TITAN);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_TITAN);
     DOCTEST_CHECK(design.ship_weapon[0].type == 0);
 
     aidesign::rules.black_hole_generator_chance = 4;
-    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_TITAN);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_TITAN);
     DOCTEST_CHECK(design.ship_weapon[0].type == WEAPON_BLACK_HOLE_GENERATOR);
 }
 
-DOCTEST_TEST_CASE("Stellar Converter chance selects the Doom Star special-weapon design class") {
+DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Stellar Converter chance selects the Doom Star special-weapon design class") {
     Reset_Aidesign_();
     players[kPlayer].tech_applications[TECH_APP_LASER_CANNON] =
         TECH_RESEARCH_STATUS_RESEARCHED;
@@ -626,10 +633,10 @@ DOCTEST_TEST_CASE("Stellar Converter chance selects the Doom Star special-weapon
 
     aidesign::rules.stellar_converter_chance = 0;
     s_ship_design design = {};
-    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
     DOCTEST_CHECK(design.ship_weapon[0].type == 0);
 
     aidesign::rules.stellar_converter_chance = 4;
-    aidesign::Auto_Design_Ship(game::current_game, MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
+    aidesign::Auto_Design_Ship(owner, MOX::settings.game_difficulty, world.stardate, MOX::cur_combat_x, legacy_world::Player_Id(kPlayer), &design, SHIP_SIZE_DOOM_STAR);
     DOCTEST_CHECK(design.ship_weapon[0].type == WEAPON_STELLAR_CONVERTER);
 }
