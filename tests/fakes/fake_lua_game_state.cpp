@@ -110,8 +110,6 @@ namespace TEST_LUA_GAME {
         orion2re::lua::game::Restore_Legacy_Ship_Generations(world);
     }
 
-    void Reset_() { Reset_(game::current_state); }
-
 } // namespace TEST_LUA_GAME
 
 namespace MOX {
