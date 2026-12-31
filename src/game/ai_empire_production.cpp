@@ -8,16 +8,16 @@
 
 namespace aidudes {
 
-    void Assign_Empire_Building(AIDATA::s_state* ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
+    void Assign_Empire_Building(AIDATA::s_state& ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, game::id_player player_id, std::optional<game::id_player> allocation_peer) {
         auto& world = owner.world;
         const uint32_t player_idx = legacy_world::Slot(player_id);
         const auto legacy_player = player_id.id;
         if (legacy_player >= MAX_PLAYERS) return;
         s_player* p = &world.players[player_idx];
-        auto& refits = ai->players[player_idx].refits;
-        auto& needs = ai->players[player_idx].build;
-        const auto& player_info = ai->players[player_idx].empire;
+        auto& refits = ai.players[player_idx].refits;
+        auto& needs = ai.players[player_idx].build;
+        const auto& player_info = ai.players[player_idx].empire;
 
         int war_level = AIBUILD::Player_War_Level(world, player_id);
         int32_t colony_queue_count = 0;
@@ -53,7 +53,7 @@ namespace aidudes {
                     temp_colony->n_pops != 0) {
                     if (EVENTS::Event_Check_Space_Anomaly(world, roster_id) == 0) {
                         if (COLCALC::Colony_Is_Blockaded(world, temp_colony) ||
-                            ai->colonies[roster_id].other_player_arrivals ||
+                            ai.colonies[roster_id].other_player_arrivals ||
                             low_money) {
                             bool delete_from_queue = false;
                             game::colony_product prod = temp_colony->producing[0];
@@ -126,7 +126,7 @@ namespace aidudes {
             const auto incoming_human_ships = [&] {
                 if (war_level == 0) return false;
                 const auto& planet = world.planets.at(temp_colony->planet_id);
-                const auto& system = ai->stars[planet.star_id];
+                const auto& system = ai.stars[planet.star_id];
                 return system.enroute_human_ships[AIDATA::LAST_FORECAST_TURN] != 0;
             };
             if (AIBUILD::rules.strategic.emergency_defense.enabled &&
@@ -157,7 +157,7 @@ namespace aidudes {
                 if (AIBUILD::rules.colony_bases_prewarp ||
                     (p->tech_applications[TECH_APP_COLONY_SHIP] == TECH_RESEARCH_STATUS_RESEARCHED &&
                         !no_range_or_speed)) {
-                    int val = ai->planets[*best_planet].contextual_values[player_idx];
+                    int val = ai.planets[*best_planet].contextual_values[player_idx];
                     if (war_level > 0) {
                         val /= 4;
                     }
@@ -278,7 +278,7 @@ namespace aidudes {
             int transport_weight = 0;
             int defer_weight = 0;
 
-            bool threatened = ai->colonies[current_colony_idx].other_player_arrivals;
+            bool threatened = ai.colonies[current_colony_idx].other_player_arrivals;
             if (threatened == 0) {
                 if (needs.freighter_groups_wanted != 0 &&
                     freighter_groups_assigned <= 1 &&
@@ -359,14 +359,14 @@ namespace aidudes {
 
                         int ind_worth = AIBUILD::Industry_Worth(*temp_colony);
                         const auto& colony_planet = world.planets.at(temp_colony->planet_id);
-                        const auto& system = ai->stars[colony_planet.star_id];
+                        const auto& system = ai.stars[colony_planet.star_id];
                         const auto& pressure = system.neighborhood.per_player[player_idx];
                         // Classic station scoring prices from roster row zero and
                         // samples arrivals at the queue ordinal, not at its colony.
                         const auto first = world.colonies.find(colony_slots.front());
                         auto* price_colony = first == world.colonies.end() ? temp_colony : &first->second;
-                        const auto arrivals_at_row = ai->colonies.find(colony_slots.at(i));
-                        const auto arrivals = arrivals_at_row == ai->colonies.end() ? 0 : arrivals_at_row->second.other_player_arrivals;
+                        const auto arrivals_at_row = ai.colonies.find(colony_slots.at(i));
+                        const auto arrivals = arrivals_at_row == ai.colonies.end() ? 0 : arrivals_at_row->second.other_player_arrivals;
                         if (p->surplus_bc > 5 && p->bc > 50) {
                             ind_worth += special::isqrt(special::isqrt(p->bc)) + special::isqrt(p->surplus_bc);
                         }
@@ -450,13 +450,13 @@ namespace aidudes {
                             }
                         } else {
                             if (star_base_candidate) {
-                                ship_weights[6] += ai->colonies[current_colony_idx].other_player_arrivals * 7 + 2;
+                                ship_weights[6] += ai.colonies[current_colony_idx].other_player_arrivals * 7 + 2;
                             }
                             if (battlestation_candidate) {
-                                ship_weights[7] += ai->colonies[current_colony_idx].other_player_arrivals * 6 + 2;
+                                ship_weights[7] += ai.colonies[current_colony_idx].other_player_arrivals * 6 + 2;
                             }
                             if (star_fortress_candidate) {
-                                ship_weights[8] += ai->colonies[current_colony_idx].other_player_arrivals * 5 + 2;
+                                ship_weights[8] += ai.colonies[current_colony_idx].other_player_arrivals * 5 + 2;
                             }
                         }
 
@@ -482,7 +482,7 @@ namespace aidudes {
                                     ship->status = 6;
                                     AIBUILD::Force_Produce(world, colony_queue, i, &colony_queue_count, game::Queued_Ship_Product(key));
                                     const auto opponents = AIBUILD::Opponents(world, difficulty);
-                                    needs.combat_strength.additional_wanted -= AIBUILD::Mean_Ship_Strength(&opponents, &ai->ships[key], &player_info, ship);
+                                    needs.combat_strength.additional_wanted -= AIBUILD::Mean_Ship_Strength(&opponents, &ai.ships[key], &player_info, ship);
                                 } else {
                                     no_range_or_speed = true;
                                 }
@@ -496,7 +496,7 @@ namespace aidudes {
                                     ship->status = 6;
                                     AIBUILD::Force_Produce(world, colony_queue, i, &colony_queue_count, game::Queued_Ship_Product(key));
                                     const auto opponents = AIBUILD::Opponents(world, difficulty);
-                                    needs.combat_strength.additional_wanted -= AIBUILD::Mean_Ship_Strength(&opponents, &ai->ships[key], &player_info, ship);
+                                    needs.combat_strength.additional_wanted -= AIBUILD::Mean_Ship_Strength(&opponents, &ai.ships[key], &player_info, ship);
                                 } else {
                                     no_range_or_speed = true;
                                 }

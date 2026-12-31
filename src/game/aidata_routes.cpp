@@ -11,21 +11,21 @@ namespace AIDATA {
     constexpr uint16_t MAX_CACHED_TRAVEL_TURNS = 254;
 
     std::optional<s_route> Player_N_Turns_From_Star_To_Star_With_Intermediate(
-        s_state* ai, game::s_game_state& world, id_player player_id, id_star source_star, id_star destination_star, bool use_extended_range) {
+        s_state& ai, game::s_game_state& world, id_player player_id, id_star source_star, id_star destination_star, bool use_extended_range) {
         const auto& state = world;
         const auto source = state.stars.find(source_star);
         const auto destination = state.stars.find(destination_star);
         if (source == state.stars.end() || destination == state.stars.end()) return std::nullopt;
         const uint32_t player_index = legacy_world::Slot(player_id);
         const s_route_key key{player_id, source_star, destination_star};
-        auto cached = ai->routes.intermediate.find(key);
-        if (cached != ai->routes.intermediate.end()) {
+        auto cached = ai.routes.intermediate.find(key);
+        if (cached != ai.routes.intermediate.end()) {
             return use_extended_range ? cached->second.extended : cached->second.normal;
         }
 
         s_route_choices choices;
         const s_player* player = &world.players[player_index];
-        const auto& direct_routes = ai->routes.direct;
+        const auto& direct_routes = ai.routes.direct;
         const auto source_row = direct_routes.Find_Row_Index(source_star, player_id);
         const auto destination_offset = direct_routes.Find_Destination(destination_star);
         const auto direct = direct_routes.Find_Cell(source_row, destination_offset);
@@ -41,8 +41,8 @@ namespace AIDATA {
             const auto turns_at_speed = (distance + player->ship_speed - 1) / player->ship_speed;
             if (*direct <= turns_at_speed) {
                 const uint16_t turns = static_cast<uint8_t>(turns_at_speed);
-                const auto destination_assessment = ai->stars.find(destination_star);
-                if (destination_assessment != ai->stars.end() && (destination_assessment->second.in_range.test_slot(player_index))) {
+                const auto destination_assessment = ai.stars.find(destination_star);
+                if (destination_assessment != ai.stars.end() && (destination_assessment->second.in_range.test_slot(player_index))) {
                     choices.normal = s_route{destination_star, turns};
                 }
                 choices.extended = s_route{destination_star, turns};
@@ -53,8 +53,8 @@ namespace AIDATA {
         if (!direct_is_best) {
             for (int32_t index = std::ssize(world.stars) - 1; index >= 0; --index) {
                 const id_star star_id = game::Star_Key_At_Row(world, index);
-                const auto assessment = ai->stars.find(star_id);
-                if (assessment == ai->stars.end()) continue;
+                const auto assessment = ai.stars.find(star_id);
+                if (assessment == ai.stars.end()) continue;
                 const auto& star_assessment = assessment->second;
                 if (star_assessment.in_extended_range.test_slot(player_index)) {
                     const s_star_data* star = &state.stars.at(star_id);
@@ -84,17 +84,17 @@ namespace AIDATA {
                 if (choices.normal && choices.normal->turns <= 1) break;
             }
         }
-        ai->routes.intermediate.emplace(key, choices);
+        ai.routes.intermediate.emplace(key, choices);
         return use_extended_range ? choices.extended : choices.normal;
     }
 
-    std::optional<s_route> Ship_N_Turns_To_Star_With_Intermediate(s_state* ai, game::s_game_state& world, id_ship ship_id, id_star destination_star) {
+    std::optional<s_route> Ship_N_Turns_To_Star_With_Intermediate(s_state& ai, game::s_game_state& world, id_ship ship_id, id_star destination_star) {
         const auto ship_entry = world.ships.find(ship_id);
         const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
         if (!ship || ship->status == 5) return std::nullopt;
         const uint64_t key = Ship_Route_Key(ship_id, destination_star);
-        auto cached = ai->routes.ship_intermediate.find(key);
-        if (cached != ai->routes.ship_intermediate.end()) return cached->second;
+        auto cached = ai.routes.ship_intermediate.find(key);
+        if (cached != ai.routes.ship_intermediate.end()) return cached->second;
 
         std::optional<s_route> result;
         const bool has_stargate = struct_::Read_Bit_Field(ship->d.special_device_flags, 11);
@@ -104,8 +104,8 @@ namespace AIDATA {
             const uint32_t owner = (uint32_t)factions::Legacy_Code(ship->owner);
             for (int32_t index = std::ssize(world.stars) - 1; index >= 0; --index) {
                 const id_star star_id = game::Star_Key_At_Row(world, index);
-                const auto assessment = ai->stars.find(star_id);
-                if (assessment == ai->stars.end()) continue;
+                const auto assessment = ai.stars.find(star_id);
+                if (assessment == ai.stars.end()) continue;
                 const auto& star_assessment = assessment->second;
                 const bool in_range = star_assessment.in_range.test_slot(owner);
                 const bool in_extended_range = star_assessment.in_extended_range.test_slot(owner);
@@ -116,8 +116,8 @@ namespace AIDATA {
                             star->system_special != SYSTEM_SPECIAL_SPACE_MONSTER &&
                             ((star->has_colony.test_slot(owner)) || star->has_colony.none())))) {
                     if (!GEO::Black_Hole_Blocks_Points(world, ship->x, ship->y, star->x, star->y)) {
-                        const auto first_leg = Ship_N_Turns_To(&ai->routes, ship_id, star_id);
-                        const auto second_leg = N_Turns_From_To(&ai->routes, star_id, destination_star, factions::Player(ship->owner));
+                        const auto first_leg = Ship_N_Turns_To(&ai.routes, ship_id, star_id);
+                        const auto second_leg = N_Turns_From_To(&ai.routes, star_id, destination_star, factions::Player(ship->owner));
                         if (first_leg && second_leg) {
                             const uint16_t turns = *first_leg + *second_leg;
                             if (turns <= MAX_CACHED_TRAVEL_TURNS && (!result || turns < result->turns)) {
@@ -137,7 +137,7 @@ namespace AIDATA {
                     ai, world, factions::Player(ship->owner), *source, destination_star, has_stargate);
             }
         }
-        ai->routes.ship_intermediate.emplace(key, result);
+        ai.routes.ship_intermediate.emplace(key, result);
         return result;
     }
 } // namespace AIDATA

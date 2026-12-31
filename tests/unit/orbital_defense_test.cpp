@@ -9,7 +9,7 @@
 #include "doctest/doctest.h"
 
 namespace TEST_ORBITAL_DEFENSE {
-    AIDATA::s_state* State_();
+    AIDATA::s_state& State_();
     void Reset_(game::s_game_state& world, int16_t preferred, bool large_ships);
     extern std::vector<std::string> printed;
     extern uint16_t station_weights[3];
@@ -119,8 +119,8 @@ DOCTEST_TEST_CASE("AI refits pool the captain in the supplied world") {
     auto* candidate = &owner->world;
     *candidate = live;
     candidate->players[0].ship_designs[SHIP_SIZE_SMALL].cost = 200;
-    auto* ai = TEST_ORBITAL_DEFENSE::State_();
-    auto& refit = ai->players[0].refits.emplace_back();
+    auto& ai = TEST_ORBITAL_DEFENSE::State_();
+    auto& refit = ai.players[0].refits.emplace_back();
     refit.ship_id = ship;
     auto& allocations = AIBUILD::rules.strategic.allocation.candidates;
     allocations[0].enabled = false;
@@ -137,7 +137,7 @@ DOCTEST_TEST_CASE("AI refits pool the captain in the supplied world") {
     DOCTEST_CHECK(leader.status == 1);
 
     const auto refitted = std::make_unique<game::s_game_state>(*candidate);
-    ai->players[0].refits = {{ship, 0}};
+    ai.players[0].refits = {{ship, 0}};
     aidudes::Assign_Empire_Building(ai, *base, 0, 0, 35000, 0, game::id_player{0});
     DOCTEST_CHECK(*candidate == *refitted);
 }

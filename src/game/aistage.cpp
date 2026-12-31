@@ -2,7 +2,7 @@
 
 namespace AISTAGE {
 
-    void Compute_Defensive_Stage_Points(AIDATA::s_state* ai, game::s_game_state& world, game::id_player player_id) {
+    void Compute_Defensive_Stage_Points(AIDATA::s_state& ai, game::s_game_state& world, game::id_player player_id) {
         const uint32_t player_idx = legacy_world::Slot(player_id);
         auto& state = world;
         int16_t selected_stagepoint_count = 0;
@@ -26,7 +26,7 @@ namespace AISTAGE {
 
             for (const auto key : state.star_order) {
                 if (!state.stars.at(key).is_stagepoint.test_slot(player_idx)) {
-                    uint32_t weight = ai->stars[key].stage_weights[player_idx];
+                    uint32_t weight = ai.stars[key].stage_weights[player_idx];
                     if (best_weight < weight) {
                         best_weight = weight;
                         best_star = key;
@@ -45,9 +45,9 @@ namespace AISTAGE {
 
                 ++selected_stagepoint_count;
                 for (const auto key : state.star_order) {
-                    auto& weight = ai->stars[key].stage_weights[player_idx];
+                    auto& weight = ai.stars[key].stage_weights[player_idx];
                     if (weight != 0 && !state.stars.at(key).is_stagepoint.test_slot(player_idx)) {
-                        const auto turns = AIDATA::N_Turns_From_To(&ai->routes, best_star, key, player_id);
+                        const auto turns = AIDATA::N_Turns_From_To(&ai.routes, best_star, key, player_id);
                         if (turns && *turns <= 1) weight = 0;
                     }
                 }
@@ -63,7 +63,7 @@ namespace AISTAGE {
                 for (const auto key : state.star_order) {
                     const auto& star = state.stars.at(key);
                     if (game::Has_Player_Colony(star, player_idx)) {
-                        const auto& assessment = ai->stars[key];
+                        const auto& assessment = ai.stars[key];
                         const auto in_range_mask = assessment.in_range;
                         if ((in_range_mask & ~player_bit).any()) {
                             for (int16_t other_player_idx = 0; other_player_idx < world.player_count; ++other_player_idx) {
@@ -94,7 +94,7 @@ namespace AISTAGE {
                             const auto& to = state.stars.at(target_key);
                             if (game::Has_Other_Colonies(to, player_idx)) {
                                 if (GEO::Parsecs_Between_Points(from.x, from.y, to.x, to.y) <= ship_range) {
-                                    uint32_t weight = ai->stars[from.id].base_stage_weights[player_idx];
+                                    uint32_t weight = ai.stars[from.id].base_stage_weights[player_idx];
                                     if (max_weight < weight) {
                                         max_weight = weight;
                                         candidate_star = owned_key;
@@ -108,7 +108,7 @@ namespace AISTAGE {
                 if (candidate_star == game::NO_STAR) {
                     for (const auto key : state.star_order) {
                         if (game::Has_Player_Colony(state.stars.at(key), player_idx)) {
-                            uint32_t weight = ai->stars[key].base_stage_weights[player_idx];
+                            uint32_t weight = ai.stars[key].base_stage_weights[player_idx];
                             if (max_weight <= weight) {
                                 max_weight = weight;
                                 candidate_star = key;

@@ -8,11 +8,11 @@ namespace aidudes {
         std::optional<game::id_player> allocation_peer) {
         auto& world = owner.world;
         const auto& rules = world.rules;
-        AIBUILD::Compute_Empire_Building_Needs(&ai, world, rules.game_difficulty);
-        All_Colony_AI(&ai, owner, rules.game_difficulty, rules.strategic_combat_flag, world.stardate, combat_x, allocation_peer);
+        AIBUILD::Compute_Empire_Building_Needs(ai, world, rules.game_difficulty);
+        All_Colony_AI(ai, owner, rules.game_difficulty, rules.strategic_combat_flag, world.stardate, combat_x, allocation_peer);
     }
 
-    void All_Colony_AI(AIDATA::s_state* ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
+    void All_Colony_AI(AIDATA::s_state& ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, std::optional<game::id_player> allocation_peer) {
         auto& world = owner.world;
         int16_t num_players = (int16_t)world.player_count;
@@ -60,7 +60,7 @@ namespace aidudes {
         }
     }
 
-    void Colony_AI_Given_Tax(AIDATA::s_state* ai, game::s_game& owner, s_ai_colony_context* ctx,
+    void Colony_AI_Given_Tax(AIDATA::s_state& ai, game::s_game& owner, s_ai_colony_context* ctx,
         std::optional<game::id_player> allocation_peer) {
         const auto legacy_player = ctx->i_ai.id;
         if (legacy_player >= MAX_PLAYERS) return;
@@ -85,11 +85,11 @@ namespace aidudes {
         }
     }
 
-    void Colony_AI(AIDATA::s_state* ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
+    void Colony_AI(AIDATA::s_state& ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, game::id_player player_id, std::optional<game::id_player> allocation_peer) {
         auto& world = owner.world;
         const uint32_t player_idx = legacy_world::Slot(player_id);
-        auto& work = ai->players[player_idx].colony_work;
+        auto& work = ai.players[player_idx].colony_work;
         work = {};
         s_ai_colony_context context{player_id, &world.players[player_idx], &work, world, difficulty, strategic_combat, stardate, combat_x};
         s_ai_colony_context* ctx = &context;
@@ -332,7 +332,7 @@ namespace aidudes {
         }
     }
 
-    void __cdecl Assign_Buildings(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, const AIDATA::s_colony_workspace* work) {
+    void __cdecl Assign_Buildings(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, const AIDATA::s_colony_workspace* work) {
         for (const auto& colony : work->colonies) {
             AIBUILD::Assign_Colony_Building(ai, world, difficulty, colony.colony_id, &world.colonies.at(colony.colony_id));
         }

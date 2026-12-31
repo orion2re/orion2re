@@ -13,8 +13,8 @@ namespace {
 } // namespace
 
 namespace TEST_AIBUILD_CONTEXT {
-    AIDATA::s_state* State_() {
-        return &ai;
+    AIDATA::s_state& State_() {
+        return ai;
     }
     void Reset_(game::s_game_state& world) {
         world = game::s_game_state{};

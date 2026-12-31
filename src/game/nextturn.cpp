@@ -34,13 +34,13 @@ namespace NEXTTURN {
         }
 
         RUSS::Mox_Update(owner);
-        if (!AIDATA::Compute_AI_Data(&ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate)) return false;
+        if (!AIDATA::Compute_AI_Data(ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate)) return false;
         diplomac::Prepare_Turn_Diplomacy(world, ai);
         npcdiplo::NPC_Diplomacy(owner);
         diplomac::Diplomacy_Growth(world, ai);
         aileader::Do_AI_Leaders(ai, owner, MOX::Tech_Grant_Context(), true);
         aidudes::Run_Colony_AI(owner, ai, MOX::cur_combat_x, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
-        AIMOVE::Move_All_AI(&ai, world, rules.game_difficulty, rules.strategic_combat_flag,
+        AIMOVE::Move_All_AI(ai, world, rules.game_difficulty, rules.strategic_combat_flag,
             ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
         COLONIZE::All_AI_Colonize(owner);
         aitech::All_AI_Tech_Select(ai, owner, newtech::Installed_Research_Context());

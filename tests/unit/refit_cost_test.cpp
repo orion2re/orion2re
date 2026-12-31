@@ -5,7 +5,7 @@
 
 
 namespace TEST_AIBUILD_CONTEXT {
-    AIDATA::s_state* State_();
+    AIDATA::s_state& State_();
     void Reset_(game::s_game_state& world);
 }
 
@@ -21,15 +21,15 @@ namespace {
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_refit_runtime, "production facts use the supplied colony identity, not its address") {
-    auto* ai = TEST_AIBUILD_CONTEXT::State_();
+    auto& ai = TEST_AIBUILD_CONTEXT::State_();
     constexpr auto id = game::id_colony{0x12345678u};
-    ai->colonies[id] = ai->colonies.at(game::id_colony{0});
-    ai->colonies[id].population_limit = 21;
+    ai.colonies[id] = ai.colonies.at(game::id_colony{0});
+    ai.colonies[id].population_limit = 21;
     s_colony detached = test_colonies::Record(0, world);
     production_rules::s_context context;
     AIBUILD::Build_Production_Context(ai, world, id, &detached, 0, &context);
     DOCTEST_CHECK(context.metrics[production_rules::METRIC_POPULATION_LIMIT] == 21);
-    DOCTEST_CHECK(ai->colonies.size() == 2);
+    DOCTEST_CHECK(ai.colonies.size() == 2);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_refit_runtime, "Food Replicator defaults do not gate eligibility on local food") {
@@ -52,8 +52,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_refit_runtime, "Food Replicator defaults do not gate
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_refit_runtime, "named AI production needs distinguish totals from additional demand") {
-    auto* ai = TEST_AIBUILD_CONTEXT::State_();
-    auto& needs = ai->players[0].build;
+    auto& ai = TEST_AIBUILD_CONTEXT::State_();
+    auto& needs = ai.players[0].build;
     needs.combat_strength.total = 40;
     needs.combat_strength.excluding_queued_builds = 30;
     needs.combat_strength.additional_wanted = 15;
@@ -75,8 +75,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_refit_runtime, "named AI production needs distinguis
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_refit_runtime, "public presence metrics distinguish hostile neutral and treaty-partner players") {
-    auto* ai = TEST_AIBUILD_CONTEXT::State_();
-    auto& neighborhood = ai->stars[legacy_world::Star_Id(0)].neighborhood.per_player[0];
+    auto& ai = TEST_AIBUILD_CONTEXT::State_();
+    auto& neighborhood = ai.stars[legacy_world::Star_Id(0)].neighborhood.per_player[0];
     neighborhood.treaty_partners_in_range = 2;
     neighborhood.neutral_players_in_range = 1;
     neighborhood.hostile_players_in_range = 3;

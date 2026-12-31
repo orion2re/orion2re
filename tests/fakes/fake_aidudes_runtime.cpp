@@ -17,8 +17,8 @@ namespace {
 namespace TEST_AIDUDES {
     std::span<const int32_t, MAX_SHIPS> Ship_Worths_() { return ship_worths; }
     bool colony_researching;
-    AIDATA::s_state* State_() {
-        return &ai;
+    AIDATA::s_state& State_() {
+        return ai;
     }
 
     aidudes::s_ai_colony_context Context_(game::s_game_state& world) {

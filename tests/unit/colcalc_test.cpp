@@ -879,14 +879,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "configured Growth values drive both
         auto& player = world.players[0];
         player.traits[TRAIT_POP_GROWTH_BONUS] = original_value;
         const int16_t original_colony_worth =
-            AIDATA::Colony_Worth_To_Player(&ai, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
+            AIDATA::Colony_Worth_To_Player(ai, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
         const int32_t original_planet_worth =
             AIDATA::Uncolonized_Planet_Worth_To_Player(
                 world, planet, &player);
 
         player.traits[TRAIT_POP_GROWTH_BONUS] = replacement_value;
         const int16_t unmatched_colony_worth =
-            AIDATA::Colony_Worth_To_Player(&ai, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
+            AIDATA::Colony_Worth_To_Player(ai, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
         const int32_t unmatched_planet_worth =
             AIDATA::Uncolonized_Planet_Worth_To_Player(
                 world, planet, &player);
@@ -895,7 +895,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "configured Growth values drive both
 
         configured_value = replacement_value;
         const int16_t configured_colony_worth =
-            AIDATA::Colony_Worth_To_Player(&ai, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
+            AIDATA::Colony_Worth_To_Player(ai, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
         const int32_t configured_planet_worth =
             AIDATA::Uncolonized_Planet_Worth_To_Player(
                 world, planet, &player);

@@ -39,11 +39,11 @@ namespace aidudes {
         }
     }
 
-    void Do_Ship_Upgrade_Cheats(AIDATA::s_state* ai, game::s_game& owner, s_ai_colony_context* ctx) {
+    void Do_Ship_Upgrade_Cheats(AIDATA::s_state& ai, game::s_game& owner, s_ai_colony_context* ctx) {
         const auto legacy_player = ctx->i_ai.id;
         if (legacy_player >= MAX_PLAYERS) return;
         auto& world = ctx->world;
-        auto& refits = ai->players[legacy_world::Slot(ctx->i_ai)].refits;
+        auto& refits = ai.players[legacy_world::Slot(ctx->i_ai)].refits;
         const uint32_t num_entries = (uint32_t)refits.size();
 
         if (ctx->stardate <= 35035 /* 0x88db */) {
@@ -66,7 +66,7 @@ namespace aidudes {
         }
 
         // AI must have a stable empire (at least 2 colonies and sufficient population) to cheat
-        if (ai->players[legacy_world::Slot(ctx->i_ai)].empire.colony_count < 2) {
+        if (ai.players[legacy_world::Slot(ctx->i_ai)].empire.colony_count < 2) {
             upgrade_count = 0;
         } else {
             int32_t total_pop = ctx->p_ai->total_pop;
@@ -93,7 +93,7 @@ namespace aidudes {
             const game::id_star location = *orbit;
 
             // Skip ships in systems with incoming human activity
-            if (ai->stars[location].enroute_human_ships[3] != 0) {
+            if (ai.stars[location].enroute_human_ships[3] != 0) {
                 continue;
             }
 

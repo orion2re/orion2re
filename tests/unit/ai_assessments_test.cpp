@@ -918,11 +918,11 @@ DOCTEST_TEST_CASE("detached AI buying charges only its own budget once and uses 
     const auto live_player = live.players[0];
     const auto live_seed = live.random_seed;
     world->random_seed = 0;
-    AIBUILD::Empire_Buy_Outright(&ai, *world, game::id_player{0});
+    AIBUILD::Empire_Buy_Outright(ai, *world, game::id_player{0});
     DOCTEST_CHECK(world->players[0].bc == 1000 - expected_cost);
     DOCTEST_CHECK(static_cast<int>(order.bought_outright) == 50);
     DOCTEST_CHECK(COLCALC::Colony_N_Turns_To_Produce(*world, &order) == 10);
-    AIBUILD::Empire_Buy_Outright(&ai, *world, game::id_player{0});
+    AIBUILD::Empire_Buy_Outright(ai, *world, game::id_player{0});
     DOCTEST_CHECK(world->players[0].bc == 1000 - expected_cost);
     DOCTEST_CHECK(live.players[0] == live_player);
     DOCTEST_CHECK(live.colonies == live_colonies);
@@ -936,7 +936,7 @@ DOCTEST_TEST_CASE("detached AI buying charges only its own budget once and uses 
         other.producing[0] = game::Queued_Ship_Product(hull);
         other.production_spent = 50;
         other.production[ECON_INDUSTRY] = 5;
-        AIBUILD::Empire_Buy_Outright(&ai, live, game::id_player{0});
+        AIBUILD::Empire_Buy_Outright(ai, live, game::id_player{0});
         DOCTEST_CHECK(live.players[0].bc == 9000 - COLCALC::Production_Cost_To_Buy(200, 50));
         DOCTEST_CHECK(*world == *first_after);
     }
@@ -974,7 +974,7 @@ DOCTEST_TEST_CASE("detached autobuild eligibility uses its own tech and system q
     choice.weight.base = choice.weight.clamp.maximum = 100;
     AIBUILD::rules.autobuild.cutoff.mode = production_rules::CUTOFF_DISABLED;
     AIDATA::s_state ai{};
-    AIBUILD::Assign_Colony_New_Building(&ai, *world, GAME_DIFFICULTY_TUTOR, *colony, &target);
+    AIBUILD::Assign_Colony_New_Building(ai, *world, GAME_DIFFICULTY_TUTOR, *colony, &target);
     DOCTEST_CHECK(target.producing[0] == BUILDING_ARTEMIS_SYSTEM_NET);
     DOCTEST_CHECK(live.colonies.at(*colony).producing[0] != BUILDING_ARTEMIS_SYSTEM_NET);
     auto& terraforming = TECHDATA::buildings[BUILDING_TERRAFORMING];
@@ -1081,7 +1081,7 @@ DOCTEST_TEST_CASE("Doom Star refresh and instant upgrade use the detached player
         ai.players[0].refits.push_back({key, 500});
         const auto seed = live.random_seed;
         world->random_seed = 1;
-        aidudes::Do_Ship_Upgrade_Cheats(&ai, *owner, &ctx);
+        aidudes::Do_Ship_Upgrade_Cheats(ai, *owner, &ctx);
         DOCTEST_CHECK(world->random_seed == 2524885223u);
         DOCTEST_CHECK(live.random_seed == seed);
         DOCTEST_CHECK(ai.players[0].refits.empty());
@@ -1186,7 +1186,7 @@ DOCTEST_TEST_CASE("colony AI classifies, sorts and recalculates the supplied col
     const auto old_player = live.players[0];
 
     AIDATA::s_state ai{};
-    aidudes::All_Colony_AI(&ai, *ai_owner, GAME_DIFFICULTY_TUTOR, 0, 35000, 0);
+    aidudes::All_Colony_AI(ai, *ai_owner, GAME_DIFFICULTY_TUTOR, 0, 35000, 0);
     const auto& work = ai.players[0].colony_work;
     DOCTEST_CHECK(work.complete);
     DOCTEST_REQUIRE(work.colonies.size() == 2);
@@ -1318,7 +1318,7 @@ DOCTEST_TEST_CASE("detached empire production recalculates the world whose order
     const auto live_colony = live.colonies.at(*colony);
     const auto live_player = live.players[0];
     AIDATA::s_state ai{};
-    aidudes::Assign_Empire_Building(&ai, *ai_owner, 0, 0, 35000, 0, game::id_player{0});
+    aidudes::Assign_Empire_Building(ai, *ai_owner, 0, 0, 35000, 0, game::id_player{0});
     DOCTEST_CHECK(draft.food2_per_farmer == 8);
     DOCTEST_CHECK(live.colonies.at(*colony) == live_colony);
     DOCTEST_CHECK(live.players[0] == live_player);
@@ -1369,7 +1369,7 @@ DOCTEST_TEST_CASE("detached empire production queues a new hull without allocati
     const auto live_next_id = live.next_ship_id;
     const auto live_seed = live.random_seed;
     world->random_seed = 0;
-    aidudes::Assign_Empire_Building(&ai, *ai_owner, 0, 1, 35000, 0, game::id_player{0});
+    aidudes::Assign_Empire_Building(ai, *ai_owner, 0, 1, 35000, 0, game::id_player{0});
     const auto key = game::Queued_Ship_Key(order.producing[0]);
     DOCTEST_REQUIRE(key == game::id_ship{90000});
     DOCTEST_REQUIRE(world->ships.contains(key));
@@ -1533,7 +1533,7 @@ DOCTEST_TEST_CASE("attack forecast buys queued reinforcements at the supplied sh
         world->players[1].bc = budget;
         int8_t attack_type = 0;
         uint8_t flee = 0;
-        AIMOVE::Compute_Attack_Worthiness(&ai, &ctx, *colony, std::span{&attacker, 1}, 1, &attack_type, &flee, nullptr, 0);
+        AIMOVE::Compute_Attack_Worthiness(ai, &ctx, *colony, std::span{&attacker, 1}, 1, &attack_type, &flee, nullptr, 0);
         return flee != 0;
     };
     DOCTEST_CHECK_FALSE(would_flee(cheap));
@@ -1748,7 +1748,7 @@ DOCTEST_TEST_CASE("detached route caches and high-level planning share supplied 
     live_geometry.nebulas[0] = {300, 0, 0};
     live_geometry.nebula_count = 1;
     AIDATA::s_state ai{};
-    DOCTEST_REQUIRE(AIDATA::Compute_AI_Data(&ai, *world, GAME_DIFFICULTY_TUTOR, 0, 35000));
+    DOCTEST_REQUIRE(AIDATA::Compute_AI_Data(ai, *world, GAME_DIFFICULTY_TUTOR, 0, 35000));
     DOCTEST_CHECK(AIDATA::N_Turns_From_To(&ai.routes, *source, *target, player.id).value_or(0) == 3);
     DOCTEST_CHECK(ai.routes.ship_direct.Find(ship_key, *alternate).value_or(0) == 2);
     AIMOVE::s_ai_movement_context ctx{player.id, &player, nullptr, *world, 0, 0, ai.planning};
@@ -2872,7 +2872,7 @@ DOCTEST_TEST_CASE("star assessments name treaty partners and hostile players by 
     players[0].treaty[1] = 1;
     players[0].treaty[2] = 4;
     AIDATA::s_state ai;
-    AIDATA::Compute_Star_Player_Range_Info(&ai, world);
+    AIDATA::Compute_Star_Player_Range_Info(ai, world);
     const auto& assessment = ai.stars.at(Star_Id(0)).neighborhood.per_player[0];
     DOCTEST_CHECK(assessment.treaty_partners_in_range == 1);
     DOCTEST_CHECK(assessment.hostile_players_in_range == 1);
@@ -2927,9 +2927,9 @@ DOCTEST_TEST_CASE("AI strength lookup does not narrow a ship identity to a legac
     world.player_count = 2;
     test_stars::Set(0, stars[0], world);
     const auto faction = game::owner_bitmap{}.set(1);
-    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(&ai, world, 0, ship_id, faction, Star_Id(0)) == 123);
+    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(ai, world, 0, ship_id, faction, Star_Id(0)) == 123);
     test_stars::Record(0, world).in_nebula = 1;
-    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(&ai, world, 0, ship_id, faction, Star_Id(0)) == 277);
+    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(ai, world, 0, ship_id, faction, Star_Id(0)) == 277);
     DOCTEST_CHECK(ai.ships.size() == 2);
 }
 
@@ -2950,7 +2950,7 @@ DOCTEST_TEST_CASE("range assessments use the supplied star keys, parents, and co
     state.player_count = 1;
     auto& world = state;
     AIDATA::s_state ai;
-    AIDATA::Compute_Star_Player_Range_Info(&ai, world);
+    AIDATA::Compute_Star_Player_Range_Info(ai, world);
     DOCTEST_CHECK(ai.stars.at(home).neighborhood.per_player[0].covering_colony_count == 1);
     DOCTEST_CHECK(ai.stars.at(far).neighborhood.per_player[0].covering_colony_count == 1);
 
@@ -2985,7 +2985,7 @@ DOCTEST_TEST_CASE("AI staging and officer assignment use keyed systems in their 
     AIDATA::s_state ai;
     ai.stars[home].stage_weights[0] = 5;
     ai.stars[other].stage_weights[0] = 10;
-    AISTAGE::Compute_Defensive_Stage_Points(&ai, world, Player_Id(0));
+    AISTAGE::Compute_Defensive_Stage_Points(ai, world, Player_Id(0));
     DOCTEST_CHECK(player.offensive_stagepoint == other);
     std::reverse(state.star_order.begin(), state.star_order.end());
     state.star_order_sorted = false;
@@ -3027,8 +3027,8 @@ DOCTEST_TEST_CASE("colony proximity scores do not depend on star rows") {
     ai.stars[distant].neighborhood.per_player[0].covering_colony_count = 1;
     ai.stars[hole].neighborhood.per_player[0].covering_colony_count = 1;
     const auto check_scores = [&] {
-        DOCTEST_CHECK(AIDATA::Proximity_Worth_To_Player(&ai, world, settings.game_difficulty, &colony, &players[0]) == 140);
-        DOCTEST_CHECK(AIDATA::Proximity_Worth_To_Player(&ai, world, settings.game_difficulty, &colony, &players[1]) == 250);
+        DOCTEST_CHECK(AIDATA::Proximity_Worth_To_Player(ai, world, settings.game_difficulty, &colony, &players[0]) == 140);
+        DOCTEST_CHECK(AIDATA::Proximity_Worth_To_Player(ai, world, settings.game_difficulty, &colony, &players[1]) == 250);
     };
     check_scores();
     state.star_order = {hole, distant, near, home};

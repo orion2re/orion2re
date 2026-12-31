@@ -38,7 +38,7 @@ namespace AIBUILD {
         return 100;
     }
 
-    void Build_Production_Context(AIDATA::s_state*, game::s_game_state&, game::id_colony, const s_colony*, int32_t, production_rules::s_context* context) {
+    void Build_Production_Context(AIDATA::s_state&, game::s_game_state&, game::id_colony, const s_colony*, int32_t, production_rules::s_context* context) {
         *context = {};
     }
 
@@ -57,8 +57,8 @@ namespace DESIGN {
 }
 
 namespace TEST_ORBITAL_DEFENSE {
-    AIDATA::s_state* State_() {
-        return &ai;
+    AIDATA::s_state& State_() {
+        return ai;
     }
     std::vector<std::string> printed;
     uint16_t station_weights[3];
@@ -156,7 +156,7 @@ namespace EVENTS {
 } // namespace EVENTS
 
 namespace AIMOVE {
-    std::optional<game::id_planet> Best_Uncolonized_Undestined_Planet(AIDATA::s_state*, game::s_game_state&, int16_t, int16_t, game::id_player) {
+    std::optional<game::id_planet> Best_Uncolonized_Undestined_Planet(AIDATA::s_state&, game::s_game_state&, int16_t, int16_t, game::id_player) {
         return std::nullopt;
     }
 } // namespace AIMOVE

@@ -55,7 +55,7 @@ namespace COLCALC {
             (current_product == COLONY_PRODUCTION_HOUSING ||
                 current_product == COLONY_PRODUCTION_TRADE_GOODS ||
                 current_product == COLONY_PRODUCTION_NONE)) {
-            AIBUILD::Player_Colony_Autobuild(&ai, state, state.rules.game_difficulty, colony_id, colony);
+            AIBUILD::Player_Colony_Autobuild(ai, state, state.rules.game_difficulty, colony_id, colony);
         }
 
         colony->just_produced = COLONY_PRODUCTION_NONE;
@@ -3880,7 +3880,7 @@ namespace COLCALC {
 
                 if (colony->producing[0] == COLONY_PRODUCTION_NONE &&
                     BUILD_QUEUE::Is_Legacy_Autobuild(colony->auto_building)) {
-                    AIBUILD::Player_Colony_Autobuild(&ai, state, state.rules.game_difficulty, colony_id, colony);
+                    AIBUILD::Player_Colony_Autobuild(ai, state, state.rules.game_difficulty, colony_id, colony);
                     build_msg.u.colony.c.build.auto_build_wording = 1;
                 }
 

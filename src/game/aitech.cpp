@@ -299,7 +299,7 @@ namespace aitech {
             // Check for Colonization status
             bool can_colonize =
                 (plr->tech_applications[TECH_APP_THORIUM_FUEL_CELLS] == TECH_RESEARCH_STATUS_RESEARCHED) ||
-                AIMOVE::Best_Uncolonized_Undestined_Planet(&ai, world, difficulty, strategic_combat, plr->id).has_value();
+                AIMOVE::Best_Uncolonized_Undestined_Planet(ai, world, difficulty, strategic_combat, plr->id).has_value();
 
             plr_info->colonization_idle = can_colonize ? 0 : 1;
         }

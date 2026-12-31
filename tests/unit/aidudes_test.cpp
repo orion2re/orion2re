@@ -7,7 +7,7 @@
 
 namespace TEST_AIDUDES {
     extern bool colony_researching;
-    AIDATA::s_state* State_();
+    AIDATA::s_state& State_();
     aidudes::s_ai_colony_context Context_(game::s_game_state& world);
     void Reset_(game::s_game_state& world);
     void Reset_Maintenance_Scrap_(game::s_game_state& world, bool add_replacement);

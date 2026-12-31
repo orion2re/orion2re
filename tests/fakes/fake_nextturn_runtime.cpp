@@ -168,8 +168,8 @@ namespace SHIPS {
 namespace AIDATA {
     s_state state;
     const char* Validate_Inputs(const game::s_game_state&) { return TEST_NEXTTURN::invalid_inputs ? "test invalid input" : nullptr; }
-    void Reset(s_state* ai) { *ai = {}; }
-    bool Compute_AI_Data(s_state*, game::s_game_state&, int16_t, int16_t, int32_t) {
+    void Reset(s_state& ai) { ai = {}; }
+    bool Compute_AI_Data(s_state&, game::s_game_state&, int16_t, int16_t, int32_t) {
         TEST_NEXTTURN::ai_service_order.emplace_back("ai_data");
         return true;
     }
@@ -205,7 +205,7 @@ namespace aidudes {
 }
 
 namespace AIMOVE {
-    void Move_All_AI(AIDATA::s_state*, game::s_game_state&, int16_t, int16_t, std::optional<game::id_player>) {}
+    void Move_All_AI(AIDATA::s_state&, game::s_game_state&, int16_t, int16_t, std::optional<game::id_player>) {}
 }
 
 namespace COLONIZE {

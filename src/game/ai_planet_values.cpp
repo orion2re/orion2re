@@ -21,7 +21,7 @@ namespace AIDATA {
         return Star_In_Range(target->second, source->second, exit != stars.end() ? &exit->second : nullptr, max_range_parsecs);
     }
 
-    int16_t __cdecl Proximity_Worth_To_Player(s_state* ai, game::s_game_state& world, int16_t difficulty, s_colony* colony, s_player* evaluating_player) {
+    int16_t __cdecl Proximity_Worth_To_Player(s_state& ai, game::s_game_state& world, int16_t difficulty, s_colony* colony, s_player* evaluating_player) {
         if (difficulty == GAME_DIFFICULTY_TUTOR) {
             return 0;
         }
@@ -48,8 +48,8 @@ namespace AIDATA {
         if (evaluating_player_idx == owner_idx) {
             for (const auto& [id, star] : stars) {
                 if (star.spectral_class == STAR_CLASS_BLACK_HOLE || !Star_In_Range(star, source->second, exit_star, ship_range)) continue;
-                const auto assessment = ai->stars.find(id);
-                if (assessment == ai->stars.end()) continue;
+                const auto assessment = ai.stars.find(id);
+                if (assessment == ai.stars.end()) continue;
                 const auto covering_colonies = assessment->second.neighborhood.per_player[owner_idx].covering_colony_count;
                 if (covering_colonies == 0) continue;
                 const int score = game::Has_Other_Colonies(star, owner_idx) ? 120 : 80;
@@ -59,8 +59,8 @@ namespace AIDATA {
             uint32_t min_eta = 10000;
             for (const auto& [id, star] : stars) {
                 if (!game::Has_Player_Colony(star, evaluating_player_idx) || !Star_In_Range(star, source->second, exit_star, ship_range)) continue;
-                const auto assessment = ai->stars.find(id);
-                if (assessment == ai->stars.end()) continue;
+                const auto assessment = ai.stars.find(id);
+                if (assessment == ai.stars.end()) continue;
                 const auto covering_colonies = assessment->second.neighborhood.per_player[owner_idx].covering_colony_count;
                 if (covering_colonies == 0) continue;
                 total_worth += static_cast<int16_t>(100 / covering_colonies);
@@ -75,10 +75,10 @@ namespace AIDATA {
         return total_worth;
     }
 
-    int16_t __cdecl Colony_Worth_To_Player(s_state* ai, game::s_game_state& world, int16_t difficulty, id_colony colony_idx, s_colony* colony, s_player* evaluating_player) {
+    int16_t __cdecl Colony_Worth_To_Player(s_state& ai, game::s_game_state& world, int16_t difficulty, id_colony colony_idx, s_colony* colony, s_player* evaluating_player) {
         int16_t evaluating_player_idx = (int16_t)(evaluating_player->id.id);
         s_planet_data* planet = &world.planets.at(colony->planet_id);
-        const auto race_index = ai->colonies[colony_idx].dominant_race.id;
+        const auto race_index = ai.colonies[colony_idx].dominant_race.id;
         if (race_index >= MAX_PLAYERS) return 0;
         const int16_t colony_race = race_index;
         s_player* race_player = &world.players[colony_race];

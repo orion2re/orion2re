@@ -86,10 +86,10 @@ namespace AIBUILD {
     /** Computes build-related needs for one AI player.
      * @param player_idx Player index to evaluate.
      */
-    void Compute_Needs(AIDATA::s_state* ai, game::s_game_state& world, game::id_player player_idx);
+    void Compute_Needs(AIDATA::s_state& ai, game::s_game_state& world, game::id_player player_idx);
 
     /** Recomputes empire-wide build needs for all AI players. */
-    void __cdecl Compute_Empire_Building_Needs(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty);
+    void __cdecl Compute_Empire_Building_Needs(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty);
 
     /** Returns the highest hostile treaty state currently affecting a player.
      * @param player_idx Player index to inspect.
@@ -110,7 +110,7 @@ namespace AIBUILD {
     /** Buys out eligible colony production for one player while funds allow.
      * @param player_idx Player index whose colonies may buy production outright.
      */
-    void Empire_Buy_Outright(AIDATA::s_state* ai, game::s_game_state& world, game::id_player player_idx);
+    void Empire_Buy_Outright(AIDATA::s_state& ai, game::s_game_state& world, game::id_player player_idx);
 
     /** Marks which buildings a colony is currently allowed to construct.
      * @param colony Colony to inspect.
@@ -122,24 +122,24 @@ namespace AIBUILD {
      * @param colony Colony being evaluated.
      * @param building_id Building or product id to score.
      */
-    int16_t __cdecl Colony_Building_Score(AIDATA::s_state* ai, game::s_game_state& world, game::id_colony colony_id, struct s_colony* colony, int16_t building_id);
+    int16_t __cdecl Colony_Building_Score(AIDATA::s_state& ai, game::s_game_state& world, game::id_colony colony_id, struct s_colony* colony, int16_t building_id);
 
     /** Builds normalized deterministic production facts for one colony.
      * @param colony Colony to inspect.
      * @param war_level Effective strategic war level, or minus one to calculate it.
      * @param context Output production context.
      */
-    void Build_Production_Context(AIDATA::s_state* ai, game::s_game_state& world, game::id_colony colony_id, const struct s_colony* colony, int32_t war_level, production_rules::s_context* context);
+    void Build_Production_Context(AIDATA::s_state& ai, game::s_game_state& world, game::id_colony colony_id, const struct s_colony* colony, int32_t war_level, production_rules::s_context* context);
 
     /** Reassigns colony production when the current build should be replaced.
      * @param colony Colony whose production is being checked.
      */
-    void __cdecl Assign_Colony_Building(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, game::id_colony colony_id, struct s_colony* colony);
+    void __cdecl Assign_Colony_Building(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, game::id_colony colony_id, struct s_colony* colony);
 
     /** Chooses a new production target for a colony.
      * @param colony Colony whose production is being assigned.
      */
-    void __cdecl Assign_Colony_New_Building(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, game::id_colony colony_id, struct s_colony* colony);
+    void __cdecl Assign_Colony_New_Building(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, game::id_colony colony_id, struct s_colony* colony);
 
     /** Returns whether a colony contains foreign population from a treaty partner.
      * @param colony Colony to inspect.
@@ -167,5 +167,5 @@ namespace AIBUILD {
     /** Assigns a fresh autobuild target without recalculating current-turn production.
      * @param colony Colony to update.
      */
-    void __cdecl Player_Colony_Autobuild(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, game::id_colony colony_id, s_colony* colony);
+    void __cdecl Player_Colony_Autobuild(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, game::id_colony colony_id, s_colony* colony);
 } // namespace AIBUILD

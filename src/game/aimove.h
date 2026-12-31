@@ -79,7 +79,7 @@ namespace AIMOVE {
      * Runs the full movement phase for one AI empire.
      * @param player_idx AI player to process.
      */
-    void Move_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_idx);
+    void Move_AI(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_idx);
 
     int __cdecl Sort_colonizable(const void* a, const void* b);
 
@@ -113,7 +113,7 @@ namespace AIMOVE {
     int8_t AI_May_Attack_Player(game::s_game_state& world, id_player player_idx, id_player target_idx);
 
     uint16_t Compute_Attack_Worthiness(
-        AIDATA::s_state* ai, s_ai_movement_context* ctx,
+        AIDATA::s_state& ai, s_ai_movement_context* ctx,
         id_colony colony_idx,
         std::span<const id_ship> ships,
         uint8_t eta,
@@ -126,11 +126,11 @@ namespace AIMOVE {
 
     int32_t N_Enemy_Stars_Reachable(game::s_game_state& world, id_player player, id_player enemy, id_star source_star);
 
-    void __cdecl Intercept_Invaders(AIDATA::s_state* ai, s_ai_movement_context* ctx);
+    void __cdecl Intercept_Invaders(AIDATA::s_state& ai, s_ai_movement_context* ctx);
 
-    void __cdecl Interceptions(AIDATA::s_state* ai, s_ai_movement_context* ctx, s_interception_target* intercepts, int* count, const std::unordered_map<id_star, uint32_t>* star_to_intercept_idx, int is_desperate);
+    void __cdecl Interceptions(AIDATA::s_state& ai, s_ai_movement_context* ctx, s_interception_target* intercepts, int* count, const std::unordered_map<id_star, uint32_t>* star_to_intercept_idx, int is_desperate);
 
-    void Assign_New_Colony_Ship_Destinations(AIDATA::s_state* ai, s_ai_movement_context* ctx, std::vector<AIDATA::s_colonization_candidate>* planets);
+    void Assign_New_Colony_Ship_Destinations(AIDATA::s_state& ai, s_ai_movement_context* ctx, std::vector<AIDATA::s_colonization_candidate>* planets);
 
     bool Star_Has_Monster(game::s_game_state& world, id_star star_idx);
 
@@ -138,20 +138,20 @@ namespace AIMOVE {
 
     std::optional<uint32_t> I_Soonest_Enemy_Colony_Ship(game::s_game_state& world, std::span<const id_ship> ships, id_star target_location);
 
-    bool Dispatch_Escorted_Colony_Ship(AIDATA::s_state* ai, s_ai_movement_context* ctx, std::vector<id_ship>* colony_ships, id_star star_idx, int16_t max_turns);
+    bool Dispatch_Escorted_Colony_Ship(AIDATA::s_state& ai, s_ai_movement_context* ctx, std::vector<id_ship>* colony_ships, id_star star_idx, int16_t max_turns);
 
-    void __cdecl Move_Transports(AIDATA::s_state* ai, s_ai_movement_context* ctx);
+    void __cdecl Move_Transports(AIDATA::s_state& ai, s_ai_movement_context* ctx);
 
-    void __cdecl Move_To_Stage_Points(AIDATA::s_state* ai, s_ai_movement_context* ctx);
+    void __cdecl Move_To_Stage_Points(AIDATA::s_state& ai, s_ai_movement_context* ctx);
 
-    void __cdecl Move_To_Unexplored_Stars(AIDATA::s_state* ai, s_ai_movement_context* ctx);
+    void __cdecl Move_To_Unexplored_Stars(AIDATA::s_state& ai, s_ai_movement_context* ctx);
 
     void Move_NPCs(game::s_game_state& world, std::optional<game::id_player> allocation_peer = std::nullopt);
 
     int __cdecl Sort_npc_dests(const void* a, const void* b);
 
 
-    void Move_All_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat,
+    void Move_All_AI(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat,
         std::optional<game::id_player> allocation_peer);
 
     /**
@@ -164,23 +164,23 @@ namespace AIMOVE {
      * Gathers all currently colonizable planets within the AI player's extended range.
      * @param candidates Output list of candidate planets.
      */
-    void Get_Colonizable_Planets(AIDATA::s_state* ai, s_ai_movement_context* ctx, std::vector<AIDATA::s_colonization_candidate>* candidates);
+    void Get_Colonizable_Planets(AIDATA::s_state& ai, s_ai_movement_context* ctx, std::vector<AIDATA::s_colonization_candidate>* candidates);
 
-    void Gather_Player_Ships_At_Star(AIDATA::s_state* ai, s_ai_movement_context* ctx, id_player player_id, id_star star_id, std::vector<id_ship>* ships);
+    void Gather_Player_Ships_At_Star(AIDATA::s_state& ai, s_ai_movement_context* ctx, id_player player_id, id_star star_id, std::vector<id_ship>* ships);
 
-    void __cdecl Gather_Intercepting_Ships(AIDATA::s_state* ai, s_ai_movement_context* ctx, id_ship* ships_list, int32_t* ship_count, const std::unordered_map<id_star, uint32_t>* intercept_map);
+    void __cdecl Gather_Intercepting_Ships(AIDATA::s_state& ai, s_ai_movement_context* ctx, id_ship* ships_list, int32_t* ship_count, const std::unordered_map<id_star, uint32_t>* intercept_map);
 
-    void __cdecl Knock_Out_Impossible_Interceptions(AIDATA::s_state* ai, s_ai_movement_context* ctx, s_interception_target* intercepts, int* count, int keep_one_entry);
+    void __cdecl Knock_Out_Impossible_Interceptions(AIDATA::s_state& ai, s_ai_movement_context* ctx, s_interception_target* intercepts, int* count, int keep_one_entry);
 
-    uint16_t __cdecl Ship_Min_Strength_Versus_Players_At_Star(AIDATA::s_state* ai, game::s_game_state& world, int16_t strategic_combat, id_ship ship_idx, game::owner_bitmap player_mask, id_star star_idx);
+    uint16_t __cdecl Ship_Min_Strength_Versus_Players_At_Star(AIDATA::s_state& ai, game::s_game_state& world, int16_t strategic_combat, id_ship ship_idx, game::owner_bitmap player_mask, id_star star_idx);
 
     std::optional<s_threat> Player_Threatens_Player(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_id, id_player target_player_id);
 
-    std::optional<id_planet> Best_Uncolonized_Undestined_Planet(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_idx);
+    std::optional<id_planet> Best_Uncolonized_Undestined_Planet(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_idx);
 
-    uint32_t __cdecl Ship_Rough_Strength_At_Star(AIDATA::s_state* ai, s_ai_movement_context* ctx, id_ship ship_idx, id_star star_idx);
+    uint32_t __cdecl Ship_Rough_Strength_At_Star(AIDATA::s_state& ai, s_ai_movement_context* ctx, id_ship ship_idx, id_star star_idx);
 
-    void __cdecl Get_Enemy_Strength_On_Turn(AIDATA::s_state* ai, s_ai_movement_context* ctx, id_star star_id, int* turn_strengths, int* cumulative_strengths);
+    void __cdecl Get_Enemy_Strength_On_Turn(AIDATA::s_state& ai, s_ai_movement_context* ctx, id_star star_id, int* turn_strengths, int* cumulative_strengths);
 
     int Number_Of_Attacks_Underway(game::s_game_state& world, id_player player_idx, id_player target_idx);
 
@@ -193,7 +193,7 @@ namespace AIMOVE {
      */
     std::optional<AIDATA::s_route> Move_Ships_With_Possible_Intermediate(s_ai_movement_context* ctx, std::span<const id_ship> ships, id_star destination_star);
 
-    int32_t Enemy_Colony_Worth_To_Player(AIDATA::s_state* ai, game::s_game_state& world, id_colony colony_idx, id_player player_idx);
+    int32_t Enemy_Colony_Worth_To_Player(AIDATA::s_state& ai, game::s_game_state& world, id_colony colony_idx, id_player player_idx);
 
     int __cdecl Sort_candidate_stars(void* context, const void* candidate_star_a, const void* candidate_star_b);
 } // namespace AIMOVE

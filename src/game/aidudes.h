@@ -60,12 +60,12 @@ namespace aidudes {
     /**
      * Opportunistically upgrades eligible AI ships using the current refit tables.
      */
-    void Do_Ship_Upgrade_Cheats(AIDATA::s_state* ai, game::s_game& owner, s_ai_colony_context* ctx);
+    void Do_Ship_Upgrade_Cheats(AIDATA::s_state& ai, game::s_game& owner, s_ai_colony_context* ctx);
 
     /**
      * Runs the colony-allocation passes after tax policy has already been chosen.
      */
-    void Colony_AI_Given_Tax(AIDATA::s_state* ai, game::s_game& owner, s_ai_colony_context* ctx,
+    void Colony_AI_Given_Tax(AIDATA::s_state& ai, game::s_game& owner, s_ai_colony_context* ctx,
         std::optional<game::id_player> allocation_peer = std::nullopt);
 
 
@@ -113,7 +113,7 @@ namespace aidudes {
      * Selects a shared emergency build project for colonies with open queues.
      * @param player_idx Player whose colonies are being updated.
      */
-    void Assign_Empire_Building(AIDATA::s_state* ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
+    void Assign_Empire_Building(AIDATA::s_state& ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, game::id_player player_idx, std::optional<game::id_player> allocation_peer = std::nullopt);
 
     /**
@@ -130,13 +130,13 @@ namespace aidudes {
      * Runs the full colony-AI pass for one player.
      * @param player_idx AI player index to process.
      */
-    void Colony_AI(AIDATA::s_state* ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
+    void Colony_AI(AIDATA::s_state& ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, game::id_player player_idx, std::optional<game::id_player> allocation_peer = std::nullopt);
 
     /**
      * Runs colony AI for every active player.
      */
-    void All_Colony_AI(AIDATA::s_state* ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
+    void All_Colony_AI(AIDATA::s_state& ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, std::optional<game::id_player> allocation_peer = std::nullopt);
 
     void Run_Colony_AI(game::s_game& owner, AIDATA::s_state& ai, int16_t combat_x,
@@ -145,7 +145,7 @@ namespace aidudes {
     /**
      * Lets the building AI finalize per-colony build choices after empire-wide decisions.
      */
-    void __cdecl Assign_Buildings(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, const AIDATA::s_colony_workspace* work);
+    void __cdecl Assign_Buildings(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, const AIDATA::s_colony_workspace* work);
 
     int __cdecl Sort_Pops_R_I(void* context, const void* p1, const void* p2);
 } // namespace aidudes

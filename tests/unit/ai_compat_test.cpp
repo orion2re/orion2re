@@ -30,9 +30,9 @@ DOCTEST_TEST_CASE("coverage counts do not wrap at the old byte boundary") {
         }
         for (uint32_t i = 0; i < 52; ++i) test_stars::Record(i, roster).wormhole_star_id = game::NO_STAR;
         auto& world = roster;
-        AIDATA::Compute_Star_Player_Range_Info(&ai, world);
+        AIDATA::Compute_Star_Player_Range_Info(ai, world);
         DOCTEST_CHECK(ai.stars.at(Star_Id(0)).neighborhood.per_player[0].covering_colony_count == (uint32_t)count);
-        const int16_t worth = AIDATA::Proximity_Worth_To_Player(&ai, world, settings.game_difficulty, &colonies[0], &player);
+        const int16_t worth = AIDATA::Proximity_Worth_To_Player(ai, world, settings.game_difficulty, &colonies[0], &player);
         DOCTEST_CHECK(worth == (count == 1 ? 52 * 80 : 0));
     }
 }

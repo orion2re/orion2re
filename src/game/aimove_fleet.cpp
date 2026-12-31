@@ -6,16 +6,16 @@
 #include "ship_ids.h"
 
 namespace AIMOVE {
-    void Gather_Player_Ships_At_Star(AIDATA::s_state* ai, s_ai_movement_context* ctx, id_player player_id, id_star star_id, std::vector<id_ship>* ships) {
+    void Gather_Player_Ships_At_Star(AIDATA::s_state& ai, s_ai_movement_context* ctx, id_player player_id, id_star star_id, std::vector<id_ship>* ships) {
         auto& world = ctx->world;
         ships->clear();
         s_player* p_ai = ctx->player;
-        const auto* group = ai->players[legacy_world::Slot(player_id)].Find_Combat_Ships(star_id);
+        const auto* group = ai.players[legacy_world::Slot(player_id)].Find_Combat_Ships(star_id);
         if (group == nullptr || group->next == group->end) {
             return;
         }
         uint32_t index = group->next;
-        if (const auto key = ai->combat_ships[index]; [&] { const auto entry = world.ships.find(key); return entry == world.ships.end() ? nullptr : &entry->second; }()) {
+        if (const auto key = ai.combat_ships[index]; [&] { const auto entry = world.ships.find(key); return entry == world.ships.end() ? nullptr : &entry->second; }()) {
             ships->push_back(key);
         }
 
@@ -25,7 +25,7 @@ namespace AIMOVE {
                 break;
             }
 
-            const auto ship_id = ai->combat_ships[index];
+            const auto ship_id = ai.combat_ships[index];
             const auto ship_entry = world.ships.find(ship_id);
             const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (!ship) continue;
