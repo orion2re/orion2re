@@ -29,13 +29,6 @@ void Legacy_Qsort(void* base, size_t count, size_t width, legacy_qsort_compare c
 namespace {
     s_combat_data combat_data[MAX_COMBAT_SHIPS];
     s_missile missiles[MAX_COMBAT_FLYERS];
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        rows.resize(MAX_COMBAT_SHIPS);
-        return rows;
-    }();
-    auto& players = game::current_state.players;
-    test_colonies::Slots<1> colonies;
 
     int16_t engineer_bonus[MAX_PLAYERS];
     int16_t repair_amount[4];
@@ -58,31 +51,27 @@ namespace {
 }
 
 namespace TEST_COMBAT_REPAIR {
-    static game::id_ship Bind_Ship(int row) {
-        auto& state = game::current_state;
+    static game::id_ship Bind_Ship(game::s_game_state& state, int row) {
         ship_slots::Resize(state, std::max<int>(static_cast<int16_t>(state.ship_slots.size()), row + 1));
         const game::id_ship key{90000u + static_cast<uint32_t>(row)};
         state.next_ship_id = std::max(state.next_ship_id, key.id + 1);
-        ships.Set_Key_At_Row(row, key);
+        test_ships::Rows(state).Set_Key_At_Row(row, key);
         return key;
     }
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         game::current_combat.combat_data = ::combat_data;
         game::current_combat.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
-        players = ::player_roster::Make_Roster();
-        colonies.Reset();
-        test_planets::Reset(1);
         memset(engineer_bonus, 0, sizeof(engineer_bonus));
         memset(repair_amount, 0, sizeof(repair_amount));
         memset(repair_count, 0, sizeof(repair_count));
         memset(destroyed, 0, sizeof(destroyed));
         memset(destroyed_with_black_hole_state, 0,
                sizeof(destroyed_with_black_hole_state));
-        game::current_state = game::s_game_state{};
-        ships.resize(MAX_COMBAT_SHIPS);
+        world = std::move(*std::make_unique<game::s_game_state>());
+        test_ships::Rows(world).resize(MAX_COMBAT_SHIPS);
         memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
         memset(TECHDATA::hull_data, 0, sizeof(TECHDATA::hull_data));
         speed_calc_count = 0;
@@ -96,8 +85,8 @@ namespace TEST_COMBAT_REPAIR {
         round_winner = 0;
 
         MOX::combat_total_ship_count = 2;
-        test_stars::Resize(2);
-        game::current_state.player_count = 2;
+        test_stars::Resize(2, world);
+        world.player_count = 2;
         MOX::attacking_faction = factions::From_Legacy(0);
         MOX::defending_faction = factions::From_Legacy(1);
         MOX::local_player = game::id_player{0};
@@ -121,12 +110,12 @@ namespace TEST_COMBAT_REPAIR {
         COMBINIT::Reset_Satellite_Capture();
     }
 
-    void Set_Zero_Speed_Unload_() {
-        combat_data[0].ship_id = Bind_Ship(0);
+    void Set_Zero_Speed_Unload_(game::s_game_state& world) {
+        combat_data[0].ship_id = Bind_Ship(world, 0);
         combat_data[0].current_speed = 0;
         combat_data[0].drive_current_hits = 0;
         combat_data[0].drive_max_hits = 10;
-        ships[0].d.combat_speed = 0;
+        test_ships::Rows(world)[0].d.combat_speed = 0;
     }
 
     int Speed_Calc_Count_() {
@@ -137,12 +126,8 @@ namespace TEST_COMBAT_REPAIR {
         return combat_data[0].drive_current_hits;
     }
 
-    uint8_t Stored_Drive_Damage_() {
-        return ships[0].drive_damage_percent;
-    }
-
-    void Set_Subsystem_Unload_(uint16_t maximum_hits, uint16_t current_hits) {
-        combat_data[0].ship_id = Bind_Ship(0);
+    void Set_Subsystem_Unload_(game::s_game_state& world, uint16_t maximum_hits, uint16_t current_hits) {
+        combat_data[0].ship_id = Bind_Ship(world, 0);
         combat_data[0].current_speed = 1;
         combat_data[0].drive_max_hits = maximum_hits;
         combat_data[0].drive_current_hits = current_hits;
@@ -150,15 +135,7 @@ namespace TEST_COMBAT_REPAIR {
         combat_data[0].shield_current_hits = current_hits;
         combat_data[0].computer_max_hits = maximum_hits;
         combat_data[0].computer_current_hits = maximum_hits - 100;
-        ships[0].d.combat_speed = 1;
-    }
-
-    uint8_t Stored_Shield_Damage_() {
-        return ships[0].shield_damage_percent;
-    }
-
-    uint8_t Stored_Computer_Damage_() {
-        return ships[0].computer_damage;
+        test_ships::Rows(world)[0].d.combat_speed = 1;
     }
 
     void Set_Special_(int16_t ship_idx, int16_t special_id) {
@@ -169,10 +146,6 @@ namespace TEST_COMBAT_REPAIR {
     void Damage_Special_(int16_t ship_idx, int16_t special_id) {
         combat_data[ship_idx].special_device_damage_flags[special_id / 8] |=
             (uint8_t)(1u << (special_id % 8));
-    }
-
-    void Set_Cybernetic_(int16_t player_idx) {
-        players[player_idx].traits[TRAIT_CYBERNETIC] = 1;
     }
 
     void Set_Engineer_Bonus_(int16_t player_idx, int16_t amount) {
@@ -253,10 +226,6 @@ namespace TEST_COMBINIT {
     }
 
     const std::vector<std::string>& Round_Trace_() { return round_trace; }
-    void Reset_() {
-        TEST_COMBAT_REPAIR::Reset_();
-    }
-
     void Set_Exhausted_Missile_() {
         missiles[0].type = WEAPON_NUCLEAR_MISSILE;
         missiles[0].speed = 6;
@@ -292,8 +261,9 @@ namespace TEST_COMBINIT {
         return combat_data[0].weapons[0].ammo;
     }
 
-    void Set_Captured_Ship_(
+    void Set_Captured_Ship_(game::s_game_state& world,
         int8_t owner, uint8_t previous_owner, uint8_t strategic_speed) {
+        auto ships = test_ships::Rows(world);
         combat_data[1] = {};
         ships[0] = {};
 
@@ -302,7 +272,7 @@ namespace TEST_COMBINIT {
 
         combat_data[1].owner = factions::From_Legacy(owner);
         combat_data[1].previous_owner = factions::From_Legacy(previous_owner);
-        combat_data[1].ship_id = TEST_COMBAT_REPAIR::Bind_Ship(0);
+        combat_data[1].ship_id = TEST_COMBAT_REPAIR::Bind_Ship(world, 0);
         combat_data[1].officer_id = game::NO_LEADER;
         combat_data[1].is_captured = 1;
 
@@ -314,14 +284,6 @@ namespace TEST_COMBINIT {
 
     bool Strategic_Ship_Killed_() {
         return strategic_ship_killed;
-    }
-
-    int8_t Strategic_Ship_Owner_() {
-        return factions::Legacy_Code(ships[0].owner);
-    }
-
-    uint8_t Strategic_Design_Speed_() {
-        return ships[0].d.speed;
     }
 
     void Prepare_Scroll_(uint8_t interval) {
@@ -339,9 +301,9 @@ namespace TEST_COMBINIT {
         return MOX::cur_combat_x;
     }
 
-    void Set_Defender_Recaptured_Satellite_() {
+    void Set_Defender_Recaptured_Satellite_(game::s_game_state& world) {
         MOX::cmbt_colony_id = game::id_colony{0};
-        colonies[0].buildings[BUILDING_STAR_BASE] = 1;
+        test_colonies::Record(0, world).buildings[BUILDING_STAR_BASE] = 1;
         combat_data[1] = {};
         combat_data[1].owner = MOX::defending_faction;
         combat_data[1].ship_id = game::NO_SHIP;
@@ -349,8 +311,8 @@ namespace TEST_COMBINIT {
         combat_data[1].unit_status = 0;
     }
 
-    void Set_Attacker_Captured_Satellite_(bool destroyed) {
-        Set_Defender_Recaptured_Satellite_();
+    void Set_Attacker_Captured_Satellite_(game::s_game_state& world, bool destroyed) {
+        Set_Defender_Recaptured_Satellite_(world);
         combat_data[1].owner = MOX::attacking_faction;
         if (destroyed) {
             combat_data[1].unit_status = 5;
@@ -358,20 +320,21 @@ namespace TEST_COMBINIT {
     }
 
     bool Satellite_Building_Removed_(
-        game::id_colony colony_idx, int16_t building_idx) {
+        game::s_game_state& world, game::id_colony colony_idx, int16_t building_idx) {
         return satellite_building_removed &&
             removed_colony_idx == colony_idx &&
             removed_building_idx == building_idx &&
-            colonies[colony_idx.id].buildings[building_idx] == 0;
+            test_colonies::Record(colony_idx.id, world).buildings[building_idx] == 0;
     }
 
-    void Set_Strategic_Missile_Ammo_(uint8_t ammo) {
-        ships[0].owner = factions::From_Legacy(0);
-        ships[0].officer_id = game::NO_LEADER;
-        ships[0].d.ship_type = SHIP_TYPE_COMBAT;
-        ships[0].d.ship_weapon[0].type = WEAPON_NUCLEAR_MISSILE;
-        ships[0].d.ship_weapon[0].current_count = 1;
-        ships[0].d.ship_weapon[0].ammo = (int8_t)ammo;
+    void Set_Strategic_Missile_Ammo_(game::s_game_state& world, uint8_t ammo) {
+        auto& ship = test_ships::Rows(world)[0];
+        ship.owner = factions::From_Legacy(0);
+        ship.officer_id = game::NO_LEADER;
+        ship.d.ship_type = SHIP_TYPE_COMBAT;
+        ship.d.ship_weapon[0].type = WEAPON_NUCLEAR_MISSILE;
+        ship.d.ship_weapon[0].current_count = 1;
+        ship.d.ship_weapon[0].ammo = (int8_t)ammo;
         TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
     }
 
@@ -415,7 +378,7 @@ namespace TEST_COMBINIT {
         return TEST_COMBAT_REPAIR::Repair_Count_(ship_idx);
     }
 
-    void Set_Deployment_Fleet_(
+    void Set_Deployment_Fleet_(game::s_game_state& world,
         int16_t attacker_count,
         int16_t defender_count,
         int8_t size_class,
@@ -428,19 +391,19 @@ namespace TEST_COMBINIT {
             combat_data[combat_idx].size_class = SHIP_SIZE_HUGE;
             ++combat_idx;
             MOX::cmbt_colony_id = game::id_colony{0};
-            colonies[0].planet_id = game::id_planet{0};
-            test_planets::Record(0).size = PLANET_SIZE_MEDIUM;
+            test_colonies::Record(0, world).planet_id = game::id_planet{0};
+            test_planets::Record(0, world).size = PLANET_SIZE_MEDIUM;
         }
 
         for (int16_t i = 0; i < attacker_count; ++i) {
             combat_data[combat_idx].owner = factions::From_Legacy(0);
-            combat_data[combat_idx].ship_id = TEST_COMBAT_REPAIR::Bind_Ship(combat_idx);
+            combat_data[combat_idx].ship_id = TEST_COMBAT_REPAIR::Bind_Ship(world, combat_idx);
             combat_data[combat_idx].size_class = size_class;
             ++combat_idx;
         }
         for (int16_t i = 0; i < defender_count; ++i) {
             combat_data[combat_idx].owner = factions::From_Legacy(1);
-            combat_data[combat_idx].ship_id = TEST_COMBAT_REPAIR::Bind_Ship(combat_idx);
+            combat_data[combat_idx].ship_id = TEST_COMBAT_REPAIR::Bind_Ship(world, combat_idx);
             combat_data[combat_idx].size_class = size_class;
             ++combat_idx;
         }
@@ -469,7 +432,7 @@ namespace TEST_COMBINIT {
         return count;
     }
 
-    bool Defender_Placements_Are_Valid_() {
+    bool Defender_Placements_Are_Valid_(const game::s_game_state& world) {
         int16_t stationary_ship_idx = -1;
         for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
             if (COMBINIT::Is_Combat_Satellite(&combat_data[i])) {
@@ -482,7 +445,7 @@ namespace TEST_COMBINIT {
             const s_combat_data* ship = &combat_data[i];
             if (!COMBINIT::Is_Combat_Satellite(ship) &&
                 factions::Legacy_Code(ship->owner) != MOX::attacking_faction.code &&
-                COMBINIT::Ship_Can_Deploy_At(game::current_state,
+                COMBINIT::Ship_Can_Deploy_At(world,
                     ship->x, ship->y, stationary_ship_idx) == 0) {
                 return false;
             }
@@ -711,11 +674,10 @@ namespace antarans {
 }
 
 namespace SHIPS {
-    void Kill_Ship(s_ship_data& ship) {
-        if (&ship == &test_ships::Rows(game::current_state)[0]) strategic_ship_killed = true;
+    void Kill_Ship(game::s_game_state& world, s_ship_data& ship) {
+        if (&ship == &test_ships::Rows(world)[0]) strategic_ship_killed = true;
     }
 
-    void Kill_Ship(game::s_game_state&, s_ship_data& ship) { Kill_Ship(ship); }
 
 }
 
