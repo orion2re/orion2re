@@ -117,8 +117,6 @@ namespace TEST_COLONY_POP_GROWTH {
         memset(MOX::food_per_farmer_table, 0, sizeof(MOX::food_per_farmer_table));
     }
 
-    void Reset_() { Reset_(game::current_state); }
-
     void Reset_Services_(game::s_game_state& world) {
         Reset_(world);
         test_colonies::Slots<2> colonies{world};
@@ -227,7 +225,6 @@ namespace orion2re::lua::game {
 
 namespace MOX {
     int16_t cur_combat_x;
-    [[maybe_unused]] const bool initial_player_count = [] { game::current_state.player_count = 1; return true; }();
 
     char* race_names[20];
 
@@ -337,10 +334,6 @@ namespace BOMB {
 }
 
 namespace ERICNET {
-    void __cdecl Add_Building(game::id_colony colony_idx, int16_t building_idx) {
-        test_colonies::Record(colony_idx.id).buildings[building_idx] = 1;
-    }
-
     void Add_Building(game::s_game_state& state, game::id_colony colony_idx, int16_t building_idx) {
         state.colonies.at(colony_idx).buildings[building_idx] = 1;
     }
