@@ -77,11 +77,12 @@ namespace FILEDEF {
 }
 
 namespace SAVEGAME {
-    bool Write_Game(const game::s_game&, const game::s_session_state&, const s_settings&,
+    bool Write_Game(const game::s_game& owner, const game::s_session_state&, const s_settings&,
         const game_origin::s_origin&, SERIAL::Writer_* writer, const char*, uint32_t, std::string*) {
-        writer->Write_Int32(game::current_state.stardate);
+        const auto& world = owner.world;
+        writer->Write_Int32(world.stardate);
         for (int i = 0; i < MAX_PLAYERS; ++i) {
-            writer->Write_Uint8(i < game::current_state.player_count ? game::current_state.players[i].objectives : 0);
+            writer->Write_Uint8(i < world.player_count ? world.players[i].objectives : 0);
         }
         return true;
     }
@@ -258,9 +259,6 @@ namespace sound {
 } // namespace sound
 
 namespace SHIPS {
-    void Kill_Ship(s_ship_data& ship) {
-        Kill_Ship(game::current_state, ship);
-    }
     void Kill_Ship(game::s_game_state& world, s_ship_data& ship) {
         entity_allocation::Retire_Ship(world, ship);
         ship.position.Set(game::NO_SHIP_LOCATION);

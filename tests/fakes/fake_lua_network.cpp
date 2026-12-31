@@ -137,7 +137,7 @@ namespace orion2re::lua {
         return false;
     }
 
-    bool Prepare_Lua_Network_Payload(::game::s_game&,
+    bool Prepare_Lua_Network_Payload(::game::s_game& owner,
         const void* buffer,
         uint32_t size,
         uint32_t flags,
@@ -145,7 +145,7 @@ namespace orion2re::lua {
         s_lua_network_state_transaction** transaction,
         bool* committed,
         std::string* diagnostic) {
-        TEST_LUA_NETWORK::world_date_at_prepare = ::game::current_state.stardate;
+        TEST_LUA_NETWORK::world_date_at_prepare = owner.world.stardate;
         TEST_LUA_NETWORK::candidate_date_at_prepare = candidate.stardate;
         TEST_LUA_NETWORK::native_ship_count_at_prepare = static_cast<uint32_t>(candidate.ship_slots.size());
         if (buffer == nullptr || size != 1 || (flags & ~LUA_NETWORK_PAYLOAD_SAVED_STATE) != 0 ||
@@ -161,10 +161,10 @@ namespace orion2re::lua {
         return true;
     }
 
-    void Commit_Lua_Network_State(::game::s_game_state&,
+    void Commit_Lua_Network_State(::game::s_game_state& world,
         s_lua_network_state_transaction** transaction) {
         if (transaction != nullptr && *transaction != nullptr) {
-            TEST_LUA_NETWORK::world_date_at_commit = ::game::current_state.stardate;
+            TEST_LUA_NETWORK::world_date_at_commit = world.stardate;
             *transaction = nullptr;
         }
     }
@@ -176,7 +176,7 @@ namespace orion2re::lua {
 } // namespace orion2re::lua
 
 namespace CONFIG_REFRESH {
-    void Refresh_After_Config_Reload(game::s_game&, const bool*) {
-        TEST_LUA_NETWORK::world_date_at_refresh = game::current_state.stardate;
+    void Refresh_After_Config_Reload(game::s_game& owner, const bool*) {
+        TEST_LUA_NETWORK::world_date_at_refresh = owner.world.stardate;
     }
 }
