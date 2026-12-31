@@ -4,7 +4,7 @@
 #include "../fixtures/game_state.h"
 
 namespace {
-    struct s_combat_state : test::s_game_state {
+    struct s_combat_state : test::s_local_game {
         test::s_saved_value<s_combat_data*> saved_combat{MOX::combat_data};
         test::s_saved_value<s_missile*> saved_missiles{MOX::missile};
         test::s_saved_value<int16_t> saved_count{MOX::combat_total_ship_count};
@@ -58,7 +58,7 @@ namespace {
             MOX::missile_warning = 0;
             MOX::auto_msl_warning_off = 1;
             MOX::order_info_flag = 0;
-            game::current_state.player_count = 2;
+            world.player_count = 2;
             memset(MOX::combat_grid, -1, sizeof(MOX::combat_grid));
             for (auto& ship : combat) {
                 ship.x = ship.y = 10;
@@ -82,7 +82,7 @@ namespace {
             CMBTFIR2::defensive_fire.alternate_enabled = 1;
             memset(CMBTFIR2::defensive_fire.alternate_chance, 0, sizeof(CMBTFIR2::defensive_fire.alternate_chance));
             MOX::ordnance_bonus[0] = MOX::ordnance_bonus[1] = 100;
-            game::current_state.random_seed = 42;
+            world.random_seed = 42;
         }
 
         ~s_combat_state() {
@@ -96,7 +96,7 @@ namespace {
         }
 
         uint32_t Seed_After_Rolls(int count) {
-            uint32_t seed = game::current_state.random_seed;
+            uint32_t seed = world.random_seed;
             for (int i = 0; i < count; ++i) game_random::Random_From_Seed(seed, 100);
             return seed;
         }
@@ -180,9 +180,9 @@ DOCTEST_TEST_CASE("rotation rules ignore cached screen coordinates after a camer
         const uint32_t expected_seed = state.Seed_After_Rolls(2);
         MOX::cur_combat_x = (int16_t)view;
         // These screen coordinates were captured before the camera changed.
-        CMBTMOV1::Rotate_Ship(game::current_game, 1, 2, 200, 200);
+        CMBTMOV1::Rotate_Ship(state.owner, 1, 2, 200, 200);
         DOCTEST_CHECK((state.combat[1].facing_dir == 2));
-        DOCTEST_CHECK(game::current_state.random_seed == expected_seed);
+        DOCTEST_CHECK(state.world.random_seed == expected_seed);
     }
 }
 
@@ -198,7 +198,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live rotation probe keeps the last sa
     flyer.travel_dist = 20;
     flyer.facing_dir = 5;
     int16_t facing = 3;
-    DOCTEST_CHECK(CMBTMOV1::Rotate_Ship_Until_Impact(game::current_game, 1, &facing) == 1);
+    DOCTEST_CHECK(CMBTMOV1::Rotate_Ship_Until_Impact(owner, 1, &facing) == 1);
     DOCTEST_CHECK(facing == 1);
     DOCTEST_CHECK((flyer.x == 229 && flyer.y == 210 && flyer.travel_dist == 20 && flyer.facing_dir == 5));
     DOCTEST_CHECK((combat[1].facing_dir == 0));
@@ -220,14 +220,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live rotation moves and resolves both
     missiles[3].speed = 10;
     missiles[3].travel_dist = 20;
     missiles[6] = missiles[3];
-    CMBTMOV1::Rotate_Ship(game::current_game, 1, 0, 200, 200);
+    CMBTMOV1::Rotate_Ship(owner, 1, 0, 200, 200);
     DOCTEST_CHECK((combat[1].facing_dir == 0));
     DOCTEST_CHECK((combat[1].armor_remaining == 960));
     DOCTEST_CHECK((missiles[3].type == WEAPON_NO_WEAPONS && missiles[6].type == WEAPON_NO_WEAPONS));
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied flyer travel resolves a real interceptor during the parent's approach") {
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 2> units{combat[1], combat[2]};
     std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
@@ -275,9 +275,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "one-tile translation rolls defensive 
     combat[1].facing_dir = static_cast<int8_t>(CMBTMOV1::Get_Facing(10, 10, 11, 10));
     MOX::combat_grid[11][10] = 2000;
     const auto expected = Seed_After_Rolls(4);
-    DOCTEST_CHECK(CMBTMOV1::Move_Ship(game::current_game, 1, 11, 10, 0) == 1);
+    DOCTEST_CHECK(CMBTMOV1::Move_Ship(owner, 1, 11, 10, 0) == 1);
     DOCTEST_CHECK((combat[1].x == 11));
-    DOCTEST_CHECK(game::current_state.random_seed == expected);
+    DOCTEST_CHECK(world.random_seed == expected);
 }
 
 DOCTEST_TEST_CASE("rejected movement preserves display state and rules RNG in every mode") {
@@ -289,18 +289,18 @@ DOCTEST_TEST_CASE("rejected movement preserves display state and rules RNG in ev
                 MOX::super_fast_flag = (int16_t)super_fast;
                 MOX::shields_flag = (int16_t)shields;
                 MOX::combat_grid[16][10] = 2;
-                const uint32_t seed = game::current_state.random_seed;
+                const uint32_t seed = state.world.random_seed;
 
                 DOCTEST_CAPTURE(mode);
                 DOCTEST_CAPTURE(super_fast);
                 DOCTEST_CAPTURE(shields);
-                DOCTEST_CHECK(CMBTMOV1::Move_Ship(game::current_game, 1, 16, 10, 0) == 0);
+                DOCTEST_CHECK(CMBTMOV1::Move_Ship(state.owner, 1, 16, 10, 0) == 0);
                 DOCTEST_CHECK(MOX::shields_flag == shields);
                 DOCTEST_CHECK(MOX::dont_draw_ship == -1);
                 DOCTEST_CHECK((state.combat[1].x == 10));
                 DOCTEST_CHECK((state.combat[1].y == 10));
                 DOCTEST_CHECK((state.combat[1].movement_left == 20));
-                DOCTEST_CHECK(game::current_state.random_seed == seed);
+                DOCTEST_CHECK(state.world.random_seed == seed);
             }
         }
     }
@@ -316,10 +316,10 @@ DOCTEST_TEST_CASE("real movement makes the same defensive fire rolls at every an
         MOX::combat_grid[16][10] = 2000;
         const uint32_t expected_seed = state.Seed_After_Rolls(20);
 
-        DOCTEST_CHECK(CMBTMOV1::Move_Ship(game::current_game, 1, 16, 10, 0) == 6);
+        DOCTEST_CHECK(CMBTMOV1::Move_Ship(state.owner, 1, 16, 10, 0) == 6);
         DOCTEST_CHECK((state.combat[1].x == 16));
         DOCTEST_CHECK((state.combat[1].y == 10));
-        DOCTEST_CHECK(game::current_state.random_seed == expected_seed);
+        DOCTEST_CHECK(state.world.random_seed == expected_seed);
     }
 }
 
@@ -337,11 +337,11 @@ DOCTEST_TEST_CASE("missile beam attacks ignore ship equipment at the matching sl
         const uint32_t expected_seed = state.Seed_After_Rolls(1);
 
         DOCTEST_CAPTURE(displacement);
-        CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 3, 210, 210, TARGET_TYPE_MISSILE);
+        CMBTFIRE::Fire_Ship(state.owner, 1, 200, 200, 3, 210, 210, TARGET_TYPE_MISSILE);
 
         DOCTEST_CHECK((state.missiles[3].quantity == 2));
         DOCTEST_CHECK((state.combat[1].weapons[0].shots_left == 0));
-        DOCTEST_CHECK(game::current_state.random_seed == expected_seed);
+        DOCTEST_CHECK(state.world.random_seed == expected_seed);
     }
 }
 
@@ -355,11 +355,11 @@ DOCTEST_TEST_CASE("beam attacks accept missile slots beyond the combat ship arra
     state.missiles[3] = {};
     const uint32_t expected_seed = state.Seed_After_Rolls(1);
 
-    CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, missile_idx, 210, 210, TARGET_TYPE_MISSILE);
+    CMBTFIRE::Fire_Ship(state.owner, 1, 200, 200, missile_idx, 210, 210, TARGET_TYPE_MISSILE);
 
     DOCTEST_CHECK((state.missiles[missile_idx].quantity == 2));
     DOCTEST_CHECK((state.combat[1].weapons[0].shots_left == 0));
-    DOCTEST_CHECK(game::current_state.random_seed == expected_seed);
+    DOCTEST_CHECK(state.world.random_seed == expected_seed);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "flyer autofire returns pending kills without retiring the flyer between sub-shots") {
@@ -370,11 +370,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "flyer autofire returns pending kills 
     const auto expected_seed = Seed_After_Rolls(3);
     int16_t kills{}, shield{}, reflected{};
 
-    DOCTEST_CHECK(CMBTFIRE::Fire_Beam_Weapon(game::current_game, 1, 3, WEAPON_LASER_CANNON,
+    DOCTEST_CHECK(CMBTFIRE::Fire_Beam_Weapon(owner, 1, 3, WEAPON_LASER_CANNON,
         WEAPON_MOD_FLAG_AUTO_FIRE, TARGET_TYPE_MISSILE, &kills, &shield, &reflected) == 2);
     DOCTEST_CHECK(kills == 3);
     DOCTEST_CHECK((missiles[3].quantity == 1));
-    DOCTEST_CHECK(game::current_state.random_seed == expected_seed);
+    DOCTEST_CHECK(world.random_seed == expected_seed);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied beam shot matches live enveloping and reflected autofire") {
@@ -396,22 +396,22 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied beam shot matches live envel
         reflects = true;
     }
 
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
     arena->combat_data = units.data();
     arena->combat_total_ship_count = units.size();
     const CMBTFIRE::s_unit_beam_geometry geometry{
-        CMBTAI::Range_To_Ship(game::current_state, game::current_combat, 1, 2),
-        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(game::current_state, game::current_combat, 2, 1)),
-        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(game::current_state, game::current_combat, 1, 2)),
+        CMBTAI::Range_To_Ship(owner.world, game::current_combat, 1, 2),
+        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(owner.world, game::current_combat, 2, 1)),
+        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(owner.world, game::current_combat, 1, 2)),
     };
-    const auto seed = game::current_state.random_seed;
+    const auto seed = owner.world.random_seed;
     const auto shot = CMBTFIRE::Fire_Unit_Beam_Shot(*world, *arena, 1, 0, 2, geometry, MOX::ordnance_bonus, {});
     DOCTEST_CHECK((weapon.shots_left == 1));
     DOCTEST_CHECK((combat[1].armor_remaining == 1000));
     DOCTEST_CHECK((combat[2].armor_remaining == 1000));
-    DOCTEST_CHECK(game::current_state.random_seed == seed);
+    DOCTEST_CHECK(owner.world.random_seed == seed);
     DOCTEST_CHECK((units[1].weapons[0].shots_left == 0));
     DOCTEST_CHECK(shot.target_damage == (reflects ? 0 : 240));
     DOCTEST_CHECK(shot.source_damage == (reflects ? 60 : 0));
@@ -419,11 +419,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied beam shot matches live envel
     DOCTEST_CHECK((units[2].armor_remaining == (reflects ? 1000 : 760)));
     DOCTEST_CHECK(world->random_seed == Seed_After_Rolls(reflects ? 7 : 15));
 
-    CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 2, 340, 200, TARGET_TYPE_SHIP);
+    CMBTFIRE::Fire_Ship(owner, 1, 200, 200, 2, 340, 200, TARGET_TYPE_SHIP);
     DOCTEST_CHECK((combat[1].armor_remaining == units[1].armor_remaining));
     DOCTEST_CHECK((combat[2].armor_remaining == units[2].armor_remaining));
     DOCTEST_CHECK((weapon.shots_left == 0));
-    DOCTEST_CHECK(game::current_state.random_seed == world->random_seed);
+    DOCTEST_CHECK(owner.world.random_seed == world->random_seed);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private beam action matches live slot gating, refill and decloak") {
@@ -441,19 +441,19 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private beam action matches live slot
     source.weapons[4].count = 2;
     source.weapons[5].status = 2;
 
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 3> units{combat[0], source, target};
     arena->combat_data = units.data();
     arena->combat_total_ship_count = units.size();
-    const auto bearing = CMBTDRW1::Relative_Bearing(game::current_state, game::current_combat, 1, 2);
+    const auto bearing = CMBTDRW1::Relative_Bearing(owner.world, game::current_combat, 1, 2);
     const CMBTFIRE::s_unit_beam_geometry geometry{
-        CMBTAI::Range_To_Ship(game::current_state, game::current_combat, 1, 2),
-        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(game::current_state, game::current_combat, 2, 1)),
+        CMBTAI::Range_To_Ship(owner.world, game::current_combat, 1, 2),
+        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(owner.world, game::current_combat, 2, 1)),
         CMBTFIRE::Facing_Shield(bearing),
     };
     DOCTEST_REQUIRE(geometry.range == 5);
-    const auto seed = game::current_state.random_seed;
+    const auto seed = owner.world.random_seed;
     const auto result = CMBTFIRE::Fire_Unit_Beams(*world, *arena, 1, 2, CMBTDRW1::Get_Weapon_Arc(bearing),
         geometry, MOX::ordnance_bonus, {});
     DOCTEST_CHECK(result.shots_fired == 3);
@@ -467,18 +467,18 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private beam action matches live slot
     DOCTEST_CHECK(units[1].special_status_flag == 2);
     DOCTEST_CHECK((units[2].armor_remaining < target.armor_remaining));
     DOCTEST_CHECK(source.special_status_flag == 1);
-    DOCTEST_CHECK(game::current_state.random_seed == seed);
+    DOCTEST_CHECK(owner.world.random_seed == seed);
 
-    DOCTEST_CHECK(CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 2, 500, 200, TARGET_TYPE_SHIP) == 1);
+    DOCTEST_CHECK(CMBTFIRE::Fire_Ship(owner, 1, 200, 200, 2, 500, 200, TARGET_TYPE_SHIP) == 1);
     DOCTEST_CHECK((source.special_status_flag == units[1].special_status_flag));
     DOCTEST_CHECK((target.armor_remaining == units[2].armor_remaining));
-    DOCTEST_CHECK(game::current_state.random_seed == world->random_seed);
+    DOCTEST_CHECK(owner.world.random_seed == world->random_seed);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private beam action stops at a lethal hit without retiring the target") {
     Set_Beam(0, 2);
     Set_Beam(1, 1);
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
     arena->combat_data = units.data();
@@ -545,21 +545,21 @@ DOCTEST_TEST_CASE("auto missile targeting uses the Pulsar's actual firing radius
     weapon.arc = WEAPON_FIRING_ARC_ALL_SECTORS;
 
     int16_t center_x, center_y;
-    COMBINIT::Ship_Center_Offsets(game::current_state, game::current_combat, 1, &center_x, &center_y);
+    COMBINIT::Ship_Center_Offsets(state.world, game::current_combat, 1, &center_x, &center_y);
     auto& missile = state.missiles[3];
     missile.y = source.y * 20 + center_y;
     int32_t score = 0;
 
     missile.x = source.x * 20 + center_x + 30;
-    DOCTEST_REQUIRE(CMBTAI::Range_To_Missile(game::current_state, game::current_combat, 1, 3) == 1);
-    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 3, TARGET_TYPE_MISSILE, 0) != 0);
-    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(game::current_state, 1, &score) == 3);
+    DOCTEST_REQUIRE(CMBTAI::Range_To_Missile(state.world, game::current_combat, 1, 3) == 1);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(state.world, 0, 1, 3, TARGET_TYPE_MISSILE, 0) != 0);
+    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(state.world, 1, &score) == 3);
     DOCTEST_CHECK(score > 0);
 
     missile.x = source.x * 20 + center_x + 40;
-    DOCTEST_REQUIRE(CMBTAI::Range_To_Missile(game::current_state, game::current_combat, 1, 3) == 1);
-    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(game::current_state, 0, 1, 3, TARGET_TYPE_MISSILE, 0) == 0);
-    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(game::current_state, 1, &score) == -1);
+    DOCTEST_REQUIRE(CMBTAI::Range_To_Missile(state.world, game::current_combat, 1, 3) == 1);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(state.world, 0, 1, 3, TARGET_TYPE_MISSILE, 0) == 0);
+    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(state.world, 1, &score) == -1);
 }
 
 DOCTEST_TEST_CASE("real ship firing applies queued beam kills exactly once without rendering") {
@@ -570,7 +570,7 @@ DOCTEST_TEST_CASE("real ship firing applies queued beam kills exactly once witho
         state.Set_Beam(0, 1);
         state.Set_Beam(1, 1);
 
-        CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 3, 210, 210, 1);
+        CMBTFIRE::Fire_Ship(state.owner, 1, 200, 200, 3, 210, 210, 1);
 
         DOCTEST_CHECK((state.missiles[3].quantity == 1));
         DOCTEST_CHECK((state.missiles[3].type == WEAPON_NUCLEAR_MISSILE));
@@ -591,7 +591,7 @@ DOCTEST_TEST_CASE("beam flush precedes anti missile rockets in the real firing p
     TECHDATA::weapons[WEAPON_ANTI_MISSILE_ROCKET].type = WEAPON_TYPE_SPECIAL;
     CMBTSPEC::anti_missile_rocket_accuracy = {100, 0, 1};
 
-    CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 3, 210, 210, 1);
+    CMBTFIRE::Fire_Ship(state.owner, 1, 200, 200, 3, 210, 210, 1);
 
     DOCTEST_CHECK((state.missiles[3].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK((rocket->shots_left == 2));
@@ -612,7 +612,7 @@ DOCTEST_TEST_CASE("real beam kills retarget missiles tracking the destroyed stac
     tracker->is_active = 1;
     state.players[1].tech_applications[TECH_APP_DAUNTLESS_GUIDANCE_SYSTEM] = TECH_RESEARCH_STATUS_RESEARCHED;
 
-    CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 3, 210, 210, 1);
+    CMBTFIRE::Fire_Ship(state.owner, 1, 200, 200, 3, 210, 210, 1);
 
     DOCTEST_CHECK((state.missiles[3].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK((tracker->type == WEAPON_NUCLEAR_MISSILE));
@@ -628,7 +628,7 @@ DOCTEST_TEST_CASE("real point defence destroys an incoming missile stack without
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].max_damage = 20;
 
-    CMBTFIR2::Final_Fire(game::current_game, 1, 210, 210, 3, false);
+    CMBTFIR2::Final_Fire(state.owner, 1, 210, 210, 3, false);
 
     DOCTEST_CHECK((state.missiles[3].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK((state.combat[1].weapons[0].shots_left == 0));
@@ -650,7 +650,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private final beam fire matches live 
     DOCTEST_SUBCASE("ordinary arrival leaves the disabled slot alone") {}
     DOCTEST_SUBCASE("seeking arrival enables both slots temporarily") { seeking = true; }
 
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
     auto flyers = missiles;
@@ -669,18 +669,18 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private final beam fire matches live 
     DOCTEST_CHECK(units[1].weapons[1].shots_left == (seeking ? 0 : 1));
     DOCTEST_CHECK((flyers[3].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK((missiles[3].quantity == 2));
-    DOCTEST_CHECK(game::current_state.random_seed == 42);
+    DOCTEST_CHECK(owner.world.random_seed == 42);
 
-    CMBTMIS::Resolve_Missile(game::current_game, 3, 210, 210, seeking);
+    CMBTMIS::Resolve_Missile(owner, 3, 210, 210, seeking);
     DOCTEST_CHECK((combat[1].armor_remaining == units[1].armor_remaining));
     DOCTEST_CHECK(combat[1].weapons[0].active == units[1].weapons[0].active);
     DOCTEST_CHECK(combat[1].weapons[1].active == units[1].weapons[1].active);
     DOCTEST_CHECK(combat[1].weapons[1].shots_left == units[1].weapons[1].shots_left);
-    DOCTEST_CHECK(game::current_state.random_seed == world->random_seed);
+    DOCTEST_CHECK(owner.world.random_seed == world->random_seed);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "retiring a flyer retargets its pursuer using private fleet tech and geometry") {
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 4> units{combat[0], combat[1], combat[2], combat[2]};
     std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
@@ -721,12 +721,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "retiring a flyer retargets its pursue
         DOCTEST_CHECK(flyers[4].target_is_missile == 0);
     }
     DOCTEST_CHECK((missiles[2].type == WEAPON_NUCLEAR_MISSILE));
-    DOCTEST_CHECK(game::current_state.players[0].tech_applications[TECH_APP_DAUNTLESS_GUIDANCE_SYSTEM] != TECH_RESEARCH_STATUS_RESEARCHED);
-    DOCTEST_CHECK(game::current_state.random_seed == 42);
+    DOCTEST_CHECK(players[0].tech_applications[TECH_APP_DAUNTLESS_GUIDANCE_SYSTEM] != TECH_RESEARCH_STATUS_RESEARCHED);
+    DOCTEST_CHECK(owner.world.random_seed == 42);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter reconsideration records failed chases in the supplied arena") {
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 4> units{combat[0], combat[1], combat[2], combat[2]};
     std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
@@ -764,7 +764,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter reconsideration records faile
     DOCTEST_CHECK((fighter.target_unit_idx == 3));
     DOCTEST_CHECK(arena->fighter_pursuit[4].target_idx == 3);
     DOCTEST_CHECK((missiles[4].type == WEAPON_NO_WEAPONS));
-    DOCTEST_CHECK(game::current_state.random_seed == 42);
+    DOCTEST_CHECK(owner.world.random_seed == 42);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter strikes and return match the live arrival rules in a private arena") {
@@ -803,7 +803,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter strikes and return match the 
     }
     test::s_saved_value hit_points{CMBTMIS::flyer_hit_points};
     CMBTMIS::flyer_hit_points.nuclear_missile = 1;
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
     auto flyers = missiles;
@@ -819,17 +819,17 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter strikes and return match the 
     DOCTEST_CHECK((units[1].armor_remaining == (intercept ? 1000 : 900)));
     DOCTEST_CHECK((flyers[3].target_unit_idx == 2));
     DOCTEST_CHECK(flyers[3].is_active == 1);
-    DOCTEST_CHECK(game::current_state.random_seed == 42);
+    DOCTEST_CHECK(owner.world.random_seed == 42);
     DOCTEST_CHECK((combat[1].armor_remaining == 1000));
 
-    CMBTMIS::Resolve_Missile(game::current_game, 3, 210, 210);
+    CMBTMIS::Resolve_Missile(owner, 3, 210, 210);
     DOCTEST_CHECK((combat[1].armor_remaining == units[1].armor_remaining));
     DOCTEST_CHECK(std::memcmp(&flyers[3], &missiles[3], sizeof(s_missile)) == 0);
     DOCTEST_CHECK((flyers[4].type == missiles[4].type));
-    DOCTEST_CHECK(world->random_seed == game::current_state.random_seed);
+    DOCTEST_CHECK(world->random_seed == owner.world.random_seed);
 
     CMBTMIS::Resolve_Fighter_Impact(*world, *arena, 3, loadout, {350, 210, 10, 10}, {});
-    CMBTMIS::Resolve_Missile(game::current_game, 3, 350, 210);
+    CMBTMIS::Resolve_Missile(owner, 3, 350, 210);
     DOCTEST_CHECK((flyers[3].type == WEAPON_NO_WEAPONS && missiles[3].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK(units[2].weapons[0].count == 1);
     DOCTEST_CHECK(bay.count == 1);
@@ -854,7 +854,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live destruction transfers crystal es
         missiles[i].target_unit_idx = 1;
         missiles[i].source_unit_idx = i == 2 ? 1 : 3;
     }
-    CMBTFIRE::Destroy_Ship_By(game::current_game, 1, 200, 200, 1, 3);
+    CMBTFIRE::Destroy_Ship_By(owner, 1, 200, 200, 1, 3);
     DOCTEST_CHECK(combat[1].unit_status == 5);
     DOCTEST_CHECK(combat[1].is_retreating == 0);
     DOCTEST_CHECK((combat[1].plasma_web_damage == 0));
@@ -867,7 +867,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live destruction transfers crystal es
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "spherical damage uses supplied range, falloff, and RNG without touching the live battle") {
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
     auto flyers = missiles;
@@ -910,11 +910,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "spherical damage uses supplied range,
     DOCTEST_CHECK(shield_damage == 0);
     DOCTEST_CHECK((units[2].armor_remaining == 999 && combat[2].armor_remaining == 1000));
     DOCTEST_CHECK((missiles[2].type == WEAPON_NO_WEAPONS));
-    DOCTEST_CHECK(game::current_state.random_seed == 42);
+    DOCTEST_CHECK(owner.world.random_seed == 42);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied spherical blasts resolve chained deaths before removing their sources") {
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 4> units{combat[0], combat[1], combat[2], combat[2]};
     auto flyers = missiles;
@@ -958,7 +958,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied spherical blasts resolve cha
     DOCTEST_CHECK(units[3].unit_status == 0);
     DOCTEST_CHECK((units[3].armor_remaining == 1000));
     DOCTEST_CHECK(combat[1].unit_status == 0);
-    DOCTEST_CHECK(game::current_state.random_seed == 42);
+    DOCTEST_CHECK(owner.world.random_seed == 42);
 }
 
 DOCTEST_TEST_CASE("returning flyers land and retire in their own arena") {
@@ -1016,18 +1016,18 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "ordnance volley draws from the suppli
     test::s_saved_value shield_class{TECHDATA::shields[1].shield_class};
     TECHDATA::shields[1].shield_class = 0;
     struct_::Set_Bit_Field(units[1].special_device_flags, SPECIAL_DISPLACEMENT_DEVICE);
-    const auto live_seed = game::current_state.random_seed;
+    const auto live_seed = owner.world.random_seed;
     for (int i = 0; i < 3; ++i) game_random::Random(*expected, 100);
     const auto result = CMBTMIS::Resolve_Ordnance_Volley(*world, *arena, 0,
         {1, 2, 12, 0, WEAPON_MOD_FLAG_ENVELOPING, 0}, {});
     DOCTEST_CHECK(world->random_seed == expected->random_seed);
-    DOCTEST_CHECK(game::current_state.random_seed == live_seed);
+    DOCTEST_CHECK(owner.world.random_seed == live_seed);
     DOCTEST_CHECK((result.absorbed == 0 && result.internal == 48));
     for (int i = 0; i < 4; ++i) DOCTEST_CHECK((units[1].shield_arc_current[i] == 88));
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live and supplied ordnance damage consume the same shield, armor and RNG") {
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     auto& target = combat[2];
     target.shield_type = 1;
@@ -1044,26 +1044,26 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live and supplied ordnance damage con
     std::array<s_missile, 1> flyers{};
     flyers[0].quantity = 1;
     arena->missile = flyers.data();
-    const auto seed = game::current_state.random_seed;
+    const auto seed = owner.world.random_seed;
     const auto expected_seed = Seed_After_Rolls(2); // Hit and internal selection; armor absorbs the rest.
     const auto hit = CMBTMIS::Resolve_Ordnance_Volley(*world, *arena, 0, {2, 2, 14, 0, 0, 0}, {});
     DOCTEST_CHECK((target.armor_remaining == 1000));
     DOCTEST_CHECK((target.shield_arc_current[2] == 5));
-    DOCTEST_CHECK(game::current_state.random_seed == seed);
+    DOCTEST_CHECK(owner.world.random_seed == seed);
     DOCTEST_CHECK(world->random_seed == expected_seed);
     DOCTEST_CHECK((units[2].armor_remaining == 993));
     DOCTEST_CHECK((units[2].shield_arc_current[2] == 0));
 
-    game_random::Random(game::current_state, 100); // The live adapter receives an already successful hit.
+    game_random::Random(owner.world, 100); // The live adapter receives an already successful hit.
     int16_t damage = 14;
     int16_t shield = 0;
-    DOCTEST_CHECK(CMBTFIRE::Apply_Ship_Damage(game::current_game, 2, &damage, &shield, 2, 0, 0, 0, 0, 0) == 3);
+    DOCTEST_CHECK(CMBTFIRE::Apply_Ship_Damage(owner, 2, &damage, &shield, 2, 0, 0, 0, 0, 0) == 3);
     DOCTEST_CHECK((damage == hit.absorbed && shield == hit.internal));
     DOCTEST_CHECK((target.armor_remaining == units[2].armor_remaining));
     DOCTEST_CHECK(target.marine_count == units[2].marine_count);
-    DOCTEST_CHECK(game::current_state.random_seed == world->random_seed);
+    DOCTEST_CHECK(owner.world.random_seed == world->random_seed);
 
-    const auto live_seed = game::current_state.random_seed;
+    const auto live_seed = owner.world.random_seed;
     const auto expected_after_drive_hit = Seed_After_Rolls(4); // Selection, then three casualty rolls.
     units[2].shield_type = 0;
     damage = 3;
@@ -1073,11 +1073,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live and supplied ordnance damage con
     DOCTEST_CHECK((units[2].armor_remaining == 993));
     DOCTEST_CHECK((target.drive_current_hits == 10));
     DOCTEST_CHECK(world->random_seed == expected_after_drive_hit);
-    DOCTEST_CHECK(game::current_state.random_seed == live_seed);
+    DOCTEST_CHECK(owner.world.random_seed == live_seed);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied subsystem hits release the first matching continuing effect") {
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 4> units{combat[0], combat[1], combat[2], combat[3]};
     arena->combat_data = units.data();
@@ -1100,7 +1100,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied subsystem hits release the f
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "continuing effect refresh uses private officers, jammers and ordnance") {
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
     arena->combat_data = units.data();
@@ -1150,11 +1150,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "continuing effect refresh uses privat
     DOCTEST_CHECK(ordnance[0] == 100);
     DOCTEST_CHECK(MOX::ordnance_bonus[0] == 100);
     DOCTEST_CHECK((combat[1].tac_val_attack == 0));
-    DOCTEST_CHECK(game::current_state.players[0].traits[TRAIT_SHIP_ATTACK] == 0);
+    DOCTEST_CHECK(players[0].traits[TRAIT_SHIP_ATTACK] == 0);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "internal computer damage recomputes private tactical ratings") {
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
     arena->combat_data = units.data();
@@ -1203,7 +1203,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live defensive fire restores weapon m
     combat[1].drive_current_hits = 0;
     combat[1].ftl_type = DRIVE_NO_DRIVE;
     combat[1].marine_count = 0xFF;
-    CMBTFIR2::Defensive_Fire_Check(game::current_game, 1, 200, 200, 200, 200);
+    CMBTFIR2::Defensive_Fire_Check(owner, 1, 200, 200, 200, 200);
     DOCTEST_CHECK(combat[1].unit_status == 5);
     DOCTEST_CHECK(combat[2].weapons[0].active == 1);
     DOCTEST_CHECK(combat[2].weapons[0].shots_left == 0);
@@ -1257,7 +1257,7 @@ DOCTEST_TEST_CASE("beam presentation does not apply missile damage") {
     volley[0].weapon_id = WEAPON_LASER_CANNON;
     volley[0].accum_hit_x = 2;
 
-    BEAMS::Beam_SFX(game::current_game, 1, 200, 200, 3, 210, 210, volley, 1);
+    BEAMS::Beam_SFX(state.owner, 1, 200, 200, 3, 210, 210, volley, 1);
 
     DOCTEST_CHECK((state.missiles[3].quantity == 3));
 }
@@ -1269,18 +1269,18 @@ DOCTEST_TEST_CASE("super fast live retreat pass turns and draws defensive fire b
     MOX::cur_ship = -1;
     const uint32_t expected_seed = state.Seed_After_Rolls(8);
 
-    COMBAT1::Process_Live_Retreats(game::current_game, game::owner_slot{0}, true);
+    COMBAT1::Process_Live_Retreats(state.owner, game::owner_slot{0}, true);
     DOCTEST_CHECK(MOX::cur_ship == -1);
     DOCTEST_CHECK(state.combat[1].is_retreating == 1);
-    DOCTEST_CHECK(game::current_state.random_seed == 42);
+    DOCTEST_CHECK(state.world.random_seed == 42);
 
-    COMBAT1::Process_Live_Retreats(game::current_game, game::owner_slot{0}, false);
+    COMBAT1::Process_Live_Retreats(state.owner, game::owner_slot{0}, false);
     DOCTEST_CHECK(MOX::cur_ship == 1);
     DOCTEST_CHECK((state.combat[1].facing_dir == 8));
     DOCTEST_CHECK((state.combat[1].unit_status == 5));
     DOCTEST_CHECK((state.combat[1].is_retreating == 2));
     DOCTEST_CHECK(state.combat[2].is_retreating == 1);
-    DOCTEST_CHECK(game::current_state.random_seed == expected_seed);
+    DOCTEST_CHECK(state.world.random_seed == expected_seed);
 }
 
 DOCTEST_TEST_CASE("real missile launch flight is independent of fast and network flags") {
@@ -1291,15 +1291,15 @@ DOCTEST_TEST_CASE("real missile launch flight is independent of fast and network
         weapon->weapon_id = WEAPON_MERCULITE_MISSILE;
         weapon->count = 2;
         TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].type = WEAPON_TYPE_MISSILE;
-        const int32_t speed = CMBTMIS::Missile_Speed(game::current_state, WEAPON_MERCULITE_MISSILE, 0, game::owner_slot{0});
+        const int32_t speed = CMBTMIS::Missile_Speed(state.world, WEAPON_MERCULITE_MISSILE, 0, game::owner_slot{0});
 
-        CMBTMIS::Fire_Missile(game::current_game, 1, 2, 0, 0);
+        CMBTMIS::Fire_Missile(state.owner, 1, 2, 0, 0);
 
         DOCTEST_CHECK((state.missiles[0].type == WEAPON_MERCULITE_MISSILE));
         DOCTEST_CHECK((state.missiles[0].quantity == 2));
         DOCTEST_CHECK((state.missiles[0].x == 246));
         DOCTEST_CHECK((state.missiles[0].travel_dist == speed * 20 - 36));
-        DOCTEST_CHECK(game::current_state.random_seed == 42);
+        DOCTEST_CHECK(state.world.random_seed == 42);
     }
 }
 
@@ -1331,7 +1331,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private mixed firing matches live lau
         at_capacity = true;
     }
 
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
     std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
@@ -1342,9 +1342,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private mixed firing matches live lau
     arena->fighter_pursuit[0].valid = true;
     const CMBTMIS::s_tactical_launch launch{{210, 210, 350, 210}, false};
     const CMBTAI::s_flyer_loadout loadout{MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type};
-    const auto bearing = CMBTDRW1::Relative_Bearing(game::current_state, game::current_combat, 1, 2);
-    const CMBTFIRE::s_unit_beam_geometry geometry{CMBTAI::Range_To_Ship(game::current_state, game::current_combat, 1, 2),
-        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(game::current_state, game::current_combat, 2, 1)), CMBTFIRE::Facing_Shield(bearing)};
+    const auto bearing = CMBTDRW1::Relative_Bearing(owner.world, game::current_combat, 1, 2);
+    const CMBTFIRE::s_unit_beam_geometry geometry{CMBTAI::Range_To_Ship(owner.world, game::current_combat, 1, 2),
+        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(owner.world, game::current_combat, 2, 1)), CMBTFIRE::Facing_Shield(bearing)};
     const auto action = CMBTFIRE::Fire_Unit_Weapons(*world, *arena, 1, 2, CMBTDRW1::Get_Weapon_Arc(bearing),
         geometry, loadout, {}, launch);
     DOCTEST_CHECK(action.shots_fired == 5);
@@ -1356,9 +1356,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private mixed firing matches live lau
     DOCTEST_CHECK((flyers[3].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK(units[1].weapons[2].ammo == 3);
     DOCTEST_CHECK((missiles[0].type == WEAPON_NO_WEAPONS));
-    DOCTEST_CHECK(game::current_state.random_seed == 42);
+    DOCTEST_CHECK(owner.world.random_seed == 42);
 
-    CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 2, 340, 200, TARGET_TYPE_SHIP);
+    CMBTFIRE::Fire_Ship(owner, 1, 200, 200, 2, 340, 200, TARGET_TYPE_SHIP);
     DOCTEST_CHECK(std::memcmp(flyers.data(), missiles.data(), sizeof(s_missile) * flyers.size()) == 0);
     for (int slot = 0; slot <= 4; ++slot) {
         DOCTEST_CHECK(units[1].weapons[slot].shots_left == 0);
@@ -1366,7 +1366,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private mixed firing matches live lau
         DOCTEST_CHECK(combat[1].weapons[slot].shots_left == 0);
     }
     DOCTEST_CHECK((units[2].armor_remaining == combat[2].armor_remaining));
-    DOCTEST_CHECK(world->random_seed == game::current_state.random_seed);
+    DOCTEST_CHECK(world->random_seed == owner.world.random_seed);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private missile launch resolves a real impact like live firing") {
@@ -1381,7 +1381,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private missile launch resolves a rea
     auto& target = combat[2];
     target.x = 11;
     target.marine_count = 0xFF;
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 3> units{combat[0], combat[1], target};
     std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
@@ -1397,13 +1397,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private missile launch resolves a rea
     DOCTEST_CHECK((flyers[0].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK_FALSE(arena->incoming_valid[0]);
     DOCTEST_CHECK((target.armor_remaining == 1000));
-    DOCTEST_CHECK(game::current_state.random_seed == 42);
+    DOCTEST_CHECK(owner.world.random_seed == 42);
     DOCTEST_CHECK(world->random_seed == Seed_After_Rolls(8));
 
-    CMBTFIRE::Fire_Ship(game::current_game, 1, 200, 200, 2, 220, 200, TARGET_TYPE_SHIP);
+    CMBTFIRE::Fire_Ship(owner, 1, 200, 200, 2, 220, 200, TARGET_TYPE_SHIP);
     DOCTEST_CHECK((target.armor_remaining == units[2].armor_remaining));
     DOCTEST_CHECK((missiles[0].type == WEAPON_NO_WEAPONS));
-    DOCTEST_CHECK(game::current_state.random_seed == world->random_seed);
+    DOCTEST_CHECK(owner.world.random_seed == world->random_seed);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private ordnance runs lightning before final fire and retires an empty stack") {
@@ -1411,7 +1411,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private ordnance runs lightning befor
     test::s_saved_value mode{CMBTMIS::lightning_field_mode};
     CMBTMIS::lightning_field_ratio = 100;
     CMBTMIS::lightning_field_mode = CMBTMIS::LIGHTNING_FIELD_MODE_UNIFORM;
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>(owner.world);
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
     std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
@@ -1438,7 +1438,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private ordnance runs lightning befor
     DOCTEST_CHECK((flyers[0].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK((units[2].armor_remaining == 1000));
     DOCTEST_CHECK(world->random_seed == Seed_After_Rolls(2));
-    DOCTEST_CHECK(game::current_state.random_seed == 42);
+    DOCTEST_CHECK(owner.world.random_seed == 42);
 }
 
 DOCTEST_TEST_CASE("real gyro resolution preserves spin and damage RNG ordering without rendering") {
@@ -1446,18 +1446,18 @@ DOCTEST_TEST_CASE("real gyro resolution preserves spin and damage RNG ordering w
     TECHDATA::weapons[WEAPON_GYRO_DESTABILIZER].min_damage = 3;
     TECHDATA::weapons[WEAPON_GYRO_DESTABILIZER].max_damage = 7;
     int spin = 0;
-    uint32_t expected_seed = game::current_state.random_seed;
+    uint32_t expected_seed = state.world.random_seed;
     for (int i = 0; i < 19; ++i) spin += (int)game_random::Random_From_Seed(expected_seed, 13);
     while (spin % 16 < 2 || spin % 16 == 15) spin += (int)game_random::Random_From_Seed(expected_seed, 13);
     const int damage1 = 2 + (int)game_random::Random_From_Seed(expected_seed, 5);
     const int damage = damage1 + 2 + (int)game_random::Random_From_Seed(expected_seed, 5);
-    game::current_state.random_seed = 42;
+    state.world.random_seed = 42;
 
-    CMBTSPEC::Gyro_Destablizer(game::current_game, 1, 2, 2);
+    CMBTSPEC::Gyro_Destablizer(state.owner, 1, 2, 2);
 
     DOCTEST_CHECK((state.combat[2].facing_dir == (8 + spin) % 16));
     DOCTEST_CHECK((state.combat[2].structure_damage == damage));
-    DOCTEST_CHECK(game::current_state.random_seed == expected_seed);
+    DOCTEST_CHECK(state.world.random_seed == expected_seed);
 }
 
 DOCTEST_TEST_CASE("super fast dragon breath flies far enough to dissipate before impact") {
@@ -1471,12 +1471,12 @@ DOCTEST_TEST_CASE("super fast dragon breath flies far enough to dissipate before
         TECHDATA::weapons[WEAPON_DRAGON_BREATH].max_damage = 30;
         TECHDATA::weapons[WEAPON_DRAGON_BREATH].natural_mods = 0;
 
-        CMBTMIS::Fire_Missile(game::current_game, 1, 2, 0, 0);
+        CMBTMIS::Fire_Missile(state.owner, 1, 2, 0, 0);
 
         DOCTEST_CHECK((state.missiles[0].type == WEAPON_NO_WEAPONS));
         DOCTEST_CHECK((state.combat[2].armor_remaining == 1000));
         DOCTEST_CHECK((state.combat[2].structure_damage == 0));
-        DOCTEST_CHECK(game::current_state.random_seed == 42);
+        DOCTEST_CHECK(state.world.random_seed == 42);
     }
 }
 
@@ -1484,7 +1484,7 @@ DOCTEST_TEST_CASE("plasma web selects the damaged ship even when damage feedback
     s_combat_state state;
     state.combat[2].plasma_web_damage = 2;
 
-    COMBINIT::Plasma_Web_Damage(game::current_game, game::owner_slot{1});
+    COMBINIT::Plasma_Web_Damage(state.owner, game::owner_slot{1});
 
     DOCTEST_CHECK(MOX::cur_ship == 2);
     DOCTEST_CHECK((state.combat[2].armor_remaining == 992));
@@ -1523,15 +1523,15 @@ DOCTEST_TEST_CASE("real fighter beam rendering and skipped rendering preserve th
     // Real eight-group formation approaching a large target. Its beam durations
     // differ (4, 3, 2, ...), so frame three takes the partial-draw early exit.
     int16_t coordinates[] = {60, 81, 70, 83, 82, 83, 80, 92, 78, 101, 68, 99, 56, 99, 58, 90};
-    game::current_state.random_seed = 42;
-    const uint32_t expected_roll = game_random::Random(game::current_state, 100);
+    state.world.random_seed = 42;
+    const uint32_t expected_roll = game_random::Random(state.world, 100);
 
     for (int weapon : {WEAPON_MASS_DRIVER, WEAPON_GAUSS_CANNON}) {
         for (int mode = 0; mode < 4; ++mode) {
             for (int super_fast = 0; super_fast < 2; ++super_fast) {
                 state.Set_Mode(mode);
                 MOX::super_fast_flag = (int16_t)super_fast;
-                game::current_state.random_seed = 42;
+                state.world.random_seed = 42;
                 std::fill(pixels.begin(), pixels.end(), 0);
                 BEAMS::max_frames = 0;
                 video::Clip_Off();
@@ -1541,7 +1541,7 @@ DOCTEST_TEST_CASE("real fighter beam rendering and skipped rendering preserve th
                     for (int16_t frame = 0; frame < 10; ++frame) {
                         const bool more = BEAMS::Draw_Fighter_Beam(coordinates, 8, 100, 100, (int16_t)weapon, frame) != 0;
                         ++frames_drawn;
-                        DOCTEST_CHECK(game::current_state.random_seed == 42);
+                        DOCTEST_CHECK(state.world.random_seed == 42);
                         DOCTEST_CHECK(animate::clipping_flag == 0);
                         if (!more) break;
                     }
@@ -1550,7 +1550,7 @@ DOCTEST_TEST_CASE("real fighter beam rendering and skipped rendering preserve th
                 DOCTEST_CHECK(frames_drawn == (super_fast ? 0 : 4));
                 const bool drew_pixels = std::any_of(pixels.begin(), pixels.end(), [](uint8_t value) { return value != 0; });
                 DOCTEST_CHECK(drew_pixels == !super_fast);
-                DOCTEST_CHECK(game_random::Random(game::current_state, 100) == expected_roll);
+                DOCTEST_CHECK(game_random::Random(state.world, 100) == expected_roll);
             }
         }
     }
