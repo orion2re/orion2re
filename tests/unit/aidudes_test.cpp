@@ -29,7 +29,7 @@ DOCTEST_TEST_CASE("blockaded event-research colonies assign non-farmers to scien
     test_colonies::Record(0, world).food2_per_farmer = 0;
     AIDATA::s_colony_assignment info = {};
     info.colony_id = game::id_colony{0};
-    aidudes::Do_Blockaded_Colony(&world, &info);
+    aidudes::Do_Blockaded_Colony(world, &info);
     DOCTEST_CHECK(info.cur_pop_idx == 1);
     DOCTEST_CHECK(test_colonies::Record(0, world).pop[0].profession == POP::PROF_SCIENTIST);
     DOCTEST_CHECK(test_colonies::Record(0, world).pop[0].assigned);
@@ -43,7 +43,7 @@ DOCTEST_TEST_CASE("blockaded colony stops assigning farmers when recalculation d
     AIDATA::s_colony_assignment colony_info = {};
     colony_info.colony_id = game::id_colony{0};
 
-    aidudes::Do_Blockaded_Colony(&world, &colony_info);
+    aidudes::Do_Blockaded_Colony(world, &colony_info);
 
     DOCTEST_CHECK(TEST_AIDUDES::Pre_Import_Calls_() == 2);
     DOCTEST_CHECK(colony_info.cur_pop_idx == 1);

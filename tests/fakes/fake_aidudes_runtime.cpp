@@ -22,7 +22,7 @@ namespace TEST_AIDUDES {
     }
 
     aidudes::s_ai_colony_context Context_(game::s_game_state& world) {
-        return {legacy_world::Player_Id(0), &world.players[0], &ai.players[0].colony_work, &world,
+        return {legacy_world::Player_Id(0), &world.players[0], &ai.players[0].colony_work, world,
             MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, world.stardate, 0};
     }
 

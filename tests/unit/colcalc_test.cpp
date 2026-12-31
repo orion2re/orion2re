@@ -827,13 +827,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "uncolonized planet AI separates siz
     planet->gravity_class = PLANET_GRAVITY_NORMAL_G;
 
     DOCTEST_CHECK(AIDATA::Uncolonized_Planet_Worth_To_Player(
-        &world, planet, &world.players[0]) == 27);
+        world, planet, &world.players[0]) == 27);
 
     world.players[0].traits[TRAIT_SUBTERRANEAN] = 1;
     COLCALC::pop_bonus_subterranean[PLANET_SIZE_MEDIUM] = 9;
 
     DOCTEST_CHECK(AIDATA::Uncolonized_Planet_Worth_To_Player(
-        &world, planet, &world.players[0]) == 43);
+        world, planet, &world.players[0]) == 43);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "configured Growth values drive both AI planet-worth consumers") {
@@ -879,26 +879,26 @@ DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "configured Growth values drive both
         auto& player = world.players[0];
         player.traits[TRAIT_POP_GROWTH_BONUS] = original_value;
         const int16_t original_colony_worth =
-            AIDATA::Colony_Worth_To_Player(&ai, &world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
+            AIDATA::Colony_Worth_To_Player(&ai, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
         const int32_t original_planet_worth =
             AIDATA::Uncolonized_Planet_Worth_To_Player(
-                &world, planet, &player);
+                world, planet, &player);
 
         player.traits[TRAIT_POP_GROWTH_BONUS] = replacement_value;
         const int16_t unmatched_colony_worth =
-            AIDATA::Colony_Worth_To_Player(&ai, &world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
+            AIDATA::Colony_Worth_To_Player(&ai, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
         const int32_t unmatched_planet_worth =
             AIDATA::Uncolonized_Planet_Worth_To_Player(
-                &world, planet, &player);
+                world, planet, &player);
         DOCTEST_CHECK(unmatched_colony_worth != original_colony_worth);
         DOCTEST_CHECK(unmatched_planet_worth != original_planet_worth);
 
         configured_value = replacement_value;
         const int16_t configured_colony_worth =
-            AIDATA::Colony_Worth_To_Player(&ai, &world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
+            AIDATA::Colony_Worth_To_Player(&ai, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
         const int32_t configured_planet_worth =
             AIDATA::Uncolonized_Planet_Worth_To_Player(
-                &world, planet, &player);
+                world, planet, &player);
         configured_value = original_value;
 
         DOCTEST_CHECK(configured_colony_worth == original_colony_worth);
@@ -966,7 +966,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "planet maintenance consumers preser
         DOCTEST_CHECK(info.maintenance == modifiers[i]);
 
         worth[i] = AIDATA::Uncolonized_Planet_Worth_To_Player(
-            &world, planet, &world.players[0]);
+            world, planet, &world.players[0]);
     }
 
     DOCTEST_CHECK(worth[0] > worth[2]);
@@ -1012,18 +1012,18 @@ DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "uncolonized planet AI food worth is
     planet->food_per_farmer = 2;
 
     int32_t biological_worth = AIDATA::Uncolonized_Planet_Worth_To_Player(
-        &world, planet, &world.players[0]);
+        world, planet, &world.players[0]);
     AIDATA::planet_valuation_rules.food.biological = 100;
     int32_t configured_biological_worth =
-        AIDATA::Uncolonized_Planet_Worth_To_Player(&world, planet, &world.players[0]);
+        AIDATA::Uncolonized_Planet_Worth_To_Player(world, planet, &world.players[0]);
     DOCTEST_CHECK(configured_biological_worth > biological_worth);
 
     world.players[0].traits[TRAIT_CYBERNETIC] = 1;
     int32_t cybernetic_worth = AIDATA::Uncolonized_Planet_Worth_To_Player(
-        &world, planet, &world.players[0]);
+        world, planet, &world.players[0]);
     AIDATA::planet_valuation_rules.food.cybernetic = 100;
     int32_t configured_cybernetic_worth =
-        AIDATA::Uncolonized_Planet_Worth_To_Player(&world, planet, &world.players[0]);
+        AIDATA::Uncolonized_Planet_Worth_To_Player(world, planet, &world.players[0]);
     DOCTEST_CHECK(configured_cybernetic_worth > cybernetic_worth);
 }
 
@@ -1041,7 +1041,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "uncolonized planet special worth sa
     AIDATA::planet_valuation_rules.special.gem_deposits = INT32_MAX;
 
     DOCTEST_CHECK(AIDATA::Uncolonized_Planet_Worth_To_Player(
-        &world, planet, &world.players[0]) == UINT16_MAX);
+        world, planet, &world.players[0]) == UINT16_MAX);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "classic starvation preserves the final population") {

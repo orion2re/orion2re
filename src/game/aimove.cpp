@@ -612,7 +612,7 @@ namespace AIMOVE {
 
                 if (location->kind == e_ship_location::at_star) {
                     auto route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(
-                        ai, world, ctx->player_idx, location->star_id, target_star, has_navigator);
+                        ai, *world, ctx->player_idx, location->star_id, target_star, has_navigator);
                     if (route) intermediate_star = route->next_star;
                 } else {
                     auto route = Move_Ships_With_Possible_Intermediate(ctx, ship_list, target_star);
@@ -683,7 +683,7 @@ namespace AIMOVE {
                     best_ship_turns = 0;
                 } else if (location->kind == e_ship_location::at_star) {
                     auto route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(
-                        ai, world, ctx->player_idx, location->star_id, target_star, has_navigator);
+                        ai, *world, ctx->player_idx, location->star_id, target_star, has_navigator);
                     if (route && best_ship_turns > route->turns) {
                         best_ship_i = i;
                         best_ship_star = route->next_star;
@@ -1264,14 +1264,14 @@ namespace AIMOVE {
 
                             if (orbit) {
                                 route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(
-                                    ai, world,
+                                    ai, *world,
                                     ctx->player_idx,
                                     *orbit,
                                     star_idx,
                                     has_special_bit_11);
                             } else {
                                 route = AIDATA::Ship_N_Turns_To_Star_With_Intermediate(
-                                    ai, world,
+                                    ai, *world,
                                     ship_id,
                                     star_idx);
                             }

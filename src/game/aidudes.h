@@ -7,15 +7,15 @@
 struct s_colony;
 
 namespace aidudes {
-    void Do_Blockaded_Colony(game::s_game_state* world, AIDATA::s_colony_assignment* info, int16_t difficulty);
-    void Do_Unblockaded_Colony(game::s_game_state* world, AIDATA::s_colony_assignment* info, int16_t difficulty);
-    void Make_First_Unassigned_Into_Farmer(game::s_game_state* world, AIDATA::s_colony_assignment* info, int16_t difficulty);
+    void Do_Blockaded_Colony(game::s_game_state& world, AIDATA::s_colony_assignment* info, int16_t difficulty);
+    void Do_Unblockaded_Colony(game::s_game_state& world, AIDATA::s_colony_assignment* info, int16_t difficulty);
+    void Make_First_Unassigned_Into_Farmer(game::s_game_state& world, AIDATA::s_colony_assignment* info, int16_t difficulty);
 
     struct s_ai_colony_context {
         game::id_player i_ai;
         s_player* p_ai;
         AIDATA::s_colony_workspace* work;
-        game::s_game_state* world;
+        game::s_game_state& world;
         int16_t difficulty;
         int16_t strategic_combat;
         int32_t stardate;
@@ -55,7 +55,7 @@ namespace aidudes {
      * Grants emergency freighters to an AI empire that is short on food logistics.
      * @param player_idx Player receiving the freighter check.
      */
-    void Freighter_Cheat(game::s_game_state* world, int16_t difficulty, game::id_player player_idx);
+    void Freighter_Cheat(game::s_game_state& world, int16_t difficulty, game::id_player player_idx);
 
     /**
      * Opportunistically upgrades eligible AI ships using the current refit tables.
@@ -72,31 +72,31 @@ namespace aidudes {
     int __cdecl Sort_Pops_F_IR(void* context, const void* a, const void* b);
 
 
-    int __cdecl F_IR_Worthiness(game::s_game_state* world, AIDATA::s_colony_assignment* info, s_colony_pop* flags);
+    int __cdecl F_IR_Worthiness(game::s_game_state& world, AIDATA::s_colony_assignment* info, s_colony_pop* flags);
 
     /**
      * Processes a blockaded colony's farmer and worker assignments.
      * @param colony_info Working colony-info record for the colony.
      */
-    void __cdecl Do_Blockaded_Colony(game::s_game_state* world, AIDATA::s_colony_assignment* colony_info);
+    void __cdecl Do_Blockaded_Colony(game::s_game_state& world, AIDATA::s_colony_assignment* colony_info);
 
     /**
      * Processes an unblockaded colony's worker and researcher assignments.
      * @param info Working colony-info record for the colony.
      */
-    void __cdecl Do_Unblockaded_Colony(game::s_game_state* world, AIDATA::s_colony_assignment* info);
+    void __cdecl Do_Unblockaded_Colony(game::s_game_state& world, AIDATA::s_colony_assignment* info);
 
     /**
      * Assigns required fixed colonists before the colony-specific AI pass runs.
      * @param colony_info Working colony-info record to populate.
      */
-    void __cdecl Assign_Required_Colonists(game::s_game_state* world, AIDATA::s_colony_assignment* colony_info);
+    void __cdecl Assign_Required_Colonists(game::s_game_state& world, AIDATA::s_colony_assignment* colony_info);
 
-    void __cdecl Make_First_Unassigned_Into_Farmer(game::s_game_state* world, AIDATA::s_colony_assignment* info);
+    void __cdecl Make_First_Unassigned_Into_Farmer(game::s_game_state& world, AIDATA::s_colony_assignment* info);
 
     int __cdecl Sort_Pops_Fixed(const void* a, const void* b);
 
-    void __cdecl Compute_Max_Min_R_I_Worthiness(game::s_game_state* world, AIDATA::s_colony_assignment* info);
+    void __cdecl Compute_Max_Min_R_I_Worthiness(game::s_game_state& world, AIDATA::s_colony_assignment* info);
 
     int __cdecl Sort_Pops_FR_I(void* context, const void* a, const void* b);
 
@@ -105,9 +105,9 @@ namespace aidudes {
      */
     void Assign_Additional_Research_Industry(game::s_game& owner, s_ai_colony_context* ctx);
 
-    void __cdecl Grab_Scientist(game::s_game_state* world, AIDATA::s_colony_assignment* colony);
+    void __cdecl Grab_Scientist(game::s_game_state& world, AIDATA::s_colony_assignment* colony);
 
-    void __cdecl Grab_Worker(game::s_game_state* world, AIDATA::s_colony_assignment* info);
+    void __cdecl Grab_Worker(game::s_game_state& world, AIDATA::s_colony_assignment* info);
 
     /**
      * Selects a shared emergency build project for colonies with open queues.
@@ -145,7 +145,7 @@ namespace aidudes {
     /**
      * Lets the building AI finalize per-colony build choices after empire-wide decisions.
      */
-    void __cdecl Assign_Buildings(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, const AIDATA::s_colony_workspace* work);
+    void __cdecl Assign_Buildings(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, const AIDATA::s_colony_workspace* work);
 
     int __cdecl Sort_Pops_R_I(void* context, const void* p1, const void* p2);
 } // namespace aidudes

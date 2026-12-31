@@ -12,8 +12,8 @@ namespace AIDATA {
         return in_range(source) || (wormhole_exit && in_range(*wormhole_exit));
     }
 
-    bool Star_In_Range_Of_Given_Star(game::s_game_state* world, id_star target_id, id_star source_id, int32_t max_range_parsecs) {
-        const auto& stars = world->stars;
+    bool Star_In_Range_Of_Given_Star(game::s_game_state& world, id_star target_id, id_star source_id, int32_t max_range_parsecs) {
+        const auto& stars = world.stars;
         const auto source = stars.find(source_id);
         const auto target = stars.find(target_id);
         if (source == stars.end() || target == stars.end()) return false;
@@ -21,13 +21,13 @@ namespace AIDATA {
         return Star_In_Range(target->second, source->second, exit != stars.end() ? &exit->second : nullptr, max_range_parsecs);
     }
 
-    int16_t __cdecl Proximity_Worth_To_Player(s_state* ai, game::s_game_state* world, int16_t difficulty, s_colony* colony, s_player* evaluating_player) {
+    int16_t __cdecl Proximity_Worth_To_Player(s_state* ai, game::s_game_state& world, int16_t difficulty, s_colony* colony, s_player* evaluating_player) {
         if (difficulty == GAME_DIFFICULTY_TUTOR) {
             return 0;
         }
 
         int8_t owner_idx = legacy_world::Encode_Player_Slot(colony->owner);
-        s_player* owner_ptr = &world->players[owner_idx];
+        s_player* owner_ptr = &world.players[owner_idx];
 
         // Check for Alien Management Center tech
         if (owner_ptr->tech_applications[TECH_APP_ALIEN_MANAGEMENT_CENTER] == TECH_RESEARCH_STATUS_RESEARCHED) {
@@ -35,8 +35,8 @@ namespace AIDATA {
         }
 
         int16_t ship_range = owner_ptr->ship_range;
-        const auto colony_star = world->planets.at(colony->planet_id).star_id;
-        const auto& stars = world->stars;
+        const auto colony_star = world.planets.at(colony->planet_id).star_id;
+        const auto& stars = world.stars;
         const auto source = stars.find(colony_star);
         if (source == stars.end()) return 0;
         const auto exit = stars.find(source->second.wormhole_star_id);
@@ -75,16 +75,16 @@ namespace AIDATA {
         return total_worth;
     }
 
-    int16_t __cdecl Colony_Worth_To_Player(s_state* ai, game::s_game_state* world, int16_t difficulty, id_colony colony_idx, s_colony* colony, s_player* evaluating_player) {
+    int16_t __cdecl Colony_Worth_To_Player(s_state* ai, game::s_game_state& world, int16_t difficulty, id_colony colony_idx, s_colony* colony, s_player* evaluating_player) {
         int16_t evaluating_player_idx = (int16_t)(evaluating_player->id.id);
-        s_planet_data* planet = &world->planets.at(colony->planet_id);
+        s_planet_data* planet = &world.planets.at(colony->planet_id);
         const auto race_index = ai->colonies[colony_idx].dominant_race.id;
         if (race_index >= MAX_PLAYERS) return 0;
         const int16_t colony_race = race_index;
-        s_player* race_player = &world->players[colony_race];
+        s_player* race_player = &world.players[colony_race];
 
-        int16_t max_pop_race = COLCALC::Planet_Max_Population_For_Player(*world, planet, race_player->id);
-        int16_t max_pop_target = COLCALC::Planet_Max_Population_For_Player(*world, planet, evaluating_player->id);
+        int16_t max_pop_race = COLCALC::Planet_Max_Population_For_Player(world, planet, race_player->id);
+        int16_t max_pop_target = COLCALC::Planet_Max_Population_For_Player(world, planet, evaluating_player->id);
         int avg_sum = max_pop_target + max_pop_race + 1;
         int avg_max_pop = (avg_sum - (avg_sum >> 31)) >> 1;
 
@@ -92,10 +92,10 @@ namespace AIDATA {
             return AIDATA::Proximity_Worth_To_Player(ai, world, difficulty, colony, evaluating_player);
         }
 
-        int food_base = COLCALC::Colony_Empire_Base_Food2_Produced(*world, colony, evaluating_player->id, colony_race, nullptr);
+        int food_base = COLCALC::Colony_Empire_Base_Food2_Produced(world, colony, evaluating_player->id, colony_race, nullptr);
         int food = (food_base - (food_base >> 31)) >> 1;
-        int industry = COLCALC::Colony_Empire_Base_Industry_Produced(*world, colony, evaluating_player->id, colony_race, nullptr);
-        int research = COLCALC::Colony_Empire_Base_Research_Produced(*world, colony, evaluating_player->id, colony_race, nullptr);
+        int industry = COLCALC::Colony_Empire_Base_Industry_Produced(world, colony, evaluating_player->id, colony_race, nullptr);
+        int research = COLCALC::Colony_Empire_Base_Research_Produced(world, colony, evaluating_player->id, colony_race, nullptr);
 
         int prod_mult;
         if (race_player->traits[TRAIT_EATS_MINERALS] != 0) {
@@ -155,7 +155,7 @@ namespace AIDATA {
         }
 
         if (colony->buildings[BUILDING_CAPITOL] != 0) {
-            int government_tier = world->players.at(colony->owner.id).traits[TRAIT_CURRENT_GOVERNMENT] / 2;
+            int government_tier = world.players.at(colony->owner.id).traits[TRAIT_CURRENT_GOVERNMENT] / 2;
             if (government_tier == 0) {
                 worth = worth * 3 / 2;
             } else if (government_tier == 1) {
@@ -188,13 +188,13 @@ namespace AIDATA {
         return (int16_t)final_worth;
     }
 
-    int32_t __cdecl Uncolonized_Planet_Worth_To_Player(game::s_game_state* world, s_planet_data* planet, s_player* evaluating_player) {
+    int32_t __cdecl Uncolonized_Planet_Worth_To_Player(game::s_game_state& world, s_planet_data* planet, s_player* evaluating_player) {
         int64_t worth = 0;
 
         if (planet->planet_type == PLANET_TYPE_PLANET) {
             int16_t size_bonus = (int16_t)((planet->size + 1) * 2);
 
-            int16_t max_pop = COLCALC::Planet_Max_Population_For_Player(*world, planet, evaluating_player->id);
+            int16_t max_pop = COLCALC::Planet_Max_Population_For_Player(world, planet, evaluating_player->id);
 
             int64_t total_pop_sum = max_pop + size_bonus;
             if (evaluating_player->tech_applications[TECH_APP_ADVANCED_CITY_PLANNING] == TECH_RESEARCH_STATUS_RESEARCHED) {

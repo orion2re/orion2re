@@ -218,7 +218,7 @@ namespace COLONIZE {
                             if (id == game::NO_PLANET) continue;
                             auto& planet = state.planets.at(id);
                             if (planet.colony_id == game::NO_COLONY) {
-                                uint32_t worth = AIDATA::Uncolonized_Planet_Worth_To_Player(&state, &planet, &player);
+                                uint32_t worth = AIDATA::Uncolonized_Planet_Worth_To_Player(state, &planet, &player);
                                 if (best_worth < (worth & 0xFFFF)) {
                                     best_planet_id = id;
                                     best_worth = worth & 0xFFFF;

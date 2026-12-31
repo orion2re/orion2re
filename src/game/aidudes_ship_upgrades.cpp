@@ -8,16 +8,16 @@ namespace aidudes {
     void Keep_Ship_Designs_Up_To_Date(game::s_game& owner, s_ai_colony_context* ctx) {
         const auto legacy_player = ctx->i_ai.id;
         if (legacy_player >= MAX_PLAYERS) return;
-        auto* world = ctx->world;
+        auto& world = ctx->world;
         s_ship_design doom_star_design;
         doom_star_design.cost = 0;
 
         for (uint32_t i = 0; i < ctx->work->colonies.size(); ++i) {
             const game::id_colony colony_idx = ctx->work->colonies[i].colony_id;
-            const auto producing_id = world->colonies.at(colony_idx).producing[0];
+            const auto producing_id = world.colonies.at(colony_idx).producing[0];
 
             if (COLBLDG::Colony_Production_Is_Queued_Ship(producing_id)) {
-                auto* queued = game::Find_Queued_Ship(*world, producing_id);
+                auto* queued = game::Find_Queued_Ship(world, producing_id);
                 if (!queued) continue;
                 auto& ship = *queued;
 
@@ -42,7 +42,7 @@ namespace aidudes {
     void Do_Ship_Upgrade_Cheats(AIDATA::s_state* ai, game::s_game& owner, s_ai_colony_context* ctx) {
         const auto legacy_player = ctx->i_ai.id;
         if (legacy_player >= MAX_PLAYERS) return;
-        auto* world = ctx->world;
+        auto& world = ctx->world;
         auto& refits = ai->players[legacy_world::Slot(ctx->i_ai)].refits;
         const uint32_t num_entries = (uint32_t)refits.size();
 
@@ -61,7 +61,7 @@ namespace aidudes {
         int32_t upgrade_threshold = (difficulty_bonus + desirability) * 2;
         int upgrade_count = 0;
 
-        if ((int32_t)game_random::Random(*world, 900) <= upgrade_threshold) {
+        if ((int32_t)game_random::Random(world, 900) <= upgrade_threshold) {
             upgrade_count = 1;
         }
 
@@ -70,7 +70,7 @@ namespace aidudes {
             upgrade_count = 0;
         } else {
             int32_t total_pop = ctx->p_ai->total_pop;
-            if ((int32_t)game_random::Random(*world, (uint32_t)total_pop) <= 8) {
+            if ((int32_t)game_random::Random(world, (uint32_t)total_pop) <= 8) {
                 upgrade_count = 0;
             }
         }
@@ -82,8 +82,8 @@ namespace aidudes {
             }
 
             const auto* entry = &refits[i - 1];
-            const auto ship_entry = world->ships.find(entry->ship_id);
-            auto* ship = ship_entry == world->ships.end() ? nullptr : &ship_entry->second;
+            const auto ship_entry = world.ships.find(entry->ship_id);
+            auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (!ship || ship->status == 5) {
                 refits.erase(refits.begin() + i - 1);
                 continue;
@@ -98,7 +98,7 @@ namespace aidudes {
             }
 
             // Only upgrade if the system is either uncolonized or owned strictly by this AI
-            const auto has_colony_mask = world->stars.at(location).has_colony;
+            const auto has_colony_mask = world.stars.at(location).has_colony;
             const auto other_players_mask = ~game::player_bitmap::Only(ctx->i_ai);
             if ((has_colony_mask & other_players_mask).any()) {
                 continue;

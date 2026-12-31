@@ -35,7 +35,7 @@ namespace ADVCIV {
         *worth = 0;
         *has_colony = 0;
 
-        int32_t raw_worth = AIDATA::Uncolonized_Planet_Worth_To_Player(&state, &planet, &player);
+        int32_t raw_worth = AIDATA::Uncolonized_Planet_Worth_To_Player(state, &planet, &player);
         *worth = (int32_t)(raw_worth & 0xFFFF);
 
         *proximity_bonus = (int16_t)((int32_t)base_proximity * (*worth) / 100);

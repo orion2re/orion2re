@@ -1067,7 +1067,7 @@ DOCTEST_TEST_CASE("Doom Star refresh and instant upgrade use the detached player
     ship_slots::Resize(*world, 1);
     AIDATA::s_state ai{};
     auto& work = ai.players[0].colony_work;
-    aidudes::s_ai_colony_context ctx{player_id, &player, &work, world, GAME_DIFFICULTY_AVERAGE, 1, 35123, -1000};
+    aidudes::s_ai_colony_context ctx{player_id, &player, &work, *world, GAME_DIFFICULTY_AVERAGE, 1, 35123, -1000};
     DOCTEST_SUBCASE("queued refresh") {
         ship.status = 6;
         ship_slots::Put(*world, 0, ship);
@@ -1409,8 +1409,8 @@ DOCTEST_TEST_CASE("blockaded colonists farm according to their own planet's food
     auto poor_world = std::make_unique<game::s_game_state>(live);
     rich_world->planets.at(*planet).food_per_farmer = 16;
     AIDATA::s_colony_assignment rich{.colony_id = *colony}, poor{.colony_id = *colony};
-    aidudes::Do_Blockaded_Colony(rich_world.get(), &rich);
-    aidudes::Do_Blockaded_Colony(poor_world.get(), &poor);
+    aidudes::Do_Blockaded_Colony(*rich_world, &rich);
+    aidudes::Do_Blockaded_Colony(*poor_world, &poor);
     DOCTEST_CHECK(rich_world->colonies.at(*colony).food2_per_farmer == 16);
     DOCTEST_CHECK(poor_world->colonies.at(*colony).food2_per_farmer == 2);
     DOCTEST_CHECK(rich.n_farmers < poor.n_farmers);
@@ -2872,7 +2872,7 @@ DOCTEST_TEST_CASE("star assessments name treaty partners and hostile players by 
     players[0].treaty[1] = 1;
     players[0].treaty[2] = 4;
     AIDATA::s_state ai;
-    AIDATA::Compute_Star_Player_Range_Info(&ai, &world);
+    AIDATA::Compute_Star_Player_Range_Info(&ai, world);
     const auto& assessment = ai.stars.at(Star_Id(0)).neighborhood.per_player[0];
     DOCTEST_CHECK(assessment.treaty_partners_in_range == 1);
     DOCTEST_CHECK(assessment.hostile_players_in_range == 1);
@@ -2950,22 +2950,22 @@ DOCTEST_TEST_CASE("range assessments use the supplied star keys, parents, and co
     state.player_count = 1;
     auto& world = state;
     AIDATA::s_state ai;
-    AIDATA::Compute_Star_Player_Range_Info(&ai, &world);
+    AIDATA::Compute_Star_Player_Range_Info(&ai, world);
     DOCTEST_CHECK(ai.stars.at(home).neighborhood.per_player[0].covering_colony_count == 1);
     DOCTEST_CHECK(ai.stars.at(far).neighborhood.per_player[0].covering_colony_count == 1);
 
     int8_t normal[MAX_PLAYERS], extended[MAX_PLAYERS];
-    AIDATA::Find_Players_In_Range(&world, far, normal, extended);
+    AIDATA::Find_Players_In_Range(world, far, normal, extended);
     DOCTEST_CHECK(normal[0] == 0);
     DOCTEST_CHECK(extended[0] == 0);
-    DOCTEST_CHECK_FALSE(AIDATA::Star_In_Range_Of_Given_Star(&world, home, far, 1));
+    DOCTEST_CHECK_FALSE(AIDATA::Star_In_Range_Of_Given_Star(world, home, far, 1));
     auto& nearby = fixture.world;
     nearby = world;
     nearby.stars.at(far).x = 0;
     nearby.star_order = {far, home, via};
     nearby.star_order_sorted = false;
-    DOCTEST_CHECK(AIDATA::Star_In_Range_Of_Given_Star(&nearby, home, far, 1));
-    DOCTEST_CHECK_FALSE(AIDATA::Star_In_Range_Of_Given_Star(&world, home, far, 1));
+    DOCTEST_CHECK(AIDATA::Star_In_Range_Of_Given_Star(nearby, home, far, 1));
+    DOCTEST_CHECK_FALSE(AIDATA::Star_In_Range_Of_Given_Star(world, home, far, 1));
 }
 
 DOCTEST_TEST_CASE("AI staging and officer assignment use keyed systems in their supplied world") {
@@ -2985,7 +2985,7 @@ DOCTEST_TEST_CASE("AI staging and officer assignment use keyed systems in their 
     AIDATA::s_state ai;
     ai.stars[home].stage_weights[0] = 5;
     ai.stars[other].stage_weights[0] = 10;
-    AISTAGE::Compute_Defensive_Stage_Points(&ai, &world, Player_Id(0));
+    AISTAGE::Compute_Defensive_Stage_Points(&ai, world, Player_Id(0));
     DOCTEST_CHECK(player.offensive_stagepoint == other);
     std::reverse(state.star_order.begin(), state.star_order.end());
     state.star_order_sorted = false;
@@ -3027,8 +3027,8 @@ DOCTEST_TEST_CASE("colony proximity scores do not depend on star rows") {
     ai.stars[distant].neighborhood.per_player[0].covering_colony_count = 1;
     ai.stars[hole].neighborhood.per_player[0].covering_colony_count = 1;
     const auto check_scores = [&] {
-        DOCTEST_CHECK(AIDATA::Proximity_Worth_To_Player(&ai, &world, settings.game_difficulty, &colony, &players[0]) == 140);
-        DOCTEST_CHECK(AIDATA::Proximity_Worth_To_Player(&ai, &world, settings.game_difficulty, &colony, &players[1]) == 250);
+        DOCTEST_CHECK(AIDATA::Proximity_Worth_To_Player(&ai, world, settings.game_difficulty, &colony, &players[0]) == 140);
+        DOCTEST_CHECK(AIDATA::Proximity_Worth_To_Player(&ai, world, settings.game_difficulty, &colony, &players[1]) == 250);
     };
     check_scores();
     state.star_order = {hole, distant, near, home};
