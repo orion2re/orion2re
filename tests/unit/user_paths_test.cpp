@@ -127,6 +127,7 @@ DOCTEST_TEST_SUITE("user paths") {
         DOCTEST_CHECK(Redirect_("ORION2RE.SET", true) == root + "/ORION2RE.SET");
         DOCTEST_CHECK(user_paths::Save_Backup_Directory() == root + "/saves/backups/");
         DOCTEST_CHECK(std::string(user_paths::Get_Directory(user_paths::USER_DIRECTORY_STATE)) == root + "/");
+        DOCTEST_CHECK(user_paths::Logs_Directory() == root + "/logs");
         user_paths::Init_Compact(root, environment.Path("install"), true);
         DOCTEST_CHECK(Redirect_("SAVE1.GAM", true) == root + "/SAVE1.GAM");
         DOCTEST_CHECK(user_paths::Save_Backup_Directory() == root + "/saves/");
@@ -134,6 +135,7 @@ DOCTEST_TEST_SUITE("user paths") {
         user_paths::Set_Portable_Output_Directory(root + "/data");
         DOCTEST_CHECK(user_paths::Save_Backup_Directory() == root + "/data/saves/");
         DOCTEST_CHECK(std::string(user_paths::Get_Directory(user_paths::USER_DIRECTORY_STATE)) == root + "/data/");
+        DOCTEST_CHECK(user_paths::Logs_Directory() == root + "/data/logs");
         DOCTEST_CHECK(Redirect_("SAVE1.GAM", true) == root + "/SAVE1.GAM");
         DOCTEST_CHECK(Redirect_("TEMP.TMP", true).empty());
     }

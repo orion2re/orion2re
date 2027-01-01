@@ -33,6 +33,7 @@ namespace user_paths {
 
     // Directory with a trailing '/', or "" when disabled.
     const char* Get_Directory(e_user_directory directory);
+    std::string Logs_Directory();
     std::string Save_Backup_Directory();
     const std::vector<std::string>& Get_Game_Asset_Directories();
 

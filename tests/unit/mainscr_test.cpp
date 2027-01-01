@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "config/config_dump.h"
 #include "config/config_loader.h"
 #include "doctest/doctest.h"
 #include "game/mainscr.h"
@@ -14,6 +15,7 @@ namespace {
     std::vector<std::string> registered_hotkeys;
     int reload_count;
     int full_reload_count;
+    int dump_count;
     bool reload_result;
     bool observed_network_game;
     std::string user_box_message;
@@ -48,6 +50,12 @@ namespace fields {
 } // namespace fields
 
 namespace config {
+    bool Save_Active_Config_Dump(std::string* message) {
+        ++dump_count;
+        *message = "Config dump saved to logs/effective-config.txt.";
+        return true;
+    }
+
     bool Reload_All_Active_Config_Groups(s_cfg_diagnostic* diagnostic) {
         full_reload_count++;
         if (!reload_result) {
@@ -336,21 +344,22 @@ DOCTEST_TEST_CASE("main-screen RI registration reloads without consuming R") {
                                             "ISEEALL",
                                             "RE",
                                             "RI",
+                                            "EEE",
                                             "X",
                                             "ALE",
                                             "ALLAI",
                                             "SCOR",
                                         });
-    DOCTEST_CHECK_FALSE(MAINSCR::Check_Config_Reload_Hot_Key(106));
+    DOCTEST_CHECK_FALSE(MAINSCR::Check_Config_Hot_Key(107));
     DOCTEST_CHECK(reload_count == 0);
-    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(105));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(105));
     DOCTEST_CHECK(reload_count == 1);
     DOCTEST_CHECK(full_reload_count == 0);
     DOCTEST_CHECK_FALSE(observed_network_game);
     DOCTEST_CHECK(MOX::draw_main_screen_to_back == 1);
 
     MOX::draw_main_screen_to_back = 0;
-    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(104));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(104));
     DOCTEST_CHECK(full_reload_count == 1);
     DOCTEST_CHECK(MOX::draw_main_screen_to_back == 1);
 }
@@ -373,11 +382,12 @@ DOCTEST_TEST_CASE("main-screen RI reports reload failure once") {
                                             "ISEEALL",
                                             "RE",
                                             "RI",
+                                            "EEE",
                                             "ALE",
                                             "ALLAI",
                                             "SCOR",
                                         });
-    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(205));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(205));
     DOCTEST_CHECK(reload_count == 1);
     DOCTEST_CHECK(observed_network_game);
     DOCTEST_CHECK(user_box_message == "reload failed");
@@ -385,8 +395,26 @@ DOCTEST_TEST_CASE("main-screen RI reports reload failure once") {
 
     reload_result = true;
     user_box_message.clear();
-    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(204));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(204));
     DOCTEST_CHECK(full_reload_count == 0);
     DOCTEST_CHECK(user_box_message ==
         "You may not reload config in a multiplayer game.");
+}
+
+DOCTEST_TEST_CASE("main-screen EEE exports config during multiplayer without reloading") {
+    registered_hotkeys.clear();
+    reload_count = 0;
+    full_reload_count = 0;
+    dump_count = 0;
+    user_box_message.clear();
+    fields::fields_count = 100;
+    MOX::game_type = 3;
+    MAINSCR::Add_Cheats();
+
+    DOCTEST_REQUIRE(registered_hotkeys[6] == "EEE");
+    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(106));
+    DOCTEST_CHECK(dump_count == 1);
+    DOCTEST_CHECK(reload_count == 0);
+    DOCTEST_CHECK(full_reload_count == 0);
+    DOCTEST_CHECK(user_box_message == "Config dump saved to logs/effective-config.txt.");
 }

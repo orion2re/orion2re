@@ -1,10 +1,11 @@
 #include "pch.h"
 
 #if defined(ORION2RE_ENABLE_DEBUG_OVERLAY)
+#include <SDL3/SDL_clipboard.h>
 #include <imgui.h>
 
-#include "config/config_runtime.h"
-#include "config/text_encoding.h"
+#include "config/config_dump.h"
+#include "config/config_loader.h"
 
 namespace CONFIG_DEBUG {
     namespace {
@@ -17,77 +18,6 @@ namespace CONFIG_DEBUG {
 
         config::t_variable_id g_selected_variable = config::CONFIG_NO_VARIABLE;
         std::vector<s_tree_node> g_tree;
-
-        const char* Value_Type_Name_(config::e_value_type type) {
-            switch (type) {
-            case config::CONFIG_VALUE_BOOL: return "bool";
-            case config::CONFIG_VALUE_INT8: return "int8";
-            case config::CONFIG_VALUE_UINT8: return "uint8";
-            case config::CONFIG_VALUE_INT16: return "int16";
-            case config::CONFIG_VALUE_UINT16: return "uint16";
-            case config::CONFIG_VALUE_INT32: return "int32";
-            case config::CONFIG_VALUE_UINT32: return "uint32";
-            case config::CONFIG_VALUE_STRING: return "string";
-            case config::CONFIG_VALUE_BITMAP: return "bitmap";
-            case config::CONFIG_VALUE_RATIO: return "ratio";
-            }
-            return "unknown";
-        }
-
-        std::string Integer_Value_(const config::s_type_descriptor* type,
-                                   int64_t value) {
-            if (type != nullptr && type->scalar_kind == config::CONFIG_SCALAR_ENUM) {
-                for (size_t index = 0; index < type->value_count; ++index) {
-                    if (type->values[index].value == value) {
-                        return std::string(type->values[index].name) + " (" +
-                               std::to_string(value) + ")";
-                    }
-                }
-            }
-            if (type != nullptr && type->scalar_kind == config::CONFIG_SCALAR_MASK) {
-                std::string result;
-                uint64_t remaining = (uint64_t)value;
-                for (size_t index = 0; index < type->flag_count; ++index) {
-                    const uint64_t flag = (uint64_t)type->flags[index].value;
-                    if (flag != 0 && (remaining & flag) == flag) {
-                        if (!result.empty()) result += ", ";
-                        result += type->flags[index].name;
-                        remaining &= ~flag;
-                    }
-                }
-                if (!result.empty() && remaining == 0) return result;
-            }
-            return std::to_string(value);
-        }
-
-        std::string Value_Text_(config::t_variable_id variable_id,
-                                const config::s_typed_value& value) {
-            switch (value.type) {
-            case config::CONFIG_VALUE_BOOL:
-                return value.bool_value ? "true" : "false";
-            case config::CONFIG_VALUE_STRING: {
-                std::string decoded;
-                config::Decode_Cp850_To_Utf8(value.string_value.data(),
-                                              value.string_value.size(), &decoded);
-                return '"' + decoded + '"';
-            }
-            case config::CONFIG_VALUE_BITMAP: {
-                std::string result = "0x";
-                char byte[3];
-                for (uint8_t value_byte : value.bitmap_value) {
-                    std::snprintf(byte, sizeof(byte), "%02X", value_byte);
-                    result += byte;
-                }
-                return result;
-            }
-            case config::CONFIG_VALUE_RATIO:
-                return std::to_string(value.ratio_numerator) + "/" +
-                       std::to_string(value.ratio_denominator);
-            default:
-                return Integer_Value_(config::Get_Variable_Type(variable_id),
-                                      value.integer_value);
-            }
-        }
 
         void Build_Tree_() {
             if (!g_tree.empty()) return;
@@ -124,6 +54,8 @@ namespace CONFIG_DEBUG {
                 s_tree_node& leaf = g_tree[parent];
                 leaf.variable_id = variable_id;
                 leaf.search_text = path;
+                const std::string semantic = config::Get_Semantic_Config_Path(path);
+                if (semantic != path) leaf.search_text += ' ' + semantic;
                 const config::s_config_group_descriptor* group =
                     config::Get_Config_Group(config::Get_Variable_Group(variable_id));
                 if (group != nullptr) {
@@ -131,8 +63,9 @@ namespace CONFIG_DEBUG {
                     leaf.search_text += group->id;
                 }
                 leaf.search_text += ' ';
-                leaf.search_text +=
-                    Value_Type_Name_(config::Get_Variable_Type(variable_id)->value_type);
+                const auto* type = config::Get_Variable_Type(variable_id);
+                leaf.search_text += type == nullptr ? "aggregate" :
+                    config::Config_Value_Type_Name(type->value_type);
             }
         }
 
@@ -156,7 +89,8 @@ namespace CONFIG_DEBUG {
                 ImGui::TextDisabled("unavailable");
                 return;
             }
-            const std::string text = Value_Text_(variable_id, value);
+            const std::string text = config::Format_Config_Value(
+                config::Get_Variable_Type(variable_id), value);
             ImGui::TextUnformatted(text.c_str());
         }
 
@@ -192,8 +126,8 @@ namespace CONFIG_DEBUG {
                 ImGui::TableSetColumnIndex(2);
                 ImGui::TextUnformatted(group == nullptr ? "unknown" : group->id);
                 ImGui::TableSetColumnIndex(3);
-                ImGui::TextUnformatted(type == nullptr ? "unknown" :
-                                       Value_Type_Name_(type->value_type));
+                ImGui::TextUnformatted(type == nullptr ? "aggregate" :
+                                       config::Config_Value_Type_Name(type->value_type));
             }
 
             if (open && !leaf) {
@@ -220,7 +154,7 @@ namespace CONFIG_DEBUG {
             ImGui::TextUnformatted(path.c_str());
             ImGui::Text("Group: %s | Type: %s",
                         group == nullptr ? "unknown" : group->id,
-                        type == nullptr ? "unknown" : Value_Type_Name_(type->value_type));
+                        type == nullptr ? "aggregate" : config::Config_Value_Type_Name(type->value_type));
             ImGui::TextUnformatted("Current:");
             ImGui::SameLine();
             Draw_Value_(g_selected_variable);
@@ -228,7 +162,7 @@ namespace CONFIG_DEBUG {
             ImGui::TextUnformatted("Default:");
             ImGui::SameLine();
             if (config::generated::Get_Default_Value(g_selected_variable, &default_value)) {
-                const std::string text = Value_Text_(g_selected_variable, default_value);
+                const std::string text = config::Format_Config_Value(type, default_value);
                 ImGui::TextUnformatted(text.c_str());
             } else {
                 ImGui::TextDisabled("native value");
@@ -239,10 +173,31 @@ namespace CONFIG_DEBUG {
             (void)context;
             static ImGuiTextFilter filter;
             static std::vector<uint8_t> visible;
+            static const char* copy_status = nullptr;
             Build_Tree_();
-            Update_Visible_(filter, &visible);
 
-            filter.Draw("Search name, group, or type", -1.0f);
+            if (filter.Draw("Search name, group, or type", -1.0f)) copy_status = nullptr;
+            Update_Visible_(filter, &visible);
+            const config::s_active_config* active = config::Get_Active_Config();
+            ImGui::BeginDisabled(active == nullptr);
+            if (ImGui::Button("Copy config dump") && active != nullptr) {
+                const std::string dump = config::Build_Config_Dump(active->baseline.effective,
+                    [](std::string_view field) {
+                        return filter.PassFilter(field.data(), field.data() + field.size());
+                    });
+                if (dump.empty()) {
+                    copy_status = "No matching config fields.";
+                } else if (SDL_SetClipboardText(dump.c_str())) {
+                    copy_status = "Config dump copied.";
+                } else {
+                    copy_status = "Could not copy config dump.";
+                }
+            }
+            ImGui::EndDisabled();
+            if (copy_status != nullptr) {
+                ImGui::SameLine();
+                ImGui::TextUnformatted(copy_status);
+            }
             ImGui::TextDisabled("%zu generated values; current values are read-only.",
                                 config::variable_count);
             if (ImGui::BeginChild("configuration_tree", ImVec2(0.0f, -105.0f), true)) {

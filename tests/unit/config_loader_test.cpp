@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "config/config_decode.h"
+#include "config/config_dump.h"
 #include "config/config_identity.h"
 #include "config/config_loader.h"
 #include "config/config_snapshot.h"
@@ -21,6 +22,7 @@
 #include "game/netstart_roster.h"
 #include "game/netturn.h"
 #include "game/techdata.h"
+#include "game/user_paths.h"
 #include "game/vfs.h"
 #include "lua/lua_mod_runtime.h"
 #include "lua/lua_network.h"
@@ -471,6 +473,44 @@ DOCTEST_TEST_CASE("all shipped mods load their configuration and Lua successfull
             }
         }
     }
+}
+
+DOCTEST_TEST_CASE("active config dump writes effective fields to redirected portable logs") {
+    s_config_test_directory files;
+    files.Write("data/orion2re.cfg", "combat starbase_special 5 = damper_field hard_shields;\n");
+    files.Initialize_Vfs();
+    struct s_user_paths_cleanup {
+        ~s_user_paths_cleanup() { user_paths::Shutdown(); }
+    } cleanup;
+    user_paths::Init_Compact(files.Root_Path().string(), files.Root_Path().string(), true);
+    user_paths::Set_Portable_Output_Directory((files.Root_Path() / "data").string());
+
+    config::s_effective_config effective;
+    config::s_cfg_diagnostic diagnostic;
+    bool loaded = false;
+    DOCTEST_REQUIRE(config::Load_Startup_Config(
+        "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+    DOCTEST_REQUIRE(loaded);
+
+    const fs::path output = files.Root_Path() / "data/logs/effective-config.txt";
+    std::string message;
+    DOCTEST_REQUIRE(config::Save_Active_Config_Dump(&message));
+    DOCTEST_CHECK(message == "Config dump saved to logs/effective-config.txt.");
+    DOCTEST_CHECK_FALSE(fs::exists(files.Root_Path() / "logs/effective-config.txt"));
+    {
+        std::ifstream file(output, std::ios::binary);
+        DOCTEST_REQUIRE(file.good());
+        const std::string dump{std::istreambuf_iterator<char>(file), {}};
+        DOCTEST_CHECK(dump.find("combat.starbase_special.5.1 = damper_field # ") != std::string::npos);
+        DOCTEST_CHECK(dump.find("combat.starbase_special.5.3 = ecm_jammer # built-in default") !=
+            std::string::npos);
+    }
+
+    fs::remove(output);
+    fs::create_directory(output);
+    DOCTEST_CHECK_FALSE(config::Save_Active_Config_Dump(&message));
+    DOCTEST_CHECK(message == "Could not open logs/effective-config.txt for writing.");
+    DOCTEST_CHECK(fs::is_directory(output));
 }
 
 DOCTEST_TEST_CASE("network debug logging is local default-off and reloadable") {

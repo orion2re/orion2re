@@ -996,11 +996,23 @@ namespace config {
         return false;
     }
 
-    bool Find_Variable_Accessor(const char* name, size_t name_length, s_variable_accessor* accessor) {
-        if (name == nullptr || accessor == nullptr) {
-            return false;
+    static std::string_view Array_Index_Display_Name(uint32_t node, int32_t index,
+        std::string_view fallback) {
+        const s_runtime_schema* schema = Get_Runtime_Schema();
+        if (schema->array_index_alias_count == 0) return fallback;
+        const auto* end = schema->array_index_aliases + schema->array_index_alias_count;
+        const auto* alias = std::lower_bound(schema->array_index_aliases, end, node,
+            [](const s_array_index_alias_descriptor& entry, uint32_t array_node) {
+                return entry.array_node < array_node;
+            });
+        for (; alias != end && alias->array_node == node; ++alias) {
+            if (alias->external_index == index) return alias->name;
         }
-        const std::string_view requested(name, name_length);
+        return fallback;
+    }
+
+    static bool Resolve_Canonical_Path(std::string_view requested,
+        s_variable_accessor* accessor, std::string* semantic_path) {
         size_t offset = 0;
         uint32_t selected = CONFIG_NO_NODE;
         t_variable_id variable_offset = 0;
@@ -1015,6 +1027,7 @@ namespace config {
                 return false;
             }
             uint32_t match = CONFIG_NO_NODE;
+            std::string_view display_component = component;
             if (selected == CONFIG_NO_NODE) {
                 match = Find_Root_Node(component);
             } else {
@@ -1032,6 +1045,10 @@ namespace config {
                         if (parsed.ec != std::errc() || parsed.ptr != component_end ||
                             std::to_string(external_index) != component) {
                             return false;
+                        }
+                        if (semantic_path != nullptr) {
+                            display_component = Array_Index_Display_Name(
+                                selected, external_index, component);
                         }
                     }
                     const int64_t index_offset = static_cast<int64_t>(external_index) -
@@ -1060,12 +1077,8 @@ namespace config {
                         match = parent.first_child;
                     }
                 }
-                if (match != CONFIG_NO_NODE) {
-                    selected = match;
-                    offset = end + 1;
-                    continue;
-                }
-                for (uint32_t child = parent.first_child; child != CONFIG_NO_NODE;
+                for (uint32_t child = parent.first_child;
+                     match == CONFIG_NO_NODE && child != CONFIG_NO_NODE;
                      child = schema_nodes[child].next_sibling) {
                     const s_schema_node_descriptor& node = schema_nodes[child];
                     if (((parent.kind == CONFIG_NODE_ARRAY || parent.kind == CONFIG_NODE_MAP ||
@@ -1082,6 +1095,10 @@ namespace config {
             if (match == CONFIG_NO_NODE) {
                 return false;
             }
+            if (semantic_path != nullptr) {
+                if (offset != 0) semantic_path->push_back('.');
+                semantic_path->append(display_component);
+            }
             selected = match;
             offset = end + 1;
         }
@@ -1095,6 +1112,18 @@ namespace config {
                                                                                                                                                   : schema_nodes[selected].variable_id + variable_offset;
         accessor->leaf_index = aggregate_variable != CONFIG_NO_VARIABLE ? leaf_offset + schema_nodes[selected].leaf_index : 0;
         return true;
+    }
+
+    bool Find_Variable_Accessor(const char* name, size_t name_length, s_variable_accessor* accessor) {
+        return name != nullptr && accessor != nullptr &&
+            Resolve_Canonical_Path(std::string_view(name, name_length), accessor, nullptr);
+    }
+
+    std::string Get_Semantic_Config_Path(std::string_view canonical_path) {
+        s_variable_accessor accessor;
+        std::string semantic_path;
+        return Resolve_Canonical_Path(canonical_path, &accessor, &semantic_path)
+            ? std::move(semantic_path) : std::string(canonical_path);
     }
 
     const s_config_state* Get_Default_State() {

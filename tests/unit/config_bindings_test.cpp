@@ -6,6 +6,8 @@
 
 #include "config/cfg_parser.h"
 #include "config/config_decode.h"
+#include "config/config_dump.h"
+#include "config/config_lifecycle.h"
 #include "config/config_runtime.h"
 #include "doctest/doctest.h"
 #include "game/antarans.h"
@@ -5652,6 +5654,60 @@ DOCTEST_TEST_CASE("satellite special priorities bind as two-dimensional choices"
         "combat starbase_special 6 4 = ecm_jammer;",
         &writes,
         &diagnostic));
+}
+
+DOCTEST_TEST_CASE("config dump shows the effective station alternatives and their sources") {
+    config::s_effective_config effective;
+    DOCTEST_REQUIRE(config::Initialize_Effective_Config(&effective));
+    config::s_cfg_document document;
+    config::s_cfg_diagnostic diagnostic;
+    const char source[] = "combat starbase_special =\n"
+        "    5: damper_field hard_shields\n"
+        "    14: wide_area_jammer multi_wave_ecm_jammer ecm_jammer;\n";
+    DOCTEST_REQUIRE(config::Parse_Cfg("station.cfg", source, sizeof(source) - 1,
+        &document, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Config_Document_To_Candidate(&document,
+        "test-mod", &effective, &diagnostic));
+
+    const std::string dump = config::Build_Config_Dump(effective, [](std::string_view field) {
+        return field.starts_with("combat.starbase_special.5.");
+    });
+    DOCTEST_CHECK(dump ==
+        "combat.starbase_special.5.1 = damper_field # \"station.cfg\":2:8 (test-mod)\n"
+        "combat.starbase_special.5.2 = hard_shields # \"station.cfg\":2:21 (test-mod)\n"
+        "combat.starbase_special.5.3 = ecm_jammer # built-in default (no CFG override recorded)\n");
+}
+
+DOCTEST_TEST_CASE("config dump uses schema selectors and symbolic flags for field values") {
+    config::s_effective_config effective;
+    DOCTEST_REQUIRE(config::Initialize_Effective_Config(&effective));
+    config::s_cfg_document document;
+    config::s_cfg_diagnostic diagnostic;
+    const char source[] = "map monsters natural_chance impossible = 25;\n"
+        "ships guardian weapons 1 mods = hv,co;\n"
+        "ships guardian specials = damper_field,lightning_field;\n"
+        "ai autobuild_rules candidates automated_factory weight = base: 17 formula: additive;\n";
+    DOCTEST_REQUIRE(config::Parse_Cfg("fields.cfg", source, sizeof(source) - 1,
+        &document, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Config_Document_To_Candidate(&document,
+        "test-mod", &effective, &diagnostic));
+
+    const std::string dump = config::Build_Config_Dump(effective, [](std::string_view field) {
+        return field.find("natural_chance.impossible") != std::string_view::npos ||
+            field.starts_with("ships.guardian.weapons.1.mods ") ||
+            field.starts_with("ships.guardian.specials ") ||
+            field.find("candidates.automated_factory.weight.") != std::string_view::npos;
+    });
+    DOCTEST_CHECK(dump.find("map.monsters.natural_chance.impossible = 25 # "
+        "map.monsters.natural_chance.4;") != std::string::npos);
+    DOCTEST_CHECK(dump.find("ships.guardian.weapons.1.mods = hv,co # ") != std::string::npos);
+    DOCTEST_CHECK(dump.find("ships.guardian.specials = damper_field,lightning_field # ") !=
+        std::string::npos);
+    DOCTEST_CHECK(dump.find("ai.autobuild_rules.candidates.automated_factory.weight.base = 17 # "
+        "ai.autobuild_rules.candidates.7.weight.base; last CFG write to aggregate:") != std::string::npos);
+    DOCTEST_CHECK(dump.find("ai.autobuild_rules.candidates.automated_factory.weight.formula = additive # ") !=
+        std::string::npos);
+    DOCTEST_CHECK(dump.find("natural_chance.simple") == std::string::npos);
 }
 
 DOCTEST_TEST_CASE("planetary defense modification masks preserve 1.50 defaults") {

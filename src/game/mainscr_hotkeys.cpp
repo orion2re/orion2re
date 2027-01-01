@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "config/config_dump.h"
 #include "config/config_loader.h"
 
 namespace MAINSCR {
@@ -13,9 +14,16 @@ namespace MAINSCR {
     int16_t cycle_player_cheat = -1000;
     int16_t reload_config_command = -1000;
     int16_t reload_interface_command = -1000;
+    int16_t dump_config_command = -1000;
     int16_t last_field;
 
-    bool __cdecl Check_Config_Reload_Hot_Key(int16_t key) {
+    bool __cdecl Check_Config_Hot_Key(int16_t key) {
+        if (key == dump_config_command) {
+            std::string message;
+            config::Save_Active_Config_Dump(&message);
+            HAROLD::User_Box(&MOX::draw_main_screen_to_back, message.c_str(), 0);
+            return true;
+        }
         const bool reload_all = key == reload_config_command;
         if (!reload_all && key != reload_interface_command) {
             return false;
@@ -53,6 +61,7 @@ namespace MAINSCR {
         omniscience_cheat = fields::Add_Multi_Hot_Key_Field("ISEEALL");
         reload_config_command = fields::Add_Multi_Hot_Key_Field("RE");
         reload_interface_command = fields::Add_Multi_Hot_Key_Field("RI");
+        dump_config_command = fields::Add_Multi_Hot_Key_Field("EEE");
         if (MOX::game_type < 2) {
             cycle_player_cheat = fields::Add_Multi_Hot_Key_Field("X");
         }

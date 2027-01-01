@@ -538,6 +538,7 @@ orion2re_add_unit_test(test_config_loader
         src/game/sha256.cpp
         src/config/cfg_parser.cpp
         src/config/config_decode.cpp
+        src/config/config_dump.cpp
         src/config/text_encoding.cpp
         src/config/config_lifecycle.cpp
         src/config/config_loader.cpp

@@ -1077,6 +1077,26 @@ DOCTEST_TEST_CASE("interpret keyboard input completes multi hotkey sequence") {
     DOCTEST_CHECK(resolved_field == field_idx);
 }
 
+DOCTEST_TEST_CASE("config dump requires three Alt+E presses and does not consume plain E") {
+    Fields_Test_Reset reset;
+
+    const int16_t e_field = fields::Add_Hot_Key("e");
+    const int16_t dump_field = fields::Add_Multi_Hot_Key_Field("EEE");
+    int16_t resolved_field = 0;
+    test::fakes::g_read_key_value = 'e';
+    DOCTEST_CHECK(fields::Interpret_Keyboard_Input(&resolved_field) == 'e');
+    DOCTEST_CHECK(resolved_field == e_field);
+
+    resolved_field = 0;
+    test::fakes::g_read_key_value = 0x1200;
+    for (int press = 0; press < 2; ++press) {
+        DOCTEST_CHECK(fields::Interpret_Keyboard_Input(&resolved_field) == 0x1200);
+        DOCTEST_CHECK(resolved_field == 0);
+    }
+    DOCTEST_CHECK(fields::Interpret_Keyboard_Input(&resolved_field) == -1);
+    DOCTEST_CHECK(resolved_field == dump_field);
+}
+
 DOCTEST_TEST_CASE("interpret keyboard input maps additional command keys to negative command indices") {
     Fields_Test_Reset reset;
     int16_t field_idx = 0;

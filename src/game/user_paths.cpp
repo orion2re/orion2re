@@ -250,6 +250,11 @@ namespace user_paths {
         return state.game_asset_directories;
     }
 
+    std::string Logs_Directory() {
+        const char* root = state.enabled ? Get_Directory(USER_DIRECTORY_STATE) : SDL_GetBasePath();
+        return root != nullptr && root[0] != '\0' ? std::string(root) + "logs" : "";
+    }
+
     std::string Save_Backup_Directory() {
         if (!state.session_directory.empty()) return state.session_directory + "saves/";
         if (state.compact) return state.portable ? state.directories[USER_DIRECTORY_STATE] + "saves/" : state.directories[USER_DIRECTORY_DATA] + "backups/";

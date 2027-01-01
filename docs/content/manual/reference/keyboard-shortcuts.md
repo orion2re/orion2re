@@ -141,7 +141,7 @@ Queue presets are configuration entries. Orion2 Redone does not load the old `BU
 | `M` | Mind control when playing a Telepathic race. |
 | Esc | Cancel. |
 
-## Reloading Configuration
+## Reloading and Dumping Configuration
 
 The following sequences work on the Main, Build, and Tactical Combat screens. Hold Alt while typing the letters in order.
 
@@ -149,6 +149,7 @@ The following sequences work on the Main, Build, and Tactical Combat screens. Ho
 | --- | --- |
 | Alt+R, Alt+E | Reload the full configuration. This is not allowed during multiplayer games. |
 | Alt+R, Alt+I | Reload interface options. This is allowed during multiplayer games. |
+| Alt+E, Alt+E, Alt+E | Write the effective configuration report to `logs/effective-config.txt`. This is allowed during multiplayer games. |
 
 ## Hall of Fame
 

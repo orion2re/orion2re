@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "build_queue.h"
+#include "config/config_dump.h"
 #include "config/config_loader.h"
 #include "lua/lua_game_ship_identity.h"
 #include "strbuild.h"
@@ -65,6 +66,7 @@ namespace COLBLDG {
     int16_t automatic_design_command;
     int16_t reload_config_command;
     int16_t reload_interface_command;
+    int16_t dump_config_command = -1000;
     int16_t crunch_command;
     char g_msg[800];
     s_animation_header* colsum_pal_anim;
@@ -443,6 +445,7 @@ namespace COLBLDG {
         shortcut_accept = ::fields::Add_Hot_Key(" ");
         reload_config_command = ::fields::Add_Multi_Hot_Key_Field("RE");
         reload_interface_command = ::fields::Add_Multi_Hot_Key_Field("RI");
+        dump_config_command = ::fields::Add_Multi_Hot_Key_Field("EEE");
         automatic_design_command = ::fields::Add_Multi_Hot_Key_Field("AD");
         crunch_command = ::fields::Add_Multi_Hot_Key_Field("CRUNCH");
 
@@ -1609,6 +1612,17 @@ namespace COLBLDG {
             field_mode = 0;
             Build_Arrays();
             Do_Draw_Build_Queue();
+            *selected_field_id = 0;
+            return;
+        }
+
+        if (input_field == dump_config_command) {
+            std::string message;
+            if (config::Save_Active_Config_Dump(&message)) {
+                GENDRAW::Message_Box(message.c_str());
+            } else {
+                GENDRAW::Warning_Box(message.c_str());
+            }
             *selected_field_id = 0;
             return;
         }

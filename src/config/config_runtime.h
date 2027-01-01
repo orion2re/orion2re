@@ -260,6 +260,7 @@ namespace config {
     const s_config_group_descriptor* Get_Config_Group(t_config_group group);
     bool Find_Variable(const char* name, size_t name_length, t_variable_id* variable_id);
     bool Find_Variable_Accessor(const char* name, size_t name_length, s_variable_accessor* accessor);
+    std::string Get_Semantic_Config_Path(std::string_view canonical_path);
     bool Find_Named_Array_Index(const s_schema_node_descriptor& array, std::string_view name, int32_t* index);
     bool Get_Variable_Name(const s_runtime_schema* schema, t_variable_id variable_id, std::string* name);
     bool Get_Variable_Name(t_variable_id variable_id, std::string* name);

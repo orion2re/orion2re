@@ -80,17 +80,16 @@ static void SDLCALL Game_Log_Output_(void* userdata, int category, SDL_LogPriori
     }
 }
 
-static const char* Logs_Parent_Path_() {
+static std::string Logs_Directory_() {
 #if defined(ORION2RE_DEBUG_BUILD)
-    if (save_load_smoke::Is_Enabled()) return save_load_smoke::Workspace();
+    if (save_load_smoke::Is_Enabled()) return std::string(save_load_smoke::Workspace()) + "logs";
 #endif
-    return user_paths::Is_Enabled() ? user_paths::Get_Directory(user_paths::USER_DIRECTORY_STATE) : SDL_GetBasePath();
+    return user_paths::Logs_Directory();
 }
 
 static void Configure_Game_Log_() {
-    const char* base_path = Logs_Parent_Path_();
-    const std::string logs_path = std::string(base_path != nullptr ? base_path : "") + "logs";
-    if (!file_io::Plain_Output(file_io::Path(logs_path), true) || !SDL_CreateDirectory(logs_path.c_str())) {
+    const std::string logs_path = Logs_Directory_();
+    if (logs_path.empty() || !file_io::Plain_Output(file_io::Path(logs_path), true) || !SDL_CreateDirectory(logs_path.c_str())) {
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "unable to create log directory '%s': %s", logs_path.c_str(), SDL_GetError());
         return;
     }
@@ -137,25 +136,19 @@ extern "C" const char* __lsan_default_suppressions() {
 #endif
 
 static void Configure_Sanitizer_Runtime_() {
-    const char* base_path = Logs_Parent_Path_();
-    if (base_path == nullptr) {
+    const std::string logs_path = Logs_Directory_();
+    if (logs_path.empty()) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "ASAN: unable to resolve game directory: %s", SDL_GetError());
         return;
     }
 
-    char* logs_path = nullptr;
-    if (SDL_asprintf(&logs_path, "%slogs", base_path) < 0) {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "ASAN: unable to allocate logs path");
-        return;
-    }
-    if (!file_io::Plain_Output(file_io::Path(logs_path), true) || !SDL_CreateDirectory(logs_path)) {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "ASAN: unable to create '%s': %s", logs_path, SDL_GetError());
-        SDL_free(logs_path);
+    if (!file_io::Plain_Output(file_io::Path(logs_path), true) || !SDL_CreateDirectory(logs_path.c_str())) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "ASAN: unable to create '%s': %s", logs_path.c_str(), SDL_GetError());
         return;
     }
 
     char* report_path = nullptr;
-    if (SDL_asprintf(&report_path, "%s/asan", logs_path) >= 0) {
+    if (SDL_asprintf(&report_path, "%s/asan", logs_path.c_str()) >= 0) {
         // Set the runtime path directly; environment options were read before main.
         __sanitizer_set_report_path(report_path);
         SDL_free(report_path);
@@ -169,7 +162,7 @@ static void Configure_Sanitizer_Runtime_() {
     const int process_id = getpid();
 #endif
     char* stderr_path = nullptr;
-    if (SDL_asprintf(&stderr_path, "%s/sanitizer-stderr.%d.log", logs_path, process_id) >= 0) {
+    if (SDL_asprintf(&stderr_path, "%s/sanitizer-stderr.%d.log", logs_path.c_str(), process_id) >= 0) {
         // GCC's separate UBSan runtime does not use ASan's report path. Redirect
         // the descriptor too, since sanitizer diagnostics bypass C stdio.
         FILE* stderr_log = file_io::Plain_Output(file_io::Path(stderr_path), false) ? file_io::Open(stderr_path, "a") : nullptr;
@@ -191,7 +184,6 @@ static void Configure_Sanitizer_Runtime_() {
     } else {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Sanitizers: unable to allocate stderr path");
     }
-    SDL_free(logs_path);
 }
 #endif
 
