@@ -24,7 +24,6 @@ namespace NEXTTURN {
         auto& world = owner.world;
         const auto& rules = world.rules;
         if (!Validate_Turn_Inputs(owner)) return false;
-        auto& ai = game::Ensure_Game_Runtime(owner).ai;
         if (MOX::game_type >= 0 && MOX::game_type <= 1) {
             EVENTS::Clear_Deferred_Monster_Event_Target(world);
             fields::Assign_Auto_Function(SCORE::nullsub, 1);
@@ -37,13 +36,13 @@ namespace NEXTTURN {
         }
 
         RUSS::Mox_Update(owner);
-        if (!AIDATA::Compute_AI_Data(ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate)) return false;
-        diplomac::Prepare_Turn_Diplomacy(world, ai);
+        if (!AIDATA::Compute_AI_Data(owner)) return false;
+        diplomac::Prepare_Turn_Diplomacy(owner);
         npcdiplo::NPC_Diplomacy(owner);
-        diplomac::Diplomacy_Growth(world, ai);
-        aileader::Do_AI_Leaders(ai.colonies, ai.stars, owner, MOX::Tech_Grant_Context(), true);
-        aidudes::Run_Colony_AI(owner, ai, MOX::cur_combat_x, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
-        AIMOVE::Move_All_AI(ai, world, rules.game_difficulty, rules.strategic_combat_flag,
+        diplomac::Diplomacy_Growth(owner);
+        aileader::Do_AI_Leaders(owner, MOX::Tech_Grant_Context(), true);
+        aidudes::Run_Colony_AI(owner, MOX::cur_combat_x, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
+        AIMOVE::Move_All_AI(owner,
             ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
         COLONIZE::All_AI_Colonize(owner);
         aitech::All_AI_Tech_Select(owner, newtech::Installed_Research_Context());
@@ -53,7 +52,7 @@ namespace NEXTTURN {
         TRADE::Process_Trade_And_Research_Agreements(world);
         SHIPMOVE::Move_All_Ships_Toward_Stars(world, MOX::game_type >= 2 && MOX::game_type <= 3);
         MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
-        spy::Resolve_Spies(owner, ai.players.data(), MOX::Tech_Grant_Context());
+        spy::Resolve_Spies(owner, MOX::Tech_Grant_Context());
         {
             orion2re::lua::game::s_authoritative_population_growth_scope
                 population_growth_scope(
@@ -64,9 +63,9 @@ namespace NEXTTURN {
             COLCALC::Refresh_Colony_Economy(owner);
         }
         COLCALC::Apply_All_Player_Changes(owner);
-        COLCALC::Apply_All_Colony_Changes(owner, ai, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
+        COLCALC::Apply_All_Colony_Changes(owner, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
         COLCALC::Do_Surrenders(owner, MOX::Tech_Grant_Context(), true);
-        AIDATA::Complete_Turn(ai);
+        AIDATA::Complete_Turn(game::Ensure_Game_Runtime(owner).ai);
         COMBFIND::Search_For_Battles(owner);
         aitech::Apply_Evolutionary_Upgrades(world);
         EVENTS::Determine_Event(world, EVENTS::force_event_type);

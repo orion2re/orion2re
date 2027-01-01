@@ -7,6 +7,7 @@
 #include "doctest/doctest.h"
 #include "game/council_queries.h"
 #include "game/diplomac.h"
+#include "game/game_runtime.h"
 
 namespace TEST_DIPLOMAC {
     void Reset_(game::s_game_state& world);
@@ -201,7 +202,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "NPC treaty reactions use the suppl
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy preparation and growth retain turn and draw order") {
-    auto draft = std::make_unique<game::s_game_state>();
+    auto draft_owner = std::make_unique<game::s_game>();
+    auto* draft = &draft_owner->world;
     draft->player_count = 2;
     draft->stardate = 35000;
     draft->random_seed = 3;
@@ -248,11 +250,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy preparation and
     DOCTEST_CHECK(second.diplomacy_severity[0] == 0);
     DOCTEST_CHECK(second.diplomacy_proposal_gold_bribe[0] == 0);
 
-    auto ai = std::make_unique<AIDATA::s_state>();
-    ai->planning.hyperspace_flux = true;
-    diplomac::Diplomacy_Growth(*draft, *ai);
+    auto& ai = game::Ensure_Game_Runtime(*draft_owner).ai;
+    ai.planning.hyperspace_flux = true;
+    diplomac::Diplomacy_Growth(*draft_owner);
 
-    DOCTEST_CHECK(ai->stars.empty()); // The supplied planning state suppresses threat checks.
+    DOCTEST_CHECK(ai.stars.empty()); // The supplied planning state suppresses threat checks.
     DOCTEST_CHECK(int(first.relations[1]) == 3);
     DOCTEST_CHECK(int(second.relations[0]) == 3);
     DOCTEST_CHECK(first.trade_modifier[1] == 53);

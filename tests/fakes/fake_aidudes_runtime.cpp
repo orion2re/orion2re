@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/game_runtime.h"
 #include "../fixtures/ship_rows.h"
 #include "game/legacy_ship_location_codec.h"
 #include "../fixtures/star_roster.h"
@@ -17,13 +18,10 @@ namespace {
 namespace TEST_AIDUDES {
     std::span<const int32_t, MAX_SHIPS> Ship_Worths_() { return ship_worths; }
     bool colony_researching;
-    AIDATA::s_state& State_() {
-        return ai;
-    }
-
-    aidudes::s_ai_colony_context Context_(game::s_game_state& world) {
-        return {game::id_player{0}, &world.players[0], &ai.players[0].colony_work, world,
-            MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, world.stardate, 0};
+    aidudes::s_ai_colony_context Context_(game::s_game& owner) {
+        game::Ensure_Game_Runtime(owner).ai = ai;
+        return {owner, game::id_player{0}, MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag,
+            owner.world.stardate, 0};
     }
 
     void Reset_(game::s_game_state& world) {

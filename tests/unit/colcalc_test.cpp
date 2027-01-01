@@ -43,7 +43,7 @@ namespace {
     };
 
     void Apply_Test_Production(game::s_game& owner) {
-        COLCALC::Apply_Production(owner, game::Ensure_Game_Runtime(owner).ai, game::id_colony{0},
+        COLCALC::Apply_Production(owner, game::id_colony{0},
             ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
     }
 

@@ -1,11 +1,19 @@
 #include "pch.h"
+#include "game_runtime.h"
 
 #include "legacy_ids.h"
 #include "ship_location_queries.h"
 #include "ship_ids.h"
 
 namespace aidudes {
-    void Keep_Ship_Designs_Up_To_Date(game::s_game& owner, s_ai_colony_context* ctx) {
+    s_ai_colony_context::s_ai_colony_context(game::s_game& owner, game::id_player player, int16_t difficulty,
+        int16_t strategic_combat, int32_t stardate, int16_t combat_x)
+        : owner(owner), ai(game::Ensure_Game_Runtime(owner).ai), i_ai(player), p_ai(&owner.world.players[player.id]),
+          work(&ai.players[player.id].colony_work), world(owner.world), difficulty(difficulty),
+          strategic_combat(strategic_combat), stardate(stardate), combat_x(combat_x) {}
+
+    void Keep_Ship_Designs_Up_To_Date(s_ai_colony_context* ctx) {
+        auto& owner = ctx->owner;
         const auto legacy_player = ctx->i_ai.id;
         if (legacy_player >= MAX_PLAYERS) return;
         auto& world = ctx->world;
@@ -39,7 +47,9 @@ namespace aidudes {
         }
     }
 
-    void Do_Ship_Upgrade_Cheats(AIDATA::s_state& ai, game::s_game& owner, s_ai_colony_context* ctx) {
+    void Do_Ship_Upgrade_Cheats(s_ai_colony_context* ctx) {
+        auto& owner = ctx->owner;
+        auto& ai = ctx->ai;
         const auto legacy_player = ctx->i_ai.id;
         if (legacy_player >= MAX_PLAYERS) return;
         auto& world = ctx->world;

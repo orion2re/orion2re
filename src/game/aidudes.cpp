@@ -1,18 +1,20 @@
 #include "pch.h"
+#include "game_runtime.h"
 #include "legacy_ids.h"
 #include "ship_ids.h"
 
 namespace aidudes {
 
-    void Run_Colony_AI(game::s_game& owner, AIDATA::s_state& ai, int16_t combat_x,
+    void Run_Colony_AI(game::s_game& owner, int16_t combat_x,
         std::optional<game::id_player> allocation_peer) {
         auto& world = owner.world;
+        auto& ai = game::Ensure_Game_Runtime(owner).ai;
         const auto& rules = world.rules;
         AIBUILD::Compute_Empire_Building_Needs(ai.players, ai.ships, world, rules.game_difficulty);
-        All_Colony_AI(ai, owner, rules.game_difficulty, rules.strategic_combat_flag, world.stardate, combat_x, allocation_peer);
+        All_Colony_AI(owner, rules.game_difficulty, rules.strategic_combat_flag, world.stardate, combat_x, allocation_peer);
     }
 
-    void All_Colony_AI(AIDATA::s_state& ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
+    void All_Colony_AI(game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, std::optional<game::id_player> allocation_peer) {
         auto& world = owner.world;
         int16_t num_players = (int16_t)world.player_count;
@@ -20,7 +22,7 @@ namespace aidudes {
 
         for (int16_t i = 0; i < num_players; ++i, ++plr) {
             if (plr->objectives != PLAYER_OBJECTIVE_HUMAN) {
-                Colony_AI(ai, owner, difficulty, strategic_combat, stardate, combat_x, world.players[i].id, allocation_peer);
+                Colony_AI(owner, difficulty, strategic_combat, stardate, combat_x, world.players[i].id, allocation_peer);
             }
         }
 
@@ -32,7 +34,8 @@ namespace aidudes {
         }
     }
 
-    void Industry_Sanity_Check(game::s_game& owner, s_ai_colony_context* ctx) {
+    void Industry_Sanity_Check(s_ai_colony_context* ctx) {
+        auto& owner = ctx->owner;
         auto& world = ctx->world;
         int n_colonies = (int)(ctx->work->colonies.size() - ctx->work->blockaded_count);
         AIDATA::s_colony_assignment* colony_infos = ctx->work->colonies.data() + ctx->work->blockaded_count;
@@ -60,10 +63,12 @@ namespace aidudes {
         }
     }
 
-    void Colony_AI_Given_Tax(AIDATA::s_state& ai, game::s_game& owner, s_ai_colony_context* ctx,
+    void Colony_AI_Given_Tax(s_ai_colony_context* ctx,
         std::optional<game::id_player> allocation_peer) {
         const auto legacy_player = ctx->i_ai.id;
         if (legacy_player >= MAX_PLAYERS) return;
+        auto& owner = ctx->owner;
+        auto& ai = ctx->ai;
         auto& world = ctx->world;
         for (uint32_t i = 0; i < ctx->work->blockaded_count; ++i) {
             aidudes::Do_Blockaded_Colony(world, &ctx->work->colonies[i], ctx->difficulty);
@@ -73,26 +78,25 @@ namespace aidudes {
             aidudes::Do_Unblockaded_Colony(world, &ctx->work->colonies[i], ctx->difficulty);
         }
 
-        aidudes::Assign_Additional_Research_Industry(owner, ctx);
-        aidudes::Assign_Empire_Building(ai, owner, ctx->difficulty, ctx->strategic_combat, ctx->stardate, ctx->combat_x, ctx->i_ai, allocation_peer);
+        aidudes::Assign_Additional_Research_Industry(ctx);
+        aidudes::Assign_Empire_Building(owner, ctx->difficulty, ctx->strategic_combat, ctx->stardate, ctx->combat_x, ctx->i_ai, allocation_peer);
         aidudes::Assign_Buildings(ai.colonies, ai.stars, ai.players, world, ctx->difficulty, ctx->work);
-        aidudes::Industry_Sanity_Check(owner, ctx);
+        aidudes::Industry_Sanity_Check(ctx);
 
         if (ctx->work->colonies.size() > ctx->work->blockaded_count) {
-            aidudes::Assign_Additional_Unblockaded_Farmers(owner, ctx);
+            aidudes::Assign_Additional_Unblockaded_Farmers(ctx);
         } else {
             COLCALC::Do_Player_Colony_Post_Production(owner, ctx->i_ai, ctx->difficulty);
         }
     }
 
-    void Colony_AI(AIDATA::s_state& ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
+    void Colony_AI(game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, game::id_player player_id, std::optional<game::id_player> allocation_peer) {
-        auto& world = owner.world;
-        const uint32_t player_idx = player_id.id;
-        auto& work = ai.players[player_idx].colony_work;
-        work = {};
-        s_ai_colony_context context{player_id, &world.players[player_idx], &work, world, difficulty, strategic_combat, stardate, combat_x};
+        s_ai_colony_context context{owner, player_id, difficulty, strategic_combat, stardate, combat_x};
         s_ai_colony_context* ctx = &context;
+        auto& world = ctx->world;
+        auto& work = *ctx->work;
+        work = {};
 
         aidudes::Collect_AI_Colonies(ctx);
 
@@ -102,11 +106,11 @@ namespace aidudes {
             }
         }
 
-        aidudes::Keep_Ship_Designs_Up_To_Date(owner, ctx);
+        aidudes::Keep_Ship_Designs_Up_To_Date(ctx);
         aidudes::Freighter_Cheat(world, difficulty, ctx->i_ai);
-        aidudes::Do_Ship_Upgrade_Cheats(ai, owner, ctx);
-        AIBUILD::Empire_Buy_Outright(ai.colonies, world, ctx->i_ai);
-        aidudes::Colony_AI_Given_Tax(ai, owner, ctx, allocation_peer);
+        aidudes::Do_Ship_Upgrade_Cheats(ctx);
+        AIBUILD::Empire_Buy_Outright(ctx->ai.colonies, world, ctx->i_ai);
+        aidudes::Colony_AI_Given_Tax(ctx, allocation_peer);
 
         work.complete = true;
     }
@@ -356,7 +360,8 @@ namespace aidudes {
         }
     }
 
-    void Assign_Additional_Research_Industry(game::s_game& owner, s_ai_colony_context* ctx) {
+    void Assign_Additional_Research_Industry(s_ai_colony_context* ctx) {
+        auto& owner = ctx->owner;
         const auto legacy_player = ctx->i_ai.id;
         if (legacy_player >= MAX_PLAYERS) return;
         auto& world = ctx->world;
@@ -608,7 +613,8 @@ namespace aidudes {
         }
     }
 
-    void Assign_Additional_Unblockaded_Farmers(game::s_game& owner, s_ai_colony_context* ctx) {
+    void Assign_Additional_Unblockaded_Farmers(s_ai_colony_context* ctx) {
+        auto& owner = ctx->owner;
         const auto legacy_player = ctx->i_ai.id;
         if (legacy_player >= MAX_PLAYERS) return;
         auto& world = ctx->world;

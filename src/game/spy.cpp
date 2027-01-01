@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game_runtime.h"
 #include "game/msg_queue.h"
 
 namespace spy {
@@ -20,9 +21,9 @@ namespace spy {
     }
 
 
-    void Resolve_Spies(game::s_game& owner, const AIDATA::s_player_assessment* players,
-        const game::s_tech_grant_context& tech_grant) {
+    void Resolve_Spies(game::s_game& owner, const game::s_tech_grant_context& tech_grant) {
         auto& state = owner.world;
+        const auto& players = game::Ensure_Game_Runtime(owner).ai.players;
         uint8_t num_active_players = 0;
         int16_t active_player_indices[MAX_PLAYERS];
         s_spy_bonuses bonuses{};

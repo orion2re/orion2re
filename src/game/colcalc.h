@@ -320,12 +320,12 @@ namespace COLCALC {
 
 
 
-    void Apply_Production(game::s_game& owner, AIDATA::s_state& ai, game::id_colony colony_id,
+    void Apply_Production(game::s_game& owner, game::id_colony colony_id,
         std::optional<game::id_player> allocation_peer = std::nullopt);
 
     void Ghost_Colony_Stuff(game::s_game& owner, game::id_colony colony_id);
 
-    void Apply_All_Colony_Changes(game::s_game& owner, AIDATA::s_state& ai,
+    void Apply_All_Colony_Changes(game::s_game& owner,
         std::optional<game::id_player> allocation_peer = std::nullopt);
     // The live follow-up depends on occupancy before growth, not after it.
     enum class e_colony_population_step { suspended, empty_at_start, processed };

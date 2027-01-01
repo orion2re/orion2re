@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game_runtime.h"
 #include "refit_order.h"
 
 #include "legacy_sort.h"
@@ -8,9 +9,10 @@
 
 namespace aidudes {
 
-    void Assign_Empire_Building(AIDATA::s_state& ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
+    void Assign_Empire_Building(game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, game::id_player player_id, std::optional<game::id_player> allocation_peer) {
         auto& world = owner.world;
+        auto& ai = game::Ensure_Game_Runtime(owner).ai;
         const uint32_t player_idx = player_id.id;
         const auto legacy_player = player_id.id;
         if (legacy_player >= MAX_PLAYERS) return;

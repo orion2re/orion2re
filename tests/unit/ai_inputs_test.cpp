@@ -219,23 +219,25 @@ DOCTEST_TEST_CASE("fleet collection preserves cached order and mission filtering
     state.next_ship_id = 2;
     auto& world = state;
     AIDATA::s_state ai;
-    ai.combat_ships = {game::id_ship{0}, game::id_ship{1}};
+    ai.combat_ships = {id_ship{0}, id_ship{1}};
     ai.players[0].combat_ship_groups[game::id_star{0}] = {0, 2};
+    const auto group = ai.Combat_Ships_At_Star(game::id_player{0}, game::id_star{0});
     AIMOVE::s_ai_movement_context context{game::id_player{0}, &player, nullptr, world};
     std::vector<id_ship> collected{game::id_ship{UINT32_MAX}};
 
-    AIMOVE::Gather_Player_Ships_At_Star(ai, &context, game::id_player{0}, game::id_star{0}, &collected);
+    AIMOVE::Gather_Player_Ships_At_Star(group, &context, game::id_player{0}, game::id_star{0}, &collected);
     DOCTEST_CHECK(collected == std::vector<id_ship>{game::id_ship{0}});
     player.offensive_stagepoint = game::Star_Key_At_Slot(state, 0);
     DOCTEST_REQUIRE(game::Create_Star(state));
     std::reverse(state.star_order.begin(), state.star_order.end());
     state.star_order_sorted = false;
-    AIMOVE::Gather_Player_Ships_At_Star(ai, &context, game::id_player{0}, game::id_star{0}, &collected);
+    AIMOVE::Gather_Player_Ships_At_Star(group, &context, game::id_player{0}, game::id_star{0}, &collected);
     DOCTEST_CHECK(collected == std::vector<id_ship>{game::id_ship{0}, game::id_ship{1}});
     test_ships::Rows(state)[1].owner = game::owner_slot{1};
-    AIMOVE::Gather_Player_Ships_At_Star(ai, &context, game::id_player{0}, game::id_star{0}, &collected);
+    AIMOVE::Gather_Player_Ships_At_Star(group, &context, game::id_player{0}, game::id_star{0}, &collected);
     DOCTEST_CHECK(collected == std::vector<id_ship>{game::id_ship{0}});
-    AIMOVE::Gather_Player_Ships_At_Star(ai, &context, game::id_player{0}, game::id_star{1}, &collected);
+    AIMOVE::Gather_Player_Ships_At_Star(ai.Combat_Ships_At_Star(game::id_player{0}, game::id_star{1}),
+        &context, game::id_player{0}, game::id_star{1}, &collected);
     DOCTEST_CHECK(collected.empty());
 }
 

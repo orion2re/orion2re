@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "fleet_movement.h"
+#include "game_runtime.h"
 
 #include "legacy_ids.h"
 #include "ship_location_queries.h"
@@ -27,14 +28,16 @@ namespace AIMOVE {
         return p1->contextual_value - p2->contextual_value;
     }
 
-    void Move_All_AI(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat,
+    void Move_All_AI(game::s_game& owner,
         std::optional<game::id_player> allocation_peer) {
+        auto& world = owner.world;
+        const auto& ai = game::Ensure_Game_Runtime(owner).ai;
         for (int16_t i = 0; i < world.player_count; ++i) {
             s_player& plr = world.players[i];
 
             if (plr.objectives != PLAYER_OBJECTIVE_HUMAN && plr.ship_speed != 0) {
                 if (plr.traits[TRAIT_TRANS_DIMENSIONAL] != 0 || !ai.planning.hyperspace_flux) {
-                    Move_AI(ai, world, difficulty, strategic_combat, plr.id);
+                    Move_AI(owner, plr.id);
                 }
             }
         }
@@ -63,11 +66,12 @@ namespace AIMOVE {
             if (colony_idx != game::NO_COLONY && world.colonies.at(colony_idx).owner == target_player) {
                 const auto stage_point = world.players[i_ai].offensive_stagepoint;
 
-                if (world.stars.contains(stage_point) && ai.players[i_ai].Find_Combat_Ships(stage_point)) {
+                const auto* group = world.stars.contains(stage_point) ? ai.players[i_ai].Find_Combat_Ships(stage_point) : nullptr;
+                if (group) {
                     std::vector<id_ship> ship_list;
                     s_ship_move_info move_info;
 
-                    Gather_Player_Ships_At_Star(ai, &ctx, ctx.player_idx, stage_point, &ship_list);
+                    Gather_Player_Ships_At_Star(ai.Combat_Ships_At_Star(ctx.player_idx, stage_point), &ctx, ctx.player_idx, stage_point, &ship_list);
                     SHIPMOVE::Evaluate_Fleet_Move(world, ship_list, {game::e_star_destination::star, star}, &move_info, ctx.planning);
 
                     if (move_info.moving != 0) {
@@ -86,7 +90,11 @@ namespace AIMOVE {
         }
     }
 
-    void Move_AI(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_id) {
+    void Move_AI(game::s_game& owner, id_player player_id) {
+        auto& world = owner.world;
+        auto& ai = game::Ensure_Game_Runtime(owner).ai;
+        const auto difficulty = world.rules.game_difficulty;
+        const auto strategic_combat = world.rules.strategic_combat_flag;
         const uint32_t player_idx = player_id.id;
         auto& work = ai.players[player_idx].movement;
         work = {};
@@ -95,7 +103,7 @@ namespace AIMOVE {
         const uint32_t i_ai = player_idx;
         const s_player* p_ai = ctx->player;
 
-        Get_Colonizable_Planets(ai, ctx, &work.colonizable);
+        Get_Colonizable_Planets(ai.stars, ai.planets, world, player_id, &work.colonizable);
         qsort(work.colonizable.data(), work.colonizable.size(), sizeof(AIDATA::s_colonization_candidate), Sort_colonizable);
 
         Mark_Flee_Stars(world, &work, player_id);
@@ -176,7 +184,7 @@ namespace AIMOVE {
         const uint32_t player_idx = player_id.id;
         AIDATA::s_movement_workspace work;
         s_ai_movement_context context{player_id, &world.players[player_idx], &work, world, difficulty, strategic_combat, ai.planning};
-        Get_Colonizable_Planets(ai, &context, &work.colonizable);
+        Get_Colonizable_Planets(ai.stars, ai.planets, world, player_id, &work.colonizable);
         qsort(work.colonizable.data(), work.colonizable.size(), sizeof(AIDATA::s_colonization_candidate), Sort_colonizable);
         Delete_Already_Assigned_Planets(&context, &work.colonizable);
 
@@ -305,9 +313,9 @@ namespace AIMOVE {
     }
 
 
-    void Get_Colonizable_Planets(AIDATA::s_state& ai, s_ai_movement_context* ctx, std::vector<AIDATA::s_colonization_candidate>* candidates) {
-        auto& world = ctx->world;
-        const uint32_t i_ai = ctx->player_idx.id;
+    void Get_Colonizable_Planets(AIDATA::t_star_assessments& star_assessments, AIDATA::t_planet_assessments& planet_assessments,
+        const game::s_game_state& world, id_player player, std::vector<AIDATA::s_colonization_candidate>* candidates) {
+        const uint32_t i_ai = player.id;
         candidates->clear();
         for (const auto id : world.planet_order) {
             const auto* planet = &world.planets.at(id);
@@ -316,10 +324,10 @@ namespace AIMOVE {
             if (planet->colony_id == game::NO_COLONY && planet->planet_type == PLANET_TYPE_PLANET) {
                 // Each byte in the array represents a star, with bits corresponding to players
                 // who have that star within their extended travel range.
-                const auto star_range_mask = ai.stars[planet->star_id].in_extended_range;
+                const auto star_range_mask = star_assessments[planet->star_id].in_extended_range;
 
                 if (star_range_mask.test_slot(i_ai)) {
-                    candidates->push_back({id, (int32_t)(uint16_t)ai.planets[id].contextual_values[i_ai]});
+                    candidates->push_back({id, (int32_t)(uint16_t)planet_assessments[id].contextual_values[i_ai]});
                 }
             }
 
@@ -1230,7 +1238,7 @@ namespace AIMOVE {
 
         Gather_Intercepting_Ships(ai.combat_ships, ctx, work.ships.data(), &num_intercepting_ships, star_to_intercept_idx);
         work.ships.resize(num_intercepting_ships);
-        Knock_Out_Impossible_Interceptions(ai, ctx, intercepts, count, is_desperate);
+        Knock_Out_Impossible_Interceptions(ai.stars, ctx, intercepts, count, is_desperate);
 
         while (true) {
             if (*count <= 0) {
@@ -1610,7 +1618,8 @@ namespace AIMOVE {
             filtered_attack = &target_info_copy;
         }
 
-        Gather_Player_Ships_At_Star(ai, &ctx, ctx.player_idx, star_id, &ship_list);
+        Gather_Player_Ships_At_Star(ai.Combat_Ships_At_Star(ctx.player_idx, star_id),
+            &ctx, ctx.player_idx, star_id, &ship_list);
 
         if (!candidates.empty()) {
             for (size_t i = 0; i < candidates.size(); ++i) {
@@ -1694,7 +1703,7 @@ namespace AIMOVE {
     }
 
     void __cdecl Knock_Out_Impossible_Interceptions(
-        AIDATA::s_state& ai, s_ai_movement_context* ctx,
+        AIDATA::t_star_assessments& star_assessments, s_ai_movement_context* ctx,
         s_interception_target* intercept_entries,
         int* num_entries,
         int keep_one_entry) {
@@ -1713,13 +1722,14 @@ namespace AIMOVE {
                 if (world.player_count > 0) {
                     for (int p = 0; p < world.player_count; ++p) {
                         if (current_entry->present_players[p]) {
-                            uint32_t possible = (uint32_t)(ai.stars[star_idx].possible_strengths[i_ai][p][class_idx]);
+                            const auto& assessment = star_assessments[star_idx];
+                            uint32_t possible = (uint32_t)(assessment.possible_strengths[i_ai][p][class_idx]);
 
                             if (possible < min_possible) {
                                 min_possible = possible;
                             }
 
-                            total_enroute += (uint32_t)(ai.stars[star_idx].enroute_strengths[p][i_ai][class_idx]);
+                            total_enroute += (uint32_t)(assessment.enroute_strengths[p][i_ai][class_idx]);
                         }
                     }
                 }

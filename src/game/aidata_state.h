@@ -444,6 +444,12 @@ namespace AIDATA {
         int32_t stardate = 0;
         bool initialized = false;
         bool complete = false;
+
+        std::span<const id_ship> Combat_Ships_At_Star(id_player player, id_star star) const {
+            const auto* group = players[player.id].Find_Combat_Ships(star);
+            if (!group || group->next >= group->end || group->end > combat_ships.size()) return {};
+            return std::span{combat_ships}.subspan(group->next, group->end - group->next);
+        }
     };
 
     void Begin_Turn(s_state& ai, int32_t stardate);

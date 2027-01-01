@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game_runtime.h"
 #include "ship_slots.h"
 #include "player_roster.h"
 
@@ -2465,7 +2466,7 @@ namespace COLCALC {
         }
     }
 
-    void Apply_All_Colony_Changes(game::s_game& owner, AIDATA::s_state& ai,
+    void Apply_All_Colony_Changes(game::s_game& owner,
         std::optional<game::id_player> allocation_peer) {
         auto& state = owner.world;
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
@@ -2474,7 +2475,7 @@ namespace COLCALC {
                 switch (Advance_Colony_Population(state, roster_id)) {
                     case e_colony_population_step::suspended: break;
                     case e_colony_population_step::empty_at_start: Ghost_Colony_Stuff(owner, roster_id); break;
-                    case e_colony_population_step::processed: Apply_Production(owner, ai, roster_id, allocation_peer); break;
+                    case e_colony_population_step::processed: Apply_Production(owner, roster_id, allocation_peer); break;
                 }
             }
         }
@@ -3584,7 +3585,7 @@ namespace COLCALC {
         colony->occupation_points = static_cast<char>(occupation_points);
     }
 
-    void Apply_Production(game::s_game& owner, AIDATA::s_state& ai, game::id_colony colony_id,
+    void Apply_Production(game::s_game& owner, game::id_colony colony_id,
         std::optional<game::id_player> allocation_peer) {
         auto& state = owner.world;
         const auto it = state.colonies.find(colony_id);
@@ -3597,6 +3598,7 @@ namespace COLCALC {
             return;
         }
 
+        auto& ai = game::Ensure_Game_Runtime(owner).ai;
         if (colony->producing[0] == COLONY_PRODUCTION_TRADE_GOODS ||
             colony->producing[0] == COLONY_PRODUCTION_AI_TRADE_GOODS ||
             colony->producing[0] == COLONY_PRODUCTION_NONE) {

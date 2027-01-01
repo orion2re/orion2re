@@ -8,8 +8,7 @@ struct s_leader_data;
 
 namespace aileader {
     /** Updates AI leader hiring, marooned-hero checks, and automatic leader assignment for non-human players. */
-    void Do_AI_Leaders(AIDATA::t_colony_assessments& colony_assessments, AIDATA::t_star_assessments& star_assessments,
-        game::s_game& owner, const game::s_tech_grant_context& context, bool publish_deassignment);
+    void Do_AI_Leaders(game::s_game& owner, const game::s_tech_grant_context& context, bool publish_deassignment);
 
     /**
      * Assigns an unassigned fleet officer to the best eligible ship for a player.
@@ -37,6 +36,5 @@ namespace aileader {
      * Assigns or reassigns any currently owned leaders that are still available for AI use.
      * @param player_idx Owning player index.
      */
-    void Assign_Unassigned_Leaders(AIDATA::t_colony_assessments& colony_assessments, AIDATA::t_star_assessments& star_assessments,
-        game::s_game_state& world, game::id_player player_idx);
+    void Assign_Unassigned_Leaders(game::s_game& owner, game::id_player player_idx);
 } // namespace aileader

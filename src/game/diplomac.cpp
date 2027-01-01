@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game_runtime.h"
 
 #include "legacy_ids.h"
 #include "ship_ids.h"
@@ -719,7 +720,9 @@ namespace diplomac {
         }
     }
 
-    void Prepare_Turn_Diplomacy(game::s_game_state& state, AIDATA::s_state& ai) {
+    void Prepare_Turn_Diplomacy(game::s_game& owner) {
+        auto& state = owner.world;
+        auto& ai = game::Ensure_Game_Runtime(owner).ai;
         Resolve_Delayed_Diplomacy_Orders(state);
         Refresh_Opportunity_Attacks(state, ai);
         Clear_Diplomacy_Messages(state);
@@ -2126,7 +2129,9 @@ namespace diplomac {
         players[p2].diplomacy_proposal_system_bribe[p1] = draft.system;
     }
 
-    void Diplomacy_Growth(game::s_game_state& state, AIDATA::s_state& ai) {
+    void Diplomacy_Growth(game::s_game& owner) {
+        auto& state = owner.world;
+        auto& ai = game::Ensure_Game_Runtime(owner).ai;
         auto& players = state.players;
         const auto count = state.player_count;
         const auto roll = [&state](uint32_t sides) { return game_random::Random(state, sides); };

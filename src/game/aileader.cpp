@@ -1,9 +1,9 @@
 #include "pch.h"
+#include "game_runtime.h"
 #include "legacy_ids.h"
 
 namespace aileader {
-    void Do_AI_Leaders(AIDATA::t_colony_assessments& colony_assessments, AIDATA::t_star_assessments& star_assessments,
-        game::s_game& owner, const game::s_tech_grant_context& context, bool publish_deassignment) {
+    void Do_AI_Leaders(game::s_game& owner, const game::s_tech_grant_context& context, bool publish_deassignment) {
         auto& world = owner.world;
         for (int16_t i = 0; i < world.player_count; ++i) {
             s_player* player = &world.players[i];
@@ -66,7 +66,7 @@ namespace aileader {
 
         for (int32_t i = 0; i < world.player_count; ++i) {
             if (world.players[i].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                Assign_Unassigned_Leaders(colony_assessments, star_assessments, world, world.players[i].id);
+                Assign_Unassigned_Leaders(owner, world.players[i].id);
             }
         }
     }
@@ -172,8 +172,9 @@ namespace aileader {
     }
 
 
-    void Assign_Unassigned_Leaders(AIDATA::t_colony_assessments& colony_assessments, AIDATA::t_star_assessments& star_assessments,
-        game::s_game_state& world, game::id_player player_id) {
+    void Assign_Unassigned_Leaders(game::s_game& owner, game::id_player player_id) {
+        auto& world = owner.world;
+        auto& ai = game::Ensure_Game_Runtime(owner).ai;
         const uint32_t player_idx = player_id.id;
         auto& state = world;
         for (int16_t leader_index = 0; leader_index < MAX_LEADERS; ++leader_index) {
@@ -184,7 +185,7 @@ namespace aileader {
                     if (leader->type == LEADER_TYPE_SHIP) {
                         Assign_Fleet_Officer(world, player_id, leader->id);
                     } else /* Star Officer */ {
-                        Assign_Star_Officer(world, colony_assessments, star_assessments, player_id, leader->id);
+                        Assign_Star_Officer(world, ai.colonies, ai.stars, player_id, leader->id);
                     }
                 } else if (leader->status == 1 /* Assigned */) {
                     // Only fleet officers seem to be reassigned in this manner

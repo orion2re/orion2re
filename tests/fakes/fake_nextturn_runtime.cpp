@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/game_runtime.h"
 
 #include "game/legacy_ids.h"
 #include "game/ship_ids.h"
@@ -113,7 +114,7 @@ namespace COLCALC {
         player.research_accumulated += player.research_produced;
     }
 
-    void Apply_All_Colony_Changes(game::s_game& owner, AIDATA::s_state&, std::optional<game::id_player>) {
+    void Apply_All_Colony_Changes(game::s_game& owner, std::optional<game::id_player>) {
         const auto& state = owner.world;
         TEST_NEXTTURN::colony_changes_saw_current_economy =
             state.players[0].bc == 110 &&
@@ -167,10 +168,11 @@ namespace SHIPS {
 
 namespace AIDATA {
     const char* Validate_Inputs(const game::s_game_state&) { return TEST_NEXTTURN::invalid_inputs ? "test invalid input" : nullptr; }
-    bool Compute_AI_Data(s_state& ai, game::s_game_state&, int16_t, int16_t, int32_t stardate) {
+    bool Compute_AI_Data(game::s_game& owner) {
         TEST_NEXTTURN::ai_service_order.emplace_back("ai_data");
+        auto& ai = game::Ensure_Game_Runtime(owner).ai;
         ai.initialized = true;
-        ai.stardate = stardate;
+        ai.stardate = owner.world.stardate;
         return true;
     }
     void Complete_Turn(s_state& ai) { ai.complete = ai.initialized; }
@@ -180,8 +182,8 @@ namespace DIP_SCRN {
 }
 
 namespace diplomac {
-    void Prepare_Turn_Diplomacy(game::s_game_state&, AIDATA::s_state&) {}
-    void Diplomacy_Growth(game::s_game_state&, AIDATA::s_state&) {}
+    void Prepare_Turn_Diplomacy(game::s_game&) {}
+    void Diplomacy_Growth(game::s_game&) {}
     void Determine_First_Contacts(game::s_game_state&) {}
     void Determine_Diplomacy_Messages(game::s_game_state&) {}
     void End_Of_Turn_Diplomacy_Adjustments(game::s_game_state&, game::id_player) {
@@ -194,19 +196,18 @@ namespace npcdiplo {
 }
 
 namespace aileader {
-    void Do_AI_Leaders(AIDATA::t_colony_assessments&, AIDATA::t_star_assessments&,
-        game::s_game&, const game::s_tech_grant_context&, bool) {}
+    void Do_AI_Leaders(game::s_game&, const game::s_tech_grant_context&, bool) {}
 }
 
 namespace AIBUILD {
 }
 
 namespace aidudes {
-    void Run_Colony_AI(game::s_game&, AIDATA::s_state&, int16_t, std::optional<game::id_player>) {}
+    void Run_Colony_AI(game::s_game&, int16_t, std::optional<game::id_player>) {}
 }
 
 namespace AIMOVE {
-    void Move_All_AI(AIDATA::s_state&, game::s_game_state&, int16_t, int16_t, std::optional<game::id_player>) {}
+    void Move_All_AI(game::s_game&, std::optional<game::id_player>) {}
 }
 
 namespace COLONIZE {
@@ -250,7 +251,7 @@ namespace ship_slots {
 }
 
 namespace spy {
-    void Resolve_Spies(game::s_game&, const AIDATA::s_player_assessment*, const game::s_tech_grant_context&) {}
+    void Resolve_Spies(game::s_game&, const game::s_tech_grant_context&) {}
 }
 
 namespace COMBFIND {

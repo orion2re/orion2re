@@ -79,7 +79,7 @@ namespace AIMOVE {
      * Runs the full movement phase for one AI empire.
      * @param player_idx AI player to process.
      */
-    void Move_AI(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_idx);
+    void Move_AI(game::s_game& owner, id_player player_idx);
 
     int __cdecl Sort_colonizable(const void* a, const void* b);
 
@@ -151,7 +151,7 @@ namespace AIMOVE {
     int __cdecl Sort_npc_dests(const void* a, const void* b);
 
 
-    void Move_All_AI(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat,
+    void Move_All_AI(game::s_game& owner,
         std::optional<game::id_player> allocation_peer);
 
     /**
@@ -164,13 +164,16 @@ namespace AIMOVE {
      * Gathers all currently colonizable planets within the AI player's extended range.
      * @param candidates Output list of candidate planets.
      */
-    void Get_Colonizable_Planets(AIDATA::s_state& ai, s_ai_movement_context* ctx, std::vector<AIDATA::s_colonization_candidate>* candidates);
+    void Get_Colonizable_Planets(AIDATA::t_star_assessments& star_assessments, AIDATA::t_planet_assessments& planet_assessments,
+        const game::s_game_state& world, id_player player, std::vector<AIDATA::s_colonization_candidate>* candidates);
 
-    void Gather_Player_Ships_At_Star(AIDATA::s_state& ai, s_ai_movement_context* ctx, id_player player_id, id_star star_id, std::vector<id_ship>* ships);
+    void Gather_Player_Ships_At_Star(std::span<const id_ship> group,
+        const s_ai_movement_context* ctx, id_player player_id, id_star star_id, std::vector<id_ship>* ships);
 
     void __cdecl Gather_Intercepting_Ships(std::span<const id_ship> combat_ships, s_ai_movement_context* ctx, id_ship* ships_list, int32_t* ship_count, const std::unordered_map<id_star, uint32_t>* intercept_map);
 
-    void __cdecl Knock_Out_Impossible_Interceptions(AIDATA::s_state& ai, s_ai_movement_context* ctx, s_interception_target* intercepts, int* count, int keep_one_entry);
+    void __cdecl Knock_Out_Impossible_Interceptions(AIDATA::t_star_assessments& star_assessments, s_ai_movement_context* ctx,
+        s_interception_target* intercepts, int* count, int keep_one_entry);
 
     uint16_t __cdecl Ship_Min_Strength_Versus_Players_At_Star(AIDATA::t_ship_assessments& ship_assessments, game::s_game_state& world, int16_t strategic_combat, id_ship ship_idx, game::owner_bitmap player_mask, id_star star_idx);
 

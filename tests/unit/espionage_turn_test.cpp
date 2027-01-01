@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/game_runtime.h"
 
 #include "doctest/doctest.h"
 #include "../fixtures/game_state.h"
@@ -65,10 +66,10 @@ DOCTEST_TEST_CASE("strategic espionage allocates spies and resolves framed theft
     const auto quiet_before = std::make_unique<game::s_game_state>(*quiet);
     const auto sentinel = std::make_unique<game::s_game_state>();
     const auto live_before = std::make_unique<game::s_game_state>(*sentinel);
-    std::array<AIDATA::s_player_assessment, MAX_PLAYERS> assessments{};
+    auto& assessments = game::Ensure_Game_Runtime(*owner).ai.players;
     assessments[thief.id].empire.contact_count = 1;
     const game::s_tech_grant_context context{};
-    spy::Resolve_Spies(*owner, assessments.data(), context);
+    spy::Resolve_Spies(*owner, context);
 
     DOCTEST_CHECK(BILL::Get_Their_Spy_Number(state, thief, victim) == 1);
     DOCTEST_CHECK(BILL::Get_Their_Spy_Mission(state, thief, victim) == 0);
@@ -85,8 +86,8 @@ DOCTEST_TEST_CASE("strategic espionage allocates spies and resolves framed theft
 
     const auto resolved = std::make_unique<game::s_game_state>(state);
     DOCTEST_CHECK(*quiet == *quiet_before);
-    assessments[thief.id].empire.contact_count = 0;
-    spy::Resolve_Spies(*quiet_owner, assessments.data(), context);
+    spy::Resolve_Spies(*quiet_owner, context);
+    DOCTEST_CHECK(assessments[thief.id].empire.contact_count == 1);
     DOCTEST_CHECK(quiet->random_seed != quiet_before->random_seed); // Still performs both shuffles.
     quiet_before->random_seed = quiet->random_seed;
     DOCTEST_CHECK(*quiet == *quiet_before);

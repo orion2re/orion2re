@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "fleet_movement.h"
+#include "game_runtime.h"
 
 #include "legacy_sort.h"
 #include "legacy_ids.h"
@@ -123,16 +124,17 @@ namespace AIDATA {
         return nullptr;
     }
 
-    bool Compute_AI_Data(s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, int32_t stardate) {
-        return Compute_AI_Data(ai, world, difficulty, strategic_combat, stardate, EVENTS::Planning_Context_For(world));
-    }
-
-    bool Compute_AI_Data(s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, int32_t stardate, const game::s_planning_context& planning) {
+    bool Compute_AI_Data(game::s_game& owner) {
+        auto& world = owner.world;
         if (Validate_Inputs(world) != nullptr) {
-            Reset(ai);
+            game::Reset_AI_State(owner);
             return false;
         }
-        const auto inputs = planning;
+        auto& ai = game::Ensure_Game_Runtime(owner).ai;
+        const auto difficulty = world.rules.game_difficulty;
+        const auto strategic_combat = world.rules.strategic_combat_flag;
+        const auto stardate = world.stardate;
+        const auto inputs = EVENTS::Planning_Context_For(world);
         RUSS::Assert_Settings();
         Begin_Turn(ai, stardate);
         ai.planning = inputs;
