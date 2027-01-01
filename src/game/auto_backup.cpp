@@ -53,10 +53,39 @@ namespace auto_backup {
             }
         }
 
+        bool Read_Origin_(const uint8_t* data, size_t size, game_origin::s_origin* origin) {
+            // The native state has variable length and no extension offset. Find the
+            // framed extension at EOF without loading the checkpoint into the live game.
+            const std::string_view bytes(reinterpret_cast<const char*>(data), size);
+            const std::string_view magic(reinterpret_cast<const char*>(&SAVEGAME::EXTENSION_MAGIC), sizeof(SAVEGAME::EXTENSION_MAGIC));
+            SAVEGAME::s_section_view sections[SAVEGAME::MAX_EXTENSION_SECTIONS];
+            std::string diagnostic;
+            for (size_t offset = bytes.find(magic); offset != bytes.npos; offset = bytes.find(magic, offset + 1)) {
+                SERIAL::Reader_ extension(data + offset, static_cast<uint32_t>(size - offset), "invalid auto-backup extension", true);
+                uint32_t count = 0;
+                if (!SAVEGAME::Read_Extension(&extension, sections, SAVEGAME::MAX_EXTENSION_SECTIONS, &count, &diagnostic) ||
+                    extension.Remaining() != 0) continue;
+
+                const SAVEGAME::s_section_view* origin_section = nullptr;
+                for (uint32_t i = 0; i < count; ++i) {
+                    if (sections[i].type != SAVEGAME::SECTION_TYPE_ORIGIN) continue;
+                    if (origin_section != nullptr) return false;
+                    origin_section = &sections[i];
+                }
+                if (origin_section == nullptr || origin_section->version != SAVEGAME::SECTION_FORMAT_VERSION ||
+                    origin_section->flags != SAVEGAME::SECTION_FLAG_REQUIRED ||
+                    origin_section->size != game_origin::SERIALIZED_SIZE) return false;
+                SERIAL::Reader_ reader(origin_section->data, origin_section->size, "invalid auto-backup origin", true);
+                return game_origin::Read(&reader, origin) && game_origin::Valid_Date(origin->date);
+            }
+            return false;
+        }
+
         bool Read_Info_(const void* data, size_t size, game_origin::s_origin* origin, uint32_t* seed, int32_t* turn) {
             constexpr uint32_t header_size = 4 + sizeof(SAVEGAME::s_metadata::description) + 4 + 1 + 2;
-            constexpr uint32_t tail_size = SAVEGAME::SECTION_HEADER_SIZE + game_origin::SERIALIZED_SIZE;
-            if (data == nullptr || size < header_size + sizeof(s_settings) + tail_size ||
+            constexpr uint32_t body_offset = header_size + sizeof(s_settings);
+            constexpr uint32_t min_extension_size = SAVEGAME::EXTENSION_HEADER_SIZE + SAVEGAME::SECTION_HEADER_SIZE + game_origin::SERIALIZED_SIZE;
+            if (data == nullptr || size < body_offset + min_extension_size ||
                 size > SAVEGAME::BUFFER_CAPACITY) return false;
             SERIAL::Reader_ reader(data, static_cast<uint32_t>(size), "invalid auto-backup source", true);
             if (reader.Read_Uint32() != SAVEGAME::VERSIONED_HEADER) return false;
@@ -67,17 +96,7 @@ namespace auto_backup {
             *turn = stardate - 35000;
             reader.Skip(offsetof(s_settings, start_of_game_seed));
             *seed = reader.Read_Uint32();
-            // The v8 writer appends origin last, so backing up a checkpoint needs no
-            // deserialization of (or callbacks into) the current, possibly newer game.
-            SERIAL::Reader_ tail(static_cast<const uint8_t*>(data) + size - tail_size,
-                tail_size,
-                "invalid auto-backup origin",
-                true);
-            return tail.Read_Uint32() == SAVEGAME::SECTION_TYPE_ORIGIN &&
-                tail.Read_Uint16() == SAVEGAME::SECTION_FORMAT_VERSION &&
-                tail.Read_Uint16() == SAVEGAME::SECTION_FLAG_REQUIRED &&
-                tail.Read_Uint32() == game_origin::SERIALIZED_SIZE &&
-                game_origin::Read(&tail, origin) && game_origin::Valid_Date(origin->date);
+            return Read_Origin_(static_cast<const uint8_t*>(data) + body_offset, size - body_offset, origin);
         }
 
         bool Identical_(const fs::path& path, const void* data, size_t size) {

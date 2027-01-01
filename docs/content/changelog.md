@@ -22,6 +22,7 @@
 - Restored the starting reveal radius on newly generated mirrored maps, including VDC-GM3.
 - Reloading a save no longer shifts where future Antaran raids enter near the edge of the map.
 - New saves preserve which empires have reserved unused ship slots. The save format version is unchanged, and older saves still load.
+- Fixed a regression that stopped auto-backup from archiving turns after ship slot reservations were added to saves. Thanks to MOO_IR for the report.
 
 ### Multiplayer diagnostics
 
