@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game_runtime.h"
 #include "ship_location_queries.h"
 #include "ship_ids.h"
 #include "battle_results_serialization.h"
@@ -47,7 +48,7 @@ namespace COMBFIND {
 
     static void Resolve_System_Discoveries(game::s_game& owner, s_battle_search& search,
         bool reuse_unreserved_slots, const game::s_tech_grant_context* tech_grant);
-    static s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::s_state& ai,
+    static s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::t_planet_assessments& planet_assessments,
         game::s_star_destination destination, game::owner_slot attacker,
         const s_battle_search& search, const s_combfind_target& candidates);
     static bool Pick_Encounter(game::s_game& owner, s_battle_search& search, s_combfind_target& candidates,
@@ -136,8 +137,9 @@ namespace COMBFIND {
     }
 
 
-    static void Run_Battle_Search(game::s_game& owner, AIDATA::s_state& ai) {
+    static void Run_Battle_Search(game::s_game& owner) {
         auto& world = owner.world;
+        auto& planet_assessments = game::Ensure_Game_Runtime(owner).ai.planets;
         MOX2::action_func_t saved_auto_fn;
         MOX2::Get_Auto_Function(&saved_auto_fn);
 
@@ -193,7 +195,7 @@ namespace COMBFIND {
                             }
                         }
                     } else {
-                        const auto target = Choose_Automated_Target(world, ai,
+                        const auto target = Choose_Automated_Target(world, planet_assessments,
                             destination, attacker, search, targets);
                         defender_idx = target.defender.code;
                         colony_idx = target.colony;
@@ -260,8 +262,8 @@ namespace COMBFIND {
         }
     }
 
-    void Search_For_Battles(game::s_game& owner, AIDATA::s_state& ai) {
-        Run_Battle_Search(owner, ai);
+    void Search_For_Battles(game::s_game& owner) {
+        Run_Battle_Search(owner);
         COLCALC::Check_For_Eliminated_Players(owner);
     }
 
@@ -1048,12 +1050,12 @@ namespace COMBFIND {
 
     static void Get_Ship_Strength_Info(game::s_game_state& world, const s_battle_search& search,
         uint32_t* enemy_strength, uint32_t* player_strength, uint32_t* shield_strength, int16_t star_idx, game::id_player player);
-    static void Get_Best_Colony_Target(game::s_game_state& world, AIDATA::s_state& ai,
+    static void Get_Best_Colony_Target(game::s_game_state& world, AIDATA::t_planet_assessments& planet_assessments,
         const s_star_presence& presence, const s_combfind_target& target,
         const uint32_t* enemy_fleet_space_str_arr, const uint32_t* our_space_str_arr, const uint32_t* our_ground_str_arr,
         game::id_player player, uint32_t* best_score, game::id_colony* best_colony_idx, game::id_player preferred_owner);
 
-    static s_automated_target Get_AI_Target(game::s_game_state& world, AIDATA::s_state& ai,
+    static s_automated_target Get_AI_Target(game::s_game_state& world, AIDATA::t_planet_assessments& planet_assessments,
         game::s_star_destination destination, game::id_player attacker, const s_battle_search& search,
         const s_combfind_target& target) {
         const auto player_idx = attacker.id;
@@ -1091,7 +1093,7 @@ namespace COMBFIND {
             uint32_t best_colony_score = 0;
             game::id_colony best_colony_idx = game::NO_COLONY;
 
-            Get_Best_Colony_Target(world, ai, search.stars[star_idx], target, enemy_strength, our_strength,
+            Get_Best_Colony_Target(world, planet_assessments, search.stars[star_idx], target, enemy_strength, our_strength,
                 bonus_info, attacker, &best_colony_score, &best_colony_idx, sneak_attack_target);
 
             uint32_t best_player_score = 0;
@@ -1257,15 +1259,15 @@ namespace COMBFIND {
         return {};
     }
 
-    static s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::s_state& ai,
+    static s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::t_planet_assessments& planet_assessments,
         game::s_star_destination destination, game::owner_slot attacker,
         const s_battle_search& search, const s_combfind_target& candidates) {
         const auto player = factions::Player(attacker);
-        if (player != game::NO_PLAYER) return Get_AI_Target(world, ai, destination, player, search, candidates);
+        if (player != game::NO_PLAYER) return Get_AI_Target(world, planet_assessments, destination, player, search, candidates);
         return Get_NPC_Target(world, destination, attacker, candidates);
     }
 
-    s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::s_state& ai,
+    s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::t_planet_assessments& planet_assessments,
         game::s_star_destination destination, game::owner_slot attacker) {
         const auto row = game::Destination_Row(world, destination);
         if (row < 0 || attacker.code < 0 || attacker.code >= 15) return {};
@@ -1280,7 +1282,7 @@ namespace COMBFIND {
         s_combfind_target candidates{};
         Collect_Targets_For_Combat(world, row, attacker, search.stars[row], candidates);
         if (candidates.num_colony_targets == 0 && candidates.num_player_targets == 0) return {};
-        return Choose_Automated_Target(world, ai, destination, attacker, search, candidates);
+        return Choose_Automated_Target(world, planet_assessments, destination, attacker, search, candidates);
     }
 
     /**
@@ -1971,7 +1973,7 @@ namespace COMBFIND {
         }
     }
 
-    static void Get_Best_Colony_Target(game::s_game_state& world, AIDATA::s_state& ai,
+    static void Get_Best_Colony_Target(game::s_game_state& world, AIDATA::t_planet_assessments& planet_assessments,
         const s_star_presence& presence, const s_combfind_target& target,
         const uint32_t* enemy_fleet_space_str_arr,
         const uint32_t* our_space_str_arr,
@@ -2032,7 +2034,7 @@ namespace COMBFIND {
                 }
 
                 if (is_valid) {
-                    uint32_t worth = (uint32_t)AIMOVE::Enemy_Colony_Worth_To_Player(ai, world, colony_idx, player);
+                    uint32_t worth = (uint32_t)AIMOVE::Enemy_Colony_Worth_To_Player(planet_assessments, world, colony_idx, player);
 
                     if (enemy_space_str * 3 < our_space_str) {
                         our_space_str = 3;
@@ -2755,7 +2757,7 @@ namespace COMBFIND {
         if (attacker_id < MAX_PLAYERS && world.players[attacker_id].objectives == PLAYER_OBJECTIVE_HUMAN) {
             target_sync_owner_id = -1;
         } else {
-            const auto choice = Choose_Automated_Target(world, AIDATA::state,
+            const auto choice = Choose_Automated_Target(world, game::Ensure_Game_Runtime(owner).ai.planets,
                 game::Destination_At_Row(world, star_id), attacker, search, target);
             target_defender = choice.defender;
             target_colony_idx = choice.colony;

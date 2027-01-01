@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game_runtime.h"
 #include "legacy_ids.h"
 #include "ship_ids.h"
 
@@ -305,8 +306,9 @@ namespace aitech {
         }
     }
 
-    void All_AI_Tech_Select(AIDATA::s_state& ai, game::s_game& owner, const newtech::s_research_context& context) {
+    void All_AI_Tech_Select(game::s_game& owner, const newtech::s_research_context& context) {
         auto& world = owner.world;
+        auto& ai = game::Ensure_Game_Runtime(owner).ai;
         aitech::Compute_AI_Tech_Info(ai, world, world.rules.game_difficulty, world.rules.strategic_combat_flag != 0);
 
         for (int i = 0; i < world.player_count; ++i) {

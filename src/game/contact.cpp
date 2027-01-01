@@ -17,6 +17,7 @@ namespace CONTACT {
             plr->just_established_contact.reset();
         }
 
+        SHIPMOVE::s_fuel_range_queries fuel_range(world);
         auto colonies = game::Colonies_In_Slot_Order(world);
         for (auto& [roster_id, roster_colony] : colonies) {
             s_colony* colony_a = &roster_colony;
@@ -43,17 +44,19 @@ namespace CONTACT {
                 bool contact_made = false;
 
                 // Check if player A can see colony B
-                if (SHIPMOVE::Star_In_Extended_Range_Of_Player(world, star_b, player_a)) {
+                const auto reach_a = fuel_range.Reach(star_b, player_a);
+                if (reach_a != SHIPMOVE::e_fuel_reach::outside) {
                     contact_made = true;
-                    if (SHIPMOVE::Star_In_Normal_Range_Of_Player(world, star_b, player_a)) {
+                    if (reach_a == SHIPMOVE::e_fuel_reach::normal) {
                         world.players[owner_a].within_range[owner_b] = 1;
                     }
                 }
 
                 // Check if player B can see colony A
-                if (SHIPMOVE::Star_In_Extended_Range_Of_Player(world, star_a, player_b)) {
+                const auto reach_b = fuel_range.Reach(star_a, player_b);
+                if (reach_b != SHIPMOVE::e_fuel_reach::outside) {
                     contact_made = true;
-                    if (SHIPMOVE::Star_In_Normal_Range_Of_Player(world, star_a, player_b)) {
+                    if (reach_b == SHIPMOVE::e_fuel_reach::normal) {
                         world.players[owner_b].within_range[owner_a] = 1;
                     }
                 }

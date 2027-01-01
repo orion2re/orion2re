@@ -37,15 +37,15 @@ namespace NEXTTURN {
         }
     }
 
-    void Next_Turn(game::s_game& owner, AIDATA::s_state& ai) {
+    void Next_Turn(game::s_game& owner) {
         auto& world = owner.world;
-        if (!Validate_Turn_Inputs(world, ai)) return;
+        if (!Validate_Turn_Inputs(owner)) return;
         if (MOX::game_type == 0 || MOX::game_type == 1) {
             Do_Autosave(owner);
         }
 
         HAROLD::Confirm_Planet_And_Star_Index_Link(world, HAROLD::s_in_next_turn);
-        if (!Next_Turn_Calc(owner, ai)) return;
+        if (!Next_Turn_Calc(owner)) return;
 
         MOX::current_screen = MOX::return_screen;
 

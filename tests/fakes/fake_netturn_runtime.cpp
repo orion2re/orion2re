@@ -171,7 +171,7 @@ namespace COLCALC {
 } // namespace COLCALC
 
 namespace NEXTTURN {
-    void Next_Turn(game::s_game& owner, AIDATA::s_state&) {
+    void Next_Turn(game::s_game& owner) {
         if (TEST_NETTURN_DROP::turn_hook != nullptr) {
             TEST_NETTURN_DROP::turn_hook(owner);
         }

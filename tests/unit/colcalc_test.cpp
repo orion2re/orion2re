@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/game_runtime.h"
 #include "../fixtures/ship_rows.h"
 #include "game/colony_pop_serialization.h"
 #include "game/legacy_ship_location_codec.h"
@@ -42,7 +43,7 @@ namespace {
     };
 
     void Apply_Test_Production(game::s_game& owner) {
-        COLCALC::Apply_Production(owner, AIDATA::state, game::id_colony{0},
+        COLCALC::Apply_Production(owner, game::Ensure_Game_Runtime(owner).ai, game::id_colony{0},
             ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
     }
 
@@ -879,14 +880,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "configured Growth values drive both
         auto& player = world.players[0];
         player.traits[TRAIT_POP_GROWTH_BONUS] = original_value;
         const int16_t original_colony_worth =
-            AIDATA::Colony_Worth_To_Player(ai, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
+            AIDATA::Colony_Worth_To_Player(ai.colonies, ai.stars, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
         const int32_t original_planet_worth =
             AIDATA::Uncolonized_Planet_Worth_To_Player(
                 world, planet, &player);
 
         player.traits[TRAIT_POP_GROWTH_BONUS] = replacement_value;
         const int16_t unmatched_colony_worth =
-            AIDATA::Colony_Worth_To_Player(ai, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
+            AIDATA::Colony_Worth_To_Player(ai.colonies, ai.stars, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
         const int32_t unmatched_planet_worth =
             AIDATA::Uncolonized_Planet_Worth_To_Player(
                 world, planet, &player);
@@ -895,7 +896,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_growth_fixture, "configured Growth values drive both
 
         configured_value = replacement_value;
         const int16_t configured_colony_worth =
-            AIDATA::Colony_Worth_To_Player(ai, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
+            AIDATA::Colony_Worth_To_Player(ai.colonies, ai.stars, world, MOX::settings.game_difficulty, game::id_colony{0}, colony, &player);
         const int32_t configured_planet_worth =
             AIDATA::Uncolonized_Planet_Worth_To_Player(
                 world, planet, &player);

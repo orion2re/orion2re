@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <bit>
 #include "legacy_ids.h"
 #include "ship_ids.h"
 
@@ -131,6 +132,35 @@ namespace GEO {
     bool Point_Is_In_Some_Nebula(int16_t x, int16_t y, std::span<const s_nebula> nebulas) {
         for (const auto& nebula : nebulas) {
             if (Point_Is_In_Nebula(x, y, nebula)) return true;
+        }
+        return false;
+    }
+
+    s_nebula_index::s_nebula_index(std::span<const s_nebula> nebulas) : nebulas_(nebulas) {
+        static_assert(MAX_NEBULAS <= 64);
+        if (nebulas.size() > masks_.size()) return;
+        for (std::size_t i = 0; i < nebulas.size(); ++i) {
+            const auto& nebula = nebulas[i];
+            const auto* anim = MOX::nebula_pict_seg[static_cast<uint8_t>(nebula.type) % 12][3];
+            if (!anim) return;
+            if (anim->width <= 0 || anim->height <= 0) continue;
+            auto& mask = masks_[i];
+            mask = {nebula.x, nebula.y, nebula.x + 3 * int32_t{anim->width}, nebula.y + 3 * int32_t{anim->height},
+                anim->width, Animation_Frame_Data_(anim, 0)};
+            const auto last = Bin(static_cast<int16_t>(std::min<int32_t>(INT16_MAX, mask.right - 1)));
+            for (auto bin = Bin(nebula.x); bin <= last; ++bin) bins_[bin] |= UINT64_C(1) << i;
+        }
+        ready_ = true;
+    }
+
+    bool s_nebula_index::Contains(int16_t x, int16_t y) const {
+        if (!ready_) return Point_Is_In_Some_Nebula(x, y, nebulas_);
+        for (auto candidates = bins_[Bin(x)]; candidates; candidates &= candidates - 1) {
+            const auto& mask = masks_[std::countr_zero(candidates)];
+            if (x < mask.left || x >= mask.right || y < mask.top || y >= mask.bottom) continue;
+            const auto col = (x - mask.left) / 3;
+            const auto row = (y - mask.top) / 3;
+            if (mask.pixels[static_cast<std::size_t>(row) * mask.width + col] > 5) return true;
         }
         return false;
     }
@@ -308,7 +338,8 @@ namespace GEO {
      * accounting for movement speed (30 units/turn), nebula entry, and warp interdictors.
      */
     void Move_Player_1_Turn_To_Star(game::owner_slot faction, int16_t start_x, int16_t start_y, const s_star_data& target,
-        int16_t max_turns, int16_t* out_x, int16_t* out_y, int8_t* nebula_flag, int8_t* interdictor_flag, std::span<const s_nebula> nebulas) {
+        int16_t max_turns, int16_t* out_x, int16_t* out_y, int8_t* nebula_flag, int8_t* interdictor_flag,
+        std::span<const s_nebula> nebulas, const s_nebula_index* nebula_index) {
         int16_t target_x = target.x;
         int16_t target_y = target.y;
 
@@ -324,6 +355,8 @@ namespace GEO {
 
         bool in_nebula = false;
         bool reached_target = false;
+        const auto other_players = ~game::player_bitmap::Only_Slot(static_cast<uint32_t>(faction.code) & (MAX_PLAYERS - 1));
+        const bool hostile_interdictor = (target.has_warp_field_interdictor & other_players).any();
         *interdictor_flag = 0;
 
         int16_t turn = 1;
@@ -365,9 +398,7 @@ namespace GEO {
 
             // Check if current position is inside a nebula
             if (nebula_flag != nullptr) {
-                if (std::ranges::any_of(nebulas, [&](const s_nebula& nebula) {
-                    return Point_Is_In_Nebula(*out_x, *out_y, nebula);
-                })) {
+                if (nebula_index ? nebula_index->Contains(*out_x, *out_y) : Point_Is_In_Some_Nebula(*out_x, *out_y, nebulas)) {
                     in_nebula = true;
                     turn++;
                     continue;
@@ -375,7 +406,7 @@ namespace GEO {
             }
 
             // Check for enemy warp interdictors blocking the path
-            if (Point_Is_In_Warp_Field_Interdictor_Of_Star(*out_x, *out_y, faction, target)) {
+            if (hostile_interdictor && Point_Is_In_Warp_Field_Interdictor_Of_Star(*out_x, *out_y, faction, target)) {
                 *interdictor_flag = 1;
             }
 

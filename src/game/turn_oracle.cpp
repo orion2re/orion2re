@@ -82,7 +82,7 @@ namespace turn_oracle {
             if (!Load_Initial_(owner, error)) return false;
             for (int32_t turn = 1; turn <= turns; ++turn) {
                 MOX::return_screen = SCREEN_MAIN;
-                NEXTTURN::Next_Turn(owner, AIDATA::state);
+                NEXTTURN::Next_Turn(owner);
                 const auto canonical = Turn_Path(history_directory, turn);
                 const auto actual = Turn_Path(temporary_directory, turn);
                 if (!Capture_(owner, recording ? canonical : actual, error)) return false;

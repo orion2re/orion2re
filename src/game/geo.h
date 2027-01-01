@@ -1,11 +1,32 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <span>
+#include "consts.h"
 
 struct s_nebula;
 namespace game { struct s_game_state; }
 
 namespace GEO {
+    // Borrowed sprite data, valid while the current geometry and resources are unchanged.
+    class s_nebula_index {
+    public:
+        explicit s_nebula_index(std::span<const s_nebula> nebulas);
+        bool Contains(int16_t x, int16_t y) const;
+
+    private:
+        struct s_mask {
+            int32_t left, top, right, bottom, width;
+            const uint8_t* pixels;
+        };
+        static constexpr unsigned BIN_SHIFT = 6;
+        static constexpr unsigned Bin(int16_t x) { return (int32_t{x} - INT16_MIN) >> BIN_SHIFT; }
+        std::array<uint64_t, (65536 >> BIN_SHIFT)> bins_{};
+        std::array<s_mask, MAX_NEBULAS> masks_{};
+        std::span<const s_nebula> nebulas_;
+        bool ready_ = false;
+    };
+
     bool Point_Is_In_Some_Nebula(int16_t x, int16_t y, std::span<const s_nebula> nebulas);
     extern int16_t orbit_consts[7][2];
 
@@ -52,7 +73,9 @@ namespace GEO {
      * @param nebula_flag Optional output set when movement enters a nebula.
      * @param interdictor_flag Output set when movement is stopped by an interdictor.
      */
-    void Move_Player_1_Turn_To_Star(game::owner_slot faction, int16_t start_x, int16_t start_y, const s_star_data& target, int16_t max_turns, int16_t* out_x, int16_t* out_y, int8_t* nebula_flag, int8_t* interdictor_flag, std::span<const s_nebula> nebulas);
+    void Move_Player_1_Turn_To_Star(game::owner_slot faction, int16_t start_x, int16_t start_y, const s_star_data& target,
+        int16_t max_turns, int16_t* out_x, int16_t* out_y, int8_t* nebula_flag, int8_t* interdictor_flag,
+        std::span<const s_nebula> nebulas, const s_nebula_index* nebula_index = nullptr);
     std::span<const s_nebula> Session_Nebulas_For(const game::s_game_state& world);
 
     /** Returns whether a point lies within distance d of a line segment.

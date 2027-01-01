@@ -3,18 +3,17 @@
 #include "ship_ids.h"
 #include "combfind.h"
 
-namespace AIDATA { struct s_state; }
 namespace game { struct s_game; }
 
 namespace NEXTTURN {
-    bool Validate_Turn_Inputs(const game::s_game_state& world, AIDATA::s_state& ai);
+    bool Validate_Turn_Inputs(game::s_game& owner);
     /** Advances the game to the next turn and handles any end-of-game transitions. */
-    void Next_Turn(game::s_game& owner, AIDATA::s_state& ai);
+    void Next_Turn(game::s_game& owner);
     /** Writes the periodic autosave slot when autosaving is enabled for the current game mode. */
     void Do_Autosave(game::s_game& owner);
 
     /** Processes end-of-turn simulation, AI, events, and state updates for the next turn. */
-    bool Next_Turn_Calc(game::s_game& owner, AIDATA::s_state& ai);
+    bool Next_Turn_Calc(game::s_game& owner);
 
     // Reconcile the world after events, before the live Council checkpoint.
     void Reconcile_After_Events(game::s_game& owner, game::id_player local_player, int game_type);

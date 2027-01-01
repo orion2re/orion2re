@@ -8,7 +8,7 @@ namespace aidudes {
         std::optional<game::id_player> allocation_peer) {
         auto& world = owner.world;
         const auto& rules = world.rules;
-        AIBUILD::Compute_Empire_Building_Needs(ai, world, rules.game_difficulty);
+        AIBUILD::Compute_Empire_Building_Needs(ai.players, ai.ships, world, rules.game_difficulty);
         All_Colony_AI(ai, owner, rules.game_difficulty, rules.strategic_combat_flag, world.stardate, combat_x, allocation_peer);
     }
 
@@ -75,7 +75,7 @@ namespace aidudes {
 
         aidudes::Assign_Additional_Research_Industry(owner, ctx);
         aidudes::Assign_Empire_Building(ai, owner, ctx->difficulty, ctx->strategic_combat, ctx->stardate, ctx->combat_x, ctx->i_ai, allocation_peer);
-        aidudes::Assign_Buildings(ai, world, ctx->difficulty, ctx->work);
+        aidudes::Assign_Buildings(ai.colonies, ai.stars, ai.players, world, ctx->difficulty, ctx->work);
         aidudes::Industry_Sanity_Check(owner, ctx);
 
         if (ctx->work->colonies.size() > ctx->work->blockaded_count) {
@@ -105,7 +105,7 @@ namespace aidudes {
         aidudes::Keep_Ship_Designs_Up_To_Date(owner, ctx);
         aidudes::Freighter_Cheat(world, difficulty, ctx->i_ai);
         aidudes::Do_Ship_Upgrade_Cheats(ai, owner, ctx);
-        AIBUILD::Empire_Buy_Outright(ai, world, ctx->i_ai);
+        AIBUILD::Empire_Buy_Outright(ai.colonies, world, ctx->i_ai);
         aidudes::Colony_AI_Given_Tax(ai, owner, ctx, allocation_peer);
 
         work.complete = true;
@@ -332,9 +332,11 @@ namespace aidudes {
         }
     }
 
-    void __cdecl Assign_Buildings(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, const AIDATA::s_colony_workspace* work) {
+    void __cdecl Assign_Buildings(AIDATA::t_colony_assessments& colony_assessments, AIDATA::t_star_assessments& star_assessments,
+        const AIDATA::t_player_assessments& players, game::s_game_state& world, int16_t difficulty, const AIDATA::s_colony_workspace* work) {
         for (const auto& colony : work->colonies) {
-            AIBUILD::Assign_Colony_Building(ai, world, difficulty, colony.colony_id, &world.colonies.at(colony.colony_id));
+            AIBUILD::Assign_Colony_Building(colony_assessments, star_assessments, players, world, difficulty,
+                colony.colony_id, &world.colonies.at(colony.colony_id));
         }
     }
 

@@ -92,7 +92,7 @@ namespace MOX2 {
                     MOX::previous_screen = SCREEN_CREDITS;
                     break;
                 case SCREEN_MAIN_NEXT_TURN:
-                    NEXTTURN::Next_Turn(owner, AIDATA::state);
+                    NEXTTURN::Next_Turn(owner);
                     MOX::previous_screen = SCREEN_MAIN_NEXT_TURN;
                     break;
                 case SCREEN_NEW_GAME:

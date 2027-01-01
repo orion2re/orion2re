@@ -920,11 +920,11 @@ DOCTEST_TEST_CASE("detached AI buying charges only its own budget once and uses 
     const auto live_player = live.players[0];
     const auto live_seed = live.random_seed;
     world->random_seed = 0;
-    AIBUILD::Empire_Buy_Outright(ai, *world, game::id_player{0});
+    AIBUILD::Empire_Buy_Outright(ai.colonies, *world, game::id_player{0});
     DOCTEST_CHECK(world->players[0].bc == 1000 - expected_cost);
     DOCTEST_CHECK(static_cast<int>(order.bought_outright) == 50);
     DOCTEST_CHECK(COLCALC::Colony_N_Turns_To_Produce(*world, &order) == 10);
-    AIBUILD::Empire_Buy_Outright(ai, *world, game::id_player{0});
+    AIBUILD::Empire_Buy_Outright(ai.colonies, *world, game::id_player{0});
     DOCTEST_CHECK(world->players[0].bc == 1000 - expected_cost);
     DOCTEST_CHECK(live.players[0] == live_player);
     DOCTEST_CHECK(live.colonies == live_colonies);
@@ -938,7 +938,7 @@ DOCTEST_TEST_CASE("detached AI buying charges only its own budget once and uses 
         other.producing[0] = game::Queued_Ship_Product(hull);
         other.production_spent = 50;
         other.production[ECON_INDUSTRY] = 5;
-        AIBUILD::Empire_Buy_Outright(ai, live, game::id_player{0});
+        AIBUILD::Empire_Buy_Outright(ai.colonies, live, game::id_player{0});
         DOCTEST_CHECK(live.players[0].bc == 9000 - COLCALC::Production_Cost_To_Buy(200, 50));
         DOCTEST_CHECK(*world == *first_after);
     }
@@ -975,9 +975,21 @@ DOCTEST_TEST_CASE("detached autobuild eligibility uses its own tech and system q
     choice = {.enabled = true};
     choice.weight.base = choice.weight.clamp.maximum = 100;
     AIBUILD::rules.autobuild.cutoff.mode = production_rules::CUTOFF_DISABLED;
-    AIDATA::s_state ai{};
-    AIBUILD::Assign_Colony_New_Building(ai, *world, GAME_DIFFICULTY_TUTOR, *colony, &target);
+    AIDATA::t_colony_assessments colony_assessments;
+    AIDATA::t_star_assessments star_assessments;
+    const AIDATA::t_player_assessments players{};
+    target.producing[0] = BUILDING_ARTEMIS_SYSTEM_NET;
+    const auto seed = world->random_seed;
+    AIBUILD::Assign_Colony_Building(colony_assessments, star_assessments, players, *world, GAME_DIFFICULTY_TUTOR, *colony, &target);
+    DOCTEST_CHECK(colony_assessments.empty());
+    DOCTEST_CHECK(star_assessments.empty());
+    DOCTEST_CHECK(world->random_seed == seed);
+
+    target.producing[0] = COLONY_PRODUCTION_NONE;
+    AIBUILD::Assign_Colony_New_Building(colony_assessments, star_assessments, players, *world, GAME_DIFFICULTY_TUTOR, *colony, &target);
     DOCTEST_CHECK(target.producing[0] == BUILDING_ARTEMIS_SYSTEM_NET);
+    DOCTEST_CHECK(colony_assessments.contains(*colony));
+    DOCTEST_CHECK(star_assessments.contains(*star));
     DOCTEST_CHECK(live.colonies.at(*colony).producing[0] != BUILDING_ARTEMIS_SYSTEM_NET);
     auto& terraforming = TECHDATA::buildings[BUILDING_TERRAFORMING];
     test::s_saved_value saved_terraforming{terraforming};
@@ -1840,7 +1852,7 @@ DOCTEST_TEST_CASE("AI hiring and rescue change only the supplied roster") {
     const auto expected_cost = OFFICER::Officer_Cost(world, game::id_player{0}, world.leaders[0].id);
     DOCTEST_REQUIRE(expected_cost > 0);
     AIDATA::s_state ai{};
-    aileader::Do_AI_Leaders(ai, *owner, {}, false);
+    aileader::Do_AI_Leaders(ai.colonies, ai.stars, *owner, {}, false);
     DOCTEST_CHECK(world.players[0].bc == 1000 - expected_cost);
     DOCTEST_CHECK(world.players[0].officer_for_hire == game::NO_LEADER);
     DOCTEST_CHECK(world.leaders[0].employer == game::id_player{0});
@@ -2872,7 +2884,7 @@ DOCTEST_TEST_CASE("star assessments name treaty partners and hostile players by 
     players[0].treaty[1] = 1;
     players[0].treaty[2] = 4;
     AIDATA::s_state ai;
-    AIDATA::Compute_Star_Player_Range_Info(ai, world);
+    AIDATA::Compute_Star_Player_Range_Info(ai.stars, world);
     const auto& assessment = ai.stars.at(game::id_star{0}).neighborhood.per_player[0];
     DOCTEST_CHECK(assessment.treaty_partners_in_range == 1);
     DOCTEST_CHECK(assessment.hostile_players_in_range == 1);
@@ -2917,20 +2929,122 @@ DOCTEST_TEST_CASE("queued hull exchange at the ship cap uses a fresh key without
 
 DOCTEST_TEST_CASE("AI strength lookup does not narrow a ship identity to a legacy index") {
     test::s_local_game fixture;
-    AIDATA::s_state ai;
+    AIDATA::t_ship_assessments ship_assessments;
     constexpr id_ship ship_id = game::id_ship{static_cast<uint32_t>(0x12345678u)};
-    ai.ships[ship_id].strengths[1] = 123;
-    ai.ships[ship_id].strengths_in_nebula[1] = 277;
-    ai.ships[game::id_ship{0}].strengths[1] = 7;
+    ship_assessments[ship_id].strengths[1] = 123;
+    ship_assessments[ship_id].strengths_in_nebula[1] = 277;
+    ship_assessments[game::id_ship{0}].strengths[1] = 7;
     s_star_data stars[1] = {};
     auto& world = fixture.world;
     world.player_count = 2;
     test_stars::Set(0, stars[0], world);
     const auto faction = game::owner_bitmap{}.set(1);
-    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(ai, world, 0, ship_id, faction, game::id_star{0}) == 123);
+    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(ship_assessments, world, 0, ship_id, faction, game::id_star{0}) == 123);
     test_stars::Record(0, world).in_nebula = 1;
-    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(ai, world, 0, ship_id, faction, game::id_star{0}) == 277);
-    DOCTEST_CHECK(ai.ships.size() == 2);
+    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(ship_assessments, world, 0, ship_id, faction, game::id_star{0}) == 277);
+    DOCTEST_CHECK(ship_assessments.size() == 2);
+
+    const game::id_ship missing{90000};
+    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(ship_assessments, world, 0, missing, {}, game::id_star{0}) == 0x7fff);
+    DOCTEST_CHECK_FALSE(ship_assessments.contains(missing));
+    DOCTEST_CHECK(AIMOVE::Ship_Min_Strength_Versus_Players_At_Star(ship_assessments, world, 0, missing, faction, game::id_star{0}) == 0);
+    DOCTEST_CHECK(ship_assessments.contains(missing));
+}
+
+DOCTEST_TEST_CASE("enemy colony worth uses the supplied planet assessment and inserts a missing entry") {
+    test::s_local_game fixture;
+    auto& world = fixture.world;
+    world.player_count = 2;
+    constexpr game::id_player attacker{0}, defender{1};
+    const auto star = *game::Create_Star(world);
+    const auto planet = *game::Create_Planet(world, {.star_id = star});
+    const auto colony = *game::Create_Colony(world, {.owner = defender, .planet_id = planet});
+    AIDATA::t_planet_assessments planet_assessments;
+    DOCTEST_CHECK(AIMOVE::Enemy_Colony_Worth_To_Player(planet_assessments, world, colony, attacker) == 0);
+    DOCTEST_REQUIRE(planet_assessments.contains(planet));
+
+    auto& values = planet_assessments.at(planet).base_values;
+    values[attacker.id] = 90;
+    values[defender.id] = 30;
+    auto& player = world.players[attacker.id];
+    player.treaty[defender.id] = 4;
+    DOCTEST_CHECK(AIMOVE::Enemy_Colony_Worth_To_Player(planet_assessments, world, colony, attacker) == 50);
+    player.traits[TRAIT_TELEPATHIC] = 1;
+    DOCTEST_CHECK(AIMOVE::Enemy_Colony_Worth_To_Player(planet_assessments, world, colony, attacker) == 60);
+}
+
+DOCTEST_TEST_CASE("enemy strength forecast inserts only eligible ships within its turn window") {
+    test::s_local_game fixture;
+    auto& world = fixture.world;
+    world.player_count = 2;
+    constexpr game::id_player player{0};
+    constexpr auto window = AIMOVE::ENEMY_STRENGTH_TURN_WINDOW;
+    const auto star = *game::Create_Star(world);
+    world.stars.at(star).in_nebula = 1;
+    ship_slots::Resize(world, 5);
+    const auto add_ship = [&](int row, int owner, int status, uint8_t eta) {
+        s_ship_data ship{};
+        ship.id = game::id_ship{90000u + static_cast<uint32_t>(row)};
+        ship.owner = game::owner_slot{owner};
+        ship.status = status;
+        ship.turns_left = eta;
+        ship.position = {eta == 0 ? game::e_ship_location::at_star : game::e_ship_location::in_flight, star};
+        ship_slots::Put(world, row, ship);
+        return ship.id;
+    };
+    const auto orbiting = add_ship(0, 1, 0, 0);
+    const auto arriving = add_ship(1, 1, 1, 2);
+    const auto missing = add_ship(2, 1, 1, window - 1);
+    const auto too_late = add_ship(3, 1, 1, window);
+    const auto friendly = add_ship(4, 0, 0, 0);
+    AIDATA::t_ship_assessments ship_assessments;
+    ship_assessments[orbiting].strengths_in_nebula[player.id] = 10;
+    ship_assessments[arriving].strengths_in_nebula[player.id] = 20;
+
+    AIMOVE::s_ai_movement_context ctx{player, &world.players[player.id], nullptr, world, 0, 0, {}};
+    int turns[window], cumulative[window];
+    AIMOVE::Get_Enemy_Strength_On_Turn(ship_assessments, &ctx, star, turns, cumulative);
+    DOCTEST_CHECK(turns[0] == 10);
+    DOCTEST_CHECK(turns[1] == 0);
+    DOCTEST_CHECK(turns[2] == 20);
+    DOCTEST_CHECK(turns[window - 1] == 0);
+    DOCTEST_CHECK(cumulative[1] == 10);
+    DOCTEST_CHECK(cumulative[window - 1] == 30);
+    DOCTEST_CHECK(ship_assessments.contains(missing));
+    DOCTEST_CHECK_FALSE(ship_assessments.contains(too_late));
+    DOCTEST_CHECK_FALSE(ship_assessments.contains(friendly));
+}
+
+DOCTEST_TEST_CASE("interceptor gathering preserves the supplied combat ship order") {
+    test::s_local_game fixture;
+    auto& world = fixture.world;
+    world.player_count = 2;
+    constexpr game::id_player player{0};
+    const auto star = *game::Create_Star(world);
+    ship_slots::Resize(world, 4);
+    const auto add_ship = [&](int row, int owner, int status, int mission) {
+        s_ship_data ship{};
+        ship.id = game::id_ship{91000u + static_cast<uint32_t>(row)};
+        ship.owner = game::owner_slot{owner};
+        ship.status = status;
+        ship.mission = mission;
+        ship.position = {status == 1 ? game::e_ship_location::in_flight : game::e_ship_location::at_star, star};
+        ship_slots::Put(world, row, ship);
+        return ship.id;
+    };
+    const auto idle = add_ship(0, 0, 0, 0);
+    const auto busy = add_ship(1, 0, 0, 4);
+    const auto inbound = add_ship(2, 0, 1, 4);
+    const auto enemy = add_ship(3, 1, 0, 0);
+    const std::array combat_ships{inbound, game::id_ship{91999}, busy, idle, enemy};
+    const std::unordered_map<game::id_star, uint32_t> intercepts{{star, 0}};
+    AIMOVE::s_ai_movement_context ctx{player, &world.players[player.id], nullptr, world, 0, 0, {}};
+    std::array<game::id_ship, combat_ships.size()> gathered{};
+    int32_t count = 0;
+    AIMOVE::Gather_Intercepting_Ships(combat_ships, &ctx, gathered.data(), &count, &intercepts);
+    DOCTEST_REQUIRE(count == 2);
+    DOCTEST_CHECK(gathered[0] == inbound);
+    DOCTEST_CHECK(gathered[1] == idle);
 }
 
 DOCTEST_TEST_CASE("range assessments use the supplied star keys, parents, and coordinates") {
@@ -2949,10 +3063,12 @@ DOCTEST_TEST_CASE("range assessments use the supplied star keys, parents, and co
     player.ship_range = 1;
     state.player_count = 1;
     auto& world = state;
-    AIDATA::s_state ai;
-    AIDATA::Compute_Star_Player_Range_Info(ai, world);
-    DOCTEST_CHECK(ai.stars.at(home).neighborhood.per_player[0].covering_colony_count == 1);
-    DOCTEST_CHECK(ai.stars.at(far).neighborhood.per_player[0].covering_colony_count == 1);
+    AIDATA::t_star_assessments star_assessments;
+    AIDATA::Compute_Star_Player_Range_Info(star_assessments, std::as_const(world));
+    DOCTEST_REQUIRE(star_assessments.size() == world.stars.size());
+    DOCTEST_CHECK(star_assessments.at(home).neighborhood.per_player[0].covering_colony_count == 1);
+    DOCTEST_CHECK(star_assessments.at(far).neighborhood.per_player[0].covering_colony_count == 1);
+    DOCTEST_CHECK_FALSE(star_assessments.contains(game::id_star{0}));
 
     int8_t normal[MAX_PLAYERS], extended[MAX_PLAYERS];
     AIDATA::Find_Players_In_Range(world, far, normal, extended);
@@ -2977,7 +3093,8 @@ DOCTEST_TEST_CASE("AI staging and officer assignment use keyed systems in their 
     const auto other = *game::Create_Star(state, {.x = 30, .has_colony = game::player_bitmap::From_Byte(1)});
     for (auto& [key, star] : state.stars) star.officer_id[0] = game::NO_LEADER;
     const auto planet = *game::Create_Planet(state, {.star_id = home});
-    DOCTEST_REQUIRE(game::Create_Colony(state, {.owner = 0, .planet_id = planet, .n_pops = 4}));
+    const auto colony = game::Create_Colony(state, {.owner = 0, .planet_id = planet, .n_pops = 4});
+    DOCTEST_REQUIRE(colony);
     auto& player = state.players[0];
     player.home_planet_id = planet;
     state.player_count = 1;
@@ -2985,7 +3102,7 @@ DOCTEST_TEST_CASE("AI staging and officer assignment use keyed systems in their 
     AIDATA::s_state ai;
     ai.stars[home].stage_weights[0] = 5;
     ai.stars[other].stage_weights[0] = 10;
-    AISTAGE::Compute_Defensive_Stage_Points(ai, world, game::id_player{0});
+    AISTAGE::Compute_Defensive_Stage_Points(ai.routes, ai.stars, world, game::id_player{0});
     DOCTEST_CHECK(player.offensive_stagepoint == other);
     std::reverse(state.star_order.begin(), state.star_order.end());
     state.star_order_sorted = false;
@@ -2996,12 +3113,43 @@ DOCTEST_TEST_CASE("AI staging and officer assignment use keyed systems in their 
     auto& leader = state.leaders[0];
     leader.type = LEADER_TYPE_COLONY;
     leader.status = 0;
-    leader.special_skills = LEADER_COLONY_SKILL_FINANCIAL_LEADER;
-    aileader::Assign_Star_Officer(world, ai, game::id_player{0}, game::id_leader{0});
+    leader.special_skills = LEADER_COLONY_SKILL_FINANCIAL_LEADER | LEADER_COLONY_SKILL_MEDICINE | LEADER_COLONY_SKILL_TACTICS;
+    AIDATA::t_colony_assessments colony_assessments;
+    AIDATA::t_star_assessments star_assessments;
+    aileader::Assign_Star_Officer(world, colony_assessments, star_assessments, game::id_player{0}, game::id_leader{0});
+    DOCTEST_REQUIRE(colony_assessments.contains(*colony));
+    DOCTEST_CHECK(colony_assessments.at(*colony).population_limit == 0);
+    DOCTEST_CHECK(star_assessments.contains(home));
+    DOCTEST_CHECK_FALSE(star_assessments.contains(other));
     DOCTEST_CHECK(leader.star_location == home);
     DOCTEST_CHECK(leader.eta == 0);
     DOCTEST_CHECK(state.stars.at(home).officer_id[0] == game::id_leader{0});
     DOCTEST_CHECK(state.stars.at(other).officer_id[0] == game::NO_LEADER);
+}
+
+DOCTEST_TEST_CASE("defensive staging suppresses a one-turn neighbor and inserts missing assessments") {
+    test::s_local_game fixture;
+    auto& world = fixture.world;
+    world.player_count = 1;
+    constexpr game::id_player player{0};
+    const auto primary = *game::Create_Star(world);
+    const auto nearby = *game::Create_Star(world);
+    const auto missing = *game::Create_Star(world);
+    AIDATA::s_route_cache routes;
+    routes.direct.Store(primary, nearby, player, 1);
+    AIDATA::t_star_assessments star_assessments;
+    star_assessments[primary].stage_weights[player.id] = 10;
+    star_assessments[nearby].stage_weights[player.id] = 5;
+    world.stars.at(nearby).is_stagepoint.set(player);
+
+    AISTAGE::Compute_Defensive_Stage_Points(std::as_const(routes), star_assessments, world, player);
+
+    DOCTEST_CHECK(world.players[player.id].offensive_stagepoint == primary);
+    DOCTEST_CHECK(world.stars.at(primary).is_stagepoint.test(player));
+    DOCTEST_CHECK_FALSE(world.stars.at(nearby).is_stagepoint.test(player));
+    DOCTEST_CHECK(star_assessments.at(nearby).stage_weights[player.id] == 0);
+    DOCTEST_REQUIRE(star_assessments.contains(missing));
+    DOCTEST_CHECK(star_assessments.at(missing).stage_weights[player.id] == 0);
 }
 
 DOCTEST_TEST_CASE("colony proximity scores do not depend on star rows") {
@@ -3027,11 +3175,53 @@ DOCTEST_TEST_CASE("colony proximity scores do not depend on star rows") {
     ai.stars[distant].neighborhood.per_player[0].covering_colony_count = 1;
     ai.stars[hole].neighborhood.per_player[0].covering_colony_count = 1;
     const auto check_scores = [&] {
-        DOCTEST_CHECK(AIDATA::Proximity_Worth_To_Player(ai, world, settings.game_difficulty, &colony, &players[0]) == 140);
-        DOCTEST_CHECK(AIDATA::Proximity_Worth_To_Player(ai, world, settings.game_difficulty, &colony, &players[1]) == 250);
+        DOCTEST_CHECK(AIDATA::Proximity_Worth_To_Player(ai.stars, world, settings.game_difficulty, &colony, &players[0]) == 140);
+        DOCTEST_CHECK(AIDATA::Proximity_Worth_To_Player(ai.stars, world, settings.game_difficulty, &colony, &players[1]) == 250);
     };
     check_scores();
     state.star_order = {hole, distant, near, home};
     state.star_order_sorted = false;
     check_scores();
+}
+
+DOCTEST_TEST_CASE("planet valuation preserves sparse assessments and default scores") {
+    test::s_local_game fixture;
+    auto& world = fixture.world;
+    world.player_count = 1;
+    constexpr game::id_player player{0};
+    const auto visible = *game::Create_Star(world);
+    const auto hidden = *game::Create_Star(world);
+    const auto outpost = *game::Create_Planet(world, {.star_id = visible});
+    const auto neighbor = *game::Create_Planet(world, {.star_id = visible});
+    const auto unassessed = *game::Create_Planet(world, {.star_id = hidden});
+    const auto colony = *game::Create_Colony(world, {.owner = player, .planet_id = outpost, .outpost_flag = 1});
+    world.planets.at(outpost).colony_id = colony;
+    world.stars.at(visible).orbit_planet_ids[0] = outpost;
+    world.stars.at(visible).orbit_planet_ids[1] = neighbor;
+
+    AIDATA::t_planet_assessments planet_assessments;
+    AIDATA::t_star_assessments star_assessments;
+    AIDATA::t_colony_assessments colony_assessments;
+    star_assessments[visible].in_extended_range.set(player);
+
+    AIDATA::Compute_Base_Planet_Values(planet_assessments, star_assessments, colony_assessments,
+        std::as_const(world), GAME_DIFFICULTY_TUTOR);
+    DOCTEST_REQUIRE(planet_assessments.contains(outpost));
+    DOCTEST_CHECK(planet_assessments.at(outpost).base_values[player.id] == 0);
+    DOCTEST_CHECK(planet_assessments.contains(neighbor));
+    DOCTEST_REQUIRE(colony_assessments.contains(colony));
+    DOCTEST_CHECK(colony_assessments.at(colony).dominant_race == player);
+    DOCTEST_REQUIRE(star_assessments.contains(hidden));
+    DOCTEST_CHECK(star_assessments.at(hidden).in_extended_range.none());
+    DOCTEST_CHECK_FALSE(planet_assessments.contains(unassessed));
+
+    planet_assessments.erase(neighbor);
+    planet_assessments.at(outpost).base_values[player.id] = 80;
+    planet_assessments.at(outpost).contextual_values[player.id] = 125;
+    AIDATA::Compute_Contextual_Planet_Values(planet_assessments, std::as_const(world));
+    DOCTEST_CHECK(planet_assessments.at(outpost).contextual_values[player.id] == 80);
+    DOCTEST_REQUIRE(planet_assessments.contains(neighbor));
+    DOCTEST_CHECK(planet_assessments.at(neighbor).base_values[player.id] == 0);
+    DOCTEST_REQUIRE(planet_assessments.contains(unassessed));
+    DOCTEST_CHECK(planet_assessments.at(unassessed).contextual_values[player.id] == 0);
 }

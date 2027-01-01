@@ -48,14 +48,14 @@ namespace COLCALC {
             ignore_mixed_race_penalty[government] != 0;
     }
 
-    static game::colony_product Prepare_Production_Item(game::s_game_state& state, AIDATA::s_state& ai,
-        game::id_colony colony_id, s_colony* colony) {
+    static game::colony_product Prepare_Production_Item(game::s_game_state& state, AIDATA::t_colony_assessments& colony_assessments,
+        AIDATA::t_star_assessments& star_assessments, const AIDATA::t_player_assessments& players, game::id_colony colony_id, s_colony* colony) {
         game::colony_product current_product = colony->producing[0];
         if (BUILD_QUEUE::Is_Legacy_Autobuild(colony->auto_building) &&
             (current_product == COLONY_PRODUCTION_HOUSING ||
                 current_product == COLONY_PRODUCTION_TRADE_GOODS ||
                 current_product == COLONY_PRODUCTION_NONE)) {
-            AIBUILD::Player_Colony_Autobuild(ai, state, state.rules.game_difficulty, colony_id, colony);
+            AIBUILD::Player_Colony_Autobuild(colony_assessments, star_assessments, players, state, state.rules.game_difficulty, colony_id, colony);
         }
 
         colony->just_produced = COLONY_PRODUCTION_NONE;
@@ -3601,7 +3601,7 @@ namespace COLCALC {
             colony->producing[0] == COLONY_PRODUCTION_AI_TRADE_GOODS ||
             colony->producing[0] == COLONY_PRODUCTION_NONE) {
             // Income for this turn was calculated before legacy autobuild selects a new item.
-            Prepare_Production_Item(state, ai, colony_id, colony);
+            Prepare_Production_Item(state, ai.colonies, ai.stars, ai.players, colony_id, colony);
             return;
         }
 
@@ -3614,7 +3614,7 @@ namespace COLCALC {
         bool completed_product = false;
         for (;;) {
             bool removed_existing_pop = false;
-            const auto current_product = Prepare_Production_Item(state, ai, colony_id, colony);
+            const auto current_product = Prepare_Production_Item(state, ai.colonies, ai.stars, ai.players, colony_id, colony);
             const bool builds_ship = COLBLDG::Colony_Production_Is_Queued_Ship(current_product);
             auto* queued_ship = builds_ship ? game::Find_Queued_Ship(state, current_product) : nullptr;
             if (builds_ship && (!queued_ship || !game::Can_Complete_Queued_Hull(state, *colony, *queued_ship))) {
@@ -3880,7 +3880,7 @@ namespace COLCALC {
 
                 if (colony->producing[0] == COLONY_PRODUCTION_NONE &&
                     BUILD_QUEUE::Is_Legacy_Autobuild(colony->auto_building)) {
-                    AIBUILD::Player_Colony_Autobuild(ai, state, state.rules.game_difficulty, colony_id, colony);
+                    AIBUILD::Player_Colony_Autobuild(ai.colonies, ai.stars, ai.players, state, state.rules.game_difficulty, colony_id, colony);
                     build_msg.u.colony.c.build.auto_build_wording = 1;
                 }
 

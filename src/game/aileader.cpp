@@ -2,7 +2,8 @@
 #include "legacy_ids.h"
 
 namespace aileader {
-    void Do_AI_Leaders(AIDATA::s_state& ai, game::s_game& owner, const game::s_tech_grant_context& context, bool publish_deassignment) {
+    void Do_AI_Leaders(AIDATA::t_colony_assessments& colony_assessments, AIDATA::t_star_assessments& star_assessments,
+        game::s_game& owner, const game::s_tech_grant_context& context, bool publish_deassignment) {
         auto& world = owner.world;
         for (int16_t i = 0; i < world.player_count; ++i) {
             s_player* player = &world.players[i];
@@ -65,12 +66,13 @@ namespace aileader {
 
         for (int32_t i = 0; i < world.player_count; ++i) {
             if (world.players[i].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                Assign_Unassigned_Leaders(ai, world, world.players[i].id);
+                Assign_Unassigned_Leaders(colony_assessments, star_assessments, world, world.players[i].id);
             }
         }
     }
 
-    void Assign_Star_Officer(game::s_game_state& world, AIDATA::s_state& ai, game::id_player player_id, game::id_leader leader_index) {
+    void Assign_Star_Officer(game::s_game_state& world, AIDATA::t_colony_assessments& colony_assessments,
+        AIDATA::t_star_assessments& star_assessments, game::id_player player_id, game::id_leader leader_index) {
         const uint32_t player_index = player_id.id;
         auto& state = world;
         if (std::ssize(world.stars) == 0) return;
@@ -88,7 +90,7 @@ namespace aileader {
 
                 if (state.stars.at(star_id).officer_id[player_index] == game::NO_LEADER) {
                     if ((skills & (LEADER_COLONY_SKILL_ENVIRONMENTALIST | LEADER_COLONY_SKILL_ENVIRONMENTALIST2)) &&
-                        ai.colonies[roster_id].pollution_controls_relevant) {
+                        colony_assessments[roster_id].pollution_controls_relevant) {
                         star_scores[star_index] += colony->pollution;
                     }
 
@@ -115,15 +117,15 @@ namespace aileader {
                     }
 
                     if (skills & (LEADER_COLONY_SKILL_MEDICINE | LEADER_COLONY_SKILL_MEDICINE2)) {
-                        int32_t bonus = (uint8_t)ai.colonies[roster_id].population_limit - (uint8_t)colony->n_pops;
+                        int32_t bonus = (uint8_t)colony_assessments[roster_id].population_limit - (uint8_t)colony->n_pops;
                         if (bonus > 0) {
                             star_scores[star_index] += bonus;
                         }
                     }
 
                     if (skills & (LEADER_COLONY_SKILL_TACTICS | LEADER_COLONY_SKILL_TACTICS2)) {
-                        star_scores[star_index] += (uint8_t)ai.stars[star_id].neighborhood.per_player[player_index].neutral_players_in_range +
-                            (uint8_t)ai.stars[star_id].neighborhood.per_player[player_index].hostile_players_in_range;
+                        const auto& presence = star_assessments[star_id].neighborhood.per_player[player_index];
+                        star_scores[star_index] += (uint8_t)presence.neutral_players_in_range + (uint8_t)presence.hostile_players_in_range;
                     }
                 }
             }
@@ -170,7 +172,8 @@ namespace aileader {
     }
 
 
-    void Assign_Unassigned_Leaders(AIDATA::s_state& ai, game::s_game_state& world, game::id_player player_id) {
+    void Assign_Unassigned_Leaders(AIDATA::t_colony_assessments& colony_assessments, AIDATA::t_star_assessments& star_assessments,
+        game::s_game_state& world, game::id_player player_id) {
         const uint32_t player_idx = player_id.id;
         auto& state = world;
         for (int16_t leader_index = 0; leader_index < MAX_LEADERS; ++leader_index) {
@@ -181,7 +184,7 @@ namespace aileader {
                     if (leader->type == LEADER_TYPE_SHIP) {
                         Assign_Fleet_Officer(world, player_id, leader->id);
                     } else /* Star Officer */ {
-                        Assign_Star_Officer(world, ai, player_id, leader->id);
+                        Assign_Star_Officer(world, colony_assessments, star_assessments, player_id, leader->id);
                     }
                 } else if (leader->status == 1 /* Assigned */) {
                     // Only fleet officers seem to be reassigned in this manner

@@ -107,7 +107,7 @@ namespace fields {
 } // namespace fields
 
 namespace NEXTTURN {
-    void Next_Turn(game::s_game& owner, AIDATA::s_state&) {
+    void Next_Turn(game::s_game& owner) {
         ++TEST_CONFIG_NETTURN::next_turn_calls;
         if (TEST_CONFIG_NETTURN::next_turn_hook != nullptr) {
             TEST_CONFIG_NETTURN::next_turn_hook(owner);

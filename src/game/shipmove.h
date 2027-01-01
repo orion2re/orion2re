@@ -1,7 +1,10 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <unordered_map>
+#include <vector>
 #include "consts.h"
 #include "object_ids.h"
 #include "types.h"
@@ -9,12 +12,14 @@
 struct s_wormhole_data;
 struct s_nebula;
 namespace game { struct s_game_state; }
+namespace GEO { class s_nebula_index; }
 
 namespace SHIPMOVE {
     inline constexpr uint8_t JUMP_GATE_ROUTE_MASK = 1;
 
     int16_t Player_N_Turns_From_Star_To_Star(const game::s_game_state& state, game::id_player player,
-        game::id_star source, game::id_star destination, std::span<const s_nebula> nebulas);
+        game::id_star source, game::id_star destination, std::span<const s_nebula> nebulas,
+        const GEO::s_nebula_index* nebula_index = nullptr);
     extern uint8_t jump_gate_speed_bonus;
     extern uint16_t warp_interdictor_range;
     extern bool jump_gate_pass_nebula;
@@ -38,6 +43,21 @@ namespace SHIPMOVE {
     bool Star_In_Extended_Range_Of_Player(const game::s_game_state& state, const s_star_data& star, game::id_player player);
 
     bool Star_In_Range_Of_Player(const game::s_game_state& state, const s_star_data& star, game::id_player player, int16_t dist);
+
+    enum class e_fuel_reach : uint8_t { outside, extended, normal };
+    using t_supply_stars = std::array<std::vector<const s_star_data*>, MAX_PLAYERS>;
+
+    // One pass only: star ownership, visits, treaties, geometry, and fuel ranges must remain stable.
+    class s_fuel_range_queries {
+    public:
+        explicit s_fuel_range_queries(const game::s_game_state& world);
+        e_fuel_reach Reach(const s_star_data& star, game::id_player player);
+
+    private:
+        const game::s_game_state& world_;
+        t_supply_stars sources_;
+        std::array<std::unordered_map<game::id_star, e_fuel_reach>, MAX_PLAYERS> results_;
+    };
 
     void __cdecl Update_Player_Ship_Range(s_player* player);
 

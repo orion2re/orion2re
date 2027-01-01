@@ -115,6 +115,32 @@ DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "fuel loss marks out-of-range ships in
     DOCTEST_CHECK((rows[0].status == 0));
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "indexed fuel reach preserves allied supply through a visited wormhole") {
+    Reset();
+    auto storage = std::make_unique<game::s_game_state>();
+    auto& world = *storage;
+    constexpr game::id_player player{0}, ally{1};
+    world.player_count = 2;
+    world.players[player.id].ship_range = 2;
+    world.players[player.id].treaty[ally.id] = 2;
+    world.next_star_id = 90000;
+    const auto supply = *game::Create_Star(world, {.has_colony = game::player_bitmap::Only(ally)});
+    const auto exit = *game::Create_Star(world, {.x = 90});
+    const auto target = *game::Create_Star(world, {.x = 600});
+    world.stars.at(target).wormhole_star_id = exit;
+    world.stars.at(exit).visited.set(ally);
+    const auto& destination = world.stars.at(target);
+    DOCTEST_CHECK_FALSE(SHIPMOVE::Star_In_Normal_Range_Of_Player(world, destination, player));
+    DOCTEST_CHECK(SHIPMOVE::Star_In_Extended_Range_Of_Player(world, destination, player));
+    SHIPMOVE::s_fuel_range_queries queries(world);
+    DOCTEST_CHECK(queries.Reach(destination, player) == SHIPMOVE::e_fuel_reach::extended);
+    DOCTEST_CHECK(queries.Reach(world.stars.at(supply), player) == SHIPMOVE::e_fuel_reach::normal);
+
+    world.stars.at(exit).visited.reset(ally);
+    SHIPMOVE::s_fuel_range_queries unvisited(world);
+    DOCTEST_CHECK(unvisited.Reach(destination, player) == SHIPMOVE::e_fuel_reach::outside);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_move_fixture, "nonplayer slot reuse does not reuse a ship identity") {
     Reset();
     ship_slots::Resize(state, 1);

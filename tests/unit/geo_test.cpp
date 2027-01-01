@@ -99,3 +99,29 @@ DOCTEST_TEST_CASE("nebula scan uses the active geometry in map order") {
     DOCTEST_CHECK(GEO::Point_Is_In_Some_Nebula(130, 200, GEO::Session_Nebulas_For(world)));
     DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Some_Nebula(100, 199, GEO::Session_Nebulas_For(world)));
 }
+
+DOCTEST_TEST_CASE("indexed movement stops at the same opaque nebula substep") {
+    s_nebula_runtime_scope runtime_scope;
+    s_nebula_animation animation{};
+    auto nebula = Prepare_Nebula_(&animation);
+    nebula.x = 155;
+    animation.pixels[1] = 6;
+    const std::array nebulas{nebula};
+    const GEO::s_nebula_index index(nebulas);
+    for (int16_t x = 150; x < 170; ++x) {
+        DOCTEST_CHECK(index.Contains(x, 200) == GEO::Point_Is_In_Nebula(x, 200, nebula));
+    }
+
+    const s_star_data target{.x = 220, .y = 200};
+    int16_t x = 0, y = 0, indexed_x = 0, indexed_y = 0;
+    int8_t flag = 0, interdictor = 0, indexed_flag = 0, indexed_interdictor = 0;
+    GEO::Move_Player_1_Turn_To_Star(game::owner_slot{0}, 100, 200, target, 4, &x, &y, &flag, &interdictor, nebulas);
+    GEO::Move_Player_1_Turn_To_Star(game::owner_slot{0}, 100, 200, target, 4, &indexed_x, &indexed_y,
+        &indexed_flag, &indexed_interdictor, nebulas, &index);
+    DOCTEST_CHECK(x == 160);
+    DOCTEST_CHECK(flag == 1);
+    DOCTEST_CHECK(indexed_x == x);
+    DOCTEST_CHECK(indexed_y == y);
+    DOCTEST_CHECK(indexed_flag == flag);
+    DOCTEST_CHECK(indexed_interdictor == interdictor);
+}

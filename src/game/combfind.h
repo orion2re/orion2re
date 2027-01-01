@@ -3,7 +3,8 @@
 #include <cstddef>
 #include <span>
 
-namespace AIDATA { struct s_state; }
+#include "aidata_state.h"
+
 namespace SERIAL { class Reader_; class Writer_; }
 
 namespace COMBFIND {
@@ -75,7 +76,7 @@ namespace COMBFIND {
     extern char* really_risk_war_msg;
     extern char* trade_treaty_msg;
 
-    void Search_For_Battles(game::s_game& owner, AIDATA::s_state& ai);
+    void Search_For_Battles(game::s_game& owner);
 
     struct s_scheduled_encounter {
         game::s_star_destination destination;
@@ -113,7 +114,7 @@ namespace COMBFIND {
 
     // Select an automated attack at one location from current orbital presence.
     // May consume a sneak-attack order; does not start combat or prompt humans.
-    s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::s_state& ai,
+    s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::t_planet_assessments& planet_assessments,
         game::s_star_destination destination, game::owner_slot attacker);
 
     bool Apply_Dragon_Bribe(game::s_game_state& world, game::id_player player, game::s_star_destination origin,

@@ -960,7 +960,9 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     game::current_session.map.cur_map_y = -21;
     game::current_session.map.cur_map_scale = 42;
     const auto guest_session = game::current_session;
+    game::Ensure_Game_Runtime(scope.owner).ai.initialized = true;
     DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(scope.owner, payload.data(), payload_len, 1) == 1);
+    DOCTEST_CHECK_FALSE(game::Ensure_Game_Runtime(scope.owner).ai.initialized);
     DOCTEST_CHECK(game::current_session == guest_session);
 
 

@@ -12,7 +12,7 @@ namespace AIDATA {
         return in_range(source) || (wormhole_exit && in_range(*wormhole_exit));
     }
 
-    bool Star_In_Range_Of_Given_Star(game::s_game_state& world, id_star target_id, id_star source_id, int32_t max_range_parsecs) {
+    bool Star_In_Range_Of_Given_Star(const game::s_game_state& world, id_star target_id, id_star source_id, int32_t max_range_parsecs) {
         const auto& stars = world.stars;
         const auto source = stars.find(source_id);
         const auto target = stars.find(target_id);
@@ -21,13 +21,14 @@ namespace AIDATA {
         return Star_In_Range(target->second, source->second, exit != stars.end() ? &exit->second : nullptr, max_range_parsecs);
     }
 
-    int16_t __cdecl Proximity_Worth_To_Player(s_state& ai, game::s_game_state& world, int16_t difficulty, s_colony* colony, s_player* evaluating_player) {
+    int16_t __cdecl Proximity_Worth_To_Player(const t_star_assessments& star_assessments, const game::s_game_state& world,
+        int16_t difficulty, const s_colony* colony, const s_player* evaluating_player) {
         if (difficulty == GAME_DIFFICULTY_TUTOR) {
             return 0;
         }
 
         int8_t owner_idx = legacy_world::Encode_Player_Slot(colony->owner);
-        s_player* owner_ptr = &world.players[owner_idx];
+        const s_player* owner_ptr = &world.players[owner_idx];
 
         // Check for Alien Management Center tech
         if (owner_ptr->tech_applications[TECH_APP_ALIEN_MANAGEMENT_CENTER] == TECH_RESEARCH_STATUS_RESEARCHED) {
@@ -48,8 +49,8 @@ namespace AIDATA {
         if (evaluating_player_idx == owner_idx) {
             for (const auto& [id, star] : stars) {
                 if (star.spectral_class == STAR_CLASS_BLACK_HOLE || !Star_In_Range(star, source->second, exit_star, ship_range)) continue;
-                const auto assessment = ai.stars.find(id);
-                if (assessment == ai.stars.end()) continue;
+                const auto assessment = star_assessments.find(id);
+                if (assessment == star_assessments.end()) continue;
                 const auto covering_colonies = assessment->second.neighborhood.per_player[owner_idx].covering_colony_count;
                 if (covering_colonies == 0) continue;
                 const int score = game::Has_Other_Colonies(star, owner_idx) ? 120 : 80;
@@ -59,8 +60,8 @@ namespace AIDATA {
             uint32_t min_eta = 10000;
             for (const auto& [id, star] : stars) {
                 if (!game::Has_Player_Colony(star, evaluating_player_idx) || !Star_In_Range(star, source->second, exit_star, ship_range)) continue;
-                const auto assessment = ai.stars.find(id);
-                if (assessment == ai.stars.end()) continue;
+                const auto assessment = star_assessments.find(id);
+                if (assessment == star_assessments.end()) continue;
                 const auto covering_colonies = assessment->second.neighborhood.per_player[owner_idx].covering_colony_count;
                 if (covering_colonies == 0) continue;
                 total_worth += static_cast<int16_t>(100 / covering_colonies);
@@ -75,13 +76,14 @@ namespace AIDATA {
         return total_worth;
     }
 
-    int16_t __cdecl Colony_Worth_To_Player(s_state& ai, game::s_game_state& world, int16_t difficulty, id_colony colony_idx, s_colony* colony, s_player* evaluating_player) {
+    int16_t __cdecl Colony_Worth_To_Player(t_colony_assessments& colony_assessments, const t_star_assessments& star_assessments,
+        const game::s_game_state& world, int16_t difficulty, id_colony colony_idx, const s_colony* colony, const s_player* evaluating_player) {
         int16_t evaluating_player_idx = (int16_t)(evaluating_player->id.id);
-        s_planet_data* planet = &world.planets.at(colony->planet_id);
-        const auto race_index = ai.colonies[colony_idx].dominant_race.id;
+        const s_planet_data* planet = &world.planets.at(colony->planet_id);
+        const auto race_index = colony_assessments[colony_idx].dominant_race.id;
         if (race_index >= MAX_PLAYERS) return 0;
         const int16_t colony_race = race_index;
-        s_player* race_player = &world.players[colony_race];
+        const s_player* race_player = &world.players[colony_race];
 
         int16_t max_pop_race = COLCALC::Planet_Max_Population_For_Player(world, planet, race_player->id);
         int16_t max_pop_target = COLCALC::Planet_Max_Population_For_Player(world, planet, evaluating_player->id);
@@ -89,7 +91,7 @@ namespace AIDATA {
         int avg_max_pop = (avg_sum - (avg_sum >> 31)) >> 1;
 
         if (colony->outpost_flag != 0) {
-            return AIDATA::Proximity_Worth_To_Player(ai, world, difficulty, colony, evaluating_player);
+            return AIDATA::Proximity_Worth_To_Player(star_assessments, world, difficulty, colony, evaluating_player);
         }
 
         int food_base = COLCALC::Colony_Empire_Base_Food2_Produced(world, colony, evaluating_player->id, colony_race, nullptr);
@@ -174,7 +176,7 @@ namespace AIDATA {
         int final_worth = (worth + ((uint32_t)worth >> 31 & 0x3F)) >> 6;
 
         if (difficulty >= GAME_DIFFICULTY_AVERAGE) {
-            int16_t proximity_worth = AIDATA::Proximity_Worth_To_Player(ai, world, difficulty, colony, evaluating_player);
+            int16_t proximity_worth = AIDATA::Proximity_Worth_To_Player(star_assessments, world, difficulty, colony, evaluating_player);
             final_worth += (proximity_worth + ((uint32_t)proximity_worth >> 31 & 7)) >> 3;
             if (final_worth < proximity_worth) {
                 final_worth = proximity_worth;
@@ -188,7 +190,7 @@ namespace AIDATA {
         return (int16_t)final_worth;
     }
 
-    int32_t __cdecl Uncolonized_Planet_Worth_To_Player(game::s_game_state& world, s_planet_data* planet, s_player* evaluating_player) {
+    int32_t __cdecl Uncolonized_Planet_Worth_To_Player(const game::s_game_state& world, const s_planet_data* planet, const s_player* evaluating_player) {
         int64_t worth = 0;
 
         if (planet->planet_type == PLANET_TYPE_PLANET) {

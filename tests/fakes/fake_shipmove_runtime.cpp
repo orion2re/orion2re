@@ -148,7 +148,7 @@ namespace GEO {
 
     void Move_Player_1_Turn_To_Star(game::owner_slot owner, int16_t source_x, int16_t source_y,
         const s_star_data& target, int16_t speed, int16_t* out_x, int16_t* out_y,
-        int8_t* navigator_flag, int8_t* direction, std::span<const s_nebula> nebulas) {
+        int8_t* navigator_flag, int8_t* direction, std::span<const s_nebula> nebulas, const s_nebula_index*) {
         movement_nebula_count = nebulas.size();
         Move_Player_1_Turn_To_Star(owner, source_x, source_y, target, speed, out_x, out_y, navigator_flag, direction);
     }

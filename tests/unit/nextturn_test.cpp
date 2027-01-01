@@ -3,6 +3,7 @@
 #include <ostream>
 
 #include "doctest/doctest.h"
+#include "game/game_runtime.h"
 #include "game/nextturn.h"
 
 namespace TEST_NEXTTURN {
@@ -34,22 +35,46 @@ DOCTEST_TEST_CASE_FIXTURE(s_turn_fixture, "invalid AI inputs reject a turn befor
     TEST_NEXTTURN::invalid_inputs = true;
     MOX::game_type = 0;
     const auto stardate = owner.world.stardate;
-    DOCTEST_CHECK_FALSE(NEXTTURN::Next_Turn_Calc(owner, AIDATA::state));
+    DOCTEST_CHECK_FALSE(NEXTTURN::Next_Turn_Calc(owner));
     DOCTEST_CHECK(TEST_NEXTTURN::turn_side_effects == 0);
     DOCTEST_CHECK(owner.world.stardate == stardate);
     DOCTEST_CHECK(TEST_NEXTTURN::ai_service_order.empty());
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_turn_fixture, "turn orchestration services the application around the AI pass") {
-    DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc(owner, AIDATA::state));
+    DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc(owner));
     DOCTEST_CHECK(TEST_NEXTTURN::ai_service_order ==
         std::vector<std::string>{"service", "ai_data", "ai_tech", "service"});
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_turn_fixture, "turn assessments and validation resets are isolated by game") {
+    auto other = std::make_unique<game::s_game>();
+
+    DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc(owner));
+    DOCTEST_REQUIRE(owner.runtime != nullptr);
+    DOCTEST_CHECK(owner.runtime->ai.complete);
+    DOCTEST_CHECK(owner.runtime->ai.stardate == 35000);
+    DOCTEST_CHECK(other->runtime == nullptr);
+
+    TEST_NEXTTURN::Reset_(other->world);
+    other->world.stardate = 35200;
+    DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc(*other));
+    DOCTEST_REQUIRE(other->runtime != nullptr);
+    DOCTEST_CHECK(other->runtime->ai.complete);
+    DOCTEST_CHECK(other->runtime->ai.stardate == 35200);
+    DOCTEST_CHECK(owner.runtime->ai.stardate == 35000);
+
+    TEST_NEXTTURN::invalid_inputs = true;
+    DOCTEST_CHECK_FALSE(NEXTTURN::Next_Turn_Calc(owner));
+    DOCTEST_CHECK_FALSE(owner.runtime->ai.initialized);
+    DOCTEST_CHECK(other->runtime->ai.complete);
+    DOCTEST_CHECK(other->runtime->ai.stardate == 35200);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_turn_fixture, "turn bookkeeping preserves the Council checkpoint and report order") {
     MOX::game_type = 0;
     RUSS::all_ai_game = 0;
-    DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc(owner, AIDATA::state));
+    DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc(owner));
     DOCTEST_CHECK(TEST_NEXTTURN::bookkeeping_order == std::vector<std::string>{
         "messages", "reports", "events", "blockades", "settlers", "reservations", "diplomacy",
         "council", "recruitment", "ongoing notices", "transit notices", "history"});
@@ -60,7 +85,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_turn_fixture, "network population growth is scoped t
     NETMOX::net.local_net_id = 17;
     NETMOX::net.net_host_id = 17;
 
-    NEXTTURN::Next_Turn_Calc(owner, AIDATA::state);
+    NEXTTURN::Next_Turn_Calc(owner);
 
     DOCTEST_CHECK(
         TEST_NEXTTURN::colony_calculation_population_growth_scope[0]);
@@ -71,7 +96,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_turn_fixture, "network population growth is scoped t
     NETMOX::net.local_net_id = 17;
     NETMOX::net.net_host_id = 23;
 
-    NEXTTURN::Next_Turn_Calc(owner, AIDATA::state);
+    NEXTTURN::Next_Turn_Calc(owner);
 
     DOCTEST_CHECK_FALSE(
         TEST_NEXTTURN::colony_calculation_population_growth_scope[0]);
@@ -81,7 +106,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_turn_fixture, "network population growth is scoped t
 
 DOCTEST_TEST_CASE_FIXTURE(s_turn_fixture, "next turn applies current economy before colony changes and event selection") {
 
-    NEXTTURN::Next_Turn_Calc(owner, AIDATA::state);
+    NEXTTURN::Next_Turn_Calc(owner);
 
     DOCTEST_CHECK(TEST_NEXTTURN::colony_changes_saw_current_economy);
     DOCTEST_CHECK(TEST_NEXTTURN::observed_event_bc == 110);
@@ -94,7 +119,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_turn_fixture, "leader hire selection preserves inter
     owner.world.player_count = 4;
     owner.world.random_seed = 3;
 
-    NEXTTURN::Next_Turn_Calc(owner, AIDATA::state);
+    NEXTTURN::Next_Turn_Calc(owner);
 
     DOCTEST_REQUIRE(TEST_NEXTTURN::officer_check_count == 4);
     DOCTEST_CHECK(TEST_NEXTTURN::officer_check_order[0] == 3);

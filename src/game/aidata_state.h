@@ -1,15 +1,16 @@
 #pragma once
 
 #include "ai_constants.h"
-#include "planning_context.h"
-#include "ship_ids.h"
 #include "consts.h"
+#include "object_ids.h"
 #include "orion2_consts.h"
-#include "legacy_ids.h"
+#include "planning_context.h"
+#include "player_bitmap.h"
 
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
@@ -217,6 +218,8 @@ namespace AIDATA {
         int8_t conquered_population = 0;
     };
 
+    using t_colony_assessments = std::unordered_map<id_colony, s_colony_assessment>;
+
     struct s_empire_assessment {
         int16_t colony_count = 0;
         int16_t colony_deficit = 0;
@@ -306,6 +309,9 @@ namespace AIDATA {
         int16_t stage_weights[MAX_PLAYERS] = {};
     };
 
+    using t_ship_assessments = std::unordered_map<id_ship, s_ship_assessment>;
+    using t_planet_assessments = std::unordered_map<id_planet, s_planet_assessment>;
+
     struct s_star_assessment {
         s_star_neighborhood neighborhood;
         game::player_bitmap in_range;
@@ -318,6 +324,8 @@ namespace AIDATA {
         int8_t enroute_human_ships[FORECAST_TURN_COUNT] = {};
         int8_t enroute_nonstealthy_ships[MAX_PLAYERS] = {};
     };
+
+    using t_star_assessments = std::unordered_map<id_star, s_star_assessment>;
 
     struct s_build_quantity {
         uint8_t current = 0;
@@ -422,13 +430,15 @@ namespace AIDATA {
         }
     };
 
+    using t_player_assessments = std::array<s_player_assessment, MAX_PLAYERS>;
+
     struct s_state {
         game::s_planning_context planning;
-        std::unordered_map<id_ship, s_ship_assessment> ships;
-        std::unordered_map<id_planet, s_planet_assessment> planets;
-        std::unordered_map<id_star, s_star_assessment> stars;
-        std::unordered_map<id_colony, s_colony_assessment> colonies;
-        std::array<s_player_assessment, MAX_PLAYERS> players;
+        t_ship_assessments ships;
+        t_planet_assessments planets;
+        t_star_assessments stars;
+        t_colony_assessments colonies;
+        t_player_assessments players;
         s_route_cache routes;
         std::vector<id_ship> combat_ships;
         int32_t stardate = 0;
@@ -436,10 +446,7 @@ namespace AIDATA {
         bool complete = false;
     };
 
-    // Temporary session owner. Only integration boundaries may access this object.
-    extern s_state state;
-
     void Begin_Turn(s_state& ai, int32_t stardate);
     void Complete_Turn(s_state& ai);
-    void Reset(s_state& ai);
+    inline void Reset(s_state& ai) { ai = s_state{}; }
 } // namespace AIDATA

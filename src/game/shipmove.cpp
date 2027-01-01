@@ -254,26 +254,21 @@ namespace SHIPMOVE {
      * @param player_idx Index of the player to check colonies for.
      * @param dist The maximum range (in parsecs, where 1 parsec is roughly 30 pixels).
      */
-    static bool Star_In_Range_Of_Player_Aux1(const game::s_game_state& state, const s_star_data* star, game::id_player player, int16_t dist) {
+    static bool Star_In_Range_Of_Player_Aux1(const game::s_game_state& state, const s_star_data* star, game::id_player player,
+        int16_t dist, const t_supply_stars* sources) {
         const auto star_position = game::Star_Slot(state, star->id);
         // dist is scaled by 30 pixels per unit (30^2 = 900)
         int32_t dist_sq_limit = (int32_t)dist * dist * 900;
 
+        const auto reaches = [&](const s_star_data* current_star) {
+            if (star_position >= 0 && struct_::Read_Bit_Field(current_star->black_hole_blocks, star_position)) return false;
+            const int32_t dx = int32_t{star->x} - current_star->x;
+            const int32_t dy = int32_t{star->y} - current_star->y;
+            return dx * dx + dy * dy <= dist_sq_limit;
+        };
+        if (sources) return std::ranges::any_of((*sources)[player.id], reaches);
         for (const auto& [key, record] : state.stars) {
-            const auto* current_star = &record;
-
-            // Check if player_idx bit is set in has_colony bitmask
-            if (current_star->has_colony.test(player)) {
-                // Check if current_star can 'see' the target star through black hole blockages
-                if (star_position < 0 || !struct_::Read_Bit_Field(current_star->black_hole_blocks, star_position)) {
-                    int32_t dx = (int32_t)star->x - current_star->x;
-                    int32_t dy = (int32_t)star->y - current_star->y;
-
-                    if ((dx * dx + dy * dy) <= dist_sq_limit) {
-                        return true;
-                    }
-                }
-            }
+            if (record.has_colony.test(player) && reaches(&record)) return true;
         }
 
         return false;
@@ -286,14 +281,15 @@ namespace SHIPMOVE {
      * @param dist Maximum range in parsecs.
      * @return True if the star is in range.
      */
-    static bool Star_In_Range_Of_Player_Aux2(const game::s_game_state& state, const s_star_data* star, game::id_player player, int16_t dist) {
+    static bool Star_In_Range_Of_Player_Aux2(const game::s_game_state& state, const s_star_data* star, game::id_player player,
+        int16_t dist, const t_supply_stars* sources) {
         // Check if player has a colony in this star system
         if (star->has_colony.test(player)) {
             return true;
         }
 
         // Check range normally
-        if (Star_In_Range_Of_Player_Aux1(state, star, player, dist)) {
+        if (Star_In_Range_Of_Player_Aux1(state, star, player, dist, sources)) {
             return true;
         }
 
@@ -303,7 +299,7 @@ namespace SHIPMOVE {
             const auto* wormhole_star = &exit->second;
 
             if (wormhole_star->visited.test(player)) {
-                if (Star_In_Range_Of_Player_Aux1(state, wormhole_star, player, dist)) {
+                if (Star_In_Range_Of_Player_Aux1(state, wormhole_star, player, dist, sources)) {
                     return true;
                 }
             }
@@ -339,19 +335,48 @@ namespace SHIPMOVE {
      * @param dist Maximum range in parsecs.
      * @return True if in range for the player or any ally.
      */
-    bool Star_In_Range_Of_Player(const game::s_game_state& state, const s_star_data& star, game::id_player player, int16_t dist) {
+    static bool Star_In_Range_With_Sources(const game::s_game_state& state, const s_star_data& star,
+        game::id_player player, int16_t dist, const t_supply_stars* sources) {
         const auto* record = player_roster::Find(state, player);
         if (!record) return false;
-        if (Star_In_Range_Of_Player_Aux2(state, &star, player, dist)) {
+        if (Star_In_Range_Of_Player_Aux2(state, &star, player, dist, sources)) {
             return true;
         }
 
         for (uint32_t slot = 0; slot < state.player_count; ++slot) {
             if (slot != player.id && record->treaty[slot] == 2 &&
-                Star_In_Range_Of_Player_Aux2(state, &star, game::id_player{slot}, dist)) return true;
+                Star_In_Range_Of_Player_Aux2(state, &star, game::id_player{slot}, dist, sources)) return true;
         }
 
         return false;
+    }
+
+    bool Star_In_Range_Of_Player(const game::s_game_state& state, const s_star_data& star, game::id_player player, int16_t dist) {
+        return Star_In_Range_With_Sources(state, star, player, dist, nullptr);
+    }
+
+    s_fuel_range_queries::s_fuel_range_queries(const game::s_game_state& world) : world_(world) {
+        for (const auto& [id, star] : world.stars) {
+            if (star.has_colony.none()) continue;
+            for (uint32_t player = 0; player < sources_.size(); ++player) {
+                if (star.has_colony.test_slot(player)) sources_[player].push_back(&star);
+            }
+        }
+    }
+
+    e_fuel_reach s_fuel_range_queries::Reach(const s_star_data& star, game::id_player player) {
+        const auto* record = player_roster::Find(world_, player);
+        if (!record) return e_fuel_reach::outside;
+        auto [entry, inserted] = results_[player.id].try_emplace(star.id, e_fuel_reach::outside);
+        if (inserted) {
+            const int16_t range = record->ship_range;
+            const int16_t extended = (range * 3 + 1) / 2;
+            if (Star_In_Range_With_Sources(world_, star, player, extended, &sources_)) {
+                entry->second = Star_In_Range_With_Sources(world_, star, player, range, &sources_)
+                    ? e_fuel_reach::normal : e_fuel_reach::extended;
+            }
+        }
+        return entry->second;
     }
 
     /**
@@ -1319,7 +1344,8 @@ namespace SHIPMOVE {
     }
 
     int16_t Player_N_Turns_From_Star_To_Star(const game::s_game_state& state, game::id_player player,
-        game::id_star source, game::id_star destination, std::span<const s_nebula> nebulas) {
+        game::id_star source, game::id_star destination, std::span<const s_nebula> nebulas,
+        const GEO::s_nebula_index* nebula_index) {
         const auto* record = player_roster::Find(state, player);
         if (!record) return -1;
         const auto from = state.stars.find(source);
@@ -1383,7 +1409,7 @@ namespace SHIPMOVE {
                 &current_x,
                 &current_y,
                 (jump_gate_pass_nebula && is_jumpgate_used) ? nullptr : &unused_navigator_flag,
-                &unused_direction, nebulas);
+                &unused_direction, nebulas, nebula_index);
         }
 
         return n_turns;

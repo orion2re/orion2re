@@ -127,8 +127,9 @@ namespace AIBUILD {
         return max_war_level;
     }
 
-    void __cdecl Compute_Empire_Building_Needs(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty) {
-        for (auto& player : ai.players) player.build = {};
+    void __cdecl Compute_Empire_Building_Needs(AIDATA::t_player_assessments& players, AIDATA::t_ship_assessments& ships,
+        game::s_game_state& world, int16_t difficulty) {
+        for (auto& player : players) player.build = {};
 
         for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
             if (world.ship_slots[i] == ::game::NO_SHIP) continue;
@@ -136,15 +137,15 @@ namespace AIBUILD {
 
             if ((ship->status < 5 || ship->status == 6) && ship->owner.code < MAX_PLAYERS) {
                 int8_t owner = (int8_t)ship->owner.code;
-                auto& needs = ai.players[owner].build;
+                auto& needs = players[owner].build;
 
                 if (ship->d.ship_type == SHIP_TYPE_COMBAT) {
                     const auto opponents = Opponents(world, difficulty);
-                    int32_t strength = (int32_t)Mean_Ship_Strength(&opponents, &ai.ships[game::Ship_Key_At_Slot(world, i)], &ai.players[owner].empire, ship);
+                    int32_t strength = (int32_t)Mean_Ship_Strength(&opponents, &ships[game::Ship_Key_At_Slot(world, i)], &players[owner].empire, ship);
                     needs.combat_strength.total += strength;
 
                     if (ship->status != 6) {
-                        needs.combat_strength.excluding_queued_builds += (int32_t)Mean_Ship_Strength(&opponents, &ai.ships[game::Ship_Key_At_Slot(world, i)], &ai.players[owner].empire, ship);
+                        needs.combat_strength.excluding_queued_builds += (int32_t)Mean_Ship_Strength(&opponents, &ships[game::Ship_Key_At_Slot(world, i)], &players[owner].empire, ship);
                     }
 
                     needs.ship_sizes.ship_counts[(int32_t)ship->d.size]++;
@@ -170,13 +171,13 @@ namespace AIBUILD {
             for (int16_t owner = 0; owner < world.player_count; ++owner) {
                 for (int16_t target = 0; target < world.player_count; ++target) {
                     int16_t spy_count = BILL::Get_Their_Spy_Number(world, world.players[owner].id, world.players[target].id);
-                    ai.players[owner].build.spies.current += (int8_t)spy_count;
+                    players[owner].build.spies.current += (int8_t)spy_count;
                 }
             }
         }
 
         for (int16_t player = 0; player < world.player_count; ++player) {
-            Compute_Needs(ai, world, world.players[player].id);
+            Compute_Needs(players, world, world.players[player].id);
         }
     }
 
@@ -200,12 +201,12 @@ namespace AIBUILD {
         }
     }
 
-    void Compute_Needs(AIDATA::s_state& ai, game::s_game_state& world, game::id_player player_id) {
+    void Compute_Needs(AIDATA::t_player_assessments& players, game::s_game_state& world, game::id_player player_id) {
         const uint32_t player_idx = player_id.id;
         const auto legacy_player = player_id.id;
         if (legacy_player >= MAX_PLAYERS) return;
-        auto& needs = ai.players[player_idx].build;
-        const auto& info = ai.players[player_idx].empire;
+        auto& needs = players[player_idx].build;
+        const auto& info = players[player_idx].empire;
         bool is_militarist;
         int32_t highest_ship_size_idx;
         int32_t total_contacts;
@@ -240,33 +241,33 @@ namespace AIBUILD {
 
                 if (aware) {
                     total_contacts++;
-                    int32_t transports = ai.players[i].build.transports.current;
+                    int32_t transports = players[i].build.transports.current;
                     total_transports += transports;
                     if (max_transports < transports) {
                         max_transports = transports;
                     }
 
-                    int32_t ship_strength = ai.players[i].build.combat_strength.total;
+                    int32_t ship_strength = players[i].build.combat_strength.total;
                     sum_strength_vs_ships += ship_strength;
                     if (max_strength_vs_ships < ship_strength) {
                         max_strength_vs_ships = ship_strength;
                     }
 
-                    if (max_strength_vs_colonies < ai.players[i].build.total_strength_vs_colonies) {
-                        max_strength_vs_colonies = ai.players[i].build.total_strength_vs_colonies;
+                    if (max_strength_vs_colonies < players[i].build.total_strength_vs_colonies) {
+                        max_strength_vs_colonies = players[i].build.total_strength_vs_colonies;
                     }
 
-                    int32_t spies = ai.players[i].build.spies.current;
+                    int32_t spies = players[i].build.spies.current;
                     if (max_spies < spies) {
                         max_spies = spies;
                     }
 
-                    if (max_ship_size_13 < ai.players[i].build.ship_sizes.weighted_ship_size) {
-                        max_ship_size_13 = ai.players[i].build.ship_sizes.weighted_ship_size;
+                    if (max_ship_size_13 < players[i].build.ship_sizes.weighted_ship_size) {
+                        max_ship_size_13 = players[i].build.ship_sizes.weighted_ship_size;
                     }
 
                     for (int16_t j = 0; j < HULL_CLASS_COUNT; ++j) {
-                        if (ai.players[i].build.ship_sizes.ship_counts[j] != 0 && highest_ship_size_idx < j) {
+                        if (players[i].build.ship_sizes.ship_counts[j] != 0 && highest_ship_size_idx < j) {
                             highest_ship_size_idx = j;
                         }
                     }
@@ -412,7 +413,7 @@ namespace AIBUILD {
         Compute_Freighter_Need(&needs, world.players[player_idx].surplus_freighters);
     }
 
-    void Empire_Buy_Outright(AIDATA::s_state& ai, game::s_game_state& world, game::id_player player_id) {
+    void Empire_Buy_Outright(AIDATA::t_colony_assessments& colony_assessments, game::s_game_state& world, game::id_player player_id) {
         const uint32_t player_idx = player_id.id;
         s_player* player = &world.players[player_idx];
         int16_t total_maintenance = (int16_t)(uint16_t)player->total_maintenance;
@@ -454,7 +455,7 @@ namespace AIBUILD {
 
                 if ((int32_t)total_maintenance + cost >= player->bc) continue;
 
-                AIDATA::s_colony_assessment* ai_info = &ai.colonies[candidates[i]];
+                const auto* ai_info = &colony_assessments[candidates[i]];
                 if (!ai_info->other_player_arrivals) {
                     if (player->bc - (int32_t)total_maintenance - cost < limit) continue;
                 }
@@ -487,7 +488,7 @@ namespace AIBUILD {
                     if (weights[i] == 0) continue;
 
                     if (has_threatened) {
-                        AIDATA::s_colony_assessment* ai_info = &ai.colonies[candidates[i]];
+                        const auto* ai_info = &colony_assessments[candidates[i]];
                         if (!ai_info->other_player_arrivals || (uint32_t)weights[i] * 4 < (uint32_t)max_weight_threatened * 3) {
                             weights[i] = 0;
                         }
@@ -508,7 +509,8 @@ namespace AIBUILD {
         } while (chosen_colony);
     }
 
-    void __cdecl Assign_Colony_Building(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, game::id_colony colony_id, s_colony* colony) {
+    void __cdecl Assign_Colony_Building(AIDATA::t_colony_assessments& colony_assessments, AIDATA::t_star_assessments& star_assessments,
+        const AIDATA::t_player_assessments& players, game::s_game_state& world, int16_t difficulty, game::id_colony colony_id, s_colony* colony) {
         if (colony->outpost_flag == 0 && colony->n_pops != 0) {
             game::colony_product current_production = colony->producing[0];
 
@@ -516,7 +518,7 @@ namespace AIBUILD {
                 current_production == COLONY_PRODUCTION_NONE ||
                 current_production == COLONY_PRODUCTION_TRADE_GOODS ||
                 current_production == COLONY_PRODUCTION_HOUSING) {
-                Assign_Colony_New_Building(ai, world, difficulty, colony_id, colony);
+                Assign_Colony_New_Building(colony_assessments, star_assessments, players, world, difficulty, colony_id, colony);
             }
         }
     }
@@ -529,14 +531,16 @@ namespace AIBUILD {
         }
     }
 
-    void Build_Production_Context(AIDATA::s_state& ai, game::s_game_state& world, game::id_colony colony_idx, const s_colony* colony, int32_t war_level, production_rules::s_context* context) {
+    void Build_Production_Context(AIDATA::t_colony_assessments& colony_assessments, AIDATA::t_star_assessments& star_assessments,
+        const AIDATA::s_build_needs& needs, game::s_game_state& world, game::id_colony colony_idx, const s_colony* colony,
+        int32_t war_level, production_rules::s_context* context) {
         memset(context, 0, sizeof(*context));
         int32_t owner = (uint8_t)legacy_world::Encode_Player_Slot(colony->owner);
         const s_player* player = &world.players[owner];
         const s_planet_data* planet = &world.planets.at(colony->planet_id);
-        const AIDATA::s_colony_assessment* ai_colony = &ai.colonies[colony_idx];
-        const AIDATA::s_star_player_assessment* star_info =
-            &ai.stars[planet->star_id].neighborhood.per_player[owner];
+        const auto* ai_colony = &colony_assessments[colony_idx];
+        const auto& star_assessment = star_assessments[planet->star_id];
+        const auto* star_info = &star_assessment.neighborhood.per_player[owner];
 
         int32_t population = (uint8_t)colony->n_pops;
         int32_t population_limit = (uint8_t)ai_colony->population_limit;
@@ -565,7 +569,7 @@ namespace AIBUILD {
         context->metrics[production_rules::METRIC_CLIMATE] = planet->climate;
         context->metrics[production_rules::METRIC_MINERAL_CLASS] = planet->mineral_class;
         context->metrics[production_rules::METRIC_INCOMING_HUMAN_SHIPS] =
-            ai.stars[planet->star_id].enroute_human_ships[AIDATA::LAST_FORECAST_TURN];
+            star_assessment.enroute_human_ships[AIDATA::LAST_FORECAST_TURN];
         context->metrics[production_rules::METRIC_ENEMY_PRESENCE] = (uint8_t)star_info->hostile_players_in_range;
         context->metrics[production_rules::METRIC_NEUTRAL_PRESENCE] = (uint8_t)star_info->neutral_players_in_range;
         context->metrics[production_rules::METRIC_ALLIED_PRESENCE] = (uint8_t)star_info->treaty_partners_in_range;
@@ -577,17 +581,17 @@ namespace AIBUILD {
             player->command_points_used > player->command_points ? player->command_points_used - player->command_points : 0;
         context->metrics[production_rules::METRIC_WAR_LEVEL] = war_level;
         context->metrics[production_rules::METRIC_CURRENT_STRENGTH] =
-            ai.players[owner].build.combat_strength.total;
+            needs.combat_strength.total;
         context->metrics[production_rules::METRIC_COMBAT_NEED] =
-            ai.players[owner].build.combat_strength.additional_wanted;
+            needs.combat_strength.additional_wanted;
         context->metrics[production_rules::METRIC_DESIRED_STRENGTH] =
             context->metrics[production_rules::METRIC_CURRENT_STRENGTH] +
             context->metrics[production_rules::METRIC_COMBAT_NEED];
         context->metrics[production_rules::METRIC_FREIGHTER_NEED] =
-            ai.players[owner].build.freighter_groups_wanted;
-        context->metrics[production_rules::METRIC_SPY_NEED] = ai.players[owner].build.spies.additional_wanted;
-        context->metrics[production_rules::METRIC_TRANSPORT_NEED] = ai.players[owner].build.transports.additional_wanted;
-        context->metrics[production_rules::METRIC_EXISTING_COLONY_SHIPS] = ai.players[owner].build.colony_ships.current;
+            needs.freighter_groups_wanted;
+        context->metrics[production_rules::METRIC_SPY_NEED] = needs.spies.additional_wanted;
+        context->metrics[production_rules::METRIC_TRANSPORT_NEED] = needs.transports.additional_wanted;
+        context->metrics[production_rules::METRIC_EXISTING_COLONY_SHIPS] = needs.colony_ships.current;
 
         int32_t treasury_score = 0;
         if (player->bc >= 1500) {
@@ -647,11 +651,12 @@ namespace AIBUILD {
         context->mineral_class = planet->mineral_class;
     }
 
-    int16_t __cdecl Colony_Building_Score(AIDATA::s_state& ai, game::s_game_state& world, game::id_colony colony_idx, s_colony* colony, int16_t building_id) {
+    int16_t __cdecl Colony_Building_Score(AIDATA::t_colony_assessments& colony_assessments, AIDATA::t_star_assessments& star_assessments,
+        game::s_game_state& world, game::id_colony colony_idx, s_colony* colony, int16_t building_id) {
         uint8_t owner_u8 = (uint8_t)legacy_world::Encode_Player_Slot(colony->owner);
         int32_t owner = owner_u8;
         s_player* player = &world.players[owner];
-        AIDATA::s_colony_assessment* ai_colony = &ai.colonies[colony_idx];
+        const auto* ai_colony = &colony_assessments[colony_idx];
 
         int32_t ecologist_objective_bonus = (player->objectives == PLAYER_OBJECTIVE_ECOLOGIST);
         int32_t industrialist_objective_bonus = (player->objectives == PLAYER_OBJECTIVE_INDUSTRIALIST);
@@ -666,8 +671,7 @@ namespace AIBUILD {
         if (bc_score > 10) bc_score = 10;
 
         s_planet_data* planet = &world.planets.at(colony->planet_id);
-        AIDATA::s_star_neighborhood* ai_star = &ai.stars[planet->star_id].neighborhood;
-        AIDATA::s_star_player_assessment* star_player_info = &ai_star->per_player[owner];
+        const auto* star_player_info = &star_assessments[planet->star_id].neighborhood.per_player[owner];
 
         uint8_t pollution_controls_applicable = (uint8_t)ai_colony->pollution_controls_relevant;
         uint8_t treaty_partner_count = (uint8_t)star_player_info->treaty_partners_in_range;
@@ -1070,7 +1074,8 @@ namespace AIBUILD {
         return false;
     }
 
-    void __cdecl Assign_Colony_New_Building(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, game::id_colony colony_idx, s_colony* colony) {
+    void __cdecl Assign_Colony_New_Building(AIDATA::t_colony_assessments& colony_assessments, AIDATA::t_star_assessments& star_assessments,
+        const AIDATA::t_player_assessments& players, game::s_game_state& world, int16_t difficulty, game::id_colony colony_idx, s_colony* colony) {
         uint16_t weights[52];
         int32_t evaluated_weights[AUTOBUILD_CANDIDATE_COUNT];
         production_rules::s_context context;
@@ -1079,7 +1084,7 @@ namespace AIBUILD {
         memset(evaluated_weights, 0, sizeof(evaluated_weights));
 
         Find_Buildable_Buildings(world, colony, weights);
-        Build_Production_Context(ai, world, colony_idx, colony, -1, &context);
+        Build_Production_Context(colony_assessments, star_assessments, players[colony->owner.id].build, world, colony_idx, colony, -1, &context);
         context.flags[production_rules::FLAG_ORBITAL_DEFENSE_APPLICABLE] =
             COLCALC::Colony_Can_Build_Product(world, colony, BUILDING_STAR_BASE) == 1 ||
             COLCALC::Colony_Can_Build_Product(world, colony, BUILDING_BATTLESTATION) == 1 ||
@@ -1094,7 +1099,7 @@ namespace AIBUILD {
             if (weights[i] > 0 && candidate->enabled &&
                 production_rules::Evaluate_Eligibility(&context, &candidate->eligibility)) {
                 evaluated_weights[i] = production_rules::Evaluate_Weight(
-                    &context, &candidate->weight, Colony_Building_Score(ai, world, colony_idx, colony, i));
+                    &context, &candidate->weight, Colony_Building_Score(colony_assessments, star_assessments, world, colony_idx, colony, i));
             }
         }
 
@@ -1149,7 +1154,8 @@ namespace AIBUILD {
         return COLBLDG::Selection_Name(world, design_colony, product_id);
     }
 
-    void __cdecl Player_Colony_Autobuild(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, game::id_colony colony_idx, s_colony* colony) {
-        AIBUILD::Assign_Colony_New_Building(ai, world, difficulty, colony_idx, colony);
+    void __cdecl Player_Colony_Autobuild(AIDATA::t_colony_assessments& colony_assessments, AIDATA::t_star_assessments& star_assessments,
+        const AIDATA::t_player_assessments& players, game::s_game_state& world, int16_t difficulty, game::id_colony colony_idx, s_colony* colony) {
+        AIBUILD::Assign_Colony_New_Building(colony_assessments, star_assessments, players, world, difficulty, colony_idx, colony);
     }
 } // namespace AIBUILD

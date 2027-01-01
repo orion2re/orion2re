@@ -37,7 +37,8 @@ namespace AIBUILD {
         return 100;
     }
 
-    void Build_Production_Context(AIDATA::s_state&, game::s_game_state&, game::id_colony, const s_colony*, int32_t, production_rules::s_context* context) {
+    void Build_Production_Context(AIDATA::t_colony_assessments&, AIDATA::t_star_assessments&, const AIDATA::s_build_needs&,
+        game::s_game_state&, game::id_colony, const s_colony*, int32_t, production_rules::s_context* context) {
         *context = {};
     }
 

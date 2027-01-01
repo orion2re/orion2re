@@ -396,7 +396,6 @@ int main(int argc, char** argv) {
 #endif
 
     orion2re::lua::Shutdown_Lua(owner);
-    AIDATA::Reset(AIDATA::state);
     config::Shutdown_Config_Loader(owner);
     config::Shutdown_Runtime();
     vfs::Shutdown();

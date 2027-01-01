@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "game/game_origin.h"
+#include "game_runtime.h"
 #include "ship_slots.h"
 
 #include "leader_serialization.h"
@@ -120,7 +121,7 @@ namespace INITGAME {
                 (int)MAX_PLAYERS);
             return false;
         }
-        AIDATA::Reset(AIDATA::state);
+        game::Reset_AI_State(owner);
         orion2re::lua::game::Reset_Semantic_State();
         const bool random_player_count =
             num_players == NEW_GAME_RANDOM_PLAYER_COUNT;

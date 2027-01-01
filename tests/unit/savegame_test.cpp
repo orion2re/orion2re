@@ -1825,6 +1825,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "version 9 preserves game origin and r
     world.stardate = 35900;
     world.random_seed = 456;
     world.rules = {};
+    auto& ai = game::Ensure_Game_Runtime(owner).ai;
+    ai.initialized = true;
+    ai.stardate = world.stardate;
     game::s_session_state hotseat_session{};
     hotseat_session.local_player = game::id_player{1};
     hotseat_session.game_type = 1;
@@ -1834,6 +1837,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "version 9 preserves game origin and r
     uint32_t seed = 0;
     SERIAL::Reader_ reader(bytes.data(), bytes.size(), "test save underflow", true);
     DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &seed));
+    DOCTEST_CHECK_FALSE(game::Ensure_Game_Runtime(owner).ai.initialized);
     DOCTEST_CHECK(metadata.version == 9);
     DOCTEST_CHECK(metadata.game_type == saved_session.game_type);
     DOCTEST_CHECK(game::current_session.game_type == 1);
@@ -1874,6 +1878,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "version 9 preserves game origin and r
         world.players[1].won_council_vote = 0;
         world.stardate = 35901;
         world.random_seed = 789;
+        game::Ensure_Game_Runtime(owner).ai.initialized = true;
+        game::Ensure_Game_Runtime(owner).ai.stardate = world.stardate;
         const game::s_game_rules prior_rules{.game_difficulty = 3, .start_of_game_seed = 987};
         world.rules = prior_rules;
         auto prior_session = game::current_session;
@@ -1887,6 +1893,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "version 9 preserves game origin and r
         SERIAL::Reader_ invalid(changed.data(), changed.size(), "test save underflow", true);
         std::string error;
         DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(owner, &invalid, &metadata, &settings, &seed, &error));
+        DOCTEST_CHECK(game::Ensure_Game_Runtime(owner).ai.initialized);
+        DOCTEST_CHECK(game::Ensure_Game_Runtime(owner).ai.stardate == 35901);
         DOCTEST_CHECK(error.find("game origin") != std::string::npos);
         DOCTEST_CHECK(world.history_metadata == prior_history);
         DOCTEST_CHECK(world.geometry == prior_geometry);

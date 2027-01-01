@@ -275,7 +275,7 @@ namespace NETTURN {
         NETMOX::net.sync_state = NET_SYNC_STATE_COMBAT_READY;
         {
             const Turn_Checkpoint checkpoint(owner);
-            NEXTTURN::Next_Turn(owner, AIDATA::state);
+            NEXTTURN::Next_Turn(owner);
         }
 
         NETMOX::net.host_election_winner_id = NETMOX::net.net_host_id;

@@ -145,7 +145,8 @@ namespace aidudes {
     /**
      * Lets the building AI finalize per-colony build choices after empire-wide decisions.
      */
-    void __cdecl Assign_Buildings(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, const AIDATA::s_colony_workspace* work);
+    void __cdecl Assign_Buildings(AIDATA::t_colony_assessments& colony_assessments, AIDATA::t_star_assessments& star_assessments,
+        const AIDATA::t_player_assessments& players, game::s_game_state& world, int16_t difficulty, const AIDATA::s_colony_workspace* work);
 
     int __cdecl Sort_Pops_R_I(void* context, const void* p1, const void* p2);
 } // namespace aidudes

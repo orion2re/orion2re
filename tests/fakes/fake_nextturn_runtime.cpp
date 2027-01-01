@@ -166,14 +166,14 @@ namespace SHIPS {
 }
 
 namespace AIDATA {
-    s_state state;
     const char* Validate_Inputs(const game::s_game_state&) { return TEST_NEXTTURN::invalid_inputs ? "test invalid input" : nullptr; }
-    void Reset(s_state& ai) { ai = {}; }
-    bool Compute_AI_Data(s_state&, game::s_game_state&, int16_t, int16_t, int32_t) {
+    bool Compute_AI_Data(s_state& ai, game::s_game_state&, int16_t, int16_t, int32_t stardate) {
         TEST_NEXTTURN::ai_service_order.emplace_back("ai_data");
+        ai.initialized = true;
+        ai.stardate = stardate;
         return true;
     }
-    void Complete_Turn(s_state&) {}
+    void Complete_Turn(s_state& ai) { ai.complete = ai.initialized; }
 }
 
 namespace DIP_SCRN {
@@ -194,7 +194,8 @@ namespace npcdiplo {
 }
 
 namespace aileader {
-    void Do_AI_Leaders(AIDATA::s_state&, game::s_game&, const game::s_tech_grant_context&, bool) {}
+    void Do_AI_Leaders(AIDATA::t_colony_assessments&, AIDATA::t_star_assessments&,
+        game::s_game&, const game::s_tech_grant_context&, bool) {}
 }
 
 namespace AIBUILD {
@@ -214,7 +215,7 @@ namespace COLONIZE {
 }
 
 namespace aitech {
-    void All_AI_Tech_Select(AIDATA::s_state&, game::s_game&, const newtech::s_research_context&) {
+    void All_AI_Tech_Select(game::s_game&, const newtech::s_research_context&) {
         TEST_NEXTTURN::ai_service_order.emplace_back("ai_tech");
     }
     void __cdecl Apply_Evolutionary_Upgrades(game::s_game_state&) {}
@@ -253,7 +254,7 @@ namespace spy {
 }
 
 namespace COMBFIND {
-    void Search_For_Battles(game::s_game&, AIDATA::s_state&) {}
+    void Search_For_Battles(game::s_game&) {}
 }
 
 namespace ERICNET {

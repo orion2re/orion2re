@@ -1536,6 +1536,7 @@ namespace SAVEGAME {
         world.stardate = metadata->stardate;
         world.random_seed = *random_seed;
         world.rules = MOX::Read_Rules(*saved_settings);
+        game::Reset_AI_State(owner);
         free(prior_state);
         return true;
     }

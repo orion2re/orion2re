@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game_runtime.h"
 #include "game/config_refresh.h"
 #include "antaran_serialization.h"
 #include "council_serialization.h"
@@ -1154,6 +1155,7 @@ namespace NETMOX {
 
         const auto publish_native = [&] {
             world = std::move(*candidate);
+            game::Reset_AI_State(owner);
             MOX::Write_Rules(MOX::settings, world.rules);
             net.host_election_id = host_election_id;
             net.num_connected_players = connected_players;

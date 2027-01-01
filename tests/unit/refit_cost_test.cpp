@@ -27,25 +27,44 @@ DOCTEST_TEST_CASE_FIXTURE(s_refit_runtime, "production facts use the supplied co
     ai.colonies[id].population_limit = 21;
     s_colony detached = test_colonies::Record(0, world);
     production_rules::s_context context;
-    AIBUILD::Build_Production_Context(ai, world, id, &detached, 0, &context);
+    AIBUILD::Build_Production_Context(ai.colonies, ai.stars, ai.players[0].build, world, id, &detached, 0, &context);
     DOCTEST_CHECK(context.metrics[production_rules::METRIC_POPULATION_LIMIT] == 21);
     DOCTEST_CHECK(ai.colonies.size() == 2);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_refit_runtime, "production facts create default assessments for missing colony and star keys") {
+    constexpr game::id_colony colony_id{0};
+    const auto& colony = test_colonies::Record(0, world);
+    const auto star_id = world.planets.at(colony.planet_id).star_id;
+    AIDATA::t_colony_assessments colony_assessments;
+    AIDATA::t_star_assessments star_assessments;
+    const AIDATA::s_build_needs needs{};
+    production_rules::s_context context;
+
+    AIBUILD::Build_Production_Context(colony_assessments, star_assessments, needs, world, colony_id, &colony, 0, &context);
+
+    DOCTEST_CHECK(colony_assessments.contains(colony_id));
+    DOCTEST_CHECK(star_assessments.contains(star_id));
+    DOCTEST_CHECK(context.metrics[production_rules::METRIC_POPULATION_LIMIT] == 0);
+    DOCTEST_CHECK(context.metrics[production_rules::METRIC_LOCAL_THREAT] == 0);
+    DOCTEST_CHECK_FALSE(context.flags[production_rules::FLAG_THREATENED]);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_refit_runtime, "Food Replicator defaults do not gate eligibility on local food") {
+    auto& ai = TEST_AIBUILD_CONTEXT::State_();
     production_rules::s_context context;
     production_rules::s_candidate* candidate =
         &AIBUILD::rules.autobuild.candidates[BUILDING_FOOD_REPLICATORS];
 
     test_colonies::Record(0, world).production[ECON_FOOD] = 7;
     test_colonies::Record(0, world).n_food_replicated = 3;
-    AIBUILD::Build_Production_Context(TEST_AIBUILD_CONTEXT::State_(), world, game::id_colony{0}, &test_colonies::Record(0, world), 0, &context);
+    AIBUILD::Build_Production_Context(ai.colonies, ai.stars, ai.players[0].build, world, game::id_colony{0}, &test_colonies::Record(0, world), 0, &context);
     DOCTEST_CHECK(context.metrics[production_rules::METRIC_COLONY_FOOD] == 4);
     DOCTEST_CHECK(production_rules::Evaluate_Eligibility(
         &context, &candidate->eligibility));
 
     test_colonies::Record(0, world).production[ECON_FOOD] = 6;
-    AIBUILD::Build_Production_Context(TEST_AIBUILD_CONTEXT::State_(), world, game::id_colony{0}, &test_colonies::Record(0, world), 0, &context);
+    AIBUILD::Build_Production_Context(ai.colonies, ai.stars, ai.players[0].build, world, game::id_colony{0}, &test_colonies::Record(0, world), 0, &context);
     DOCTEST_CHECK(context.metrics[production_rules::METRIC_COLONY_FOOD] == 3);
     DOCTEST_CHECK(production_rules::Evaluate_Eligibility(
         &context, &candidate->eligibility));
@@ -65,7 +84,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_refit_runtime, "named AI production needs distinguis
     needs.colony_ships.enroute = 1;
 
     production_rules::s_context context{};
-    AIBUILD::Build_Production_Context(ai, world, game::id_colony{0}, &test_colonies::Record(0, world), 0, &context);
+    AIBUILD::Build_Production_Context(ai.colonies, ai.stars, needs, world, game::id_colony{0}, &test_colonies::Record(0, world), 0, &context);
     DOCTEST_CHECK(context.metrics[production_rules::METRIC_CURRENT_STRENGTH] == 40);
     DOCTEST_CHECK(context.metrics[production_rules::METRIC_COMBAT_NEED] == 15);
     DOCTEST_CHECK(context.metrics[production_rules::METRIC_DESIRED_STRENGTH] == 55);
@@ -82,7 +101,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_refit_runtime, "public presence metrics distinguish 
     neighborhood.hostile_players_in_range = 3;
     neighborhood.players_only_in_extended_range = 4;
     production_rules::s_context context;
-    AIBUILD::Build_Production_Context(ai, world, game::id_colony{0}, &test_colonies::Record(0, world), 0, &context);
+    AIBUILD::Build_Production_Context(ai.colonies, ai.stars, ai.players[0].build, world, game::id_colony{0}, &test_colonies::Record(0, world), 0, &context);
     DOCTEST_CHECK(context.metrics[production_rules::METRIC_ENEMY_PRESENCE] == 3);
     DOCTEST_CHECK(context.metrics[production_rules::METRIC_NEUTRAL_PRESENCE] == 1);
     DOCTEST_CHECK(context.metrics[production_rules::METRIC_ALLIED_PRESENCE] == 2);

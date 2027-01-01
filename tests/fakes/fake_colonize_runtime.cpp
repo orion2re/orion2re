@@ -42,7 +42,7 @@ namespace MOX {
 }
 
 namespace AIDATA {
-    int32_t __cdecl Uncolonized_Planet_Worth_To_Player(game::s_game_state&, s_planet_data*, s_player*) {
+    int32_t __cdecl Uncolonized_Planet_Worth_To_Player(const game::s_game_state&, const s_planet_data*, const s_player*) {
         return TEST_COLONIZE::planet_worth;
     }
 }

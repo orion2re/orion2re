@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game_runtime.h"
 
 #include "legacy_ids.h"
 #include "ship_ids.h"
@@ -161,8 +162,7 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Empire_(game::s_game_state& world) {
-            const auto& ai = AIDATA::state;
+        void Draw_Empire_(game::s_game_state& world, const AIDATA::s_state& ai) {
             if (!ai.initialized) {
                 ImGui::TextDisabled("No AI turn has run yet.");
             } else {
@@ -384,8 +384,7 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Worlds_(const game::s_game_state& world) {
-            const auto& ai = AIDATA::state;
+        void Draw_Worlds_(const game::s_game_state& world, const AIDATA::s_state& ai) {
             if (!ai.initialized) {
                 ImGui::TextDisabled("No AI turn has run yet.");
             } else {
@@ -515,8 +514,7 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Fleets_(const game::s_game_state& world) {
-            const auto& ai = AIDATA::state;
+        void Draw_Fleets_(const game::s_game_state& world, const AIDATA::s_state& ai) {
             if (!ai.initialized) {
                 ImGui::TextDisabled("No AI turn has run yet.");
             } else {
@@ -642,8 +640,7 @@ namespace AI_SNOOPS_DEBUG {
             }
         }
 
-        void Draw_Decisions_(const game::s_game_state& world) {
-            const auto& ai = AIDATA::state;
+        void Draw_Decisions_(const game::s_game_state& world, const AIDATA::s_state& ai) {
             if (!ai.initialized) {
                 ImGui::TextDisabled("No AI turn has run yet.");
             } else {
@@ -664,22 +661,27 @@ namespace AI_SNOOPS_DEBUG {
         }
 
         void Draw_(const debug_overlay::s_panel_context& context) {
+            if (!context.owner.runtime) {
+                ImGui::TextDisabled("No AI turn has run yet.");
+                return;
+            }
             auto& world = context.owner.world;
+            const auto& ai = context.owner.runtime->ai;
             if (ImGui::BeginTabBar("ai_snoop_tabs")) {
                 if (ImGui::BeginTabItem("Empire")) {
-                    Draw_Empire_(world);
+                    Draw_Empire_(world, ai);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Worlds")) {
-                    Draw_Worlds_(world);
+                    Draw_Worlds_(world, ai);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Fleets")) {
-                    Draw_Fleets_(world);
+                    Draw_Fleets_(world, ai);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Decisions")) {
-                    Draw_Decisions_(world);
+                    Draw_Decisions_(world, ai);
                     ImGui::EndTabItem();
                 }
                 ImGui::EndTabBar();

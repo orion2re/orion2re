@@ -322,7 +322,8 @@ namespace aidudes {
                 defer_weight,
             };
             production_rules::s_context production_context;
-            AIBUILD::Build_Production_Context(ai, world, current_colony_idx, temp_colony, war_level, &production_context);
+            AIBUILD::Build_Production_Context(ai.colonies, ai.stars, ai.players[temp_colony->owner.id].build,
+                world, current_colony_idx, temp_colony, war_level, &production_context);
             production_context.metrics[production_rules::METRIC_FREIGHTER_NEED] =
                 needs.freighter_groups_wanted - freighter_groups_assigned * 2;
             production_context.metrics[production_rules::METRIC_REFIT_NEED] = (int32_t)refits.size();

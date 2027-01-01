@@ -1578,7 +1578,7 @@ DOCTEST_TEST_CASE("strategic targeting resolves sneak attacks and monster priori
     DOCTEST_REQUIRE(star);
     const game::s_star_destination destination{game::e_star_destination::star, *star};
 
-    auto ai = std::make_unique<AIDATA::s_state>();
+    AIDATA::t_planet_assessments planet_assessments;
     const auto make_colony = [&](int orbit, game::id_player owner, int value) {
         const auto planet = game::Create_Planet(world, {.star_id = *star});
         DOCTEST_REQUIRE(planet);
@@ -1587,7 +1587,7 @@ DOCTEST_TEST_CASE("strategic targeting resolves sneak attacks and monster priori
         world.planets.at(*planet).colony_id = *colony;
         world.stars.at(*star).orbit_planet_ids[orbit] = *planet;
         world.stars.at(*star).has_colony.set(owner);
-        ai->planets[*planet].base_values[attacker.id] = ai->planets[*planet].base_values[owner.id] = value;
+        planet_assessments[*planet].base_values[attacker.id] = planet_assessments[*planet].base_values[owner.id] = value;
         return std::pair{*planet, *colony};
     };
     const auto [first_planet, first_colony] = make_colony(0, first_owner, 100);
@@ -1625,7 +1625,7 @@ DOCTEST_TEST_CASE("strategic targeting resolves sneak attacks and monster priori
     allied->players[second_owner.id].traits[TRAIT_LUCKY] = 1;
     const auto before = std::make_unique<game::s_game_state>(*allied);
 
-    const auto sneak = COMBFIND::Choose_Automated_Target(world, *ai, destination, factions::From_Player(attacker));
+    const auto sneak = COMBFIND::Choose_Automated_Target(world, planet_assessments, destination, factions::From_Player(attacker));
     DOCTEST_CHECK(sneak.colony == first_colony);
     DOCTEST_CHECK(sneak.defender == game::NO_OWNER);
     DOCTEST_CHECK(int(sneak.sneak_attack) == 1);
@@ -1634,7 +1634,7 @@ DOCTEST_TEST_CASE("strategic targeting resolves sneak attacks and monster priori
     DOCTEST_CHECK(player.war_buildup_duration == 0);
     DOCTEST_CHECK(*allied == *before);
     const auto after_sneak = std::make_unique<game::s_game_state>(world);
-    const auto normal = COMBFIND::Choose_Automated_Target(*allied, *ai, destination, factions::From_Player(attacker));
+    const auto normal = COMBFIND::Choose_Automated_Target(*allied, planet_assessments, destination, factions::From_Player(attacker));
     DOCTEST_CHECK(normal.colony == second_colony);
     DOCTEST_CHECK(int(normal.sneak_attack) == 0);
     DOCTEST_CHECK(allied->random_seed == 0);
@@ -1645,8 +1645,8 @@ DOCTEST_TEST_CASE("strategic targeting resolves sneak attacks and monster priori
     pending[0].set(crystal.code);
     DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star(world, destination, pending) == crystal);
     DOCTEST_CHECK(world.random_seed == 12345u);
-    DOCTEST_CHECK(COMBFIND::Choose_Automated_Target(world, *ai, destination, crystal).colony == second_colony);
-    DOCTEST_CHECK(COMBFIND::Choose_Automated_Target(*allied, *ai, destination, crystal).colony == first_colony);
+    DOCTEST_CHECK(COMBFIND::Choose_Automated_Target(world, planet_assessments, destination, crystal).colony == second_colony);
+    DOCTEST_CHECK(COMBFIND::Choose_Automated_Target(*allied, planet_assessments, destination, crystal).colony == first_colony);
     DOCTEST_CHECK(world.random_seed == 2802067423u);
     DOCTEST_CHECK(allied->random_seed == 3554416254u);
     DOCTEST_CHECK(world.colonies.at(first_colony).owner == first_owner);

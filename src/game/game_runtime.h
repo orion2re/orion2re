@@ -1,5 +1,6 @@
 #pragma once
 
+#include "aidata_state.h"
 #include "game_state.h"
 #include "config/config_loader.h"
 #include "config/config_snapshot.h"
@@ -36,6 +37,7 @@ namespace game {
     struct s_game_runtime {
         s_ruleset_context ruleset;
         s_game_lua_runtime lua;
+        AIDATA::s_state ai{}; // Derived turn data; not saved or replicated.
     };
 
     inline s_game_runtime& Ensure_Game_Runtime(s_game& game) {
@@ -43,5 +45,9 @@ namespace game {
             game.runtime = {new s_game_runtime, [](s_game_runtime* runtime) { delete runtime; }};
         }
         return *game.runtime;
+    }
+
+    inline void Reset_AI_State(s_game& game) {
+        if (game.runtime) AIDATA::Reset(game.runtime->ai);
     }
 }
