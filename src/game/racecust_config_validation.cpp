@@ -1,5 +1,7 @@
 #include "pch.h"
 
+#include <limits>
+
 #include "config/config_runtime.h"
 #include "config/generated/config_enums.h"
 #include "game/racecust.h"
@@ -34,7 +36,7 @@ namespace RACECUST {
                     for (int difficulty = 0; difficulty < AI_RACE_VARIANT_DIFFICULTY_COUNT; ++difficulty) {
                         for (int variant = 1; variant <= AI_RACE_VARIANT_COUNT; ++variant) {
                             char prefix[80];
-                            char path[112];
+                            char path[sizeof(prefix) + sizeof(".traits..trait") + std::numeric_limits<size_t>::digits10];
                             snprintf(prefix, sizeof(prefix), "ai.race_variants.%s.%d.%d.%d",
                                 kind, race, difficulty, variant);
                             snprintf(path, sizeof(path), "%s.count", prefix);

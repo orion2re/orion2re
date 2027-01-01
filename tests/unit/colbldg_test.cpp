@@ -24,7 +24,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "player production orders validate
     world->players[0].bc = 1000;
     const auto star = game::Create_Star(*world);
     DOCTEST_REQUIRE(star);
-    const auto planet = game::Create_Planet(*world, {.star_id = *star, .climate = PLANET_CLIMATE_TERRAN, .planet_type = PLANET_TYPE_PLANET});
+    const auto planet = game::Create_Planet(*world, {.star_id = *star, .planet_type = PLANET_TYPE_PLANET, .climate = PLANET_CLIMATE_TERRAN});
     DOCTEST_REQUIRE(planet);
     world->stars.at(*star).orbit_planet_ids[0] = *planet;
     const auto colony = INITGAME::Init_Colony(*world, game::NO_COLONY, *planet, owner);

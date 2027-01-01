@@ -24,6 +24,10 @@ namespace {
         s_queue_fixture() { TEST_BUILD_QUEUE::Reset_(world); }
     };
 
+    constexpr uint8_t Building_Instruction_(BUILDING building) {
+        return static_cast<uint8_t>(static_cast<int>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE) + building);
+    }
+
     void Set_List_(int preset, std::initializer_list<uint8_t> instructions) {
         memset(BUILD_QUEUE::presets[preset], BUILD_QUEUE::INSTRUCTION_END,
                BUILD_QUEUE::INSTRUCTION_CAPACITY);
@@ -42,9 +46,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "append rejects unavailable and dupli
     TEST_BUILD_QUEUE::rejected_product = BUILDING_RESEARCH_LAB;
     Set_List_(0, {
         BUILD_QUEUE::INSTRUCTION_APPEND,
-        static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_AUTOMATED_FACTORY),
-        static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_RESEARCH_LAB),
-        static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_SPACEPORT),
+        Building_Instruction_(BUILDING_AUTOMATED_FACTORY),
+        Building_Instruction_(BUILDING_RESEARCH_LAB),
+        Building_Instruction_(BUILDING_SPACEPORT),
         BUILD_QUEUE::INSTRUCTION_END,
     });
 
@@ -57,7 +61,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "append rejects unavailable and dupli
         colony.producing[slot] = BUILDING_ALIEN_CONTROL_CENTER + slot;
     }
     Set_List_(0, {
-        static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_SPACE_ACADEMY),
+        Building_Instruction_(BUILDING_SPACE_ACADEMY),
         BUILD_QUEUE::INSTRUCTION_END,
     });
     DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 0));
@@ -179,8 +183,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "prepend and merge preserve determini
     colony.producing[0] = BUILDING_SPACEPORT;
     Set_List_(1, {
         BUILD_QUEUE::INSTRUCTION_PREPEND,
-        static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_AUTOMATED_FACTORY),
-        static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_RESEARCH_LAB),
+        Building_Instruction_(BUILDING_AUTOMATED_FACTORY),
+        Building_Instruction_(BUILDING_RESEARCH_LAB),
         BUILD_QUEUE::INSTRUCTION_END,
     });
     DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 1));
@@ -196,8 +200,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "prepend and merge preserve determini
     }
     Set_List_(1, {
         BUILD_QUEUE::INSTRUCTION_MERGE,
-        static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_AUTOMATED_FACTORY),
-        static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_RESEARCH_LAB),
+        Building_Instruction_(BUILDING_AUTOMATED_FACTORY),
+        Building_Instruction_(BUILDING_RESEARCH_LAB),
         BUILD_QUEUE::INSTRUCTION_END,
     });
     DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 1));
@@ -210,7 +214,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "prepend and merge preserve determini
     colony.producing[2] = COLONY_PRODUCTION_NONE;
     Set_List_(1, {
         BUILD_QUEUE::INSTRUCTION_MERGE,
-        static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_AUTOMATED_FACTORY),
+        Building_Instruction_(BUILDING_AUTOMATED_FACTORY),
         BUILD_QUEUE::INSTRUCTION_END,
     });
     DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(owner, game::id_colony{0}, 1));
@@ -283,7 +287,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "merge commands affect only cells sel
     colony.production_spent = 100;
     Set_List_(2, {
         BUILD_QUEUE::INSTRUCTION_MERGE,
-        static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_RESEARCH_LAB),
+        Building_Instruction_(BUILDING_RESEARCH_LAB),
         BUILD_QUEUE::INSTRUCTION_BUY,
         BUILD_QUEUE::INSTRUCTION_CLEAR,
         BUILD_QUEUE::INSTRUCTION_END,
@@ -376,7 +380,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "stop ignores trailing products and b
 DOCTEST_TEST_CASE_FIXTURE(s_queue_fixture, "repeat follows only repeatable products and ship allocation failure is harmless") {
     auto& colony = colonies[0];
     Set_List_(5, {
-        static_cast<uint8_t>(BUILD_QUEUE::INSTRUCTION_BUILDING_BASE + BUILDING_RESEARCH_LAB),
+        Building_Instruction_(BUILDING_RESEARCH_LAB),
         BUILD_QUEUE::INSTRUCTION_REPEAT,
         BUILD_QUEUE::INSTRUCTION_SPY,
         BUILD_QUEUE::INSTRUCTION_REPEAT,
