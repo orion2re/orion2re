@@ -253,8 +253,8 @@ namespace MAINSCR {
                                     HAROLD::User_Box(owner, &MOX::draw_main_screen_to_back, msg_buffer, 3);
                                 }
                             } else {
-                                const bool moves_whole_stack = FLEETPOP::Fleet_Buttons_Chosen() == MOX::fleet_box.count;
-                                const auto focus = HACCESS::Fleet_Movement_Ship_Key(world, moves_whole_stack ? 0 : FLEETPOP::First_Unselected_Icon());
+                                const bool moves_whole_stack = FLEETPOP::Fleet_Buttons_Chosen(world) == MOX::fleet_box.count;
+                                const auto focus = HACCESS::Fleet_Movement_Ship_Key(world, moves_whole_stack ? 0 : FLEETPOP::First_Unselected_Icon(world));
                                 if (SHIPMOVE::Apply_Player_Movement_Order(owner,
                                         ships, destination, MOX::g_ship_move_info) != SHIPMOVE::e_fleet_order_result::applied) {
                                     continue;
@@ -319,7 +319,7 @@ namespace MAINSCR {
                                 MAINSCR::Do_Colony_Screen(owner, colony_id, &exit_flag);
                             }
                         } else if (ship_idx >= 0) {
-                            int16_t ship_icon = HACCESS::Ship_Icon_Id_From_Node_Ptr(ship_idx);
+                            int16_t ship_icon = HACCESS::Ship_Icon_Id_From_Node_Ptr(world, ship_idx);
                             MAINSCR::Do_Fleet_Popup(owner, ship_icon, 0);
                         }
                     }
@@ -717,7 +717,7 @@ namespace MAINSCR {
                         int16_t scanned_field = fields::Scan_Input();
                         if (scanned_field != MOX::moveable_box[2].drag_field) {
                             if (mouse_btn_pressed == 0) {
-                                fltpop_field_selection_status = (FLEETPOP::Icon_Selection_Status(scanned_field) == 0);
+                                fltpop_field_selection_status = (FLEETPOP::Icon_Selection_Status(world, scanned_field) == 0);
                             }
                             Set_Painted_Fleet_Fields(world, scanned_field);
                         }

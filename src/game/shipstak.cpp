@@ -1,13 +1,7 @@
 #include "pch.h"
+#include <tuple>
 
 namespace SHIPSTAK {
-    void __cdecl Delete_Ship_Node(int16_t stack_idx, int16_t prev_node_idx, int16_t node_idx) {
-        if (prev_node_idx == -1) {
-            MOX::ship_stack_start[stack_idx] = MOX::ship_node[node_idx].next_node;
-        } else {
-            MOX::ship_node[prev_node_idx].next_node = MOX::ship_node[node_idx].next_node;
-        }
-    }
 
     int16_t __cdecl Ship_Has_Special(const s_ship_data& ship, int16_t special_idx) {
         int16_t has_special = 0;
@@ -37,77 +31,7 @@ namespace SHIPSTAK {
         return false;
     }
 
-    void Find_Ship_Stacks(const game::s_game_state& world) {
-        uint8_t* ship_skip_flags = (uint8_t*)allocate::Allocate_First_Block(MOX::global_data_seg, MAX_SHIPS);
-
-        if (static_cast<int16_t>(world.ship_slots.size()) > 0) {
-            memset(ship_skip_flags, 0, static_cast<int16_t>(world.ship_slots.size()));
-        }
-
-        MOX::ship_stack_count = 0;
-        MOX::next_free_node = 0;
-
-        for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
-            if (world.ship_slots[i] == game::NO_SHIP || ship_slots::At(world, i).status >= 3) {
-                ship_skip_flags[i] = 1;
-            }
-        }
-
-        for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
-            if (ship_skip_flags[i] == 1) {
-                continue;
-            }
-
-            bool found_stack = false;
-            for (int16_t j = 0; j < MOX::ship_stack_count; ++j) {
-                int16_t first_node_idx = MOX::ship_stack_start[j];
-                int16_t first_ship_idx = MOX::ship_node[first_node_idx].ship_idx;
-
-                const auto& first = ship_slots::At(world, first_ship_idx);
-                const auto& ship = ship_slots::At(world, i);
-                if (first.position == ship.position && first.x == ship.x && first.y == ship.y &&
-                    first.owner == ship.owner) {
-                    int16_t node_idx = first_node_idx;
-                    int16_t last_node = node_idx;
-
-                    while (node_idx != -1) {
-                        last_node = node_idx;
-                        node_idx = MOX::ship_node[node_idx].next_node;
-                    }
-
-                    int16_t next_free = MOX::next_free_node;
-                    MOX::ship_node[last_node].next_node = next_free;
-                    MOX::ship_node[next_free].ship_idx = i;
-                    MOX::ship_node[next_free].next_node = -1;
-                    MOX::ship_node[next_free].selected = 0;
-                    MOX::next_free_node++;
-
-                    found_stack = true;
-                    break;
-                }
-            }
-
-            if (!found_stack) {
-                int16_t next_free = MOX::next_free_node;
-                MOX::ship_stack_start[MOX::ship_stack_count] = next_free;
-                MOX::ship_node[next_free].ship_idx = i;
-                MOX::ship_node[next_free].next_node = -1;
-                MOX::ship_node[next_free].selected = 0;
-                MOX::next_free_node++;
-                MOX::ship_stack_count++;
-            }
-        }
-
-        if (world.players.at(MOX::local_player.id).traits[TRAIT_OMNISCIENCE] == 0) {
-            Remove_Non_Detected_Ships(world);
-        }
-
-        for (int16_t j = 0; j < MOX::ship_stack_count; ++j) {
-            Sort_Ships_In_Stack(world, MOX::ship_stack_start[j]);
-        }
-    }
-
-    void Remove_Non_Detected_Ships(const game::s_game_state& world) {
+    static void Remove_Non_Detected_Ships(const game::s_game_state& world, std::vector<std::vector<int16_t>>& groups) {
         const int16_t player_num = legacy_world::Encode_Player_Slot(MOX::local_player);
         int32_t scan_range = scan_bonus.no_scanner;
 
@@ -124,11 +48,8 @@ namespace SHIPSTAK {
             scan_range = scan_bonus.sensors;
         }
 
-        for (int16_t stack_idx = 0; stack_idx < MOX::ship_stack_count; ++stack_idx) {
-            int16_t* stack_head_ptr = &MOX::ship_stack_start[stack_idx];
-            int16_t stack_head_node = *stack_head_ptr;
-
-            const s_ship_data& stack_head_ship = ship_slots::At(world, MOX::ship_node[stack_head_node].ship_idx);
+        for (auto& group : groups) {
+            const s_ship_data& stack_head_ship = ship_slots::At(world, group.front());
             if ((int16_t)(int8_t)stack_head_ship.owner.code != player_num) {
                 int32_t best_detection = -300;
 
@@ -195,11 +116,7 @@ namespace SHIPSTAK {
                     }
                 }
 
-                int16_t prev_node = -1;
-                for (int16_t node_idx = *stack_head_ptr; node_idx != -1;) {
-                    int16_t current_node = node_idx;
-                    int16_t next_node = MOX::ship_node[current_node].next_node;
-                    int16_t node_ship_idx = MOX::ship_node[current_node].ship_idx;
+                std::erase_if(group, [&](int16_t node_ship_idx) {
                     const s_ship_data& ship = ship_slots::At(world, node_ship_idx);
                     int16_t owner = (int16_t)(int8_t)ship.owner.code;
 
@@ -234,24 +151,10 @@ namespace SHIPSTAK {
 
                         detection += device_bonus;
 
-                        if (best_detection < detection) {
-                            SHIPSTAK::Delete_Ship_Node(stack_idx, prev_node, current_node);
-                        } else {
-                            prev_node = current_node;
-                        }
-                    } else {
-                        if (!HAROLD::Player_Has_Visited(world, MOX::local_player, game::Ship_Orbit_Row(world, ship.position))) {
-                            SHIPSTAK::Delete_Ship_Node(stack_idx, prev_node, current_node);
-                        }
+                        return best_detection < detection;
                     }
-
-                    node_idx = next_node;
-                }
-
-                if (*stack_head_ptr == -1) {
-                    SHIPSTAK::Delete_Ship_Stack(stack_idx);
-                    --stack_idx;
-                }
+                    return !HAROLD::Player_Has_Visited(world, MOX::local_player, game::Ship_Orbit_Row(world, ship.position));
+                });
             }
         }
     }
@@ -260,7 +163,6 @@ namespace SHIPSTAK {
         return (int16_t)design->size * 50 + (int16_t)design->picture_num;
     }
 
-    static void Build_Ship_Type_Array(const game::s_game_state& world, int16_t node_idx, int16_t* stack_array, int16_t* count_ptr);
     static int __cdecl Compare_Ships_By_Type(void* context, const void* left_entry, const void* right_entry);
 
     void Sort_Combat_Ship_List(const game::s_game_state& world, int16_t* ship_list, int16_t ship_count) {
@@ -283,62 +185,48 @@ namespace SHIPSTAK {
         }
     }
 
-    void Sort_Ships_In_Stack(const game::s_game_state& world, int16_t start_node) {
-        int16_t ship_count;
-        int16_t ship_entries[MAX_SHIPS * 2];
-        int16_t current_node = start_node;
-
-        Build_Ship_Type_Array(world, start_node, ship_entries, &ship_count);
-
-        if (ship_count > 1) {
-            const auto* context = &world;
-            Legacy_Qsort(ship_entries, (size_t)ship_count, sizeof(ship_entries[0]) * 2, Compare_Ships_By_Type, &context);
-
-            if (ship_count > 0) {
-                int16_t entry_idx = 0;
-                while (entry_idx < ship_count) {
-                    MOX::ship_node[current_node].ship_idx = ship_entries[entry_idx * 2];
-                    current_node = MOX::ship_node[current_node].next_node;
-                    ++entry_idx;
-                }
-            }
+    static int16_t Stack_Sort_Key(const s_ship_data& ship) {
+        switch (ship.d.ship_type) {
+            case SHIP_TYPE_COMBAT: return Combat_Ship_Sort_Key(&ship.d);
+            case SHIP_TYPE_COLONY: return -1;
+            case SHIP_TYPE_TRANSPORT: return -2;
+            case SHIP_TYPE_OUTPOST: return -3;
+            default: return -4;
         }
     }
 
-    static void Build_Ship_Type_Array(const game::s_game_state& world, int16_t node_idx, int16_t* stack_array, int16_t* count_ptr) {
-        *count_ptr = 0;
-        int16_t current_node_idx = node_idx;
+    void Find_Ship_Stacks(const game::s_game_state& world) {
+        using key = std::tuple<int, int16_t, int16_t, game::e_ship_location, game::e_ship_target, uint32_t>;
+        std::map<key, std::size_t> group_by_position;
+        std::vector<std::vector<int16_t>> groups;
+        for (int16_t row = 0; row < std::ssize(world.ship_slots); ++row) {
+            if (!ship_slots::Occupied(world, row)) continue;
+            const auto& ship = ship_slots::At(world, row);
+            if (ship.status >= 3) continue;
+            const auto [entry, inserted] = group_by_position.try_emplace(
+                key{ship.owner.code, ship.x, ship.y, ship.position.kind, ship.position.target, ship.position.star_id.id}, groups.size());
+            if (inserted) groups.emplace_back();
+            groups[entry->second].push_back(row);
+        }
+        if (world.players.at(MOX::local_player.id).traits[TRAIT_OMNISCIENCE] == 0) {
+            Remove_Non_Detected_Ships(world, groups);
+        }
 
-        do {
-            const auto& node = MOX::ship_node[current_node_idx];
-            int16_t ship_idx = node.ship_idx;
-
-            if (ship_idx >= 0) {
-                stack_array[*count_ptr * 2] = ship_idx;
-                const auto& ship = ship_slots::At(world, ship_idx);
-
-                switch (ship.d.ship_type) {
-                    case SHIP_TYPE_COMBAT:
-                        stack_array[*count_ptr * 2 + 1] = Combat_Ship_Sort_Key(&ship.d);
-                        break;
-                    case SHIP_TYPE_COLONY:
-                        stack_array[*count_ptr * 2 + 1] = -1;
-                        break;
-                    case SHIP_TYPE_TRANSPORT:
-                        stack_array[*count_ptr * 2 + 1] = -2;
-                        break;
-                    case SHIP_TYPE_OUTPOST:
-                        stack_array[*count_ptr * 2 + 1] = -3;
-                        break;
-                    default:
-                        // case 3 and values > 4 skip setting the second array element
-                        break;
-                }
-                (*count_ptr)++;
-            }
-
-            current_node_idx = node.next_node;
-        } while (current_node_idx > 0 && current_node_idx < MAX_SHIPS);
+        auto& view = world.ship_stacks;
+        view.stacks.clear();
+        view.members.clear();
+        std::vector<std::array<int16_t, 2>> entries;
+        const auto* context = &world;
+        for (const auto& group : groups) {
+            if (group.empty()) continue;
+            const auto first = static_cast<int16_t>(view.members.size());
+            const auto end = static_cast<int16_t>(view.members.size() + group.size());
+            view.stacks.push_back({first, end});
+            entries.clear();
+            for (const auto row : group) entries.push_back({row, Stack_Sort_Key(ship_slots::At(world, row))});
+            if (entries.size() > 1) Legacy_Qsort(entries.data(), entries.size(), sizeof(entries.front()), Compare_Ships_By_Type, &context);
+            for (const auto& entry : entries) view.members.push_back({world.ship_slots[entry[0]], entry[0], end});
+        }
     }
 
     static int __cdecl Compare_Ships_By_Type(void* context, const void* left_entry, const void* right_entry) {
@@ -368,13 +256,4 @@ namespace SHIPSTAK {
         return (int)right_ship.crew_experience - (int)left_ship.crew_experience;
     }
 
-    void __cdecl Delete_Ship_Stack(int16_t stack_idx) {
-        strings::Delete_Structure(
-            (int32_t)stack_idx,
-            MOX::ship_stack_start,
-            (int32_t)sizeof(MOX::ship_stack_start[0]),
-            (int32_t)MOX::ship_stack_count);
-
-        MOX::ship_stack_count--;
-    }
 } // namespace SHIPSTAK

@@ -2088,14 +2088,6 @@ struct s_ship_move_info {
     bool operator==(const s_ship_move_info&) const = default;
 };
 
-typedef struct s_ship_node s_ship_node, *Ps_ship_node;
-
-struct s_ship_node {
-    int16_t ship_idx;
-    int16_t next_node;
-    int8_t selected;
-};
-
 typedef struct s_smack_video s_smack_video, *Ps_smack_video;
 
 struct s_smack_video {

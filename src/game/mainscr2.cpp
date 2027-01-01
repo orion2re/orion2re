@@ -326,8 +326,7 @@ namespace MAINSCR2 {
             const auto owner = factions::From_Player(choice.player);
             for (int i = 0; i < MOX::fleet_box.count && i < std::ssize(MOX::fleet_movement_icon); ++i) {
                 const auto node = MOX::fleet_movement_icon[i].ship_node_idx;
-                if (node < 0 || node >= std::ssize(MOX::ship_node)) continue;
-                const auto* ship = game::Find_Legacy_Ship_At_Row(state, MOX::ship_node[node].ship_idx);
+                const auto* ship = game::Find_Legacy_Ship_At_Row(state, state.ship_stacks.Row(state, node));
                 if (ship && ship->id != game::NO_SHIP && ship->owner == owner && ship->status == 0 &&
                     ship->d.ship_type == type && ship->position.kind == game::e_ship_location::at_star &&
                     ship->position.target == game::e_ship_target::star && state.stars.contains(ship->position.star_id)) {

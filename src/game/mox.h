@@ -320,8 +320,6 @@ namespace MOX {
     extern int8_t just_moved_stack;
     extern int16_t first_fleet_movement_icon;
 
-    extern int16_t next_free_node;
-
     extern uint8_t main_palette_player_colors[MAX_PLAYERS];
 
     extern size_t h_string_ix[397];
@@ -608,13 +606,6 @@ namespace MOX {
 
     // Suggested name: MOX::orbit_to_satellite_type
     extern uint8_t orbit_to_satellite_type[10][5];
-
-    // Suggested name: MOX::ship_node
-    extern s_ship_node ship_node[MAX_SHIPS];
-
-    extern int16_t ship_stack_count;
-
-    extern int16_t ship_stack_start[MAX_SHIPS];
 
     extern std::set<game::id_ship> fleet_box_ship_ids;
 

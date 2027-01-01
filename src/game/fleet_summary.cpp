@@ -69,16 +69,16 @@ namespace FLT1 {
         return found_index;
     }
 
-    void __cdecl Restore_Current_Fleet_Summary() {
+    void Restore_Current_Fleet_Summary(const game::s_game_state& world) {
         MOX::galaxy_map_scanned_star = game::NO_STAR;
         MOX::scanned_small_ship = -1;
 
         if (MOX::small_ship_stack_ptr < 0 ||
-            MOX::small_ship_stack_ptr >= MOX::ship_stack_count) {
+            MOX::small_ship_stack_ptr >= world.ship_stacks.Count()) {
             return;
         }
 
-        int16_t node_idx = MOX::ship_stack_start[MOX::small_ship_stack_ptr];
+        int16_t node_idx = world.ship_stacks.Head(MOX::small_ship_stack_ptr);
         MOX::scanned_small_ship = F_Ship_Icon_From_Node_Ptr(node_idx);
     }
 

@@ -602,7 +602,7 @@ namespace OFFICER {
         palette::Set_Palette_Changes(0, 0xFF);
 
         if (Is_Fleet_Officer_Screen() && MOX::small_ship_stack_ptr > -1) {
-            int16_t ship_id = MOX::ship_stack_start[MOX::small_ship_stack_ptr];
+            int16_t ship_id = owner.world.ship_stacks.Head(MOX::small_ship_stack_ptr);
             KEN::Load_Player_Ship_Palette(owner.world, HACCESS::Ship_Stack_Owner(owner.world, ship_id));
         }
 
@@ -843,12 +843,12 @@ namespace OFFICER {
 
             if (MOX::small_ship_stack_ptr != -1 &&
                 HACCESS::Ship_Stack_Owner(world,
-                    MOX::ship_stack_start[MOX::small_ship_stack_ptr]) !=
+                    world.ship_stacks.Head(MOX::small_ship_stack_ptr)) !=
                     factions::From_Player(MOX::local_player)) {
                 MOX::small_ship_stack_ptr = -1;
             }
 
-            FLT1::Restore_Current_Fleet_Summary();
+            FLT1::Restore_Current_Fleet_Summary(world);
         } else {
             int16_t star_idx = game::Star_Slot(world, MOX::screen_handoff_star);
             if (star_idx == -1) {
@@ -952,7 +952,7 @@ namespace OFFICER {
                 uint32_t scan_res = Scan_Offscrn_Big_Icon_Fields(world, scanned_id, input, &b_scanned_id, &b_idx);
                 MOX::scanned_big_ship = b_scanned_id;
                 if (b_scanned_id > -1) {
-                    FLT1::Restore_Current_Fleet_Summary();
+                    FLT1::Restore_Current_Fleet_Summary(world);
                 }
                 if (scan_res == 0) {
                     MOX::draw_officer_to_back = 1;
@@ -1033,7 +1033,7 @@ namespace OFFICER {
                     if (Is_Fleet_Officer_Screen()) {
                         int16_t dummy_out;
                         MAINSCR::Cycle_Ship_Icons(owner.world, &MOX::small_ship_stack_ptr, &dummy_out, 1);
-                        FLT1::Restore_Current_Fleet_Summary();
+                        FLT1::Restore_Current_Fleet_Summary(world);
                         needs_help_reset = 1;
                         MOX::scanned_big_ship = -1;
                     } else {
@@ -1044,7 +1044,7 @@ namespace OFFICER {
                     if (Is_Fleet_Officer_Screen()) {
                         int16_t dummy_out;
                         MAINSCR::Cycle_Ship_Icons(owner.world, &MOX::small_ship_stack_ptr, &dummy_out, 0);
-                        FLT1::Restore_Current_Fleet_Summary();
+                        FLT1::Restore_Current_Fleet_Summary(world);
                         needs_help_reset = 1;
                         MOX::scanned_big_ship = -1;
                     } else {
@@ -1863,7 +1863,7 @@ namespace OFFICER {
         FLT1::Set_Small_Ship_Stack_Pointer(owner.world, 0);
 
         if (MOX::small_ship_stack_ptr != -1) {
-            int16_t stack_id = MOX::ship_stack_start[MOX::small_ship_stack_ptr];
+            int16_t stack_id = owner.world.ship_stacks.Head(MOX::small_ship_stack_ptr);
             if (HACCESS::Ship_Stack_Owner(owner.world, stack_id) != factions::From_Player(MOX::local_player)) {
                 MOX::small_ship_stack_ptr = -1;
             }
@@ -2072,7 +2072,7 @@ namespace OFFICER {
 
     void Print_Galmap_Scanned_Ship(const game::s_game_state& world, int16_t icon_idx) {
         int16_t ship_stack_head_node_idx = MOX::ship_icon[icon_idx].node_idx;
-        int16_t ship_idx = MOX::ship_node[ship_stack_head_node_idx].ship_idx;
+        int16_t ship_idx = world.ship_stacks.Row(world, ship_stack_head_node_idx);
         int16_t owner = static_cast<int16_t>((ship_slots::At(world, ship_idx).owner).code);
 
         fonts::Set_Outline_Color(0, 0);
@@ -2110,7 +2110,7 @@ namespace OFFICER {
             int16_t n_unknown, n_colony_ships, n_outposts, n_transports;
             int16_t hull_counts[6];
 
-            SYS::N_Ships_By_Type_In_Stack(world, MOX::ship_node, ship_stack_head_node_idx,
+            SYS::N_Ships_By_Type_In_Stack(world, ship_stack_head_node_idx,
                 &n_unknown, &n_colony_ships, &n_outposts, &n_transports, hull_counts);
 
             uint8_t player_palette_color = 0x49; // 'I'
@@ -3098,7 +3098,7 @@ namespace OFFICER {
                     } else {
                         bool diff = MOX::small_ship_stack_ptr != stack_id;
                         MOX::small_ship_stack_ptr = stack_id;
-                        FLT1::Restore_Current_Fleet_Summary();
+                        FLT1::Restore_Current_Fleet_Summary(world);
                         fleet_icon_ship_id_to_move = key;
                         if (const auto* focused = [&] { const auto entry = world.ships.find(key); return entry == world.ships.end() ? nullptr : &entry->second; }(); diff && focused) {
                             snprintf(msg_buf3, sizeof(msg_buf3), HAROLD::H_Message(HESTR_115_TRANSFERING_DISPLAY_TO), focused);

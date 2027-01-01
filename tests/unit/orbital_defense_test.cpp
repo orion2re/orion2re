@@ -36,21 +36,20 @@ namespace {
     }
 } // namespace
 
-DOCTEST_TEST_CASE("system summaries count linked ship roles and clamp oversized hulls") {
+DOCTEST_TEST_CASE("system summaries count visible ship roles and clamp oversized hulls") {
     game::s_game_state world;
     TEST_ORBITAL_DEFENSE::Reset_(world, 7, true);
     auto rows = test_ships::Rows(world);
     const uint8_t types[] = {SHIP_TYPE_COMBAT, SHIP_TYPE_COLONY, SHIP_TYPE_OUTPOST, SHIP_TYPE_TRANSPORT, SHIP_TYPE_COMBAT};
     for (int16_t i = 0; i < 5; ++i) {
         rows[i].d.ship_type = types[i];
-        MOX::ship_node[i].ship_idx = i;
-        MOX::ship_node[i].next_node = i == 4 ? -1 : i + 1;
     }
+    test_ships::Add_Visible_Stack(world, {0, 1, 2, 3, 4});
     rows[0].d.size = SHIP_SIZE_LARGE;
     rows[4].d.size = INT8_MAX;
     int16_t total, colonies, outposts, transports;
     int16_t sizes[SHIP_SIZE_DOOM_STAR + 1];
-    SYS::N_Ships_By_Type_In_Stack(world, MOX::ship_node, 0, &total, &colonies, &outposts, &transports, sizes);
+    SYS::N_Ships_By_Type_In_Stack(world, 0, &total, &colonies, &outposts, &transports, sizes);
     DOCTEST_CHECK(total == 5);
     DOCTEST_CHECK(colonies == 1);
     DOCTEST_CHECK(outposts == 1);

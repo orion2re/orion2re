@@ -384,7 +384,6 @@ namespace MOX {
     int16_t draw_main_screen_stencilled;
     int8_t just_moved_stack;
     int16_t first_fleet_movement_icon;
-    int16_t next_free_node;
     int16_t mid_star_x;
     int16_t mid_star_y;
     int16_t design_screen_replacement_item;
@@ -697,12 +696,6 @@ namespace MOX {
         {MAPGEN_SATELLITE_PLANET, MAPGEN_SATELLITE_PLANET, MAPGEN_SATELLITE_PLANET, MAPGEN_SATELLITE_PLANET, MAPGEN_SATELLITE_PLANET},
         {MAPGEN_SATELLITE_PLANET, MAPGEN_SATELLITE_PLANET, MAPGEN_SATELLITE_PLANET, MAPGEN_SATELLITE_PLANET, MAPGEN_SATELLITE_PLANET},
     };
-
-    s_ship_node ship_node[MAX_SHIPS];
-
-    int16_t ship_stack_count;
-
-    int16_t ship_stack_start[MAX_SHIPS];
 
     std::set<game::id_ship> fleet_box_ship_ids;
 

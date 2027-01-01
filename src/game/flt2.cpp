@@ -29,7 +29,7 @@ namespace FLT2 {
         if (owner < MAX_PLAYERS) {
             anim = MOX::fltscrn_small_ship_icon_seg[world.players[owner].color];
         } else {
-            int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
+            int16_t ship_idx = world.ship_stacks.Row(world, node_idx);
             int8_t ship_owner = (ship_slots::At(world, ship_idx).owner).code;
             anim = MOX::fltscrn_monster_ship_icon[ship_owner - MAX_PLAYERS];
         }
@@ -78,7 +78,7 @@ namespace FLT2 {
             MOX::old_first_fltscrn_icon = MOX::scroll_bar->first_visible_row;
             FLT2::Build_Fltscrn_Big_Icon_Fields(world, MOX::small_ship_stack_ptr, MOX::scroll_bar->first_visible_row);
 
-            int16_t ship_idx = MOX::ship_stack_start[MOX::small_ship_stack_ptr];
+            int16_t ship_idx = world.ship_stacks.Head(MOX::small_ship_stack_ptr);
             KEN::Load_Player_Ship_Palette(world, HACCESS::Ship_Stack_Owner(world, ship_idx));
         } else {
             if (OFFICER::fleet_icon_ship_id_to_move != game::NO_SHIP && MOX::n_fltscrn_big_icons > 1) {
@@ -161,7 +161,7 @@ namespace FLT2 {
         int16_t transports_count;
         int16_t ship_sizes[6];
 
-        SYS::N_Ships_By_Type_In_Stack(world, MOX::ship_node, ship_stack_head_node_idx,
+        SYS::N_Ships_By_Type_In_Stack(world, ship_stack_head_node_idx,
             &total_ships, &colony_ships_count, &outposts_count, &transports_count, ship_sizes);
 
         int16_t filter_status = FLT2::Get_Filter_Button_Status();
@@ -223,8 +223,8 @@ namespace FLT2 {
 
         MOX::n_fltscrn_big_icons_added = 0;
 
-        if (stack_idx >= 0 && stack_idx < MOX::ship_stack_count) {
-            next_node_idx = MOX::ship_stack_start[stack_idx];
+        if (stack_idx >= 0 && stack_idx < world.ship_stacks.Count()) {
+            next_node_idx = world.ship_stacks.Head(stack_idx);
         }
 
         if (MOX::n_fltscrn_big_icons > 0) {
@@ -241,7 +241,7 @@ namespace FLT2 {
         MOX::n_fltscrn_big_icons = 0;
 
         while (next_node_idx != -1 && MOX::n_fltscrn_big_icons < MAX_SHIPS) {
-            const auto* ship = game::Find_Legacy_Ship_At_Row(world, MOX::ship_node[next_node_idx].ship_idx);
+            const auto* ship = game::Find_Legacy_Ship_At_Row(world, world.ship_stacks.Row(world, next_node_idx));
             if (ship && FLT2::Ok_To_Add_Ship(*ship) && ship->status < 3) {
                 auto& icon = MOX::fltscrn_big_icon[MOX::n_fltscrn_big_icons];
                 icon.ship_key = ship->id;
@@ -253,7 +253,7 @@ namespace FLT2 {
                 }
                 MOX::n_fltscrn_big_icons++;
             }
-            next_node_idx = MOX::ship_node[next_node_idx].next_node;
+            next_node_idx = world.ship_stacks.Next(next_node_idx);
         }
 
         if (target_icon_idx != -1 && MOX::n_fltscrn_big_icons > 1) {
@@ -267,7 +267,7 @@ namespace FLT2 {
         MOX::fltscrn_stack_owner = game::NO_OWNER;
         if (MOX::small_ship_stack_ptr > -1) {
             MOX::fltscrn_stack_owner = HACCESS::Ship_Owner(world,
-                MOX::ship_node[MOX::ship_stack_start[MOX::small_ship_stack_ptr]].ship_idx);
+                world.ship_stacks.Row(world, world.ship_stacks.Head(MOX::small_ship_stack_ptr)));
         }
     }
 

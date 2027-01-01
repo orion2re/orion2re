@@ -38,7 +38,7 @@ namespace FLT {
                 icon_x = star_x[actual_star_idx] - icon_w;
                 icon_y = star_y[actual_star_idx] - 5 + icon_h;
             } else {
-                int16_t ship_idx = MOX::ship_node[MOX::ship_icon[i].node_idx].ship_idx;
+                int16_t ship_idx = world.ship_stacks.Row(world, MOX::ship_icon[i].node_idx);
                 int16_t scaled_x = HAROLD::Get_Scaled_Value(ship_slots::At(world, ship_idx).x);
                 int16_t scaled_y = HAROLD::Get_Scaled_Value(ship_slots::At(world, ship_idx).y);
 

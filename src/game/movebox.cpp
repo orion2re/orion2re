@@ -219,7 +219,7 @@ namespace MOVEBOX {
         }
 
         if (MOX::scanned_small_ship > -1) {
-            int16_t stack_id = HACCESS::Ship_Stack_From_Ship_Icon(MOX::scanned_small_ship);
+            int16_t stack_id = HACCESS::Ship_Stack_From_Ship_Icon(world, MOX::scanned_small_ship);
             if (stack_id > -1 && stack_id != MOX::small_ship_stack_ptr) {
                 MOVEBOX::Box_Fleet_Screen_Scanned_Ship();
             }

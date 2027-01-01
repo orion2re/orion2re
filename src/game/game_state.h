@@ -22,6 +22,7 @@
 #include "player_data.h"
 #include "report_data.h"
 #include "ship_data.h"
+#include "ship_stack_state.h"
 #include "star_data.h"
 
 namespace game {
@@ -66,6 +67,7 @@ namespace game {
         std::array<owner_slot, MAX_SHIPS> spare_ship_owners{};
         uint32_t next_ship_id = 0;
         std::array<uint64_t, MAX_SHIPS> ship_generations{};
+        mutable s_ship_stack_state ship_stacks;
 
         // Leaders
         std::array<s_leader_data, MAX_LEADERS> leaders{};
@@ -105,6 +107,15 @@ namespace game {
 
         bool operator==(const s_game_state&) const = default;
     };
+
+    inline int16_t s_ship_stack_state::Row(const s_game_state& world, int member) const {
+        if (!Has_Member(member)) return -1;
+        const auto [ship, row, end, selected] = members[member];
+        if (ship == NO_SHIP) return -1;
+        if (row >= 0 && static_cast<std::size_t>(row) < world.ship_slots.size() && world.ship_slots[row] == ship) return row;
+        const auto found = std::ranges::find(world.ship_slots, ship);
+        return found == world.ship_slots.end() ? -1 : static_cast<int16_t>(found - world.ship_slots.begin());
+    }
 
     struct s_game_runtime;
 

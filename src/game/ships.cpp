@@ -195,7 +195,7 @@ namespace SHIPS {
         HACCESS::Ship_Icon_Star_Id(world, ship_icon_idx);
 
         int16_t node_idx = MOX::ship_icon[ship_icon_idx].node_idx;
-        int16_t actual_ship_idx = MOX::ship_node[node_idx].ship_idx;
+        int16_t actual_ship_idx = world.ship_stacks.Row(world, node_idx);
         const auto* ship = &ship_slots::At(world, actual_ship_idx);
 
         int16_t star_id = HAROLD::XY_To_Star_Id(world, ship->x, ship->y);
@@ -394,7 +394,7 @@ namespace SHIPS {
 
     bool Enemy_Ship_Heading_Toward_Our_Colony(const game::s_game_state& world, int16_t node_idx) {
         bool result = false;
-        int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
+        int16_t ship_idx = world.ship_stacks.Row(world, node_idx);
 
         if (HACCESS::Ship_Owner(world, ship_idx) != factions::From_Player(MOX::local_player)) {
             const s_ship_data* ship = &ship_slots::At(world, ship_idx);
@@ -415,7 +415,7 @@ namespace SHIPS {
 
     void Do_Ship_Destination_Lines(const game::s_game_state& world) {
         for (int16_t i = MOX::ship_icon_count - 1; i >= 0; --i) {
-            int16_t ship_id = HACCESS::Ship_Icon_Ship_Id(i);
+            int16_t ship_id = HACCESS::Ship_Icon_Ship_Id(world, i);
             int16_t node_idx = MOX::ship_icon[i].node_idx;
             int16_t owner = HACCESS::Ship_Owner(world, ship_id).code;
             bool is_not_player_ship = (owner != legacy_world::Encode_Player_Slot(MOX::local_player));
@@ -483,7 +483,7 @@ namespace SHIPS {
         const char* format;
         uint32_t turns_left;
 
-        ship_idx = MOX::ship_node[node_idx].ship_idx;
+        ship_idx = world.ship_stacks.Row(world, node_idx);
         const auto owner = HACCESS::Ship_Stack_Owner(world, node_idx);
         pict_seg = SHIPS::Get_Ship_Icon_Pict_Seg(world, owner, 0);
 
@@ -505,7 +505,7 @@ namespace SHIPS {
     }
 
     void Get_Ship_Icon_Coords_In_Space(const game::s_game_state& world, int16_t ship_icon_idx, int16_t* x, int16_t* y) {
-        int16_t ship_id = HACCESS::Ship_Icon_Ship_Id(ship_icon_idx);
+        int16_t ship_id = HACCESS::Ship_Icon_Ship_Id(world, ship_icon_idx);
         int16_t zoom_level = HAROLD::Map_Scale_To_Zoom_Level();
 
         uint8_t* width_ptr = &MOX::ship_icon_width[zoom_level];
@@ -602,9 +602,6 @@ namespace SHIPS {
 
                     struct_::Swap_Structure(&MOX::ship_icon[idx1], &MOX::ship_icon[idx2], sizeof(s_ship_icon));
 
-                    int16_t temp_stack = MOX::ship_stack_start[idx1];
-                    MOX::ship_stack_start[idx1] = MOX::ship_stack_start[idx2];
-                    MOX::ship_stack_start[idx2] = temp_stack;
                 }
 
                 result = 1;
@@ -636,10 +633,10 @@ namespace SHIPS {
         MOX::ship_icon_count = 0;
         bool need_sort = false;
 
-        if (MOX::ship_stack_count > 0) {
-            for (int16_t stack_iter = 0; stack_iter < MOX::ship_stack_count; ++stack_iter) {
-                int16_t stack_id = MOX::ship_stack_start[stack_iter];
-                const auto ship_idx = MOX::ship_node[stack_id].ship_idx;
+        if (world.ship_stacks.Count() > 0) {
+            for (int16_t stack_iter = 0; stack_iter < world.ship_stacks.Count(); ++stack_iter) {
+                int16_t stack_id = world.ship_stacks.Head(stack_iter);
+                const auto ship_idx = world.ship_stacks.Row(world, stack_id);
                 const auto& ship = ship_slots::At(world, ship_idx);
                 const auto owner = HACCESS::Ship_Owner(world, ship_idx);
                 int16_t dest_star_id = HAROLD::XY_To_Star_Id(world, ship.x, ship.y);

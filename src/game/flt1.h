@@ -19,7 +19,7 @@ namespace FLT1 {
     int16_t __cdecl F_Ship_Icon_From_Node_Ptr(int16_t node_idx);
 
     /** Restores the current fleet as the active galaxy-map summary. */
-    void __cdecl Restore_Current_Fleet_Summary();
+    void Restore_Current_Fleet_Summary(const game::s_game_state& world);
 
     /** Draws ship destination lines for the requested fleet-screen layout.
      * @param screen_id Fleet-screen layout identifier used to choose the map viewport.

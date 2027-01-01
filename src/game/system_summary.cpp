@@ -7,7 +7,7 @@ namespace SYS {
         return (int)p1->y - (int)p2->y;
     }
 
-    void N_Ships_By_Type_In_Stack(const game::s_game_state& world, const s_ship_node* nodes, int16_t ship_node_idx,
+    void N_Ships_By_Type_In_Stack(const game::s_game_state& world, int16_t ship_node_idx,
         int16_t* total_count, int16_t* colony_ships_count, int16_t* outposts_count, int16_t* transports_count, int16_t* ship_sizes) {
         *total_count = 0;
         *colony_ships_count = 0;
@@ -15,9 +15,10 @@ namespace SYS {
         *transports_count = 0;
         memset(ship_sizes, 0, (SHIP_SIZE_DOOM_STAR + 1) * sizeof(int16_t));
 
-        while (ship_node_idx != -1) {
-            const auto& node = nodes[ship_node_idx];
-            const auto* const ship = &ship_slots::At(world, node.ship_idx);
+        for (; ship_node_idx >= 0; ship_node_idx = world.ship_stacks.Next(ship_node_idx)) {
+            const auto found = world.ships.find(world.ship_stacks.Ship(ship_node_idx));
+            if (found == world.ships.end()) continue;
+            const auto* ship = &found->second;
 
             int16_t size = (int16_t)ship->d.size;
             if (size > SHIP_SIZE_DOOM_STAR) {
@@ -42,7 +43,6 @@ namespace SYS {
             }
 
             (*total_count)++;
-            ship_node_idx = node.next_node;
         }
     }
 

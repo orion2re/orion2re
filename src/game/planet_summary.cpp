@@ -131,24 +131,10 @@ namespace PLNTSUM {
             return result;
         }
 
-        for (int16_t i = 0; i < (int16_t)MOX::ship_stack_count; ++i) {
-            int16_t node_idx = MOX::ship_stack_start[i];
-            bool done_traversing = false;
-            while (!done_traversing) {
-                if (node_idx == -1) {
-                    done_traversing = true;
-                } else {
-                    int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
-                    const auto& ship = ship_slots::At(state, ship_idx);
-                    if (game::Ship_Orbit_Row(state, ship.position) == star_idx) {
-                        if (ship.owner != owner) {
-                            done_traversing = true;
-                            result = true;
-                        }
-                    }
-                    node_idx = MOX::ship_node[node_idx].next_node;
-                }
-            }
+        for (const auto& member : state.ship_stacks.members) {
+            const auto found = state.ships.find(member.ship);
+            if (found != state.ships.end() && found->second.owner != owner &&
+                game::Ship_Orbit_Row(state, found->second.position) == star_idx) return true;
         }
 
         return result;
@@ -483,20 +469,20 @@ namespace PLNTSUM {
         found_outpost_ship = 0;
         bool stop_searching = false;
 
-        if (MOX::ship_stack_count <= 0) {
+        if (world.ship_stacks.Count() <= 0) {
             return;
         }
 
-        for (int16_t stack_idx = 0; stack_idx < (int16_t)MOX::ship_stack_count; ++stack_idx) {
+        for (int16_t stack_idx = 0; stack_idx < world.ship_stacks.Count(); ++stack_idx) {
             if (stop_searching) {
                 break;
             }
 
-            int16_t node_idx = MOX::ship_stack_start[stack_idx];
+            int16_t node_idx = world.ship_stacks.Head(stack_idx);
             bool stop_group = false;
 
             while (true) {
-                int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
+                int16_t ship_idx = world.ship_stacks.Row(world, node_idx);
                 s_ship_data* ship = &ship_slots::At(world, ship_idx);
 
                 bool can_order = HACCESS::Player_Can_Order_Ship(world, MOX::local_player, ship);
@@ -531,7 +517,7 @@ namespace PLNTSUM {
                     break;
                 }
 
-                node_idx = MOX::ship_node[node_idx].next_node;
+                node_idx = world.ship_stacks.Next(node_idx);
                 if (node_idx == -1) {
                     stop_group = true;
                     break;
@@ -548,18 +534,18 @@ namespace PLNTSUM {
         found_colony_ship = 0;
         found_outpost_ship = 0;
 
-        if (MOX::ship_stack_count > 0) {
-            for (int16_t stack_idx = 0; stack_idx < MOX::ship_stack_count; ++stack_idx) {
-                int16_t node_idx = MOX::ship_stack_start[stack_idx];
-                int16_t first_node_ship_idx = MOX::ship_node[node_idx].ship_idx;
+        if (world.ship_stacks.Count() > 0) {
+            for (int16_t stack_idx = 0; stack_idx < world.ship_stacks.Count(); ++stack_idx) {
+                int16_t node_idx = world.ship_stacks.Head(stack_idx);
+                int16_t first_node_ship_idx = world.ship_stacks.Row(world, node_idx);
 
                 if (HACCESS::Player_Can_Order_Ship(world, MOX::local_player, &ship_slots::At(world, first_node_ship_idx)) && node_idx != -1) {
                     bool stop_stack = false;
                     do {
-                        int16_t icon_id = HACCESS::Ship_Icon_Id_From_Node_Ptr(node_idx);
+                        int16_t icon_id = HACCESS::Ship_Icon_Id_From_Node_Ptr(world, node_idx);
                         ship_summary[n_ships_in_summary].ship_icon_id = icon_id;
 
-                        int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
+                            int16_t ship_idx = world.ship_stacks.Row(world, node_idx);
                         int16_t owner = HACCESS::Ship_Owner(world, ship_idx).code;
                         s_ship_data* ship = &ship_slots::At(world, ship_idx);
 
@@ -590,7 +576,7 @@ namespace PLNTSUM {
                         }
 
                         if (!stop_stack) {
-                            node_idx = MOX::ship_node[node_idx].next_node;
+                            node_idx = world.ship_stacks.Next(node_idx);
                             if (node_idx == -1) {
                                 stop_stack = true;
                             }

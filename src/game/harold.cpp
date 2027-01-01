@@ -639,14 +639,18 @@ namespace HAROLD {
         *monster_owner = 0;
         bool found = false;
 
-        for (int16_t i = 0; i < (int16_t)MOX::ship_stack_count; ++i) {
+        for (int16_t i = 0; i < world.ship_stacks.Count(); ++i) {
             if (found) {
                 break;
             }
 
-            int16_t node_idx = MOX::ship_stack_start[i];
+            int16_t node_idx = world.ship_stacks.Head(i);
             while (node_idx != -1) {
-                int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
+                int16_t ship_idx = world.ship_stacks.Row(world, node_idx);
+                if (ship_idx < 0) {
+                    node_idx = world.ship_stacks.Next(node_idx);
+                    continue;
+                }
                 const auto* ship = &ship_slots::At(world, ship_idx);
 
                 // Status 0 indicates the ship is active/available.
@@ -657,7 +661,7 @@ namespace HAROLD {
                     break;
                 }
 
-                node_idx = MOX::ship_node[node_idx].next_node;
+                node_idx = world.ship_stacks.Next(node_idx);
             }
         }
 

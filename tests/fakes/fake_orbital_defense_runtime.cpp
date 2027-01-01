@@ -15,7 +15,6 @@ namespace {
 } // namespace
 
 namespace MOX {
-    s_ship_node ship_node[MAX_SHIPS];
 }
 
 namespace AIBUILD {
@@ -66,7 +65,7 @@ namespace TEST_ORBITAL_DEFENSE {
     std::vector<const s_colony*> priced_colonies;
 
     void Reset_(game::s_game_state& world, int16_t preferred, bool large_ships) {
-        memset(MOX::ship_node, 0xff, sizeof(MOX::ship_node));
+        world.ship_stacks = {};
         test_colonies::Reset(world, 2);
         test_planets::Reset(world, 2);
         test_stars::Reset(world, 1);

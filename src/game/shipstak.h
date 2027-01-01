@@ -56,28 +56,8 @@ namespace SHIPSTAK {
     // ship: Ship record to inspect.
     bool __cdecl Ship_Has_Stealth_Device(const s_ship_data& ship);
 
-    // Returns the star/location id for the ship referenced by a stack node.
-    // node_idx: Ship-stack node index to resolve.
-
     // Builds ship stacks from active ships and sorts each resulting stack.
     void Find_Ship_Stacks(const game::s_game_state& world);
-
-    // Removes enemy ships from stacks when the current player cannot detect them.
-    void Remove_Non_Detected_Ships(const game::s_game_state& world);
-
-    // Unlinks one node from a stack.
-    // stack_idx: Stack containing the node.
-    // prev_node_idx: Previous node in the stack, or -1 for the head node.
-    // node_idx: Node to remove.
-    void __cdecl Delete_Ship_Node(int16_t stack_idx, int16_t prev_node_idx, int16_t node_idx);
-
-    // Removes an empty stack entry from the stack list.
-    // stack_idx: Stack list index to delete.
-    void __cdecl Delete_Ship_Stack(int16_t stack_idx);
-
-    // Sorts the ships in one stack by the generated type key.
-    // stack_start_idx: First node in the stack to sort.
-    void Sort_Ships_In_Stack(const game::s_game_state& world, int16_t stack_start_idx);
 
     // Sorts a list of combat ship indexes in fleet-stack order.
     void Sort_Combat_Ship_List(const game::s_game_state& world, int16_t* ship_list, int16_t ship_count);

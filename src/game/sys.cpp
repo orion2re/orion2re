@@ -989,7 +989,7 @@ namespace SYS {
     }
 
     s_animation_header* Buffer_Reload_System_Ships(const game::s_game_state& world, int16_t display_idx) {
-        int16_t node_ship_idx = MOX::ship_node[MOX::system_display_ships[display_idx].ship_idx].ship_idx;
+        int16_t node_ship_idx = world.ship_stacks.Row(world, MOX::system_display_ships[display_idx].ship_idx);
         int16_t owner_idx = HACCESS::Ship_Owner(world, node_ship_idx).code;
 
         if (owner_idx < MAX_PLAYERS) {
@@ -1091,8 +1091,7 @@ namespace SYS {
 
         const bool tagged = ship_node_num >= SHIP_NODE_UI_TAG_BASE;
         const auto node = tagged ? ship_node_num - SHIP_NODE_UI_TAG_BASE : ship_node_num;
-        if (node < 0 || node >= std::ssize(MOX::ship_node)) return;
-        const auto* ship = game::Find_Legacy_Ship_At_Row(world, MOX::ship_node[node].ship_idx);
+        const auto* ship = game::Find_Legacy_Ship_At_Row(world, world.ship_stacks.Row(world, node));
         if (!ship) return;
         if (tagged || ship->owner.code >= MAX_PLAYERS) {
             strlcpy(ship_name, ship->d.name, sizeof(ship_name));
@@ -1140,7 +1139,7 @@ namespace SYS {
                 static_cast<int8_t>(static_cast<uint8_t>(fonts::Get_Font_Height()) + 1);
 
             SYS::N_Ships_By_Type_In_Stack(
-                world, MOX::ship_node,
+                world,
                 node,
                 &unknown_count,
                 &group_a_count,
@@ -2114,7 +2113,7 @@ namespace SYS {
         if (MOX::ship_icon_count > 0) {
             for (int16_t ship_icon_index = 0; ship_icon_index < MOX::ship_icon_count; ++ship_icon_index) {
                 const int16_t node_idx = MOX::ship_icon[ship_icon_index].node_idx;
-                const int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
+                const int16_t ship_idx = world.ship_stacks.Row(world, node_idx);
                 const s_ship_data* const ship = &ship_slots::At(world, ship_idx);
 
                 if (game::Ship_Orbit_Row(world, ship->position) == system_idx && ship->status < 3) {

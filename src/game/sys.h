@@ -55,7 +55,7 @@ namespace SYS {
      * Counts ships reachable from a fleet's stack-head node.
      * @param ship_node_idx First node in the visible ship stack.
      */
-    void N_Ships_By_Type_In_Stack(const game::s_game_state& world, const s_ship_node* nodes, int16_t ship_node_idx,
+    void N_Ships_By_Type_In_Stack(const game::s_game_state& world, int16_t ship_node_idx,
         int16_t* total_count, int16_t* colony_ships_count, int16_t* outposts_count, int16_t* transports_count, int16_t* ship_sizes);
 
     /**

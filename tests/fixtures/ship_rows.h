@@ -1,5 +1,7 @@
 #pragma once
 
+#include <initializer_list>
+
 #include "game/ship_ids.h"
 
 namespace test_ships {
@@ -69,4 +71,12 @@ namespace test_ships {
     };
 
     inline s_rows Rows(game::s_game_state& state) { return {state}; }
+
+    inline void Add_Visible_Stack(game::s_game_state& state, std::initializer_list<int16_t> rows, bool selected = false) {
+        auto& view = state.ship_stacks;
+        const auto first = static_cast<int16_t>(view.members.size());
+        const auto end = static_cast<int16_t>(first + rows.size());
+        view.stacks.push_back({first, end});
+        for (const auto row : rows) view.members.push_back({state.ship_slots.at(row), row, end, selected});
+    }
 }

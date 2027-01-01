@@ -793,7 +793,7 @@ namespace PLNTSUM {
 
             int16_t ship_icon_id = PLNTSUM::ship_summary[i].ship_icon_id;
             int16_t node_idx = MOX::ship_icon[ship_icon_id].node_idx;
-            int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
+            int16_t ship_idx = world.ship_stacks.Row(world, node_idx);
             const auto* ship_ptr = &ship_slots::At(world, ship_idx);
 
             if (ship_ptr->position.kind != game::e_ship_location::at_star) {

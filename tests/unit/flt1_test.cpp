@@ -61,29 +61,32 @@ DOCTEST_TEST_CASE("scrap confirmation follows a reordered ship but rejects its r
 }
 
 DOCTEST_TEST_CASE("current fleet summary follows the selected stack") {
+    game::s_game_state world;
     MOX::ship_icon_count = 2;
-    MOX::ship_stack_count = 2;
     MOX::small_ship_stack_ptr = 1;
-    MOX::ship_stack_start[1] = 42;
-    MOX::ship_icon[0].node_idx = 7;
-    MOX::ship_icon[1].node_idx = 42;
+    test_ships::Rows(world).Set_Key_At_Row(0, game::id_ship{7});
+    test_ships::Rows(world).Set_Key_At_Row(1, game::id_ship{42});
+    test_ships::Add_Visible_Stack(world, {0});
+    test_ships::Add_Visible_Stack(world, {1});
+    MOX::ship_icon[0].node_idx = 0;
+    MOX::ship_icon[1].node_idx = 1;
     MOX::scanned_small_ship = 0;
     MOX::galaxy_map_scanned_star = game::id_star{70000};
 
-    FLT1::Restore_Current_Fleet_Summary();
+    FLT1::Restore_Current_Fleet_Summary(world);
 
     DOCTEST_CHECK(MOX::scanned_small_ship == 1);
     DOCTEST_CHECK(MOX::galaxy_map_scanned_star == game::NO_STAR);
 }
 
 DOCTEST_TEST_CASE("current fleet summary clears invalid stack state") {
+    game::s_game_state world;
     MOX::ship_icon_count = 1;
-    MOX::ship_stack_count = 1;
     MOX::small_ship_stack_ptr = -1;
     MOX::scanned_small_ship = 0;
     MOX::galaxy_map_scanned_star = game::id_star{70000};
 
-    FLT1::Restore_Current_Fleet_Summary();
+    FLT1::Restore_Current_Fleet_Summary(world);
 
     DOCTEST_CHECK(MOX::scanned_small_ship == -1);
     DOCTEST_CHECK(MOX::galaxy_map_scanned_star == game::NO_STAR);

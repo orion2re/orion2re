@@ -1237,6 +1237,7 @@ namespace SAVEGAME {
         const auto prior_stardate = world.stardate;
         const auto prior_random_seed = world.random_seed;
         const auto prior_rules = world.rules;
+        auto prior_ship_stacks = world.ship_stacks;
         const auto prior_spare_ship_owners = world.spare_ship_owners;
         const auto prior_ship_generations =
             std::make_unique<decltype(world.ship_generations)>(world.ship_generations);
@@ -1262,6 +1263,7 @@ namespace SAVEGAME {
             prior->creation_budget = prior_creation;
             prior->leaders = prior_leaders;
             prior->ship_generations = *prior_ship_generations;
+            prior->ship_stacks = std::move(prior_ship_stacks);
             world = std::move(*prior);
             game::current_session = prior_session;
         };

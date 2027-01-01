@@ -80,7 +80,7 @@ namespace FLEETPOP {
 
     void Fleet_Box_Data(const game::s_game_state& world, int16_t icon_count);
 
-    int16_t __cdecl Fleet_Buttons_Chosen();
+    int16_t Fleet_Buttons_Chosen(const game::s_game_state& world);
     bool At_Least_One_Ship_Of_Type_Selected(const game::s_game_state& world, int16_t ship_type);
 
     /** Marks all selectable fleet icons as selected or unselected, with optional auto-select filtering. */
@@ -92,7 +92,7 @@ namespace FLEETPOP {
     /** Restores ship-node selection flags from the saved fleet-icon bitfield. */
     void Reload_Ship_Selection_Status(const game::s_game_state& world);
 
-    int16_t __cdecl First_Unselected_Icon();
+    int16_t First_Unselected_Icon(const game::s_game_state& world);
 
     /** Saves ship-node selection flags into the fleet-icon selection bitfield. */
     void Save_Ship_Selection_Status(const game::s_game_state& world);
@@ -105,9 +105,9 @@ namespace FLEETPOP {
 
     bool Can_Select_Fleet_Box_Ship(const game::s_game_state& world, int16_t icon_index);
 
-    int16_t __cdecl Icon_Selection_Status(int16_t icon_field_id);
+    int16_t Icon_Selection_Status(const game::s_game_state& world, int16_t icon_field_id);
 
-    void __cdecl Clear_Ship_Node_Selection_Flags();
+    void Clear_Ship_Node_Selection_Flags(const game::s_game_state& world);
 
     void Reload_Fleet_Box_Palette(const game::s_game_state& world, game::owner_slot owner);
 

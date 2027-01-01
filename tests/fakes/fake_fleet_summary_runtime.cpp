@@ -15,8 +15,6 @@ namespace {
 
 namespace MOX {
     int16_t ship_icon_count;
-    int16_t ship_stack_count;
-    int16_t ship_stack_start[MAX_SHIPS];
     s_ship_icon ship_icon[SHIP_ICON_COUNT];
     int16_t small_ship_stack_ptr;
     int16_t scanned_small_ship;

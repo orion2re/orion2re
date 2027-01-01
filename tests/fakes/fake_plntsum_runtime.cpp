@@ -26,14 +26,11 @@ namespace MOX {
     s_animation_header* screen_seg = nullptr;
 
     int16_t scanned_field;
-    int16_t ship_stack_count;
 
     int8_t global_var;
     s_ship_move_info g_ship_move_info;
     size_t h_string_ix[397];
     std::vector<char> h_strings = {'t', 'e', 's', 't', '\0'};
-    int16_t ship_stack_start[MAX_SHIPS];
-    s_ship_node ship_node[MAX_SHIPS];
 } // namespace MOX
 
 namespace TEST_PLNTSUM {
@@ -76,8 +73,6 @@ namespace TEST_PLNTSUM {
         moved_ship = -1;
         moved_to_star = -1;
         memset(summary, 0xFF, sizeof(summary));
-        memset(MOX::ship_stack_start, 0xFF, sizeof(MOX::ship_stack_start));
-        memset(MOX::ship_node, 0xFF, sizeof(MOX::ship_node));
         for (auto& [id, planet] : world.planets) {
             planet.colony_id = game::NO_COLONY;
             planet.planet_type = PLANET_TYPE_ASTEROID;
@@ -87,7 +82,7 @@ namespace TEST_PLNTSUM {
         }
         MOX::local_player = game::id_player{0};
         test_planets::Resize_Dense(0, world);
-        MOX::ship_stack_count = 0;
+        world.ship_stacks = {};
         ship_slots::Resize(world, 0);
         world.next_ship_id = 0;
         test_stars::Resize(0, world);
@@ -184,8 +179,8 @@ namespace HACCESS {
         return TEST_PLNTSUM::can_select_ship && factions::Player(ship->owner) == player && ship->status < 3;
     }
 
-    int16_t __cdecl Ship_Icon_Id_From_Node_Ptr(int16_t node_idx) {
-        return MOX::ship_node[node_idx].ship_idx;
+    int16_t Ship_Icon_Id_From_Node_Ptr(const game::s_game_state& world, int16_t node_idx) {
+        return world.ship_stacks.Row(world, node_idx);
     }
 
     game::id_star Nearest_Friendly_Star(game::s_game_state& world, game::id_ship, game::id_player) {

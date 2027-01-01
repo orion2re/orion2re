@@ -608,7 +608,7 @@ namespace MAINSCR {
         }
 
         int16_t ship_stack_node = HACCESS::Node_Ptr_From_Ship_Stack(world, MOX::fleet_box_ship_stack);
-        int16_t ship_icon_id = HACCESS::Ship_Icon_Id_From_Node_Ptr(ship_stack_node);
+        int16_t ship_icon_id = HACCESS::Ship_Icon_Id_From_Node_Ptr(world, ship_stack_node);
 
         SHIPS::Get_Ship_Icon_Coords(world, ship_icon_id, &x, &y);
 
@@ -994,7 +994,7 @@ namespace MAINSCR {
 
         if (MOVEBOX::Fleet_Box_Selected()) {
             int16_t node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(world, MOX::fleet_box_ship_stack);
-            selected_icon_id = HACCESS::Ship_Icon_Id_From_Node_Ptr(node_ptr);
+            selected_icon_id = HACCESS::Ship_Icon_Id_From_Node_Ptr(world, node_ptr);
         }
 
         for (int16_t i = MOX::ship_icon_count - 1; i >= 0; --i) {
@@ -1783,7 +1783,7 @@ namespace MAINSCR {
 
         for (int16_t i = 0; i < MOX::ship_icon_count; ++i) {
             s_ship_icon* icon = &MOX::ship_icon[i];
-            int16_t ship_idx = MOX::ship_node[icon->node_idx].ship_idx;
+            int16_t ship_idx = world.ship_stacks.Row(world, icon->node_idx);
 
             const auto owner = HACCESS::Ship_Owner(world, ship_idx);
             s_animation_header* anim = SHIPS::Get_Ship_Icon_Pict_Seg(world, owner, 0);
@@ -1813,7 +1813,7 @@ namespace MAINSCR {
         MOX::eta_star_id = game::NO_STAR;
 
         HACCESS::Clear_Fleet_Box_Selected_Ship_Status();
-        FLEETPOP::Clear_Ship_Node_Selection_Flags();
+        FLEETPOP::Clear_Ship_Node_Selection_Flags(owner.world);
 
         MOX::first_time = 1;
         MOX::just_moved_stack = 0;
@@ -1830,11 +1830,11 @@ namespace MAINSCR {
             MAINSCR::Draw_Mini_Main_Offscreen(owner);
             MOX::first_node_ptr_in_stack_ = -1;
         } else if (MOVEBOX::Fleet_Box_Selected()) {
-            old_stack_owner = HACCESS::Ship_Stack_Owner(owner.world, MOX::ship_stack_start[MOX::fleet_box_ship_stack]);
+            old_stack_owner = HACCESS::Ship_Stack_Owner(owner.world, owner.world.ship_stacks.Head(MOX::fleet_box_ship_stack));
         }
 
         MOX::moveable_box[2].id = 1;
-        MOX::fleet_box_ship_stack = HACCESS::Ship_Stack_From_Ship_Icon(ship_icon_id);
+        MOX::fleet_box_ship_stack = HACCESS::Ship_Stack_From_Ship_Icon(owner.world, ship_icon_id);
 
         if (MOX::fleet_box_ship_stack == -1) {
             MOVEBOX::Vanish_Fleet_Movement_Box();
@@ -1847,7 +1847,7 @@ namespace MAINSCR {
             MOX::draw_expanding_box = 1;
         }
 
-        const auto new_stack_owner = HACCESS::Ship_Stack_Owner(owner.world, MOX::ship_stack_start[MOX::fleet_box_ship_stack]);
+        const auto new_stack_owner = HACCESS::Ship_Stack_Owner(owner.world, owner.world.ship_stacks.Head(MOX::fleet_box_ship_stack));
         if (new_stack_owner != old_stack_owner || MOX::mainscr_palette != 2) {
             if (HAROLD::set_fade_for_first_fltpop == 0) {
                 fields::Disable_Draw_All_Fields();
@@ -1900,7 +1900,7 @@ namespace MAINSCR {
 
     void Draw_Fleet_Box_Selected_Ship_Seg(const game::s_game_state& world) {
         int16_t node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(world, MOX::fleet_box_ship_stack);
-        int16_t ship_icon_id = HACCESS::Ship_Icon_Id_From_Node_Ptr(node_ptr);
+        int16_t ship_icon_id = HACCESS::Ship_Icon_Id_From_Node_Ptr(world, node_ptr);
 
         const auto owner = HACCESS::Ship_Icon_Owner(world, ship_icon_id);
         s_animation_header* anim = SHIPS::Get_Ship_Icon_Pict_Seg(world, owner, 1);
@@ -2334,15 +2334,15 @@ namespace MAINSCR {
      * Otherwise, it searches the entire stack.
      */
     int16_t Get_Ship_Stack_For_Officers_Screen(const game::s_game_state& world) {
-        int16_t first_stack_idx = MOX::ship_stack_start[0];
+        int16_t first_stack_idx = world.ship_stacks.Head(0);
 
         if (first_stack_idx > -1) {
-            int16_t ship_idx = MOX::ship_node[first_stack_idx].ship_idx;
+            int16_t ship_idx = world.ship_stacks.Row(world, first_stack_idx);
 
             if ((ship_slots::At(world, ship_idx).owner).code != legacy_world::Encode_Player_Slot(MOX::local_player)) {
-                for (int16_t i = 0; i < MOX::ship_stack_count; ++i) {
-                    int16_t current_stack_idx = MOX::ship_stack_start[i];
-                    int16_t current_ship_idx = MOX::ship_node[current_stack_idx].ship_idx;
+                for (int16_t i = 0; i < world.ship_stacks.Count(); ++i) {
+                    int16_t current_stack_idx = world.ship_stacks.Head(i);
+                    int16_t current_ship_idx = world.ship_stacks.Row(world, current_stack_idx);
 
                     if ((ship_slots::At(world, current_ship_idx).owner).code == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                         return current_stack_idx;
@@ -2451,9 +2451,9 @@ namespace MAINSCR {
                 int16_t movement_icon_idx = MOX::fleet_movement_box_ptr[box_ptr_idx];
                 int16_t node_idx = MOX::fleet_movement_icon[movement_icon_idx].ship_node_idx;
 
-                const auto* ship = game::Find_Legacy_Ship_At_Row(world, MOX::ship_node[node_idx].ship_idx);
+                const auto* ship = game::Find_Legacy_Ship_At_Row(world, world.ship_stacks.Row(world, node_idx));
                 if (ship && MAINSCR::Ship_Can_Be_Selected(world, *ship)) {
-                    MOX::ship_node[node_idx].selected = (int8_t)MAINSCR::fltpop_field_selection_status;
+                    world.ship_stacks.Select(node_idx, MAINSCR::fltpop_field_selection_status != 0);
                 }
             }
             box_ptr_idx++;
@@ -2488,6 +2488,7 @@ namespace MAINSCR {
     }
 
     void Redraw_Main_Screen(game::s_game& owner, uint8_t redraw_full) {
+        const auto& world = owner.world;
         if (redraw_full != 0) {
             ERIC::Fast_Fade_Out(owner);
             video::Set_Page_Off();
@@ -2502,7 +2503,7 @@ namespace MAINSCR {
             if (MOVEBOX::Fleet_Box_Selected()) {
                 if (HACCESS::Get_Stack_Start_From_Saved_Ship_Array(owner.world) != 0) {
                     int16_t ship_stack_idx = MOX::fleet_box_ship_stack;
-                    int16_t ship_id = MOX::ship_stack_start[ship_stack_idx];
+                    int16_t ship_id = world.ship_stacks.Head(ship_stack_idx);
                     FLEETPOP::Reload_Fleet_Box_Palette(owner.world, HACCESS::Ship_Stack_Owner(owner.world, ship_id));
                 } else {
                     MOVEBOX::Vanish_Fleet_Movement_Box();
@@ -2516,7 +2517,7 @@ namespace MAINSCR {
             if (MOVEBOX::Fleet_Box_Selected()) {
                 if (HACCESS::Get_Stack_Start_From_Saved_Ship_Array(owner.world) != 0) {
                     int16_t ship_stack_idx = MOX::fleet_box_ship_stack;
-                    int16_t ship_id = MOX::ship_stack_start[ship_stack_idx];
+                    int16_t ship_id = world.ship_stacks.Head(ship_stack_idx);
                     const auto stack_owner = HACCESS::Ship_Stack_Owner(owner.world, ship_id);
 
                     video::Set_Page_Off();
@@ -2758,7 +2759,7 @@ namespace MAINSCR {
                 return;
             }
 
-            int16_t ship_idx = MOX::ship_node[MOX::ship_icon[i].node_idx].ship_idx;
+            int16_t ship_idx = world.ship_stacks.Row(world, MOX::ship_icon[i].node_idx);
             const auto owner = HACCESS::Ship_Owner(world, ship_idx);
             s_animation_header* pict_seg = SHIPS::Get_Ship_Icon_Pict_Seg(world, owner, 0);
 
@@ -3216,7 +3217,7 @@ namespace MAINSCR {
                         MOVEBOX::Vanish_System_Display_Box();
                     } else if (box_idx == 2) {
                         HACCESS::Clear_Fleet_Box_Selected_Ship_Status();
-                        FLEETPOP::Clear_Ship_Node_Selection_Flags();
+                        FLEETPOP::Clear_Ship_Node_Selection_Flags(world);
                         MOX::draw_main_screen_to_back = 1;
                         MOVEBOX::Vanish_Fleet_Movement_Box();
                     } else {
@@ -3260,7 +3261,7 @@ namespace MAINSCR {
                 }
 
                 if (input_field == MOX::fleet_movement_all_button) {
-                    if (MOX::fleet_movement_icons_on == 1 || FLEETPOP::Fleet_Buttons_Chosen() == MOX::fleet_box.count) {
+                    if (MOX::fleet_movement_icons_on == 1 || FLEETPOP::Fleet_Buttons_Chosen(world) == MOX::fleet_box.count) {
                         FLEETPOP::Set_Fleet_Movement_Icon_Selections(world, 0, 0);
                         HACCESS::Clear_Fleet_Box_Selected_Ship_Status();
                         MOX::eta_star_id = game::NO_STAR;
@@ -3315,7 +3316,7 @@ namespace MAINSCR {
                 }
 
                 if (MOX::fleet_box.engage_btn_active != 0 && MOX::fleet_box_engage_button == input_field) {
-                    int16_t star_id = HACCESS::Ship_Stack_Star_Id(world, MOX::ship_stack_start[MOX::fleet_box_ship_stack]);
+                    int16_t star_id = HACCESS::Ship_Stack_Star_Id(world, world.ship_stacks.Head(MOX::fleet_box_ship_stack));
                     if (star_id > -1 && star_id < std::ssize(world.stars)) {
                         world.stars.at(game::Star_Key_At_Slot(world, star_id)).ignore_combat_ships.reset(MOX::local_player);
                     }
@@ -3415,7 +3416,7 @@ namespace MAINSCR {
         bool found_icon = false;
 
         if (MOX::fleet_box_ship_stack > 0 && MOX::fleet_box_ship_stack < MAX_SHIPS && MOVEBOX::Fleet_Box_Selected()) {
-            target_player_num = HACCESS::Ship_Stack_Owner(world, MOX::ship_stack_start[MOX::fleet_box_ship_stack]);
+            target_player_num = HACCESS::Ship_Stack_Owner(world, world.ship_stacks.Head(MOX::fleet_box_ship_stack));
         } else {
             target_player_num = factions::From_Player(MOX::local_player);
         }
@@ -3426,9 +3427,9 @@ namespace MAINSCR {
             // Search from current position
             if (direction == 0 /* Forward */) {
                 stack_idx++;
-                while (stack_idx < MOX::ship_stack_count) {
-                    start_node_idx = MOX::ship_stack_start[stack_idx];
-                    int16_t ship_idx = MOX::ship_node[start_node_idx].ship_idx;
+                while (stack_idx < world.ship_stacks.Count()) {
+                    start_node_idx = world.ship_stacks.Head(stack_idx);
+                    int16_t ship_idx = world.ship_stacks.Row(world, start_node_idx);
                     if (HACCESS::Ship_Owner(world, ship_idx) == target_player_num && ship_slots::At(world, ship_idx).status < 3) {
                         found_stack = true;
                         result_stack_idx = stack_idx;
@@ -3439,8 +3440,8 @@ namespace MAINSCR {
             } else /* Backward */ {
                 stack_idx--;
                 while (stack_idx > -1) {
-                    start_node_idx = MOX::ship_stack_start[stack_idx];
-                    int16_t ship_idx = MOX::ship_node[start_node_idx].ship_idx;
+                    start_node_idx = world.ship_stacks.Head(stack_idx);
+                    int16_t ship_idx = world.ship_stacks.Row(world, start_node_idx);
                     if (HACCESS::Ship_Owner(world, ship_idx) == target_player_num && ship_slots::At(world, ship_idx).status < 3) {
                         found_stack = true;
                         result_stack_idx = stack_idx;
@@ -3454,9 +3455,9 @@ namespace MAINSCR {
             if (!found_stack) {
                 if (direction == 0 /* Forward */) {
                     stack_idx = 0;
-                    while (stack_idx < MOX::ship_stack_count) {
-                        start_node_idx = MOX::ship_stack_start[stack_idx];
-                        int16_t ship_idx = MOX::ship_node[start_node_idx].ship_idx;
+                    while (stack_idx < world.ship_stacks.Count()) {
+                        start_node_idx = world.ship_stacks.Head(stack_idx);
+                        int16_t ship_idx = world.ship_stacks.Row(world, start_node_idx);
                         if (HACCESS::Ship_Owner(world, ship_idx) == target_player_num && ship_slots::At(world, ship_idx).status < 3) {
                             found_stack = true;
                             result_stack_idx = stack_idx;
@@ -3465,10 +3466,10 @@ namespace MAINSCR {
                         stack_idx++;
                     }
                 } else /* Backward */ {
-                    stack_idx = MOX::ship_stack_count - 1;
+                    stack_idx = world.ship_stacks.Count() - 1;
                     while (stack_idx > (*current_stack_idx_ptr - 1)) {
-                        start_node_idx = MOX::ship_stack_start[stack_idx];
-                        int16_t ship_idx = MOX::ship_node[start_node_idx].ship_idx;
+                        start_node_idx = world.ship_stacks.Head(stack_idx);
+                        int16_t ship_idx = world.ship_stacks.Row(world, start_node_idx);
                         if (HACCESS::Ship_Owner(world, ship_idx) == target_player_num && ship_slots::At(world, ship_idx).status < 3) {
                             found_stack = true;
                             result_stack_idx = stack_idx;

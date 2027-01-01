@@ -2938,7 +2938,7 @@ namespace MAINPUPS {
             }
 
             if (scanned_ship_icon > -1) {
-                int16_t ship_id = HACCESS::System_Ship_Scanned_To_Ship_Id(scanned_ship_icon);
+                int16_t ship_id = HACCESS::System_Ship_Scanned_To_Ship_Id(world, scanned_ship_icon);
                 const auto owner_slot = ship_slots::At(world, ship_id).owner;
                 const auto ship_owner = factions::Player(owner_slot);
 

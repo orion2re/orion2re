@@ -62,10 +62,8 @@ struct s_planet_summary_fixture {
         ship.owner = game::owner_slot{static_cast<int>(side)};
         ship.position = legacy_world::Decode_Stored_Ship_Location(location, std::ssize(world.stars));
         ship.status = 0;
-        MOX::ship_stack_count = 1;
-        MOX::ship_stack_start[0] = 0;
-        MOX::ship_node[0].ship_idx = 0;
-        MOX::ship_node[0].next_node = -1;
+        world.ship_stacks = {};
+        test_ships::Add_Visible_Stack(world, {0});
     }
 
     int16_t Add_Orderable_Ship(int16_t type, int16_t planet_idx = -1, bool moving = false) {
@@ -81,9 +79,7 @@ struct s_planet_summary_fixture {
         ship->x = moving ? 42 : 0;
         ship->y = moving ? 24 : 0;
         ship->colonization_target = SERIAL::Decode_Legacy_Planet_Reference(planet_idx);
-        MOX::ship_stack_start[MOX::ship_stack_count++] = ship_idx;
-        MOX::ship_node[ship_idx].ship_idx = ship_idx;
-        MOX::ship_node[ship_idx].next_node = -1;
+        test_ships::Add_Visible_Stack(world, {ship_idx});
         return ship_idx;
     }
 
@@ -191,7 +187,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_planet_summary_fixture, "destroyed occupants no long
     test_ships::Rows(world)[0].status = 5;
     test_ships::Rows(world)[0].position = game::NO_SHIP_LOCATION;
     Check_List({2, 3, 4});
-    MOX::ship_stack_count = 0;
+    world.ship_stacks = {};
     Check_List({2, 3, 4});
     // Reopening the screen rebuilds exploration flags after the destruction.
     PLNTSUM::Set_Planet_Explored_Flags(world);

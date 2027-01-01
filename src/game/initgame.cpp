@@ -16,6 +16,7 @@ namespace INITGAME {
         orion2re::lua::game::Reset_Ship_Generations(world);
         world.ships.clear();
         world.ship_slots.clear();
+        world.ship_stacks = {};
         world.spare_ship_owners.fill({});
         world.creation_budget = {};
         // Setup is host-only. Issue multiplayer allowances after the initial galaxy exists.

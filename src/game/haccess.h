@@ -21,7 +21,7 @@ namespace HACCESS {
     /** Returns the ship icon index that contains the given ship-node index.
      * @param ship_node_idx Ship-node index to search for.
      */
-    int16_t __cdecl Ship_Icon_Id_From_Node_Ptr(int16_t ship_node_idx);
+    int16_t Ship_Icon_Id_From_Node_Ptr(const game::s_game_state& world, int16_t ship_node_idx);
 
     /** Returns the owning player index for a ship icon.
      * @param icon_idx Ship icon index.
@@ -40,7 +40,7 @@ namespace HACCESS {
 
 
 
-    bool __cdecl Fleet_Movement_Icon_Selected(int16_t icon_idx);
+    bool Fleet_Movement_Icon_Selected(const game::s_game_state& world, int16_t icon_idx);
 
 
     char* Get_Planet_Name(const game::s_game_state& state, game::id_planet id);
@@ -66,7 +66,7 @@ namespace HACCESS {
 
     game::owner_slot Ship_Stack_Owner(const game::s_game_state& world, int16_t stack_idx);
 
-    int16_t __cdecl Ship_Stack_From_Ship_Icon(int16_t ship_icon_id);
+    int16_t Ship_Stack_From_Ship_Icon(const game::s_game_state& world, int16_t ship_icon_id);
 
     int16_t __cdecl Weapons_Index_From_Tech_App(int16_t tech_app_id);
 
@@ -90,7 +90,7 @@ namespace HACCESS {
 
     int16_t Ship_Icon_Star_Id(const game::s_game_state& world, int16_t ship_icon_idx);
 
-    int16_t __cdecl Ship_Icon_Ship_Id(int16_t icon_idx);
+    int16_t Ship_Icon_Ship_Id(const game::s_game_state& world, int16_t icon_idx);
 
     void Build_Saved_Ship_Array(const game::s_game_state& world);
 
@@ -111,7 +111,7 @@ namespace HACCESS {
 
     void Set_All_Colony_Auto_Select_Flags(game::s_game_state& world);
 
-    int16_t __cdecl System_Ship_Scanned_To_Ship_Id(int16_t ship_node_idx);
+    int16_t System_Ship_Scanned_To_Ship_Id(const game::s_game_state& world, int16_t ship_node_idx);
 
     void Set_Hotseat_Fleet_Box_To_Last_Stack(game::s_game_state& world, game::id_player player);
 
