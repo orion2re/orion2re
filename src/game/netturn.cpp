@@ -84,7 +84,7 @@ namespace NETTURN {
         s_net_chat chat_buffer;
         s_net_election_msg election_msg;
 
-        CMBTFIR2::Save_Artemis_Random_Seed(world.random_seed);
+        owner.combat_progress.artemis_random_seed = world.random_seed;
 
         if (legacy_world::Encode_Player_Slot(world.players.at(MOX::local_player.id).surrender_to) != -1) {
             NETMOX::Human_Surrenders(owner, MOX::local_player);

@@ -19,11 +19,11 @@ namespace {
             weapon.status = 0;
         }
         if (ship.special_status_flag == 1) {
-            if (cloak_owner) CMBTSPEC::Draw_Cloak(*cloak_owner, source, 2);
+            if (cloak_owner) CMBTSPEC::Draw_Cloak(combat, *cloak_owner, source, 2);
             ship.special_status_flag = 2;
             COMBAT1::Recalculate_Combat_Ship(world, combat, source);
         } else if (ship.special_status_flag == 4) {
-            if (cloak_owner) CMBTSPEC::Draw_Cloak(*cloak_owner, source, 5);
+            if (cloak_owner) CMBTSPEC::Draw_Cloak(combat, *cloak_owner, source, 5);
             ship.special_status_flag = 6;
         }
     }
@@ -52,7 +52,7 @@ namespace CMBTFIR2 {
             const auto arc_mask = CMBTDRW1::Get_Weapon_Arc(bearing);
             const auto range = CMBTAI::Range_To_XY_With_Offset(defender, flyer.x, flyer.y, offset_x, offset_y);
             if (!Source_Destroyed(defender, ship_idx) && Slot_Ready(weapon, arc_mask, WEAPON_TYPE_BEAM) &&
-                CMBTFIRE::Weapon_Within_Range(defender, false, weapon.weapon_id, weapon.specials, range) &&
+                CMBTFIRE::Weapon_Within_Range(combat, defender, false, weapon.weapon_id, weapon.specials, range) &&
                 CMBTFIRE::Flyer_Is_Legal_For_Weapon(flyer.type, weapon.weapon_id, weapon.specials)) {
                 Prepare_Weapon_Slot(world, combat, ship_idx, weapon, nullptr);
                 int16_t pending_kills = 0;
@@ -78,7 +78,7 @@ namespace CMBTFIRE {
         weapon.shots_left = 0;
     }
 
-    void Draw_Energy_Absorber(const game::s_game_state& world, int16_t ship_idx, int16_t x, int16_t y) {
+    void Draw_Energy_Absorber(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t x, int16_t y) {
         int16_t lbx_entry;
         s_animation_header* seg;
         int16_t frame_count;
@@ -86,7 +86,7 @@ namespace CMBTFIRE {
         int frame;
         int16_t width, height;
 
-        int8_t size_class = MOX::combat_data[ship_idx].size_class;
+        int8_t size_class = combat_state.combat_data[ship_idx].size_class;
 
         lbx_entry = (int16_t)((-1 - (int)size_class) / 2) + 0x33;
         if (size_class == 4) {
@@ -95,7 +95,7 @@ namespace CMBTFIRE {
 
         seg = (s_animation_header*)buffer::Buffer_Reload("cmbtsfx.lbx", (int)lbx_entry, MOX::global_cache_seg);
         frame_count = animate::Get_Animation_Frame_Count(seg);
-        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &off_x, &off_y);
+        COMBINIT::Ship_Center_Offsets(world, combat_state, ship_idx, &off_x, &off_y);
 
         if (ship_idx == MOX::dont_draw_ship) {
             frame = 1;
@@ -110,7 +110,7 @@ namespace CMBTFIRE {
         animate::Draw(x + off_x - (width / 2), y + off_y - (height / 2), seg);
     }
 
-    void Draw_BHG(const game::s_game_state& world, int16_t ship_idx, int16_t x_adj, int16_t y_adj) {
+    void Draw_BHG(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t x_adj, int16_t y_adj) {
         int16_t off_x;
         int16_t off_y;
         int16_t v1;
@@ -118,9 +118,9 @@ namespace CMBTFIRE {
         int16_t w;
         int16_t h;
 
-        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &off_x, &off_y);
+        COMBINIT::Ship_Center_Offsets(world, combat_state, ship_idx, &off_x, &off_y);
 
-        s_combat_data* ship = &MOX::combat_data[ship_idx];
+        s_combat_data* ship = &combat_state.combat_data[ship_idx];
 
         off_x += (ship->x - MOX::cur_combat_x) * 20 + x_adj;
         off_y += (ship->y - MOX::cur_combat_y) * 20 + y_adj;
@@ -159,18 +159,18 @@ namespace CMBTFIRE {
         int16_t total_hits_on_target = 0;
         int16_t beam_fx_count = 0;
         const bool ship_target = flag == TARGET_TYPE_SHIP;
-        const auto bearing = ship_target ? CMBTDRW1::Relative_Bearing(world, game::current_combat, source_ship_idx, target_ship_idx)
-            : CMBTDRW1::Relative_Bearing_XY(world,
+        const auto bearing = ship_target ? CMBTDRW1::Relative_Bearing(world, owner.Combat(), source_ship_idx, target_ship_idx)
+            : CMBTDRW1::Relative_Bearing_XY(owner.Combat(), world,
                 source_ship_idx,
-                MOX::missile[target_ship_idx].x,
-                MOX::missile[target_ship_idx].y);
+                owner.Combat().missile[target_ship_idx].x,
+                owner.Combat().missile[target_ship_idx].y);
         const uint8_t target_arc_mask = MOX::apply_damage_to_planet == 0 ? uint8_t{WEAPON_FIRING_ARC_ALL_SECTORS}
             : CMBTDRW1::Get_Weapon_Arc(bearing);
         Pre_Weapon_Specials(owner, source_ship_idx, target_ship_idx, flag);
 
         const auto flush_beams = [&] {
             if (beam_fx_entries[0].weapon_id == 0) return;
-            if (!ship_target) CMBTMIS::Apply_Beam_Volley_To_Missile(world, game::current_combat, target_ship_idx, beam_fx_entries);
+            if (!ship_target) CMBTMIS::Apply_Beam_Volley_To_Missile(world, owner.Combat(), target_ship_idx, beam_fx_entries);
             if (MOX::super_fast_flag == 0) {
                 BEAMS::Beam_SFX(owner, source_ship_idx, sx - MOX::cur_combat_x * 20, sy - MOX::cur_combat_y * 20,
                     target_ship_idx, tx - MOX::cur_combat_x * 20, ty - MOX::cur_combat_y * 20, beam_fx_entries, flag);
@@ -179,11 +179,11 @@ namespace CMBTFIRE {
         const auto begin_slot = [&](int16_t type) {
             total_hits_on_target = secondary_damage_total = primary_damage_total = 0;
             if (MOX::apply_damage_to_planet != 1) return;
-            const bool needs_snap = ship_target ? CMBTDRW1::Ship_Completely_On_Screen(world, target_ship_idx) == 0
+            const bool needs_snap = ship_target ? CMBTDRW1::Ship_Completely_On_Screen(owner.Combat(), world, target_ship_idx) == 0
                 : CMBTMIS::On_Combat_Screen(tx / 20, ty / 20) == 0;
             if (needs_snap && type == WEAPON_TYPE_BEAM && MOX::super_fast_flag == 0) {
-                const auto x = ship_target ? MOX::combat_data[target_ship_idx].x : tx / 20;
-                const auto y = ship_target ? MOX::combat_data[target_ship_idx].y : ty / 20;
+                const auto x = ship_target ? owner.Combat().combat_data[target_ship_idx].x : tx / 20;
+                const auto y = ship_target ? owner.Combat().combat_data[target_ship_idx].y : ty / 20;
                 COMBINIT::Snap_Center_Combat_Screen(owner, x, y);
             }
             if (beam_fx_entries[0].weapon_id != 0 && type != WEAPON_TYPE_BEAM) {
@@ -193,25 +193,25 @@ namespace CMBTFIRE {
             }
         };
         const auto fire = [&](int16_t weapon_slot_idx, int16_t weapon_type_class) {
-            auto* weapon = &MOX::combat_data[source_ship_idx].weapons[weapon_slot_idx];
+            auto* weapon = &owner.Combat().combat_data[source_ship_idx].weapons[weapon_slot_idx];
             bool repeat = true;
             switch (weapon_type_class) {
                 case WEAPON_TYPE_BEAM: {
                     s_unit_beam_result shot{};
                     if (ship_target && source_ship_idx != 0 && target_ship_idx != 0) {
                         const s_unit_beam_geometry geometry{
-                            CMBTAI::Range_To_Ship(world, game::current_combat, source_ship_idx, target_ship_idx),
-                            Facing_Shield(CMBTDRW1::Relative_Bearing(world, game::current_combat, target_ship_idx, source_ship_idx)),
-                            Facing_Shield(CMBTDRW1::Relative_Bearing(world, game::current_combat, source_ship_idx, target_ship_idx)),
+                            CMBTAI::Range_To_Ship(world, owner.Combat(), source_ship_idx, target_ship_idx),
+                            Facing_Shield(CMBTDRW1::Relative_Bearing(world, owner.Combat(), target_ship_idx, source_ship_idx)),
+                            Facing_Shield(CMBTDRW1::Relative_Bearing(world, owner.Combat(), source_ship_idx, target_ship_idx)),
                         };
-                        shot = Fire_Unit_Beam_Shot(world, game::current_combat,
+                        shot = Fire_Unit_Beam_Shot(world, owner.Combat(),
                             source_ship_idx, weapon_slot_idx, target_ship_idx, geometry,
                             MOX::ordnance_bonus, CMBTFIR2::Live_Damage_Environment());
                     } else {
                         shot.flags = Fire_Beam_Weapon(owner, source_ship_idx, target_ship_idx, weapon->weapon_id,
                             weapon->specials, flag, &shot.target_damage, &shot.target_shield_damage, &shot.source_damage);
                         if (shot.source_damage > 0) {
-                            const auto arc = Facing_Shield(CMBTDRW1::Relative_Bearing(world, game::current_combat, source_ship_idx, target_ship_idx));
+                            const auto arc = Facing_Shield(CMBTDRW1::Relative_Bearing(world, owner.Combat(), source_ship_idx, target_ship_idx));
                             Apply_Ship_Damage(owner, source_ship_idx, &shot.source_damage, &shot.source_shield_damage, arc,
                                 0, TECHDATA::weapons[weapon->weapon_id].natural_mods, 0, 0, 0);
                         } else {
@@ -257,7 +257,7 @@ namespace CMBTFIRE {
         };
         const auto end_slot = [&](int16_t slot, int16_t type, bool fired) {
             if (!fired || MOX::apply_damage_to_planet != 1) return;
-            const auto weapon_id = MOX::combat_data[source_ship_idx].weapons[slot].weapon_id;
+            const auto weapon_id = owner.Combat().combat_data[source_ship_idx].weapons[slot].weapon_id;
             if (type == WEAPON_TYPE_BEAM) {
                 beam_fx_entries[beam_fx_count].weapon_id = weapon_id;
                 if (primary_damage_total > 0 || secondary_damage_total > 0) {
@@ -270,9 +270,9 @@ namespace CMBTFIRE {
                     entry.result_flags = secondary_damage_total > 0;
                     if (MOX::super_fast_flag == 0) {
                         video::Set_Page_Back();
-                        CMBTDRW1::Draw_Ship_Status(owner, 14, 0x178, MOX::cur_ship);
-                        CMBTDRW1::Draw_Grey_Damage_Bars(world, 14, 0x178, MOX::cur_ship);
-                        CMBTDRW1::Draw_Crew_Level_Stars(owner, MOX::cur_ship, 15, 0x17B);
+                        CMBTDRW1::Draw_Ship_Status(owner, 14, 0x178, owner.Combat().cur_ship);
+                        CMBTDRW1::Draw_Grey_Damage_Bars(owner.Combat(), world, 14, 0x178, owner.Combat().cur_ship);
+                        CMBTDRW1::Draw_Crew_Level_Stars(owner, owner.Combat().cur_ship, 15, 0x17B);
                         video::Set_Page_Off();
                     }
                 }
@@ -283,28 +283,28 @@ namespace CMBTFIRE {
         };
 
         s_firing_action_result result;
-        const bool blocked = flag != TARGET_TYPE_MISSILE && CMBTMOV1::Ship_Is_In_Stasis(target_ship_idx) != 0;
-        if (!blocked && (ship_target ? Is_Combat_Ship_Dead(target_ship_idx) == 0 : MOX::missile[target_ship_idx].quantity > 0)) {
-            auto& ship = game::current_combat.combat_data[source_ship_idx];
+        const bool blocked = flag != TARGET_TYPE_MISSILE && CMBTMOV1::Ship_Is_In_Stasis(owner.Combat(), target_ship_idx) != 0;
+        if (!blocked && (ship_target ? Is_Combat_Ship_Dead(owner.Combat(), target_ship_idx) == 0 : owner.Combat().missile[target_ship_idx].quantity > 0)) {
+            auto& ship = owner.Combat().combat_data[source_ship_idx];
             for (int16_t slot = 0; slot < 8 && result.target_death == 0 && !Source_Destroyed(ship, source_ship_idx); ++slot) {
                 auto& weapon = ship.weapons[slot];
                 if (weapon.weapon_id == WEAPON_NO_WEAPONS) continue;
                 result.last_slot_fired = false;
                 const auto type = TECHDATA::weapons[weapon.weapon_id].type;
                 if (!Slot_Ready(weapon, target_arc_mask, type) ||
-                    !Weapon_In_Range(world, slot, source_ship_idx, target_ship_idx, flag, 0) ||
-                    !Target_Is_Legal_For_Weapon(weapon.weapon_id, weapon.specials, target_ship_idx, flag)) continue;
+                    !Weapon_In_Range(owner.Combat(), world, slot, source_ship_idx, target_ship_idx, flag, 0) ||
+                    !Target_Is_Legal_For_Weapon(owner.Combat(), weapon.weapon_id, weapon.specials, target_ship_idx, flag)) continue;
 
-                Prepare_Weapon_Slot(world, game::current_combat, source_ship_idx, weapon,
+                Prepare_Weapon_Slot(world, owner.Combat(), source_ship_idx, weapon,
                     MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0 ? &owner : nullptr);
                 begin_slot(type);
                 while (weapon.shots_left > 0 && !Source_Destroyed(ship, source_ship_idx)) {
                     const bool repeat = fire(slot, type);
                     result.last_slot_fired = true;
                     if (weapon.status == 2) weapon.status = 0;
-                    if (ship_target) result.target_death = Is_Combat_Ship_Dead(target_ship_idx);
+                    if (ship_target) result.target_death = Is_Combat_Ship_Dead(owner.Combat(), target_ship_idx);
                     else {
-                        const auto& missile = MOX::missile[target_ship_idx];
+                        const auto& missile = owner.Combat().missile[target_ship_idx];
                         const int16_t remaining = missile.quantity - total_hits_on_target;
                         result.target_death = remaining <= 0 || missile.type == 0;
                     }
@@ -316,12 +316,12 @@ namespace CMBTFIRE {
         }
         flush_beams();
 
-        int16_t src_dead = Is_Combat_Ship_Dead(source_ship_idx);
+        int16_t src_dead = Is_Combat_Ship_Dead(owner.Combat(), source_ship_idx);
         if (src_dead > 0) {
-            Destroy_Ship(owner, source_ship_idx, sx, sy, src_dead);
+            Destroy_Ship(owner.Combat(), owner, source_ship_idx, sx, sy, src_dead);
         }
 
-        if (result.target_death != 0 && ship_target && MOX::combat_data[target_ship_idx].unit_status == 0) {
+        if (result.target_death != 0 && ship_target && owner.Combat().combat_data[target_ship_idx].unit_status == 0) {
             Destroy_Ship_By(owner, target_ship_idx, tx, ty, result.target_death, source_ship_idx);
         }
 
@@ -346,7 +346,7 @@ namespace CMBTFIRE {
             const bool supported = type == WEAPON_TYPE_BEAM || (launch &&
                 (type == WEAPON_TYPE_MISSILE || type == WEAPON_TYPE_TORPEDO || type == WEAPON_TYPE_FIGHTER));
             if (!Slot_Ready(weapon, target_arc_mask, type) || !supported ||
-                !Weapon_Within_Range(attacker, false, weapon.weapon_id, weapon.specials, geometry.range) ||
+                !Weapon_Within_Range(combat, attacker, false, weapon.weapon_id, weapon.specials, geometry.range) ||
                 !Unit_Is_Legal_For_Weapon(defender, false, weapon.weapon_id)) continue;
 
             Prepare_Weapon_Slot(world, combat, source, weapon, nullptr);
@@ -387,28 +387,28 @@ namespace CMBTFIRE {
         int16_t bit_idx;
 
         if (target_type != 0) {
-            CMBTMIS::Missile_Type(target_idx);
+            CMBTMIS::Missile_Type(owner.Combat(), target_idx);
             if (target_type != 0) {
-                range = CMBTAI::Range_To_Missile(owner.world, game::current_combat, unit_idx, target_idx);
+                range = CMBTAI::Range_To_Missile(owner.world, owner.Combat(), unit_idx, target_idx);
             } else {
-                range = CMBTAI::Range_To_Ship(owner.world, game::current_combat, unit_idx, target_idx);
+                range = CMBTAI::Range_To_Ship(owner.world, owner.Combat(), unit_idx, target_idx);
             }
         } else {
-            range = CMBTAI::Range_To_Ship(owner.world, game::current_combat, unit_idx, target_idx);
+            range = CMBTAI::Range_To_Ship(owner.world, owner.Combat(), unit_idx, target_idx);
         }
 
         special_idx = 0;
         for (bit_idx = 0; bit_idx < 39; ++bit_idx) {
             // Check for Energy Absorber (Bit 10)
             if (bit_idx == SPECIAL_ENERGY_ABSORBER && target_type == 0 && range <= 8) {
-                if (MOX::combat_data[unit_idx].reflected_damage_pool > 0) {
-                    if (CMBTFIRE::Special_Is_On(unit_idx, special_idx)) {
+                if (owner.Combat().combat_data[unit_idx].reflected_damage_pool > 0) {
+                    if (CMBTFIRE::Special_Is_On(owner.Combat(), unit_idx, special_idx)) {
                         CMBTFIRE::Energy_Absorber_Attack(owner, unit_idx, target_idx);
                     }
                 }
             }
 
-            if (struct_::Test_Bit_Field(MOX::combat_data[unit_idx].special_device_flags, bit_idx)) {
+            if (struct_::Test_Bit_Field(owner.Combat().combat_data[unit_idx].special_device_flags, bit_idx)) {
                 special_idx++;
             }
         }
@@ -419,35 +419,35 @@ namespace CMBTFIRE {
         int16_t dy;
         int16_t range;
 
-        COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, ship_idx, &dx, &dy);
+        COMBINIT::Ship_Center_Offsets(owner.world, owner.Combat(), ship_idx, &dx, &dy);
 
         if (target_type == 0) {
-            range = CMBTAI::Range_To_Ship(owner.world, game::current_combat, ship_idx, target_idx);
+            range = CMBTAI::Range_To_Ship(owner.world, owner.Combat(), ship_idx, target_idx);
         } else {
-            range = special::Range(x + dx, y + dy, MOX::missile[target_idx].x, MOX::missile[target_idx].y);
+            range = special::Range(x + dx, y + dy, owner.Combat().missile[target_idx].x, owner.Combat().missile[target_idx].y);
             range = ((range + 19) / 20 + 2) / 3;
         }
 
-        switch (MOX::combat_data[ship_idx].weapons[weapon_slot_idx].weapon_id) {
+        switch (owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].weapon_id) {
             case WEAPON_SPATIAL_COMPRESSOR:
                 if (MOX::apply_damage_to_planet == 1) {
-                    CMBTSPEC::Do_Spherical_SFX(owner, ship_idx, x, y, 2, MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left);
+                    CMBTSPEC::Do_Spherical_SFX(owner, ship_idx, x, y, 2, owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left);
                 }
-                MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
+                owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
                 break;
             case WEAPON_STASIS_FIELD:
                 if (target_idx != 0 && target_type == 0) {
                     CMBTSPEC::Draw_Stasis_Beam(owner, ship_idx, target_idx);
-                    Place_Ship_In_Stasis(owner.world, target_idx, ship_idx);
+                    Place_Ship_In_Stasis(owner.Combat(), owner.world, target_idx, ship_idx);
                     CMBTDRW1::Refresh_Combat_Screen_Full(owner);
-                    MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left--;
+                    owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left--;
                 }
                 break;
             case WEAPON_ANTI_MISSILE_ROCKET:
                 if (target_type != 0) {
-                    int16_t type = MOX::missile[target_idx].type;
+                    int16_t type = owner.Combat().missile[target_idx].type;
                     if (TECHDATA::weapons[type].type == WEAPON_TYPE_MISSILE || TECHDATA::weapons[type].type == WEAPON_TYPE_FIGHTER) {
-                        if (CMBTMIS::Missile_Owner(target_idx).code != MOX::combat_data[ship_idx].owner.code) {
+                        if (CMBTMIS::Missile_Owner(owner.Combat(), target_idx).code != owner.Combat().combat_data[ship_idx].owner.code) {
                             CMBTSPEC::Anti_Missile_Rockets(owner, ship_idx, x, y, target_idx, weapon_slot_idx, range);
                         }
                     }
@@ -455,27 +455,27 @@ namespace CMBTFIRE {
                 break;
             case WEAPON_GYRO_DESTABILIZER:
                 if (target_idx != 0 && target_type == 0) {
-                    CMBTSPEC::Gyro_Destablizer(owner, ship_idx, target_idx, MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left);
-                    MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
+                    CMBTSPEC::Gyro_Destablizer(owner, ship_idx, target_idx, owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left);
+                    owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
                 }
                 break;
             case WEAPON_PLASMA_WEB:
             case WEAPON_CAUSTIC_SLIME:
                 if (target_idx != 0) {
                     CMBTSPEC::Plasma_Web(owner, ship_idx, target_idx, weapon_slot_idx);
-                    MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
+                    owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
                 } else if (MOX::apply_damage_to_planet == 0) {
-                    MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
+                    owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
                 }
                 break;
             case WEAPON_PULSAR:
                 if (MOX::apply_damage_to_planet == 1) {
-                    CMBTSPEC::Do_Spherical_SFX(owner, ship_idx, x, y, 1, MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left);
+                    CMBTSPEC::Do_Spherical_SFX(owner, ship_idx, x, y, 1, owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left);
                 }
-                MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
+                owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
                 break;
             case WEAPON_BLACK_HOLE_GENERATOR: {
-                s_combat_weapon_slot* weapon = &MOX::combat_data[ship_idx].weapons[weapon_slot_idx];
+                s_combat_weapon_slot* weapon = &owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx];
                 if (target_idx != 0 && target_type == 0 && weapon->shots_left > 0) {
                     BHG(owner, ship_idx, target_idx);
                     weapon->shots_left--;
@@ -484,36 +484,36 @@ namespace CMBTFIRE {
             }
             case WEAPON_STELLAR_CONVERTER:
                 if (target_type == 0) {
-                    CMBTSPEC::Stellar_Converter(owner, ship_idx, target_idx, MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left);
-                    MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
+                    CMBTSPEC::Stellar_Converter(owner, ship_idx, target_idx, owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left);
+                    owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
                 }
                 break;
             case WEAPON_TRACTOR_BEAM: {
-                const int16_t tractor_target_idx = MOX::combat_data[ship_idx].special_cooldown == COMBAT_SHIP_NONE
+                const int16_t tractor_target_idx = owner.Combat().combat_data[ship_idx].special_cooldown == COMBAT_SHIP_NONE
                     ? int16_t{-1}
-                    : MOX::combat_data[ship_idx].special_cooldown;
+                    : owner.Combat().combat_data[ship_idx].special_cooldown;
                 if (target_idx == 0) {
                     if (MOX::apply_damage_to_planet == 0) {
-                        MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
+                        owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
                         return;
                     }
                 } else {
-                    if (target_type == 0 && tractor_target_idx != target_idx && MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left > 0) {
+                    if (target_type == 0 && tractor_target_idx != target_idx && owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left > 0) {
                         CMBTSPEC::Tractor_Beam(owner, ship_idx, target_idx);
-                        MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
+                        owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
                     }
                 }
 
-                if (MOX::combat_data[ship_idx].special_cooldown != COMBAT_SHIP_NONE) {
-                    MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
+                if (owner.Combat().combat_data[ship_idx].special_cooldown != COMBAT_SHIP_NONE) {
+                    owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
                 }
                 break;
             }
             case WEAPON_PLASMA_FLUX:
                 if (MOX::apply_damage_to_planet == 1) {
-                    CMBTSPEC::Do_Spherical_SFX(owner, ship_idx, x, y, 0, MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left);
+                    CMBTSPEC::Do_Spherical_SFX(owner, ship_idx, x, y, 0, owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left);
                 }
-                MOX::combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
+                owner.Combat().combat_data[ship_idx].weapons[weapon_slot_idx].shots_left = 0;
                 break;
             default:
                 break;
@@ -535,13 +535,13 @@ namespace CMBTFIRE {
             animate::Draw_Palette(anim_seg);
             frame_count = animate::Get_Animation_Frame_Count(anim_seg);
 
-            COMBINIT::Ship_Center_Offsets(world, game::current_combat, source_idx, &x1, &y1);
-            x1 += (MOX::combat_data[source_idx].x - MOX::cur_combat_x) * 20;
-            y1 += (MOX::combat_data[source_idx].y - MOX::cur_combat_y) * 20;
+            COMBINIT::Ship_Center_Offsets(world, owner.Combat(), source_idx, &x1, &y1);
+            x1 += (owner.Combat().combat_data[source_idx].x - MOX::cur_combat_x) * 20;
+            y1 += (owner.Combat().combat_data[source_idx].y - MOX::cur_combat_y) * 20;
 
-            COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_idx, &x2, &y2);
-            x2 += (MOX::combat_data[target_idx].x - MOX::cur_combat_x) * 20;
-            y2 += (MOX::combat_data[target_idx].y - MOX::cur_combat_y) * 20;
+            COMBINIT::Ship_Center_Offsets(world, owner.Combat(), target_idx, &x2, &y2);
+            x2 += (owner.Combat().combat_data[target_idx].x - MOX::cur_combat_x) * 20;
+            y2 += (owner.Combat().combat_data[target_idx].y - MOX::cur_combat_y) * 20;
 
             y2 -= animate::Get_Height(anim_seg) / 2;
 
@@ -584,8 +584,8 @@ namespace CMBTFIRE {
             allocate::Pop_Block(MOX::screen_seg);
         }
 
-        MOX::combat_data[target_idx].black_hole_flag = 1;
-        MOX::combat_data[target_idx].black_hole_source_idx = (uint16_t)source_idx;
-        COMBAT1::Recalculate_Combat_Ship(world, game::current_combat, target_idx);
+        owner.Combat().combat_data[target_idx].black_hole_flag = 1;
+        owner.Combat().combat_data[target_idx].black_hole_source_idx = (uint16_t)source_idx;
+        COMBAT1::Recalculate_Combat_Ship(world, owner.Combat(), target_idx);
     }
 } // namespace CMBTFIRE

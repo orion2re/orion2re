@@ -3,13 +3,13 @@
 #include "game/boarding.h"
 
 namespace BOARDING {
-    int16_t Captured_Marine_Count(const s_combat_data& target, int16_t surviving_marines) {
+    int16_t Captured_Marine_Count(game::s_combat_context& combat_state, const s_combat_data& target, int16_t surviving_marines) {
         if (kill_excess_marines_after_capture == 0) {
             return surviving_marines;
         }
 
         int16_t hull_class = target.size_class;
-        if (COMBINIT::Is_Combat_Satellite(&target)) {
+        if (COMBINIT::Is_Combat_Satellite(combat_state, &target)) {
             hull_class = COMBINIT::Combat_Satellite_Hull_Class(&target);
         }
 

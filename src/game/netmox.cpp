@@ -441,7 +441,7 @@ namespace NETMOX {
                 SERIAL::Reader_ reader(packet, len, "tactical message underflow");
                 auto message = packet_id == TACTICAL_NET_PACKET_ACTION ? NETPROTO::Read_Tactical_Action(reader)
                     : s_net_tactical_combat_message{.viewport_x = reader.Read_Int16()};
-                CMBTMOV1::Tactical_Combat_Receive_Message(net_id, packet_id, len, &message);
+                CMBTMOV1::Tactical_Combat_Receive_Message(owner.Combat(), net_id, packet_id, len, &message);
             }
         } else {
             MAINSCR::Main_Receive_Message(owner, player, net_id, packet_id, len, packet);
@@ -514,7 +514,7 @@ namespace NETMOX {
                 (int)recipient_net_id,
                 (int)legacy_world::Encode_Player_Slot(MOX::local_player),
                 (unsigned int)net.tactical_combat_sync_state,
-                (int)MOX::combat_turn);
+                (int)owner.Combat().combat_turn);
         }
 
         sending_msg = 1;

@@ -10,19 +10,19 @@ namespace {
 }
 
 namespace TEST_SHIELD_TABLE {
-    void Reset_(game::s_game_state& world) {
+    void Reset_(game::s_combat_context& combat_state, game::s_game_state& world) {
         memset(combat_data, 0, sizeof(combat_data));
         test_colonies::Reset(world, 1);
         memset(&current_design, 0, sizeof(current_design));
         memset(&MOX::settings, 0, sizeof(MOX::settings));
         test_planets::Reset(world, 1);
         world.players = ::player_roster::Make_Roster();
-        MOX::combat_data = ::combat_data;
+        combat_state.combat_data = ::combat_data;
         MOX::design = &current_design;
         test_planets::Reset(world, 1);
 
-        MOX::combat_total_ship_count = 0;
-        MOX::defending_faction = game::owner_slot{0};
+        combat_state.combat_total_ship_count = 0;
+        combat_state.defending_faction = game::owner_slot{0};
         MOX::local_player = game::id_player{0};
         world.player_count = 1;
         MOX::in_nebula_flag = 0;

@@ -50,24 +50,24 @@ namespace COMBAT1 {
 
     void Update_Ordinary_Cloak(game::s_game& owner, int16_t ship_idx) {
         const int8_t recloak_state = recloak_next_turn != 0 ? 2 : 3;
-        if (MOX::combat_data[ship_idx].special_status_flag != recloak_state) {
+        if (owner.Combat().combat_data[ship_idx].special_status_flag != recloak_state) {
             return;
         }
 
         const bool has_ordinary_cloak =
-            COMBINIT::Does_Combat_Ship_Have_Special(
+            COMBINIT::Does_Combat_Ship_Have_Special(owner.Combat(),
                 ship_idx, SPECIAL_CLOAKING_DEVICE) != 0 ||
-            COMBINIT::Does_Combat_Ship_Have_Special(
+            COMBINIT::Does_Combat_Ship_Have_Special(owner.Combat(),
                 ship_idx, SPECIAL_PHASING_CLOAK) != 0 ||
             (CMBTFIR2::combat_bonus.stealth_field_beam_defense != 0 &&
-                COMBINIT::Does_Combat_Ship_Have_Special(
+                COMBINIT::Does_Combat_Ship_Have_Special(owner.Combat(),
                     ship_idx, SPECIAL_STEALTH_FIELD) != 0);
         if (!has_ordinary_cloak) {
             return;
         }
 
-        CMBTSPEC::Draw_Cloak(owner, ship_idx, 1);
-        MOX::combat_data[ship_idx].special_status_flag = 1;
+        CMBTSPEC::Draw_Cloak(owner.Combat(), owner, ship_idx, 1);
+        owner.Combat().combat_data[ship_idx].special_status_flag = 1;
     }
 
     void Update_Phasing_Cloak_Timers(game::s_game& owner, game::s_combat_context& combat, bool time_warp_only) {
@@ -83,8 +83,8 @@ namespace COMBAT1 {
             }
 
             if (ship->special_status_timer == 0) {
-                CMBTSPEC::Draw_Cloak(owner, i, 5);
-                CMBTSPEC::Draw_Cloak(owner, i, 1);
+                CMBTSPEC::Draw_Cloak(combat, owner, i, 5);
+                CMBTSPEC::Draw_Cloak(combat, owner, i, 1);
                 ship->special_status_flag = 1;
             }
         }
@@ -191,9 +191,9 @@ namespace COMBAT1 {
             (int8_t)CMBTFIR2::Max_Defensive_Fire_Range(world, combat, ship_idx);
     }
 
-    void Remove_Continuing_Effect_Specials(const game::s_game_state& world, int16_t source_idx) {
-        Clear_Continuing_Effect_Links(game::current_combat, source_idx);
-        Refresh_After_Continuing_Effect_Removal(world, game::current_combat, MOX::ordnance_bonus);
+    void Remove_Continuing_Effect_Specials(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t source_idx) {
+        Clear_Continuing_Effect_Links(combat_state, source_idx);
+        Refresh_After_Continuing_Effect_Removal(world, combat_state, MOX::ordnance_bonus);
     }
 
     void Clear_Continuing_Effect_Links(game::s_combat_context& combat, int16_t source_idx) {

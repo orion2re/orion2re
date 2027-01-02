@@ -3010,6 +3010,11 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
       movement reserves, strict waits, time warp, and fighter tracking in a
       transient `s_combat_context`. The screen arena still owns the buffers;
       native saves do not persist in-progress encounters.
+- [x] Keep quick combat and strategic bombardment in a scoped strategic state.
+      Keep the satellite capture handoff and Artemis RNG checkpoint on the game
+      owner, outside the saved world.
+- [x] Own the live tactical context on `s_game` and pass it explicitly through
+      tactical simulation, rendering, networking, and Lua event dispatch.
 - [x] Keep research scores, diplomacy candidates, spy bonuses, and maintenance
       ship worths local to their passes. Carry prepared scores through the
       technology demand menu instead of using a shared cache.

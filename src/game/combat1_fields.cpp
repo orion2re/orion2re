@@ -1,7 +1,7 @@
 #include "pch.h"
 
 namespace COMBAT1 {
-    void __cdecl Set_Legal_Moves(int16_t ship_idx, int16_t range, int16_t check_cost) {
+    void __cdecl Set_Legal_Moves(game::s_combat_context& combat_state, int16_t ship_idx, int16_t range, int16_t check_cost) {
         int16_t footprint;
         int16_t ship_x;
         int16_t ship_y;
@@ -9,16 +9,16 @@ namespace COMBAT1 {
         int16_t y_pixel;
 
         const bool unused_sub_space_teleporter =
-            COMBINIT::Does_Combat_Ship_Have_Special(
+            COMBINIT::Does_Combat_Ship_Have_Special(combat_state,
                 ship_idx, SPECIAL_SUB_SPACE_TELEPORTER) != 0 &&
-            COMBINIT::Does_Combat_Ship_Have_Special(
+            COMBINIT::Does_Combat_Ship_Have_Special(combat_state,
                 ship_idx, SPECIAL_PHASE_SHIFTER) == 0 &&
-            CMBTFIR2::Used_Teleporter(ship_idx) == 0;
+            CMBTFIR2::Used_Teleporter(combat_state, ship_idx) == 0;
         if (unused_sub_space_teleporter) {
             range = CMBTMOV1::sub_space_teleporter_range;
         }
 
-        s_combat_data* ship = &MOX::combat_data[ship_idx];
+        s_combat_data* ship = &combat_state.combat_data[ship_idx];
         footprint = (ship->size_class + 1) / 2;
         if (footprint > 2) {
             footprint = 2;
@@ -28,10 +28,10 @@ namespace COMBAT1 {
         ship_y = ship->y;
         x_pixel = 0;
 
-        for (int16_t x = 0; x < MOX::combat_grid_width; ++x) {
+        for (int16_t x = 0; x < combat_state.combat_grid_width; ++x) {
             y_pixel = 0;
-            for (int16_t y = 0; y < MOX::combat_grid_height; ++y) {
-                int16_t* grid_cell = &MOX::combat_grid[x][y];
+            for (int16_t y = 0; y < combat_state.combat_grid_height; ++y) {
+                int16_t* grid_cell = &combat_state.combat_grid[x][y];
 
                 if (*grid_cell == -1) {
                     int16_t dx = ship_x - x;
@@ -46,10 +46,10 @@ namespace COMBAT1 {
                         if (footprint == 1) {
                             for (int16_t f_dx = 0; f_dx < 2; ++f_dx) {
                                 for (int16_t f_dy = 0; f_dy < 2; ++f_dy) {
-                                    if ((x + f_dx >= MOX::combat_grid_width) || (y + f_dy >= MOX::combat_grid_height)) {
+                                    if ((x + f_dx >= combat_state.combat_grid_width) || (y + f_dy >= combat_state.combat_grid_height)) {
                                         *grid_cell = -1;
                                     } else {
-                                        int16_t cell_val = MOX::combat_grid[x + f_dx][y + f_dy];
+                                        int16_t cell_val = combat_state.combat_grid[x + f_dx][y + f_dy];
                                         if (cell_val != -1 && cell_val != 2000 && cell_val != ship_idx) {
                                             *grid_cell = -1;
                                         }
@@ -59,10 +59,10 @@ namespace COMBAT1 {
                         } else if (footprint == 2) {
                             for (int16_t f_dx = 0; f_dx <= 2; ++f_dx) {
                                 for (int16_t f_dy = 0; f_dy <= 2; ++f_dy) {
-                                    if ((x + f_dx >= MOX::combat_grid_width) || (y + f_dy >= MOX::combat_grid_height)) {
+                                    if ((x + f_dx >= combat_state.combat_grid_width) || (y + f_dy >= combat_state.combat_grid_height)) {
                                         *grid_cell = -1;
                                     } else {
-                                        int16_t cell_val = MOX::combat_grid[x + f_dx][y + f_dy];
+                                        int16_t cell_val = combat_state.combat_grid[x + f_dx][y + f_dy];
                                         if (cell_val != -1 && cell_val != 2000 && cell_val != ship_idx) {
                                             *grid_cell = -1;
                                         }
@@ -71,22 +71,22 @@ namespace COMBAT1 {
                             }
                         }
 
-                        if ((MOX::combat_grid_width - footprint < x) || (MOX::combat_grid_height - footprint < y)) {
+                        if ((combat_state.combat_grid_width - footprint < x) || (combat_state.combat_grid_height - footprint < y)) {
                             *grid_cell = -1;
                         }
 
                         if (*grid_cell == 2000 && check_cost == 1) {
-                            int16_t cost = CMBTMOV1::Move_Cost(ship_idx, x, y);
+                            int16_t cost = CMBTMOV1::Move_Cost(combat_state, ship_idx, x, y);
                             if (ship->movement_left < cost) {
                                 *grid_cell = -1;
                             }
 
-                            if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_SUB_SPACE_TELEPORTER)) {
-                                if (CMBTFIR2::Used_Teleporter(ship_idx) == 0 &&
-                                    CMBTFIRE::Special_Is_Turned_On(
+                            if (COMBINIT::Does_Combat_Ship_Have_Special(combat_state, ship_idx, SPECIAL_SUB_SPACE_TELEPORTER)) {
+                                if (CMBTFIR2::Used_Teleporter(combat_state, ship_idx) == 0 &&
+                                    CMBTFIRE::Special_Is_Turned_On(combat_state,
                                         ship_idx, SPECIAL_SUB_SPACE_TELEPORTER) == 1) {
                                     const bool in_teleporter_range =
-                                        CMBTMOV1::Teleporter_Destination_In_Range(
+                                        CMBTMOV1::Teleporter_Destination_In_Range(combat_state,
                                             ship_idx, x_pixel, y_pixel);
                                     if (CMBTMOV1::round_teleporter != 0 &&
                                         !in_teleporter_range) {
@@ -106,7 +106,7 @@ namespace COMBAT1 {
         }
     }
 
-    void __cdecl Set_Combat_Help_Fields() {
+    void __cdecl Set_Combat_Help_Fields(game::s_combat_context& combat_state) {
         int16_t entry_idx = 0;
 
         if (MOX::order_info_flag == 1) {
@@ -215,10 +215,10 @@ namespace COMBAT1 {
         MOX::help_entry_list[entry_idx].y2 = 0x1d7;
         entry_idx++;
 
-        const bool has_current_ship = MOX::cur_ship >= 0 && MOX::cur_ship < MOX::combat_total_ship_count;
+        const bool has_current_ship = combat_state.cur_ship >= 0 && combat_state.cur_ship < combat_state.combat_total_ship_count;
         if (has_current_ship && MOX::ship_status_display == 0) {
             for (int j = 0; j < 8; j++) {
-                uint16_t tech_app_id = TECHDATA::weapons[MOX::combat_data[MOX::cur_ship].weapons[j].weapon_id].tech_app_id;
+                uint16_t tech_app_id = TECHDATA::weapons[combat_state.combat_data[combat_state.cur_ship].weapons[j].weapon_id].tech_app_id;
                 if (tech_app_id != 0) {
                     MOX::help_entry_list[entry_idx + j].help_id = tech_app_id;
                 } else {
@@ -231,7 +231,7 @@ namespace COMBAT1 {
                 MOX::help_entry_list[entry_idx + k].help_id = -1;
             }
             for (int j = 0; j < 39 && special_count < 8; j++) {
-                if (struct_::Test_Bit_Field(MOX::combat_data[MOX::cur_ship].special_device_flags, j) == 1) {
+                if (struct_::Test_Bit_Field(combat_state.combat_data[combat_state.cur_ship].special_device_flags, j) == 1) {
                     MOX::help_entry_list[entry_idx + special_count].help_id = TECHDATA::specials[j].tech_app_id;
                     special_count++;
                 }

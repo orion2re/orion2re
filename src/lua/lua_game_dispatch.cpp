@@ -437,14 +437,15 @@ namespace orion2re::lua::game {
         if (MOX::game_type == 2 || MOX::game_type == 3) {
             return;
         }
-        if (event == nullptr || MOX::combat_data == nullptr ||
+        const auto* combat = owner.tactical_combat.get();
+        if (event == nullptr || !combat || !combat->combat_data ||
             event->destroyed_combat_ship < 0 ||
-            event->destroyed_combat_ship >= MOX::combat_total_ship_count) {
+            event->destroyed_combat_ship >= combat->combat_total_ship_count) {
             exitm::Exit_With_Message("invalid ship.destroyed Lua event");
         }
 
         internal::s_ship_destroyed_record record =
-            internal::Snapshot_Ship_Destroyed_Event(
+            internal::Snapshot_Ship_Destroyed_Event(*combat,
                 world, event, next_event_sequence_++);
         for (std::size_t index = 0; index < runtime_count; ++index) {
             auto* runtime = const_cast<s_lua_mod_runtime*>(

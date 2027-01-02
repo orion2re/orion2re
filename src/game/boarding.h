@@ -39,7 +39,7 @@ namespace BOARDING {
     extern s_boarding boarding;
     extern s_board_range board_range;
 
-    int16_t Captured_Marine_Count(const s_combat_data& target, int16_t surviving_marines);
+    int16_t Captured_Marine_Count(game::s_combat_context& combat_state, const s_combat_data& target, int16_t surviving_marines);
 
     e_boarding_filter Filter_Boarding(const game::s_game_state& world, const game::s_combat_context& combat,
         int16_t attacker_idx, int16_t target_idx);

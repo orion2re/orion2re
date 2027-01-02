@@ -281,12 +281,6 @@ namespace MSG_QUEUE {
     }
 }
 
-namespace COMBINIT {
-    int16_t __cdecl Take_Captured_Satellite(game::id_colony) {
-        return -1;
-    }
-} // namespace COMBINIT
-
 namespace ERICNET {
     void Add_Building(game::s_game_state&, game::id_colony, int16_t) {
     }

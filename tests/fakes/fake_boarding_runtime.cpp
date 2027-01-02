@@ -63,9 +63,9 @@ namespace {
 }
 
 namespace TEST_BOARDING {
-    void Reset_(game::s_game_state& world) {
-        game::current_combat.combat_data = ::combat_data;
-        game::current_combat.missile = missiles;
+    void Reset_(game::s_combat_context& combat_state, game::s_game_state& world) {
+        combat_state.combat_data = ::combat_data;
+        combat_state.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
         MOX::combat_init = 0;
@@ -89,11 +89,11 @@ namespace TEST_BOARDING {
             auto& ship = ships[row];
             ship.officer_id = game::NO_LEADER;
         }
-        memset(MOX::ship_turn_order, -1, sizeof(MOX::ship_turn_order));
-        MOX::ship_turn_order[0] = -10;
-        MOX::attacking_faction = game::owner_slot{0};
-        MOX::defending_faction = game::owner_slot{1};
-        MOX::combat_total_ship_count = 2;
+        memset(combat_state.ship_turn_order, -1, sizeof(combat_state.ship_turn_order));
+        combat_state.ship_turn_order[0] = -10;
+        combat_state.attacking_faction = game::owner_slot{0};
+        combat_state.defending_faction = game::owner_slot{1};
+        combat_state.combat_total_ship_count = 2;
         MOX::auto_combat = 0;
         MOX::auto_combat_flag[0] = 0;
         MOX::auto_combat_flag[1] = 0;
@@ -333,8 +333,8 @@ namespace OFFICER {
 }
 
 namespace COMBINIT {
-    int16_t __cdecl Does_Combat_Ship_Have_Special(int16_t ship_idx, int16_t special_id) {
-        return Has_Operational_Combat_Special(MOX::combat_data[ship_idx], special_id);
+    int16_t __cdecl Does_Combat_Ship_Have_Special(game::s_combat_context& combat_state, int16_t ship_idx, int16_t special_id) {
+        return Has_Operational_Combat_Special(combat_state.combat_data[ship_idx], special_id);
     }
 
     bool Has_Operational_Combat_Special(const s_combat_data& ship, int16_t special_id) {
@@ -343,7 +343,7 @@ namespace COMBINIT {
                (ship.special_device_damage_flags[special_id / 8] & mask) == 0;
     }
 
-    int16_t __cdecl Calc_Combat_Shield_Max(int16_t) {
+    int16_t __cdecl Calc_Combat_Shield_Max(game::s_combat_context& combat_state, int16_t) {
         return combat_shield_max;
     }
 
@@ -362,17 +362,17 @@ namespace COMBINIT {
 namespace CMBTFIRE {
     void Retarget_Missiles_Aimed_At(const game::s_game_state&, game::s_combat_context&, int16_t) {}
 
-    void Destroy_Ship(game::s_game&, int16_t, int16_t, int16_t, int16_t) {
+    void Destroy_Ship(game::s_combat_context& combat_state, game::s_game&, int16_t, int16_t, int16_t, int16_t) {
     }
 
     void __cdecl Retarget_Missiles_Aimed_At(int16_t) {
     }
 
-    int16_t __cdecl Is_Combat_Ship_Dead(int16_t) {
+    int16_t __cdecl Is_Combat_Ship_Dead(game::s_combat_context& combat_state, int16_t) {
         return 0;
     }
 
-    void __cdecl Remove_Stasis_Beam(int16_t) {
+    void __cdecl Remove_Stasis_Beam(game::s_combat_context& combat_state, int16_t) {
     }
 
     int16_t __cdecl Facing_Shield(int16_t) {
@@ -500,12 +500,12 @@ namespace CMBTDRW1 {
 }
 
 namespace CMBTMOV1 {
-    bool __cdecl Ship_In_Black_Hole(int16_t ship_idx) {
-        return MOX::combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
+    bool __cdecl Ship_In_Black_Hole(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return combat_state.combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
     }
 
-    int8_t __cdecl Ship_Is_In_Stasis(int16_t ship_idx) {
-        return MOX::combat_data[ship_idx].stasis_source_idx != COMBAT_SHIP_NONE;
+    int8_t __cdecl Ship_Is_In_Stasis(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return combat_state.combat_data[ship_idx].stasis_source_idx != COMBAT_SHIP_NONE;
     }
 
     void Wait_Until_Net_Opponent_Finished(game::s_game&, int16_t) {
@@ -514,7 +514,7 @@ namespace CMBTMOV1 {
 }
 
 namespace CMBTSPEC {
-    void Draw_Cloak(game::s_game&, int16_t, int16_t) {
+    void Draw_Cloak(game::s_combat_context& combat_state, game::s_game&, int16_t, int16_t) {
     }
 }
 

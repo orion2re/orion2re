@@ -1,18 +1,9 @@
 #include "pch.h"
+#include "strategic_combat_state.h"
 #include "tactical_final_fire.h"
 
 namespace CMBTFIR2 {
-    namespace {
-        uint32_t artemis_random_seed;
-        bool has_artemis_random_seed;
-    }
-
-    void Save_Artemis_Random_Seed(uint32_t seed) {
-        artemis_random_seed = seed;
-        has_artemis_random_seed = true;
-    }
-
-    bool Apply_Strategic_Artemis_Net(game::s_game_state& world, game::s_combat_context& battle) {
+    bool Apply_Strategic_Artemis_Net(game::s_game_state& world, game::s_strategic_combat_state& battle) {
         bool destroyed_all = true;
         for (int16_t i = 1; i < battle.combat_total_ship_count; ++i) {
             auto& ship = battle.qcombat_data[i];
@@ -35,19 +26,23 @@ namespace CMBTFIR2 {
         return destroyed_all;
     }
 
-    bool Apply_Combat_Artemis_Net(game::s_game& owner, char strategic) {
-        auto& world = owner.world;
-        if (has_artemis_random_seed && (MOX::game_type == 2 || MOX::game_type == 3)) {
-            world.random_seed = artemis_random_seed;
+    void Restore_Artemis_Random_Seed(game::s_game& owner) {
+        if (const auto seed = owner.combat_progress.artemis_random_seed;
+            seed && (MOX::game_type == 2 || MOX::game_type == 3)) {
+            owner.world.random_seed = *seed;
         }
-        if (strategic != 0) return Apply_Strategic_Artemis_Net(world, game::current_combat);
+    }
+
+    bool Apply_Combat_Artemis_Net(game::s_game& owner) {
+        auto& world = owner.world;
+        Restore_Artemis_Random_Seed(owner);
 
         int16_t ship_idx = 1;
         bool is_active = true;
 
-        if (ship_idx < MOX::combat_total_ship_count) {
+        if (ship_idx < owner.Combat().combat_total_ship_count) {
             do {
-                const auto size_class = MOX::combat_data[ship_idx].size_class;
+                const auto size_class = owner.Combat().combat_data[ship_idx].size_class;
 
                 int16_t chance = artemis_system_net.trigger_chance[size_class];
                 int32_t roll = game_random::Random(world, 100);
@@ -57,14 +52,14 @@ namespace CMBTFIR2 {
                 } else {
                     // Tactical combat
                     for (int i = 0; i < 4; ++i) {
-                        MOX::combat_data[ship_idx].shield_arc_current[i] = 0;
+                        owner.Combat().combat_data[ship_idx].shield_arc_current[i] = 0;
                     }
 
                     int32_t total_damage =
                         game_random::Random(world, artemis_system_net.random_total_damage) +
                         artemis_system_net.minimum_total_damage;
 
-                    while (total_damage > 0 && !CMBTFIRE::Is_Combat_Ship_Dead(ship_idx)) {
+                    while (total_damage > 0 && !CMBTFIRE::Is_Combat_Ship_Dead(owner.Combat(), ship_idx)) {
                         int16_t damage = artemis_system_net.single_hit_damage;
                         int16_t sys_damage = 0;
                         CMBTFIRE::Apply_Ship_Damage(owner,
@@ -72,18 +67,18 @@ namespace CMBTFIR2 {
                         total_damage -= artemis_system_net.counter;
                     }
 
-                    if (!CMBTFIRE::Is_Combat_Ship_Dead(ship_idx)) {
+                    if (!CMBTFIRE::Is_Combat_Ship_Dead(owner.Combat(), ship_idx)) {
                         is_active = false;
-                        int16_t shield_max = COMBINIT::Calc_Combat_Shield_Max(ship_idx);
+                        int16_t shield_max = COMBINIT::Calc_Combat_Shield_Max(owner.Combat(), ship_idx);
                         for (int i = 0; i < 4; ++i) {
-                            MOX::combat_data[ship_idx].shield_arc_current[i] = shield_max;
+                            owner.Combat().combat_data[ship_idx].shield_arc_current[i] = shield_max;
                         }
                     } else {
-                        MOX::combat_data[ship_idx].unit_status = 5; // Destroyed
+                        owner.Combat().combat_data[ship_idx].unit_status = 5; // Destroyed
                     }
                 }
                 ship_idx++;
-            } while (ship_idx < MOX::combat_total_ship_count);
+            } while (ship_idx < owner.Combat().combat_total_ship_count);
         }
         return is_active;
     }
@@ -97,12 +92,12 @@ namespace CMBTFIR2 {
         int16_t center_x_offset;
         int16_t center_y_offset;
 
-        COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, ship_idx, &center_x_offset, &center_y_offset);
+        COMBINIT::Ship_Center_Offsets(owner.world, owner.Combat(), ship_idx, &center_x_offset, &center_y_offset);
 
-        if (CMBTAI::Will_Missile_Do_Damage(owner.world, ship_idx, missile_idx) == 0) return;
-        const auto& flyer = MOX::missile[missile_idx];
+        if (CMBTAI::Will_Missile_Do_Damage(owner.Combat(), owner.world, ship_idx, missile_idx) == 0) return;
+        const auto& flyer = owner.Combat().missile[missile_idx];
         if (!Final_Fire_Target_Eligible(flyer)) return;
-        auto& ship = MOX::combat_data[ship_idx];
+        auto& ship = owner.Combat().combat_data[ship_idx];
         const auto saved_active = Mask_Final_Fire_Slots(ship);
         for (int16_t i = 0; i < 8 && flyer.type > WEAPON_NO_WEAPONS; ++i) {
             auto& weapon = ship.weapons[i];

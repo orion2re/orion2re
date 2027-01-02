@@ -1,5 +1,7 @@
 #pragma once
 
+namespace game { struct s_combat_context; }
+
 #include "tech_grant_context.h"
 #include <cstdint>
 
@@ -110,7 +112,7 @@ namespace INITSHIP {
      */
     void Load_Antaran_Ship_Design(const game::s_game_state& state, s_ship_design* design, int16_t hull_size);
 
-    void Load_Antaran_Combat_Ship(const game::s_game_state& world, s_combat_data& unit, int16_t hull_size, bool in_nebula);
+    void Load_Antaran_Combat_Ship(game::s_combat_context& combat_state, const game::s_game_state& world, s_combat_data& unit, int16_t hull_size, bool in_nebula);
 
 
 

@@ -59,8 +59,8 @@ namespace orion2re::lua::game::internal {
 
     struct s_ship_destroyed_record {
         s_destroyed_ship_record destroyed_ship;
-        std::int16_t killer_combat_ship = -1;
         id_ship killer_ship_id = NO_SHIP;
+        std::uint64_t killer_ship_world = 0;
         std::uint64_t sequence = 0;
     };
 
@@ -128,7 +128,7 @@ namespace orion2re::lua::game::internal {
     void Push_Leader_Collection(lua_State* lua_state);
     void Push_Ship_Leader(lua_State* lua_state, ::game::id_ship ship_id);
     void Push_Nebula_Collection(lua_State* lua_state);
-    s_ship_destroyed_record Snapshot_Ship_Destroyed_Event(const ::game::s_game_state& world,
+    s_ship_destroyed_record Snapshot_Ship_Destroyed_Event(const ::game::s_combat_context& combat_state, const ::game::s_game_state& world,
         const s_ship_destroyed_event* event, std::uint64_t sequence);
     int Build_Ship_Destroyed_Event(lua_State* lua_state, void* user_data);
 

@@ -34,12 +34,12 @@ namespace CMBTSPEC {
      * @param ship_idx Combat ship index to animate.
      * @param cloak_type Cloak effect variant to display.
      */
-    void Draw_Cloak(game::s_game& owner, int16_t ship_idx, int16_t cloak_type);
+    void Draw_Cloak(game::s_combat_context& combat_state, game::s_game& owner, int16_t ship_idx, int16_t cloak_type);
 
     /** Draws the persistent tractor beam between a ship and its stored target.
      * @param ship_idx Combat ship index emitting the beam.
      */
-    void Draw_Continuing_Tractor(const game::s_game_state& world, int16_t ship_idx);
+    void Draw_Continuing_Tractor(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx);
 
     /** Validates and returns the active tractor-beam target for a combat ship.
      * Invalid or stale tractor links are cleared in place.
@@ -47,7 +47,7 @@ namespace CMBTSPEC {
      * @param target_ship_idx Output target ship index when a valid link exists.
      * @return Nonzero when the ship still has a valid active tractor target.
      */
-    bool __cdecl Try_Get_Active_Tractor_Target(int16_t ship_idx, int16_t* target_ship_idx);
+    bool __cdecl Try_Get_Active_Tractor_Target(game::s_combat_context& combat_state, int16_t ship_idx, int16_t* target_ship_idx);
 
     /** Starts the looping ship engine sound effect if it is not already active. */
     void __cdecl Start_Ship_Engine_SFX();
@@ -60,7 +60,7 @@ namespace CMBTSPEC {
      * @param center_x Current dragged center x position in pixels.
      * @param center_y Current dragged center y position in pixels.
      */
-    void Draw_Moving_Tractor(const game::s_game_state& world, int16_t ship_idx, int16_t center_x, int16_t center_y);
+    void Draw_Moving_Tractor(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t center_x, int16_t center_y);
 
     /** Animates the lightning field effect between a ship and a missile target point.
      * @param ship_idx Combat ship index emitting the effect.
@@ -84,14 +84,14 @@ namespace CMBTSPEC {
      * @param off_x Extra x offset in pixels.
      * @param off_y Extra y offset in pixels.
      */
-    void Draw_Stasis_Ball(const game::s_game_state& world, int16_t ship_idx, int16_t scale_percent, int16_t off_x, int16_t off_y);
+    void Draw_Stasis_Ball(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t scale_percent, int16_t off_x, int16_t off_y);
 
     /** Draws the plasma web overlay for a combat ship.
      * @param ship_idx Combat ship index to overlay.
      * @param x_off Additional x offset in pixels.
      * @param y_off Additional y offset in pixels.
      */
-    void Draw_Plasma_Web(const game::s_game_state& world, int16_t ship_idx, int16_t x_off, int16_t y_off);
+    void Draw_Plasma_Web(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t x_off, int16_t y_off);
 
     /** Plays a spherical area-effect animation and applies its combat damage.
      * @param source_ship_idx Combat ship index at the effect center.
@@ -206,5 +206,5 @@ namespace CMBTSPEC {
      * @param scale Scale percentage for the collapse frame.
      * @param rotation_offset Temporary facing rotation offset.
      */
-    void Draw_Ship_Collapsing(const game::s_game_state& world, int16_t ship_idx, int16_t x, int16_t y, int16_t scale, int8_t rotation_offset);
+    void Draw_Ship_Collapsing(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t x, int16_t y, int16_t scale, int8_t rotation_offset);
 } // namespace CMBTSPEC

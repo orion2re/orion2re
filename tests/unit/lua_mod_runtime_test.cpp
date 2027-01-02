@@ -35,7 +35,7 @@ extern "C" {
 }
 
 namespace TEST_LUA_GAME {
-    void Reset_(game::s_game_state& world);
+    void Reset_(game::s_combat_context& combat_state, game::s_game_state& world);
     void Prepare_Names_(MAPGEN::s_map_generation& generation);
 }
 
@@ -133,7 +133,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy generator is exclusive version
     CHECK(world_builder_identity->services[0].version == 1);
 
     orion2re::lua::Commit_Mod_Runtimes(game_owner, &runtimes);
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     constexpr uint32_t RNG_SEED = 0x12345678;
     world.random_seed = RNG_SEED;
     const int16_t expected_y = static_cast<int16_t>(
@@ -186,7 +186,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua new-game postprocessing composes orde
     REQUIRE(orion2re::lua::Check_Network_Mod_Runtime_Compatibility(
         runtimes, &diagnostic));
     orion2re::lua::Commit_Mod_Runtimes(game_owner, &runtimes);
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     CHECK_FALSE(orion2re::lua::Has_Active_Galaxy_Generator(game_owner));
     REQUIRE(orion2re::lua::Has_Active_New_Game_Postprocess(game_owner));
     bool invoked = false;
@@ -222,7 +222,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua save restoration does not dispatch ga
         {"load_observer", "1.0.0"});
     orion2re::lua::Commit_Registry(game_owner, &saved_registry);
     orion2re::lua::Commit_Mod_Runtimes(game_owner, &saved_runtimes);
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
 
     orion2re::lua::s_lua_save_snapshot snapshot;
     std::string diagnostic;
@@ -248,7 +248,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua save restoration does not dispatch ga
     CHECK(diagnostic.empty());
 
     orion2re::lua::Destroy_Mod_Runtime_Set(restored_runtimes);
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     Shutdown_Module_Files_(&files);
 }
 
@@ -270,7 +270,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua reads player freight, colonies, ship 
     config::s_cfg_diagnostic config_diagnostic;
     REQUIRE(Stage_Mod_Runtimes(world, &packages, &limits, &registry, &runtimes, &config_diagnostic));
     Commit_Mod_Runtimes(game_owner, &runtimes);
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     auto& player = world.players[0];
     std::strcpy(player.name, "\x90milie");
     std::strcpy(player.race_name, "Nova");
@@ -376,7 +376,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua reads player freight, colonies, ship 
     player.settlers_freighted = MAX_FREIGHTED_SETTLERS + 1;
     CHECK(Dispatch_Active_Initialized_Event(game_owner, &diagnostic));
     CHECK(diagnostic.empty());
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     Reset_Mod_Runtimes(game_owner);
     Shutdown_Module_Files_(&files);
 }
@@ -401,7 +401,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua structural galaxy operations require 
         &runtimes,
         &config_diagnostic));
     orion2re::lua::Commit_Mod_Runtimes(game_owner, &runtimes);
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     world.geometry.nebula_count = 1;
     world.geometry.nebulas[0] = {10, 20, 1};
 
@@ -410,7 +410,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua structural galaxy operations require 
     REQUIRE(orion2re::lua::Dispatch_Active_Initialized_Event(game_owner, &diagnostic));
     CHECK(diagnostic.empty());
 
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     orion2re::lua::Reset_Mod_Runtimes(game_owner);
     Shutdown_Module_Files_(&files);
 }
@@ -445,7 +445,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy candidate handles expire after
             &runtimes,
             &config_diagnostic));
         orion2re::lua::Commit_Mod_Runtimes(game_owner, &runtimes);
-        TEST_LUA_GAME::Reset_(world);
+        TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
         auto& leader = world.leaders[0];
         leader.status = 5;
         leader.location = 0;
@@ -506,7 +506,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy candidate handles expire after
             nullptr,
             &result, nullptr, &world));
 
-        TEST_LUA_GAME::Reset_(world);
+        TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
         orion2re::lua::Reset_Mod_Runtimes(game_owner);
         Shutdown_Module_Files_(&files);
     }
@@ -532,7 +532,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy collections enforce native cap
         &runtimes,
         &config_diagnostic));
     orion2re::lua::Commit_Mod_Runtimes(game_owner, &runtimes);
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     test_stars::Resize(MAX_STARS, world);
     test_planets::Resize_Dense(MAX_PLANETS, world);
     for (int16_t planet_id = 3; planet_id < MAX_PLANETS; ++planet_id) {
@@ -549,7 +549,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy collections enforce native cap
     CHECK(invoked);
     CHECK(diagnostic.empty());
 
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     orion2re::lua::Reset_Mod_Runtimes(game_owner);
     Shutdown_Module_Files_(&files);
 }
@@ -574,7 +574,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy collections expose complete st
         &runtimes,
         &config_diagnostic));
     orion2re::lua::Commit_Mod_Runtimes(game_owner, &runtimes);
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     test_planets::Record(0, world).colony_id = game::id_colony{0};
     auto& colony = test_colonies::Record(0, world);
     colony.planet_id = game::id_planet{0};
@@ -618,7 +618,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy collections expose complete st
     CHECK(updated_star.size == 2);
     CHECK(updated_star.pict_type == 0);
 
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     orion2re::lua::Reset_Mod_Runtimes(game_owner);
     Shutdown_Module_Files_(&files);
 }
@@ -643,7 +643,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy mutations reject invalid domai
         &runtimes,
         &config_diagnostic));
     orion2re::lua::Commit_Mod_Runtimes(game_owner, &runtimes);
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     test_planets::Record(0, world).colony_id = game::id_colony{0};
     test_colonies::Record(0, world).planet_id = game::id_planet{0};
     test_colonies::Record(0, world).owner = legacy_world::Decode_Player_Slot(0);
@@ -658,7 +658,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy mutations reject invalid domai
     CHECK(invoked);
     CHECK(diagnostic.empty());
 
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     orion2re::lua::Reset_Mod_Runtimes(game_owner);
     Shutdown_Module_Files_(&files);
 }
@@ -735,7 +735,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy structural operations preserve
         &runtimes,
         &config_diagnostic));
     orion2re::lua::Commit_Mod_Runtimes(game_owner, &runtimes);
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     world.player_count = 1;
     bool invoked = false;
     std::string diagnostic;
@@ -772,7 +772,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua galaxy structural operations preserve
     CHECK(candidate.planet_order.at(first_hole) == game::id_planet{first_new + 1});
     CHECK(candidate.planets.at(game::id_planet{first_new + 1}).star_id == added_star.id);
 
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     orion2re::lua::Reset_Mod_Runtimes(game_owner);
     Shutdown_Module_Files_(&files);
 }
@@ -1789,7 +1789,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua gameplay host handoff rebuilds once a
 }
 
 TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua network state replacement commits atomically") {
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     s_module_files files;
     Initialize_Module_Files_(&files);
     Write_Module_(&files,
@@ -1903,7 +1903,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua network state replacement commits ato
 }
 
 TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua new-game setup callbacks execute only on the gameplay host") {
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     s_module_files files;
     Initialize_Module_Files_(&files);
     Write_Module_(&files,
@@ -2006,7 +2006,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua new-game setup callbacks execute only
 }
 
 TEST_CASE_FIXTURE(s_lua_game_fixture, "staged Lua runtime owns ship generations until commit") {
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     s_module_files files;
     Initialize_Module_Files_(&files);
     Write_Module_(&files, "main.lua", "return nil\n");
@@ -2652,7 +2652,7 @@ TEST_CASE_FIXTURE(s_lua_game_fixture, "planet generated callbacks compose writes
 }
 
 TEST_CASE_FIXTURE(s_lua_game_fixture, "Lua save snapshot restores storage and load-derived transient state atomically") {
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(game_owner.Combat(), world);
     s_module_files files;
     Initialize_Module_Files_(&files);
     Write_Module_(&files,

@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace game { struct s_combat_context; struct s_game_state; }
+namespace game { struct s_combat_context; struct s_game_state; struct s_strategic_combat_state; }
 namespace CMBTAI { struct s_flyer_loadout; }
 struct s_combat_data;
 
@@ -89,31 +89,31 @@ namespace CMBTFIR2 {
     int16_t Get_Fleet_Ordnance_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner);
 
     /** Applies the Artemis Net effect to eligible combat units. */
-    bool Apply_Combat_Artemis_Net(game::s_game& owner, char strategic);
-    bool Apply_Strategic_Artemis_Net(game::s_game_state& world, game::s_combat_context& battle);
+    void Restore_Artemis_Random_Seed(game::s_game& owner);
+    bool Apply_Combat_Artemis_Net(game::s_game& owner);
+    bool Apply_Strategic_Artemis_Net(game::s_game_state& world, game::s_strategic_combat_state& battle);
 
     /** Captures the synchronized random seed used by subsequent Artemis Net combats. */
-    void Save_Artemis_Random_Seed(uint32_t seed);
 
-    int16_t __cdecl Used_Teleporter(int16_t ship_idx);
+    int16_t __cdecl Used_Teleporter(game::s_combat_context& combat_state, int16_t ship_idx);
 
-    void __cdecl Set_Teleporter_Used(int16_t ship_idx);
+    void __cdecl Set_Teleporter_Used(game::s_combat_context& combat_state, int16_t ship_idx);
 
-    void __cdecl Set_Boarded_Flag(int16_t ship_idx);
+    void __cdecl Set_Boarded_Flag(game::s_combat_context& combat_state, int16_t ship_idx);
 
     int16_t Commando_Bonus(const game::s_game_state& world, game::id_leader leader_idx);
 
-    int16_t Get_Fleet_Commando_Bonus(const game::s_game_state& world, game::owner_slot owner);
+    int16_t Get_Fleet_Commando_Bonus(game::s_combat_context& combat_state, const game::s_game_state& world, game::owner_slot owner);
 
-    int16_t __cdecl Crew_Boarding_Combat_Bonus(int16_t ship_idx);
+    int16_t __cdecl Crew_Boarding_Combat_Bonus(game::s_combat_context& combat_state, int16_t ship_idx);
 
     int16_t Security_Bonus(const game::s_game_state& world, game::id_leader leader_idx);
 
-    int16_t Get_Fleet_Security_Bonus(const game::s_game_state& world, game::owner_slot owner);
+    int16_t Get_Fleet_Security_Bonus(game::s_combat_context& combat_state, const game::s_game_state& world, game::owner_slot owner);
 
-    void Select_Raid_Internal(game::s_game_state& world, int16_t ship_idx, int16_t* raid_type, int16_t* component_idx);
+    void Select_Raid_Internal(game::s_combat_context& combat_state, game::s_game_state& world, int16_t ship_idx, int16_t* raid_type, int16_t* component_idx);
 
-    int16_t __cdecl Get_Combat_Ship_Special_Id(int16_t ship_idx, int16_t occurrence);
+    int16_t __cdecl Get_Combat_Ship_Special_Id(game::s_combat_context& combat_state, int16_t ship_idx, int16_t occurrence);
 
     void Resolve_Raid(game::s_game& owner, int16_t attacker_idx, int16_t target_idx, int16_t* raiders);
 
@@ -122,21 +122,21 @@ namespace CMBTFIR2 {
 
     void Capture_Ship(game::s_game& owner, int16_t ship_idx, int16_t x, int16_t y);
 
-    int16_t __cdecl Already_Boarded(int16_t ship_idx);
+    int16_t __cdecl Already_Boarded(game::s_combat_context& combat_state, int16_t ship_idx);
 
-    void __cdecl Set_Combat_Ship_Done(int16_t ship_idx);
+    void __cdecl Set_Combat_Ship_Done(game::s_combat_context& combat_state, int16_t ship_idx);
 
     int16_t Max_Defensive_Fire_Range(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx);
 
-    void __cdecl Init_Internal_Space(s_combat_data* ship);
-    void Init_Internal_Space(s_combat_data& unit, int16_t hull_class);
+    void __cdecl Init_Internal_Space(game::s_combat_context& combat_state, s_combat_data* ship);
+    void Init_Internal_Space(game::s_combat_context& combat_state, s_combat_data& unit, int16_t hull_class);
 
-    int32_t __cdecl Max_Total_Internal_Space(int16_t ship_idx);
+    int32_t __cdecl Max_Total_Internal_Space(game::s_combat_context& combat_state, int16_t ship_idx);
 
-    int32_t __cdecl Total_Internal_Space(int16_t ship_idx);
+    int32_t __cdecl Total_Internal_Space(game::s_combat_context& combat_state, int16_t ship_idx);
     int32_t Total_Internal_Space(const s_combat_data& ship);
 
-    int16_t __cdecl Crew_Defense_Bonus(int16_t combat_idx);
+    int16_t __cdecl Crew_Defense_Bonus(game::s_combat_context& combat_state, int16_t combat_idx);
 
     int16_t Fleet_Defensive_Bonus(const game::s_game_state& world, const game::s_combat_context& combat,
         game::owner_slot owner, int16_t mode, int16_t* bonus_val_ptr);
@@ -145,9 +145,9 @@ namespace CMBTFIR2 {
 
     int16_t Get_Fleet_Pilot_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner);
 
-    int16_t __cdecl Ship_Specials_Defensive_Bonus(int16_t ship_idx, int16_t target_type, int16_t* field_bonus_out);
+    int16_t __cdecl Ship_Specials_Defensive_Bonus(game::s_combat_context& combat_state, int16_t ship_idx, int16_t target_type, int16_t* field_bonus_out);
 
-    int16_t __cdecl Ship_Specials_Offensive_Bonus(int16_t ship_idx);
+    int16_t __cdecl Ship_Specials_Offensive_Bonus(game::s_combat_context& combat_state, int16_t ship_idx);
 
     int16_t Defensive_Combat_Bonus(const game::s_game_state& world, const game::s_combat_context& combat,
         int16_t combat_unit_idx, int16_t target_type);
@@ -155,9 +155,9 @@ namespace CMBTFIR2 {
     int16_t Offensive_Combat_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx);
     void Refresh_Combat_Ratings(const game::s_game_state& world, game::s_combat_context& combat, int16_t ship_idx);
 
-    int16_t __cdecl Computer_Bonus(int16_t ship_idx);
+    int16_t __cdecl Computer_Bonus(game::s_combat_context& combat_state, int16_t ship_idx);
 
-    int16_t __cdecl Crew_Attack_Bonus(int16_t ship_idx);
+    int16_t __cdecl Crew_Attack_Bonus(game::s_combat_context& combat_state, int16_t ship_idx);
 
     int16_t Get_Fleet_Engineer_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner);
 
@@ -166,11 +166,11 @@ namespace CMBTFIR2 {
 
     void __cdecl Clear_Internal_Space(s_combat_data* combat_data);
 
-    int16_t __cdecl Being_Captured(int16_t ship_idx);
+    int16_t __cdecl Being_Captured(game::s_combat_context& combat_state, int16_t ship_idx);
 
-    int16_t __cdecl Combat_Ship_Done(int16_t ship_idx);
+    int16_t __cdecl Combat_Ship_Done(game::s_combat_context& combat_state, int16_t ship_idx);
 
-    void __cdecl Set_Capturing_Flag(int16_t unit_idx);
+    void __cdecl Set_Capturing_Flag(game::s_combat_context& combat_state, int16_t unit_idx);
 
     /** Opens the boarding popup and returns the selected boarding action. */
     int16_t Init_Boarding_Action(game::s_game& owner, int16_t unit_idx, int16_t* boarding_choice_out);
@@ -188,7 +188,7 @@ namespace CMBTFIR2 {
         int16_t ship_idx, int16_t missile_idx, int16_t offset_x, int16_t offset_y, bool seeking,
         bool in_nebula, const CMBTAI::s_flyer_loadout& loadout);
 
-    void __cdecl Kill_Crew(int16_t combat_data_idx, int16_t kill_count);
+    void __cdecl Kill_Crew(game::s_combat_context& combat_state, int16_t combat_data_idx, int16_t kill_count);
     void Kill_Crew(s_combat_data& ship, int16_t kill_count);
 
     void Select_Internal(game::s_game_state& world, const s_combat_data& ship,
@@ -202,7 +202,7 @@ namespace CMBTFIR2 {
         int16_t target_ship_idx, int16_t* remaining_damage, int16_t sys_index, int16_t count,
         int16_t flag, const s_tactical_damage_environment& environment);
 
-    void __cdecl Clear_Capturing_Flag(int16_t ship_idx);
+    void __cdecl Clear_Capturing_Flag(game::s_combat_context& combat_state, int16_t ship_idx);
 
     int16_t Damage_From_Ship_Exploding(game::s_game& owner, int16_t ship_idx);
     int16_t Damage_From_Ship_Exploding(const s_combat_data& ship);

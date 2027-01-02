@@ -1,10 +1,11 @@
 #include "pch.h"
 #include "combat_fleets.h"
+#include "strategic_combat_state.h"
 
 #include "lua/lua_game.h"
 
 namespace COMBAT {
-    int16_t QGet_Target(game::s_game_state& world, const game::s_combat_context& battle, int16_t ship_idx) {
+    int16_t QGet_Target(game::s_game_state& world, const game::s_strategic_combat_state& battle, int16_t ship_idx) {
         const auto* ships = battle.qcombat_data;
         int8_t player = ships[ship_idx].player.code;
         int16_t target_count = 0;
@@ -39,11 +40,7 @@ namespace COMBAT {
         return -1;
     }
 
-    void __cdecl Stellar_Converter_Attack(int16_t target_idx) {
-        Stellar_Converter_Attack(game::current_combat, target_idx);
-    }
-
-    void Stellar_Converter_Attack(game::s_combat_context& battle, int16_t target_idx) {
+    void Stellar_Converter_Attack(game::s_strategic_combat_state& battle, int16_t target_idx) {
         for (int i = 0; i < 4; ++i) {
             Apply_Damage_To_Qship(
                 battle.qcombat_data[target_idx],
@@ -51,11 +48,7 @@ namespace COMBAT {
         }
     }
 
-    int16_t __cdecl QGet_Target_SC(int16_t attacker_idx) {
-        return QGet_Target_SC(game::current_combat, attacker_idx);
-    }
-
-    int16_t QGet_Target_SC(const game::s_combat_context& battle, int16_t attacker_idx) {
+    int16_t QGet_Target_SC(const game::s_strategic_combat_state& battle, int16_t attacker_idx) {
         int8_t attacker_player = battle.qcombat_data[attacker_idx].player.code;
         int16_t target_idx = -1;
         int16_t max_hits_remaining = 0;
@@ -81,7 +74,7 @@ namespace COMBAT {
         return target_idx;
     }
 
-    void Beam_Attack(game::s_game& owner, game::s_combat_context& battle, int16_t attacker_idx, int16_t target_idx) {
+    void Beam_Attack(game::s_game& owner, game::s_strategic_combat_state& battle, int16_t attacker_idx, int16_t target_idx) {
         auto& world = owner.world;
         s_qship* qships = battle.qcombat_data;
         int16_t beam_weapon_id = qships[attacker_idx].beam_weapon_id;
@@ -134,7 +127,7 @@ namespace COMBAT {
         }
     }
 
-    void Missile_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx, int16_t target_idx) {
+    void Missile_Attack(game::s_game_state& world, game::s_strategic_combat_state& battle, int16_t attacker_idx, int16_t target_idx) {
         s_qship* attacker = &battle.qcombat_data[attacker_idx];
         int16_t defense_bonus = battle.qcombat_data[target_idx].missile_defense_bonus;
         int16_t missile_weapon_id = attacker->missile_weapon_id;
@@ -184,7 +177,7 @@ namespace COMBAT {
         }
     }
 
-    void Strat_Special_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx, int16_t target_idx) {
+    void Strat_Special_Attack(game::s_game_state& world, game::s_strategic_combat_state& battle, int16_t attacker_idx, int16_t target_idx) {
         s_qship* attacker = &battle.qcombat_data[attacker_idx];
         int16_t weapon_id = attacker->special_weapon_id;
         int16_t count = INITSHIP::Strat_Special_Weapon_Count((uint32_t)attacker->size);
@@ -214,7 +207,7 @@ namespace COMBAT {
         }
     }
 
-    void Strat_Bomb_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx) {
+    void Strat_Bomb_Attack(game::s_game_state& world, game::s_strategic_combat_state& battle, int16_t attacker_idx) {
         auto& target = battle.qcombat_data[0];
         s_qship* attacker = &battle.qcombat_data[attacker_idx];
         int16_t weapon_id = attacker->bomb_weapon_id;
@@ -241,10 +234,6 @@ namespace COMBAT {
                 }
             }
         }
-    }
-
-    void __cdecl Apply_Damage_To_Qship(int16_t qship_idx, int16_t damage) {
-        Apply_Damage_To_Qship(MOX::qcombat_data[qship_idx], damage);
     }
 
     void Apply_Damage_To_Qship(s_qship& target, int16_t damage) {
@@ -277,27 +266,28 @@ namespace COMBAT {
     }
 
     void Tactical_Bombardment(game::s_game& owner, std::span<game::id_ship> keys, s_combat_bomb_result* bomb_result) {
+        const game::s_combat_arena_scope arena_scope{owner.Combat()};
         auto& world = owner.world;
         const auto colony_id = bomb_result->colony_id.get();
         if (!world.colonies.contains(colony_id)) return;
-        MOX::cmbt_colony_id = colony_id;
+        owner.Combat().cmbt_colony_id = colony_id;
         MOX::apply_damage_to_planet = 0;
-        MOX::combat_total_ship_count = 1;
+        owner.Combat().combat_total_ship_count = 1;
 
         allocate::Push_Block(MOX::screen_seg);
 
-        MOX::combat_data = static_cast<s_combat_data*>(allocate::Allocate_Next_Block_Aligned(
+        owner.Combat().combat_data = static_cast<s_combat_data*>(allocate::Allocate_Next_Block_Aligned(
             MOX::screen_seg, sizeof(s_combat_data) * MAX_COMBAT_SHIPS, alignof(s_combat_data)));
-        struct_::Clear_Structure(MOX::combat_data, sizeof(s_combat_data) * MAX_COMBAT_SHIPS);
+        struct_::Clear_Structure(owner.Combat().combat_data, sizeof(s_combat_data) * MAX_COMBAT_SHIPS);
 
-        MOX::missile = (s_missile*)allocate::Allocate_Next_Block(MOX::screen_seg, sizeof(s_missile) * MAX_COMBAT_FLYERS);
-        struct_::Clear_Structure(MOX::missile, sizeof(s_missile) * MAX_COMBAT_FLYERS);
+        owner.Combat().missile = (s_missile*)allocate::Allocate_Next_Block(MOX::screen_seg, sizeof(s_missile) * MAX_COMBAT_FLYERS);
+        struct_::Clear_Structure(owner.Combat().missile, sizeof(s_missile) * MAX_COMBAT_FLYERS);
 
-        MOX::attacking_faction = bomb_result->attacker.get();
-        MOX::defending_faction = factions::From_Player(world.colonies.at(MOX::cmbt_colony_id).owner);
+        owner.Combat().attacking_faction = bomb_result->attacker.get();
+        owner.Combat().defending_faction = factions::From_Player(world.colonies.at(owner.Combat().cmbt_colony_id).owner);
 
-        if ((uint16_t)MOX::attacking_faction.code <= MAX_PLAYERS) {
-            const int16_t attacker = MOX::attacking_faction.code;
+        if ((uint16_t)owner.Combat().attacking_faction.code <= MAX_PLAYERS) {
+            const int16_t attacker = owner.Combat().attacking_faction.code;
             MOX::fighter_beam_type[attacker] = INITSHIP::Best_Point_Defense_Weapon(owner.world, game::owner_slot{static_cast<int>(attacker)});
             MOX::fighter_bomb_type[attacker] = INITSHIP::Best_Bomb_Weapon(owner.world, owner.world.rules.strategic_combat_flag, game::owner_slot{static_cast<int>(attacker)});
         }
@@ -309,50 +299,50 @@ namespace COMBAT {
             if (loaded_ships >= COMBINIT::max_ships_per_side) break;
             const auto ship_entry = world.ships.find(key);
             const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
-            if (ship && ship->owner == MOX::attacking_faction && ship->status == 0 && ship->d.ship_type == SHIP_TYPE_COMBAT) {
-                COMBINIT::Load_Combat_Ship(world, *ship, key, MOX::combat_data[MOX::combat_total_ship_count], MOX::in_nebula_flag != 0);
-                MOX::combat_data[MOX::combat_total_ship_count].x = 0;
-                MOX::combat_data[MOX::combat_total_ship_count].y = 0;
-                MOX::combat_total_ship_count++;
+            if (ship && ship->owner == owner.Combat().attacking_faction && ship->status == 0 && ship->d.ship_type == SHIP_TYPE_COMBAT) {
+                COMBINIT::Load_Combat_Ship(owner.Combat(), world, *ship, key, owner.Combat().combat_data[owner.Combat().combat_total_ship_count], MOX::in_nebula_flag != 0);
+                owner.Combat().combat_data[owner.Combat().combat_total_ship_count].x = 0;
+                owner.Combat().combat_data[owner.Combat().combat_total_ship_count].y = 0;
+                owner.Combat().combat_total_ship_count++;
                 ++loaded_ships;
             }
         }
 
-        COMBINIT::Load_Tactical_Colony(owner, MOX::cmbt_colony_id, 0);
-        CMBTFIR2::Set_Combat_Ordnance_Values(owner.world, game::current_combat, MOX::ordnance_bonus);
+        COMBINIT::Load_Tactical_Colony(owner.Combat(), owner, owner.Combat().cmbt_colony_id, 0);
+        CMBTFIR2::Set_Combat_Ordnance_Values(owner.world, owner.Combat(), MOX::ordnance_bonus);
 
-        MOX::combat_data[0].x = 0;
-        MOX::combat_data[0].y = 0;
+        owner.Combat().combat_data[0].x = 0;
+        owner.Combat().combat_data[0].y = 0;
 
-        if (MOX::combat_total_ship_count > 0) {
-            for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-                MOX::combat_data[i].tac_val_attack = CMBTFIR2::Offensive_Combat_Bonus(owner.world, game::current_combat, i);
-                MOX::combat_data[i].tac_val_defense = CMBTFIR2::Defensive_Combat_Bonus(owner.world, game::current_combat, i, 0);
-                MOX::combat_data[i].tac_val_evade = CMBTFIR2::Defensive_Combat_Bonus(owner.world, game::current_combat, i, 1);
-                COMBINIT::Init_Special_Devices(i);
+        if (owner.Combat().combat_total_ship_count > 0) {
+            for (int16_t i = 0; i < owner.Combat().combat_total_ship_count; ++i) {
+                owner.Combat().combat_data[i].tac_val_attack = CMBTFIR2::Offensive_Combat_Bonus(owner.world, owner.Combat(), i);
+                owner.Combat().combat_data[i].tac_val_defense = CMBTFIR2::Defensive_Combat_Bonus(owner.world, owner.Combat(), i, 0);
+                owner.Combat().combat_data[i].tac_val_evade = CMBTFIR2::Defensive_Combat_Bonus(owner.world, owner.Combat(), i, 1);
+                COMBINIT::Init_Special_Devices(owner.Combat(), i);
             }
         }
 
         int16_t turns = 10;
         do {
-            if (MOX::combat_total_ship_count > 0) {
-                for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
+            if (owner.Combat().combat_total_ship_count > 0) {
+                for (int16_t i = 0; i < owner.Combat().combat_total_ship_count; ++i) {
                     for (int16_t j = 0; j < 8; ++j) {
-                        MOX::combat_data[i].weapons[j].shots_left = MOX::combat_data[i].weapons[j].count;
-                        MOX::combat_data[i].weapons[j].active = 1;
+                        owner.Combat().combat_data[i].weapons[j].shots_left = owner.Combat().combat_data[i].weapons[j].count;
+                        owner.Combat().combat_data[i].weapons[j].active = 1;
 
-                        const int16_t weapon_id = MOX::combat_data[i].weapons[j].weapon_id;
+                        const int16_t weapon_id = owner.Combat().combat_data[i].weapons[j].weapon_id;
                         if (weapon_id > 0 &&
                             TECHDATA::weapons[weapon_id].type == WEAPON_TYPE_TORPEDO &&
-                            MOX::combat_data[i].weapons[j].ammo > 0) {
-                            MOX::combat_data[i].weapons[j].ammo--;
+                            owner.Combat().combat_data[i].weapons[j].ammo > 0) {
+                            owner.Combat().combat_data[i].weapons[j].ammo--;
                         }
                     }
                 }
             }
 
-            if (MOX::combat_total_ship_count > 1) {
-                for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
+            if (owner.Combat().combat_total_ship_count > 1) {
+                for (int16_t i = 1; i < owner.Combat().combat_total_ship_count; ++i) {
                     CMBTFIRE::Fire_Ship(owner, i, 0, 0, 0, 0, 0, 0);
                 }
             }
@@ -360,14 +350,15 @@ namespace COMBAT {
             turns--;
         } while (turns != 0);
 
-        int16_t best_armor_idx = INITSHIP::Best_Armor(owner.world, MOX::combat_data[0].owner);
+        int16_t best_armor_idx = INITSHIP::Best_Armor(owner.world, owner.Combat().combat_data[0].owner);
         uint16_t civilian_armor_hits = CMBTFIRE::civilian_armor[best_armor_idx];
         bomb_result->bomb_hits_remaining =
-            MOX::combat_data[0].structure_max / civilian_armor_hits;
+            owner.Combat().combat_data[0].structure_max / civilian_armor_hits;
         bomb_result->is_planetary_hit = MOX::combat_bomb_result.is_planetary_hit;
         bomb_result->is_bio_weapon = MOX::combat_bomb_result.is_bio_weapon;
         bomb_result->bio_hits_remaining = MOX::combat_bomb_result.bio_hits_remaining;
 
+        owner.Combat().Unbind_Arena();
         allocate::Pop_Block(MOX::screen_seg);
     }
 } // namespace COMBAT

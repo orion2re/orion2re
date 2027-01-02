@@ -100,10 +100,6 @@ namespace NETSTART {
     }
 } // namespace NETSTART
 
-namespace CMBTFIR2 {
-    void Save_Artemis_Random_Seed(uint32_t) {}
-} // namespace CMBTFIR2
-
 namespace MULTPLAY {
     void (*g_chat_box_input_loop_hook)(game::s_game&) = nullptr;
 
@@ -227,7 +223,7 @@ namespace DIP_SCRN {
 } // namespace DIP_SCRN
 
 namespace CMBTMOV1 {
-    void __cdecl Tactical_Combat_Receive_Message(int, uint16_t, int, s_net_tactical_combat_message*) {}
+    void __cdecl Tactical_Combat_Receive_Message(game::s_combat_context& combat_state, int, uint16_t, int, s_net_tactical_combat_message*) {}
 } // namespace CMBTMOV1
 
 namespace netcode {

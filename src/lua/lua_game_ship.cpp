@@ -338,20 +338,6 @@ namespace orion2re::lua::game::internal {
             return 1;
         }
 
-        void Push_Combat_Ship_(lua_State* lua_state,
-            std::int16_t combat_ship,
-            id_ship key) {
-            if (combat_ship < 0 ||
-                MOX::combat_data == nullptr ||
-                combat_ship >= MOX::combat_total_ship_count ||
-                MOX::combat_data[combat_ship].unit_status != 0 ||
-                MOX::combat_data[combat_ship].ship_id != key) {
-                lua_pushnil(lua_state);
-                return;
-            }
-            Push_Active_Ship_Key_(lua_state, key);
-        }
-
         int Destroyed_Ship_Index_(lua_State* lua_state) {
             const auto* record = static_cast<s_destroyed_ship_record*>(
                 luaL_checkudata(
@@ -477,9 +463,11 @@ namespace orion2re::lua::game::internal {
                 return 1;
             }
             if (strcmp(key, "killer") == 0) {
-                Push_Combat_Ship_(lua_state,
-                    event->killer_combat_ship,
-                    event->killer_ship_id);
+                if (event->killer_ship_world == Ship_World_For_Invocation(lua_state)) {
+                    Push_Active_Ship_Key_(lua_state, event->killer_ship_id);
+                } else {
+                    lua_pushnil(lua_state);
+                }
                 return 1;
             }
             if (strcmp(key, "phase") == 0) {
@@ -515,12 +503,12 @@ namespace orion2re::lua::game::internal {
 
     } // namespace
 
-    s_ship_destroyed_record Snapshot_Ship_Destroyed_Event(const ::game::s_game_state& world,
+    s_ship_destroyed_record Snapshot_Ship_Destroyed_Event(const ::game::s_combat_context& combat_state, const ::game::s_game_state& world,
         const s_ship_destroyed_event* source, std::uint64_t sequence) {
         s_ship_destroyed_record event;
         event.sequence = sequence;
         const s_combat_data& destroyed =
-            MOX::combat_data[source->destroyed_combat_ship];
+            combat_state.combat_data[source->destroyed_combat_ship];
         event.destroyed_ship.ship_id = destroyed.ship_id;
         event.destroyed_ship.owner = destroyed.owner;
         event.destroyed_ship.cause = source->destruction_cause;
@@ -534,12 +522,12 @@ namespace orion2re::lua::game::internal {
         }
 
         if (source->killer_combat_ship >= 0 &&
-            source->killer_combat_ship < MOX::combat_total_ship_count) {
+            source->killer_combat_ship < combat_state.combat_total_ship_count) {
             const s_combat_data& killer =
-                MOX::combat_data[source->killer_combat_ship];
-            if (world.ships.contains(killer.ship_id)) {
-                event.killer_combat_ship = source->killer_combat_ship;
+                combat_state.combat_data[source->killer_combat_ship];
+            if (killer.unit_status == 0 && world.ships.contains(killer.ship_id)) {
                 event.killer_ship_id = killer.ship_id;
+                event.killer_ship_world = Ship_World();
             }
         }
         return event;

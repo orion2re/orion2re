@@ -2070,7 +2070,7 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
         COMBINIT::Append_Tactical_Fleet(*owner, attacking_keys, destination, attacking, true, true, units, count, features);
         DOCTEST_REQUIRE(count == 3);
         COMBINIT::Append_Tactical_Fleet(*owner, defending_keys, destination, defending, false, true, units, count, features);
-        COMBINIT::Load_Ground_Defenses(owner->world, colony, defending, units[0]);
+        COMBINIT::Load_Ground_Defenses(owner->Combat(), owner->world, colony, defending, units[0]);
         DOCTEST_REQUIRE(count == 4);
         DOCTEST_CHECK(units[1].ship_id == flagship);
         DOCTEST_CHECK(units[2].ship_id == small);
@@ -2573,10 +2573,11 @@ DOCTEST_TEST_CASE("orbital stations and Antares defenses build from the supplied
     second->players[defender.id].tech_applications[shield] = 0;
 
     std::array<s_combat_data, 2> orbit{};
+    const auto encounter = std::make_unique<game::s_combat_context>();
     int16_t count = 1;
-    DOCTEST_CHECK_FALSE(COMBINIT::Append_Orbital_Defense(*first, *colony, false, std::span(orbit).first(1), count));
+    DOCTEST_CHECK_FALSE(COMBINIT::Append_Orbital_Defense(*encounter, *first, *colony, false, std::span(orbit).first(1), count));
     DOCTEST_REQUIRE(count == 1);
-    DOCTEST_REQUIRE(COMBINIT::Append_Orbital_Defense(*first, *colony, false, orbit, count));
+    DOCTEST_REQUIRE(COMBINIT::Append_Orbital_Defense(*encounter, *first, *colony, false, orbit, count));
     DOCTEST_CHECK(count == 2);
     DOCTEST_CHECK(orbit[1].picture_num == 40);
     DOCTEST_CHECK(orbit[1].owner == factions::From_Player(defender));
@@ -2585,10 +2586,10 @@ DOCTEST_TEST_CASE("orbital stations and Antares defenses build from the supplied
     DOCTEST_CHECK(orbit[1].weapons[0].weapon_id == WEAPON_LASER_CANNON);
     DOCTEST_CHECK((orbit[1].weapons[0].specials & WEAPON_MOD_FLAG_HEAVY_MOUNT) != 0);
     count = 1;
-    DOCTEST_REQUIRE(COMBINIT::Append_Orbital_Defense(*first, *colony, true, orbit, count));
+    DOCTEST_REQUIRE(COMBINIT::Append_Orbital_Defense(*encounter, *first, *colony, true, orbit, count));
     DOCTEST_CHECK(orbit[1].shield_arc_max == 0);
     count = 1;
-    DOCTEST_REQUIRE(COMBINIT::Append_Orbital_Defense(*second, *colony, false, orbit, count));
+    DOCTEST_REQUIRE(COMBINIT::Append_Orbital_Defense(*encounter, *second, *colony, false, orbit, count));
     DOCTEST_CHECK(orbit[1].picture_num == 42);
     DOCTEST_CHECK(orbit[1].shield_type == SHIELD_NO_SHIELD);
 
@@ -2598,11 +2599,11 @@ DOCTEST_TEST_CASE("orbital stations and Antares defenses build from the supplied
         units[1].ship_id = attacker;
         const auto before = std::make_unique<game::s_game_state>(*world);
         count = 2;
-        DOCTEST_CHECK_FALSE(COMBINIT::Load_Antares_Defenses(*world, std::span(units).first(4), count));
+        DOCTEST_CHECK_FALSE(COMBINIT::Load_Antares_Defenses(*encounter, *world, std::span(units).first(4), count));
         DOCTEST_CHECK(*world == *before);
         DOCTEST_CHECK(count == 2);
         DOCTEST_CHECK(units[0].name[0] == '\0');
-        DOCTEST_REQUIRE(COMBINIT::Load_Antares_Defenses(*world, units, count));
+        DOCTEST_REQUIRE(COMBINIT::Load_Antares_Defenses(*encounter, *world, units, count));
         DOCTEST_CHECK(count == 5);
         DOCTEST_CHECK(std::string_view(units[0].name) == "Antares");
         DOCTEST_CHECK(units[1].ship_id == attacker);
@@ -2619,6 +2620,7 @@ DOCTEST_TEST_CASE("orbital stations and Antares defenses build from the supplied
 
 DOCTEST_TEST_CASE("tactical aftermath settles ships, officers and captured satellites") {
     test::s_local_game fixture;
+    auto& combat = fixture.owner.Combat();
     constexpr game::id_player attacker{0}, defender{1};
     constexpr game::id_ship lost{90000}, survivor{90001}, enemy{90002};
     const auto captain = leader_slots::Decode(0);
@@ -2696,26 +2698,25 @@ DOCTEST_TEST_CASE("tactical aftermath settles ships, officers and captured satel
         state.players[attacker.id].tech_applications[TECH_APP_ADVANCED_DAMAGE_CONTROL] = TECH_RESEARCH_STATUS_RESEARCHED;
         repairs = true;
     }
-    test::s_saved_value saved_combat_data{MOX::combat_data};
-    test::s_saved_value saved_ship_count{MOX::combat_total_ship_count};
-    test::s_saved_value saved_colony{MOX::cmbt_colony_id};
-    test::s_saved_value saved_attacker{MOX::attacking_faction};
-    test::s_saved_value saved_defender{MOX::defending_faction};
+    test::s_saved_value saved_combat_data{combat.combat_data};
+    test::s_saved_value saved_ship_count{combat.combat_total_ship_count};
+    test::s_saved_value saved_colony{combat.cmbt_colony_id};
+    test::s_saved_value saved_attacker{combat.attacking_faction};
+    test::s_saved_value saved_defender{combat.defending_faction};
     test::s_saved_value saved_bio{MOX::bio_weapon_flag};
     test::s_saved_value saved_real{COMBINIT::real_attack_flag};
     test::s_saved_value saved_capture{COMBINIT::satellite_capture_enabled};
-    MOX::combat_data = arena_units.data();
-    MOX::combat_total_ship_count = arena_units.size();
-    MOX::cmbt_colony_id = colony;
-    MOX::attacking_faction = attacking;
-    MOX::defending_faction = defending;
+    combat.combat_data = arena_units.data();
+    combat.combat_total_ship_count = arena_units.size();
+    combat.cmbt_colony_id = colony;
+    combat.attacking_faction = attacking;
+    combat.defending_faction = defending;
     MOX::bio_weapon_flag = 1;
     COMBINIT::real_attack_flag = 0;
     COMBINIT::satellite_capture_enabled = 1;
-    COMBINIT::Reset_Satellite_Capture();
     COMBINIT::End_Of_Combat(fixture.owner, game::Star_Slot(state, *star), 0, 1);
 
-    DOCTEST_CHECK(COMBINIT::Take_Captured_Satellite(colony) == BUILDING_STAR_BASE);
+    DOCTEST_CHECK(COMBINIT::Take_Captured_Satellite_State(&fixture.owner.combat_progress.satellite_capture, colony) == BUILDING_STAR_BASE);
     DOCTEST_CHECK(state.colonies.at(colony).buildings[BUILDING_STAR_BASE] == 0);
     DOCTEST_CHECK(int(state.ships.at(lost).status) == 5);
     DOCTEST_CHECK(int(state.ships.at(enemy).status) == 5);

@@ -1,7 +1,7 @@
 #include "pch.h"
 
 namespace CMBTAI {
-    bool Safe_To_Fire_Sphere_Weapon(const game::s_game_state& world, int16_t source_ship_idx) {
+    bool Safe_To_Fire_Sphere_Weapon(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t source_ship_idx) {
         int32_t friendly_ship_score = 0;
         int32_t enemy_ship_score = 0;
         int32_t friendly_fighter_qty = 0;
@@ -10,12 +10,12 @@ namespace CMBTAI {
         int32_t enemy_missile_qty = 0;
         bool can_fire = true;
 
-        if (MOX::combat_total_ship_count > 1) {
-            for (int16_t target_ship_idx = 1; target_ship_idx < MOX::combat_total_ship_count; ++target_ship_idx) {
-                if (MOX::combat_data[target_ship_idx].unit_status == 0 && target_ship_idx != source_ship_idx) {
-                    if (!CMBTMOV1::Ship_Is_In_Stasis(target_ship_idx)) {
-                        int16_t distance = (Range_To_Ship_Squares(world, game::current_combat, source_ship_idx, target_ship_idx) + 2) / 3;
-                        if (MOX::combat_data[source_ship_idx].owner == MOX::combat_data[target_ship_idx].owner) {
+        if (combat_state.combat_total_ship_count > 1) {
+            for (int16_t target_ship_idx = 1; target_ship_idx < combat_state.combat_total_ship_count; ++target_ship_idx) {
+                if (combat_state.combat_data[target_ship_idx].unit_status == 0 && target_ship_idx != source_ship_idx) {
+                    if (!CMBTMOV1::Ship_Is_In_Stasis(combat_state, target_ship_idx)) {
+                        int16_t distance = (Range_To_Ship_Squares(world, combat_state, source_ship_idx, target_ship_idx) + 2) / 3;
+                        if (combat_state.combat_data[source_ship_idx].owner == combat_state.combat_data[target_ship_idx].owner) {
                             if (distance < 2) {
                                 friendly_ship_score += 2;
                             } else if (distance == 2) {
@@ -34,14 +34,14 @@ namespace CMBTAI {
         }
 
         for (int16_t missile_idx = 0; missile_idx < MAX_COMBAT_FLYERS; ++missile_idx) {
-            int16_t weapon_type = MOX::missile[missile_idx].type;
+            int16_t weapon_type = combat_state.missile[missile_idx].type;
             if (weapon_type > 0) {
                 if (TECHDATA::weapons[weapon_type].type != WEAPON_TYPE_TORPEDO) {
-                    int16_t distance = Range_To_Missile(world, game::current_combat, source_ship_idx, missile_idx);
+                    int16_t distance = Range_To_Missile(world, combat_state, source_ship_idx, missile_idx);
                     if (distance < 3) {
-                        int16_t missile_owner = CMBTMIS::Missile_Owner(missile_idx).code;
-                        int16_t quantity = MOX::missile[missile_idx].quantity;
-                        if (MOX::combat_data[source_ship_idx].owner.code == missile_owner) {
+                        int16_t missile_owner = CMBTMIS::Missile_Owner(combat_state, missile_idx).code;
+                        int16_t quantity = combat_state.missile[missile_idx].quantity;
+                        if (combat_state.combat_data[source_ship_idx].owner.code == missile_owner) {
                             if (TECHDATA::weapons[weapon_type].type == WEAPON_TYPE_FIGHTER) {
                                 friendly_fighter_qty += quantity;
                             } else {
@@ -71,20 +71,20 @@ namespace CMBTAI {
         return can_fire;
     }
 
-    int16_t __cdecl Is_Ship_Out_Of_Ammo(int16_t ship_idx) {
+    int16_t __cdecl Is_Ship_Out_Of_Ammo(game::s_combat_context& combat_state, int16_t ship_idx) {
         int16_t out_of_ammo = 1;
 
-        if (MOX::combat_data[ship_idx].officer_id != game::NO_LEADER) {
+        if (combat_state.combat_data[ship_idx].officer_id != game::NO_LEADER) {
             return 0;
         }
 
-        if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, 37 /* 0x25 */) != 0) {
+        if (COMBINIT::Does_Combat_Ship_Have_Special(combat_state, ship_idx, 37 /* 0x25 */) != 0) {
             out_of_ammo = 0;
-        } else if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, 38 /* 0x26 */) != 0) {
+        } else if (COMBINIT::Does_Combat_Ship_Have_Special(combat_state, ship_idx, 38 /* 0x26 */) != 0) {
             out_of_ammo = 0;
         } else {
             for (int16_t slot_idx = 0; slot_idx < 8 && out_of_ammo == 1; ++slot_idx) {
-                s_combat_weapon_slot& slot = MOX::combat_data[ship_idx].weapons[slot_idx];
+                s_combat_weapon_slot& slot = combat_state.combat_data[ship_idx].weapons[slot_idx];
 
                 if (slot.weapon_id != 0 && slot.count > 0) {
                     int8_t weapon_type_class = TECHDATA::weapons[slot.weapon_id].type;
@@ -102,7 +102,7 @@ namespace CMBTAI {
                             break;
 
                         case WEAPON_TYPE_BOMB:
-                            if (slot.ammo > 0 && MOX::combat_data[ship_idx].owner == MOX::attacking_faction) {
+                            if (slot.ammo > 0 && combat_state.combat_data[ship_idx].owner == combat_state.attacking_faction) {
                                 out_of_ammo = 0;
                             }
                             break;
@@ -111,7 +111,7 @@ namespace CMBTAI {
                             if (slot.ammo > 0) {
                                 out_of_ammo = 0;
                             } else {
-                                if (CMBTAI::Check_For_Launched_Fighters(ship_idx) == 1) {
+                                if (CMBTAI::Check_For_Launched_Fighters(combat_state, ship_idx) == 1) {
                                     out_of_ammo = 0;
                                 }
                             }
@@ -143,7 +143,7 @@ namespace CMBTAI {
      * @param source_unit_idx The index of the ship or unit that launched the fighters.
      * @return 1 if fighters from this source are found, 0 otherwise.
      */
-    int16_t __cdecl Check_For_Launched_Fighters(int16_t source_unit_idx) {
+    int16_t __cdecl Check_For_Launched_Fighters(game::s_combat_context& combat_state, int16_t source_unit_idx) {
         int16_t found = 0;
 
         for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
@@ -153,8 +153,8 @@ namespace CMBTAI {
             }
 
             // Check if the missile/fighter belongs to the specified source unit
-            if (MOX::missile[i].source_unit_idx == source_unit_idx) {
-                if (TECHDATA::weapons[MOX::missile[i].type].type == WEAPON_TYPE_FIGHTER) {
+            if (combat_state.missile[i].source_unit_idx == source_unit_idx) {
+                if (TECHDATA::weapons[combat_state.missile[i].type].type == WEAPON_TYPE_FIGHTER) {
                     found = 1;
                 }
             }
@@ -163,24 +163,24 @@ namespace CMBTAI {
         return found;
     }
 
-    int16_t Get_Current_Missile_Target(const game::s_game_state& world, int16_t unit_idx, int32_t* value_out) {
+    int16_t Get_Current_Missile_Target(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t unit_idx, int32_t* value_out) {
         int32_t best_value = -5000;
         int16_t best_missile_idx = -1;
 
-        MOX::combat_data[unit_idx].target_type_flag = TARGET_TYPE_SHIP;
+        combat_state.combat_data[unit_idx].target_type_flag = TARGET_TYPE_SHIP;
 
         for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
-            s_missile* missile = &MOX::missile[i];
+            s_missile* missile = &combat_state.missile[i];
 
             if (missile->type > 0 && missile->quantity > 0) {
-                if (CMBTAI::Range_To_Missile(world, game::current_combat, unit_idx, i) >= 30) {
+                if (CMBTAI::Range_To_Missile(world, combat_state, unit_idx, i) >= 30) {
                     continue;
                 }
-                if (CMBTMIS::Missile_Owner(i).code != MOX::combat_data[unit_idx].owner.code) {
-                    if (CMBTAI::Will_Missile_Do_Damage(world, unit_idx, i)) {
+                if (CMBTMIS::Missile_Owner(combat_state, i).code != combat_state.combat_data[unit_idx].owner.code) {
+                    if (CMBTAI::Will_Missile_Do_Damage(combat_state, world, unit_idx, i)) {
                         int8_t weapon_type_class = TECHDATA::weapons[missile->type].type;
                         if (weapon_type_class == WEAPON_TYPE_MISSILE || weapon_type_class == WEAPON_TYPE_FIGHTER) {
-                            int32_t current_value = CMBTAI::Target_Missile_Value(world, unit_idx, i, 1);
+                            int32_t current_value = CMBTAI::Target_Missile_Value(combat_state, world, unit_idx, i, 1);
                             if (best_value < current_value) {
                                 best_missile_idx = i;
                                 best_value = current_value;
@@ -200,24 +200,24 @@ namespace CMBTAI {
         return best_missile_idx;
     }
 
-    int32_t Get_Total_Hits(const game::s_game_state& world, int16_t ship_idx) {
+    int32_t Get_Total_Hits(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx) {
         int32_t total_hits = 0;
 
         if (ship_idx != 0) {
-            int32_t internal_space = CMBTFIR2::Total_Internal_Space(ship_idx);
-            s_combat_data* ship = &MOX::combat_data[ship_idx];
+            int32_t internal_space = CMBTFIR2::Total_Internal_Space(combat_state, ship_idx);
+            s_combat_data* ship = &combat_state.combat_data[ship_idx];
 
             total_hits = ship->armor_remaining;
             total_hits += internal_space;
             total_hits += ship->structure_max;
             total_hits -= ship->structure_damage;
-            total_hits += COMBINIT::Calc_Combat_Shield_Max(ship_idx);
+            total_hits += COMBINIT::Calc_Combat_Shield_Max(combat_state, ship_idx);
         } else {
-            int16_t owner = MOX::combat_data[0].owner.code;
+            int16_t owner = combat_state.combat_data[0].owner.code;
             int16_t best_armor_idx = INITSHIP::Best_Armor(world, game::owner_slot{static_cast<int>(owner)});
             int32_t defense_value = CMBTFIRE::Ground_Defense_Structure(
                 TECHDATA::armor[best_armor_idx].ships_bonus);
-            int16_t planet_defenses = CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat);
+            int16_t planet_defenses = CMBTFIRE::Combat_Planet_Defenses(world, combat_state);
 
             for (int16_t i = 0; i < 4; ++i) {
                 if (planet_defenses & (1 << i)) {
@@ -229,8 +229,8 @@ namespace CMBTAI {
         return total_hits;
     }
 
-    int16_t __cdecl Get_Effective_Weapon_Damage(int16_t unit_idx, int16_t slot_idx) {
-        s_combat_data* unit = &MOX::combat_data[unit_idx];
+    int16_t __cdecl Get_Effective_Weapon_Damage(game::s_combat_context& combat_state, int16_t unit_idx, int16_t slot_idx) {
+        s_combat_data* unit = &combat_state.combat_data[unit_idx];
         s_combat_weapon_slot& slot = unit->weapons[slot_idx];
 
         int16_t weapon_id = slot.weapon_id;
@@ -253,12 +253,12 @@ namespace CMBTAI {
         return slot.count;
     }
 
-    int32_t Target_Missile_Value(const game::s_game_state& world, int16_t unit_idx, int32_t missile_idx, int16_t range_sensitive) {
+    int32_t Target_Missile_Value(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t unit_idx, int32_t missile_idx, int16_t range_sensitive) {
         int16_t range;
         int16_t m_idx = (int16_t)missile_idx;
 
         if (range_sensitive > 0) {
-            range = Range_To_Missile(world, game::current_combat, unit_idx, m_idx);
+            range = Range_To_Missile(world, combat_state, unit_idx, m_idx);
             if (range < 1) {
                 range = 1;
             }
@@ -269,10 +269,10 @@ namespace CMBTAI {
         int16_t total_expected_pd_damage = 0;
         for (int16_t weapon_idx = 0; weapon_idx < 8; ++weapon_idx) {
             // Use the firing geometry for live targets, not the rounded distance used to estimate damage.
-            total_expected_pd_damage += Expected_Weapon_Damage(world, unit_idx, weapon_idx, m_idx, TARGET_TYPE_MISSILE, range, range_sensitive > 0);
+            total_expected_pd_damage += Expected_Weapon_Damage(combat_state, world, unit_idx, weapon_idx, m_idx, TARGET_TYPE_MISSILE, range, range_sensitive > 0);
         }
 
-        s_missile* missile = &MOX::missile[m_idx];
+        s_missile* missile = &combat_state.missile[m_idx];
         int16_t hits_to_kill = (int16_t)CMBTMIS::Get_Missile_Hits(world,
             missile->type,
             game::owner_slot{static_cast<int>(missile->owner.get().code)},
@@ -288,7 +288,7 @@ namespace CMBTAI {
         if (TECHDATA::weapons[missile_type].type == WEAPON_TYPE_FIGHTER) {
             // ORACLE: The original indexes fighter loadouts by the owner evaluating the threat,
             // but owners above 8 read beyond these nine-element tables into unrelated globals.
-            int16_t unit_owner = MOX::combat_data[unit_idx].owner.code;
+            int16_t unit_owner = combat_state.combat_data[unit_idx].owner.code;
             const bool has_fighter_loadout = unit_owner >= 0 && unit_owner <= MAX_PLAYERS;
             switch (missile_type) {
                 case WEAPON_ASSAULT_SHUTTLE:
@@ -315,12 +315,12 @@ namespace CMBTAI {
 
         int16_t shield_blocked;
         if (unit_idx == 0) {
-            shield_blocked = MOX::combat_data[0].shield_arc_current[0];
+            shield_blocked = combat_state.combat_data[0].shield_arc_current[0];
         } else {
-            shield_blocked = TECHDATA::shields[MOX::combat_data[unit_idx].shield_type].shield_class;
+            shield_blocked = TECHDATA::shields[combat_state.combat_data[unit_idx].shield_type].shield_class;
         }
 
-        if (COMBINIT::Does_Combat_Ship_Have_Special(unit_idx, SPECIAL_DAMPER_FIELD)) {
+        if (COMBINIT::Does_Combat_Ship_Have_Special(combat_state, unit_idx, SPECIAL_DAMPER_FIELD)) {
             effective_missile_hits =
                 (int16_t)CMBTFIRE::Damper_Field_Remaining_Damage(
                     effective_missile_hits);
@@ -336,7 +336,7 @@ namespace CMBTAI {
             final_value = -10000;
         }
 
-        if (!Will_Missile_Do_Damage(world, missile->target_unit_idx, m_idx)) {
+        if (!Will_Missile_Do_Damage(combat_state, world, missile->target_unit_idx, m_idx)) {
             final_value = -10000;
         }
 

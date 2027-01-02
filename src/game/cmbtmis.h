@@ -116,7 +116,7 @@ namespace CMBTMIS {
     extern int16_t torpedo_group_offset[16][8];
 
     /** Returns the display group used for a missile entry's animation. */
-    int16_t __cdecl Missile_Type(int16_t missile_idx);
+    int16_t __cdecl Missile_Type(game::s_combat_context& combat_state, int16_t missile_idx);
 
     /** Returns whether a combat-grid coordinate lies inside the current viewport. */
     int8_t __cdecl On_Combat_Screen(int16_t x, int16_t y);
@@ -125,7 +125,7 @@ namespace CMBTMIS {
     void __cdecl Coord_Movement(int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint8_t dist, int16_t* dx, int16_t* dy);
 
     /** Returns the owning player id for a missile entry. */
-    game::owner_slot __cdecl Missile_Owner(int16_t missile_idx);
+    game::owner_slot __cdecl Missile_Owner(game::s_combat_context& combat_state, int16_t missile_idx);
 
     /** Retargets a missile or fighter group when its current target is no longer valid. */
     void Retarget_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx);
@@ -136,19 +136,19 @@ namespace CMBTMIS {
     void Reconsider_Fighter_Target(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx);
 
     /** Advances a missile toward a target point and reports whether it reached hit range. */
-    char Move_Missile(game::s_game& owner, int16_t missile_idx, int16_t target_x, int16_t target_y, int16_t move_dist);
+    char Move_Missile(game::s_combat_context& combat_state, game::s_game& owner, int16_t missile_idx, int16_t target_x, int16_t target_y, int16_t move_dist);
     char Move_Missile(game::s_game_state& world, game::s_combat_context& combat,
         const CMBTAI::s_flyer_loadout& loadout, int16_t missile_idx, int16_t target_x, int16_t target_y,
         int16_t move_dist, const CMBTFIR2::s_tactical_damage_environment& environment);
 
     /** Returns whether a missile is within hit range of a target point. */
-    int8_t __cdecl Did_Missile_Hit(int16_t missile_idx, int16_t x, int16_t y);
+    int8_t __cdecl Did_Missile_Hit(game::s_combat_context& combat_state, int16_t missile_idx, int16_t x, int16_t y);
 
     /** Computes the facing from a missile toward a target point. */
-    int16_t __cdecl Get_Facing(int16_t missile_idx, int16_t target_x, int16_t target_y);
+    int16_t __cdecl Get_Facing(game::s_combat_context& combat_state, int16_t missile_idx, int16_t target_x, int16_t target_y);
 
     /** Returns the incoming bearing used to select a missile impact's shield arc. */
-    int16_t Missile_Shield_Bearing(const game::s_game_state& world, int16_t missile_idx, int16_t target_idx);
+    int16_t Missile_Shield_Bearing(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t missile_idx, int16_t target_idx);
     struct s_incoming_point { int16_t x; int16_t y; };
     s_incoming_point Missile_Approach_Point(const game::s_combat_context& combat, int16_t missile_idx);
 
@@ -163,7 +163,7 @@ namespace CMBTMIS {
     int32_t Get_Missile_Hits(const game::s_game_state& world, int16_t missile_id, game::owner_slot owner, uint16_t flags);
 
     /** Returns whether a missile currently lies inside the visible combat viewport. */
-    int8_t __cdecl Missile_On_Combat_Screen(int16_t missile_idx);
+    int8_t __cdecl Missile_On_Combat_Screen(game::s_combat_context& combat_state, int16_t missile_idx);
 
     /** Distributes returning fighter-bay units among surviving weapon slots. */
     void __cdecl Land_Returning_Fighters(
@@ -215,23 +215,23 @@ namespace CMBTMIS {
         const CMBTFIR2::s_tactical_damage_environment& environment);
 
     /** Returns whether the current target for a missile is still valid and alive. */
-    int16_t __cdecl Is_Missile_Target_Alive(int16_t missile_idx);
+    int16_t __cdecl Is_Missile_Target_Alive(game::s_combat_context& combat_state, int16_t missile_idx);
     bool Is_Missile_Target_Alive(const game::s_combat_context& combat, int16_t missile_idx);
 
     /** Returns the shield arc index with the lowest current strength. */
-    int16_t __cdecl Find_Weakest_Shield(int16_t ship_idx);
+    int16_t __cdecl Find_Weakest_Shield(game::s_combat_context& combat_state, int16_t ship_idx);
 
     /** Plays fighter attack visuals and damage messaging for a resolved strike. */
     void Fighter_Combat_SFX(game::s_game& owner, int16_t missile_idx, int16_t x, int16_t y, int16_t dmg, int16_t sys_dmg);
 
     /** Expands a missile group into per-sprite screen offsets. */
-    void Get_Multiple_Missile_Coords(const game::s_game_state& world, int16_t missile_idx, int16_t quantity, int16_t* out_x, int16_t* out_y);
+    void Get_Multiple_Missile_Coords(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t missile_idx, int16_t quantity, int16_t* out_x, int16_t* out_y);
 
     /** Expands a torpedo group into per-sprite screen offsets. */
-    void Get_Multiple_Torpedo_Coords(const game::s_game_state& world, int16_t missile_idx, int16_t group_size, int16_t* out_x, int16_t* out_y);
+    void Get_Multiple_Torpedo_Coords(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t missile_idx, int16_t group_size, int16_t* out_x, int16_t* out_y);
 
     /** Draws the fighter sprites for a fighter-group missile entry. */
-    void Draw_Fighter(const game::s_game_state& world, int16_t missile_idx, int16_t base_x, int16_t base_y, int16_t combat_view_type);
+    void Draw_Fighter(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t missile_idx, int16_t base_x, int16_t base_y, int16_t combat_view_type);
 
     /** Clears a missile entry and retargets anti-missile rockets that were tracking it. */
     void Kill_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx);
@@ -249,10 +249,10 @@ namespace CMBTMIS {
     int16_t Next_Missile_Id(const game::s_combat_context& combat, game::owner_slot owner);
 
     /** Returns how many sprites should be drawn for a missile entry. */
-    int16_t __cdecl Picture_Count(int16_t missile_idx);
+    int16_t __cdecl Picture_Count(game::s_combat_context& combat_state, int16_t missile_idx);
 
     /** Draws a missile or fighter group at the supplied screen position. */
-    void Draw_Missile(const game::s_game_state& world, int16_t missile_idx, int16_t screen_x, int16_t screen_y, int16_t draw_fullscreen_view);
+    void Draw_Missile(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t missile_idx, int16_t screen_x, int16_t screen_y, int16_t draw_fullscreen_view);
 
     /** Spawns and launches a missile or fighter group from a ship weapon slot. */
     void Fire_Missile(game::s_game& owner, int16_t source_idx, int16_t target_idx, int16_t weapon_slot, int16_t is_anti_rocket);
@@ -273,7 +273,7 @@ namespace CMBTMIS {
     void Draw_Missile_Status(game::s_game& owner, int16_t x_off, int16_t y_off, int16_t missile_idx);
 
     /** Draws all active missiles in back-to-front order for the current combat view. */
-    void Draw_Missiles(const game::s_game_state& world);
+    void Draw_Missiles(game::s_combat_context& combat_state, const game::s_game_state& world);
 
     /** Returns the offensive combat value used for fighter attacks. */
     int64_t Fighter_Ocv(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner);
@@ -282,7 +282,7 @@ namespace CMBTMIS {
     int64_t Missile_Dcv(const game::s_game_state& world, const game::s_combat_context& combat, int16_t weapon_idx, game::owner_slot owner);
 
     /** Finds the next free slot in the combat missile table. */
-    void __cdecl Next_Missile_Id(int16_t* missile_id, game::owner_slot owner = game::NO_OWNER);
+    void __cdecl Next_Missile_Id(game::s_combat_context& combat_state, int16_t* missile_id, game::owner_slot owner = game::NO_OWNER);
 
     /** Computes the initial facing for a missile toward its current target. */
 } // namespace CMBTMIS

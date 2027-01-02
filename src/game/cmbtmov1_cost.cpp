@@ -4,9 +4,9 @@
 
 namespace CMBTMOV1 {
     bool __cdecl Teleporter_Destination_In_Range(
-        int16_t ship_idx, int16_t target_x_px, int16_t target_y_px) {
-        const int32_t ship_x_px = MOX::combat_data[ship_idx].x * 20;
-        const int32_t ship_y_px = MOX::combat_data[ship_idx].y * 20;
+        game::s_combat_context& combat_state, int16_t ship_idx, int16_t target_x_px, int16_t target_y_px) {
+        const int32_t ship_x_px = combat_state.combat_data[ship_idx].x * 20;
+        const int32_t ship_y_px = combat_state.combat_data[ship_idx].y * 20;
         const int32_t range_px = sub_space_teleporter_range * 20;
 
         if (round_teleporter == 0) {
@@ -22,8 +22,8 @@ namespace CMBTMOV1 {
         return distance / 20 <= sub_space_teleporter_range;
     }
 
-    int16_t __cdecl Turn_Cost(int16_t ship_idx) {
-        return Turn_Cost(MOX::combat_data[ship_idx]);
+    int16_t __cdecl Turn_Cost(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return Turn_Cost(combat_state.combat_data[ship_idx]);
     }
 
     int16_t Turn_Cost(const s_combat_data& ship) {
@@ -41,8 +41,8 @@ namespace CMBTMOV1 {
         return cost;
     }
 
-    int16_t __cdecl Move_Cost(int16_t ship_idx, int16_t target_x, int16_t target_y) {
-        return Move_Cost(game::current_combat, ship_idx, target_x, target_y);
+    int16_t __cdecl Move_Cost(game::s_combat_context& combat_state, int16_t ship_idx, int16_t target_x, int16_t target_y) {
+        return Move_Cost(static_cast<const game::s_combat_context&>(combat_state), ship_idx, target_x, target_y);
     }
 
     int16_t Move_Cost(const game::s_combat_context& combat, int16_t ship_idx, int16_t target_x, int16_t target_y) {

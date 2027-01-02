@@ -8,28 +8,28 @@ namespace {
     struct s_deployment_cursor {
         int16_t x;
         int16_t x_step;
-        int16_t y_down = MOX::combat_grid_height / 2;
-        int16_t y_up = MOX::combat_grid_height / 2;
+        int16_t y_down;
+        int16_t y_up;
         bool deploy_down = true;
     };
 
     void Take_Deployment_Candidate(
-        s_deployment_cursor* cursor,
+        game::s_combat_context& combat_state, s_deployment_cursor* cursor,
         int16_t ship_size,
         int16_t* out_x,
         int16_t* out_y,
         bool* out_deployed_down) {
         // A column is full only after both vertical cursors are exhausted.
-        if (cursor->y_down > MOX::combat_grid_height - 4 &&
+        if (cursor->y_down > combat_state.combat_grid_height - 4 &&
             cursor->y_up < kDeploymentMinY) {
             cursor->x += cursor->x_step;
-            cursor->y_down = MOX::combat_grid_height / 2;
-            cursor->y_up = MOX::combat_grid_height / 2;
+            cursor->y_down = combat_state.combat_grid_height / 2;
+            cursor->y_up = combat_state.combat_grid_height / 2;
             cursor->deploy_down = !cursor->deploy_down;
         }
 
         bool deployed_down = cursor->deploy_down;
-        if (deployed_down && cursor->y_down > MOX::combat_grid_height - 4) {
+        if (deployed_down && cursor->y_down > combat_state.combat_grid_height - 4) {
             deployed_down = false;
         } else if (!deployed_down && cursor->y_up < kDeploymentMinY) {
             deployed_down = true;
@@ -81,12 +81,12 @@ namespace COMBINIT {
         return -1;
     }
 
-    int8_t Ship_Can_Deploy_At(const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx) {
+    int8_t Ship_Can_Deploy_At(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx) {
         int8_t result = 1;
         int16_t size_threshold = 0;
 
-        if (MOX::cmbt_colony_id != game::NO_COLONY) {
-            const auto planet_idx = world.colonies.at(MOX::cmbt_colony_id).planet_id;
+        if (combat_state.cmbt_colony_id != game::NO_COLONY) {
+            const auto planet_idx = world.colonies.at(combat_state.cmbt_colony_id).planet_id;
             int8_t planet_size = world.planets.at(planet_idx).size;
 
             switch (planet_size) {
@@ -110,8 +110,8 @@ namespace COMBINIT {
             }
 
             // Check proximity to the primary combat object (usually a colony/starbase)
-            if (MOX::combat_data->x <= x + 2 && x <= MOX::combat_data->x + size_threshold) {
-                if (MOX::combat_data->y + size_threshold >= y && y + 2 >= MOX::combat_data->y) {
+            if (combat_state.combat_data->x <= x + 2 && x <= combat_state.combat_data->x + size_threshold) {
+                if (combat_state.combat_data->y + size_threshold >= y && y + 2 >= combat_state.combat_data->y) {
                     result = 0;
                 }
             }
@@ -119,8 +119,8 @@ namespace COMBINIT {
 
         // Check proximity to another specific unit if provided
         if (ship_idx > -1) {
-            if (MOX::combat_data[ship_idx].x <= x + 2 && x <= MOX::combat_data[ship_idx].x + 3) {
-                if (MOX::combat_data[ship_idx].y + 3 >= y && y + 2 >= MOX::combat_data[ship_idx].y) {
+            if (combat_state.combat_data[ship_idx].x <= x + 2 && x <= combat_state.combat_data[ship_idx].x + 3) {
+                if (combat_state.combat_data[ship_idx].y + 3 >= y && y + 2 >= combat_state.combat_data[ship_idx].y) {
                     result = 0;
                 }
             }
@@ -129,7 +129,7 @@ namespace COMBINIT {
         return result;
     }
 
-    void Deploy_Ships(const game::s_game_state& world) {
+    void Deploy_Ships(game::s_combat_context& combat_state, const game::s_game_state& world) {
         int16_t stationary_ship_idx = -1;
         int16_t defender_deploy_x;
         int16_t attacker_deploy_x;
@@ -140,28 +140,28 @@ namespace COMBINIT {
         int8_t saved_size;
 
         int16_t side_counts[2] = {};
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-            if (!Is_Combat_Satellite(&MOX::combat_data[i])) {
-                ++side_counts[MOX::combat_data[i].owner == MOX::attacking_faction];
+        for (int16_t i = 1; i < combat_state.combat_total_ship_count; ++i) {
+            if (!Is_Combat_Satellite(combat_state, &combat_state.combat_data[i])) {
+                ++side_counts[combat_state.combat_data[i].owner == combat_state.attacking_faction];
             }
         }
         const int16_t largest_side = side_counts[0] > side_counts[1]
             ? side_counts[0]
             : side_counts[1];
-        MOX::combat_grid_width = ORIGINAL_COMBAT_GRID_WIDTH;
+        combat_state.combat_grid_width = ORIGINAL_COMBAT_GRID_WIDTH;
         // More vertical lanes increase area without changing the opening firing range.
-        MOX::combat_grid_height = largest_side > ORIGINAL_MAX_COMBAT_SHIPS_PER_SIDE
+        combat_state.combat_grid_height = largest_side > ORIGINAL_MAX_COMBAT_SHIPS_PER_SIDE
             ? (int16_t)((ORIGINAL_COMBAT_GRID_HEIGHT * largest_side +
                             ORIGINAL_MAX_COMBAT_SHIPS_PER_SIDE - 1) /
                   ORIGINAL_MAX_COMBAT_SHIPS_PER_SIDE)
             : ORIGINAL_COMBAT_GRID_HEIGHT;
 
-        if ((legacy_world::Encode_Player_Slot(MOX::local_player) == MOX::attacking_faction.code) || (MOX::net_flag == 1)) {
+        if ((legacy_world::Encode_Player_Slot(MOX::local_player) == combat_state.attacking_faction.code) || (MOX::net_flag == 1)) {
             defender_deploy_x = 0x37 /* 55 */;
             attacker_deploy_x = 0x19 /* 25 */;
             defender_deploy_x_step = 3;
             attacker_deploy_x_step = -3;
-            MOX::combat_data[0].x = 65;
+            combat_state.combat_data[0].x = 65;
             attacker_facing = 0;
             defender_facing = 8;
         } else {
@@ -169,59 +169,64 @@ namespace COMBINIT {
             attacker_deploy_x = 0x37 /* 55 */;
             defender_deploy_x_step = -3;
             attacker_deploy_x_step = 3;
-            MOX::combat_data[0].x = 10;
+            combat_state.combat_data[0].x = 10;
             attacker_facing = 8;
             defender_facing = 0;
         }
 
-        MOX::combat_data[0].y = MOX::combat_grid_height / 2;
-        const int8_t planet_size = MOX::combat_data[0].size_class;
-        MOX::combat_data[0].size_class = 100;
+        combat_state.combat_data[0].y = combat_state.combat_grid_height / 2;
+        const int8_t planet_size = combat_state.combat_data[0].size_class;
+        combat_state.combat_data[0].size_class = 100;
 
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-            if (Is_Combat_Satellite(&MOX::combat_data[i])) {
-                saved_size = MOX::combat_data[i].size_class;
-                MOX::combat_data[i].size_class = 99;
+        for (int16_t i = 1; i < combat_state.combat_total_ship_count; ++i) {
+            if (Is_Combat_Satellite(combat_state, &combat_state.combat_data[i])) {
+                saved_size = combat_state.combat_data[i].size_class;
+                combat_state.combat_data[i].size_class = 99;
             }
         }
 
-        qsort(MOX::combat_data, MOX::combat_total_ship_count, sizeof(*MOX::combat_data), qsort_combat_data_by_size);
+        qsort(combat_state.combat_data, combat_state.combat_total_ship_count, sizeof(*combat_state.combat_data), qsort_combat_data_by_size);
 
-        MOX::combat_data[0].size_class = planet_size;
+        combat_state.combat_data[0].size_class = planet_size;
 
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-            if (Is_Combat_Satellite(&MOX::combat_data[i])) {
-                MOX::combat_data[i].size_class = saved_size;
+        for (int16_t i = 1; i < combat_state.combat_total_ship_count; ++i) {
+            if (Is_Combat_Satellite(combat_state, &combat_state.combat_data[i])) {
+                combat_state.combat_data[i].size_class = saved_size;
             }
         }
 
+        const auto middle_y = static_cast<int16_t>(combat_state.combat_grid_height / 2);
         s_deployment_cursor attacker_cursor = {
             attacker_deploy_x,
             attacker_deploy_x_step,
+            middle_y,
+            middle_y,
         };
         s_deployment_cursor defender_cursor = {
             defender_deploy_x,
             defender_deploy_x_step,
+            middle_y,
+            middle_y,
         };
 
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-            s_combat_data* ship = &MOX::combat_data[i];
-            if (Is_Combat_Satellite(ship)) {
+        for (int16_t i = 1; i < combat_state.combat_total_ship_count; ++i) {
+            s_combat_data* ship = &combat_state.combat_data[i];
+            if (Is_Combat_Satellite(combat_state, ship)) {
                 int16_t x_pos;
                 if (defender_deploy_x < 40) {
-                    x_pos = MOX::combat_data[0].x + 11;
+                    x_pos = combat_state.combat_data[0].x + 11;
                 } else {
-                    x_pos = MOX::combat_data[0].x - 4;
+                    x_pos = combat_state.combat_data[0].x - 4;
                 }
                 ship->x = x_pos;
-                ship->y = MOX::combat_data[0].y + 1;
+                ship->y = combat_state.combat_data[0].y + 1;
                 stationary_ship_idx = i;
             } else {
-                if (ship->owner == MOX::attacking_faction) {
+                if (ship->owner == combat_state.attacking_faction) {
                     int16_t x;
                     int16_t y;
                     bool deployed_down;
-                    Take_Deployment_Candidate(
+                    Take_Deployment_Candidate(combat_state,
                         &attacker_cursor,
                         ship->size_class,
                         &x,
@@ -236,13 +241,13 @@ namespace COMBINIT {
                     int16_t y;
                     bool deployed_down;
                     do {
-                        Take_Deployment_Candidate(
+                        Take_Deployment_Candidate(combat_state,
                             &defender_cursor,
                             ship->size_class,
                             &x,
                             &y,
                             &deployed_down);
-                    } while (!Ship_Can_Deploy_At(world,
+                    } while (!Ship_Can_Deploy_At(combat_state, world,
                         x, y, stationary_ship_idx));
 
                     ship->x = x;
@@ -270,15 +275,15 @@ namespace COMBINIT {
         if (new_combat_x < 0) {
             new_combat_x = 0;
         }
-        if (new_combat_x > MOX::combat_grid_width - COMBAT_GRID_VIEW_WIDTH) {
-            new_combat_x = MOX::combat_grid_width - COMBAT_GRID_VIEW_WIDTH;
+        if (new_combat_x > owner.Combat().combat_grid_width - COMBAT_GRID_VIEW_WIDTH) {
+            new_combat_x = owner.Combat().combat_grid_width - COMBAT_GRID_VIEW_WIDTH;
         }
 
         if (new_combat_y < 0) {
             new_combat_y = 0;
         }
-        if (new_combat_y > MOX::combat_grid_height - COMBAT_GRID_VIEW_HEIGHT) {
-            new_combat_y = MOX::combat_grid_height - COMBAT_GRID_VIEW_HEIGHT;
+        if (new_combat_y > owner.Combat().combat_grid_height - COMBAT_GRID_VIEW_HEIGHT) {
+            new_combat_y = owner.Combat().combat_grid_height - COMBAT_GRID_VIEW_HEIGHT;
         }
 
         delta_x = MOX::cur_combat_x - new_combat_x;
@@ -326,8 +331,8 @@ namespace COMBINIT {
         MOX::cur_combat_x = new_combat_x;
         MOX::cur_combat_y = new_combat_y;
 
-        COMBAT1::Add_Tactical_Combat_Fields(world);
-        COMBAT1::Assign_Combat_Grids(world, MOX::cur_ship);
+        COMBAT1::Add_Tactical_Combat_Fields(owner.Combat(), world);
+        COMBAT1::Assign_Combat_Grids(owner.Combat(), world, owner.Combat().cur_ship);
         CMBTDRW1::Refresh_Combat_Screen_Full(owner);
     }
 
@@ -348,8 +353,8 @@ namespace COMBINIT {
                 mouse::Pointer_X() <= 0x27B /* 635 */ &&
                 mouse::Pointer_Y() >= 5 &&
                 mouse::Pointer_Y() <= 0x1DB /* 475 */) {
-                COMBAT1::Assign_Combat_Grids(owner.world, MOX::cur_ship);
-                COMBAT1::Add_Tactical_Combat_Fields(owner.world);
+                COMBAT1::Assign_Combat_Grids(owner.Combat(), owner.world, owner.Combat().cur_ship);
+                COMBAT1::Add_Tactical_Combat_Fields(owner.Combat(), owner.world);
                 CMBTDRW1::Refresh_Combat_Screen_Full(owner);
                 MOX::last_ship_status = -1;
                 return;
@@ -396,14 +401,14 @@ namespace COMBINIT {
 
             if (next_combat_x < 0) {
                 next_combat_x = 0;
-            } else if (next_combat_x > MOX::combat_grid_width - COMBAT_GRID_VIEW_WIDTH) {
-                next_combat_x = MOX::combat_grid_width - COMBAT_GRID_VIEW_WIDTH;
+            } else if (next_combat_x > owner.Combat().combat_grid_width - COMBAT_GRID_VIEW_WIDTH) {
+                next_combat_x = owner.Combat().combat_grid_width - COMBAT_GRID_VIEW_WIDTH;
             }
 
             if (next_combat_y < 0) {
                 next_combat_y = 0;
-            } else if (next_combat_y > MOX::combat_grid_height - COMBAT_GRID_VIEW_HEIGHT) {
-                next_combat_y = MOX::combat_grid_height - COMBAT_GRID_VIEW_HEIGHT;
+            } else if (next_combat_y > owner.Combat().combat_grid_height - COMBAT_GRID_VIEW_HEIGHT) {
+                next_combat_y = owner.Combat().combat_grid_height - COMBAT_GRID_VIEW_HEIGHT;
             }
 
             diff_x = (int16_t)(old_combat_x - next_combat_x);

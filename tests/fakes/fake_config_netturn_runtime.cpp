@@ -86,10 +86,6 @@ namespace GENDRAW {
     int16_t Do_Confirmation_Box(game::s_game&, const char*) { return 1; }
 }
 
-namespace CMBTFIR2 {
-    void Save_Artemis_Random_Seed(uint32_t) {}
-} // namespace CMBTFIR2
-
 namespace MULTPLAY {
     void Load_Net_Next_Turn_Screen(game::s_game&, int8_t) {}
     void __cdecl Draw_Net_Next_Turn_Screen(game::s_game&) {}

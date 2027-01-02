@@ -50,8 +50,8 @@ namespace {
         test_stars::Slots<1> stars{world};
     };
 
-    void Reset_Initship_(game::s_game_state& world) {
-        game::current_combat.combat_data = ::combat_data;
+    void Reset_Initship_(game::s_combat_context& combat_state, game::s_game_state& world) {
+        combat_state.combat_data = ::combat_data;
         auto& players = world.players;
         players = ::player_roster::Make_Roster();
         test_ships::Rows(world).assign(1, s_ship_data{});
@@ -161,7 +161,7 @@ namespace CMBTFIR2 {
         15,
     };
 
-    void Init_Internal_Space(s_combat_data&, int16_t) {}
+    void Init_Internal_Space(game::s_combat_context& combat_state, s_combat_data&, int16_t) {}
 
 } // namespace CMBTFIR2
 
@@ -231,14 +231,14 @@ namespace COLCALC {
 } // namespace COLCALC
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "point-defense damage per space uses the requested design space") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     TECHDATA::weapons[kTacticalBeamWeapon].max_damage = 10;
     DOCTEST_CHECK(INITSHIP::Point_Defense_Damage_Per_Space(world, kTacticalBeamWeapon, kPlayerId) == 50);
     DOCTEST_CHECK(weapon_space_calls == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "automatic equipment changes recalculate each design cost") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     INITSHIP::Update_Automatic_Design_Equipment(world, players[kPlayer].id);
     DOCTEST_CHECK(design_cost_calls == SHIP_SIZE_COUNT);
     for (const auto& design : players[kPlayer].ship_designs) {
@@ -248,7 +248,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "automatic equipment changes recalcu
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "fuel selection ignores unresearched longer-range cells") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     TECHDATA::fuel[FUEL_STANDARD_FUEL_CELLS].tech_app_id = TECH_APP_STANDARD_FUEL_CELLS;
     TECHDATA::fuel[FUEL_STANDARD_FUEL_CELLS].ship_range = 4;
     TECHDATA::fuel[FUEL_DEUTERIUM_FUEL_CELLS].tech_app_id = TECH_APP_DEUTERIUM_FUEL_CELLS;
@@ -261,7 +261,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "fuel selection ignores unresearched
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "ships repair at an owned colony but not an empty star") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     ship_slots::Resize(world, 1);
     ships[0].owner = game::owner_slot{static_cast<int>(kPlayer)};
     ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1);
@@ -279,7 +279,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "ships repair at an owned colony but
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "repair uses the supplied roster and drive technology without touching spare rows") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     game::s_game_state state;
     state.next_star_id = 70000;
     const auto star = game::Create_Star(state, {.has_colony = game::player_bitmap::From_Byte(1)});
@@ -354,7 +354,7 @@ DOCTEST_TEST_CASE("ship weapon detection recognizes an empty mount by type") {
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "tactical initialization fills all six persistent designs") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     players[kPlayer].objectives = PLAYER_OBJECTIVE_HUMAN;
     world.rules.starting_civilization_level = 2;
 
@@ -368,7 +368,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "tactical initialization fills all s
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "monster drive selection uses independent settings") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     SHIP_CONFIG::monster.drives = {
         DRIVE_ION_DRIVE,
         DRIVE_HYPER_DRIVE,
@@ -393,7 +393,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "monster drive selection uses indepe
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Crystal loader applies one shared equipment selection") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     const SHIP_CONFIG::s_crystal_shared_equipment original =
         SHIP_CONFIG::crystal.shared;
     SHIP_CONFIG::crystal.shared = {
@@ -433,7 +433,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Crystal loader applies one shared e
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "monster loaders apply independent configured drives") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     SHIP_CONFIG::monster.drives = {
         DRIVE_ION_DRIVE,
         DRIVE_HYPER_DRIVE,
@@ -517,7 +517,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "monster loaders apply independent c
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "monster templates own FTL and no-drive designs use fallback speed") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     const int8_t guardian_drive = SHIP_CONFIG::guardian_template.ftl_type;
     const int8_t eel_system_drive = SHIP_CONFIG::eel_templates[0].ftl_type;
     const int8_t eel_event_drive = SHIP_CONFIG::eel_templates[1].ftl_type;
@@ -557,7 +557,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "monster templates own FTL and no-dr
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Avenger loader preserves corrected design 360 arcs") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     s_ship_design avenger = {};
 
     INITSHIP::Load_Loknar_Ship_Design(world, &avenger);
@@ -570,7 +570,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Avenger loader preserves corrected 
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "monster structural hits use configured encounter values") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     const SHIP_CONFIG::s_monster_hit_points original =
         SHIP_CONFIG::monster.hit_points;
     SHIP_CONFIG::monster.hit_points = {
@@ -654,19 +654,19 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "monster structural hits use configu
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "defensive Antaran loaders preserve configured weapons and specials") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     world.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
 
-    INITSHIP::Load_Antaran_Combat_Ship(world, MOX::combat_data[0], SHIP_SIZE_SMALL, MOX::in_nebula_flag != 0);
+    INITSHIP::Load_Antaran_Combat_Ship(game_owner.Combat(), world, game_owner.Combat().combat_data[0], SHIP_SIZE_SMALL, MOX::in_nebula_flag != 0);
     DOCTEST_CHECK((combat_data[0].weapons[1].weapon_id == 24));
     DOCTEST_CHECK(combat_data[0].weapons[1].count == 1);
     DOCTEST_CHECK(combat_data[0].weapons[0].ammo == -1);
 
-    INITSHIP::Load_Antaran_Combat_Ship(world, MOX::combat_data[0], SHIP_SIZE_LARGE, MOX::in_nebula_flag != 0);
+    INITSHIP::Load_Antaran_Combat_Ship(game_owner.Combat(), world, game_owner.Combat().combat_data[0], SHIP_SIZE_LARGE, MOX::in_nebula_flag != 0);
     DOCTEST_CHECK(combat_data[0].weapons[4].weapon_id == 31);
     DOCTEST_CHECK(combat_data[0].weapons[4].count == 3);
 
-    INITSHIP::Load_Antaran_Combat_Ship(world, MOX::combat_data[0], SHIP_SIZE_TITAN, MOX::in_nebula_flag != 0);
+    INITSHIP::Load_Antaran_Combat_Ship(game_owner.Combat(), world, game_owner.Combat().combat_data[0], SHIP_SIZE_TITAN, MOX::in_nebula_flag != 0);
     DOCTEST_CHECK((combat_data[0].weapons[7].weapon_id == 31));
     DOCTEST_CHECK(combat_data[0].weapons[7].count == 6);
 
@@ -677,7 +677,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "defensive Antaran loaders preserve 
     titan.special_device_flags[1] = 0x04;
     titan.shield_type = SHIELD_CLASS_I_SHIELD;
 
-    INITSHIP::Load_Antaran_Combat_Ship(world, MOX::combat_data[0], SHIP_SIZE_TITAN, MOX::in_nebula_flag != 0);
+    INITSHIP::Load_Antaran_Combat_Ship(game_owner.Combat(), world, game_owner.Combat().combat_data[0], SHIP_SIZE_TITAN, MOX::in_nebula_flag != 0);
     DOCTEST_CHECK(combat_data[0].special_device_flags[1] == 0x04);
     DOCTEST_CHECK((combat_data[0].shield_arc_max == 37));
     for (int i = 0; i < 4; ++i) {
@@ -689,7 +689,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "defensive Antaran loaders preserve 
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Antaran loaders preserve configured picture indexes") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     s_ship_design& offensive_interdictor =
         SHIP_CONFIG::antaran_offensive_templates[GAME_DIFFICULTY_AVERAGE]
                                                 [SHIP_SIZE_HUGE];
@@ -712,7 +712,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Antaran loaders preserve configured
     s_ship_design design = {};
     INITSHIP::Load_Antaran_Ship_Design(world, &design, SHIP_SIZE_HUGE);
     DOCTEST_CHECK(design.picture_num == 0);
-    INITSHIP::Load_Antaran_Combat_Ship(world, MOX::combat_data[0], SHIP_SIZE_TITAN, MOX::in_nebula_flag != 0);
+    INITSHIP::Load_Antaran_Combat_Ship(game_owner.Combat(), world, game_owner.Combat().combat_data[0], SHIP_SIZE_TITAN, MOX::in_nebula_flag != 0);
     DOCTEST_CHECK(combat_data[0].picture_num == 44);
 
     world.rules.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
@@ -725,7 +725,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Antaran loaders preserve configured
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "default Interdictor loader preserves six weapons and difficulty special") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     for (int difficulty = GAME_DIFFICULTY_TUTOR;
          difficulty <= GAME_DIFFICULTY_IMPOSSIBLE;
          ++difficulty) {
@@ -760,12 +760,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "default Interdictor loader preserve
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "default defensive Harbinger loader preserves all tactical slots") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     for (int difficulty = GAME_DIFFICULTY_TUTOR;
          difficulty <= GAME_DIFFICULTY_IMPOSSIBLE;
          ++difficulty) {
         world.rules.game_difficulty = difficulty;
-        INITSHIP::Load_Antaran_Combat_Ship(world, MOX::combat_data[0], SHIP_SIZE_TITAN, MOX::in_nebula_flag != 0);
+        INITSHIP::Load_Antaran_Combat_Ship(game_owner.Combat(), world, game_owner.Combat().combat_data[0], SHIP_SIZE_TITAN, MOX::in_nebula_flag != 0);
 
         DOCTEST_CHECK(combat_data[0].weapons[0].weapon_id == WEAPON_PARTICLE_BEAM);
         DOCTEST_CHECK(combat_data[0].weapons[0].ammo == -1);
@@ -792,7 +792,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "default defensive Harbinger loader 
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "offensive Antaran Harbinger preserves authoritative final slots") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     world.rules.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
 
     s_ship_design design = {};
@@ -811,7 +811,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "offensive Antaran Harbinger preserv
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Trans-Dimensional FTL speed uses the configured bonus") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     players[kPlayer].traits[TRAIT_TRANS_DIMENSIONAL] = 1;
 
     DOCTEST_CHECK(INITSHIP::Calc_Player_FTL_Speed(world, players[kPlayer].id) == 4);
@@ -829,7 +829,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Trans-Dimensional FTL speed uses th
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "planetary defenses select torpedoes only when enabled") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
 
     DOCTEST_CHECK(INITSHIP::Best_Missile_Weapon_NT(world, kPlayerOwner) ==
         kMissileWeapon);
@@ -841,7 +841,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "planetary defenses select torpedoes
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "strategic designs rank weapons by strategic damage") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
 
     TECHDATA::weapons[kTacticalBeamWeapon].tech_app_id =
         TECH_APP_LASER_CANNON;
@@ -910,6 +910,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "strategic designs rank weapons by s
 }
 
 DOCTEST_TEST_CASE("strategic special selectors rank the complete unsigned word domain") {
+    auto combat_storage = std::make_unique<game::s_combat_context>();
+    auto& combat = *combat_storage;
     struct s_selector_case {
         int16_t (*selector)(const game::s_game_state&, game::owner_slot);
         int8_t category;
@@ -924,7 +926,7 @@ DOCTEST_TEST_CASE("strategic special selectors rank the complete unsigned word d
 
     for (const s_selector_case& test_case : cases) {
         game::s_game_state world;
-        Reset_Initship_(world);
+        Reset_Initship_(combat, world);
         s_tech_specials_data& first =
             TECHDATA::specials[SPECIAL_ACHILLES_TARGETING_UNIT];
         s_tech_specials_data& second =
@@ -953,7 +955,7 @@ DOCTEST_TEST_CASE("strategic special selectors rank the complete unsigned word d
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Doom Star loader follows the requested combat mode") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     TECHDATA::hull_data[HULL_DOOM_STAR].name = doom_star_name;
     TECHDATA::hull_data[HULL_DOOM_STAR].cost = 200;
     TECHDATA::hull_data[HULL_DOOM_STAR].strat_beam = 7;
@@ -1004,7 +1006,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Doom Star loader follows the reques
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "heavy defense beams require Heavy Mount capability") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
 
     TECHDATA::weapons[kTacticalBeamWeapon].tech_app_id =
         TECH_APP_LASER_CANNON;
@@ -1031,7 +1033,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "heavy defense beams require Heavy M
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Megafluxers strategic beam bonus is configurable and rounds down") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     TECHDATA::hull_data[SHIP_SIZE_SMALL].strat_beam = 3;
 
     DOCTEST_CHECK(
@@ -1054,7 +1056,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Megafluxers strategic beam bonus is
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "fighter point defense skips shield-only beams") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
 
     TECHDATA::weapon_modifications[WEAPON_MOD_POINT_DEFENSE].level = 0;
 
@@ -1075,7 +1077,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "fighter point defense skips shield-
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "strategic structure preserves the maximum supported hull hit count") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     ships[0].d.size = SHIP_SIZE_SMALL;
     TECHDATA::hull_data[SHIP_SIZE_SMALL].strat_hits = 32767;
 
@@ -1083,8 +1085,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "strategic structure preserves the m
 }
 
 DOCTEST_TEST_CASE("detached combat stats use the supplied owner, officer, and mode") {
+    auto combat_storage = std::make_unique<game::s_combat_context>();
+    auto& combat = *combat_storage;
     game::s_game_state state;
-    Reset_Initship_(state);
+    Reset_Initship_(combat, state);
     auto& owners = state.players;
     s_settings settings{};
     state.player_count = 2;
@@ -1126,8 +1130,10 @@ DOCTEST_TEST_CASE("detached combat stats use the supplied owner, officer, and mo
 }
 
 DOCTEST_TEST_CASE("strategic loadout updates a supplied ship with its supplied owner's technology") {
+    auto combat_storage = std::make_unique<game::s_combat_context>();
+    auto& combat = *combat_storage;
     game::s_game_state state;
-    Reset_Initship_(state);
+    Reset_Initship_(combat, state);
     auto& owner = state.players[0];
     s_settings settings{};
     settings.strategic_combat_flag = 1;
@@ -1158,7 +1164,7 @@ DOCTEST_TEST_CASE("strategic loadout updates a supplied ship with its supplied o
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "strategic ship bonuses use hull defense and suppress lander defense") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     s_ship_data& ship = ships[0];
     ship.owner = game::owner_slot{static_cast<int>(kPlayer)};
     ship.d.ship_type = SHIP_TYPE_COMBAT;
@@ -1200,7 +1206,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "strategic ship bonuses use hull def
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "racial ship defense contributes fully to missile defense") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     s_ship_data& ship = ships[0];
     ship.owner = game::owner_slot{static_cast<int>(kPlayer)};
     ship.d.ship_type = SHIP_TYPE_COMBAT;
@@ -1220,7 +1226,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "racial ship defense contributes ful
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Battle Scanner design offense uses the configured bonus") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     s_ship_design design = {};
     design.computer_type = COMPUTER_ELECTRONIC_COMPUTER;
     TECHDATA::computers[design.computer_type].bonus = 10;
@@ -1243,7 +1249,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "Battle Scanner design offense uses 
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "transport extended range follows its setting") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
 
     s_ship_design design = {};
     INITSHIP::Load_Transport_Ship_Design(world, kPlayerId, &design);
@@ -1257,7 +1263,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "transport extended range follows it
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "configured landing-ship size applies to every lander design") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     INITSHIP::landers_size_class = SHIP_SIZE_MEDIUM;
 
     s_ship_design colony = {};
@@ -1273,7 +1279,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "configured landing-ship size applie
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "landing ships preserve unsigned drive minimum-speed bytes") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     TECHDATA::drives[kDrive].combat_speed_min[SHIP_SIZE_SMALL] = 255;
 
     s_ship_design colony = {};
@@ -1283,7 +1289,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "landing ships preserve unsigned dri
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "lander stealth remains disabled by default") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     players[kPlayer].tech_applications[TECH_APP_PHASING_CLOAK] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
@@ -1307,7 +1313,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "lander stealth remains disabled by 
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "enabled landers install the best researched stealth device") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     players[kPlayer].tech_applications[TECH_APP_PHASING_CLOAK] =
         TECH_RESEARCH_STATUS_RESEARCHED;
     INITSHIP::lander_ship_uses_stealth = {1, 1, 1};
@@ -1328,7 +1334,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "enabled landers install the best re
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "lander stealth selection works for nonzero players") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     constexpr int16_t player_idx = 1;
     players[player_idx].tech_applications[TECH_APP_CLOAKING_DEVICE] =
         TECH_RESEARCH_STATUS_RESEARCHED;
@@ -1355,7 +1361,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "lander stealth selection works for 
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "all lander designs install Phase Shifter only after their owner researches it") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     INITSHIP::lander_tech = {{TECH_APP_PHASE_SHIFTER},
         {TECH_APP_PHASE_SHIFTER}, {TECH_APP_PHASE_SHIFTER}};
     TECHDATA::drives[kDrive].combat_speed_min[SHIP_SIZE_SMALL] = 5;
@@ -1377,7 +1383,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "all lander designs install Phase Sh
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_design_fixture, "lander tech lists override legacy stealth per ship type and do not stack stealth devices") {
-    Reset_Initship_(world);
+    Reset_Initship_(game_owner.Combat(), world);
     INITSHIP::lander_ship_uses_stealth = {1, 1, 1};
     INITSHIP::lander_tech = {
         {TECH_APP_PHASE_SHIFTER, TECH_APP_STEALTH_FIELD, TECH_APP_CLOAKING_DEVICE},

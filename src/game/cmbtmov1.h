@@ -11,13 +11,13 @@ namespace CMBTMOV1 {
 
     /** Returns whether a destination is within configured teleporter reach. */
     bool __cdecl Teleporter_Destination_In_Range(
-        int16_t ship_idx, int16_t target_x_px, int16_t target_y_px);
+        game::s_combat_context& combat_state, int16_t ship_idx, int16_t target_x_px, int16_t target_y_px);
 
     /**
      * @brief Returns whether the combat ship is currently held in stasis.
      * @param ship_idx Combat ship index to inspect.
      */
-    int8_t __cdecl Ship_Is_In_Stasis(int16_t ship_idx);
+    int8_t __cdecl Ship_Is_In_Stasis(game::s_combat_context& combat_state, int16_t ship_idx);
 
     /**
      * @brief Rotates a ship toward the requested facing while updating incoming missiles.
@@ -40,14 +40,14 @@ namespace CMBTMOV1 {
      * @param target_x Destination grid X coordinate.
      * @param target_y Destination grid Y coordinate.
      */
-    int16_t __cdecl Move_Cost(int16_t ship_idx, int16_t target_x, int16_t target_y);
+    int16_t __cdecl Move_Cost(game::s_combat_context& combat_state, int16_t ship_idx, int16_t target_x, int16_t target_y);
     int16_t Move_Cost(const game::s_combat_context& combat, int16_t ship_idx, int16_t target_x, int16_t target_y);
 
     /**
      * @brief Returns the per-step turning cost for a combat ship.
      * @param ship_idx Combat ship index to inspect.
      */
-    int16_t __cdecl Turn_Cost(int16_t ship_idx);
+    int16_t __cdecl Turn_Cost(game::s_combat_context& combat_state, int16_t ship_idx);
     int16_t Turn_Cost(const s_combat_data& ship);
 
     /**
@@ -71,7 +71,7 @@ namespace CMBTMOV1 {
      * @brief Returns whether the combat ship is currently trapped in a black hole effect.
      * @param ship_idx Combat ship index to inspect.
      */
-    bool __cdecl Ship_In_Black_Hole(int16_t ship_idx);
+    bool __cdecl Ship_In_Black_Hole(game::s_combat_context& combat_state, int16_t ship_idx);
 
     /**
      * @brief Computes the discrete combat facing from one point to another.
@@ -124,5 +124,5 @@ namespace CMBTMOV1 {
      * @param message_size Size of the packet payload in bytes.
      * @param message Decoded tactical-combat packet payload.
      */
-    void __cdecl Tactical_Combat_Receive_Message(int32_t sender_net_id, uint16_t message_id, int32_t message_size, s_net_tactical_combat_message* message);
+    void __cdecl Tactical_Combat_Receive_Message(game::s_combat_context& combat_state, int32_t sender_net_id, uint16_t message_id, int32_t message_size, s_net_tactical_combat_message* message);
 } // namespace CMBTMOV1

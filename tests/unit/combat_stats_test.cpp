@@ -77,12 +77,16 @@ DOCTEST_TEST_CASE("separate tactical arenas quote moves and gate retreats indepe
 namespace {
     s_combat_data combat_data[MAX_COMBAT_SHIPS];
     s_missile missiles[MAX_COMBAT_FLYERS];
-    const struct s_combat_buffer_binding {
-        s_combat_buffer_binding() {
-            game::current_combat.combat_data = combat_data;
-            game::current_combat.missile = missiles;
-        }
-    } combat_buffer_binding;
+    void Bind_Combat_Buffers(game::s_combat_context& combat) {
+        combat.combat_data = combat_data;
+        combat.missile = missiles;
+    }
+
+    std::unique_ptr<game::s_combat_context> Make_Test_Combat() {
+        auto combat = std::make_unique<game::s_combat_context>();
+        Bind_Combat_Buffers(*combat);
+        return combat;
+    }
 
     int16_t last_interpolation_step;
     int16_t best_armor;
@@ -124,12 +128,12 @@ namespace {
 } // namespace
 
 namespace TEST_TRACTOR_POWER {
-    void Reset_() {
+    void Reset_(game::s_combat_context& combat_state) {
         memset(combat_data, 0, sizeof(combat_data));
 
-        MOX::combat_total_ship_count = 2;
+        combat_state.combat_total_ship_count = 2;
 
-        s_combat_data* target = &MOX::combat_data[0];
+        s_combat_data* target = &combat_state.combat_data[0];
         target->owner = game::owner_slot{10};
         target->size_class = SHIP_SIZE_LARGE;
         target->ftl_type = DRIVE_NUCLEAR_DRIVE;
@@ -139,7 +143,7 @@ namespace TEST_TRACTOR_POWER {
         target->black_hole_source_idx = COMBAT_SHIP_NONE;
         target->stasis_source_idx = COMBAT_SHIP_NONE;
 
-        s_combat_data* tractor = &MOX::combat_data[1];
+        s_combat_data* tractor = &combat_state.combat_data[1];
         tractor->special_cooldown = 0;
         tractor->stasis_source_idx = COMBAT_SHIP_NONE;
         tractor->weapons[0].weapon_id = WEAPON_TRACTOR_BEAM;
@@ -176,34 +180,36 @@ namespace TEST_EXPECTED_DAMAGE {
 } // namespace TEST_EXPECTED_DAMAGE
 
 namespace TEST_MISSILE_BEARING {
-    void Reset_() {
+    void Reset_(game::s_combat_context& combat_state) {
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
-        memset(MOX::combat_grid, 0, sizeof(MOX::combat_grid));
+        memset(combat_state.combat_grid, 0, sizeof(combat_state.combat_grid));
 
-        MOX::cur_ship = 0;
+        combat_state.cur_ship = 0;
         MOX::speedx2_flag = 0;
         MOX::net_flag = 0;
-        MOX::combat_grid[0][0] = 2000;
+        combat_state.combat_grid[0][0] = 2000;
 
-        MOX::missile[0].type = WEAPON_NUCLEAR_MISSILE;
-        MOX::missile[0].source_unit_idx = 1;
-        MOX::missile[0].target_unit_idx = 0;
-        MOX::missile[0].x = 100;
-        MOX::missile[0].y = 50;
-        MOX::missile[0].travel_dist = 60;
-        MOX::missile[0].facing_dir = 3;
+        combat_state.missile[0].type = WEAPON_NUCLEAR_MISSILE;
+        combat_state.missile[0].source_unit_idx = 1;
+        combat_state.missile[0].target_unit_idx = 0;
+        combat_state.missile[0].x = 100;
+        combat_state.missile[0].y = 50;
+        combat_state.missile[0].travel_dist = 60;
+        combat_state.missile[0].facing_dir = 3;
     }
 } // namespace TEST_MISSILE_BEARING
 
 DOCTEST_TEST_CASE("ship legality rejects coordinates outside the combat grid") {
-    const int16_t max_x = (MOX::combat_grid_width - 1) * 20;
-    const int16_t max_y = (MOX::combat_grid_height - 1) * 20;
-    memset(MOX::combat_grid, 0, sizeof(MOX::combat_grid));
-    MOX::combat_grid[0][0] = 2000;
-    MOX::combat_grid[MOX::combat_grid_width - 1][MOX::combat_grid_height - 1] = 2000;
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
+    const int16_t max_x = (combat.combat_grid_width - 1) * 20;
+    const int16_t max_y = (combat.combat_grid_height - 1) * 20;
+    memset(combat.combat_grid, 0, sizeof(combat.combat_grid));
+    combat.combat_grid[0][0] = 2000;
+    combat.combat_grid[combat.combat_grid_width - 1][combat.combat_grid_height - 1] = 2000;
 
-    const auto& arena = game::current_combat;
+    const auto& arena = combat;
     DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(arena, 1, 0, 0, 0, 0) == 1);
     DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(arena, 1, 20, 0, 20, 0) == 0);
     DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(arena, 1, max_x, max_y, max_x, max_y) == 1);
@@ -214,15 +220,17 @@ DOCTEST_TEST_CASE("ship legality rejects coordinates outside the combat grid") {
 }
 
 DOCTEST_TEST_CASE("strict initiative reset uses only the supplied combat context") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     auto detached = std::make_unique<game::s_combat_context>();
     detached->strict_wait_stage = true;
     detached->strict_ship_waited[1] = true;
     detached->ship_turn_order[1] = 3;
     detached->combat_turn = 7;
-    const test::s_saved_value stage{game::current_combat.strict_wait_stage};
-    const test::s_saved_value order{game::current_combat.strict_initial_order[1]};
-    game::current_combat.strict_wait_stage = true;
-    game::current_combat.strict_initial_order[1] = 9;
+    const test::s_saved_value stage{combat.strict_wait_stage};
+    const test::s_saved_value order{combat.strict_initial_order[1]};
+    combat.strict_wait_stage = true;
+    combat.strict_initial_order[1] = 9;
 
     COMBAT1::Reset_Strict_Combat_Sequence(*detached);
 
@@ -230,12 +238,12 @@ DOCTEST_TEST_CASE("strict initiative reset uses only the supplied combat context
     DOCTEST_CHECK_FALSE(detached->strict_ship_waited[1]);
     DOCTEST_CHECK(detached->strict_initial_order[1] == 3);
     DOCTEST_CHECK(detached->combat_turn == 7);
-    DOCTEST_CHECK(game::current_combat.strict_wait_stage);
-    DOCTEST_CHECK(game::current_combat.strict_initial_order[1] == 9);
+    DOCTEST_CHECK(combat.strict_wait_stage);
+    DOCTEST_CHECK(combat.strict_initial_order[1] == 9);
 }
 
 namespace TEST_STRICT_COMBAT_SEQUENCE {
-    void Reset_(game::s_game_state& world) {
+    void Reset_(game::s_combat_context& combat_state, game::s_game_state& world) {
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
         world.players = ::player_roster::Make_Roster();
@@ -243,17 +251,17 @@ namespace TEST_STRICT_COMBAT_SEQUENCE {
         ships.assign(MAX_COMBAT_SHIPS, s_ship_data{});
         ship_slots::Resize(world, 3);
         world.next_ship_id = 91003;
-        memset(MOX::ship_turn_order, -1, sizeof(MOX::ship_turn_order));
-        memset(MOX::side_end_of_turn, 0, sizeof(MOX::side_end_of_turn));
+        memset(combat_state.ship_turn_order, -1, sizeof(combat_state.ship_turn_order));
+        memset(combat_state.side_end_of_turn, 0, sizeof(combat_state.side_end_of_turn));
 
         world.player_count = 2;
-        MOX::cmbt_colony_id = game::NO_COLONY;
-        MOX::combat_total_ship_count = 4;
-        MOX::attacking_faction = game::owner_slot{0};
-        MOX::defending_faction = game::owner_slot{1};
-        MOX::cur_ship = -1;
+        combat_state.cmbt_colony_id = game::NO_COLONY;
+        combat_state.combat_total_ship_count = 4;
+        combat_state.attacking_faction = game::owner_slot{0};
+        combat_state.defending_faction = game::owner_slot{1};
+        combat_state.cur_ship = -1;
         MOX::cur_ptr = -1;
-        MOX::combat_turn = 0;
+        combat_state.combat_turn = 0;
         MOX::auto_combat_flag[0] = 0;
         MOX::auto_combat_flag[1] = 0;
         MOX::combat_init = 1;
@@ -262,11 +270,11 @@ namespace TEST_STRICT_COMBAT_SEQUENCE {
         MOX::take_control_flag = 0;
         COMBAT1::ship_initiative = 2;
         COMBAT1::wait_movement_cost = 0;
-        COMBAT1::Reset_Combat_Side_Waits();
+        COMBAT1::Reset_Combat_Side_Waits(combat_state);
 
-        MOX::combat_data[0].unit_status = 5;
+        combat_state.combat_data[0].unit_status = 5;
         for (int16_t ship_idx = 1; ship_idx < 4; ++ship_idx) {
-            s_combat_data* ship = &MOX::combat_data[ship_idx];
+            s_combat_data* ship = &combat_state.combat_data[ship_idx];
             ship->owner = game::owner_slot{static_cast<int>(ship_idx == 2 ? 1 : 0)};
             const game::id_ship key{91000u + static_cast<uint32_t>(ship_idx - 1)};
             ships.Set_Key_At_Row(ship_idx - 1, key);
@@ -277,28 +285,32 @@ namespace TEST_STRICT_COMBAT_SEQUENCE {
             world.players[ship->owner.code].objectives = PLAYER_OBJECTIVE_HUMAN;
         }
 
-        MOX::combat_data[1].tac_val_attack = 30;
-        MOX::combat_data[2].tac_val_attack = 20;
-        MOX::combat_data[3].tac_val_attack = 10;
-        MOX::ship_turn_order[0] = 1;
-        MOX::ship_turn_order[1] = 2;
-        MOX::ship_turn_order[2] = 3;
-        MOX::ship_turn_order[3] = -10;
-        COMBAT1::Reset_Strict_Combat_Sequence(game::current_combat);
+        combat_state.combat_data[1].tac_val_attack = 30;
+        combat_state.combat_data[2].tac_val_attack = 20;
+        combat_state.combat_data[3].tac_val_attack = 10;
+        combat_state.ship_turn_order[0] = 1;
+        combat_state.ship_turn_order[1] = 2;
+        combat_state.ship_turn_order[2] = 3;
+        combat_state.ship_turn_order[3] = -10;
+        COMBAT1::Reset_Strict_Combat_Sequence(combat_state);
     }
 
-    void Set_Classic_() {
+    void Set_Classic_(game::s_combat_context& combat_state) {
         COMBAT1::ship_initiative = 1;
-        COMBAT1::Reset_Combat_Side_Waits();
+        COMBAT1::Reset_Combat_Side_Waits(combat_state);
     }
 } // namespace TEST_STRICT_COMBAT_SEQUENCE
 
 namespace {
     struct s_sequence_fixture {
-        std::unique_ptr<game::s_game_state> storage = std::make_unique<game::s_game_state>();
-        game::s_game_state& world = *storage;
+        std::unique_ptr<game::s_game> storage = std::make_unique<game::s_game>();
+        game::s_game& owner = *storage;
+        game::s_game_state& world = owner.world;
 
-        s_sequence_fixture() { TEST_STRICT_COMBAT_SEQUENCE::Reset_(world); }
+        s_sequence_fixture() {
+            Bind_Combat_Buffers(owner.Combat());
+            TEST_STRICT_COMBAT_SEQUENCE::Reset_(owner.Combat(), world);
+        }
     };
 }
 
@@ -371,12 +383,12 @@ namespace TECHDATA {
 } // namespace TECHDATA
 
 namespace COMBINIT {
-    int16_t Combat_Planet_Size(const game::s_game_state& world) {
-        if (MOX::cmbt_colony_id == game::NO_COLONY) return PLANET_SIZE_MEDIUM;
-        const auto planet = world.colonies.at(MOX::cmbt_colony_id).planet_id;
+    int16_t Combat_Planet_Size(game::s_combat_context& combat_state, const game::s_game_state& world) {
+        if (combat_state.cmbt_colony_id == game::NO_COLONY) return PLANET_SIZE_MEDIUM;
+        const auto planet = world.colonies.at(combat_state.cmbt_colony_id).planet_id;
         return world.planets.at(planet).size;
     }
-    int16_t __cdecl Calc_Combat_Shield_Max(int16_t) {
+    int16_t __cdecl Calc_Combat_Shield_Max(game::s_combat_context& combat_state, int16_t) {
         return 0;
     }
 
@@ -386,7 +398,7 @@ namespace COMBINIT {
     }
 
     int16_t __cdecl Does_Combat_Ship_Have_Special(
-        int16_t ship_idx, int16_t special_idx) {
+        game::s_combat_context& combat_state, int16_t ship_idx, int16_t special_idx) {
         if (special_idx == SPECIAL_ENERGY_ABSORBER) {
             return has_energy_absorber;
         }
@@ -403,7 +415,7 @@ namespace COMBINIT {
             return has_sub_space_teleporter;
         }
         if (special_idx == SPECIAL_TIME_WARP_FACILITATOR) {
-            return Has_Operational_Combat_Special(MOX::combat_data[ship_idx], special_idx);
+            return Has_Operational_Combat_Special(combat_state.combat_data[ship_idx], special_idx);
         }
         return 0;
     }
@@ -419,8 +431,8 @@ namespace COMBINIT {
 } // namespace COMBINIT
 
 namespace CMBTMIS {
-    game::owner_slot __cdecl Missile_Owner(int16_t missile_idx) {
-        return MOX::missile[missile_idx].owner.get();
+    game::owner_slot __cdecl Missile_Owner(game::s_combat_context& combat_state, int16_t missile_idx) {
+        return combat_state.missile[missile_idx].owner.get();
     }
 
     int32_t Get_Missile_Hits(const game::s_game_state&, int16_t, game::owner_slot, uint16_t) {
@@ -431,8 +443,8 @@ namespace CMBTMIS {
         return 0;
     }
 
-    char Move_Missile(game::s_game&, int16_t missile_idx, int16_t, int16_t, int16_t) {
-        s_missile* missile = &MOX::missile[missile_idx];
+    char Move_Missile(game::s_combat_context& combat_state, game::s_game&, int16_t missile_idx, int16_t, int16_t, int16_t) {
+        s_missile* missile = &combat_state.missile[missile_idx];
         missile->x -= 2;
         missile->y -= 1;
         missile->travel_dist -= 2;
@@ -442,24 +454,24 @@ namespace CMBTMIS {
 } // namespace CMBTMIS
 
 namespace CMBTFIR2 {
-    int16_t __cdecl Being_Captured(int16_t) {
+    int16_t __cdecl Being_Captured(game::s_combat_context& combat_state, int16_t) {
         return 0;
     }
 
-    int32_t __cdecl Total_Internal_Space(int16_t) {
+    int32_t __cdecl Total_Internal_Space(game::s_combat_context& combat_state, int16_t) {
         return 0;
     }
 
-    int16_t __cdecl Used_Teleporter(int16_t) {
+    int16_t __cdecl Used_Teleporter(game::s_combat_context& combat_state, int16_t) {
         return teleporter_used;
     }
 
-    void __cdecl Set_Combat_Ship_Done(int16_t ship_idx) {
-        MOX::combat_data[ship_idx].combat_status_flags |= 4;
+    void __cdecl Set_Combat_Ship_Done(game::s_combat_context& combat_state, int16_t ship_idx) {
+        combat_state.combat_data[ship_idx].combat_status_flags |= 4;
     }
 
-    int16_t __cdecl Combat_Ship_Done(int16_t ship_idx) {
-        return (MOX::combat_data[ship_idx].combat_status_flags & 4) != 0;
+    int16_t __cdecl Combat_Ship_Done(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return (combat_state.combat_data[ship_idx].combat_status_flags & 4) != 0;
     }
 } // namespace CMBTFIR2
 
@@ -492,7 +504,7 @@ namespace CMBTFIRE {
     }
 
     void __cdecl Get_Beam_Weapon_Modifiers(
-        int16_t,
+        game::s_combat_context& combat_state, int16_t,
         int16_t,
         uint16_t,
         int16_t,
@@ -502,20 +514,20 @@ namespace CMBTFIRE {
         *damage_bonus_out = 100;
     }
 
-    int8_t __cdecl Special_Is_Turned_On(int16_t, int16_t) {
+    int8_t __cdecl Special_Is_Turned_On(game::s_combat_context& combat_state, int16_t, int16_t) {
         return sub_space_teleporter_enabled;
     }
 
-    int16_t Weapon_In_Range(const game::s_game_state&, int16_t, int16_t, int16_t, int16_t, int16_t) {
+    int16_t Weapon_In_Range(game::s_combat_context& combat_state, const game::s_game_state&, int16_t, int16_t, int16_t, int16_t, int16_t) {
         return weapon_in_range;
     }
 
-    int16_t __cdecl Target_Is_Legal_For_Weapon(int16_t, uint16_t, int16_t, int16_t) {
+    int16_t __cdecl Target_Is_Legal_For_Weapon(game::s_combat_context& combat_state, int16_t, uint16_t, int16_t, int16_t) {
         return target_is_legal;
     }
 
-    int16_t __cdecl Is_Combat_Ship_Dead(int16_t ship_idx) {
-        return MOX::combat_data[ship_idx].unit_status == 5;
+    int16_t __cdecl Is_Combat_Ship_Dead(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return combat_state.combat_data[ship_idx].unit_status == 5;
     }
 } // namespace CMBTFIRE
 
@@ -756,30 +768,34 @@ DOCTEST_TEST_CASE("Stellar Converter AI strength is independent of tactical amou
 }
 
 DOCTEST_TEST_CASE("effective weapon damage zero-extends tactical weapon counts") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     memset(combat_data, 0, sizeof(combat_data));
 
     const uint8_t counts[] = {127, 128, 255};
     for (uint8_t count : counts) {
-        MOX::combat_data[0].weapons[0].count = count;
-        DOCTEST_CHECK(CMBTAI::Get_Effective_Weapon_Damage(0, 0) == count);
+        combat.combat_data[0].weapons[0].count = count;
+        DOCTEST_CHECK(CMBTAI::Get_Effective_Weapon_Damage(combat, 0, 0) == count);
     }
 }
 
 DOCTEST_TEST_CASE("ground defense AI hits retain the full configured structure value") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     memset(combat_data, 0, sizeof(combat_data));
     memset(TECHDATA::armor, 0, sizeof(TECHDATA::armor));
 
     best_armor = 0;
-    MOX::combat_data[0].owner = game::owner_slot{0};
+    combat.combat_data[0].owner = game::owner_slot{0};
     TECHDATA::armor[best_armor].ships_bonus = 900;
     CMBTFIRE::ground_defense_armor_multiplier = 10000;
 
     planet_defenses = 1;
-    DOCTEST_CHECK(CMBTAI::Get_Total_Hits(world, 0) == 100000);
+    DOCTEST_CHECK(CMBTAI::Get_Total_Hits(combat, world, 0) == 100000);
 
     planet_defenses = 0x0F;
-    DOCTEST_CHECK(CMBTAI::Get_Total_Hits(world, 0) == 400000);
+    DOCTEST_CHECK(CMBTAI::Get_Total_Hits(combat, world, 0) == 400000);
 
     CMBTFIRE::ground_defense_armor_multiplier = 100;
     planet_defenses = 0;
@@ -787,17 +803,18 @@ DOCTEST_TEST_CASE("ground defense AI hits retain the full configured structure v
 
 DOCTEST_TEST_CASE("weapon HUD colors the count separately from the label") {
     game::s_game owner;
+    Bind_Combat_Buffers(owner.Combat());
     memset(combat_data, 0, sizeof(combat_data));
     memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
 
-    MOX::combat_total_ship_count = 2;
-    MOX::cur_ship = 0;
+    owner.Combat().combat_total_ship_count = 2;
+    owner.Combat().cur_ship = 0;
     MOX::auto_combat = 0;
     MOX::take_control_flag = 0;
-    MOX::combat_data[0].owner = game::owner_slot{0};
+    owner.Combat().combat_data[0].owner = game::owner_slot{0};
     owner.world.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
 
-    s_combat_weapon_slot* slot = &MOX::combat_data[0].weapons[0];
+    s_combat_weapon_slot* slot = &owner.Combat().combat_data[0].weapons[0];
     slot->weapon_id = WEAPON_LASER_CANNON;
     slot->count = 1;
     slot->arc = WEAPON_FIRING_ARC_ALL_SECTORS;
@@ -850,9 +867,10 @@ DOCTEST_TEST_CASE("weapon HUD colors the count separately from the label") {
 
 DOCTEST_TEST_CASE("weapon status is empty without a selected ship") {
     game::s_game owner;
-    MOX::combat_total_ship_count = 1;
+    Bind_Combat_Buffers(owner.Combat());
+    owner.Combat().combat_total_ship_count = 1;
     for (int16_t cur_ship : {-1, 1}) {
-        MOX::cur_ship = cur_ship;
+        owner.Combat().cur_ship = cur_ship;
         font_style_selected = false;
         CMBTDRW1::Draw_Weapon_Status_Display(owner, -1, -1);
         DOCTEST_CHECK_FALSE(font_style_selected);
@@ -860,6 +878,8 @@ DOCTEST_TEST_CASE("weapon status is empty without a selected ship") {
 }
 
 DOCTEST_TEST_CASE("tactical planets use size-specific draw offsets") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     struct s_planet_draw_offset_case {
         int8_t size;
@@ -875,7 +895,7 @@ DOCTEST_TEST_CASE("tactical planets use size-specific draw offsets") {
         {PLANET_SIZE_HUGE, 6, 6},
     };
 
-    MOX::cmbt_colony_id = game::id_colony{0};
+    combat.cmbt_colony_id = game::id_colony{0};
     test_colonies::Record(0, world).planet_id = game::id_planet{0};
 
     for (const s_planet_draw_offset_case test_case : cases) {
@@ -883,32 +903,34 @@ DOCTEST_TEST_CASE("tactical planets use size-specific draw offsets") {
 
         int16_t x = -1;
         int16_t y = -1;
-        CMBTDRW1::Get_Draw_Ship_Offsets(world, 0, &x, &y);
+        CMBTDRW1::Get_Draw_Ship_Offsets(combat, world, 0, &x, &y);
 
         DOCTEST_CHECK(x == test_case.x);
         DOCTEST_CHECK(y == test_case.y);
     }
 
-    MOX::cmbt_colony_id = game::NO_COLONY;
+    combat.cmbt_colony_id = game::NO_COLONY;
     int16_t x = -1;
     int16_t y = -1;
-    CMBTDRW1::Get_Draw_Ship_Offsets(world, 0, &x, &y);
+    CMBTDRW1::Get_Draw_Ship_Offsets(combat, world, 0, &x, &y);
 
     DOCTEST_CHECK(x == 7);
     DOCTEST_CHECK(y == 7);
 }
 
 DOCTEST_TEST_CASE("combat help hides ship-specific entries without a current ship") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     MOX::order_info_flag = 0;
     MOX::ship_status_display = 0;
     MOX::missile_warning = 0;
-    MOX::combat_total_ship_count = 2;
+    combat.combat_total_ship_count = 2;
 
     for (int16_t cur_ship : {-1, 2}) {
-        MOX::cur_ship = cur_ship;
+        combat.cur_ship = cur_ship;
         memset(MOX::help_entry_list, 0, sizeof(MOX::help_entry_list));
         active_help_list = nullptr;
-        COMBAT1::Set_Combat_Help_Fields();
+        COMBAT1::Set_Combat_Help_Fields(combat);
         DOCTEST_CHECK(active_help_list == MOX::help_entry_list);
         DOCTEST_CHECK(active_help_box_count == 18);
         for (int j = 0; j < 8; ++j) {
@@ -917,24 +939,26 @@ DOCTEST_TEST_CASE("combat help hides ship-specific entries without a current shi
     }
 
     MOX::ship_status_display = 1;
-    MOX::cur_ship = -1;
-    COMBAT1::Set_Combat_Help_Fields();
+    combat.cur_ship = -1;
+    COMBAT1::Set_Combat_Help_Fields(combat);
     for (int j = 0; j < 8; ++j) {
         DOCTEST_CHECK(MOX::help_entry_list[9 + j].help_id == -1);
     }
 }
 
 DOCTEST_TEST_CASE("combat special help is limited to eight visible rows") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     MOX::order_info_flag = 1;
     MOX::ship_status_display = 1;
-    MOX::combat_total_ship_count = 1;
-    MOX::cur_ship = 0;
+    combat.combat_total_ship_count = 1;
+    combat.cur_ship = 0;
     all_specials_set = true;
     for (int j = 0; j < 8; ++j) {
         TECHDATA::specials[j].tech_app_id = 100 + j;
     }
     memset(MOX::help_entry_list, 0, sizeof(MOX::help_entry_list));
-    COMBAT1::Set_Combat_Help_Fields();
+    COMBAT1::Set_Combat_Help_Fields(combat);
     for (int j = 0; j < 8; ++j) {
         DOCTEST_CHECK(MOX::help_entry_list[10 + j].help_id == 100 + j);
     }
@@ -944,41 +968,45 @@ DOCTEST_TEST_CASE("combat special help is limited to eight visible rows") {
 }
 
 DOCTEST_TEST_CASE("auto combat disable packet tolerates no selected ship") {
-    MOX::combat_total_ship_count = 2;
-    MOX::cur_ship = -1;
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
+    combat.combat_total_ship_count = 2;
+    combat.cur_ship = -1;
     MOX::auto_combat = 1;
     MOX::auto_combat_flag[0] = 1;
     s_net_tactical_combat_message message = {};
     message.viewport_x = 0;
-    CMBTMOV1::Tactical_Combat_Receive_Message(0, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, sizeof(message), &message);
+    CMBTMOV1::Tactical_Combat_Receive_Message(combat, 0, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, sizeof(message), &message);
     DOCTEST_CHECK(MOX::auto_combat_flag[0] == 0);
     DOCTEST_CHECK(MOX::auto_combat == 1);
 
     MOX::auto_combat_flag[0] = 1;
     message.viewport_x = -1;
-    CMBTMOV1::Tactical_Combat_Receive_Message(0, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, sizeof(message), &message);
+    CMBTMOV1::Tactical_Combat_Receive_Message(combat, 0, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, sizeof(message), &message);
     message.viewport_x = 2;
-    CMBTMOV1::Tactical_Combat_Receive_Message(0, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, sizeof(message), &message);
+    CMBTMOV1::Tactical_Combat_Receive_Message(combat, 0, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, sizeof(message), &message);
     DOCTEST_CHECK(MOX::auto_combat_flag[0] == 1);
 
     message.viewport_x = 0;
-    MOX::cur_ship = 1;
-    MOX::attacking_faction = game::owner_slot{0};
-    MOX::combat_data[1].owner = game::owner_slot{0};
-    CMBTMOV1::Tactical_Combat_Receive_Message(0, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, sizeof(message), &message);
+    combat.cur_ship = 1;
+    combat.attacking_faction = game::owner_slot{0};
+    combat.combat_data[1].owner = game::owner_slot{0};
+    CMBTMOV1::Tactical_Combat_Receive_Message(combat, 0, TACTICAL_NET_PACKET_AUTO_COMBAT_DISABLED, sizeof(message), &message);
     DOCTEST_CHECK(MOX::auto_combat == 0);
 }
 
 DOCTEST_TEST_CASE("tactical actions reject truncated and out-of-range input before queuing") {
-    MOX::combat_total_ship_count = 2;
-    const auto send = [](int16_t code, int16_t arg1, int16_t arg2, int32_t size = sizeof(s_net_tactical_combat_message)) {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
+    combat.combat_total_ship_count = 2;
+    const auto send = [&combat](int16_t code, int16_t arg1, int16_t arg2, int32_t size = sizeof(s_net_tactical_combat_message)) {
         s_net_tactical_combat_message message = {};
         message.message_code = code;
         message.arg1 = arg1;
         message.arg2 = arg2;
         MOX::new_message = {};
         MOX::tactical_net_choice = 0;
-        CMBTMOV1::Tactical_Combat_Receive_Message(0, TACTICAL_NET_PACKET_ACTION, size, &message);
+        CMBTMOV1::Tactical_Combat_Receive_Message(combat, 0, TACTICAL_NET_PACKET_ACTION, size, &message);
         return MOX::tactical_net_choice;
     };
     DOCTEST_CHECK(send(TACTICAL_NET_MSG_SELECT_SHIP, 1, 0, 2) == 0);
@@ -989,50 +1017,76 @@ DOCTEST_TEST_CASE("tactical actions reject truncated and out-of-range input befo
     DOCTEST_CHECK(send(TACTICAL_NET_MSG_TOGGLE_WEAPON, 8, 0) == 0);
     DOCTEST_CHECK(send(TACTICAL_NET_MSG_FIRE_WEAPON, 2, 0) == 0);
     DOCTEST_CHECK(send(TACTICAL_NET_MSG_FIRE_WEAPON, MAX_COMBAT_FLYERS, 1) == 0);
-    DOCTEST_CHECK(send(TACTICAL_NET_MSG_MOVE_SHIP, MOX::combat_grid_width, 0) == 0);
-    DOCTEST_CHECK(send(TACTICAL_NET_MSG_MOVE_SHIP, 0, MOX::combat_grid_height) == 0);
+    DOCTEST_CHECK(send(TACTICAL_NET_MSG_MOVE_SHIP, combat.combat_grid_width, 0) == 0);
+    DOCTEST_CHECK(send(TACTICAL_NET_MSG_MOVE_SHIP, 0, combat.combat_grid_height) == 0);
     DOCTEST_CHECK(send(9999, 0, 0) == 0);
     DOCTEST_CHECK(send(TACTICAL_NET_MSG_SELECT_SHIP, 1, 0) == TACTICAL_NET_MSG_SELECT_SHIP);
     DOCTEST_CHECK(send(TACTICAL_NET_MSG_TOGGLE_WEAPON, 7, 0) == TACTICAL_NET_MSG_TOGGLE_WEAPON);
     DOCTEST_CHECK(send(TACTICAL_NET_MSG_FIRE_WEAPON, MAX_COMBAT_FLYERS - 1, 1) == TACTICAL_NET_MSG_FIRE_WEAPON);
-    DOCTEST_CHECK(send(TACTICAL_NET_MSG_MOVE_SHIP, MOX::combat_grid_width - 1, MOX::combat_grid_height - 1) == TACTICAL_NET_MSG_MOVE_SHIP);
+    DOCTEST_CHECK(send(TACTICAL_NET_MSG_MOVE_SHIP, combat.combat_grid_width - 1, combat.combat_grid_height - 1) == TACTICAL_NET_MSG_MOVE_SHIP);
     DOCTEST_CHECK(send(TACTICAL_NET_MSG_SHIP_DONE, 0, 0) == TACTICAL_NET_MSG_SHIP_DONE);
 }
 
+DOCTEST_TEST_CASE("each game owns its tactical combat state and arena binding") {
+    auto first = std::make_unique<game::s_game>();
+    auto second = std::make_unique<game::s_game>();
+    std::array<s_combat_data, 2> first_units{}, second_units{};
+    auto& first_combat = first->Combat();
+    auto& second_combat = second->Combat();
+    first_combat.combat_data = first_units.data();
+    second_combat.combat_data = second_units.data();
+    first_combat.ship_turn_order[0] = 1;
+    second_combat.ship_turn_order[0] = 2;
+    second_combat.strict_wait_stage = true;
+
+    COMBAT1::Reset_Strict_Combat_Sequence(first_combat);
+    first_combat.Unbind_Arena();
+
+    DOCTEST_CHECK(first_combat.strict_initial_order[0] == 1);
+    DOCTEST_CHECK(first_combat.combat_data == nullptr);
+    DOCTEST_CHECK(second_combat.combat_data == second_units.data());
+    DOCTEST_CHECK(second_combat.ship_turn_order[0] == 2);
+    DOCTEST_CHECK(second_combat.strict_wait_stage);
+}
+
 DOCTEST_TEST_CASE("current ship blip is skipped without a current ship") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     const game::s_game_state world;
-    MOX::combat_total_ship_count = 2;
+    combat.combat_total_ship_count = 2;
     for (int16_t cur_ship : {-1, 2}) {
-        MOX::cur_ship = cur_ship;
+        combat.cur_ship = cur_ship;
         drawn_positions.clear();
-        CMBTDRW1::Draw_Current_Ship_Blip(world);
+        CMBTDRW1::Draw_Current_Ship_Blip(combat, world);
         DOCTEST_CHECK(drawn_positions.empty());
     }
 }
 
 DOCTEST_TEST_CASE("current ship minimap pulse matches static blips on classic and expanded grids") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     memset(combat_data, 0, sizeof(combat_data));
     memset(missiles, 0, sizeof(missiles));
-    MOX::cmbt_colony_id = game::NO_COLONY;
-    MOX::combat_total_ship_count = 2;
-    MOX::cur_ship = 1;
-    MOX::attacking_faction = game::owner_slot{0};
-    MOX::combat_data[1].owner = game::owner_slot{0};
-    MOX::combat_data[1].x = 40;
-    const int16_t saved_height = MOX::combat_grid_height;
+    combat.cmbt_colony_id = game::NO_COLONY;
+    combat.combat_total_ship_count = 2;
+    combat.cur_ship = 1;
+    combat.attacking_faction = game::owner_slot{0};
+    combat.combat_data[1].owner = game::owner_slot{0};
+    combat.combat_data[1].x = 40;
+    const int16_t saved_height = combat.combat_grid_height;
     const int16_t heights[] = {ORIGINAL_COMBAT_GRID_HEIGHT, 69, 136, MAX_COMBAT_GRID_HEIGHT};
 
     for (int16_t height : heights) {
-        MOX::combat_grid_height = height;
+        combat.combat_grid_height = height;
         const int16_t rows[] = {0, 1, static_cast<int16_t>(height / 2), static_cast<int16_t>(height - 1)};
         for (int16_t y : rows) {
-            MOX::combat_data[1].y = y;
+            combat.combat_data[1].y = y;
             const int16_t expected_y = 364 + y * 102 / height;
             for (int8_t size = 0; size < SHIP_SIZE_COUNT; ++size) {
-                MOX::combat_data[1].size_class = size;
+                combat.combat_data[1].size_class = size;
                 drawn_positions.clear();
-                CMBTDRW1::Draw_Reduced_Combat_Map(world);
+                CMBTDRW1::Draw_Reduced_Combat_Map(combat, world);
                 DOCTEST_REQUIRE_FALSE(drawn_positions.empty());
                 const s_draw_position static_position = drawn_positions.front();
                 DOCTEST_CHECK(static_position.x == 560);
@@ -1041,7 +1095,7 @@ DOCTEST_TEST_CASE("current ship minimap pulse matches static blips on classic an
                 for (int16_t frame = 0; frame < 8; frame += 2) {
                     MOX::ship_frame = frame;
                     drawn_positions.clear();
-                    CMBTDRW1::Draw_Current_Ship_Blip(world);
+                    CMBTDRW1::Draw_Current_Ship_Blip(combat, world);
                     DOCTEST_REQUIRE_FALSE(drawn_positions.empty());
                     DOCTEST_CHECK(drawn_positions.front().x == static_position.x);
                     DOCTEST_CHECK(drawn_positions.front().y == static_position.y);
@@ -1051,65 +1105,69 @@ DOCTEST_TEST_CASE("current ship minimap pulse matches static blips on classic an
             }
         }
     }
-    MOX::combat_grid_height = saved_height;
+    combat.combat_grid_height = saved_height;
 }
 
 DOCTEST_TEST_CASE("current planet minimap pulse matches static planet markers") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     memset(combat_data, 0, sizeof(combat_data));
     memset(missiles, 0, sizeof(missiles));
-    MOX::cmbt_colony_id = game::id_colony{0};
+    combat.cmbt_colony_id = game::id_colony{0};
     test_colonies::Record(0, world).planet_id = game::id_planet{0};
-    MOX::combat_total_ship_count = 1;
-    MOX::cur_ship = 0;
+    combat.combat_total_ship_count = 1;
+    combat.cur_ship = 0;
     MOX::ship_frame = 2;
-    MOX::combat_data[0].x = 40;
-    const int16_t saved_height = MOX::combat_grid_height;
+    combat.combat_data[0].x = 40;
+    const int16_t saved_height = combat.combat_grid_height;
     const int16_t heights[] = {ORIGINAL_COMBAT_GRID_HEIGHT, MAX_COMBAT_GRID_HEIGHT};
 
     for (int16_t height : heights) {
-        MOX::combat_grid_height = height;
-        MOX::combat_data[0].y = height / 2;
+        combat.combat_grid_height = height;
+        combat.combat_data[0].y = height / 2;
         for (int8_t size = PLANET_SIZE_TINY; size < PLANET_SIZE_COUNT; ++size) {
             test_planets::Record(0, world).size = size;
             drawn_positions.clear();
-            CMBTDRW1::Draw_Reduced_Combat_Map(world);
+            CMBTDRW1::Draw_Reduced_Combat_Map(combat, world);
             DOCTEST_REQUIRE_FALSE(drawn_positions.empty());
             const s_draw_position static_position = drawn_positions.front();
             DOCTEST_CHECK(static_position.x == 560 + (size == PLANET_SIZE_TINY ? 0 : size - 7));
             DOCTEST_CHECK(static_position.y == 415 + (size == PLANET_SIZE_TINY ? 0 : size - 7));
 
             drawn_positions.clear();
-            CMBTDRW1::Draw_Current_Ship_Blip(world);
+            CMBTDRW1::Draw_Current_Ship_Blip(combat, world);
             DOCTEST_REQUIRE_FALSE(drawn_positions.empty());
             DOCTEST_CHECK(drawn_positions.front().x == static_position.x);
             DOCTEST_CHECK(drawn_positions.front().y == static_position.y);
         }
     }
-    MOX::combat_grid_height = saved_height;
-    MOX::cmbt_colony_id = game::NO_COLONY;
+    combat.combat_grid_height = saved_height;
+    combat.cmbt_colony_id = game::NO_COLONY;
 }
 
 DOCTEST_TEST_CASE("high-slot flyers use the expanded minimap scale") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     memset(missiles, 0, sizeof(missiles));
-    MOX::cmbt_colony_id = game::NO_COLONY;
-    MOX::combat_total_ship_count = 0;
-    const int16_t saved_height = MOX::combat_grid_height;
-    MOX::combat_grid_height = MAX_COMBAT_GRID_HEIGHT;
-    s_missile* missile = &MOX::missile[MAX_COMBAT_FLYERS - 1];
+    combat.cmbt_colony_id = game::NO_COLONY;
+    combat.combat_total_ship_count = 0;
+    const int16_t saved_height = combat.combat_grid_height;
+    combat.combat_grid_height = MAX_COMBAT_GRID_HEIGHT;
+    s_missile* missile = &combat.missile[MAX_COMBAT_FLYERS - 1];
     missile->type = WEAPON_NUCLEAR_MISSILE;
     missile->x = 40 * 20 + 8;
     missile->y = (MAX_COMBAT_GRID_HEIGHT - 1) * 20 + 8;
 
     drawn_positions.clear();
-    CMBTDRW1::Draw_Reduced_Combat_Map(world);
+    CMBTDRW1::Draw_Reduced_Combat_Map(combat, world);
     DOCTEST_REQUIRE(drawn_positions.size() == 1);
     DOCTEST_CHECK(drawn_positions.front().x == 560);
     DOCTEST_CHECK(drawn_positions.front().y == 465);
 
     memset(missiles, 0, sizeof(missiles));
-    MOX::combat_grid_height = saved_height;
+    combat.combat_grid_height = saved_height;
 }
 
 DOCTEST_TEST_CASE("interactive speed loss preserves movement already spent") {
@@ -1146,58 +1204,58 @@ DOCTEST_TEST_CASE("interactive immobilization never makes movement negative") {
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict combat sequencing reverses the waited ship order") {
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 1);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 2);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 3);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 3);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 2);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 1);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_DONE) == 1);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 1);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 2);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 3);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 3);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 2);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 1);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_DONE) == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "ship selection clears a lingering missile warning") {
     MOX::missile_warning = 1;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::missile_warning == 0);
 
-    TEST_STRICT_COMBAT_SEQUENCE::Reset_(world);
-    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
+    TEST_STRICT_COMBAT_SEQUENCE::Reset_(owner.Combat(), world);
+    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_(owner.Combat());
     MOX::missile_warning = 1;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::missile_warning == 0);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "initiative turn order retains stasis ships for later release") {
-    MOX::combat_data[3].stasis_source_idx = 1;
+    owner.Combat().combat_data[3].stasis_source_idx = 1;
 
-    DOCTEST_CHECK(COMBAT1::Combat_Ship_Participates_In_Turn_Order(3, false));
-    DOCTEST_CHECK_FALSE(COMBAT1::Combat_Ship_Participates_In_Pass(3, false));
+    DOCTEST_CHECK(COMBAT1::Combat_Ship_Participates_In_Turn_Order(owner.Combat(), 3, false));
+    DOCTEST_CHECK_FALSE(COMBAT1::Combat_Ship_Participates_In_Pass(owner.Combat(), 3, false));
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 1);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 2);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 2);
 
-    MOX::combat_data[3].stasis_source_idx = COMBAT_SHIP_NONE;
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    owner.Combat().combat_data[3].stasis_source_idx = COMBAT_SHIP_NONE;
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 3);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 3);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "turn-order stasis retention follows initiative and Time Warp gates") {
-    MOX::combat_data[3].stasis_source_idx = 1;
+    owner.Combat().combat_data[3].stasis_source_idx = 1;
 
     struct s_case {
         uint16_t initiative;
@@ -1214,330 +1272,332 @@ DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "turn-order stasis retention follo
 
     for (const s_case& test_case : cases) {
         MOX::combat_init = test_case.initiative;
-        MOX::cur_ship = 3;
+        owner.Combat().cur_ship = 3;
         if (test_case.time_warp_special) {
-            struct_::Set_Bit_Field(MOX::combat_data[3].special_device_flags, SPECIAL_TIME_WARP_FACILITATOR);
+            struct_::Set_Bit_Field(owner.Combat().combat_data[3].special_device_flags, SPECIAL_TIME_WARP_FACILITATOR);
         }
-        DOCTEST_CHECK(COMBAT1::Combat_Ship_Participates_In_Turn_Order(
+        DOCTEST_CHECK(COMBAT1::Combat_Ship_Participates_In_Turn_Order(owner.Combat(),
                           3, test_case.time_warp_only) == test_case.expected);
     }
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict owner-change advance preserves a capture-restored slot") {
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 1);
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 1);
 
-    MOX::ship_turn_order[MOX::cur_ptr] = -1;
+    owner.Combat().ship_turn_order[MOX::cur_ptr] = -1;
     COMBAT1::Restore_Captured_Ship_To_Turn_Order(
-        MOX::ship_turn_order, MAX_COMBAT_SHIPS, MOX::cur_ship);
-    MOX::combat_data[MOX::cur_ship].owner = game::owner_slot{1};
+        owner.Combat().ship_turn_order, MAX_COMBAT_SHIPS, owner.Combat().cur_ship);
+    owner.Combat().combat_data[owner.Combat().cur_ship].owner = game::owner_slot{1};
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 1);
-    DOCTEST_CHECK(MOX::ship_turn_order[MOX::cur_ptr] == 1);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 1);
+    DOCTEST_CHECK(owner.Combat().ship_turn_order[MOX::cur_ptr] == 1);
 }
 
 DOCTEST_TEST_CASE("tactical combat turn limit uses the configured maximum") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     memset(combat_data, 0, sizeof(combat_data));
-    MOX::combat_total_ship_count = 3;
-    MOX::attacking_faction = game::owner_slot{0};
-    MOX::combat_data[0].unit_status = 5;
-    MOX::combat_data[1].owner = game::owner_slot{0};
-    MOX::combat_data[1].unit_status = 0;
-    MOX::combat_data[1].is_captured = 0;
-    MOX::combat_data[2].owner = game::owner_slot{1};
-    MOX::combat_data[2].unit_status = 0;
-    MOX::combat_data[2].is_captured = 0;
+    combat.combat_total_ship_count = 3;
+    combat.attacking_faction = game::owner_slot{0};
+    combat.combat_data[0].unit_status = 5;
+    combat.combat_data[1].owner = game::owner_slot{0};
+    combat.combat_data[1].unit_status = 0;
+    combat.combat_data[1].is_captured = 0;
+    combat.combat_data[2].owner = game::owner_slot{1};
+    combat.combat_data[2].unit_status = 0;
+    combat.combat_data[2].is_captured = 0;
     planet_defenses = 0;
 
     COMBAT1::max_combat_turns = 5;
-    MOX::combat_turn = 5;
-    DOCTEST_CHECK(COMBAT1::Check_For_Winner(world) == 0);
-    MOX::combat_turn = 6;
-    DOCTEST_CHECK(COMBAT1::Check_For_Winner(world) == -1);
+    combat.combat_turn = 5;
+    DOCTEST_CHECK(COMBAT1::Check_For_Winner(combat, world) == 0);
+    combat.combat_turn = 6;
+    DOCTEST_CHECK(COMBAT1::Check_For_Winner(combat, world) == -1);
     COMBAT1::max_combat_turns = 50;
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict combat wait cost saturates at remaining movement") {
     COMBAT1::wait_movement_cost = UINT16_MAX;
-    MOX::combat_data[1].movement_left = 3;
+    owner.Combat().combat_data[1].movement_left = 3;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_CHECK((MOX::combat_data[1].movement_left == 0));
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 1);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK((owner.Combat().combat_data[1].movement_left == 0));
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict combat wait charges each ship only once") {
     COMBAT1::wait_movement_cost = 4;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_CHECK((MOX::combat_data[1].movement_left == 6));
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 3);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_CHECK((MOX::combat_data[3].movement_left == 6));
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK((owner.Combat().combat_data[1].movement_left == 6));
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 3);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK((owner.Combat().combat_data[3].movement_left == 6));
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict automatic wait cost is deferred until the wait stage") {
     COMBAT1::wait_movement_cost = 4;
-    world.players[MOX::combat_data[1].owner.code].objectives =
+    world.players[owner.Combat().combat_data[1].owner.code].objectives =
         PLAYER_OBJECTIVE_MILITARIST;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_AUTOMATIC) == 0);
-    DOCTEST_CHECK((MOX::combat_data[1].movement_left == 10));
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_CHECK((MOX::combat_data[1].movement_left == 6));
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 1);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_AUTOMATIC) == 0);
+    DOCTEST_CHECK((owner.Combat().combat_data[1].movement_left == 10));
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_CHECK((owner.Combat().combat_data[1].movement_left == 6));
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict sequencing includes ships restored during the wait stage") {
-    MOX::ship_turn_order[2] = -10;
-    COMBAT1::Reset_Strict_Combat_Sequence(game::current_combat);
+    owner.Combat().ship_turn_order[2] = -10;
+    COMBAT1::Reset_Strict_Combat_Sequence(owner.Combat());
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 2);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 2);
 
     COMBAT1::Restore_Captured_Ship_To_Turn_Order(
-        MOX::ship_turn_order, MAX_COMBAT_SHIPS, 3);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 3);
+        owner.Combat().ship_turn_order, MAX_COMBAT_SHIPS, 3);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 3);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "classic selection skips retreating and already-done ships") {
-    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
-    MOX::combat_data[1].is_retreating = 1;
-    CMBTFIR2::Set_Combat_Ship_Done(2);
+    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_(owner.Combat());
+    owner.Combat().combat_data[1].is_retreating = 1;
+    CMBTFIR2::Set_Combat_Ship_Done(owner.Combat(), 2);
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 3);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 3);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict combat sequencing skips side-ended ships") {
-    MOX::side_end_of_turn[0] = 1;
+    owner.Combat().side_end_of_turn[0] = 1;
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 2);
-    DOCTEST_CHECK(CMBTFIR2::Combat_Ship_Done(1) == 1);
-    DOCTEST_CHECK(CMBTFIR2::Combat_Ship_Done(3) == 1);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 2);
+    DOCTEST_CHECK(CMBTFIR2::Combat_Ship_Done(owner.Combat(), 1) == 1);
+    DOCTEST_CHECK(CMBTFIR2::Combat_Ship_Done(owner.Combat(), 3) == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict side wait moves every remaining friendly ship to the wait stage") {
     COMBAT1::wait_movement_cost = 4;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 1);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 2);
-    DOCTEST_CHECK((MOX::combat_data[1].movement_left == 6));
-    DOCTEST_CHECK((MOX::combat_data[3].movement_left == 6));
+    DOCTEST_CHECK(owner.Combat().cur_ship == 2);
+    DOCTEST_CHECK((owner.Combat().combat_data[1].movement_left == 6));
+    DOCTEST_CHECK((owner.Combat().combat_data[3].movement_left == 6));
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict side wait records stasis ships before functional selection") {
     COMBAT1::wait_movement_cost = 4;
-    MOX::combat_data[3].stasis_source_idx = 1;
+    owner.Combat().combat_data[3].stasis_source_idx = 1;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 1);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 2);
-    DOCTEST_CHECK((MOX::combat_data[3].movement_left == 6));
-    DOCTEST_CHECK(MOX::ship_turn_order[2] == -1);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 2);
+    DOCTEST_CHECK((owner.Combat().combat_data[3].movement_left == 6));
+    DOCTEST_CHECK(owner.Combat().ship_turn_order[2] == -1);
 
-    MOX::combat_data[3].stasis_source_idx = COMBAT_SHIP_NONE;
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    owner.Combat().combat_data[3].stasis_source_idx = COMBAT_SHIP_NONE;
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 3);
-    DOCTEST_CHECK((MOX::combat_data[3].movement_left == 6));
-    DOCTEST_CHECK_FALSE(COMBAT1::Combat_Side_Wait_Is_Available());
+    DOCTEST_CHECK(owner.Combat().cur_ship == 3);
+    DOCTEST_CHECK((owner.Combat().combat_data[3].movement_left == 6));
+    DOCTEST_CHECK_FALSE(COMBAT1::Combat_Side_Wait_Is_Available(owner.Combat()));
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict side-waited stasis ships remain in the wait stage") {
     COMBAT1::wait_movement_cost = 4;
-    MOX::combat_data[3].stasis_source_idx = 1;
+    owner.Combat().combat_data[3].stasis_source_idx = 1;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 1);
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 1);
 
-    MOX::combat_data[3].stasis_source_idx = COMBAT_SHIP_NONE;
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    owner.Combat().combat_data[3].stasis_source_idx = COMBAT_SHIP_NONE;
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 3);
-    DOCTEST_CHECK((MOX::combat_data[3].movement_left == 6));
+    DOCTEST_CHECK(owner.Combat().cur_ship == 3);
+    DOCTEST_CHECK((owner.Combat().combat_data[3].movement_left == 6));
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict side wait in the wait stage is a safe no-op") {
     COMBAT1::wait_movement_cost = 4;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 3);
-    const int16_t movement = MOX::combat_data[3].movement_left;
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 3);
+    const int16_t movement = owner.Combat().combat_data[3].movement_left;
     const int16_t pointer = MOX::cur_ptr;
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(world,
+    DOCTEST_CHECK(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                       COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 3);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 3);
     DOCTEST_CHECK(MOX::cur_ptr == pointer);
-    DOCTEST_CHECK((MOX::combat_data[3].movement_left == movement));
+    DOCTEST_CHECK((owner.Combat().combat_data[3].movement_left == movement));
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict exhaustion clears cursors and writes the queue sentinel") {
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_DONE) == 1);
-    DOCTEST_CHECK(MOX::cur_ship == -1);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_DONE) == 1);
+    DOCTEST_CHECK(owner.Combat().cur_ship == -1);
     DOCTEST_CHECK(MOX::cur_ptr == -1);
-    DOCTEST_CHECK(MOX::ship_turn_order[0] == -10);
+    DOCTEST_CHECK(owner.Combat().ship_turn_order[0] == -10);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "classic side wait yields to the opponent and dual waits resume attacker") {
     COMBAT1::ship_initiative = 1;
-    COMBAT1::Reset_Combat_Side_Waits();
+    COMBAT1::Reset_Combat_Side_Waits(owner.Combat());
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world,
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 1);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 2);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world,
+    DOCTEST_CHECK(owner.Combat().cur_ship == 2);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
-    DOCTEST_CHECK(MOX::combat_data[MOX::cur_ship].owner.code ==
-        MOX::attacking_faction.code);
+    DOCTEST_CHECK(owner.Combat().combat_data[owner.Combat().cur_ship].owner.code ==
+        owner.Combat().attacking_faction.code);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "classic initial selection starts at the first eligible ship") {
-    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
+    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_(owner.Combat());
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_CHECK(MOX::cur_ptr == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 1);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "classic done visits each queue entry once and terminates") {
-    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
+    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_(owner.Combat());
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 2);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 3);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_DONE) == 1);
-    DOCTEST_CHECK(MOX::ship_turn_order[0] == -1);
-    DOCTEST_CHECK(MOX::ship_turn_order[1] == -1);
-    DOCTEST_CHECK(MOX::ship_turn_order[2] == -1);
-    DOCTEST_CHECK(MOX::cur_ship == -1);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 1);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 2);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 3);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_DONE) == 1);
+    DOCTEST_CHECK(owner.Combat().ship_turn_order[0] == -1);
+    DOCTEST_CHECK(owner.Combat().ship_turn_order[1] == -1);
+    DOCTEST_CHECK(owner.Combat().ship_turn_order[2] == -1);
+    DOCTEST_CHECK(owner.Combat().cur_ship == -1);
     DOCTEST_CHECK(MOX::cur_ptr == -1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "classic wait advances without consuming the current queue slot") {
-    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
+    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_(owner.Combat());
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 2);
-    DOCTEST_CHECK(MOX::ship_turn_order[0] == 1);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 3);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_DONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 1);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 1);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 2);
+    DOCTEST_CHECK(owner.Combat().ship_turn_order[0] == 1);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 3);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_DONE) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "classic automatic advances once after caller consumes the ship") {
-    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
+    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_(owner.Combat());
     MOX::cur_ptr = 0;
-    MOX::cur_ship = 1;
-    MOX::ship_turn_order[0] = -1;
+    owner.Combat().cur_ship = 1;
+    owner.Combat().ship_turn_order[0] = -1;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_AUTOMATIC) == 0);
     DOCTEST_CHECK(MOX::cur_ptr == 1);
-    DOCTEST_CHECK(MOX::cur_ship == 2);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 2);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "classic selection skips invalid and side-ended queue entries") {
-    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
-    MOX::combat_data[1].is_captured = 1;
-    MOX::side_end_of_turn[1] = 1;
+    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_(owner.Combat());
+    owner.Combat().combat_data[1].is_captured = 1;
+    owner.Combat().side_end_of_turn[1] = 1;
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 3);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 3);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "classic selection skips an undefended planet") {
-    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
-    MOX::combat_data[0].unit_status = 0;
-    MOX::combat_data[0].owner = game::owner_slot{1};
-    MOX::ship_turn_order[0] = 0;
-    MOX::ship_turn_order[1] = 1;
-    MOX::ship_turn_order[2] = 2;
-    MOX::ship_turn_order[3] = 3;
-    MOX::ship_turn_order[4] = -10;
+    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_(owner.Combat());
+    owner.Combat().combat_data[0].unit_status = 0;
+    owner.Combat().combat_data[0].owner = game::owner_slot{1};
+    owner.Combat().ship_turn_order[0] = 0;
+    owner.Combat().ship_turn_order[1] = 1;
+    owner.Combat().ship_turn_order[2] = 2;
+    owner.Combat().ship_turn_order[3] = 3;
+    owner.Combat().ship_turn_order[4] = -10;
     planet_defenses = 0;
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 1);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "classic side wait is ignored when the opponent is absent") {
-    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
-    MOX::ship_turn_order[1] = -1;
+    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_(owner.Combat());
+    owner.Combat().ship_turn_order[1] = -1;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 1);
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 1);
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world,
                       COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 1);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "classic side wait resets between tactical turns") {
-    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_();
+    TEST_STRICT_COMBAT_SEQUENCE::Set_Classic_(owner.Combat());
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
-    DOCTEST_REQUIRE(MOX::cur_ship == 2);
-    COMBAT1::Reset_Combat_Side_Waits();
+    DOCTEST_REQUIRE(owner.Combat().cur_ship == 2);
+    COMBAT1::Reset_Combat_Side_Waits(owner.Combat());
     MOX::cur_ptr = -1;
-    MOX::cur_ship = -1;
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 1);
+    owner.Combat().cur_ship = -1;
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "side wait has no effect when initiative is disabled") {
     COMBAT1::ship_initiative = 0;
     MOX::combat_init = 0;
     MOX::cur_ptr = 1;
-    MOX::cur_ship = 2;
+    owner.Combat().cur_ship = 2;
 
-    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(world,
+    DOCTEST_CHECK(COMBAT1::Select_Next_Classic_Ship(owner.Combat(), world,
                       COMBAT_SHIP_ACTION_SIDE_WAIT) == 0);
     DOCTEST_CHECK(MOX::cur_ptr == 1);
-    DOCTEST_CHECK(MOX::cur_ship == 2);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 2);
 }
 
 DOCTEST_TEST_CASE("side wait uses the 1.50 tactical message value") {
@@ -1548,10 +1608,10 @@ DOCTEST_TEST_CASE("side wait uses the 1.50 tactical message value") {
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "combat side wait field is local and consumes only its field id") {
     next_hotkey_field = 77;
     last_hotkey.clear();
-    MOX::cur_ship = 1;
+    owner.Combat().cur_ship = 1;
 
-    DOCTEST_CHECK(COMBAT1::Combat_Side_Wait_Is_Available());
-    DOCTEST_CHECK(COMBAT1::Add_Combat_Side_Wait_Field() == 77);
+    DOCTEST_CHECK(COMBAT1::Combat_Side_Wait_Is_Available(owner.Combat()));
+    DOCTEST_CHECK(COMBAT1::Add_Combat_Side_Wait_Field(owner.Combat()) == 77);
     DOCTEST_CHECK(last_hotkey == "h");
 
     int16_t ordinary_input = 76;
@@ -1561,34 +1621,35 @@ DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "combat side wait field is local a
     DOCTEST_CHECK(COMBAT1::Consume_Combat_Side_Wait_Input(&side_wait_input));
     DOCTEST_CHECK(side_wait_input == 0);
 
-    MOX::cur_ship = 2;
-    DOCTEST_CHECK_FALSE(COMBAT1::Combat_Side_Wait_Is_Available());
-    DOCTEST_CHECK(COMBAT1::Add_Combat_Side_Wait_Field() == -100);
+    owner.Combat().cur_ship = 2;
+    DOCTEST_CHECK_FALSE(COMBAT1::Combat_Side_Wait_Is_Available(owner.Combat()));
+    DOCTEST_CHECK(COMBAT1::Add_Combat_Side_Wait_Field(owner.Combat()) == -100);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "combat side wait field is absent when initiative is disabled") {
     MOX::combat_init = 0;
-    MOX::cur_ship = 1;
+    owner.Combat().cur_ship = 1;
 
-    DOCTEST_CHECK_FALSE(COMBAT1::Combat_Side_Wait_Is_Available());
-    DOCTEST_CHECK(COMBAT1::Add_Combat_Side_Wait_Field() == -100);
-    DOCTEST_CHECK(COMBAT1::Select_After_Combat_Side_Wait(world) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 1);
+    DOCTEST_CHECK_FALSE(COMBAT1::Combat_Side_Wait_Is_Available(owner.Combat()));
+    DOCTEST_CHECK(COMBAT1::Add_Combat_Side_Wait_Field(owner.Combat()) == -100);
+    DOCTEST_CHECK(COMBAT1::Select_After_Combat_Side_Wait(owner.Combat(), world) == 0);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "combat side wait field is absent during the strict wait stage") {
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_NONE) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world, COMBAT_SHIP_ACTION_WAIT) == 0);
 
-    DOCTEST_CHECK_FALSE(COMBAT1::Combat_Side_Wait_Is_Available());
-    DOCTEST_CHECK(COMBAT1::Add_Combat_Side_Wait_Field() == -100);
+    DOCTEST_CHECK_FALSE(COMBAT1::Combat_Side_Wait_Is_Available(owner.Combat()));
+    DOCTEST_CHECK(COMBAT1::Add_Combat_Side_Wait_Field(owner.Combat()) == -100);
 }
 
 DOCTEST_TEST_CASE("combat side wait message has value 10017 and zero arguments") {
     game::s_game owner;
-    TEST_STRICT_COMBAT_SEQUENCE::Reset_(owner.world);
+    Bind_Combat_Buffers(owner.Combat());
+    TEST_STRICT_COMBAT_SEQUENCE::Reset_(owner.Combat(), owner.world);
     sent_message_count = 0;
     memset(&sent_tactical_message, 0xff, sizeof(sent_tactical_message));
     MOX::cur_combat_x = 12;
@@ -1610,40 +1671,40 @@ DOCTEST_TEST_CASE("combat side wait message has value 10017 and zero arguments")
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict initiative comparator uses complete attack values and stable ties") {
-    MOX::combat_data[1].tac_val_attack = 19;
-    MOX::combat_data[2].tac_val_attack = 11;
-    MOX::combat_data[3].tac_val_attack = 10;
-    MOX::combat_data[1].current_speed = 0;
-    MOX::combat_data[2].current_speed = 0;
-    MOX::combat_data[3].current_speed = 0;
+    owner.Combat().combat_data[1].tac_val_attack = 19;
+    owner.Combat().combat_data[2].tac_val_attack = 11;
+    owner.Combat().combat_data[3].tac_val_attack = 10;
+    owner.Combat().combat_data[1].current_speed = 0;
+    owner.Combat().combat_data[2].current_speed = 0;
+    owner.Combat().combat_data[3].current_speed = 0;
 
     int16_t first = 1;
     int16_t second = 2;
     int16_t third = 3;
-    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(world, game::current_combat, first, second) < 0);
-    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(world, game::current_combat, second, third) < 0);
-    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(world, game::current_combat, first, third) < 0);
+    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(world, owner.Combat(), first, second) < 0);
+    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(world, owner.Combat(), second, third) < 0);
+    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(world, owner.Combat(), first, third) < 0);
 
-    MOX::combat_data[1].tac_val_attack = 10;
-    MOX::combat_data[2].tac_val_attack = 10;
-    MOX::combat_data[1].crew_quality = CREW_QUALITY_REGULAR;
-    MOX::combat_data[2].crew_quality = CREW_QUALITY_ELITE;
-    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(world, game::current_combat, first, second) > 0);
+    owner.Combat().combat_data[1].tac_val_attack = 10;
+    owner.Combat().combat_data[2].tac_val_attack = 10;
+    owner.Combat().combat_data[1].crew_quality = CREW_QUALITY_REGULAR;
+    owner.Combat().combat_data[2].crew_quality = CREW_QUALITY_ELITE;
+    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(world, owner.Combat(), first, second) > 0);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "strict initiative compares Antaran owner 8 by crew quality") {
     COMBAT1::ship_initiative = 2;
-    MOX::combat_data[1].owner = game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN};
-    MOX::combat_data[1].tac_val_attack = 10;
-    MOX::combat_data[1].crew_quality = CREW_QUALITY_REGULAR;
-    MOX::combat_data[2].owner = game::owner_slot{0};
-    MOX::combat_data[2].tac_val_attack = 10;
-    MOX::combat_data[2].crew_quality = CREW_QUALITY_ELITE;
-    MOX::combat_data[3].unit_status = 5;
+    owner.Combat().combat_data[1].owner = game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN};
+    owner.Combat().combat_data[1].tac_val_attack = 10;
+    owner.Combat().combat_data[1].crew_quality = CREW_QUALITY_REGULAR;
+    owner.Combat().combat_data[2].owner = game::owner_slot{0};
+    owner.Combat().combat_data[2].tac_val_attack = 10;
+    owner.Combat().combat_data[2].crew_quality = CREW_QUALITY_ELITE;
+    owner.Combat().combat_data[3].unit_status = 5;
 
-    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(world,
+    DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(owner.Combat(), world,
                         COMBAT_SHIP_ACTION_NONE) == 0);
-    DOCTEST_CHECK(MOX::cur_ship == 2);
+    DOCTEST_CHECK(owner.Combat().cur_ship == 2);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "initiative follows ship key for experience and roster order for exact ties") {
@@ -1653,117 +1714,131 @@ DOCTEST_TEST_CASE_FIXTURE(s_sequence_fixture, "initiative follows ship key for e
     state.next_ship_id = 90002;
     test_ships::Rows(state).Replace_Row(0, s_ship_data{.crew_experience = 80, .id = first_key});
     test_ships::Rows(state).Replace_Row(1, s_ship_data{.crew_experience = 20, .id = second_key});
-    MOX::combat_data[1].ship_id = first_key;
-    MOX::combat_data[2].ship_id = second_key;
-    MOX::combat_data[2].tac_val_attack = MOX::combat_data[1].tac_val_attack;
+    owner.Combat().combat_data[1].ship_id = first_key;
+    owner.Combat().combat_data[2].ship_id = second_key;
+    owner.Combat().combat_data[2].tac_val_attack = owner.Combat().combat_data[1].tac_val_attack;
     int16_t first = 1, second = 2;
 
     test_ships::Rows(state).Swap_Rows(0, 1);
-    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(state, game::current_combat, first, second) < 0);
+    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(state, owner.Combat(), first, second) < 0);
     test_ships::Rows(state)[0].crew_experience = 80;
-    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(state, game::current_combat, first, second) > 0);
+    DOCTEST_CHECK(COMBAT1::Compare_Combat_Ships(state, owner.Combat(), first, second) > 0);
 }
 
 DOCTEST_TEST_CASE("sphere safety scoring handles thousands of flyer groups") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     memset(combat_data, 0, sizeof(combat_data));
     memset(missiles, 0, sizeof(missiles));
-    MOX::combat_total_ship_count = 1;
-    MOX::combat_data[0].owner = game::owner_slot{0};
+    combat.combat_total_ship_count = 1;
+    combat.combat_data[0].owner = game::owner_slot{0};
     ship_center_offset_x = 0;
     ship_center_offset_y = 0;
     TECHDATA::weapons[WEAPON_INTERCEPTOR].type = WEAPON_TYPE_FIGHTER;
     for (int16_t i = 0; i < MAX_COMBAT_FLYERS_PER_SIDE; ++i) {
-        MOX::missile[i].type = WEAPON_INTERCEPTOR;
-        MOX::missile[i].quantity = 396;
-        MOX::missile[i].owner = game::owner_slot{0};
+        combat.missile[i].type = WEAPON_INTERCEPTOR;
+        combat.missile[i].quantity = 396;
+        combat.missile[i].owner = game::owner_slot{0};
     }
-    DOCTEST_CHECK_FALSE(CMBTAI::Safe_To_Fire_Sphere_Weapon(world, 0));
+    DOCTEST_CHECK_FALSE(CMBTAI::Safe_To_Fire_Sphere_Weapon(combat, world, 0));
     for (int16_t i = 0; i < MAX_COMBAT_FLYERS_PER_SIDE; ++i) {
-        MOX::missile[i].owner = game::owner_slot{1};
+        combat.missile[i].owner = game::owner_slot{1};
     }
-    DOCTEST_CHECK(CMBTAI::Safe_To_Fire_Sphere_Weapon(world, 0));
+    DOCTEST_CHECK(CMBTAI::Safe_To_Fire_Sphere_Weapon(combat, world, 0));
     memset(missiles, 0, sizeof(missiles));
 }
 
 DOCTEST_TEST_CASE("tactical special references work beyond the byte index domain") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_TRACTOR_POWER::Reset_();
-    MOX::combat_data[256] = MOX::combat_data[0];
-    MOX::combat_data[255] = MOX::combat_data[1];
-    MOX::combat_total_ship_count = 257;
-    MOX::combat_data[1].special_cooldown = COMBAT_SHIP_NONE;
-    MOX::combat_data[255].special_cooldown = 256;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 256) == 0);
-    MOX::combat_data[255].special_cooldown = COMBAT_SHIP_NONE;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 256) == 10);
-    MOX::combat_data[256].stasis_source_idx = 255;
-    DOCTEST_CHECK(CMBTMOV1::Ship_Is_In_Stasis(256) == 1);
-    DOCTEST_CHECK(COMBAT1::Get_Number_Of_Ships_In_Stasis(255) == 1);
-    MOX::combat_data[256].stasis_source_idx = COMBAT_SHIP_NONE;
-    DOCTEST_CHECK(CMBTMOV1::Ship_Is_In_Stasis(256) == 0);
-    MOX::combat_data[256].black_hole_source_idx = 255;
-    DOCTEST_CHECK(CMBTMOV1::Ship_In_Black_Hole(256));
-    MOX::combat_data[256].black_hole_source_idx = COMBAT_SHIP_NONE;
-    DOCTEST_CHECK_FALSE(CMBTMOV1::Ship_In_Black_Hole(256));
+    TEST_TRACTOR_POWER::Reset_(combat);
+    combat.combat_data[256] = combat.combat_data[0];
+    combat.combat_data[255] = combat.combat_data[1];
+    combat.combat_total_ship_count = 257;
+    combat.combat_data[1].special_cooldown = COMBAT_SHIP_NONE;
+    combat.combat_data[255].special_cooldown = 256;
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, combat, 256) == 0);
+    combat.combat_data[255].special_cooldown = COMBAT_SHIP_NONE;
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, combat, 256) == 10);
+    combat.combat_data[256].stasis_source_idx = 255;
+    DOCTEST_CHECK(CMBTMOV1::Ship_Is_In_Stasis(combat, 256) == 1);
+    DOCTEST_CHECK(COMBAT1::Get_Number_Of_Ships_In_Stasis(combat, 255) == 1);
+    combat.combat_data[256].stasis_source_idx = COMBAT_SHIP_NONE;
+    DOCTEST_CHECK(CMBTMOV1::Ship_Is_In_Stasis(combat, 256) == 0);
+    combat.combat_data[256].black_hole_source_idx = 255;
+    DOCTEST_CHECK(CMBTMOV1::Ship_In_Black_Hole(combat, 256));
+    combat.combat_data[256].black_hole_source_idx = COMBAT_SHIP_NONE;
+    DOCTEST_CHECK_FALSE(CMBTMOV1::Ship_In_Black_Hole(combat, 256));
 }
 
 DOCTEST_TEST_CASE("a ship marked with a drive it has no hits for has no speed, without dividing by zero") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_TRACTOR_POWER::Reset_();
-    MOX::combat_total_ship_count = 1;
-    MOX::combat_data[0].ship_id = game::NO_SHIP; // a battlestation
-    MOX::combat_data[0].ftl_type = 1;  // as SELF DESTRUCT marks it while it blows up
-    MOX::combat_data[0].drive_max_hits = 0;
-    MOX::combat_data[0].drive_current_hits = 0;
-    MOX::combat_data[0].owner = game::owner_slot{0};
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 0) == 0);
-    MOX::combat_data[0].owner = game::owner_slot{12}; // the monsters' branch
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 0) == 0);
-    TEST_TRACTOR_POWER::Reset_();
+    TEST_TRACTOR_POWER::Reset_(combat);
+    combat.combat_total_ship_count = 1;
+    combat.combat_data[0].ship_id = game::NO_SHIP; // a battlestation
+    combat.combat_data[0].ftl_type = 1;  // as SELF DESTRUCT marks it while it blows up
+    combat.combat_data[0].drive_max_hits = 0;
+    combat.combat_data[0].drive_current_hits = 0;
+    combat.combat_data[0].owner = game::owner_slot{0};
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, combat, 0) == 0);
+    combat.combat_data[0].owner = game::owner_slot{12}; // the monsters' branch
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, combat, 0) == 0);
+    TEST_TRACTOR_POWER::Reset_(combat);
 }
 
 DOCTEST_TEST_CASE("large battlefield movement does not overflow or cap distance at 81") {
-    TEST_TRACTOR_POWER::Reset_();
-    MOX::combat_grid_height = MAX_COMBAT_GRID_HEIGHT;
-    MOX::combat_data[0].x = 0;
-    MOX::combat_data[0].y = 0;
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
+    TEST_TRACTOR_POWER::Reset_(combat);
+    combat.combat_grid_height = MAX_COMBAT_GRID_HEIGHT;
+    combat.combat_data[0].x = 0;
+    combat.combat_data[0].y = 0;
     const int16_t facing = CMBTMOV1::Get_Facing(0, 0, 80, 339);
-    MOX::combat_data[0].facing_dir = (int8_t)facing;
-    DOCTEST_CHECK(CMBTMOV1::Move_Cost(0, 80, 339) == 349);
-    memset(MOX::combat_grid, -1, sizeof(MOX::combat_grid));
-    MOX::combat_grid[80][339] = 2000;
-    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(game::current_combat, 0, 1600, 6780, 1600, 6780) == 1);
-    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(game::current_combat, 0, 1600, 6800, 1600, 6800) == 0);
-    MOX::combat_grid_height = ORIGINAL_COMBAT_GRID_HEIGHT;
+    combat.combat_data[0].facing_dir = (int8_t)facing;
+    DOCTEST_CHECK(CMBTMOV1::Move_Cost(combat, 0, 80, 339) == 349);
+    memset(combat.combat_grid, -1, sizeof(combat.combat_grid));
+    combat.combat_grid[80][339] = 2000;
+    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(combat, 0, 1600, 6780, 1600, 6780) == 1);
+    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(combat, 0, 1600, 6800, 1600, 6800) == 0);
+    combat.combat_grid_height = ORIGINAL_COMBAT_GRID_HEIGHT;
 }
 
 DOCTEST_TEST_CASE("tractor speed uses the configured hull threshold") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_TRACTOR_POWER::Reset_();
+    TEST_TRACTOR_POWER::Reset_(combat);
 
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 0) == 0);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, combat, 0) == 0);
 
     COMBAT1::tractors_to_stop[SHIP_SIZE_LARGE] = 4;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 0) == 3);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, combat, 0) == 3);
 }
 
 DOCTEST_TEST_CASE("tractor speed zero-extends native weapon counts") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_TRACTOR_POWER::Reset_();
-    MOX::combat_data[1].weapons[0].count = (int8_t)200;
+    TEST_TRACTOR_POWER::Reset_(combat);
+    combat.combat_data[1].weapons[0].count = (int8_t)200;
     COMBAT1::tractors_to_stop[SHIP_SIZE_LARGE] = 255;
 
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 0) == 3);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, combat, 0) == 3);
 }
 
 DOCTEST_TEST_CASE("large tractor aggregates remain positive") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_TRACTOR_POWER::Reset_();
-    MOX::combat_total_ship_count = 43;
+    TEST_TRACTOR_POWER::Reset_(combat);
+    combat.combat_total_ship_count = 43;
     COMBAT1::tractors_to_stop[SHIP_SIZE_LARGE] = 255;
     for (int16_t ship_idx = 1; ship_idx < 43; ++ship_idx) {
-        s_combat_data* tractor = &MOX::combat_data[ship_idx];
+        s_combat_data* tractor = &combat.combat_data[ship_idx];
         tractor->special_cooldown = 0;
         tractor->stasis_source_idx = COMBAT_SHIP_NONE;
         for (int weapon_idx = 0; weapon_idx < 8; ++weapon_idx) {
@@ -1772,23 +1847,25 @@ DOCTEST_TEST_CASE("large tractor aggregates remain positive") {
         }
     }
 
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 0) == 0);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, combat, 0) == 0);
 }
 
 DOCTEST_TEST_CASE("retreat validation preserves rotation-time capture state") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_TRACTOR_POWER::Reset_();
+    TEST_TRACTOR_POWER::Reset_(combat);
     COMBAT1::tractors_to_stop[SHIP_SIZE_LARGE] = 4;
-    s_combat_data* ship = &MOX::combat_data[0];
+    s_combat_data* ship = &combat.combat_data[0];
     ship->is_retreating = 1;
 
-    DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(world, 0));
+    DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(combat, world, 0));
 
     ship->owner = game::owner_slot{1};
     ship->is_captured = 1;
     ship->is_retreating = 0;
 
-    DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(world, 0));
+    DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(combat, world, 0));
     DOCTEST_CHECK(ship->owner.code == 1);
     DOCTEST_CHECK(ship->is_captured == 1);
     DOCTEST_CHECK(ship->unit_status == 0);
@@ -1796,37 +1873,41 @@ DOCTEST_TEST_CASE("retreat validation preserves rotation-time capture state") {
 }
 
 DOCTEST_TEST_CASE("retreat validation rejects rotation-time immobilization") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_TRACTOR_POWER::Reset_();
+    TEST_TRACTOR_POWER::Reset_(combat);
     COMBAT1::tractors_to_stop[SHIP_SIZE_LARGE] = 4;
-    s_combat_data* ship = &MOX::combat_data[0];
+    s_combat_data* ship = &combat.combat_data[0];
     ship->is_retreating = 1;
     ship->movement_left = 3;
 
-    DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(world, 0));
+    DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(combat, world, 0));
 
     ship->drive_current_hits = 0;
 
-    DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(world, 0));
+    DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(combat, world, 0));
     DOCTEST_CHECK(ship->unit_status == 0);
     DOCTEST_CHECK(ship->is_retreating == 0);
     DOCTEST_CHECK((ship->movement_left == 0));
 }
 
 DOCTEST_TEST_CASE("retreat validation rejects telepathic capture without a captured flag") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_TRACTOR_POWER::Reset_();
+    TEST_TRACTOR_POWER::Reset_(combat);
     COMBAT1::tractors_to_stop[SHIP_SIZE_LARGE] = 4;
-    s_combat_data* ship = &MOX::combat_data[0];
+    s_combat_data* ship = &combat.combat_data[0];
     ship->is_retreating = 1;
 
-    DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(world, 0));
+    DOCTEST_REQUIRE(COMBAT1::Validate_Retreating_Ship(combat, world, 0));
 
     ship->owner = game::owner_slot{1};
     ship->is_captured = 0;
     ship->is_retreating = 0;
 
-    DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(world, 0));
+    DOCTEST_CHECK_FALSE(COMBAT1::Validate_Retreating_Ship(combat, world, 0));
     DOCTEST_CHECK(ship->owner.code == 1);
     DOCTEST_CHECK(ship->is_captured == 0);
     DOCTEST_CHECK(ship->unit_status == 0);
@@ -1834,46 +1915,52 @@ DOCTEST_TEST_CASE("retreat validation rejects telepathic capture without a captu
 }
 
 DOCTEST_TEST_CASE("Trans-Dimensional combat speed uses the configured bonus") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_TRACTOR_POWER::Reset_();
-    MOX::combat_total_ship_count = 1;
-    MOX::combat_data[0].owner = game::owner_slot{0};
+    TEST_TRACTOR_POWER::Reset_(combat);
+    combat.combat_total_ship_count = 1;
+    combat.combat_data[0].owner = game::owner_slot{0};
     world.players[0].traits[TRAIT_TRANS_DIMENSIONAL] = 1;
     COMBAT1::td_combat_speed_bonus = 7;
 
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 0) == 17);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, combat, 0) == 17);
 
     COMBAT1::td_combat_speed_bonus = 4;
 }
 
 DOCTEST_TEST_CASE("real driveless ships retain Trans-Dimensional and tractor modifiers") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_TRACTOR_POWER::Reset_();
-    s_combat_data* target = &MOX::combat_data[0];
+    TEST_TRACTOR_POWER::Reset_(combat);
+    s_combat_data* target = &combat.combat_data[0];
     target->ship_id = game::id_ship{static_cast<uint32_t>(0)};
     target->owner = game::owner_slot{0};
     target->ftl_type = DRIVE_NO_DRIVE;
     world.players[0].traits[TRAIT_TRANS_DIMENSIONAL] = 1;
     COMBAT1::td_combat_speed_bonus = 7;
 
-    MOX::combat_total_ship_count = 1;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 0) == 7);
+    combat.combat_total_ship_count = 1;
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, combat, 0) == 7);
 
-    MOX::combat_total_ship_count = 2;
+    combat.combat_total_ship_count = 2;
     COMBAT1::tractors_to_stop[SHIP_SIZE_LARGE] = 4;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 0) == 2);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, combat, 0) == 2);
 
     target->ship_id = game::NO_SHIP;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 0) == 0);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, combat, 0) == 0);
 
     target->ship_id = game::id_ship{static_cast<uint32_t>(0)};
     target->black_hole_source_idx = 1;
-    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, game::current_combat, 0) == 0);
+    DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(world, combat, 0) == 0);
 
     COMBAT1::td_combat_speed_bonus = 4;
 }
 
 DOCTEST_TEST_CASE("ship officers prevent automatic out-of-ammo retreat") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     memset(combat_data, 0, sizeof(combat_data));
     has_energy_absorber = false;
     has_damper_field = false;
@@ -1881,41 +1968,47 @@ DOCTEST_TEST_CASE("ship officers prevent automatic out-of-ammo retreat") {
     has_phase_shifter = false;
     has_sub_space_teleporter = false;
 
-    MOX::combat_data[0].officer_id = game::NO_LEADER;
-    DOCTEST_CHECK(CMBTAI::Is_Ship_Out_Of_Ammo(0) == 1);
+    combat.combat_data[0].officer_id = game::NO_LEADER;
+    DOCTEST_CHECK(CMBTAI::Is_Ship_Out_Of_Ammo(combat, 0) == 1);
 
-    MOX::combat_data[0].officer_id = game::id_leader{0};
-    DOCTEST_CHECK(CMBTAI::Is_Ship_Out_Of_Ammo(0) == 0);
+    combat.combat_data[0].officer_id = game::id_leader{0};
+    DOCTEST_CHECK(CMBTAI::Is_Ship_Out_Of_Ammo(combat, 0) == 0);
 }
 
 DOCTEST_TEST_CASE("ship range exposes tactical squares without changing legacy range") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     memset(combat_data, 0, sizeof(combat_data));
-    MOX::combat_data[0].x = 10;
-    MOX::combat_data[0].y = 10;
-    MOX::combat_data[1].x = 16;
-    MOX::combat_data[1].y = 10;
+    combat.combat_data[0].x = 10;
+    combat.combat_data[0].y = 10;
+    combat.combat_data[1].x = 16;
+    combat.combat_data[1].y = 10;
 
-    DOCTEST_CHECK(CMBTAI::Range_To_Ship_Squares(world, game::current_combat, 0, 1) == 6);
-    DOCTEST_CHECK(CMBTAI::Range_To_Ship(world, game::current_combat, 0, 1) == 2);
+    DOCTEST_CHECK(CMBTAI::Range_To_Ship_Squares(world, combat, 0, 1) == 6);
+    DOCTEST_CHECK(CMBTAI::Range_To_Ship(world, combat, 0, 1) == 2);
 }
 
 DOCTEST_TEST_CASE("ship to point range measures pixels before scaling") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     const game::s_game_state world;
     memset(combat_data, 0, sizeof(combat_data));
     ship_center_offset_x = 0;
     ship_center_offset_y = 0;
 
-    DOCTEST_CHECK(CMBTAI::Range_To_XY(world, 0, 2, 19) == 1);
+    DOCTEST_CHECK(CMBTAI::Range_To_XY(combat, world, 0, 2, 19) == 1);
 
     ship_center_offset_x = 20;
-    DOCTEST_CHECK(CMBTAI::Range_To_XY(world, 0, 20, 0) == 0);
-    DOCTEST_CHECK(CMBTAI::Range_To_XY_From_Corner(0, 20, 0) == 1);
+    DOCTEST_CHECK(CMBTAI::Range_To_XY(combat, world, 0, 20, 0) == 0);
+    DOCTEST_CHECK(CMBTAI::Range_To_XY_From_Corner(combat, 0, 20, 0) == 1);
 
     ship_center_offset_x = 0;
 }
 
 DOCTEST_TEST_CASE("missile target selection excludes range thirty") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     target_is_legal = true;
@@ -1923,8 +2016,8 @@ DOCTEST_TEST_CASE("missile target selection excludes range thirty") {
     ship_center_offset_x = 0;
     ship_center_offset_y = 0;
 
-    MOX::combat_data[1].owner = game::owner_slot{1};
-    s_combat_weapon_slot* slot = &MOX::combat_data[1].weapons[0];
+    combat.combat_data[1].owner = game::owner_slot{1};
+    s_combat_weapon_slot* slot = &combat.combat_data[1].weapons[0];
     slot->weapon_id = WEAPON_LASER_CANNON;
     slot->count = 1;
     slot->shots_left = 1;
@@ -1935,7 +2028,7 @@ DOCTEST_TEST_CASE("missile target selection excludes range thirty") {
     TECHDATA::weapons[WEAPON_LASER_CANNON].min_damage = 10;
     TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = 10;
 
-    s_missile* missile = &MOX::missile[0];
+    s_missile* missile = &combat.missile[0];
     missile->type = WEAPON_NUCLEAR_MISSILE;
     missile->owner = game::owner_slot{0};
     missile->quantity = 1;
@@ -1946,42 +2039,46 @@ DOCTEST_TEST_CASE("missile target selection excludes range thirty") {
     MOX::ordnance_bonus[0] = 100;
 
     int32_t value = 0;
-    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(world, 1, &value) == 0);
+    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(combat, world, 1, &value) == 0);
     DOCTEST_CHECK(value > -5000);
 
     missile->x = 1760;
-    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(world, 1, &value) == -1);
+    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(combat, world, 1, &value) == -1);
     DOCTEST_CHECK(value == -20000);
 
     weapon_in_range = false;
 }
 
 DOCTEST_TEST_CASE("round teleporter excludes square corners") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     memset(combat_data, 0, sizeof(combat_data));
-    MOX::combat_data[0].x = 20;
-    MOX::combat_data[0].y = 20;
+    combat.combat_data[0].x = 20;
+    combat.combat_data[0].y = 20;
     CMBTMOV1::sub_space_teleporter_range = 20;
 
     CMBTMOV1::round_teleporter = 0;
-    DOCTEST_CHECK(CMBTMOV1::Teleporter_Destination_In_Range(
+    DOCTEST_CHECK(CMBTMOV1::Teleporter_Destination_In_Range(combat,
         0, 40 * 20, 40 * 20));
 
     CMBTMOV1::round_teleporter = 1;
-    DOCTEST_CHECK_FALSE(CMBTMOV1::Teleporter_Destination_In_Range(
+    DOCTEST_CHECK_FALSE(CMBTMOV1::Teleporter_Destination_In_Range(combat,
         0, 40 * 20, 40 * 20));
-    DOCTEST_CHECK(CMBTMOV1::Teleporter_Destination_In_Range(
+    DOCTEST_CHECK(CMBTMOV1::Teleporter_Destination_In_Range(combat,
         0, 40 * 20, 20 * 20));
 }
 
 DOCTEST_TEST_CASE("Sub-Space Teleporter range is independent of ship speed") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     memset(combat_data, 0, sizeof(combat_data));
-    for (int x = 0; x < MOX::combat_grid_width; ++x) {
-        for (int y = 0; y < MOX::combat_grid_height; ++y) {
-            MOX::combat_grid[x][y] = -1;
+    for (int x = 0; x < combat.combat_grid_width; ++x) {
+        for (int y = 0; y < combat.combat_grid_height; ++y) {
+            combat.combat_grid[x][y] = -1;
         }
     }
-    MOX::combat_data[0].x = 40;
-    MOX::combat_data[0].y = 34;
+    combat.combat_data[0].x = 40;
+    combat.combat_data[0].y = 34;
     has_sub_space_teleporter = true;
     has_phase_shifter = false;
     sub_space_teleporter_enabled = true;
@@ -1989,35 +2086,35 @@ DOCTEST_TEST_CASE("Sub-Space Teleporter range is independent of ship speed") {
     CMBTMOV1::round_teleporter = 0;
     CMBTMOV1::sub_space_teleporter_range = 5;
 
-    COMBAT1::Set_Legal_Moves(0, 30, 0);
+    COMBAT1::Set_Legal_Moves(combat, 0, 30, 0);
 
-    DOCTEST_CHECK(MOX::combat_grid[45][34] == 2000);
-    DOCTEST_CHECK(MOX::combat_grid[46][34] == -1);
+    DOCTEST_CHECK(combat.combat_grid[45][34] == 2000);
+    DOCTEST_CHECK(combat.combat_grid[46][34] == -1);
 
     has_sub_space_teleporter = false;
     has_phase_shifter = true;
-    for (int x = 0; x < MOX::combat_grid_width; ++x) {
-        for (int y = 0; y < MOX::combat_grid_height; ++y) {
-            MOX::combat_grid[x][y] = -1;
+    for (int x = 0; x < combat.combat_grid_width; ++x) {
+        for (int y = 0; y < combat.combat_grid_height; ++y) {
+            combat.combat_grid[x][y] = -1;
         }
     }
 
-    COMBAT1::Set_Legal_Moves(0, 7, 0);
+    COMBAT1::Set_Legal_Moves(combat, 0, 7, 0);
 
-    DOCTEST_CHECK(MOX::combat_grid[47][34] == 2000);
-    DOCTEST_CHECK(MOX::combat_grid[48][34] == -1);
+    DOCTEST_CHECK(combat.combat_grid[47][34] == 2000);
+    DOCTEST_CHECK(combat.combat_grid[48][34] == -1);
 
     has_sub_space_teleporter = true;
-    for (int x = 0; x < MOX::combat_grid_width; ++x) {
-        for (int y = 0; y < MOX::combat_grid_height; ++y) {
-            MOX::combat_grid[x][y] = -1;
+    for (int x = 0; x < combat.combat_grid_width; ++x) {
+        for (int y = 0; y < combat.combat_grid_height; ++y) {
+            combat.combat_grid[x][y] = -1;
         }
     }
 
-    COMBAT1::Set_Legal_Moves(0, 7, 0);
+    COMBAT1::Set_Legal_Moves(combat, 0, 7, 0);
 
-    DOCTEST_CHECK(MOX::combat_grid[47][34] == 2000);
-    DOCTEST_CHECK(MOX::combat_grid[48][34] == -1);
+    DOCTEST_CHECK(combat.combat_grid[47][34] == 2000);
+    DOCTEST_CHECK(combat.combat_grid[48][34] == -1);
 
     has_sub_space_teleporter = false;
     has_phase_shifter = false;
@@ -2063,51 +2160,58 @@ DOCTEST_TEST_CASE("combat damage storage reconstructs surviving fighter units") 
 
 DOCTEST_TEST_CASE("simulated rotation restores missile bearing") {
     game::s_game owner;
-    TEST_MISSILE_BEARING::Reset_();
+    Bind_Combat_Buffers(owner.Combat());
+    TEST_MISSILE_BEARING::Reset_(owner.Combat());
 
     int16_t target_facing = 1;
     CMBTMOV1::Rotate_Ship_Until_Impact(owner, 0, &target_facing);
 
-    DOCTEST_CHECK((MOX::missile[0].x == 100));
-    DOCTEST_CHECK((MOX::missile[0].y == 50));
-    DOCTEST_CHECK((MOX::missile[0].travel_dist == 60));
-    DOCTEST_CHECK(MOX::missile[0].facing_dir == 3);
+    DOCTEST_CHECK((owner.Combat().missile[0].x == 100));
+    DOCTEST_CHECK((owner.Combat().missile[0].y == 50));
+    DOCTEST_CHECK((owner.Combat().missile[0].travel_dist == 60));
+    DOCTEST_CHECK(owner.Combat().missile[0].facing_dir == 3);
 }
 
 DOCTEST_TEST_CASE("missile threat uses the requested missile") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     MOX::ordnance_bonus[0] = 100;
-    MOX::combat_data[1].shield_current_hits = 1;
+    combat.combat_data[1].shield_current_hits = 1;
     TECHDATA::shields[0].shield_class = 10;
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].max_damage = 5;
     TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].type = WEAPON_TYPE_MISSILE;
     TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].max_damage = 20;
-    MOX::missile[0].type = WEAPON_NUCLEAR_MISSILE;
-    MOX::missile[0].owner = game::owner_slot{0};
-    MOX::missile[1].type = WEAPON_MERCULITE_MISSILE;
-    MOX::missile[1].owner = game::owner_slot{0};
+    combat.missile[0].type = WEAPON_NUCLEAR_MISSILE;
+    combat.missile[0].owner = game::owner_slot{0};
+    combat.missile[1].type = WEAPON_MERCULITE_MISSILE;
+    combat.missile[1].owner = game::owner_slot{0};
 
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 1) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(combat, world, 1, 1) == 1);
 }
 
 DOCTEST_TEST_CASE("overloaded launched missile can penetrate shields") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].max_damage = 10;
     TECHDATA::shields[0].shield_class = 12;
-    MOX::combat_data[1].shield_type = 0;
-    MOX::combat_data[1].shield_current_hits = 1;
-    MOX::missile[0].type = WEAPON_NUCLEAR_MISSILE;
-    MOX::missile[0].owner = game::owner_slot{0};
-    MOX::missile[0].specials = WEAPON_MOD_FLAG_OVERLOADED;
+    combat.combat_data[1].shield_type = 0;
+    combat.combat_data[1].shield_current_hits = 1;
+    combat.missile[0].type = WEAPON_NUCLEAR_MISSILE;
+    combat.missile[0].owner = game::owner_slot{0};
+    combat.missile[0].specials = WEAPON_MOD_FLAG_OVERLOADED;
     MOX::ordnance_bonus[0] = 100;
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(combat, world, 1, 0) == 1);
 }
 
 DOCTEST_TEST_CASE("Hard Shields stop inherent Shield Piercing in expected damage") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
@@ -2115,16 +2219,16 @@ DOCTEST_TEST_CASE("Hard Shields stop inherent Shield Piercing in expected damage
         WEAPON_NATURAL_FLAG_IGNORES_SHIELDS;
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].max_damage = 12;
     TECHDATA::shields[0].shield_class = 10;
-    MOX::combat_data[1].shield_type = 0;
-    MOX::combat_data[1].shield_current_hits = 1;
+    combat.combat_data[1].shield_type = 0;
+    combat.combat_data[1].shield_current_hits = 1;
     MOX::ordnance_bonus[10] = 100;
     has_hard_shields = true;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(world,
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(combat, world,
                       1, WEAPON_NUCLEAR_MISSILE, 1, 0, game::owner_slot{10}) == 0);
 
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].natural_mods = 0;
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(world,
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(combat, world,
                       1,
                       WEAPON_NUCLEAR_MISSILE,
                       1,
@@ -2133,40 +2237,46 @@ DOCTEST_TEST_CASE("Hard Shields stop inherent Shield Piercing in expected damage
 }
 
 DOCTEST_TEST_CASE("armor-bypassing beams have no expected planetary damage") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     best_ship_shield = 0;
-    MOX::combat_data[0].owner = game::owner_slot{0};
+    combat.combat_data[0].owner = game::owner_slot{0};
     MOX::ordnance_bonus[0] = 100;
-    MOX::combat_data[0].weapons[0].weapon_id = WEAPON_LASER_CANNON;
+    combat.combat_data[0].weapons[0].weapon_id = WEAPON_LASER_CANNON;
     TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
     TECHDATA::weapons[WEAPON_LASER_CANNON].min_damage = 10;
     TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = 10;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Beam_Bomb_Damage(world,
+    DOCTEST_CHECK(CMBTAI::Expected_Beam_Bomb_Damage(combat, world,
                       0, 0, 0, 1, 1, TARGET_TYPE_SHIP) > 0);
 
     TECHDATA::weapons[WEAPON_LASER_CANNON].natural_mods =
         WEAPON_NATURAL_FLAG_IGNORES_ARMOR_STRUCTURE;
-    DOCTEST_CHECK(CMBTAI::Expected_Beam_Bomb_Damage(world,
+    DOCTEST_CHECK(CMBTAI::Expected_Beam_Bomb_Damage(combat, world,
                       0, 0, 0, 1, 1, TARGET_TYPE_SHIP) == 0);
 }
 
 DOCTEST_TEST_CASE("expected beam damage retains configured unsigned words") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
-    MOX::combat_data[0].owner = game::owner_slot{0};
+    combat.combat_data[0].owner = game::owner_slot{0};
     MOX::ordnance_bonus[0] = 100;
-    MOX::combat_data[0].weapons[0].weapon_id = WEAPON_LASER_CANNON;
+    combat.combat_data[0].weapons[0].weapon_id = WEAPON_LASER_CANNON;
     TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
     TECHDATA::weapons[WEAPON_LASER_CANNON].min_damage = UINT16_MAX;
     TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = UINT16_MAX;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Beam_Bomb_Damage(world,
+    DOCTEST_CHECK(CMBTAI::Expected_Beam_Bomb_Damage(combat, world,
                       0, 0, 1, 1, 1, TARGET_TYPE_SHIP) == UINT16_MAX);
 }
 
 DOCTEST_TEST_CASE("only the three standard torpedoes are unshootable") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     const int16_t unshootable_torpedoes[] = {
@@ -2179,26 +2289,30 @@ DOCTEST_TEST_CASE("only the three standard torpedoes are unshootable") {
     for (const int16_t weapon_id : unshootable_torpedoes) {
         TECHDATA::weapons[weapon_id].type = WEAPON_TYPE_TORPEDO;
         TECHDATA::weapons[weapon_id].max_damage = 300;
-        MOX::missile[0].type = weapon_id;
-        MOX::missile[0].owner = game::owner_slot{0};
+        combat.missile[0].type = weapon_id;
+        combat.missile[0].owner = game::owner_slot{0};
 
-        DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) == 0);
+        DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(combat, world, 1, 0) == 0);
     }
 }
 
 DOCTEST_TEST_CASE("Dragon Breath remains a shootable torpedo threat") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     TECHDATA::weapons[WEAPON_DRAGON_BREATH].type = WEAPON_TYPE_TORPEDO;
     TECHDATA::weapons[WEAPON_DRAGON_BREATH].max_damage = 300;
-    MOX::missile[0].type = WEAPON_DRAGON_BREATH;
-    MOX::missile[0].owner = game::owner_slot{0};
+    combat.missile[0].type = WEAPON_DRAGON_BREATH;
+    combat.missile[0].owner = game::owner_slot{0};
     MOX::ordnance_bonus[0] = 100;
 
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(combat, world, 1, 0) == 1);
 }
 
 DOCTEST_TEST_CASE("fighter threat follows the maximum damage clip setting") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     struct s_case {
         uint8_t clip_damage;
@@ -2216,19 +2330,21 @@ DOCTEST_TEST_CASE("fighter threat follows the maximum damage clip setting") {
         TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
         TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = 10;
         TECHDATA::shields[0].shield_class = 10;
-        MOX::combat_data[1].shield_type = 0;
-        MOX::combat_data[1].shield_current_hits = 1;
+        combat.combat_data[1].shield_type = 0;
+        combat.combat_data[1].shield_current_hits = 1;
         MOX::fighter_beam_type[0] = WEAPON_LASER_CANNON;
-        MOX::missile[0].type = WEAPON_INTERCEPTOR;
-        MOX::missile[0].owner = game::owner_slot{0};
+        combat.missile[0].type = WEAPON_INTERCEPTOR;
+        combat.missile[0].owner = game::owner_slot{0};
         MOX::ordnance_bonus[0] = 100;
 
-        DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) ==
+        DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(combat, world, 1, 0) ==
             value.expected_threat);
     }
 }
 
 DOCTEST_TEST_CASE("fighter threat applies point defense before ordnance") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     CMBTFIRE::fighters_use_point_defense = 1;
@@ -2238,17 +2354,19 @@ DOCTEST_TEST_CASE("fighter threat applies point defense before ordnance") {
     TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
     TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = 3;
     TECHDATA::shields[0].shield_class = 2;
-    MOX::combat_data[1].shield_type = 0;
-    MOX::combat_data[1].shield_current_hits = 1;
+    combat.combat_data[1].shield_type = 0;
+    combat.combat_data[1].shield_current_hits = 1;
     MOX::fighter_beam_type[0] = WEAPON_LASER_CANNON;
-    MOX::missile[0].type = WEAPON_INTERCEPTOR;
-    MOX::missile[0].owner = game::owner_slot{0};
+    combat.missile[0].type = WEAPON_INTERCEPTOR;
+    combat.missile[0].owner = game::owner_slot{0};
     MOX::ordnance_bonus[0] = 150;
 
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(combat, world, 1, 0) == 1);
 }
 
 DOCTEST_TEST_CASE("fighter expected damage retains the 1.50 absorber exception") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     TECHDATA::weapons[WEAPON_BOMBER].type = WEAPON_TYPE_FIGHTER;
@@ -2257,22 +2375,24 @@ DOCTEST_TEST_CASE("fighter expected damage retains the 1.50 absorber exception")
     MOX::ordnance_bonus[0] = 100;
     has_energy_absorber = true;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(world,
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(combat, world,
                       1, WEAPON_BOMBER, 1, 0, game::owner_slot{0}) == 40);
 }
 
 DOCTEST_TEST_CASE("fighter expected damage retains the 1.50 Shield Piercing exception") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     TECHDATA::weapons[WEAPON_BOMBER].type = WEAPON_TYPE_FIGHTER;
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].max_damage = 5;
     TECHDATA::shields[0].shield_class = 10;
-    MOX::combat_data[1].shield_type = 0;
-    MOX::combat_data[1].shield_current_hits = 1;
+    combat.combat_data[1].shield_type = 0;
+    combat.combat_data[1].shield_current_hits = 1;
     MOX::fighter_bomb_type[0] = WEAPON_NUCLEAR_BOMB;
     MOX::ordnance_bonus[0] = 100;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(world,
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(combat, world,
                       1,
                       WEAPON_BOMBER,
                       1,
@@ -2281,6 +2401,8 @@ DOCTEST_TEST_CASE("fighter expected damage retains the 1.50 Shield Piercing exce
 }
 
 DOCTEST_TEST_CASE("1.50 expected damage keeps Enveloping against planets") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
@@ -2288,7 +2410,7 @@ DOCTEST_TEST_CASE("1.50 expected damage keeps Enveloping against planets") {
     MOX::ordnance_bonus[10] = 100;
     CMBTFIRE::planet_non_enveloping = 1;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(world,
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(combat, world,
                       0,
                       WEAPON_NUCLEAR_MISSILE,
                       1,
@@ -2297,19 +2419,23 @@ DOCTEST_TEST_CASE("1.50 expected damage keeps Enveloping against planets") {
 }
 
 DOCTEST_TEST_CASE("cloak prediction applies the configured missile miss percentage") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].max_damage = 100;
-    MOX::combat_data[1].special_status_flag = 1;
+    combat.combat_data[1].special_status_flag = 1;
     MOX::ordnance_bonus[10] = 100;
     CMBTMIS::missile_defense.cloaking_device_missile_miss_percent = 30;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(world,
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(combat, world,
                       1, WEAPON_NUCLEAR_MISSILE, 1, 0, game::owner_slot{10}) == 70);
 }
 
 DOCTEST_TEST_CASE("1.50 special expected damage retains negative estimates") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     target_is_legal = true;
@@ -2317,45 +2443,49 @@ DOCTEST_TEST_CASE("1.50 special expected damage retains negative estimates") {
     TECHDATA::weapons[WEAPON_PLASMA_WEB].min_damage = 5;
     TECHDATA::weapons[WEAPON_PLASMA_WEB].max_damage = 5;
     TECHDATA::shields[0].shield_class = 10;
-    MOX::combat_data[0].weapons[0].weapon_id = WEAPON_PLASMA_WEB;
-    MOX::combat_data[0].weapons[0].count = 1;
-    MOX::combat_data[1].shield_type = 0;
-    MOX::combat_data[1].shield_current_hits = 1;
+    combat.combat_data[0].weapons[0].weapon_id = WEAPON_PLASMA_WEB;
+    combat.combat_data[0].weapons[0].count = 1;
+    combat.combat_data[1].shield_type = 0;
+    combat.combat_data[1].shield_current_hits = 1;
 
-    DOCTEST_CHECK(CMBTAI::Expected_Weapon_Damage(world,
+    DOCTEST_CHECK(CMBTAI::Expected_Weapon_Damage(combat, world,
                       0, 0, 1, TARGET_TYPE_SHIP, 0) == -20);
 }
 
 DOCTEST_TEST_CASE("nebula disables ordinary shields in missile prediction") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].max_damage = 10;
     TECHDATA::shields[0].shield_class = 15;
-    MOX::combat_data[1].shield_type = 0;
-    MOX::combat_data[1].shield_current_hits = 1;
-    MOX::missile[0].type = WEAPON_NUCLEAR_MISSILE;
-    MOX::missile[0].owner = game::owner_slot{0};
-    MOX::missile[0].specials = 0;
+    combat.combat_data[1].shield_type = 0;
+    combat.combat_data[1].shield_current_hits = 1;
+    combat.missile[0].type = WEAPON_NUCLEAR_MISSILE;
+    combat.missile[0].owner = game::owner_slot{0};
+    combat.missile[0].specials = 0;
     MOX::ordnance_bonus[0] = 100;
     MOX::in_nebula_flag = 1;
 
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(combat, world, 1, 0) == 1);
 
-    struct_::Set_Bit_Field(MOX::combat_data[1].special_device_flags, SPECIAL_HARD_SHIELDS);
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) == 0);
+    struct_::Set_Bit_Field(combat.combat_data[1].special_device_flags, SPECIAL_HARD_SHIELDS);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(combat, world, 1, 0) == 0);
 }
 
 DOCTEST_TEST_CASE("expected missile damage applies absorber before MIRV") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].max_damage = 10;
-    MOX::combat_data[1].shield_current_hits = 0;
-    MOX::combat_data[1].tac_val_evade = 0;
+    combat.combat_data[1].shield_current_hits = 0;
+    combat.combat_data[1].tac_val_evade = 0;
     MOX::ordnance_bonus[10] = 100;
     has_energy_absorber = true;
-    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(world,
+    DOCTEST_CHECK(CMBTAI::Expected_Missile_Damage(combat, world,
                       1,
                       WEAPON_NUCLEAR_MISSILE,
                       1,
@@ -2364,6 +2494,8 @@ DOCTEST_TEST_CASE("expected missile damage applies absorber before MIRV") {
 }
 
 DOCTEST_TEST_CASE("heavy fighter threat checks each beam and bomb payload") {
+    auto combat_storage = Make_Test_Combat();
+    auto& combat = *combat_storage;
     game::s_game_state world;
     TEST_EXPECTED_DAMAGE::Reset_();
     TECHDATA::weapons[WEAPON_HEAVY_FIGHTER].type = WEAPON_TYPE_FIGHTER;
@@ -2372,23 +2504,24 @@ DOCTEST_TEST_CASE("heavy fighter threat checks each beam and bomb payload") {
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].type = WEAPON_TYPE_BOMB;
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].max_damage = 20;
     TECHDATA::shields[0].shield_class = 10;
-    MOX::combat_data[1].shield_type = 0;
-    MOX::combat_data[1].shield_current_hits = 1;
+    combat.combat_data[1].shield_type = 0;
+    combat.combat_data[1].shield_current_hits = 1;
     MOX::fighter_beam_type[0] = WEAPON_LASER_CANNON;
     MOX::fighter_bomb_type[0] = WEAPON_NUCLEAR_BOMB;
-    MOX::missile[0].type = WEAPON_HEAVY_FIGHTER;
-    MOX::missile[0].owner = game::owner_slot{0};
+    combat.missile[0].type = WEAPON_HEAVY_FIGHTER;
+    combat.missile[0].owner = game::owner_slot{0};
     MOX::ordnance_bonus[0] = 100;
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(combat, world, 1, 0) == 1);
 
     TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = 20;
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].max_damage = 5;
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(world, 1, 0) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(combat, world, 1, 0) == 1);
 }
 
 DOCTEST_TEST_CASE("simulated movement restores missile bearing") {
     game::s_game owner;
-    TEST_MISSILE_BEARING::Reset_();
+    Bind_Combat_Buffers(owner.Combat());
+    TEST_MISSILE_BEARING::Reset_(owner.Combat());
 
     int16_t destination_x = 40;
     int16_t destination_y = 0;
@@ -2396,14 +2529,15 @@ DOCTEST_TEST_CASE("simulated movement restores missile bearing") {
     CMBTMOV1::Test_Move_Until_Impact(owner,
         0, &destination_x, &destination_y, &destination_facing);
 
-    DOCTEST_CHECK((MOX::missile[0].x == 100));
-    DOCTEST_CHECK((MOX::missile[0].y == 50));
-    DOCTEST_CHECK((MOX::missile[0].travel_dist == 60));
-    DOCTEST_CHECK(MOX::missile[0].facing_dir == 3);
+    DOCTEST_CHECK((owner.Combat().missile[0].x == 100));
+    DOCTEST_CHECK((owner.Combat().missile[0].y == 50));
+    DOCTEST_CHECK((owner.Combat().missile[0].travel_dist == 60));
+    DOCTEST_CHECK(owner.Combat().missile[0].facing_dir == 3);
 }
 
 DOCTEST_TEST_CASE("simulated movement steps do not depend on the animation speed") {
     game::s_game owner;
+    Bind_Combat_Buffers(owner.Combat());
     const int16_t settings[][2] = {
         {0, 0},
         {1, 0},
@@ -2411,7 +2545,7 @@ DOCTEST_TEST_CASE("simulated movement steps do not depend on the animation speed
     };
 
     for (const auto& setting : settings) {
-        TEST_MISSILE_BEARING::Reset_();
+        TEST_MISSILE_BEARING::Reset_(owner.Combat());
         MOX::speedx2_flag = setting[0];
         MOX::net_flag = setting[1];
         last_interpolation_step = 0;

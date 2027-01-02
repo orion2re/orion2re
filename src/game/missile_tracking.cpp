@@ -253,7 +253,7 @@ namespace CMBTMIS {
                 continue;
             }
 
-            const int16_t rank = COMBINIT::Is_Combat_Satellite(&ship) ? 1 : 0;
+            const int16_t rank = COMBINIT::Is_Combat_Satellite(combat, &ship) ? 1 : 0;
             int16_t center_x, center_y;
             COMBINIT::Ship_Center_Offsets(world, combat, ship_idx, &center_x, &center_y);
             Consider_Fighter_Target(combat, missile_idx, ship_idx, false, rank, ship.x * 20 + center_x, ship.y * 20 + center_y, ship.current_speed, MOX::missile_hit_radius[ship.size_class], ship.size_class, &best);
@@ -379,9 +379,9 @@ namespace CMBTMIS {
             : s_incoming_point{missile.x, missile.y};
     }
 
-    int16_t Missile_Shield_Bearing(const game::s_game_state& world, int16_t missile_idx, int16_t target_idx) {
-        const auto [x, y] = Missile_Approach_Point(game::current_combat, missile_idx);
-        return CMBTDRW1::Relative_Bearing_XY(world, target_idx, x, y);
+    int16_t Missile_Shield_Bearing(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t missile_idx, int16_t target_idx) {
+        const auto [x, y] = Missile_Approach_Point(combat_state, missile_idx);
+        return CMBTDRW1::Relative_Bearing_XY(combat_state, world, target_idx, x, y);
     }
 
     void __cdecl Land_Returning_Fighters(
@@ -490,8 +490,8 @@ namespace CMBTMIS {
         }
     }
 
-    void __cdecl Next_Missile_Id(int16_t* missile_id, game::owner_slot owner) {
-        *missile_id = Next_Missile_Id(game::current_combat, owner);
+    void __cdecl Next_Missile_Id(game::s_combat_context& combat_state, int16_t* missile_id, game::owner_slot owner) {
+        *missile_id = Next_Missile_Id(combat_state, owner);
     }
 
     int16_t Next_Missile_Id(const game::s_combat_context& combat, game::owner_slot owner) {

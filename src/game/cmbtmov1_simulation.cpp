@@ -29,19 +29,19 @@ namespace CMBTMOV1 {
         };
 
     }
-    int8_t __cdecl Ship_Is_In_Stasis(int16_t ship_idx) {
-        const int16_t stasis_source_idx = MOX::combat_data[ship_idx].stasis_source_idx == COMBAT_SHIP_NONE
+    int8_t __cdecl Ship_Is_In_Stasis(game::s_combat_context& combat_state, int16_t ship_idx) {
+        const int16_t stasis_source_idx = combat_state.combat_data[ship_idx].stasis_source_idx == COMBAT_SHIP_NONE
             ? int16_t{-1}
-            : MOX::combat_data[ship_idx].stasis_source_idx;
+            : combat_state.combat_data[ship_idx].stasis_source_idx;
         return stasis_source_idx != -1;
     }
 
-    bool __cdecl Ship_In_Black_Hole(int16_t ship_idx) {
-        return MOX::combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
+    bool __cdecl Ship_In_Black_Hole(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return combat_state.combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
     }
 
     static int16_t Probe_Live_Rotation(game::s_game& owner, int16_t ship_idx, int16_t sx, int16_t sy, int16_t* target_facing) {
-        auto& combat = game::current_combat;
+        auto& combat = owner.Combat();
         const auto* ship = &combat.combat_data[ship_idx];
         if (COMBINIT::Has_Operational_Combat_Special(*ship, SPECIAL_INERTIAL_NULLIFIER)) return 0;
         int16_t impact_detected = 0;
@@ -78,8 +78,8 @@ namespace CMBTMOV1 {
                         }
 
                         saved.Save(i);
-                        if (CMBTMIS::Move_Missile(owner, i, sx, sy, move_speed)) {
-                            if (CMBTAI::Will_Missile_Do_Damage(owner.world, ship_idx, i) && missile->is_active == 1) {
+                        if (CMBTMIS::Move_Missile(owner.Combat(), owner, i, sx, sy, move_speed)) {
+                            if (CMBTAI::Will_Missile_Do_Damage(owner.Combat(), owner.world, ship_idx, i) && missile->is_active == 1) {
                                 impact_detected = 1;
                             }
                         }
@@ -101,16 +101,16 @@ namespace CMBTMOV1 {
     }
 
     int16_t Rotate_Ship_Until_Impact(game::s_game& owner, int16_t ship_idx, int16_t* target_facing) {
-        if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_INERTIAL_NULLIFIER)) return 0;
+        if (COMBINIT::Does_Combat_Ship_Have_Special(owner.Combat(), ship_idx, SPECIAL_INERTIAL_NULLIFIER)) return 0;
         int16_t x, y;
-        COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, ship_idx, &x, &y);
+        COMBINIT::Ship_Center_Offsets(owner.world, owner.Combat(), ship_idx, &x, &y);
         return Probe_Live_Rotation(owner, ship_idx, x, y, target_facing);
     }
 
     int16_t Test_Move_Until_Impact(game::s_game& owner, int16_t ship_idx, int16_t* dest_x, int16_t* dest_y, int16_t* dest_facing) {
         int16_t center_x, center_y;
-        COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, ship_idx, &center_x, &center_y);
-        auto& combat = game::current_combat;
+        COMBINIT::Ship_Center_Offsets(owner.world, owner.Combat(), ship_idx, &center_x, &center_y);
+        auto& combat = owner.Combat();
         const int16_t grid_ship_idx = combat.cur_ship;
         int16_t impact_flag = 0;
         int16_t time_spent = 0;
@@ -170,8 +170,8 @@ namespace CMBTMOV1 {
                         }
 
                         saved.Save(i);
-                        if (CMBTMIS::Move_Missile(owner, i, current_x + center_x, current_y + center_y, missile_speed)) {
-                            if (CMBTAI::Will_Missile_Do_Damage(owner.world, ship_idx, i)) {
+                        if (CMBTMIS::Move_Missile(owner.Combat(), owner, i, current_x + center_x, current_y + center_y, missile_speed)) {
+                            if (CMBTAI::Will_Missile_Do_Damage(owner.Combat(), owner.world, ship_idx, i)) {
                                 if (missile->is_active == 1) {
                                     impact_flag = 1;
                                 }

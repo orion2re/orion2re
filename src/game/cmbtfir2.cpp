@@ -3,8 +3,8 @@
 
 namespace CMBTFIR2 {
     namespace {
-        void Refresh_Shield_Capacity(s_combat_data* ship, bool nebula) {
-            const auto hull = COMBINIT::Is_Combat_Satellite(ship) ? COMBINIT::Combat_Satellite_Hull_Class(ship) : ship->size_class;
+        void Refresh_Shield_Capacity(game::s_combat_context& combat_state, s_combat_data* ship, bool nebula) {
+            const auto hull = COMBINIT::Is_Combat_Satellite(combat_state, ship) ? COMBINIT::Combat_Satellite_Hull_Class(ship) : ship->size_class;
             int16_t max_shield = COMBINIT::Calc_Combat_Shield_Max(*ship, hull, nebula);
             ship->shield_arc_max = max_shield;
 
@@ -125,8 +125,8 @@ namespace CMBTFIR2 {
         ordnance[combat.defending_faction.code] = Get_Fleet_Ordnance_Bonus(world, combat, combat.defending_faction) + 100;
     }
 
-    int16_t __cdecl Crew_Defense_Bonus(int16_t combat_idx) {
-        int8_t quality = MOX::combat_data[combat_idx].crew_quality;
+    int16_t __cdecl Crew_Defense_Bonus(game::s_combat_context& combat_state, int16_t combat_idx) {
+        int8_t quality = combat_state.combat_data[combat_idx].crew_quality;
         return MOX::crew_data[quality].defense;
     }
 
@@ -195,12 +195,12 @@ namespace CMBTFIR2 {
         return TECHDATA::computers[ship.computer_type].bonus;
     }
 
-    int16_t __cdecl Computer_Bonus(int16_t ship_idx) {
-        return Computer_Bonus(MOX::combat_data[ship_idx]);
+    int16_t __cdecl Computer_Bonus(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return Computer_Bonus(combat_state.combat_data[ship_idx]);
     }
 
-    int16_t __cdecl Crew_Attack_Bonus(int16_t ship_idx) {
-        int8_t quality = MOX::combat_data[ship_idx].crew_quality;
+    int16_t __cdecl Crew_Attack_Bonus(game::s_combat_context& combat_state, int16_t ship_idx) {
+        int8_t quality = combat_state.combat_data[ship_idx].crew_quality;
         return MOX::crew_data[quality].attack;
     }
 
@@ -214,8 +214,8 @@ namespace CMBTFIR2 {
         return bonus;
     }
 
-    int16_t __cdecl Ship_Specials_Offensive_Bonus(int16_t ship_idx) {
-        return Ship_Specials_Offensive_Bonus(MOX::combat_data[ship_idx]);
+    int16_t __cdecl Ship_Specials_Offensive_Bonus(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return Ship_Specials_Offensive_Bonus(combat_state.combat_data[ship_idx]);
     }
 
     int16_t Fleet_Offensive_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner) {
@@ -237,7 +237,7 @@ namespace CMBTFIR2 {
             const auto* ship = &combat.combat_data[i];
 
             if (ship->owner == owner && ship->is_captured == 0 && ship->unit_status == 0) {
-                if (COMBINIT::Is_Combat_Satellite(ship) &&
+                if (COMBINIT::Is_Combat_Satellite(combat, ship) &&
                     ship->stasis_source_idx == COMBAT_SHIP_NONE) {
                     const int16_t station_tier =
                         COMBINIT::Combat_Satellite_Hull_Class(ship) - HULL_STAR_BASE;
@@ -290,24 +290,24 @@ namespace CMBTFIR2 {
         ship.tac_val_evade = Defensive_Combat_Bonus(world, combat, ship_idx, 1);
     }
 
-    int16_t __cdecl Being_Captured(int16_t ship_idx) {
-        return (int16_t)struct_::Test_Bit_Field(&MOX::combat_data[ship_idx].combat_status_flags, 4);
+    int16_t __cdecl Being_Captured(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return (int16_t)struct_::Test_Bit_Field(&combat_state.combat_data[ship_idx].combat_status_flags, 4);
     }
 
-    void __cdecl Set_Capturing_Flag(int16_t unit_idx) {
-        struct_::Set_Bit_Field(&MOX::combat_data[unit_idx].combat_status_flags, 4);
+    void __cdecl Set_Capturing_Flag(game::s_combat_context& combat_state, int16_t unit_idx) {
+        struct_::Set_Bit_Field(&combat_state.combat_data[unit_idx].combat_status_flags, 4);
     }
 
-    void __cdecl Set_Combat_Ship_Done(int16_t ship_idx) {
-        struct_::Set_Bit_Field(&MOX::combat_data[ship_idx].combat_status_flags, 2);
+    void __cdecl Set_Combat_Ship_Done(game::s_combat_context& combat_state, int16_t ship_idx) {
+        struct_::Set_Bit_Field(&combat_state.combat_data[ship_idx].combat_status_flags, 2);
     }
 
-    int16_t __cdecl Used_Teleporter(int16_t ship_idx) {
-        return (int16_t)struct_::Test_Bit_Field(&MOX::combat_data[ship_idx].combat_status_flags, 0);
+    int16_t __cdecl Used_Teleporter(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return (int16_t)struct_::Test_Bit_Field(&combat_state.combat_data[ship_idx].combat_status_flags, 0);
     }
 
-    void __cdecl Set_Teleporter_Used(int16_t ship_idx) {
-        struct_::Set_Bit_Field(&MOX::combat_data[ship_idx].combat_status_flags, 0);
+    void __cdecl Set_Teleporter_Used(game::s_combat_context& combat_state, int16_t ship_idx) {
+        struct_::Set_Bit_Field(&combat_state.combat_data[ship_idx].combat_status_flags, 0);
     }
 
     int16_t Get_Fleet_Ordnance_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner) {
@@ -410,8 +410,8 @@ namespace CMBTFIR2 {
         return min_range;
     }
 
-    int32_t __cdecl Max_Total_Internal_Space(int16_t ship_idx) {
-        s_combat_data* ship = &MOX::combat_data[ship_idx];
+    int32_t __cdecl Max_Total_Internal_Space(game::s_combat_context& combat_state, int16_t ship_idx) {
+        s_combat_data* ship = &combat_state.combat_data[ship_idx];
 
         int32_t total_space = ship->drive_max_hits / 2;
         total_space += ship->computer_max_hits;
@@ -429,8 +429,8 @@ namespace CMBTFIR2 {
         return total_space;
     }
 
-    int16_t __cdecl Ship_Specials_Defensive_Bonus(int16_t ship_idx, int16_t target_type, int16_t* field_bonus_out) {
-        return Ship_Specials_Defensive_Bonus(MOX::combat_data[ship_idx], target_type, field_bonus_out);
+    int16_t __cdecl Ship_Specials_Defensive_Bonus(game::s_combat_context& combat_state, int16_t ship_idx, int16_t target_type, int16_t* field_bonus_out) {
+        return Ship_Specials_Defensive_Bonus(combat_state.combat_data[ship_idx], target_type, field_bonus_out);
     }
 
     static int16_t Ship_Specials_Defensive_Bonus(const s_combat_data& ship, int16_t target_type, int16_t* field_bonus_out) {
@@ -492,8 +492,8 @@ namespace CMBTFIR2 {
         return total_bonus;
     }
 
-    void __cdecl Kill_Crew(int16_t combat_data_idx, int16_t kill_count) {
-        Kill_Crew(MOX::combat_data[combat_data_idx], kill_count);
+    void __cdecl Kill_Crew(game::s_combat_context& combat_state, int16_t combat_data_idx, int16_t kill_count) {
+        Kill_Crew(combat_state.combat_data[combat_data_idx], kill_count);
     }
 
     void Kill_Crew(s_combat_data& ship, int16_t kill_count) {
@@ -505,8 +505,8 @@ namespace CMBTFIR2 {
         }
     }
 
-    int16_t __cdecl Combat_Ship_Done(int16_t ship_idx) {
-        return struct_::Test_Bit_Field(&MOX::combat_data[ship_idx].combat_status_flags, 2);
+    int16_t __cdecl Combat_Ship_Done(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return struct_::Test_Bit_Field(&combat_state.combat_data[ship_idx].combat_status_flags, 2);
     }
 
     s_tactical_damage_environment Live_Damage_Environment() {
@@ -542,7 +542,7 @@ namespace CMBTFIR2 {
                     ship->shield_arc_max = 0;
                 } else {
                     ship->shield_current_hits -= initial_damage;
-                    Refresh_Shield_Capacity(ship, environment.in_nebula != 0);
+                    Refresh_Shield_Capacity(combat, ship, environment.in_nebula != 0);
                     *remaining_damage = 0;
                 }
             } else if (sys_index == 3) {
@@ -654,7 +654,7 @@ namespace CMBTFIR2 {
                                         COMBINIT::Has_Operational_Combat_Special(*ship, SPECIAL_PHASING_CLOAK));
                                 }
                                 if (i == SPECIAL_MULTI_PHASED_SHIELDS) {
-                                    Refresh_Shield_Capacity(ship, environment.in_nebula != 0);
+                                    Refresh_Shield_Capacity(combat, ship, environment.in_nebula != 0);
                                 }
                                 if (i == SPECIAL_HARD_SHIELDS && environment.in_nebula == 1) {
                                     for (int j = 0; j < 4; ++j) {
@@ -692,11 +692,11 @@ namespace CMBTFIR2 {
         COMBAT1::Recalculate_Combat_Ship(world, combat, target_ship_idx);
     }
 
-    int16_t Get_Fleet_Commando_Bonus(const game::s_game_state& world, game::owner_slot owner) {
+    int16_t Get_Fleet_Commando_Bonus(game::s_combat_context& combat_state, const game::s_game_state& world, game::owner_slot owner) {
         int16_t max_bonus = 0;
 
-        for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-            s_combat_data& ship = MOX::combat_data[i];
+        for (int16_t i = 0; i < combat_state.combat_total_ship_count; ++i) {
+            s_combat_data& ship = combat_state.combat_data[i];
 
             if (ship.owner == owner && ship.is_captured == 0 && ship.unit_status == 0) {
                 if (ship.officer_id != game::NO_LEADER) {
@@ -725,16 +725,16 @@ namespace CMBTFIR2 {
         return 0;
     }
 
-    int16_t __cdecl Crew_Boarding_Combat_Bonus(int16_t ship_idx) {
-        return MOX::crew_data[MOX::combat_data[ship_idx].crew_quality].ground;
+    int16_t __cdecl Crew_Boarding_Combat_Bonus(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return MOX::crew_data[combat_state.combat_data[ship_idx].crew_quality].ground;
     }
 
-    int16_t Get_Fleet_Security_Bonus(const game::s_game_state& world, game::owner_slot owner) {
+    int16_t Get_Fleet_Security_Bonus(game::s_combat_context& combat_state, const game::s_game_state& world, game::owner_slot owner) {
         int16_t max_bonus = 0;
 
-        if (MOX::combat_total_ship_count > 0) {
-            for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-                s_combat_data& ship = MOX::combat_data[i];
+        if (combat_state.combat_total_ship_count > 0) {
+            for (int16_t i = 0; i < combat_state.combat_total_ship_count; ++i) {
+                s_combat_data& ship = combat_state.combat_data[i];
 
                 if (ship.owner == owner && ship.is_captured == 0 && ship.unit_status == 0) {
                     if (ship.officer_id != game::NO_LEADER) {

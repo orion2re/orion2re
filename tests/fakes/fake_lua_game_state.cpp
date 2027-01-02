@@ -24,8 +24,8 @@ namespace TEST_LUA_GAME {
         MAPGEN::Prepare_Generated_Star_Names(generation, star_names, star_name_indices);
     }
 
-    void Reset_(game::s_game_state& world) {
-        game::current_combat.combat_data = combat_ships;
+    void Reset_(game::s_combat_context& combat_state, game::s_game_state& world) {
+        combat_state.combat_data = combat_ships;
         memset(combat_ships, 0, sizeof(combat_ships));
         world = std::move(*std::make_unique<game::s_game_state>());
         auto& players = world.players;
@@ -41,7 +41,7 @@ namespace TEST_LUA_GAME {
         ships.Set_Key_At_Row(1, game::id_ship{1});
         test_stars::Resize(2, world);
         test_planets::Resize_Dense(3, world);
-        MOX::combat_total_ship_count = 2;
+        combat_state.combat_total_ship_count = 2;
         players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
         players[0].eliminated = 1;
         players[0].traits[TRAIT_CURRENT_GOVERNMENT] =

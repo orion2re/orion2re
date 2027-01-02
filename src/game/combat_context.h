@@ -7,7 +7,6 @@
 
 struct s_combat_data;
 struct s_missile;
-struct s_qship;
 
 namespace game {
     struct s_fighter_pursuit_history {
@@ -33,16 +32,10 @@ namespace game {
         uint8_t failures;
     };
 
-    struct s_satellite_capture_state {
-        id_colony colony_idx = NO_COLONY;
-        int16_t building_idx = -1;
-    };
-
     struct s_combat_context {
         // The screen arena owns the buffers; these handles do not free them.
         s_combat_data* combat_data = nullptr;
         s_missile* missile = nullptr;
-        s_qship* qcombat_data = nullptr;
 
         owner_slot attacking_faction{};
         owner_slot defending_faction{};
@@ -51,7 +44,6 @@ namespace game {
         int16_t combat_defender_count = 0;
         int16_t combat_total_ship_count = 0;
         uint8_t colony_defense_flags = 0;
-        s_satellite_capture_state satellite_capture;
         int8_t player_mode[15]{};
 
         int16_t combat_grid_width = ORIGINAL_COMBAT_GRID_WIDTH;
@@ -75,7 +67,15 @@ namespace game {
         bool incoming_valid[MAX_COMBAT_FLYERS]{};
         s_fighter_pursuit_history fighter_pursuit[MAX_COMBAT_FLYERS]{};
         s_failed_fighter_target failed_fighter_targets[MAX_COMBAT_FLYERS][4]{};
+
+        void Unbind_Arena() {
+            combat_data = nullptr;
+            missile = nullptr;
+        }
     };
 
-    inline s_combat_context current_combat;
+    struct s_combat_arena_scope {
+        s_combat_context& combat;
+        ~s_combat_arena_scope() { combat.Unbind_Arena(); }
+    };
 }

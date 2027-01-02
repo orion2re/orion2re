@@ -9,8 +9,8 @@ namespace {
 }
 
 namespace TEST_ABSORBER_CLEANUP {
-    void Reset_(game::s_game_state& world) {
-        game::current_combat.combat_data = ::combat_data;
+    void Reset_(game::s_combat_context& combat_state, game::s_game_state& world) {
+        combat_state.combat_data = ::combat_data;
         memset(combat_data, 0, sizeof(combat_data));
         test_ships::Rows(world).assign(1, s_ship_data{.id = game::id_ship{90000}});
         ship_slots::Resize(world, 1);
@@ -86,7 +86,7 @@ namespace struct_ {
 
 namespace COMBINIT {
     int16_t __cdecl Does_Combat_Ship_Have_Special(
-        int16_t ship_idx, int16_t special_id) {
+        game::s_combat_context& combat_state, int16_t ship_idx, int16_t special_id) {
         return Has_Operational_Combat_Special(combat_data[ship_idx], special_id);
     }
 

@@ -42,12 +42,12 @@ namespace CMBTFIR2 {
         }
     } // namespace
 
-    void __cdecl Init_Internal_Space(s_combat_data* ship) {
-        Init_Internal_Space(*ship, COMBINIT::Is_Combat_Satellite(ship)
+    void __cdecl Init_Internal_Space(game::s_combat_context& combat_state, s_combat_data* ship) {
+        Init_Internal_Space(combat_state, *ship, COMBINIT::Is_Combat_Satellite(combat_state, ship)
             ? COMBINIT::Combat_Satellite_Hull_Class(ship) : ship->size_class);
     }
 
-    void Init_Internal_Space(s_combat_data& unit, int16_t hull_class) {
+    void Init_Internal_Space(game::s_combat_context& combat_state, s_combat_data& unit, int16_t hull_class) {
         auto* ship = &unit;
         if (ship->ftl_type <= 0) {
             ship->drive_max_hits = 0;
@@ -148,7 +148,7 @@ namespace CMBTFIR2 {
 
         const auto strategic_entry = world.ships.find(ship->ship_id);
         const auto* strategic = strategic_entry == world.ships.end() ? nullptr : &strategic_entry->second;
-        const int16_t hull_class = COMBINIT::Is_Combat_Satellite(ship)
+        const int16_t hull_class = COMBINIT::Is_Combat_Satellite(combat, ship)
             ? COMBINIT::Combat_Satellite_Hull_Class(ship) : ship->size_class;
         if (strategic) {
             armor_hits = INITSHIP::Get_Ship_Armor_Hits(*strategic);
@@ -257,7 +257,7 @@ namespace CMBTFIR2 {
     }
 
     int16_t Damage_From_Ship_Exploding(game::s_game& owner, int16_t ship_idx) {
-        const auto& ship = MOX::combat_data[ship_idx];
+        const auto& ship = owner.Combat().combat_data[ship_idx];
         const int16_t damage = Damage_From_Ship_Exploding(ship);
         if (ship.reflected_damage_pool == INT16_MAX && MOX::apply_damage_to_planet != 0) {
             palette::Refresh_Palette();

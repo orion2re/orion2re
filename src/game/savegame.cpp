@@ -1537,6 +1537,8 @@ namespace SAVEGAME {
         world.random_seed = *random_seed;
         world.rules = MOX::Read_Rules(*saved_settings);
         game::Reset_AI_State(owner);
+        owner.combat_progress = {};
+        owner.tactical_combat.reset();
         free(prior_state);
         return true;
     }

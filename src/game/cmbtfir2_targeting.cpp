@@ -1,8 +1,8 @@
 #include "pch.h"
 
 namespace CMBTFIR2 {
-    int32_t __cdecl Total_Internal_Space(int16_t ship_idx) {
-        return Total_Internal_Space(MOX::combat_data[ship_idx]);
+    int32_t __cdecl Total_Internal_Space(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return Total_Internal_Space(combat_state.combat_data[ship_idx]);
     }
 
     int32_t Total_Internal_Space(const s_combat_data& unit) {

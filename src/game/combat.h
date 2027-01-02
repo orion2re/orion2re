@@ -3,6 +3,8 @@
 #include <span>
 #include "object_ids.h"
 
+namespace game { struct s_strategic_combat_state; }
+
 namespace COMBAT {
     extern uint8_t strategic_xp_bonus;
 
@@ -37,48 +39,46 @@ namespace COMBAT {
      * Return a random active hostile target, falling back to colony defense slot 0 when applicable.
      * @param ship_idx Attacking queue index.
      */
-    int16_t QGet_Target(game::s_game_state& world, const game::s_combat_context& battle, int16_t ship_idx);
+    int16_t QGet_Target(game::s_game_state& world, const game::s_strategic_combat_state& battle, int16_t ship_idx);
 
     /**
      * Return the active hostile ship with the most remaining hits for stellar-converter targeting.
      * @param attacker_idx Attacking queue index.
      */
-    int16_t __cdecl QGet_Target_SC(int16_t attacker_idx);
-    int16_t QGet_Target_SC(const game::s_combat_context& battle, int16_t attacker_idx);
+    int16_t QGet_Target_SC(const game::s_strategic_combat_state& battle, int16_t attacker_idx);
 
     /**
      * Apply the stellar converter's repeated fixed damage to the selected target.
      * @param target_idx Target queue index.
      */
-    void __cdecl Stellar_Converter_Attack(int16_t target_idx);
-    void Stellar_Converter_Attack(game::s_combat_context& battle, int16_t target_idx);
+    void Stellar_Converter_Attack(game::s_strategic_combat_state& battle, int16_t target_idx);
 
     /**
      * Resolve beam attacks from one strategic-combat ship against the current target.
      * @param ship_idx Attacking queue index.
      * @param target_idx Target queue index.
      */
-    void Beam_Attack(game::s_game& owner, game::s_combat_context& battle, int16_t attacker, int16_t target);
+    void Beam_Attack(game::s_game& owner, game::s_strategic_combat_state& battle, int16_t attacker, int16_t target);
 
     /**
      * Resolve missile attacks from one strategic-combat ship against the current target.
      * @param attacker_idx Attacking queue index.
      * @param target_idx Target queue index.
      */
-    void Missile_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker, int16_t target);
+    void Missile_Attack(game::s_game_state& world, game::s_strategic_combat_state& battle, int16_t attacker, int16_t target);
 
     /**
      * Resolve strategic special-weapon attacks for one ship against the current target.
      * @param attacker_idx Attacking queue index.
      * @param target_idx Target queue index.
      */
-    void Strat_Special_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx, int16_t target_idx);
+    void Strat_Special_Attack(game::s_game_state& world, game::s_strategic_combat_state& battle, int16_t attacker_idx, int16_t target_idx);
 
     /**
      * Apply one ship's bombing attack to colony defense slot 0.
      * @param attacker_idx Attacking queue index.
      */
-    void Strat_Bomb_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker);
+    void Strat_Bomb_Attack(game::s_game_state& world, game::s_strategic_combat_state& battle, int16_t attacker);
 
     /**
      * Build the result header and per-side loss summary for the completed combat.
@@ -88,7 +88,6 @@ namespace COMBAT {
      * @param colony_damage_flags Initial colony defense flags snapshot.
      * @param outcome_type Final combat outcome code.
      */
-    void Build_End_Of_Combat_Message(game::s_game& owner, char* result_msg, int32_t result_msg_size, char* stats_msg, int32_t stats_msg_size, int16_t star_idx, int16_t colony_damage_flags, int16_t outcome_type);
 
     /**
      * Display the supplied summary and details strings in a text box.
@@ -102,7 +101,6 @@ namespace COMBAT {
      * @param qship_idx Target queue index.
      * @param damage Incoming raw damage amount.
      */
-    void __cdecl Apply_Damage_To_Qship(int16_t qship_idx, int16_t damage);
     void Apply_Damage_To_Qship(s_qship& target, int16_t damage);
 
     /**

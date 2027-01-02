@@ -108,13 +108,13 @@ namespace CMBTAI {
         return Range_To_XY_With_Offset(combat.combat_data[unit_idx], flyer.x, flyer.y, x, y);
     }
 
-    int16_t Range_To_XY(const game::s_game_state& world, int16_t ship_idx, int16_t target_x_px, int16_t target_y_px) {
+    int16_t Range_To_XY(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t target_x_px, int16_t target_y_px) {
         int16_t center_x_offset;
         int16_t center_y_offset;
         COMBINIT::Ship_Center_Offsets(
-            world, game::current_combat, ship_idx, &center_x_offset, &center_y_offset);
+            world, combat_state, ship_idx, &center_x_offset, &center_y_offset);
         return Range_To_XY_With_Offset(
-            MOX::combat_data[ship_idx],
+            combat_state.combat_data[ship_idx],
             target_x_px,
             target_y_px,
             center_x_offset,
@@ -122,8 +122,8 @@ namespace CMBTAI {
     }
 
     int16_t __cdecl Range_To_XY_From_Corner(
-        int16_t ship_idx, int16_t target_x_px, int16_t target_y_px) {
+        game::s_combat_context& combat_state, int16_t ship_idx, int16_t target_x_px, int16_t target_y_px) {
         return Range_To_XY_With_Offset(
-            MOX::combat_data[ship_idx], target_x_px, target_y_px, 0, 0);
+            combat_state.combat_data[ship_idx], target_x_px, target_y_px, 0, 0);
     }
 } // namespace CMBTAI

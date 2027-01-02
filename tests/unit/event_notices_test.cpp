@@ -316,8 +316,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "strategic fleet combat settles lo
     intercepted->world = world;
     intercepted->world.stars.at(*star).has_artemis_net.set(defender);
     const auto before_intercept = std::make_unique<game::s_game_state>(intercepted->world);
-    const auto live_queue = MOX::qcombat_data;
-    const auto live_count = MOX::combat_total_ship_count;
+    const auto live_count = owner.Combat().combat_total_ship_count;
     const game::id_ship attackers[]{attack_ship}, defenders[]{defend_ship};
 
     DOCTEST_CHECK(COMBAT::Strategic_Combat(*draft, attackers, defenders, destination, game::NO_COLONY) == 1);
@@ -332,8 +331,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "strategic fleet combat settles lo
     DOCTEST_CHECK(intercepted->world.ships.at(defend_ship) == ship); // Defender never loaded.
     DOCTEST_CHECK(intercepted->world.random_seed == 3554416254u); // Artemis trigger and damage.
     DOCTEST_CHECK(world == *settled);
-    DOCTEST_CHECK(MOX::qcombat_data == live_queue);
-    DOCTEST_CHECK(MOX::combat_total_ship_count == live_count);
+    DOCTEST_CHECK(owner.Combat().combat_total_ship_count == live_count);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "strategic bombardment loads each world's fleet and generates hits without applying casualties") {
@@ -387,9 +385,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "strategic bombardment loads each 
     advanced->world.players[attacker.id].tech_applications[TECH_APP_ANTI_MATTER_BOMB] = TECH_RESEARCH_STATUS_RESEARCHED;
     const auto advanced_before = std::make_unique<game::s_game_state>(advanced->world);
     const auto colony_before = colony;
-    const auto live_queue = MOX::qcombat_data;
-    const auto live_count = MOX::combat_total_ship_count;
-    const auto live_target = MOX::cmbt_colony_id;
+    const auto live_count = owner.Combat().combat_total_ship_count;
+    const auto live_target = owner.Combat().cmbt_colony_id;
 
     s_combat_bomb_result basic{};
     basic.attacker = factions::From_Player(attacker);
@@ -414,9 +411,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "strategic bombardment loads each 
     DOCTEST_CHECK(advanced->world.colonies.at(target.colony).n_pops == 0);
     DOCTEST_CHECK(colony == colony_before);
     DOCTEST_CHECK(world == *basic_world_after);
-    DOCTEST_CHECK(MOX::qcombat_data == live_queue);
-    DOCTEST_CHECK(MOX::combat_total_ship_count == live_count);
-    DOCTEST_CHECK(MOX::cmbt_colony_id == live_target);
+    DOCTEST_CHECK(owner.Combat().combat_total_ship_count == live_count);
+    DOCTEST_CHECK(owner.Combat().cmbt_colony_id == live_target);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "automated colony victory resolves surrender, invasion and monster aftermath in the supplied world") {
@@ -427,7 +423,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "automated colony victory resolves
     test::s_saved_value saved_screen{MOX::screen_seg};
     test::s_saved_value saved_cache{MOX::global_cache_seg};
     test::s_saved_value saved_game_type{MOX::game_type};
-    test::s_saved_value saved_battle{game::current_combat};
+    test::s_saved_value saved_battle{owner.Combat()};
     test::s_saved_value saved_bomb{MOX::combat_bomb_result};
     MOX::screen_seg = reinterpret_cast<s_animation_header*>(arena + 1);
     MOX::global_cache_seg = nullptr;

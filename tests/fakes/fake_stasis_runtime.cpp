@@ -36,9 +36,9 @@ namespace {
 }
 
 namespace TEST_STASIS {
-    void Reset_() {
-        game::current_combat.combat_data = ::combat_data;
-        game::current_combat.missile = missiles;
+    void Reset_(game::s_combat_context& combat_state) {
+        combat_state.combat_data = ::combat_data;
+        combat_state.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
         for (auto& ship : combat_data) ship.stasis_source_idx = COMBAT_SHIP_NONE;
         memset(missiles, 0, sizeof(missiles));
@@ -101,11 +101,11 @@ namespace TEST_STASIS {
 }
 
 namespace TEST_ENGINE_EXPLOSION {
-    void Reset_() {
-        TEST_STASIS::Reset_();
-        MOX::attacking_faction = game::owner_slot{0};
-        MOX::defending_faction = game::owner_slot{1};
-        MOX::combat_total_ship_count = 2;
+    void Reset_(game::s_combat_context& combat_state) {
+        TEST_STASIS::Reset_(combat_state);
+        combat_state.attacking_faction = game::owner_slot{0};
+        combat_state.defending_faction = game::owner_slot{1};
+        combat_state.combat_total_ship_count = 2;
         MOX::apply_damage_to_planet = 1;
         MOX::super_fast_flag = 0;
         CMBTFIRE::broken_engine_explodes = 1;
@@ -163,8 +163,8 @@ namespace TEST_ENGINE_EXPLOSION {
 }
 
 namespace TEST_WEAPON_RANGE {
-    void Reset_() {
-        TEST_STASIS::Reset_();
+    void Reset_(game::s_combat_context& combat_state) {
+        TEST_STASIS::Reset_(combat_state);
         memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
         CMBTFIRE::defensive_range_bonus = 0;
         CMBTFIRE::weapon_range = {
@@ -184,11 +184,11 @@ namespace TEST_WEAPON_RANGE {
 }
 
 namespace TEST_CRYSTAL_FLEET {
-    void Reset_() {
-        TEST_STASIS::Reset_();
-        MOX::attacking_faction = game::owner_slot{0};
-        MOX::defending_faction = game::owner_slot{11};
-        MOX::combat_total_ship_count = 3;
+    void Reset_(game::s_combat_context& combat_state) {
+        TEST_STASIS::Reset_(combat_state);
+        combat_state.attacking_faction = game::owner_slot{0};
+        combat_state.defending_faction = game::owner_slot{11};
+        combat_state.combat_total_ship_count = 3;
         MOX::apply_damage_to_planet = 0;
         MOX::super_fast_flag = 0;
     }
@@ -227,20 +227,20 @@ namespace TEST_BEAM_MODIFIERS {
 }
 
 namespace TEST_FAIR_BEAMS {
-    void Reset_() {
-        TEST_STASIS::Reset_();
+    void Reset_(game::s_combat_context& combat_state) {
+        TEST_STASIS::Reset_(combat_state);
         TEST_BEAM_MODIFIERS::Reset_();
         random_value = 20;
         beam_target_range = 8;
         missile_hits = 20;
         CMBTFIRE::simplified_beam_formula = 0;
         MOX::ordnance_bonus[0] = 100;
-        MOX::combat_data[0].owner = game::owner_slot{0};
-        MOX::combat_data[0].tac_val_attack = 100;
-        MOX::combat_data[1].owner = game::owner_slot{0};
-        MOX::missile[0].type = WEAPON_NUCLEAR_MISSILE;
-        MOX::missile[0].source_unit_idx = 1;
-        MOX::missile[0].quantity = 1;
+        combat_state.combat_data[0].owner = game::owner_slot{0};
+        combat_state.combat_data[0].tac_val_attack = 100;
+        combat_state.combat_data[1].owner = game::owner_slot{0};
+        combat_state.missile[0].type = WEAPON_NUCLEAR_MISSILE;
+        combat_state.missile[0].source_unit_idx = 1;
+        combat_state.missile[0].quantity = 1;
         TECHDATA::weapons[WEAPON_LASER_CANNON].min_damage = 20;
         TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = 20;
         MOX::ranged_to_hit_penalty[8] = -85;
@@ -252,8 +252,8 @@ namespace TEST_FAIR_BEAMS {
 }
 
 namespace TEST_BOMBING_RANGE {
-    void Reset_() {
-        TEST_STASIS::Reset_();
+    void Reset_(game::s_combat_context& combat_state) {
+        TEST_STASIS::Reset_(combat_state);
         memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
         CMBTFIRE::bomb_range = {3};
         BOARDING::board_range = {3, 12};
@@ -265,8 +265,8 @@ namespace TEST_BOMBING_RANGE {
 }
 
 namespace TEST_FIGHTER_ORDNANCE {
-    void Reset_() {
-        TEST_STASIS::Reset_();
+    void Reset_(game::s_combat_context& combat_state) {
+        TEST_STASIS::Reset_(combat_state);
         memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
         memset(MOX::ordnance_bonus, 0, sizeof(MOX::ordnance_bonus));
         memset(MOX::fighter_beam_type, 0,
@@ -314,18 +314,18 @@ namespace COMBINIT {
     }
 
     int16_t __cdecl Does_Combat_Ship_Have_Special(
-        int16_t ship_idx, int16_t special_id) {
+        game::s_combat_context& combat_state, int16_t ship_idx, int16_t special_id) {
         if (special_id == SPECIAL_TRANSPORTERS) {
             return has_transporters;
         }
         if (special_id == SPECIAL_RANGEMASTER_UNIT) return has_rangemaster;
         if (special_id == SPECIAL_DISPLACEMENT_DEVICE) {
-            const s_combat_data& ship = MOX::combat_data[ship_idx];
+            const s_combat_data& ship = combat_state.combat_data[ship_idx];
             return (ship.special_device_flags[special_id / 8] &
                     (uint8_t)(1u << (special_id % 8))) != 0;
         }
         if (special_id == SPECIAL_ENERGY_ABSORBER) {
-            const s_combat_data& ship = MOX::combat_data[ship_idx];
+            const s_combat_data& ship = combat_state.combat_data[ship_idx];
             return (ship.special_device_flags[special_id / 8] &
                        (uint8_t)(1u << (special_id % 8))) != 0;
         }
@@ -360,14 +360,14 @@ namespace CMBTMIS {
         return Get_Missile_Hits(type, owner.code, flags);
     }
 
-    int16_t __cdecl Is_Missile_Target_Alive(int16_t missile_idx) {
+    int16_t __cdecl Is_Missile_Target_Alive(game::s_combat_context& combat_state, int16_t missile_idx) {
         const s_missile* target =
             &missiles[missiles[missile_idx].target_unit_idx];
         return target->type > 0 && target->quantity > 0;
     }
 
-    bool Is_Missile_Target_Alive(const game::s_combat_context&, int16_t index) {
-        return Is_Missile_Target_Alive(index) != 0;
+    bool Is_Missile_Target_Alive(const game::s_combat_context& combat_state, int16_t index) {
+        return Is_Missile_Target_Alive(combat_state, index) != 0;
     }
 
     int64_t __cdecl Fighter_Ocv(game::owner_slot) {
@@ -386,20 +386,20 @@ namespace CMBTMIS {
         return Missile_Dcv(type, owner);
     }
 
-    void __cdecl Retarget_Missile(int16_t missile_idx) {
+    void __cdecl Retarget_Missile(game::s_combat_context& combat_state, int16_t missile_idx) {
         last_retargeted_missile = missile_idx;
-        retargeted_ship_status = MOX::combat_data[missiles[missile_idx].target_unit_idx].unit_status;
+        retargeted_ship_status = combat_state.combat_data[missiles[missile_idx].target_unit_idx].unit_status;
     }
 
     void __cdecl Kill_Missile(int16_t) {
     }
 
     void Kill_Missile(const game::s_game_state&, game::s_combat_context&, int16_t index) { Kill_Missile(index); }
-    void Retarget_Missile(const game::s_game_state&, game::s_combat_context&, int16_t index) { Retarget_Missile(index); }
+    void Retarget_Missile(const game::s_game_state&, game::s_combat_context& combat_state, int16_t index) { Retarget_Missile(combat_state, index); }
 }
 
 namespace CMBTMOV1 {
-    int8_t __cdecl Ship_Is_In_Stasis(int16_t) {
+    int8_t __cdecl Ship_Is_In_Stasis(game::s_combat_context& combat_state, int16_t) {
         return 0;
     }
 }
@@ -411,11 +411,11 @@ namespace game_random {
 }
 
 namespace COMBAT1 {
-    void Remove_Continuing_Effect_Specials(const game::s_game_state&, int16_t source_idx) {
+    void Remove_Continuing_Effect_Specials(game::s_combat_context& combat_state, const game::s_game_state&, int16_t source_idx) {
         cleanup_sources[cleanup_count++] = source_idx;
     }
 
-    void Assign_Combat_Grids(const game::s_game_state&, int16_t) {
+    void Assign_Combat_Grids(game::s_combat_context& combat_state, const game::s_game_state&, int16_t) {
         ++grid_assignments;
     }
 
@@ -433,7 +433,7 @@ namespace CMBTDRW1 {
         return Relative_Bearing(source, target);
     }
 
-    int16_t Ship_Completely_On_Screen(const game::s_game_state&, int16_t) {
+    int16_t Ship_Completely_On_Screen(game::s_combat_context& combat_state, const game::s_game_state&, int16_t) {
         return 1;
     }
 }
@@ -530,14 +530,14 @@ namespace CMBTSPEC {
             destroy_fx_hook = nullptr;
             hook(owner);
         }
-        MOX::combat_data[ship_idx].unit_status = 5;
+        owner.Combat().combat_data[ship_idx].unit_status = 5;
     }
 
     void Do_Spherical_SFX(game::s_game& owner,
         int16_t source_ship_idx, int16_t, int16_t, int16_t effect_type, int16_t damage) {
         spherical_effect_type = effect_type;
         spherical_damage = damage;
-        spherical_source_status = MOX::combat_data[source_ship_idx].unit_status;
+        spherical_source_status = owner.Combat().combat_data[source_ship_idx].unit_status;
         ++spherical_count;
         if (spherical_hook != nullptr) {
             auto hook = spherical_hook;

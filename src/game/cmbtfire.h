@@ -109,11 +109,11 @@ namespace CMBTFIRE {
     void Destroy_Colony_Defense(game::s_game& owner, int16_t n_to_destroy);
 
     /** Returns the current combat death state for the specified ship. */
-    int16_t __cdecl Is_Combat_Ship_Dead(int16_t ship_idx);
+    int16_t __cdecl Is_Combat_Ship_Dead(game::s_combat_context& combat_state, int16_t ship_idx);
     int16_t Combat_Ship_Death_Type(const s_combat_data& ship);
 
     /** Finalizes destruction or disabling for a combat ship and triggers any matching effects. */
-    void Destroy_Ship(game::s_game& owner, int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state);
+    void Destroy_Ship(game::s_combat_context& combat_state, game::s_game& owner, int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state);
 
     /** Finalizes ship destruction and identifies the live combat ship responsible when known. */
     void Destroy_Ship_By(game::s_game& owner, int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state, int16_t killer_ship_idx);
@@ -167,7 +167,7 @@ namespace CMBTFIRE {
         const CMBTMIS::s_tactical_launch& launch);
 
     /** Computes beam hit and damage modifiers for the given range and special flags. */
-    void __cdecl Get_Beam_Weapon_Modifiers(int16_t ship_idx, int16_t range, uint16_t wpn_modifier_flags, int16_t wpn_idx, int32_t* hit_bonus_out, int32_t* dmg_mod_out);
+    void __cdecl Get_Beam_Weapon_Modifiers(game::s_combat_context& combat_state, int16_t ship_idx, int16_t range, uint16_t wpn_modifier_flags, int16_t wpn_idx, int32_t* hit_bonus_out, int32_t* dmg_mod_out);
 
     /** Resolves one ship weapon slot as a bombing attack against the defending planet. */
     int16_t Fire_Bomb(game::s_game& owner, int16_t ship_idx, int16_t unused_target_idx, int16_t weapon_slot_idx);
@@ -179,28 +179,28 @@ namespace CMBTFIRE {
     void BHG(game::s_game& owner, int16_t source_idx, int16_t target_idx);
 
     /** Clears the stasis state and weapon availability effects from a ship. */
-    void __cdecl Remove_Stasis_Beam(int16_t ship_idx);
+    void __cdecl Remove_Stasis_Beam(game::s_combat_context& combat_state, int16_t ship_idx);
 
     /** Retargets or destroys missiles that were aiming at the specified unit. */
     void Retarget_Missiles_Aimed_At(const game::s_game_state& world, game::s_combat_context& combat, int16_t unit_idx);
 
     /** Places the target ship into stasis and records the source ship. */
-    void Place_Ship_In_Stasis(const game::s_game_state& world, int16_t ship_idx, int16_t source_idx);
+    void Place_Ship_In_Stasis(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t source_idx);
 
     /** Returns a bitfield describing which planetary defenses are currently present. */
     int16_t Combat_Planet_Defenses(const game::s_game_state& world, const game::s_combat_context& combat);
 
     /** Returns whether the specified weapon may legally attack the selected target. */
-    int16_t __cdecl Target_Is_Legal_For_Weapon(int16_t weapon_id, uint16_t specials, int16_t target_idx, int16_t target_type);
+    int16_t __cdecl Target_Is_Legal_For_Weapon(game::s_combat_context& combat_state, int16_t weapon_id, uint16_t specials, int16_t target_idx, int16_t target_type);
     bool Unit_Is_Legal_For_Weapon(const s_combat_data& target, bool planet, int16_t weapon_id);
     bool Flyer_Is_Legal_For_Weapon(int16_t flyer_type, int16_t weapon_id, uint16_t specials);
-    bool Weapon_Within_Range(const s_combat_data& source, bool planet, int16_t weapon_id, uint16_t specials, int16_t range);
+    bool Weapon_Within_Range(game::s_combat_context& combat_state, const s_combat_data& source, bool planet, int16_t weapon_id, uint16_t specials, int16_t range);
 
     /** Maps a relative bearing angle to the shield-facing index used for damage application. */
     int16_t __cdecl Facing_Shield(int16_t angle);
 
     /** Returns the beam range penalty or bonus for the specified ship and range. */
-    int16_t __cdecl Get_Beam_Range_To_Hit_Bonus(int16_t ship_idx, int16_t range);
+    int16_t __cdecl Get_Beam_Range_To_Hit_Bonus(game::s_combat_context& combat_state, int16_t ship_idx, int16_t range);
 
     /** Applies weapon damage to a combat ship, including shields, armor bypass, and internals. */
     uint16_t Apply_Ship_Damage(game::s_game& owner,
@@ -234,27 +234,27 @@ namespace CMBTFIRE {
         int16_t shield_arc, int16_t targets_flyer);
 
     /** Returns whether the indexed combat special is currently active on the ship. */
-    bool __cdecl Special_Is_On(int16_t ship_idx, int16_t weapon_idx);
+    bool __cdecl Special_Is_On(game::s_combat_context& combat_state, int16_t ship_idx, int16_t weapon_idx);
 
     /** Returns whether the requested special-device bit corresponds to an enabled active special. */
-    int8_t __cdecl Special_Is_Turned_On(int16_t ship_idx, int16_t special_idx);
+    int8_t __cdecl Special_Is_Turned_On(game::s_combat_context& combat_state, int16_t ship_idx, int16_t special_idx);
 
     /** Returns whether the specified weapon class may target missiles. */
     int16_t __cdecl Weapon_Can_Fire_At_Missiles(int16_t weapon_idx, uint16_t flags);
 
     /** Returns whether the selected weapon slot can currently reach the target. */
-    int16_t Weapon_In_Range(const game::s_game_state& world, int16_t weapon_slot_idx, int16_t ship_idx, int16_t target_idx, int16_t target_type, int16_t range);
+    int16_t Weapon_In_Range(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t weapon_slot_idx, int16_t ship_idx, int16_t target_idx, int16_t target_type, int16_t range);
 
     /** Returns whether a spherical effect reaches the selected ship or flyer. */
     bool Spherical_Effect_In_Range(const game::s_game_state& world, const game::s_combat_context& combat,
         int16_t source_ship_idx, int16_t target_idx, int16_t target_type, SPHERICAL_EFFECT effect);
 
     /** Applies damage to the leading missile in a missile stack and reports destroyed missiles. */
-    void Apply_Damage_To_Missile(const game::s_game_state& world, int16_t missile_idx, int16_t* damage_io, uint16_t specials, uint16_t weapon_flags);
+    void Apply_Damage_To_Missile(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t missile_idx, int16_t* damage_io, uint16_t specials, uint16_t weapon_flags);
 
     /** Draws the Energy Absorber combat effect for the specified ship. */
-    void Draw_Energy_Absorber(const game::s_game_state& world, int16_t ship_idx, int16_t x, int16_t y);
+    void Draw_Energy_Absorber(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t x, int16_t y);
 
     /** Draws the Black Hole Generator overlay for the specified ship. */
-    void Draw_BHG(const game::s_game_state& world, int16_t ship_idx, int16_t x_adj, int16_t y_adj);
+    void Draw_BHG(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t x_adj, int16_t y_adj);
 } // namespace CMBTFIRE

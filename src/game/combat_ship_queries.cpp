@@ -5,12 +5,12 @@ namespace COMBAT1 {
         return ship.unit_status == 0 && ship.is_captured == 0 && ship.stasis_source_idx == COMBAT_SHIP_NONE;
     }
 
-    int16_t __cdecl Combat_Ship_Is_Functional(int16_t ship_idx) {
-        return Functional(MOX::combat_data[ship_idx]);
+    int16_t __cdecl Combat_Ship_Is_Functional(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return Functional(combat_state.combat_data[ship_idx]);
     }
 
-    bool Combat_Ship_Participates_In_Pass(int16_t ship_idx, bool time_warp_only) {
-        return Combat_Ship_Participates_In_Pass(MOX::combat_data[ship_idx], time_warp_only);
+    bool Combat_Ship_Participates_In_Pass(game::s_combat_context& combat_state, int16_t ship_idx, bool time_warp_only) {
+        return Combat_Ship_Participates_In_Pass(combat_state.combat_data[ship_idx], time_warp_only);
     }
 
     bool Combat_Ship_Participates_In_Pass(const s_combat_data& ship, bool time_warp_only) {
@@ -18,8 +18,8 @@ namespace COMBAT1 {
     }
 
     bool Combat_Ship_Participates_In_Turn_Order(
-        int16_t ship_idx, bool time_warp_only) {
-        return Combat_Ship_Participates_In_Turn_Order(MOX::combat_data[ship_idx], MOX::combat_init != 0, time_warp_only);
+        game::s_combat_context& combat_state, int16_t ship_idx, bool time_warp_only) {
+        return Combat_Ship_Participates_In_Turn_Order(combat_state.combat_data[ship_idx], MOX::combat_init != 0, time_warp_only);
     }
 
     bool Combat_Ship_Participates_In_Turn_Order(const s_combat_data& ship, bool initiative, bool time_warp_only) {
@@ -104,8 +104,8 @@ namespace COMBAT1 {
         return speed;
     }
 
-    int16_t __cdecl Get_Number_Of_Ships_In_Stasis(int16_t source_ship_idx) {
-        return Get_Number_Of_Ships_In_Stasis(game::current_combat, source_ship_idx);
+    int16_t __cdecl Get_Number_Of_Ships_In_Stasis(game::s_combat_context& combat_state, int16_t source_ship_idx) {
+        return Get_Number_Of_Ships_In_Stasis(static_cast<const game::s_combat_context&>(combat_state), source_ship_idx);
     }
 
     int16_t Get_Number_Of_Ships_In_Stasis(const game::s_combat_context& combat, int16_t source_ship_idx) {
@@ -120,8 +120,8 @@ namespace COMBAT1 {
         return count;
     }
 
-    int16_t __cdecl Enemy_Dissipator_Exists(game::owner_slot owner) {
-        return Enemy_Dissipator_Exists(game::current_combat, owner);
+    int16_t __cdecl Enemy_Dissipator_Exists(game::s_combat_context& combat_state, game::owner_slot owner) {
+        return Enemy_Dissipator_Exists(static_cast<const game::s_combat_context&>(combat_state), owner);
     }
 
     bool Enemy_Dissipator_Exists(const game::s_combat_context& combat, game::owner_slot owner) {
@@ -145,7 +145,7 @@ namespace COMBAT1 {
         return true;
     }
 
-    bool __cdecl Weapon_Is_On(int16_t ship_idx, int16_t weapon_idx) {
-        return MOX::combat_data[ship_idx].weapons[weapon_idx].active == 1;
+    bool __cdecl Weapon_Is_On(game::s_combat_context& combat_state, int16_t ship_idx, int16_t weapon_idx) {
+        return combat_state.combat_data[ship_idx].weapons[weapon_idx].active == 1;
     }
 } // namespace COMBAT1

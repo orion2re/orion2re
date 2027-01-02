@@ -122,6 +122,8 @@ namespace INITGAME {
             return false;
         }
         game::Reset_AI_State(owner);
+        owner.combat_progress = {};
+        owner.tactical_combat.reset();
         orion2re::lua::game::Reset_Semantic_State();
         const bool random_player_count =
             num_players == NEW_GAME_RANDOM_PLAYER_COUNT;

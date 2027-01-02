@@ -33,10 +33,12 @@ namespace {
 }
 
 DOCTEST_TEST_CASE("Ship details show nuclear drive speed on support ships") {
+    auto combat_storage = std::make_unique<game::s_combat_context>();
+    auto& combat = *combat_storage;
     s_ship_stats_fixture fixture;
     for (const auto type : {SHIP_TYPE_COLONY, SHIP_TYPE_OUTPOST, SHIP_TYPE_TRANSPORT}) {
         fixture.Ship().d.ship_type = type;
-        COMBINIT::Load_Display_Combat_Ship(fixture.world, fixture.Ship());
+        COMBINIT::Load_Display_Combat_Ship(combat, fixture.world, fixture.Ship());
         DOCTEST_CHECK(MOX::global_combat_data.ship_id == game::id_ship{90000});
         DOCTEST_CHECK(CMBTDRW1::Ship_View_FTL_Speed(fixture.world, MOX::global_combat_data) == 2);
         DOCTEST_CHECK(static_cast<int>(MOX::global_combat_data.current_speed) == 0);
@@ -60,15 +62,17 @@ DOCTEST_TEST_CASE("Ownerless design FTL speed excludes racial bonuses but retain
 }
 
 DOCTEST_TEST_CASE("Ship details reflect the Phase Shifter strategic speed ratio") {
+    auto combat_storage = std::make_unique<game::s_combat_context>();
+    auto& combat = *combat_storage;
     s_ship_stats_fixture fixture;
     fixture.Ship().d.ship_type = SHIP_TYPE_COMBAT;
     SHIPMOVE::phase_shifter_speed_multiplier = {2, 1};
-    COMBINIT::Load_Display_Combat_Ship(fixture.world, fixture.Ship());
+    COMBINIT::Load_Display_Combat_Ship(combat, fixture.world, fixture.Ship());
     auto& display = MOX::global_combat_data;
     DOCTEST_CHECK(CMBTDRW1::Ship_View_FTL_Speed(fixture.world, display) == 2);
 
     struct_::Set_Bit_Field(fixture.Ship().d.special_device_flags, SPECIAL_PHASE_SHIFTER);
-    COMBINIT::Load_Display_Combat_Ship(fixture.world, fixture.Ship());
+    COMBINIT::Load_Display_Combat_Ship(combat, fixture.world, fixture.Ship());
     DOCTEST_CHECK(CMBTDRW1::Ship_View_FTL_Speed(fixture.world, display) == 4);
 
     fixture.player.traits[TRAIT_TRANS_DIMENSIONAL] = 1;

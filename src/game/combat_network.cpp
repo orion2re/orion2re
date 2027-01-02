@@ -25,8 +25,8 @@ namespace COMBAT1 {
             arg1,
             arg2,
             arg3,
-            (int)MOX::combat_turn,
-            MOX::cur_ship,
+            (int)owner.Combat().combat_turn,
+            owner.Combat().cur_ship,
             (int)MOX::cur_ptr);
         auto bytes = NETPROTO::Encode_Tactical_Action(combat_msg);
         return NETMOX::Mox_Send_Message(owner, net_id, TACTICAL_NET_PACKET_ACTION, bytes.data(), bytes.size());

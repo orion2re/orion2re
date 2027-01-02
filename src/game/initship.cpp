@@ -200,7 +200,7 @@ namespace INITSHIP {
             return static_cast<int16_t>(hits);
         }
 
-        void Build_Configured_Antaran_Combat_Ship(const game::s_game_state& world, s_combat_data& unit,
+        void Build_Configured_Antaran_Combat_Ship(game::s_combat_context& combat_state, const game::s_game_state& world, s_combat_data& unit,
             int16_t hull_size, bool in_nebula) {
             int16_t difficulty = world.rules.game_difficulty;
             if (difficulty < GAME_DIFFICULTY_TUTOR ||
@@ -279,7 +279,7 @@ namespace INITSHIP {
 
             ship->combat_speed_base =
                 TECHDATA::drives[ship->ftl_type].combat_speed_min[ship->size_class];
-            CMBTFIR2::Init_Internal_Space(unit, ship->size_class);
+            CMBTFIR2::Init_Internal_Space(combat_state, unit, ship->size_class);
             ship->shield_arc_max = COMBINIT::Calc_Combat_Shield_Max(unit, ship->size_class, in_nebula);
             for (int i = 0; i < 4; ++i) {
                 ship->shield_arc_current[i] = ship->shield_arc_max;
@@ -287,9 +287,9 @@ namespace INITSHIP {
         }
     } // namespace
 
-    void Load_Antaran_Combat_Ship(const game::s_game_state& world, s_combat_data& unit, int16_t hull_size, bool in_nebula) {
+    void Load_Antaran_Combat_Ship(game::s_combat_context& combat_state, const game::s_game_state& world, s_combat_data& unit, int16_t hull_size, bool in_nebula) {
         if (hull_size >= HULL_FRIGATE && hull_size <= HULL_TITAN) {
-            Build_Configured_Antaran_Combat_Ship(world, unit, hull_size, in_nebula);
+            Build_Configured_Antaran_Combat_Ship(combat_state, world, unit, hull_size, in_nebula);
         }
     }
 

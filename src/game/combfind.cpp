@@ -1590,7 +1590,7 @@ namespace COMBFIND {
         }
         combat_in_progress = true;
 
-        COMBINIT::Reset_Satellite_Capture();
+        COMBINIT::Reset_Satellite_Capture_State(&owner.combat_progress.satellite_capture);
 
         game::id_colony colony_idx;
         char msg_buf[200];
@@ -1657,7 +1657,7 @@ namespace COMBFIND {
         }
 
         const int16_t combat_result = (int16_t)result->player_info.combat_result;
-        COMBINIT::Reset_Satellite_Capture();
+        COMBINIT::Reset_Satellite_Capture_State(&owner.combat_progress.satellite_capture);
         combat_in_progress = false;
         return combat_result;
     }
@@ -2428,7 +2428,7 @@ namespace COMBFIND {
 
         if (colony->outpost_flag || attacker == game::NO_PLAYER || world.players[attacker.id].objectives != PLAYER_OBJECTIVE_HUMAN) {
             if (!Resolve_Automated_Colony_Victory(owner, keys, attacking_owner, colony_id, presence,
-                    *results, nullptr, &game::current_combat.satellite_capture)) return;
+                    *results, nullptr, &owner.combat_progress.satellite_capture)) return;
             if (attacker_id == NONPLAYER_SHIP_TYPE_ANTARAN) {
                 auto& nonplayer = search ? search->stars[star_idx].nonplayer : presence.nonplayer;
                 nonplayer &= 0xFE;
@@ -2452,7 +2452,7 @@ namespace COMBFIND {
                     const s_colony_target approved_target{colony_id, planet_idx, star, defender};
                     const auto apply = [&](e_colony_choice choice) {
                         return Apply_Chosen_Colony_Outcome(owner, approved_target, attacker, attackers, choice,
-                            presence, *results, nullptr, &game::current_combat.satellite_capture);
+                            presence, *results, nullptr, &owner.combat_progress.satellite_capture);
                     };
 
                     bool loop_done = false;

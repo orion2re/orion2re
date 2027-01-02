@@ -9,6 +9,8 @@
 
 #include "antaran_progression.h"
 #include "colony_data.h"
+#include "combat_context.h"
+#include "combat_progress.h"
 #include "consts.h"
 #include "council_progression.h"
 #include "event_progression.h"
@@ -122,6 +124,13 @@ namespace game {
     struct s_game {
         s_game_state world;
         std::unique_ptr<s_game_runtime, void (*)(s_game_runtime*)> runtime{nullptr, nullptr};
+        s_combat_progress combat_progress;
+        std::unique_ptr<s_combat_context> tactical_combat;
+
+        s_combat_context& Combat() {
+            if (!tactical_combat) tactical_combat = std::make_unique<s_combat_context>();
+            return *tactical_combat;
+        }
     };
 
 } // namespace game

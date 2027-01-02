@@ -22,15 +22,15 @@ namespace CMBTDRW1 {
     void Draw_Internals_Display(game::s_game& owner, int16_t x_off, int16_t y_off);
     void Full_Draw_Combat_Screen(game::s_game& owner);
     /** Highlights reachable combat-grid cells for the currently selected ship. */
-    void __cdecl Draw_Legal_Boxes();
+    void __cdecl Draw_Legal_Boxes(game::s_combat_context& combat_state);
     /** Draws the compact status panel for the given ship or planet at the requested panel position. */
     void Draw_Ship_Status(game::s_game& owner, int16_t x, int16_t y, int16_t ship_idx);
-    void Draw_Grey_Damage_Bars(const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx);
+    void Draw_Grey_Damage_Bars(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx);
     void Draw_Crew_Level_Stars(game::s_game& owner, int16_t ship_idx, int16_t x, int16_t y);
-    void Draw_Reduced_Combat_Map(const game::s_game_state& world);
-    void Draw_Current_Ship_Blip(const game::s_game_state& world);
+    void Draw_Reduced_Combat_Map(game::s_combat_context& combat_state, const game::s_game_state& world);
+    void Draw_Current_Ship_Blip(game::s_combat_context& combat_state, const game::s_game_state& world);
 
-    void __cdecl Draw_Reduced_Map_Box();
+    void __cdecl Draw_Reduced_Map_Box(game::s_combat_context& combat_state);
 
     void __cdecl Draw_Fake_Combat_Buttons();
 
@@ -45,7 +45,7 @@ namespace CMBTDRW1 {
     void __cdecl Draw_Blip5(int16_t x, int16_t y, int16_t color_base_a, int16_t color_base_b);
 
     /** Draws directional shield-arc labels for the currently selected ship. */
-    void Draw_Shield_Arcs(const game::s_game_state& world);
+    void Draw_Shield_Arcs(game::s_combat_context& combat_state, const game::s_game_state& world);
 
     /** Draws the current weapon list, highlighting legality against the hovered ship or missile target. */
     void Draw_Weapon_Status_Display(game::s_game& owner, int16_t target_ship_idx, int16_t target_missile_idx);
@@ -66,29 +66,29 @@ namespace CMBTDRW1 {
 
     void __cdecl Create_Ship_Darken_Map();
 
-    int16_t Ship_Completely_On_Screen(const game::s_game_state& world, int16_t ship_idx);
+    int16_t Ship_Completely_On_Screen(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx);
 
-    int16_t Relative_Bearing_XY(const game::s_game_state& world, int16_t ship_idx, int16_t target_x, int16_t target_y);
+    int16_t Relative_Bearing_XY(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t target_x, int16_t target_y);
     int16_t Relative_Bearing_From_Center(const s_combat_data& ship, int16_t offset_x, int16_t offset_y,
         int16_t target_x, int16_t target_y);
 
     int16_t Relative_Bearing(const game::s_game_state& world, const game::s_combat_context& combat,
         int16_t ship_a_idx, int16_t ship_b_idx);
 
-    int16_t Ship_On_Screen(const game::s_game_state& world, int16_t ship_idx);
+    int16_t Ship_On_Screen(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx);
 
     /** Draws a combat ship or planet sprite at the supplied screen position. */
-    void Draw_Ship(const game::s_game_state& world, int16_t ship_idx, int16_t draw_x, int16_t draw_y);
+    void Draw_Ship(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t draw_x, int16_t draw_y);
 
-    void Get_Draw_Ship_Offsets(const game::s_game_state& world, int16_t ship_idx, int16_t* out_x, int16_t* out_y);
+    void Get_Draw_Ship_Offsets(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t* out_x, int16_t* out_y);
 
-    void Draw_Ship_To_Bitmap(const game::s_game_state& world, int16_t ship_idx, int16_t layer, int16_t plasma_mode, int16_t plasma_progress);
+    void Draw_Ship_To_Bitmap(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t layer, int16_t plasma_mode, int16_t plasma_progress);
 
     void Draw_Retreating_Ship(game::s_game& owner, int16_t ship_idx);
 
-    void Get_Ship_Center_Draw_XY(const game::s_game_state& world, int16_t combat_idx, int16_t* x_out, int16_t* y_out);
+    void Get_Ship_Center_Draw_XY(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t combat_idx, int16_t* x_out, int16_t* y_out);
 
-    void Get_Ship_Actual_Size(const game::s_game_state& world, int16_t ship_id, int16_t* width, int16_t* height);
+    void Get_Ship_Actual_Size(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_id, int16_t* width, int16_t* height);
 
     uint8_t __cdecl Get_Weapon_Arc(int16_t bearing);
 

@@ -74,8 +74,6 @@ namespace MOX {
     extern int16_t fltscrn_support_button_status;
     extern int16_t fltscrn_combat_button_status;
     extern s_mp_screen* mp_screen;
-    inline auto& player_mode = game::current_combat.player_mode;
-    inline auto& cur_ship = game::current_combat.cur_ship;
     extern game::id_player net_destination;
     extern int16_t done_button;
     extern int16_t msl_impact_warning_button;
@@ -84,14 +82,9 @@ namespace MOX {
     extern int16_t wait_button;
     extern int16_t scan_button;
     extern int16_t missile_field[MAX_COMBAT_FLYERS];
-    inline auto& combat_grid_width = game::current_combat.combat_grid_width;
-    inline auto& combat_grid_height = game::current_combat.combat_grid_height;
-    inline auto& combat_grid = game::current_combat.combat_grid;
     extern int16_t weapon_mod_field_status[WEAPON_MOD_COUNT];
     extern int16_t weapon_button[8];
-    inline auto& ship_turn_order = game::current_combat.ship_turn_order;
     extern int16_t repl_fields[10];
-    inline auto& side_end_of_turn = game::current_combat.side_end_of_turn;
     extern int16_t unused_ship_turn_order_marker;
     extern int16_t design_choice_items[40];
     extern int16_t weapon_mod_fields[WEAPON_MOD_COUNT];
@@ -544,8 +537,6 @@ namespace MOX {
     extern s_animation_header* shield_mask_bitmap[16];
     extern int16_t fighter_beam_type[9];
     extern int16_t fighter_bomb_type[9];
-    inline auto& combat_data = game::current_combat.combat_data;
-    inline auto& missile = game::current_combat.missile;
     extern int16_t missile_hit_radius[6];
     extern s_net_tactical_combat_message new_message;
     extern int16_t gate_icon_field[4];
@@ -561,17 +552,7 @@ namespace MOX {
     extern uint16_t star_fields_dim[6];
 
 
-    inline auto& combat_defender_count = game::current_combat.combat_defender_count;
-    inline auto& combat_attacker_count = game::current_combat.combat_attacker_count;
-    inline auto& qcombat_data = game::current_combat.qcombat_data;
-    inline auto& combat_total_ship_count = game::current_combat.combat_total_ship_count;
-    inline auto& combat_done_waiting = game::current_combat.combat_done_waiting;
     extern s_colors combat_green;
-    inline auto& attacking_faction = game::current_combat.attacking_faction;
-    inline auto& combat_turn = game::current_combat.combat_turn;
-    inline auto& colony_defense_flags = game::current_combat.colony_defense_flags;
-    inline auto& cmbt_colony_id = game::current_combat.cmbt_colony_id;
-    inline auto& defending_faction = game::current_combat.defending_faction;
     extern s_combat_bomb_result combat_bomb_result;
 
     extern s_combat_data global_combat_data;

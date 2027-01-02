@@ -36,11 +36,11 @@ namespace CMBTDRW1 {
         return bearing;
     }
 
-    int16_t Relative_Bearing_XY(const game::s_game_state& world, int16_t ship_idx, int16_t target_x, int16_t target_y) {
+    int16_t Relative_Bearing_XY(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t target_x, int16_t target_y) {
         int16_t off_x;
         int16_t off_y;
-        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &off_x, &off_y);
-        return Relative_Bearing_From_Center(MOX::combat_data[ship_idx], off_x, off_y, target_x, target_y);
+        COMBINIT::Ship_Center_Offsets(world, combat_state, ship_idx, &off_x, &off_y);
+        return Relative_Bearing_From_Center(combat_state.combat_data[ship_idx], off_x, off_y, target_x, target_y);
     }
 
     int16_t Relative_Bearing_From_Center(const s_combat_data& ship, int16_t off_x, int16_t off_y,
@@ -85,12 +85,12 @@ namespace CMBTDRW1 {
         return arc_flags;
     }
 
-    void Get_Draw_Ship_Offsets(const game::s_game_state& world, int16_t ship_idx, int16_t* out_x, int16_t* out_y) {
+    void Get_Draw_Ship_Offsets(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t* out_x, int16_t* out_y) {
         *out_x = 0;
         *out_y = 0;
 
         if (ship_idx == 0) {
-            if (MOX::cmbt_colony_id == game::NO_COLONY) {
+            if (combat_state.cmbt_colony_id == game::NO_COLONY) {
                 *out_x = 7;
                 *out_y = 7;
                 return;
@@ -105,7 +105,7 @@ namespace CMBTDRW1 {
             };
 
             int16_t planet_size =
-                world.planets.at(world.colonies.at(MOX::cmbt_colony_id).planet_id).size;
+                world.planets.at(world.colonies.at(combat_state.cmbt_colony_id).planet_id).size;
             if (planet_size < PLANET_SIZE_TINY ||
                 planet_size >= PLANET_SIZE_COUNT) {
                 return;
@@ -116,9 +116,9 @@ namespace CMBTDRW1 {
             return;
         }
 
-        int8_t facing_dir = MOX::combat_data[ship_idx].facing_dir;
+        int8_t facing_dir = combat_state.combat_data[ship_idx].facing_dir;
 
-        switch ((MOX::combat_data[ship_idx].size_class + 1) / 2) {
+        switch ((combat_state.combat_data[ship_idx].size_class + 1) / 2) {
             case 0:
                 *out_x = -16;
                 *out_y = -16;

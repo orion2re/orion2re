@@ -3,20 +3,20 @@
 
 namespace CMBTMOV1 {
     namespace {
-        bool Tactical_Action_Is_Valid(const s_net_tactical_combat_message* message) {
+        bool Tactical_Action_Is_Valid(game::s_combat_context& combat_state, const s_net_tactical_combat_message* message) {
             const int16_t arg1 = message->arg1;
             switch (message->message_code) {
                 case TACTICAL_NET_MSG_FIRE_WEAPON:
-                    return arg1 >= 0 && arg1 < (message->arg2 == 0 ? MOX::combat_total_ship_count : MAX_COMBAT_FLYERS);
+                    return arg1 >= 0 && arg1 < (message->arg2 == 0 ? combat_state.combat_total_ship_count : MAX_COMBAT_FLYERS);
                 case TACTICAL_NET_MSG_TOGGLE_WEAPON:
                     return arg1 >= 0 && arg1 < 8;
                 case TACTICAL_NET_MSG_MOVE_SHIP:
-                    return arg1 >= 0 && arg1 < MOX::combat_grid_width &&
-                        message->arg2 >= 0 && message->arg2 < MOX::combat_grid_height;
+                    return arg1 >= 0 && arg1 < combat_state.combat_grid_width &&
+                        message->arg2 >= 0 && message->arg2 < combat_state.combat_grid_height;
                 case TACTICAL_NET_MSG_REMOVE_STASIS:
                 case TACTICAL_NET_MSG_SELECT_SHIP:
                 case TACTICAL_NET_MSG_BOARDING_ACTION:
-                    return arg1 >= 0 && arg1 < MOX::combat_total_ship_count;
+                    return arg1 >= 0 && arg1 < combat_state.combat_total_ship_count;
                 case TACTICAL_NET_MSG_SELF_DESTRUCT:
                 case TACTICAL_NET_MSG_AUTO_TURN:
                 case TACTICAL_NET_MSG_SHIP_DONE:
@@ -34,14 +34,14 @@ namespace CMBTMOV1 {
         }
     } // namespace
 
-    void __cdecl Tactical_Combat_Receive_Message(int32_t sender_net_id, uint16_t message_id, int32_t message_size, s_net_tactical_combat_message* message) {
+    void __cdecl Tactical_Combat_Receive_Message(game::s_combat_context& combat_state, int32_t sender_net_id, uint16_t message_id, int32_t message_size, s_net_tactical_combat_message* message) {
         (void)sender_net_id;
         if (message == nullptr || message_size < static_cast<int32_t>(sizeof(message->viewport_x))) return;
 
         if (message_id >= TACTICAL_NET_PACKET_ACTION && message_id < DIP_NET_PACKET_MESSAGE) {
             switch (message_id) {
                 case TACTICAL_NET_PACKET_ACTION:
-                    if (message_size < NETPROTO::TACTICAL_ACTION_BYTES || !Tactical_Action_Is_Valid(message)) {
+                    if (message_size < NETPROTO::TACTICAL_ACTION_BYTES || !Tactical_Action_Is_Valid(combat_state, message)) {
                         NETMOX::Net_Debug_Log("tactical action dropped: invalid packet or arguments");
                         return;
                     }
@@ -55,8 +55,8 @@ namespace CMBTMOV1 {
                         (int)message->arg3,
                         (int)MOX::new_message.message_code,
                         (int)MOX::tactical_net_choice,
-                        (int)MOX::combat_turn,
-                        MOX::cur_ship);
+                        (int)combat_state.combat_turn,
+                        combat_state.cur_ship);
                     if (MOX::new_message.message_code == 0) {
                         struct_::Copy_Structure(&MOX::new_message, message, sizeof(MOX::new_message));
                         MOX::tactical_net_choice = MOX::new_message.message_code;
@@ -77,8 +77,8 @@ namespace CMBTMOV1 {
                     if (player_idx < 0 || player_idx >= 2) break;
                     MOX::auto_combat_flag[player_idx] = 0;
 
-                    if (MOX::cur_ship < 0 || MOX::cur_ship >= MOX::combat_total_ship_count) break;
-                    if (MOX::combat_data[MOX::cur_ship].owner == MOX::attacking_faction) {
+                    if (!combat_state.combat_data || combat_state.cur_ship < 0 || combat_state.cur_ship >= combat_state.combat_total_ship_count) break;
+                    if (combat_state.combat_data[combat_state.cur_ship].owner == combat_state.attacking_faction) {
                         if (player_idx == 0) {
                             MOX::auto_combat = 0;
                             return;
@@ -102,16 +102,16 @@ namespace CMBTMOV1 {
                         "tactical barrier recv sender_net_id=%d local_player=%d turn=%d cur_ship=%d cur_ptr=%d counter_before=%u choice=%d",
                         (int)sender_net_id,
                         (int)legacy_world::Encode_Player_Slot(MOX::local_player),
-                        (int)MOX::combat_turn,
-                        MOX::cur_ship,
+                        (int)combat_state.combat_turn,
+                        combat_state.cur_ship,
                         (int)MOX::cur_ptr,
-                        (unsigned int)MOX::combat_done_waiting,
+                        (unsigned int)combat_state.combat_done_waiting,
                         (int)MOX::tactical_net_choice);
-                    MOX::combat_done_waiting++;
+                    combat_state.combat_done_waiting++;
                     NETMOX::Net_Debug_Log(
                         "tactical barrier queued local_player=%d counter_after=%u",
                         (int)legacy_world::Encode_Player_Slot(MOX::local_player),
-                        (unsigned int)MOX::combat_done_waiting);
+                        (unsigned int)combat_state.combat_done_waiting);
                     return;
 
                 case TACTICAL_NET_PACKET_INIT_SYNC:

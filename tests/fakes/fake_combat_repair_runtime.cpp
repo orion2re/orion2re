@@ -59,9 +59,9 @@ namespace TEST_COMBAT_REPAIR {
         return key;
     }
 
-    void Reset_(game::s_game_state& world) {
-        game::current_combat.combat_data = ::combat_data;
-        game::current_combat.missile = missiles;
+    void Reset_(game::s_combat_context& combat_state, game::s_game_state& world) {
+        combat_state.combat_data = ::combat_data;
+        combat_state.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
         memset(engineer_bonus, 0, sizeof(engineer_bonus));
@@ -84,14 +84,14 @@ namespace TEST_COMBAT_REPAIR {
         round_trace.clear();
         round_winner = 0;
 
-        MOX::combat_total_ship_count = 2;
+        combat_state.combat_total_ship_count = 2;
         test_stars::Resize(2, world);
         world.player_count = 2;
-        MOX::attacking_faction = game::owner_slot{0};
-        MOX::defending_faction = game::owner_slot{1};
+        combat_state.attacking_faction = game::owner_slot{0};
+        combat_state.defending_faction = game::owner_slot{1};
         MOX::local_player = game::id_player{0};
         MOX::net_flag = 0;
-        MOX::cmbt_colony_id = game::NO_COLONY;
+        combat_state.cmbt_colony_id = game::NO_COLONY;
         MOX::bio_weapon_flag = 0;
         combat_data[0].owner = game::owner_slot{0};
         combat_data[1].owner = game::owner_slot{1};
@@ -99,15 +99,14 @@ namespace TEST_COMBAT_REPAIR {
         combat_data[1].stasis_source_idx = COMBAT_SHIP_NONE;
         combat_data[0].black_hole_source_idx = COMBAT_SHIP_NONE;
         combat_data[1].black_hole_source_idx = COMBAT_SHIP_NONE;
-        MOX::combat_grid_width = ORIGINAL_COMBAT_GRID_WIDTH;
-        MOX::combat_grid_height = ORIGINAL_COMBAT_GRID_HEIGHT;
+        combat_state.combat_grid_width = ORIGINAL_COMBAT_GRID_WIDTH;
+        combat_state.combat_grid_height = ORIGINAL_COMBAT_GRID_HEIGHT;
         MOX::combat_init = 0;
         COMBINIT::amoeba_regeneration = 0;
         COMBINIT::crystal_keep = 0;
         COMBINIT::satellite_capture_enabled = 0;
         COMBINIT::real_attack_flag = 0;
         COMBINIT::repair_rate = {10, 20, 20};
-        COMBINIT::Reset_Satellite_Capture();
     }
 
     void Set_Zero_Speed_Unload_(game::s_game_state& world) {
@@ -160,7 +159,7 @@ namespace TEST_COMBAT_REPAIR {
         return repair_amount[ship_idx];
     }
 
-    void Set_Black_Hole_Target_(int16_t ship_idx, int8_t owner, bool time_warp) {
+    void Set_Black_Hole_Target_(game::s_combat_context& combat_state, int16_t ship_idx, int8_t owner, bool time_warp) {
         s_combat_data& ship = combat_data[ship_idx];
         ship.owner = game::owner_slot{static_cast<int>(owner)};
         ship.stasis_source_idx = COMBAT_SHIP_NONE;
@@ -169,7 +168,7 @@ namespace TEST_COMBAT_REPAIR {
         if (time_warp) {
             Set_Special_(ship_idx, SPECIAL_TIME_WARP_FACILITATOR);
         }
-        MOX::combat_total_ship_count = 4;
+        combat_state.combat_total_ship_count = 4;
     }
 
     void Enable_Initiative_() {
@@ -192,7 +191,7 @@ namespace TEST_COMBAT_REPAIR {
         return combat_data[ship_idx].black_hole_source_idx;
     }
 
-    void Set_Maintenance_Ship_(int16_t ship_idx, bool time_warp) {
+    void Set_Maintenance_Ship_(game::s_combat_context& combat_state, int16_t ship_idx, bool time_warp) {
         s_combat_data& ship = combat_data[ship_idx];
         ship.owner = game::owner_slot{0};
         ship.unit_status = 0;
@@ -204,7 +203,7 @@ namespace TEST_COMBAT_REPAIR {
         if (time_warp) {
             Set_Special_(ship_idx, SPECIAL_TIME_WARP_FACILITATOR);
         }
-        MOX::combat_total_ship_count = 3;
+        combat_state.combat_total_ship_count = 3;
     }
 
     int16_t Shield_Arc_Total_(int16_t ship_idx) {
@@ -217,10 +216,10 @@ namespace TEST_COMBAT_REPAIR {
 }
 
 namespace TEST_COMBINIT {
-    void Trace_Live_Round_(int16_t winner) {
+    void Trace_Live_Round_(game::s_combat_context& combat_state, int16_t winner) {
         record_round = true;
         round_winner = winner;
-        MOX::combat_turn = 0;
+        combat_state.combat_turn = 0;
         MOX::super_fast_flag = 1;
         combat_data[0].unit_status = 5;
     }
@@ -241,13 +240,13 @@ namespace TEST_COMBINIT {
         return missiles[0].is_active;
     }
 
-    void Set_Depleted_Fighter_Garrison_() {
+    void Set_Depleted_Fighter_Garrison_(game::s_combat_context& combat_state) {
         combat_data[0].unit_status = 0;
         combat_data[0].weapons[0].weapon_id = WEAPON_INTERCEPTOR;
         combat_data[0].weapons[0].count = 0;
         combat_data[0].weapons[0].ammo = 0;
         TECHDATA::weapons[WEAPON_INTERCEPTOR].type = WEAPON_TYPE_FIGHTER;
-        MOX::combat_turn = 10;
+        combat_state.combat_turn = 10;
         COMBINIT::ground_defense.garrison_interceptors = 5;
         COMBINIT::ground_defense.garrison_ammo = 2;
         COMBINIT::ground_defense.garrison_turns_to_replace = 10;
@@ -261,14 +260,14 @@ namespace TEST_COMBINIT {
         return combat_data[0].weapons[0].ammo;
     }
 
-    void Set_Captured_Ship_(game::s_game_state& world,
+    void Set_Captured_Ship_(game::s_combat_context& combat_state, game::s_game_state& world,
         int8_t owner, uint8_t previous_owner, uint8_t strategic_speed) {
         auto ships = test_ships::Rows(world);
         combat_data[1] = {};
         ships[0] = {};
 
-        MOX::attacking_faction = game::owner_slot{static_cast<int>(owner)};
-        MOX::defending_faction = game::owner_slot{static_cast<int>(previous_owner)};
+        combat_state.attacking_faction = game::owner_slot{static_cast<int>(owner)};
+        combat_state.defending_faction = game::owner_slot{static_cast<int>(previous_owner)};
 
         combat_data[1].owner = game::owner_slot{static_cast<int>(owner)};
         combat_data[1].previous_owner = game::owner_slot{static_cast<int>(previous_owner)};
@@ -301,19 +300,19 @@ namespace TEST_COMBINIT {
         return MOX::cur_combat_x;
     }
 
-    void Set_Defender_Recaptured_Satellite_(game::s_game_state& world) {
-        MOX::cmbt_colony_id = game::id_colony{0};
+    void Set_Defender_Recaptured_Satellite_(game::s_combat_context& combat_state, game::s_game_state& world) {
+        combat_state.cmbt_colony_id = game::id_colony{0};
         test_colonies::Record(0, world).buildings[BUILDING_STAR_BASE] = 1;
         combat_data[1] = {};
-        combat_data[1].owner = MOX::defending_faction;
+        combat_data[1].owner = combat_state.defending_faction;
         combat_data[1].ship_id = game::NO_SHIP;
         combat_data[1].ftl_type = DRIVE_NO_DRIVE;
         combat_data[1].unit_status = 0;
     }
 
-    void Set_Attacker_Captured_Satellite_(game::s_game_state& world, bool destroyed) {
-        Set_Defender_Recaptured_Satellite_(world);
-        combat_data[1].owner = MOX::attacking_faction;
+    void Set_Attacker_Captured_Satellite_(game::s_combat_context& combat_state, game::s_game_state& world, bool destroyed) {
+        Set_Defender_Recaptured_Satellite_(combat_state, world);
+        combat_data[1].owner = combat_state.attacking_faction;
         if (destroyed) {
             combat_data[1].unit_status = 5;
         }
@@ -342,8 +341,8 @@ namespace TEST_COMBINIT {
         return combat_data[0].weapons[0].ammo;
     }
 
-    void Set_Black_Hole_Target_(int16_t ship_idx, int8_t owner, bool time_warp) {
-        TEST_COMBAT_REPAIR::Set_Black_Hole_Target_(ship_idx, owner, time_warp);
+    void Set_Black_Hole_Target_(game::s_combat_context& combat_state, int16_t ship_idx, int8_t owner, bool time_warp) {
+        TEST_COMBAT_REPAIR::Set_Black_Hole_Target_(combat_state, ship_idx, owner, time_warp);
     }
 
     void Enable_Initiative_() {
@@ -366,8 +365,8 @@ namespace TEST_COMBINIT {
         return TEST_COMBAT_REPAIR::Black_Hole_Source_(ship_idx);
     }
 
-    void Set_Maintenance_Ship_(int16_t ship_idx, bool time_warp) {
-        TEST_COMBAT_REPAIR::Set_Maintenance_Ship_(ship_idx, time_warp);
+    void Set_Maintenance_Ship_(game::s_combat_context& combat_state, int16_t ship_idx, bool time_warp) {
+        TEST_COMBAT_REPAIR::Set_Maintenance_Ship_(combat_state, ship_idx, time_warp);
     }
 
     int16_t Shield_Arc_Total_(int16_t ship_idx) {
@@ -378,7 +377,7 @@ namespace TEST_COMBINIT {
         return TEST_COMBAT_REPAIR::Repair_Count_(ship_idx);
     }
 
-    void Set_Deployment_Fleet_(game::s_game_state& world,
+    void Set_Deployment_Fleet_(game::s_combat_context& combat_state, game::s_game_state& world,
         int16_t attacker_count,
         int16_t defender_count,
         int8_t size_class,
@@ -390,7 +389,7 @@ namespace TEST_COMBINIT {
             combat_data[combat_idx].ftl_type = DRIVE_NO_DRIVE;
             combat_data[combat_idx].size_class = SHIP_SIZE_HUGE;
             ++combat_idx;
-            MOX::cmbt_colony_id = game::id_colony{0};
+            combat_state.cmbt_colony_id = game::id_colony{0};
             test_colonies::Record(0, world).planet_id = game::id_planet{0};
             test_planets::Record(0, world).size = PLANET_SIZE_MEDIUM;
         }
@@ -407,7 +406,7 @@ namespace TEST_COMBINIT {
             combat_data[combat_idx].size_class = size_class;
             ++combat_idx;
         }
-        MOX::combat_total_ship_count = combat_idx;
+        combat_state.combat_total_ship_count = combat_idx;
     }
 
     void Set_Combat_Planet_Size_(int8_t size_class) {
@@ -418,11 +417,11 @@ namespace TEST_COMBINIT {
         return combat_data[0].size_class;
     }
 
-    int Count_Ships_At_(int8_t owner, int8_t x, int8_t y) {
+    int Count_Ships_At_(game::s_combat_context& combat_state, int8_t owner, int8_t x, int8_t y) {
         int count = 0;
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
+        for (int16_t i = 1; i < combat_state.combat_total_ship_count; ++i) {
             const s_combat_data* ship = &combat_data[i];
-            if (!COMBINIT::Is_Combat_Satellite(ship) &&
+            if (!COMBINIT::Is_Combat_Satellite(combat_state, ship) &&
                 ship->owner.code == owner &&
                 ship->x == x &&
                 ship->y == y) {
@@ -432,20 +431,20 @@ namespace TEST_COMBINIT {
         return count;
     }
 
-    bool Defender_Placements_Are_Valid_(const game::s_game_state& world) {
+    bool Defender_Placements_Are_Valid_(game::s_combat_context& combat_state, const game::s_game_state& world) {
         int16_t stationary_ship_idx = -1;
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-            if (COMBINIT::Is_Combat_Satellite(&combat_data[i])) {
+        for (int16_t i = 1; i < combat_state.combat_total_ship_count; ++i) {
+            if (COMBINIT::Is_Combat_Satellite(combat_state, &combat_data[i])) {
                 stationary_ship_idx = i;
                 break;
             }
         }
 
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
+        for (int16_t i = 1; i < combat_state.combat_total_ship_count; ++i) {
             const s_combat_data* ship = &combat_data[i];
-            if (!COMBINIT::Is_Combat_Satellite(ship) &&
-                ship->owner != MOX::attacking_faction &&
-                COMBINIT::Ship_Can_Deploy_At(world,
+            if (!COMBINIT::Is_Combat_Satellite(combat_state, ship) &&
+                ship->owner != combat_state.attacking_faction &&
+                COMBINIT::Ship_Can_Deploy_At(combat_state, world,
                     ship->x, ship->y, stationary_ship_idx) == 0) {
                 return false;
             }
@@ -493,23 +492,23 @@ namespace COMBAT1 {
         return 0;
     }
 
-    void Update_Phasing_Cloak_Timers(game::s_game&, game::s_combat_context&, bool warp) {
-        Trace_Round(warp ? "maintain warp" : "finish " + std::to_string(MOX::combat_turn));
+    void Update_Phasing_Cloak_Timers(game::s_game&, game::s_combat_context& combat_state, bool warp) {
+        Trace_Round(warp ? "maintain warp" : "finish " + std::to_string(combat_state.combat_turn));
     }
 
     void Do_Combat_Turn(game::s_game&, game::owner_slot owner, int16_t warp) {
         Trace_Round(std::string(warp ? "pass warp " : "pass ") + std::to_string(owner.code));
     }
 
-    int16_t Check_For_Winner(const game::s_game_state&) {
+    int16_t Check_For_Winner(game::s_combat_context& combat_state, const game::s_game_state&) {
         Trace_Round("winner");
         return round_winner;
     }
 
-    void Assign_Combat_Grids(const game::s_game_state&, int16_t) {
+    void Assign_Combat_Grids(game::s_combat_context& combat_state, const game::s_game_state&, int16_t) {
     }
 
-    void Add_Tactical_Combat_Fields(const game::s_game_state&) {
+    void Add_Tactical_Combat_Fields(game::s_combat_context& combat_state, const game::s_game_state&) {
     }
 }
 
@@ -567,26 +566,26 @@ namespace struct_ {
 }
 
 namespace CMBTMOV1 {
-    int8_t __cdecl Ship_Is_In_Stasis(int16_t ship_idx) {
-        return MOX::combat_data[ship_idx].stasis_source_idx != COMBAT_SHIP_NONE;
+    int8_t __cdecl Ship_Is_In_Stasis(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return combat_state.combat_data[ship_idx].stasis_source_idx != COMBAT_SHIP_NONE;
     }
 
 
-    bool __cdecl Ship_In_Black_Hole(int16_t ship_idx) {
-        return MOX::combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
+    bool __cdecl Ship_In_Black_Hole(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return combat_state.combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
     }
 }
 
 namespace CMBTFIRE {
-    void Destroy_Ship(game::s_game&, int16_t ship_idx, int16_t, int16_t, int16_t) {
+    void Destroy_Ship(game::s_combat_context& combat_state, game::s_game&, int16_t ship_idx, int16_t, int16_t, int16_t) {
         Trace_Round("collapse " + std::to_string(ship_idx));
         destroyed[ship_idx] = true;
         destroyed_with_black_hole_state[ship_idx] =
-            MOX::combat_data[ship_idx].black_hole_flag == 3 &&
-            MOX::combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
-        MOX::combat_data[ship_idx].unit_status = 5;
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-            MOX::combat_data[i].black_hole_source_idx = COMBAT_SHIP_NONE;
+            combat_state.combat_data[ship_idx].black_hole_flag == 3 &&
+            combat_state.combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
+        combat_state.combat_data[ship_idx].unit_status = 5;
+        for (int16_t i = 1; i < combat_state.combat_total_ship_count; ++i) {
+            combat_state.combat_data[i].black_hole_source_idx = COMBAT_SHIP_NONE;
         }
     }
 }
@@ -614,10 +613,10 @@ namespace CMBTFIR2 {
         repair_amount[ship_idx] = amount;
     }
 
-    void __cdecl Init_Internal_Space(s_combat_data*) {
+    void __cdecl Init_Internal_Space(game::s_combat_context& combat_state, s_combat_data*) {
     }
 
-    void Init_Internal_Space(s_combat_data& unit, int16_t) { Init_Internal_Space(&unit); }
+    void Init_Internal_Space(game::s_combat_context& combat_state, s_combat_data& unit, int16_t) { Init_Internal_Space(combat_state, &unit); }
 }
 
 namespace CMBTAI {

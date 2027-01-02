@@ -1744,6 +1744,10 @@ DOCTEST_TEST_CASE("detached save captures its owner and a late load failure rest
         return bytes;
     };
     const auto before = capture_live();
+    constexpr game::id_colony pending_capture{42};
+    owner->combat_progress.satellite_capture = {pending_capture, BUILDING_STAR_BASE};
+    owner->combat_progress.artemis_random_seed = 12345u;
+    DOCTEST_CHECK(capture_live() == before);
     std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
     SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test save overflow");
     std::string error;
@@ -1769,10 +1773,14 @@ DOCTEST_TEST_CASE("detached save captures its owner and a late load failure rest
     DOCTEST_CHECK_MESSAGE(error.find(TEST_CONFIG_SNAPSHOT::reapply_error) != std::string::npos, error);
     DOCTEST_CHECK(game::current_session == live_session);
     DOCTEST_CHECK(capture_live() == before);
+    DOCTEST_CHECK(owner->combat_progress.satellite_capture.colony_idx == pending_capture);
+    DOCTEST_CHECK(owner->combat_progress.artemis_random_seed == 12345u);
 
     TEST_CONFIG_SNAPSHOT::reapply_succeeds = true;
     const bool loaded = load();
     DOCTEST_REQUIRE_MESSAGE(loaded, error);
+    DOCTEST_CHECK(owner->combat_progress.satellite_capture.colony_idx == game::NO_COLONY);
+    DOCTEST_CHECK_FALSE(owner->combat_progress.artemis_random_seed.has_value());
     DOCTEST_CHECK(live.stars == source.stars);
     DOCTEST_CHECK(live.planets == source.planets);
     DOCTEST_CHECK(live.stardate == source.stardate);

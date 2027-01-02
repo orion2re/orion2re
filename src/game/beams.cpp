@@ -239,15 +239,15 @@ namespace BEAMS {
         }
     }
 
-    void Add_Damage_Indicator_For_Ship(const game::s_game_state& world, int16_t dx, int16_t dy, int16_t ship_idx, uint8_t side, int16_t total_damage, int16_t struct_damage) {
+    void Add_Damage_Indicator_For_Ship(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t dx, int16_t dy, int16_t ship_idx, uint8_t side, int16_t total_damage, int16_t struct_damage) {
         int16_t x_center;
         int16_t y_center;
         int16_t size_offset;
 
         // Size class: 0=Tiny, 1=Small, 2=Medium, 3=Large, 4=Huge, 5=Titan/Starbase
-        size_offset = (int16_t)MOX::combat_data[ship_idx].size_class * 8;
+        size_offset = (int16_t)combat_state.combat_data[ship_idx].size_class * 8;
 
-        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &x_center, &y_center);
+        COMBINIT::Ship_Center_Offsets(world, combat_state, ship_idx, &x_center, &y_center);
 
         x_center += dx;
         y_center += dy;
@@ -264,14 +264,14 @@ namespace BEAMS {
     }
 
     void Draw_Shield_Hit_Once_Through(game::s_game& owner, int16_t ship_idx, int16_t hit_rotation, int16_t draw_x, int16_t draw_y) {
-        int8_t size_class = MOX::combat_data[ship_idx].size_class;
+        int8_t size_class = owner.Combat().combat_data[ship_idx].size_class;
         int16_t shield_size = Ship_Size_To_Shield_Size(size_class);
 
         int16_t shield_status = 0;
         int16_t offset_x;
         int16_t offset_y;
 
-        COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, ship_idx, &offset_x, &offset_y);
+        COMBINIT::Ship_Center_Offsets(owner.world, owner.Combat(), ship_idx, &offset_x, &offset_y);
 
         int16_t shield_size2 = Ship_Size_To_Shield_Size(size_class);
         int16_t shield_radius = shield_diameters[shield_size2] / 2;
@@ -293,7 +293,7 @@ namespace BEAMS {
                 video::Clip_On();
 
                 if (ship_idx == MOX::dont_draw_ship) {
-                    CMBTDRW1::Draw_Ship(owner.world, ship_idx, draw_x - offset_x, draw_y - offset_y);
+                    CMBTDRW1::Draw_Ship(owner.Combat(), owner.world, ship_idx, draw_x - offset_x, draw_y - offset_y);
                 }
 
                 Adjust_Shield_Display_Status(&shield_status);
@@ -502,11 +502,11 @@ namespace BEAMS {
         int16_t shield_size;
 
         if (ship_idx != 0) {
-            shield_size_class = MOX::combat_data[ship_idx].size_class;
+            shield_size_class = owner.Combat().combat_data[ship_idx].size_class;
             shield_size = BEAMS::Ship_Size_To_Shield_Size(shield_size_class);
         } else {
-            shield_size_class = MOX::combat_data[0].size_class + 6;
-            shield_size = BEAMS::Planet_Size_To_Shield_Size(COMBINIT::Combat_Planet_Size(world));
+            shield_size_class = owner.Combat().combat_data[0].size_class + 6;
+            shield_size = BEAMS::Planet_Size_To_Shield_Size(COMBINIT::Combat_Planet_Size(owner.Combat(), world));
         }
 
         uint8_t diam = BEAMS::shield_diameters[shield_size];
@@ -585,18 +585,18 @@ namespace BEAMS {
         }
 
         if (ship_idx == 0) {
-            int16_t current_shield_size = BEAMS::Planet_Size_To_Shield_Size(COMBINIT::Combat_Planet_Size(world));
+            int16_t current_shield_size = BEAMS::Planet_Size_To_Shield_Size(COMBINIT::Combat_Planet_Size(owner.Combat(), world));
             uint8_t diam2 = BEAMS::shield_diameters[current_shield_size];
 
             int16_t c_cx, c_cy;
-            COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &c_cx, &c_cy);
+            COMBINIT::Ship_Center_Offsets(world, owner.Combat(), ship_idx, &c_cx, &c_cy);
 
             int16_t half_diam2 = diam2 / 2;
             int16_t x_offset = half_diam2 - c_cx;
             int16_t y_offset = half_diam2 - c_cy;
 
             int16_t s_cx, s_cy;
-            CMBTDRW1::Get_Draw_Ship_Offsets(world, ship_idx, &s_cx, &s_cy);
+            CMBTDRW1::Get_Draw_Ship_Offsets(owner.Combat(), world, ship_idx, &s_cx, &s_cy);
 
             int16_t draw_x = x + x_offset + s_cx;
             int16_t draw_y = y + y_offset + s_cy;
@@ -618,20 +618,20 @@ namespace BEAMS {
 
             animate::Draw(draw_x, draw_y, sprite2);
         } else {
-            CMBTDRW1::Draw_Ship_To_Bitmap(world, ship_idx, 0, 0, 0);
+            CMBTDRW1::Draw_Ship_To_Bitmap(owner.Combat(), world, ship_idx, 0, 0, 0);
 
-            int16_t current_shield_size = BEAMS::Ship_Size_To_Shield_Size(MOX::combat_data[ship_idx].size_class);
+            int16_t current_shield_size = BEAMS::Ship_Size_To_Shield_Size(owner.Combat().combat_data[ship_idx].size_class);
             uint8_t diam2 = BEAMS::shield_diameters[current_shield_size];
 
             int16_t c_cx, c_cy;
-            COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &c_cx, &c_cy);
+            COMBINIT::Ship_Center_Offsets(world, owner.Combat(), ship_idx, &c_cx, &c_cy);
 
             int16_t half_diam2 = diam2 / 2;
             int16_t x_offset = half_diam2 - c_cx;
             int16_t y_offset = half_diam2 - c_cy;
 
             int16_t s_cx, s_cy;
-            CMBTDRW1::Get_Draw_Ship_Offsets(world, ship_idx, &s_cx, &s_cy);
+            CMBTDRW1::Get_Draw_Ship_Offsets(owner.Combat(), world, ship_idx, &s_cx, &s_cy);
 
             int16_t draw_x = x + x_offset + s_cx;
             int16_t draw_y = y + y_offset + s_cy;
@@ -1211,13 +1211,13 @@ namespace BEAMS {
         }
     }
 
-    void Get_Beam_Target_Visuals(int16_t target_id, bool is_non_ship_target, int16_t* facing, int16_t* size_class) {
+    void Get_Beam_Target_Visuals(game::s_combat_context& combat_state, int16_t target_id, bool is_non_ship_target, int16_t* facing, int16_t* size_class) {
         // Projectile impacts stay small and directionless, including after the stack is removed.
         *facing = 0;
         *size_class = 0;
         if (!is_non_ship_target) {
-            *facing = MOX::combat_data[target_id].facing_dir;
-            *size_class = MOX::combat_data[target_id].size_class;
+            *facing = combat_state.combat_data[target_id].facing_dir;
+            *size_class = combat_state.combat_data[target_id].size_class;
         }
     }
 
@@ -1263,19 +1263,19 @@ namespace BEAMS {
         Reset_Beam_Swapping_Colors();
 
         if (fx_entries[0].weapon_id == 0x2e || TECHDATA::weapons[fx_entries[0].weapon_id].type == 0) {
-            int16_t attacker_facing_dir = MOX::combat_data[attacker_ship_id].facing_dir;
+            int16_t attacker_facing_dir = owner.Combat().combat_data[attacker_ship_id].facing_dir;
             int16_t target_facing_dir;
             int16_t target_size_class;
-            Get_Beam_Target_Visuals(target_id, is_non_ship_target != 0, &target_facing_dir, &target_size_class);
+            Get_Beam_Target_Visuals(owner.Combat(), target_id, is_non_ship_target != 0, &target_facing_dir, &target_size_class);
 
             int16_t attacker_center_x, attacker_center_y;
-            COMBINIT::Ship_Center_Offsets(world, game::current_combat, attacker_ship_id, &attacker_center_x, &attacker_center_y);
+            COMBINIT::Ship_Center_Offsets(world, owner.Combat(), attacker_ship_id, &attacker_center_x, &attacker_center_y);
             attacker_center_x += attacker_x;
             attacker_center_y += attacker_y;
 
             int16_t target_center_x, target_center_y;
             if (is_non_ship_target == 0) {
-                COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_id, &target_center_x, &target_center_y);
+                COMBINIT::Ship_Center_Offsets(world, owner.Combat(), target_id, &target_center_x, &target_center_y);
                 target_center_x += target_x;
                 target_center_y += target_y;
             } else {
@@ -1301,10 +1301,10 @@ namespace BEAMS {
                 video::Clip_On();
 
                 if (MOX::dont_draw_ship == target_id && is_non_ship_target == 0) {
-                    CMBTDRW1::Draw_Ship(world, target_id, target_x, target_y);
+                    CMBTDRW1::Draw_Ship(owner.Combat(), world, target_id, target_x, target_y);
                 }
                 if (MOX::dont_draw_ship == attacker_ship_id) {
-                    CMBTDRW1::Draw_Ship(world, attacker_ship_id, attacker_x, attacker_y);
+                    CMBTDRW1::Draw_Ship(owner.Combat(), world, attacker_ship_id, attacker_x, attacker_y);
                 }
 
                 for (int16_t i = 0; i < 2; ++i) {
@@ -1313,14 +1313,14 @@ namespace BEAMS {
                         s_beam_fx_entry* fx = &fx_entries[current_fx];
                         int16_t weapon_id = fx->weapon_id;
                         int16_t shot_count = fx->shot_count;
-                        int16_t attacker_picture_num = MOX::combat_data[attacker_ship_id].picture_num;
-                        const auto attacker_owner = MOX::combat_data[attacker_ship_id].owner;
+                        int16_t attacker_picture_num = owner.Combat().combat_data[attacker_ship_id].picture_num;
+                        const auto attacker_owner = owner.Combat().combat_data[attacker_ship_id].owner;
 
                         int16_t target_bearing;
                         if (is_non_ship_target == 0) {
-                            target_bearing = CMBTDRW1::Relative_Bearing(world, game::current_combat, attacker_ship_id, target_id);
+                            target_bearing = CMBTDRW1::Relative_Bearing(world, owner.Combat(), attacker_ship_id, target_id);
                         } else {
-                            target_bearing = CMBTDRW1::Relative_Bearing_XY(world, attacker_ship_id, target_x, target_y);
+                            target_bearing = CMBTDRW1::Relative_Bearing_XY(owner.Combat(), world, attacker_ship_id, target_x, target_y);
                         }
                         target_bearing = CMBTFIRE::Facing_Shield(target_bearing);
 
@@ -1336,7 +1336,7 @@ namespace BEAMS {
                             if (fx->result_flags == 0 && fx->special_flag == 0 && fx->is_damage_entry == 0) {
                                 if (target_id != 0) {
                                     if (is_non_ship_target == 0) {
-                                        int16_t shield_size = Ship_Size_To_Shield_Size(MOX::combat_data[target_id].size_class);
+                                        int16_t shield_size = Ship_Size_To_Shield_Size(owner.Combat().combat_data[target_id].size_class);
                                         int16_t max_radius = ship_range / 2;
                                         int16_t shield_radius = shield_diameters[shield_size] / 2;
                                         if (shield_radius <= max_radius) {
@@ -1400,7 +1400,7 @@ namespace BEAMS {
                                 if (attacker_ship_id > 0) {
                                     FIREPTS::Calc_FP_Offsets(world, &fp_x, &fp_y, weapon_id, shot_count, attacker_owner, attacker_picture_num, (uint8_t)attacker_facing_dir, (uint8_t)target_bearing, fp_idx_val);
                                 }
-                                Fire_Weapon(attacker_center_x + fp_x, attacker_center_y + fp_y, target_center_x + rand_offsets[i + 2], target_center_y + rand_offsets[i], attacker_facing_dir, target_facing_dir, fx->weapon_id, frame_idx[i], i, target_size_class, fx->result_flags, fx->special_flag, is_non_ship_target, fp_idx_val, g_reflection_state_flag, MOX::combat_data[attacker_ship_id].size_class, fx->specials, 1);
+                                Fire_Weapon(attacker_center_x + fp_x, attacker_center_y + fp_y, target_center_x + rand_offsets[i + 2], target_center_y + rand_offsets[i], attacker_facing_dir, target_facing_dir, fx->weapon_id, frame_idx[i], i, target_size_class, fx->result_flags, fx->special_flag, is_non_ship_target, fp_idx_val, g_reflection_state_flag, owner.Combat().combat_data[attacker_ship_id].size_class, fx->specials, 1);
                             }
                         }
                     }
@@ -1475,10 +1475,10 @@ namespace BEAMS {
                                             graphics::Set_Window(0, 0, 0x27f, 0x15e);
                                             video::Clip_On();
                                             if (MOX::dont_draw_ship == target_id && is_non_ship_target == 0) {
-                                                CMBTDRW1::Draw_Ship(world, target_id, target_x, target_y);
+                                                CMBTDRW1::Draw_Ship(owner.Combat(), world, target_id, target_x, target_y);
                                             }
                                             if (MOX::dont_draw_ship == attacker_ship_id) {
-                                                CMBTDRW1::Draw_Ship(world, attacker_ship_id, attacker_x, attacker_y);
+                                                CMBTDRW1::Draw_Ship(owner.Combat(), world, attacker_ship_id, attacker_x, attacker_y);
                                             }
                                         } else {
                                             current_fx_idx[i] = (int16_t)0xfc18;
@@ -1533,23 +1533,23 @@ namespace BEAMS {
                     }
 
                     if (target_id == 0) {
-                        int16_t shield_size = Planet_Size_To_Shield_Size(COMBINIT::Combat_Planet_Size(world));
+                        int16_t shield_size = Planet_Size_To_Shield_Size(COMBINIT::Combat_Planet_Size(owner.Combat(), world));
                         int16_t shield_diam = shield_diameters[shield_size];
                         int16_t draw_facing = shield_hit_draw_facing;
-                        int16_t hit_facing = Get_SFX_Draw_Shield_Facing2(world, attacker_ship_id, target_id);
+                        int16_t hit_facing = Get_SFX_Draw_Shield_Facing2(owner.Combat(), world, attacker_ship_id, target_id);
                         int16_t max_radius = shield_diam / 2;
                         int16_t dx = target_center_x - max_radius;
                         int16_t dy = target_center_y - max_radius;
                         Draw_Shield_Hit(owner, dx, dy, target_id, shield_special != 0, 0, hit_facing, (int16_t)draw_facing);
                     } else {
-                        int16_t shield_size = Ship_Size_To_Shield_Size(MOX::combat_data[target_id].size_class);
+                        int16_t shield_size = Ship_Size_To_Shield_Size(owner.Combat().combat_data[target_id].size_class);
                         int16_t shield_diam = shield_diameters[shield_size];
                         int16_t specials = 0;
                         if (current_fx_idx[0] > -1) {
                             specials = fx_entries[current_fx_idx[0]].specials & 0x100;
                         }
                         int16_t draw_facing = shield_hit_draw_facing;
-                        int16_t hit_facing = Get_SFX_Draw_Shield_Facing2(world, attacker_ship_id, target_id);
+                        int16_t hit_facing = Get_SFX_Draw_Shield_Facing2(owner.Combat(), world, attacker_ship_id, target_id);
                         int16_t max_radius = shield_diam / 2;
                         int16_t dx = target_center_x - max_radius;
                         int16_t dy = target_center_y - max_radius;
@@ -1560,27 +1560,27 @@ namespace BEAMS {
                         if (g_reflection_state_flag == 2) {
                             Adjust_Reflection_Field_Display_Status(&reflection_field_hit_draw_facing);
                             int16_t refl_center_x, refl_center_y;
-                            COMBINIT::Ship_Center_Offsets(world, game::current_combat, attacker_ship_id, &refl_center_x, &refl_center_y);
+                            COMBINIT::Ship_Center_Offsets(world, owner.Combat(), attacker_ship_id, &refl_center_x, &refl_center_y);
                             refl_center_x += attacker_x;
                             refl_center_y += attacker_y;
-                            int16_t shield_size = Ship_Size_To_Shield_Size(MOX::combat_data[attacker_ship_id].size_class);
+                            int16_t shield_size = Ship_Size_To_Shield_Size(owner.Combat().combat_data[attacker_ship_id].size_class);
                             int16_t refl_diam = reflection_field_diameters[shield_size];
                             int16_t draw_facing = reflection_field_hit_draw_facing;
-                            int16_t hit_facing = Get_SFX_Draw_Shield_Facing2(world, target_id, attacker_ship_id);
+                            int16_t hit_facing = Get_SFX_Draw_Shield_Facing2(owner.Combat(), world, target_id, attacker_ship_id);
                             int16_t refl_radius = refl_diam / 2;
-                            Draw_Reflection_Field_Hit(refl_center_x - refl_radius, refl_center_y - refl_radius, MOX::combat_data[attacker_ship_id].size_class, hit_facing, draw_facing);
+                            Draw_Reflection_Field_Hit(refl_center_x - refl_radius, refl_center_y - refl_radius, owner.Combat().combat_data[attacker_ship_id].size_class, hit_facing, draw_facing);
                         } else if (g_reflection_state_flag == 1) {
                             Adjust_Reflection_Field_Display_Status(&reflection_field_hit_draw_facing);
-                            int16_t shield_size = Ship_Size_To_Shield_Size(MOX::combat_data[target_id].size_class);
+                            int16_t shield_size = Ship_Size_To_Shield_Size(owner.Combat().combat_data[target_id].size_class);
                             int16_t refl_diam = reflection_field_diameters[shield_size];
                             int16_t refl_center_x, refl_center_y;
-                            COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_id, &refl_center_x, &refl_center_y);
+                            COMBINIT::Ship_Center_Offsets(world, owner.Combat(), target_id, &refl_center_x, &refl_center_y);
                             refl_center_x += target_x;
                             refl_center_y += target_y;
                             int16_t draw_facing = reflection_field_hit_draw_facing;
-                            int16_t hit_facing = Get_SFX_Draw_Shield_Facing2(world, attacker_ship_id, target_id);
+                            int16_t hit_facing = Get_SFX_Draw_Shield_Facing2(owner.Combat(), world, attacker_ship_id, target_id);
                             int16_t refl_radius = refl_diam / 2;
-                            Draw_Reflection_Field_Hit(refl_center_x - refl_radius, refl_center_y - refl_radius, MOX::combat_data[target_id].size_class, hit_facing, draw_facing);
+                            Draw_Reflection_Field_Hit(refl_center_x - refl_radius, refl_center_y - refl_radius, owner.Combat().combat_data[target_id].size_class, hit_facing, draw_facing);
                         }
                     }
                 } else {
@@ -1594,8 +1594,8 @@ namespace BEAMS {
                         if (fx_idx_val > -1 && ship_hit_now_flag[i] != 0) {
                             s_beam_fx_entry* fx = &fx_entries[fx_idx_val];
                             if (fx->accum_hit_x > 0 || fx->accum_hit_y > 0) {
-                                uint8_t hit_facing = (uint8_t)Do_Get_SFX_Draw_Shield_Facing(world, attacker_ship_id, target_id);
-                                Add_Damage_Indicator_For_Ship(world, target_x, target_y, target_id, hit_facing, fx->accum_hit_x, fx->accum_hit_y);
+                                uint8_t hit_facing = (uint8_t)Do_Get_SFX_Draw_Shield_Facing(owner.Combat(), world, attacker_ship_id, target_id);
+                                Add_Damage_Indicator_For_Ship(owner.Combat(), world, target_x, target_y, target_id, hit_facing, fx->accum_hit_x, fx->accum_hit_y);
                                 ERICNET::Mox_Play_Sound(0x1d);
                                 fx->accum_hit_x = -1;
                                 fx->accum_hit_y = -1;
@@ -2096,25 +2096,25 @@ namespace BEAMS {
     }
 
     /** Return whether the shield-hit facing falls on the front half of the target. */
-    int8_t Do_Get_SFX_Draw_Shield_Facing(const game::s_game_state& world, int16_t attacker_id, int16_t target_id) {
-        int32_t facing = Get_SFX_Draw_Shield_Facing2(world, target_id, attacker_id);
+    int8_t Do_Get_SFX_Draw_Shield_Facing(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t attacker_id, int16_t target_id) {
+        int32_t facing = Get_SFX_Draw_Shield_Facing2(combat_state, world, target_id, attacker_id);
         return ((facing + 4) % 16) < 8;
     }
 
     /** Compute the shield-hit facing from one ship toward another. */
-    int16_t Get_SFX_Draw_Shield_Facing2(const game::s_game_state& world, int16_t ship1_idx, int16_t ship2_idx) {
+    int16_t Get_SFX_Draw_Shield_Facing2(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship1_idx, int16_t ship2_idx) {
         int16_t p1_x_offset;
         int16_t p1_y_offset;
         int16_t p2_x_offset;
         int16_t p2_y_offset;
 
-        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship1_idx, &p1_x_offset, &p1_y_offset);
-        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship2_idx, &p2_x_offset, &p2_y_offset);
+        COMBINIT::Ship_Center_Offsets(world, combat_state, ship1_idx, &p1_x_offset, &p1_y_offset);
+        COMBINIT::Ship_Center_Offsets(world, combat_state, ship2_idx, &p2_x_offset, &p2_y_offset);
 
-        int16_t x1 = MOX::combat_data[ship1_idx].x * 20 + p1_x_offset;
-        int16_t y1 = MOX::combat_data[ship1_idx].y * 20 + p1_y_offset;
-        int16_t x2 = MOX::combat_data[ship2_idx].x * 20 + p2_x_offset;
-        int16_t y2 = MOX::combat_data[ship2_idx].y * 20 + p2_y_offset;
+        int16_t x1 = combat_state.combat_data[ship1_idx].x * 20 + p1_x_offset;
+        int16_t y1 = combat_state.combat_data[ship1_idx].y * 20 + p1_y_offset;
+        int16_t x2 = combat_state.combat_data[ship2_idx].x * 20 + p2_x_offset;
+        int16_t y2 = combat_state.combat_data[ship2_idx].y * 20 + p2_y_offset;
 
         int16_t angle = angle::Get_Angle(x1 - x2, y2 - y1);
 

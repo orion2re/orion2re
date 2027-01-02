@@ -36,7 +36,7 @@ extern "C" {
 
 namespace TEST_LUA_GAME {
     void Prepare_Names_(MAPGEN::s_map_generation& generation);
-    void Reset_(game::s_game_state& world);
+    void Reset_(game::s_combat_context& combat_state, game::s_game_state& world);
 }
 
 namespace {
@@ -154,8 +154,9 @@ namespace {
 
 TEST_CASE("technology setup composes writes and preserves completed RNG draws") {
     auto owner = std::make_unique<game::s_game>();
+    auto& combat = owner->Combat();
     auto& world = owner->world;
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(combat, world);
     orion2re::lua::game::Reset_Semantic_State();
     s_technology_state_guard technology_guard;
     s_package_files files;
@@ -258,8 +259,9 @@ TEST_CASE("technology setup composes writes and preserves completed RNG draws") 
 
 TEST_CASE("technology setup failures preserve completed live writes and RNG draws") {
     auto owner = std::make_unique<game::s_game>();
+    auto& combat = owner->Combat();
     auto& world = owner->world;
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(combat, world);
     orion2re::lua::game::Reset_Semantic_State();
     s_technology_state_guard technology_guard;
     s_package_files files;
@@ -356,8 +358,10 @@ TEST_CASE("technology setup failures preserve completed live writes and RNG draw
 }
 
 TEST_CASE("game RNG directly advances the native deterministic stream") {
+    auto combat_storage = std::make_unique<game::s_combat_context>();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(combat, world);
     orion2re::lua::game::Reset_Semantic_State();
 
     constexpr uint32_t INITIAL_SEED = 0x12345678;
@@ -477,8 +481,10 @@ TEST_CASE("game RNG directly advances the native deterministic stream") {
 }
 
 TEST_CASE("player trait reads include canonical built-in traits") {
+    auto combat_storage = std::make_unique<game::s_combat_context>();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(combat, world);
     orion2re::lua::game::Reset_Semantic_State();
 
     const orion2re::lua::s_lua_event_descriptor events[] = {
@@ -655,8 +661,9 @@ TEST_CASE("built-in player trait reads reject malformed metadata and players") {
 
 TEST_CASE("scavenger trait awards research and retains event history") {
     auto owner = std::make_unique<game::s_game>();
+    auto& combat = owner->Combat();
     auto& world = owner->world;
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(combat, world);
     auto& player = world.players[0];
     player.tech_applications[TECH_APP_PLASMA_CANNON] =
         TECH_RESEARCH_STATUS_AVAILABLE;
@@ -846,12 +853,12 @@ TEST_CASE("scavenger trait awards research and retains event history") {
     REQUIRE(orion2re::lua::Dispatch_Active_Loaded_Event(*owner, &load_diagnostic));
     CHECK((player.research_accumulated == 0));
 
-    MOX::combat_data[0].ship_id = game::id_ship{static_cast<uint32_t>(0)};
-    MOX::combat_data[0].owner = game::owner_slot{0};
-    strcpy(MOX::combat_data[0].name, "Hunter");
-    MOX::combat_data[1].ship_id = game::id_ship{static_cast<uint32_t>(1)};
-    MOX::combat_data[1].owner = game::owner_slot{1};
-    strcpy(MOX::combat_data[1].name, "Target");
+    combat.combat_data[0].ship_id = game::id_ship{static_cast<uint32_t>(0)};
+    combat.combat_data[0].owner = game::owner_slot{0};
+    strcpy(combat.combat_data[0].name, "Hunter");
+    combat.combat_data[1].ship_id = game::id_ship{static_cast<uint32_t>(1)};
+    combat.combat_data[1].owner = game::owner_slot{1};
+    strcpy(combat.combat_data[1].name, "Target");
     test_ships::Rows(world)[1].d.cost = 200;
 
     const orion2re::lua::game::s_ship_destroyed_event event = {
@@ -902,8 +909,10 @@ TEST_CASE("race trait prototype registration rejects invalid definitions") {
 }
 
 TEST_CASE("player technology mutations use existing callback capabilities") {
+    auto combat_storage = std::make_unique<game::s_combat_context>();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(combat, world);
     orion2re::lua::game::Reset_Semantic_State();
     auto& applications = world.players[0].tech_applications;
     applications[TECH_APP_PLASMA_CANNON] =
@@ -1048,8 +1057,9 @@ TEST_CASE("player technology mutations use existing callback capabilities") {
 
 TEST_CASE("new game player setup dispatches a mutable player ID event") {
     auto owner = std::make_unique<game::s_game>();
+    auto& combat = owner->Combat();
     auto& world = owner->world;
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(combat, world);
     orion2re::lua::game::Reset_Semantic_State();
     auto& applications = world.players[0].tech_applications;
     applications[TECH_APP_PLASMA_CANNON] =
@@ -1129,8 +1139,9 @@ TEST_CASE("new game player setup dispatches a mutable player ID event") {
 
 TEST_CASE("planet mutation requires a staged home-system callback") {
     auto owner = std::make_unique<game::s_game>();
+    auto& combat = owner->Combat();
     auto& world = owner->world;
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(combat, world);
     orion2re::lua::game::Reset_Semantic_State();
     s_package_files files;
     Initialize_Files_(&files);
@@ -1169,8 +1180,9 @@ TEST_CASE("planet mutation requires a staged home-system callback") {
 
 TEST_CASE("home-system planet mutations validate semantic operations") {
     auto owner = std::make_unique<game::s_game>();
+    auto& combat = owner->Combat();
     auto& world = owner->world;
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(combat, world);
     orion2re::lua::game::Reset_Semantic_State();
     s_package_files files;
     Initialize_Files_(&files);
@@ -1256,8 +1268,10 @@ TEST_CASE("prepared star name lookup reads only the supplied generation") {
 }
 
 TEST_CASE("stable game collections honor callback capabilities") {
+    auto combat_storage = std::make_unique<game::s_combat_context>();
+    auto& combat = *combat_storage;
     game::s_game_state world;
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(combat, world);
     orion2re::lua::game::Reset_Semantic_State();
     const orion2re::lua::s_lua_event_descriptor events[] = {
         {"game.loaded", 1},
@@ -1549,8 +1563,10 @@ TEST_CASE("stable game collections honor callback capabilities") {
 }
 
 TEST_CASE("Lua ship handles expire on committed world replacement but not rollback") {
+    auto combat_storage = std::make_unique<game::s_combat_context>();
+    auto& combat = *combat_storage;
     game::s_game_state state;
-    TEST_LUA_GAME::Reset_(state);
+    TEST_LUA_GAME::Reset_(combat, state);
     namespace lua_game = orion2re::lua::game;
     namespace handles = lua_game::internal;
     lua_game::Reset_Semantic_State();
@@ -1619,8 +1635,10 @@ TEST_CASE("Lua ship handles expire on committed world replacement but not rollba
 }
 
 TEST_CASE("legacy stored ship references bind once after checking the saved generation") {
+    auto combat_storage = std::make_unique<game::s_combat_context>();
+    auto& combat = *combat_storage;
     game::s_game_state state;
-    TEST_LUA_GAME::Reset_(state);
+    TEST_LUA_GAME::Reset_(combat, state);
     namespace lua_game = orion2re::lua::game;
     lua_game::Reset_Semantic_State();
     lua_game::Restore_Legacy_Ship_Generations(state);
@@ -1656,8 +1674,9 @@ TEST_CASE("legacy stored ship references bind once after checking the saved gene
 
 TEST_CASE("stored keyed ship references survive recreation and expire on slot reuse") {
     auto owner = std::make_unique<game::s_game>();
+    auto& combat = owner->Combat();
     auto& world = owner->world;
-    TEST_LUA_GAME::Reset_(world);
+    TEST_LUA_GAME::Reset_(combat, world);
     orion2re::lua::game::Reset_Semantic_State();
     orion2re::lua::game::Restore_Legacy_Ship_Generations(world);
     s_package_files files;
@@ -1700,10 +1719,10 @@ TEST_CASE("stored keyed ship references survive recreation and expire on slot re
     auto ships = test_ships::Rows(world);
     ships[0].owner = game::owner_slot{0};
     ships[0].status = 0;
-    MOX::combat_data[0].ship_id = game::id_ship{static_cast<uint32_t>(0)};
-    MOX::combat_data[0].owner = game::owner_slot{0};
-    MOX::combat_data[1].ship_id = game::id_ship{static_cast<uint32_t>(1)};
-    MOX::combat_data[1].owner = game::owner_slot{1};
+    combat.combat_data[0].ship_id = game::id_ship{static_cast<uint32_t>(0)};
+    combat.combat_data[0].owner = game::owner_slot{0};
+    combat.combat_data[1].ship_id = game::id_ship{static_cast<uint32_t>(1)};
+    combat.combat_data[1].owner = game::owner_slot{1};
     const orion2re::lua::game::s_ship_destroyed_event event = {
         1,
         0,
@@ -1761,7 +1780,7 @@ TEST_CASE("stored keyed ship references survive recreation and expire on slot re
     const auto replacement_key = game::Allocate_Ship_Id(world);
     REQUIRE(replacement_key != game::NO_SHIP);
     ships.Set_Key_At_Row(0, replacement_key);
-    MOX::combat_data[0].ship_id = replacement_key;
+    combat.combat_data[0].ship_id = replacement_key;
     orion2re::lua::game::Ship_Destroyed(*owner, &event);
     CHECK((world.players[0].research_accumulated == 10));
 
