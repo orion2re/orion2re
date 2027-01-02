@@ -29,8 +29,8 @@ namespace orion2re::lua::game::internal {
             "orion2re.technology_field_collection";
         constexpr char TECHNOLOGY_FIELD_APPLICATIONS_METATABLE_[] =
             "orion2re.technology_field_applications";
-        constexpr char TECHNOLOGY_STARTING_FIELDS_METATABLE_[] =
-            "orion2re.technology_starting_fields";
+        constexpr char TECHNOLOGY_KNOWN_FIELDS_METATABLE_[] =
+            "orion2re.technology_known_fields";
 
         constexpr char APPLICATION_ENUM_[] = "technology_application";
         constexpr char FIELD_ENUM_[] = "technology_field_index";
@@ -362,9 +362,9 @@ namespace orion2re::lua::game::internal {
             } else if (strcmp(key, "fields") == 0) {
                 luaL_setmetatable(
                     lua_state, TECHNOLOGY_FIELD_COLLECTION_METATABLE_);
-            } else if (strcmp(key, "starting_fields") == 0) {
+            } else if (strcmp(key, "known_fields") == 0) {
                 luaL_setmetatable(
-                    lua_state, TECHNOLOGY_STARTING_FIELDS_METATABLE_);
+                    lua_state, TECHNOLOGY_KNOWN_FIELDS_METATABLE_);
             } else {
                 lua_pop(lua_state, 1);
                 lua_pushnil(lua_state);
@@ -534,9 +534,9 @@ namespace orion2re::lua::game::internal {
                 lua_state, collection->field_id);
         }
 
-        int Starting_Fields_Get_(lua_State* lua_state) {
+        int Known_Fields_Get_(lua_State* lua_state) {
             luaL_checkudata(
-                lua_state, 1, TECHNOLOGY_STARTING_FIELDS_METATABLE_);
+                lua_state, 1, TECHNOLOGY_KNOWN_FIELDS_METATABLE_);
             if (!Technology_Available_()) {
                 return luaL_error(lua_state,
                     "native starting technology fields are unavailable");
@@ -556,9 +556,9 @@ namespace orion2re::lua::game::internal {
             return 1;
         }
 
-        int Starting_Fields_All_(lua_State* lua_state) {
+        int Known_Fields_All_(lua_State* lua_state) {
             luaL_checkudata(
-                lua_state, 1, TECHNOLOGY_STARTING_FIELDS_METATABLE_);
+                lua_state, 1, TECHNOLOGY_KNOWN_FIELDS_METATABLE_);
             if (!Technology_Available_()) {
                 return luaL_error(lua_state,
                     "native starting technology fields are unavailable");
@@ -603,13 +603,13 @@ namespace orion2re::lua::game::internal {
                 }
             } else if (luaL_testudata(lua_state,
                            1,
-                           TECHNOLOGY_STARTING_FIELDS_METATABLE_) != nullptr) {
+                           TECHNOLOGY_KNOWN_FIELDS_METATABLE_) != nullptr) {
                 if (strcmp(key, "get") == 0) {
-                    lua_pushcfunction(lua_state, Starting_Fields_Get_);
+                    lua_pushcfunction(lua_state, Known_Fields_Get_);
                     return 1;
                 }
                 if (strcmp(key, "all") == 0) {
-                    lua_pushcfunction(lua_state, Starting_Fields_All_);
+                    lua_pushcfunction(lua_state, Known_Fields_All_);
                     return 1;
                 }
             } else {
@@ -669,7 +669,7 @@ namespace orion2re::lua::game::internal {
             TECHNOLOGY_FIELD_APPLICATIONS_METATABLE_,
             Collection_Index_);
         Create_Metatable_(lua_state,
-            TECHNOLOGY_STARTING_FIELDS_METATABLE_,
+            TECHNOLOGY_KNOWN_FIELDS_METATABLE_,
             Collection_Index_);
     }
 

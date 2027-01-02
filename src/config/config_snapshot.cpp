@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <string_view>
 
 #include "config/config_bits.h"
 #include "config/config_decode.h"
@@ -636,6 +637,10 @@ namespace config {
         uint32_t prior_ordinal = 0;
         t_variable_id prior_variable = CONFIG_NO_VARIABLE;
         uint32_t prior_leaf = 0;
+        std::string prior_recorded_path;
+        bool prior_legacy_known_field = false;
+        bool saw_legacy_known_field = false;
+        bool saw_current_known_field = false;
         bool saw_retired_treaty_scoring = false;
         for (uint32_t index = 0; index < entry_count; ++index) {
             if (reader->Remaining() < CONFIG_SNAPSHOT_ENTRY_HEADER_SIZE) return fail("The recorded gameplay settings are incomplete.");
@@ -652,7 +657,8 @@ namespace config {
             char path[CONFIG_MAX_SNAPSHOT_PATH_SIZE + 1];
             reader->Read_Bytes(path, path_size);
             path[path_size] = '\0';
-            if (std::string_view(path, path_size) == "ai.fix_treaty_scoring") {
+            const std::string_view recorded_path(path, path_size);
+            if (recorded_path == "ai.fix_treaty_scoring") {
                 if (saw_retired_treaty_scoring) {
                     return fail("The recorded game configuration contains a duplicate gameplay setting.");
                 }
@@ -662,23 +668,40 @@ namespace config {
                 saw_retired_treaty_scoring = true;
                 continue;
             }
+            constexpr std::string_view legacy_prefix = "technology.starting_fields.";
+            const bool legacy_known_field = recorded_path.starts_with(legacy_prefix) &&
+                recorded_path.size() == legacy_prefix.size() + 1 &&
+                recorded_path.back() >= '0' && recorded_path.back() <= '5';
+            char migrated_path[] = "technology.known_fields.0";
+            std::string_view resolved_path = recorded_path;
+            if (legacy_known_field) {
+                migrated_path[sizeof(migrated_path) - 2] = recorded_path.back();
+                resolved_path = migrated_path;
+                saw_legacy_known_field = true;
+            } else if (recorded_path.starts_with("technology.known_fields.")) {
+                saw_current_known_field = true;
+            }
+            if (saw_legacy_known_field && saw_current_known_field) {
+                return fail("The recorded gameplay settings mix old and new names for known fields.");
+            }
             s_variable_accessor accessor;
             std::string canonical_path;
-            if (!Find_Variable_Accessor(path, path_size, &accessor) ||
+            if (!Find_Variable_Accessor(resolved_path.data(), resolved_path.size(), &accessor) ||
                 accessor.variable_id >= metadata->ordinals.size() ||
                 metadata->ordinals[accessor.variable_id] == 0 ||
                 !Get_Variable_Leaf_Name(accessor.variable_id, accessor.leaf_index, &canonical_path) ||
-                canonical_path.size() != path_size ||
-                memcmp(canonical_path.data(), path, path_size) != 0 ||
+                canonical_path != resolved_path ||
                 (descriptor->group_mask &
                     (UINT32_C(1) << Get_Variable_Group(accessor.variable_id))) == 0) {
                 return fail("A recorded gameplay setting is not supported by this game version.");
             }
             const uint32_t ordinal = metadata->ordinals[accessor.variable_id];
-            if (ordinal < prior_ordinal ||
-                (ordinal == prior_ordinal &&
-                    (accessor.variable_id != prior_variable ||
-                        accessor.leaf_index <= prior_leaf))) {
+            // These six legacy entries are scalar and were sorted by their old paths.
+            const bool out_of_order = legacy_known_field || prior_legacy_known_field
+                ? recorded_path <= prior_recorded_path
+                : ordinal < prior_ordinal || (ordinal == prior_ordinal &&
+                    (accessor.variable_id != prior_variable || accessor.leaf_index <= prior_leaf));
+            if (out_of_order) {
                 if (ordinal == prior_ordinal && accessor.variable_id == prior_variable && accessor.leaf_index == prior_leaf) {
                     return fail("The recorded game configuration contains a duplicate gameplay setting.");
                 }
@@ -687,6 +710,9 @@ namespace config {
             prior_ordinal = ordinal;
             prior_variable = accessor.variable_id;
             prior_leaf = accessor.leaf_index;
+            prior_recorded_path = legacy_known_field
+                ? std::string(recorded_path) : std::move(canonical_path);
+            prior_legacy_known_field = legacy_known_field;
             const s_type_descriptor* type = Get_Variable_Leaf_Type(
                 accessor.variable_id, accessor.leaf_index);
             s_typed_value value;

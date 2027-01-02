@@ -9655,13 +9655,13 @@
       default_source: "native",
     },
 
-    starting_fields: {
-      title: "Pre-Warp and Average Technology starting fields",
+    known_fields: {
+      title: "Pre-Warp and Average Technology known fields",
       description: "Selects the completed technology fields at the start of Pre-Warp and Average Technology games.",
       remarks: "Pre-Warp completes only prewarp. Average Technology completes all six slots. Assign starting_tech to an Average-only slot to leave that field researchable in Average Technology games.",
       examples: [
-        "technology starting_fields prewarp = engineering;",
-        "technology starting_fields average_1 = starting_tech;",
+        "technology known_fields prewarp = engineering;",
+        "technology known_fields average_1 = starting_tech;",
       ],
       group: "gameplay",
       namespace: "technology",
@@ -9693,7 +9693,7 @@
     starting_techfield: {
       title: "Technology branch starting fields",
       description: "Selects the first field displayed and traversed in each technology branch.",
-      remarks: "This is independent of technology.starting_fields, which controls fields completed when a game starts. Field zero terminates branch traversal and cannot be selected as a branch root. Defaults preserve the native branch roots and match MOO2 1.50.",
+      remarks: "This is independent of technology.known_fields, which controls fields completed when a game starts. Field zero terminates branch traversal and cannot be selected as a branch root. Defaults preserve the native branch roots and match MOO2 1.50.",
       examples: [
         "technology starting_techfield biology = astro_biology;",
         "technology starting_techfield construction = engineering;",

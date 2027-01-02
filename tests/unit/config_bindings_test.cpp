@@ -3341,9 +3341,9 @@ DOCTEST_TEST_CASE("Pre-Warp and Average Technology fields bind by starting slot"
     config::s_config_write_set writes;
     config::s_cfg_diagnostic diagnostic;
     DOCTEST_REQUIRE(Append_Decoded_(
-        "technology starting_fields prewarp = chemistry;"
-        "technology starting_fields average_1 = starting_tech;"
-        "technology starting_fields average_2 = electronics;",
+        "technology known_fields prewarp = chemistry;"
+        "technology known_fields average_1 = starting_tech;"
+        "technology known_fields average_2 = electronics;",
         &writes,
         &diagnostic));
     DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
@@ -3355,7 +3355,7 @@ DOCTEST_TEST_CASE("Pre-Warp and Average Technology fields bind by starting slot"
 
     writes.writes.clear();
     DOCTEST_CHECK_FALSE(Append_Decoded_(
-        "technology starting_fields average_5 = 83;", &writes, &diagnostic));
+        "technology known_fields average_5 = 83;", &writes, &diagnostic));
 
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
     DOCTEST_REQUIRE(config::Commit_State(&state));

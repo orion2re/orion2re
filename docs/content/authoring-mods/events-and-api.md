@@ -231,7 +231,9 @@ During `galaxy_generator` or `new_game.postprocess`, you can assign `x`, `y`, `s
 
 ### Global technology
 
-`game.technology` contains `applications`, `fields`, and `starting_fields` collections. Application and field collections provide `get(id)` and `all()`; `starting_fields:all()` returns its ordered source list.
+`game.technology` contains `applications`, `fields`, and `known_fields` collections. Application and field collections provide `get(id)` and `all()`. `known_fields:all()` returns the six configured new-game grant slots in order, regardless of the selected starting tech level; `known_fields:get(slot)` looks up a slot by its one-based position.
+
+When migrating a mod, use `known_fields` in both CFG (`technology known_fields`) and Lua (`game.technology.known_fields`). This does not change `technology starting_techfield`, which configures research branch roots.
 
 Applications expose `id` and `field`. Fields expose `id`, `cost`, `previous`, `next`, and ordered `applications`. During `new_game.technology_setup`, assign `application.field`, `field.previous`, or `field.next` to change the source graph. The engine validates membership, capacity, reciprocal links, branch coverage, cycles, and required starting fields after all callbacks.
 

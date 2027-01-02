@@ -1014,7 +1014,7 @@ DOCTEST_TEST_CASE("global technology graph source state is saved and synchronize
         "design.tech.137.tech_field_id",
         "design.tech_field.59.prev_field_id",
         "design.tech_field.59.next_field_id",
-        "technology.starting_fields.0",
+        "technology.known_fields.0",
     };
     const config::s_config_snapshot_descriptor* descriptors[] = {
         &config::saved_config_snapshot,
@@ -1248,6 +1248,50 @@ DOCTEST_TEST_CASE("stored treaty scoring values can be read but are not written 
             DOCTEST_CHECK(Encode_(&config::saved_config_snapshot, &decoded).size() == 16);
         }
     }
+}
+
+DOCTEST_TEST_CASE("legacy known field paths load in their old snapshot order") {
+    constexpr char lithovore_path[] = "technology.lithovore_allows_biomorphic_fungi";
+    constexpr char legacy_path[] = "technology.starting_fields.5";
+    constexpr char known_path[] = "technology.known_fields.5";
+    constexpr uint32_t payload_size =
+        8 + sizeof(lithovore_path) - 1 + 1 + 8 + sizeof(legacy_path) - 1 + 2;
+    std::vector<uint8_t> encoded(16 + payload_size);
+    SERIAL::Writer_ writer(encoded.data(), (uint32_t)encoded.size(), "snapshot write failed");
+    writer.Write_Uint32(0x4746434f);
+    writer.Write_Uint16(1);
+    writer.Write_Uint16(16);
+    writer.Write_Uint32(payload_size);
+    writer.Write_Uint32(2);
+
+    // The legacy path sorted after the lithovore setting; the new path sorts before it.
+    writer.Write_Uint16(sizeof(lithovore_path) - 1);
+    writer.Write_Uint8(config::CONFIG_VALUE_BOOL);
+    writer.Write_Uint8(0);
+    writer.Write_Uint32(1);
+    writer.Write_Bytes(lithovore_path, sizeof(lithovore_path) - 1);
+    writer.Write_Uint8(1);
+    writer.Write_Uint16(sizeof(legacy_path) - 1);
+    writer.Write_Uint8(config::CONFIG_VALUE_INT16);
+    writer.Write_Uint8(0);
+    writer.Write_Uint32(2);
+    writer.Write_Bytes(legacy_path, sizeof(legacy_path) - 1);
+    writer.Write_Int16(TECH_FIELD_ELECTRONICS);
+
+    config::s_config_state decoded;
+    SERIAL::Reader_ reader(encoded.data(), (uint32_t)encoded.size(), "snapshot read failed");
+    DOCTEST_REQUIRE(config::Read_Config_Snapshot(&reader, &config::saved_config_snapshot, &decoded));
+    DOCTEST_CHECK(reader.Remaining() == 0);
+    const auto known_field = Variable_(known_path);
+    const auto lithovore = Variable_(lithovore_path);
+    DOCTEST_REQUIRE(known_field != config::CONFIG_NO_VARIABLE);
+    DOCTEST_REQUIRE(lithovore != config::CONFIG_NO_VARIABLE);
+    DOCTEST_CHECK(decoded.values[known_field].integer_value == TECH_FIELD_ELECTRONICS);
+    DOCTEST_CHECK(decoded.values[lithovore].bool_value);
+
+    const auto rewritten = Encode_(&config::saved_config_snapshot, &decoded);
+    DOCTEST_REQUIRE(rewritten.size() >= 24 + sizeof(known_path) - 1);
+    DOCTEST_CHECK(std::memcmp(rewritten.data() + 24, known_path, sizeof(known_path) - 1) == 0);
 }
 
 DOCTEST_TEST_CASE("snapshot rejects missing host entries without applying state") {
