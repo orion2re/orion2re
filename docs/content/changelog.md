@@ -45,6 +45,10 @@
   - Enabled the new AI sneak-attack population check.
   - System Dragons get two more Phasor Eyes, and space eels spawn offspring every 15 turns instead of 20.
   - Monster settings now live in `BEASTS.CFG`. The file `PICKS_SP.CFG` was renamed to `PICKS.CFG`.
+- **ICE 36** (also inherited by **ICE-X 36**):
+  - Set starting cash to 20 BC in Pre-Warp and 100 BC in Post-Warp games.
+  - Ship crews and leaders can each earn up to 32,767 XP. Classic values were 500 and 30,000 respectively.
+  - Raised the tactical flyer limit to 1,000 per side (2,000 total).
 
 ### Installation and file locations
 
@@ -171,7 +175,7 @@ These changes apply when the named mod is enabled, not to every game profile.
   - Updated bundled help text, including multiplayer controls.
 - **Improved:**
   - Updated mapmod: Revised satellite counts, planet placement, and climate-generation tables.
-  - Raised the tactical flyer limit to 1,000 per side (2,000 total)
+  - Raised the tactical flyer limit to 1,000 per side (2,000 total).
   - Updated Sakkra AI race variants on Hard and Impossible.
   - Updated bundled help text, including multiplayer controls.
 - **Improved Multiplayer:**
