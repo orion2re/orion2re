@@ -20,7 +20,7 @@ Mods provide a prepared collection of changes instead of requiring players to co
 
 ## Multiplayer
 
-Orion2 Redone supports Network, Online, and Hotseat games. Network players must use matching game builds and compatible configuration, mod packages, and scripts. The game checks this information before play to avoid known sources of differing game state.
+Orion2 Redone supports Online, Local Network, and Hotseat games. Network players must use matching game builds and compatible configuration, mod packages, and scripts. The game checks this information before play to avoid known sources of differing game state.
 
 ## Random Number of Opponents
 

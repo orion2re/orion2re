@@ -22,6 +22,41 @@ TEST_CASE("weapon firing arcs use back consistently with back_extended") {
     CHECK(extended->value == 0x04);
 }
 
+TEST_CASE("technology AI categories preserve the stock numeric mapping") {
+    const config::s_generated_enum* categories =
+        config::Find_Generated_Enum("technology_ai_category");
+    REQUIRE(categories != nullptr);
+
+    const char* const names[] = {
+        "food_and_farming", "industry", "research", "trade_and_economy",
+        "pollution_control", "empire_infrastructure", "population_growth",
+        "planetary_habitability", "barracks", "bases_and_system_defenses",
+        "planetary_shields", "empire_advances", "espionage_and_psionics",
+        "government_upgrades", "communications", "ground_combat_equipment",
+        "ground_combat_rifles", "ship_and_logistics_advances", "ship_drives",
+        "bombs", "biological_weapons", "missiles_and_torpedoes",
+        "ship_construction_and_transport", "ship_maneuvering",
+        "sensors_and_scanners", "ship_computers", "beam_weapons",
+        "beam_weapon_support", "missile_defense_and_disruption",
+        "missile_upgrades", "fighter_and_bomber_bays", "ship_durability",
+        "ship_armor", "ship_shields", "ship_shield_upgrades",
+        "boarding_and_capture", "ship_utility", "cloaking_and_stealth",
+        "exotic_ship_specials", "fuel_cells", "morale_and_entertainment",
+        "hyper_advanced_research",
+    };
+    REQUIRE(categories->value_count == std::size(names));
+    for (int64_t id = 0; id < static_cast<int64_t>(std::size(names)); ++id) {
+        CAPTURE(id);
+        const auto* symbol =
+            config::Find_Generated_Enum_Symbol(categories, names[id]);
+        REQUIRE(symbol != nullptr);
+        CHECK(symbol->value == id);
+        CHECK(config::Find_Generated_Enum_Value(categories, id) == symbol);
+    }
+    CHECK(config::Find_Generated_Enum_Value(categories, 42) == nullptr);
+    CHECK(config::Find_Generated_Enum_Value(categories, 59) == nullptr);
+}
+
 TEST_CASE("generated configuration enums provide canonical bidirectional lookup") {
     const config::s_generated_enum* applications =
         config::Find_Generated_Enum("technology_application");

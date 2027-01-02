@@ -1505,7 +1505,6 @@ namespace MAPGEN {
         bool lua_succeeded = false;
         colony_state_changed |= Transform_Lua_Home_Systems(&lua_succeeded);
         if (!lua_succeeded) return false;
-        Reveal_Starting_Area();
         bool invoked = false;
         std::string diagnostic;
         if (!Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic)) {
@@ -1513,6 +1512,7 @@ namespace MAPGEN {
                 "Lua new_game.postprocess failed: " + diagnostic;
             exitm::Exit_With_Message(message.c_str());
         }
+        Reveal_Starting_Area();
         *succeeded = true;
         return colony_state_changed || invoked;
     }

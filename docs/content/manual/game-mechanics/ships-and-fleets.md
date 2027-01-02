@@ -22,6 +22,12 @@ Automatic designs use the same core calculations as manual designs. Empty space 
 
 New Warlord ships receive their crew-level bonus immediately. A ship without a computer receives no computer subsystem hit points, and a destroyed stealth device no longer contributes strategic-map stealth.
 
+## Crew experience
+
+By default, the end-of-turn crew XP ceiling follows the Elite threshold (500 XP in the base game). Mods can set `combat crew_xp_cap = 2000;` to let player-owned ships retain more XP without raising the Elite threshold or changing crew rank progression. Fleet lists use the stored XP to order combat ships of the same hull and picture. This setting does not affect leaders' XP.
+
+Set the ceiling to `0` to keep the default behavior. An explicit ceiling must be at least the configured Elite threshold and at most 65,535 XP.
+
 ## Fleet maintenance and landing ships
 
 If debt forces automatic scrapping, only enough ships are removed to cover the deficit. When an en-route ship carrying a leader is scrapped, the game first attempts to move that leader to an unoccupied ship in the same fleet; otherwise the leader returns to the officer pool.

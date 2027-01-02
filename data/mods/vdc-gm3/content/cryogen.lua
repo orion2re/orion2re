@@ -56,6 +56,12 @@ local function repair_primary_choices(player)
             set_available(technologies, "thorium_fuel_cells", false)
         end
     end
+	if all_unavailable(technologies, {
+	      "neutronium_armor", "adamantium_armor", "xentronium_armor", 
+		  }) then
+		   set_available(technologies, "xentronium_armor", true)
+           set_available(technologies, "black_hole_generator", false)
+	end  
     if is_unavailable(technologies, "planetary_supercomputer") then
         set_available(technologies, "planetary_supercomputer", true)
         set_available(technologies, "optronic_computer", false)

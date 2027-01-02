@@ -1,11 +1,72 @@
 # Changelog
 
+## 2.0.5
+
+### Interface
+
+- The refit list now follows the same order as the galaxy fleet panel. When combat ships share a hull size and picture, both lists put the most experienced crews first.
+- Pressing Enter on the ship name field now starts editing the name.
+- The Info screen remembers which tab was selected when you saved the game.
+
+### Combat and diplomacy
+
+- Auto combat no longer wastes beam shots on planets when their shields or Damper Field would absorb all the damage. You can still fire those shots manually. Thanks to MOO_IR for the report.
+- Fixed a memory write error when AI ship design rules reject a missile or torpedo for doing too little damage. Weapon selection is unchanged.
+- The AI now treats any technology you pick from an offered exchange as acceptance, not just the first choice.
+- AI empires count trade and research treaties separately in negotiations. When deciding how to respond to a canceled research treaty, the AI now considers its own wars and compares its fleet with the other empire's.
+- AI empires no longer renew tribute while they are still paying it. They also take active tribute into account when assessing threats from other AI empires.
+- AI ambassadors now name the right empire when discussing war or tribute, give the right reason for a betrayal, and announce retaliation when you cancel an agreement. In hotseat, sneak-attack dialogue now goes to the defender, and a missing betrayal record can no longer garble the message or crash the game.
+
+### Maps and saves
+
+- Restored the starting reveal radius on newly generated mirrored maps, including VDC-GM3.
+- Reloading a save no longer shifts where future Antaran raids enter near the edge of the map.
+- New saves preserve which empires have reserved unused ship slots. The save format version is unchanged, and older saves still load.
+- Fixed a regression that stopped auto-backup from archiving turns after ship slot reservations were added to saves. Thanks to MOO_IR for the report.
+
+### Multiplayer diagnostics
+
+- The network debugger now shows the correct local player and host IDs, even between turns, and no longer labels AI empires as local. This doesn't change multiplayer gameplay.
+
+### Modding and configuration
+
+- Mods can tune attacker and defender rolls separately for [ship raids and captures](manual/game-mechanics/raiding-and-orbital-assault.md#raiding) and [planetary invasions](manual/game-mechanics/satellites-and-ground-defenses.md#planetary-invasion-rolls). They can also change the margins for raid damage and casualties. The defaults preserve classic combat.
+- Mods can set separate experience caps for [ship crews](manual/game-mechanics/ships-and-fleets.md#crew-experience) (`combat crew_xp_cap`) and [leaders](manual/game-mechanics/leaders.md#experience) (`leaders xp_cap`) without changing the thresholds for promotion.
+- Set `ai sneak_attack_population_check = true;` to let a non-pacifist AI with at least 1.5 times its target's population qualify for the sneak-attack strength bonus without a large fleet advantage. The base game leaves this off.
+- [Reloading settings](manual/legacy-modding/configuration.md#reloading-settings) keeps your current mods and their order, even if they came from a save. Restart the game to change which packages are enabled at startup.
+- An updated mod that [declares compatibility with the saved version](authoring-mods/persistence.md#package-compatibility-and-saves) can now load the save even if its Lua scripts have changed, provided it can still restore the saved data. Multiplayer peers still need to match each other's current setup.
+- The Lua docs now walk through [writing a first mod](authoring-mods/lua-modding.md) and explain why [unpacked mods take priority over ZIP mods for ordinary assets](authoring-mods/vfs-and-assets.md#resolution-order).
+
+### Bundled mods
+
+- **Improved 26.15** (also inherited by **Improved Multiplayer**):
+  - Ship crews and leaders can each earn up to 32,767 XP. Classic values were 500 and 30,000 respectively.
+  - Stealthy AI races can equip ships with Stealth Fields
+  - Enabled the new AI sneak-attack population check.
+  - System Dragons get two more Phasor Eyes, and space eels spawn offspring every 15 turns instead of 20.
+  - Monster settings now live in `BEASTS.CFG`. The file `PICKS_SP.CFG` was renamed to `PICKS.CFG`.
+- **ICE 36** (also inherited by **ICE-X 36**):
+  - Set starting cash to 20 BC in Pre-Warp and 100 BC in Post-Warp games.
+  - Ship crews and leaders can each earn up to 32,767 XP. Classic values were 500 and 30,000 respectively.
+  - Raised the tactical flyer limit to 1,000 per side (2,000 total).
+- **VDC-GM3**:
+  - Updated to version 204.75.4.
+
+### Installation and file locations
+
+- A new [portable output setting](manual/overview/file-locations.md#portable-output-folders) lets you choose where turn backups, logs, and Windows crash reports go. By default they stay outside `data/` so you can replace it during an upgrade. Existing files aren't moved, and regular save slots stay where they were.
+- Startup skips the store-install search when a valid original game folder is already known. `-no-dialog` now sends startup errors to stderr without opening a message box or folder picker.
+- Redone no longer creates a `cache/` folder for text boxes.
+- The macOS app icon now fits better alongside other Dock icons, and launching the app no longer replaces a custom icon assigned in Finder.
+
+Thanks to SeriousToni for reporting many of the diplomacy, save, and diagnostics bugs fixed in this release.
+
 ## 2.0.4
 
 ### Interface and startup
 
-- Set `interface window_x` and `interface window_y` to choose where the game window opens. Leave both unset for automatic placement. Some window managers may ignore the request. See [Windowed and Full-screen Display](manual/user-facing-changes/interface.md#windowed-and-full-screen-display).
 - The game window is resizable by default. Set `interface window_resizable = false;` to keep it at a fixed size. You can still move it.
+- Set `interface window_x` and `interface window_y` to choose where the game window opens. Leave both unset for automatic placement. Some window managers may ignore the request. See [Windowed and Full-screen Display](manual/user-facing-changes/interface.md#windowed-and-full-screen-display).
 - When you [zoom out past the classic range](manual/user-facing-changes/galaxy-setup.md#navigating-large-maps), stars and black holes stay the same size as they were at the old zoom limit.
 - The Turn Summary now shows how many settlers are on their way to each destination and how many turns until they arrive.
 
@@ -24,9 +85,9 @@
 
 ### Modding and configuration
 
-- `colony build_queue` now uses the key you press instead of a preset number. In existing config files, change the old `0` selector to `q` and the old `10` selector to `0`. Selectors `1` through `9`, in-game shortcuts, and Autobuild preset numbers are unchanged.
+- `colony build_queue`, `colony autobuild default`, and the in-game Autobuild prompt now use key labels. In existing config files, change the old `0` to `q` and the old `10` to `0`. Labels `1` through `9`, in-game shortcuts, and saved Autobuild assignments are unchanged.
 - Ships without Transporters can bomb from up to three tactical squares away by default. Change that distance with `combat bomb_range normal`. Ships with Transporters still use `combat board_range transporters`.
-- Leaders normally reach level 5 through experience alone. Set `leaders progression max_level = 6;` to let them reach level 6 without Warlord. Even with Warlord, no leader can go past level 6. See [Leader experience](manual/game-mechanics/leaders.md#experience).
+- The maximum skill level that leaders in the service of non-Warlord races normally can achieve is level 5. Set `leaders progression max_level = 6;` to let them reach skill level 6 without Warlord. Even with Warlord, no leader can go past level 6. See [Leader experience](manual/game-mechanics/leaders.md#experience).
 - Set `leaders instructor_xp_ratio` to give leaders a share of their empire's best eligible Instructor bonus as extra XP each turn. This is off by default and does not change XP from combat or ship-crew training.
 - Lua scripts can now read more about [players, colonies, ships, ship designs, and leaders](authoring-mods/events-and-api.md#game-collections-and-objects), including spy counts, settlers in transit, and where ships are headed.
 - Lua mods can set a star's `size` and `picture` during galaxy generation and `new_game.postprocess`. The game saves `picture` but doesn't use it on the galaxy map yet. Use `spectral_class` for star color instead of the old `color` alias. See [Systems](authoring-mods/events-and-api.md#systems).
@@ -38,8 +99,8 @@
 These changes apply when the named mod is enabled, not to every game profile.
 
 - **Improved** (also inherited by **Improved Multiplayer**):
+  - Taking a colony by Mind Control now requires at least a ship of Battleship class instead of Cruiser class.
   - Updated Psilon and Bulrathi AI race variants on Impossible.
-  - Taking a colony by mind control now requires a battleship or larger instead of a cruiser or larger.
   - Antaran raiders and defenders now use Hyper Drives instead of Interphased Drives on Tutor and Easy.
 - **Full Mirror, Full Mirror except home systems, and Home Systems Mirrored:** The current versions now accept saves that used older versions of these mods.
 
@@ -48,6 +109,7 @@ These changes apply when the named mod is enabled, not to every game profile.
 - On Windows, macOS, and Linux, you can install Redone separately from Master of Orion II. Redone looks for supported Steam, GOG, and Heroic installs at startup. If it can't find the original game, choose its folder when prompted; Redone remembers your choice after a successful launch.
 - The macOS app and separate or read-only installations now keep saves, settings, and logs in a [personal files folder](manual/overview/file-locations.md#find-your-saves-and-settings). Writable Windows and Linux installs beside the original game still use portable mode by default. If an old save doesn't appear, copy it to the new save folder; Redone doesn't move it for you.
 - Redone loads `data/orion2re.cfg`, then `data/user.cfg`, then `user.cfg` in your personal files folder (or beside the executable in portable mode), skipping files that aren't there. Move custom settings from `orion2re.cfg` to `user.cfg` so release updates don't overwrite them. Use [`-print-paths` or `/print-paths` on Windows](manual/overview/file-locations.md#advanced-options) to see which folders Redone will use.
+- The macOS download is now a Universal 2 ZIP. It runs on Intel Macs with macOS 10.15 or later and Apple Silicon Macs with macOS 11 or later.
 - The macOS app now includes its own executable and game resources, so you can move it without keeping the separate executable or `data/` folder beside it. macOS ZIPs no longer include `__MACOSX` metadata entries.
 
 ### Development and testing
@@ -115,14 +177,14 @@ These changes apply when the named mod is enabled, not to every game profile.
   - Updated bundled help text, including multiplayer controls.
 - **Improved:**
   - Updated mapmod: Revised satellite counts, planet placement, and climate-generation tables.
-  - Raised the tactical flyer limit to 1,000 per side (2,000 total)
+  - Raised the tactical flyer limit to 1,000 per side (2,000 total).
   - Updated Sakkra AI race variants on Hard and Impossible.
   - Updated bundled help text, including multiplayer controls.
 - **Improved Multiplayer:**
   - Corrected race-creation text to show the multiplayer limit of -10 negative picks rather than the single-player limit of -12.
 - **ICE:**
   - Increased the population freight limit from 50 to 100.
-- **VDC GM3:**
+- **VDC-GM3:**
   - Hid enemy-spy counts on the Races screen.
   - Raised starting cash to 100 BC.
   - Allowed colonies to finish multiple ships, freighters, spies, or androids per turn.
@@ -162,7 +224,7 @@ Happy 30th anniversary, MOO2!
 ### Modding and configuration
 
 - Added optional `data/user.cfg`, loaded after the main configuration, for personal settings and build queue presets. Linux XDG installations can use `user.cfg` in their [user configuration directory](manual/overview/file-locations.md#configuration-and-mods).
-- Configuration now runs from top to bottom: `enable` applies a package's dependencies and then the package's settings at that point. Put personal overrides after the relevant `enable`. Each package is applied once, and later independent enables now have higher asset and Lua priority instead of the first enable winning. See [Configuration overrides](authoring-mods/configuration-overrides.md#package-order-and-collision-behavior).
+- Configuration now runs from top to bottom: `enable` applies a package's dependencies and then the package's settings at that point. Put personal overrides after the relevant `enable`. Each package is applied once, and later independent enables now have higher package priority instead of the first enable winning. This affects Lua setup and ordinary asset collisions within the same package format. See [Configuration overrides](authoring-mods/configuration-overrides.md#package-order-and-collision-behavior).
 - Corrected the `enemy_presence` and `allied_presence` metrics for custom AI production rules to count hostile players and treaty partners, respectively, without changing the built-in threat weights.
 - Improved Lua's integer-only script validation, including checks for unsupported operations in compiled scripts and more accurate error locations.
 
@@ -178,13 +240,13 @@ These changes apply when the named mod is enabled, not to every game profile.
   - Increased the population freight limit from 50 to 100.
   - Updated Sakkra and Trilarian AI race variants on Hard and Impossible.
   - Updated mapmod: Revised star, satellite, and planet climate generation.
-- **Improved Multiplayer and VDC GM3:**
+- **Improved Multiplayer and VDC-GM3:**
   - Apply the base gameplay package before the mirroring dependency so the mirroring settings take precedence over conflicting base settings.
 - **Full Mirror and Full Mirror except home systems:**
   - Fixed stationary space monsters not being copied to the corresponding systems in mirrored sectors.
 - **v1.20 and Improved:**
-  - Corrected the package conflicts so neither can be enabled together with VDC GM3.
-- **VDC GM3:**
+  - Corrected the package conflicts so neither can be enabled together with VDC-GM3.
+- **VDC-GM3:**
   - Fixed Cryogen technology cleanup so the Bomber Bays and Heavy Fighter Bays combination no longer leaves Ground Batteries available alongside Powered Armor.
 
 ### Installation and documentation

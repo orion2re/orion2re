@@ -216,9 +216,9 @@ namespace invasion {
         }
     }
 
-    void __cdecl Ground_Combat_Round(s_invasion_side_info* side1, s_invasion_side_info* side2) {
-        int16_t roll1 = side1->unit_strengths[(uint8_t)side1->current_troop_type_idx] + (int16_t)game_random::Random(100);
-        int16_t roll2 = side2->unit_strengths[(uint8_t)side2->current_troop_type_idx] + (int16_t)game_random::Random(100);
+    void __cdecl Ground_Combat_Round(s_invasion_side_info* side1, s_invasion_side_info* side2, s_ground_combat_roll_caps roll_caps) {
+        int16_t roll1 = side1->unit_strengths[(uint8_t)side1->current_troop_type_idx] + Roll_Ground_Combat_Bonus(roll_caps.attacker);
+        int16_t roll2 = side2->unit_strengths[(uint8_t)side2->current_troop_type_idx] + Roll_Ground_Combat_Bonus(roll_caps.defender);
 
         side1->round_hit_unit_type = -1;
         side1->round_killed_unit_type = -1;
@@ -261,10 +261,10 @@ namespace invasion {
         }
     }
 
-    void __cdecl Resolve_Ground_Combat(s_invasion_side_info* side_a, s_invasion_side_info* side_b) {
+    void __cdecl Resolve_Ground_Combat(s_invasion_side_info* side_a, s_invasion_side_info* side_b, s_ground_combat_roll_caps roll_caps) {
         while ((uint8_t)side_a->current_troop_type_idx < 4 &&
             (uint8_t)side_b->current_troop_type_idx < 4) {
-            Ground_Combat_Round(side_a, side_b);
+            Ground_Combat_Round(side_a, side_b, roll_caps);
         }
     }
 
@@ -380,7 +380,7 @@ namespace invasion {
             s_invasion_side_info defender_side;
 
             Get_Rebellion_Info(rebel_player, rebel_count, colony, &rebel_side, &defender_side);
-            Resolve_Ground_Combat(&rebel_side, &defender_side);
+            Resolve_Ground_Combat(&rebel_side, &defender_side, classic_ground_combat_roll_caps);
 
             s_MSG msg = {};
             msg.msg_type = MSG_TYPE_COLONY;
@@ -803,7 +803,7 @@ namespace invasion {
         battle_results->captured_tech_id = 0;
         battle_results->ground_defense_strength = (int32_t)random_seed;
 
-        invasion::Resolve_Ground_Combat(&local_attacker, &local_defender);
+        invasion::Resolve_Ground_Combat(&local_attacker, &local_defender, settings.roll_random_bonus);
 
         if ((uint8_t)local_attacker.current_troop_type_idx < 4) {
             invasion::Change_Colony_Ownership(colony, (uint32_t)local_attacker.player_id, battle_results);

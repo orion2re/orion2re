@@ -330,7 +330,8 @@ namespace config {
             s_typed_value* value,
             std::string* expected) {
             const s_type_descriptor* type = variable->type;
-            if (token.kind == CFG_TOKEN_IDENTIFIER) {
+            if (token.kind == CFG_TOKEN_IDENTIFIER ||
+                (token.kind == CFG_TOKEN_INTEGER && !type->allow_numeric)) {
                 const s_symbol_descriptor* symbol = Find_Symbol(
                     type->values, type->value_count, token.value);
                 if (symbol == nullptr) {
@@ -707,6 +708,16 @@ namespace config {
                 }
             }
             *write_set = std::move(combined);
+            return true;
+        }
+
+        // Accept the retired option in existing configuration files without applying it.
+        if (statement->path.size() == 2 && statement->path[0].value == "ai" &&
+            statement->path[1].value == "fix_treaty_scoring") {
+            s_typed_value ignored;
+            if (statement->values.size() != 1 || !Decode_Bool(statement->values.front(), &ignored)) {
+                return Fail(statement->location, "the obsolete 'ai.fix_treaty_scoring' setting expects a boolean", write_set, diagnostic);
+            }
             return true;
         }
 

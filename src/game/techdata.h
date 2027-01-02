@@ -20,7 +20,7 @@ struct s_tech_app_data {
     uint16_t tech_app_id;
     int16_t tech_field_id;
     uint8_t unk_class;
-    uint8_t ai_group;
+    uint8_t ai_category;
     uint8_t unknown1;
     uint8_t in_strategic;
     uint8_t type;
@@ -74,7 +74,7 @@ struct s_tech_field_data {
     int16_t next_field_id;
     int16_t tech[4];
     uint32_t cost;
-    uint8_t ai_group;
+    uint8_t ai_tier;
 };
 
 struct s_tech_fuel_data {

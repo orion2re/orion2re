@@ -195,9 +195,15 @@ namespace startup {
                 const size_t newline = text.find_first_of("\r\n");
                 if (newline != std::string::npos) text.resize(newline);
                 if (!text.empty() && text.find('\0') == std::string::npos) {
-                    const auto cd = file_io::Path(text).is_absolute() ? file_io::Path(text) : directory / file_io::Path(text);
+                    auto cd = file_io::Path(text);
+                    if (!cd.is_absolute()) cd = directory / cd;
+                    if (cd.has_relative_path() && !cd.has_filename()) cd = cd.parent_path();
                     std::error_code error;
-                    if (fs::is_directory(cd, error)) result.legacy_cd_directory = cd;
+                    // Some installs point the CD fallback at the game itself. Do not
+                    // mount or protect that directory a second time under another name.
+                    if (fs::is_directory(cd, error) && !fs::equivalent(directory, cd, error)) {
+                        result.legacy_cd_directory = cd;
+                    }
                 }
             }
         }

@@ -159,6 +159,38 @@ DOCTEST_TEST_CASE("destroyed attacker-captured satellite is not retained") {
     DOCTEST_CHECK(COMBINIT::Take_Captured_Satellite(0) == -1);
 }
 
+DOCTEST_TEST_CASE("post-battle crew XP respects the configured ceiling and cannot wrap") {
+    const uint16_t saved_xp_cap = ERICNET::crew_xp_cap;
+    struct s_xp_case {
+        uint16_t cap;
+        uint16_t before;
+        uint16_t after;
+    };
+    const s_xp_case cases[] = {
+        {0, 500, 501},
+        {2000, 1200, 1201},
+        {2000, 2000, 2000},
+        {UINT16_MAX, UINT16_MAX, UINT16_MAX},
+    };
+
+    for (const s_xp_case& value : cases) {
+        TEST_COMBINIT::Reset_();
+        ERICNET::crew_xp_cap = value.cap;
+        MOX::combat_total_ship_count = 2;
+        MOX::combat_data[1].ship_idx = 1;
+        MOX::combat_data[1].owner = MOX::combat_attacker_player;
+        MOX::combat_data[1].officer_idx = -1;
+        MOX::ship[1].owner = MOX::combat_attacker_player;
+        MOX::ship[1].officer_index = -1;
+        MOX::ship[1].crew_experience = value.before;
+
+        COMBINIT::End_Of_Combat(0, 0, 1);
+
+        DOCTEST_CHECK((MOX::ship[1].crew_experience == value.after));
+    }
+    ERICNET::crew_xp_cap = saved_xp_cap;
+}
+
 DOCTEST_TEST_CASE("survival pods recover more than eight leaders after an expanded battle") {
     TEST_COMBINIT::Reset_();
     const int16_t leader_count = MAX_LEADERS - 1;

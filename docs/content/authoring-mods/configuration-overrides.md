@@ -108,7 +108,7 @@ enable v150i;
 colony android_morale = all_droids;
 ```
 
-For assets and Lua, packages receive priority in reverse activation-completion order: later independent enables have higher priority, and a package has higher priority than dependencies or packages enabled within its CFG. CFG writes follow statement order, not this global package priority: a nested enable can overwrite an earlier assignment in its parent. See [package ordering](packages-and-manifests.md#priority-and-application-order).
+Packages receive priority in reverse activation-completion order: later independent enables have higher priority, and a package has higher priority than dependencies or packages enabled within its CFG. Lua setup follows that [package ordering](packages-and-manifests.md#priority-and-application-order). Ordinary [asset lookup](vfs-and-assets.md#resolution-order) uses package priority within each format, but searches directories before ZIPs. CFG writes follow statement order instead: a nested enable can overwrite an earlier assignment in its parent.
 
 Do not rely on accidental file enumeration. Express required package relations in the manifest and required statement order through explicit includes.
 

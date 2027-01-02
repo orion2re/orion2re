@@ -143,7 +143,7 @@ namespace DIP_SCRN {
 
     void __cdecl Diplomacy_Mouse_Init(int16_t ambassador_player_id);
 
-    void __cdecl Get_Diplomacy_Statement(int16_t statement_id, int16_t speaker_player_id, int16_t listener_player_id, char* out_text, size_t out_text_size);
+    void __cdecl Get_Diplomacy_Statement(int16_t statement_id, int16_t recipient_player_id, int16_t ambassador_player_id, char* out_text, size_t out_text_size);
 
     void __cdecl Setup_Back_Page();
 
@@ -152,6 +152,8 @@ namespace DIP_SCRN {
     void __cdecl Setup_Ambassador_Pic(int16_t is_animated);
 
     void __cdecl Npc_Diplomacy_Screen(int16_t player_idx, int8_t is_sneak_attack);
+
+    bool Npc_Proposal_Was_Accepted(int16_t proposal_message, int16_t selection);
 
     int16_t __cdecl Diplomacy_Generic_Exchange_Tech_List(int16_t tech_app_player, int16_t unused_2, char* list_title, uint8_t* tech_ids, int16_t num_techs, int8_t mode);
 

@@ -54,3 +54,5 @@ After a tactical victory, surviving ship officers gain additional experience bas
 The experience needed for each level is configurable. The built-in thresholds are listed in the [Leaders and officers settings](../../generated/configuration/leaders-and-officers.md).
 
 Leaders normally reach level 5 through experience alone. Set `leaders progression max_level = 6;` to let both colony leaders and ship officers reach level 6 at the configured level-six threshold (1000 XP by default). The setting accepts levels 1 through 6 and caps experience-based progression before applying Warlord. No leader can exceed level 6, even with `leaders leader_warlord_bonus = true;`.
+
+Leaders can keep earning XP after reaching their maximum level. The XP ceiling defaults to 30,000; set `leaders xp_cap = 32767;` to use the largest supported value. Changing the ceiling does not change level thresholds or allow additional levels, though lowering it below a level's threshold can make that level unreachable through XP. Ship crews have a separate ceiling.

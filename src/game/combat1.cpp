@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "config/config_dump.h"
 #include "config/config_loader.h"
 #include "game/boarding.h"
 #include "combat1_turn_order.h"
@@ -8,12 +9,22 @@ namespace COMBAT1 {
     static bool time_warp_phase_active;
     static int16_t reload_config_button;
     static int16_t reload_interface_button;
+    static int16_t dump_config_button = -100;
 
     static int16_t Advance_Next_Ship(
         int16_t active_player_id, COMBAT_SHIP_ACTION action);
     static int16_t Finish_Next_Ship(int16_t result);
 
-    static bool Process_Interface_Reload_Input(int16_t input_value) {
+    static bool Process_Config_Input(int16_t input_value) {
+        if (input_value == dump_config_button) {
+            std::string message;
+            if (config::Save_Active_Config_Dump(&message)) {
+                GENDRAW::Message_Box(message.c_str());
+            } else {
+                GENDRAW::Warning_Box(message.c_str());
+            }
+            return true;
+        }
         const bool reload_all = input_value == reload_config_button;
         if (!reload_all && input_value != reload_interface_button) {
             return false;
@@ -40,7 +51,7 @@ namespace COMBAT1 {
     static int16_t Get_Tactical_Input() {
         for (;;) {
             const int16_t input_value = fields::Get_Input();
-            if (!Process_Interface_Reload_Input(input_value)) {
+            if (!Process_Config_Input(input_value)) {
                 return input_value;
             }
         }
@@ -53,6 +64,7 @@ namespace COMBAT1 {
     void __cdecl Add_Tactical_Combat_Fields(void) {
         reload_config_button = -100;
         reload_interface_button = -100;
+        dump_config_button = -100;
         int16_t auto_combat_idx = 0;
         const char* info_hotkey;
         int16_t info_y_coord;
@@ -103,6 +115,7 @@ namespace COMBAT1 {
         fields::Clear_Fields();
         reload_config_button = fields::Add_Multi_Hot_Key_Field("RE");
         reload_interface_button = fields::Add_Multi_Hot_Key_Field("RI");
+        dump_config_button = fields::Add_Multi_Hot_Key_Field("EEE");
 
         if (MOX::order_info_flag == 1) {
             Add_Missile_Fields();

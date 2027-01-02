@@ -514,17 +514,8 @@ namespace BUILD_QUEUE {
         if (text == nullptr || text[0] == '\0') {
             return -1;
         }
-        int preset = 0;
-        for (const char* cursor = text; *cursor != '\0'; ++cursor) {
-            if (*cursor < '0' || *cursor > '9') {
-                return -2;
-            }
-            preset = preset * 10 + (*cursor - '0');
-            if (preset >= PRESET_COUNT) {
-                return -2;
-            }
-        }
-        return preset;
+        const int preset = text[1] == '\0' ? Preset_For_Hotkey(text[0]) : -1;
+        return preset >= 0 ? preset : -2;
     }
 
     bool Apply_Preset_To_Colony(int16_t colony_idx, int preset_idx) {

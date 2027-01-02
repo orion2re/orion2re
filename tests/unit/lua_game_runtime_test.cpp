@@ -89,7 +89,7 @@ namespace {
     struct s_technology_state_guard {
         s_tech_app_data applications[TECH_APP_COUNT];
         s_tech_field_data fields[TECH_FIELD_COUNT];
-        std::int16_t starting_fields[6];
+        std::int16_t known_fields[6];
 
         s_technology_state_guard() {
             std::memcpy(applications,
@@ -97,9 +97,9 @@ namespace {
                 sizeof(applications));
             std::memcpy(
                 fields, TECHDATA::technology_fields, sizeof(fields));
-            std::memcpy(starting_fields,
+            std::memcpy(known_fields,
                 TECHDATA::starting_tech_field_ids,
-                sizeof(starting_fields));
+                sizeof(known_fields));
         }
 
         ~s_technology_state_guard() {
@@ -113,8 +113,8 @@ namespace {
             std::memcpy(
                 TECHDATA::technology_fields, fields, sizeof(fields));
             std::memcpy(TECHDATA::starting_tech_field_ids,
-                starting_fields,
-                sizeof(starting_fields));
+                known_fields,
+                sizeof(known_fields));
         }
     };
 } // namespace
@@ -685,7 +685,7 @@ TEST_CASE("scavenger trait awards research and retains event history") {
                                    "  local field_apps = plasma_field.applications:all()\n"
                                    "  local player_technologies = players[1].technologies\n"
                                    "  local alternatives = player_technologies:alternatives('plasma_physics')\n"
-                                   "  local starting = technology.starting_fields:all()\n"
+                                   "  local starting = technology.known_fields:all()\n"
                                    "  local found_plasma = false\n"
                                    "  for _, application in ipairs(field_apps) do\n"
                                    "    found_plasma = found_plasma or application == plasma\n"
@@ -699,8 +699,8 @@ TEST_CASE("scavenger trait awards research and retains event history") {
                                    "      plasma_field.next.id ~= 'multi_dimensional_physics' or\n"
                                    "      not found_plasma or #starting ~= 6 or\n"
                                    "      starting[1].id ~= 'engineering' or\n"
-                                   "      technology.starting_fields:get(2).id ~= 'nuclear_fission' or\n"
-                                   "      technology.starting_fields:get(0) ~= nil or\n"
+                                   "      technology.known_fields:get(2).id ~= 'nuclear_fission' or\n"
+                                   "      technology.known_fields:get(0) ~= nil or\n"
                                    "      applications[126].field ~= nil or\n"
                                    "      technology.applications:get('missing') ~= nil or\n"
                                    "      technology.fields:get('missing') ~= nil then\n"
@@ -1276,7 +1276,7 @@ TEST_CASE("stable game collections honor callback capabilities") {
         "    return technology.fields:get('plasma_physics').previous\n"
         "  end)\n"
         "  local starting_ok = pcall(function()\n"
-        "    return technology.starting_fields:all()\n"
+        "    return technology.known_fields:all()\n"
         "  end)\n"
         "  local membership_ok = pcall(function()\n"
         "    return technology.fields:get('plasma_physics').applications:all()\n"

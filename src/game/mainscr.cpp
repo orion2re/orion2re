@@ -141,6 +141,7 @@ namespace MAINSCR {
     extern int16_t cycle_player_cheat;
     extern int16_t reload_config_command;
     extern int16_t reload_interface_command;
+    extern int16_t dump_config_command;
 
     bool __cdecl Is_Main_Screen_Palette() {
         uint8_t screen = (uint8_t)MOX::previous_screen;
@@ -1478,7 +1479,7 @@ namespace MAINSCR {
             return;
         }
 
-        if (Check_Config_Reload_Hot_Key(key)) {
+        if (Check_Config_Hot_Key(key)) {
             return;
         }
 
@@ -3452,6 +3453,7 @@ namespace MAINSCR {
         cycle_player_cheat = -1000;
         reload_config_command = -1000;
         reload_interface_command = -1000;
+        dump_config_command = -1000;
     }
 
     void __cdecl Cycle_Ship_Icons(int16_t* current_stack_idx_ptr, int16_t* out_icon_idx, int16_t direction) {

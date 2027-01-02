@@ -138,7 +138,7 @@ namespace INITGAME {
             RUSS::Mox_Update();
 
             player.spies[player_idx] = 0;
-            player.history_btns = 'O';
+            player.history_btns = 0x4F; // Reference tab with all four history graphs selected.
             player.ignoring = 0;
             player.n_freighters = 0;
 

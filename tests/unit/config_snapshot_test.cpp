@@ -37,6 +37,27 @@ DOCTEST_TEST_CASE("auto-backup preferences are local and excluded from game snap
     }
 }
 
+DOCTEST_TEST_CASE("AI sneak attack population check is saved and synchronized") {
+    const char* path = "ai.sneak_attack_population_check";
+    const config::t_variable_id variable = Variable_(path);
+    DOCTEST_REQUIRE(variable != config::CONFIG_NO_VARIABLE);
+    DOCTEST_CHECK(config::Get_Variable_Group(variable) == config::CONFIG_GROUP_GAMEPLAY);
+
+    config::s_config_state source;
+    DOCTEST_REQUIRE(config::Initialize_Tracked_Defaults(&source));
+    config::s_typed_value enabled;
+    enabled.bool_value = true;
+    DOCTEST_REQUIRE(config::Set_State_Value(&source, variable, enabled));
+    for (const auto* descriptor : {&config::saved_config_snapshot, &config::synchronized_config_snapshot}) {
+        DOCTEST_CHECK(Snapshot_Contains_(descriptor, path));
+        const std::vector<uint8_t> encoded = Encode_(descriptor, &source);
+        config::s_config_state decoded;
+        SERIAL::Reader_ reader(encoded.data(), (uint32_t)encoded.size(), "snapshot read failed");
+        DOCTEST_REQUIRE(config::Read_Config_Snapshot(&reader, descriptor, &decoded));
+        DOCTEST_CHECK(decoded.values[variable].bool_value);
+    }
+}
+
 DOCTEST_TEST_CASE("combat capacity limits round trip through saved and multiplayer snapshots") {
     const char* paths[] = {
         "combat.max_ships_per_side",
@@ -889,6 +910,42 @@ DOCTEST_TEST_CASE("raid item counts round trip through saved and synchronized sn
     }
 }
 
+DOCTEST_TEST_CASE("opposed combat roll caps and raid margins are saved and synchronized") {
+    const struct {
+        const char* path;
+        int64_t value;
+    } overrides[] = {
+        {"combat.boarding.raid_roll_random_bonus.attacker", 33},
+        {"combat.boarding.raid_roll_random_bonus.defender", 0},
+        {"combat.boarding.capture_roll_random_bonus.attacker", 41},
+        {"combat.boarding.capture_roll_random_bonus.defender", 42},
+        {"combat.invasion.roll_random_bonus.attacker", 51},
+        {"combat.invasion.roll_random_bonus.defender", 52},
+        {"combat.boarding.raid_component_damage_margin", 12},
+        {"combat.boarding.raid_defender_casualty_margin", 31},
+        {"combat.boarding.raid_attacker_casualty_margin", 32},
+    };
+    for (const auto* descriptor : {&config::saved_config_snapshot, &config::synchronized_config_snapshot}) {
+        config::s_config_state source;
+        DOCTEST_REQUIRE(config::Initialize_Defaults(&source));
+        for (const auto& entry : overrides) {
+            const auto variable = Variable_(entry.path);
+            DOCTEST_REQUIRE(variable != config::CONFIG_NO_VARIABLE);
+            DOCTEST_CHECK(Snapshot_Contains_(descriptor, entry.path));
+            source.values[variable].integer_value = entry.value;
+        }
+        const auto encoded = Encode_(descriptor, &source);
+        config::s_config_state decoded;
+        DOCTEST_REQUIRE(config::Initialize_Defaults(&decoded));
+        SERIAL::Reader_ reader(encoded.data(), (uint32_t)encoded.size(), "snapshot read failed");
+        DOCTEST_REQUIRE(config::Read_Config_Snapshot(&reader, descriptor, &decoded));
+        DOCTEST_CHECK(reader.Length() == encoded.size());
+        for (const auto& entry : overrides) {
+            DOCTEST_CHECK(decoded.values[Variable_(entry.path)].integer_value == entry.value);
+        }
+    }
+}
+
 DOCTEST_TEST_CASE("ESD and Megafluxers word values are saved and synchronized") {
     const config::t_variable_id esd = Variable_("combat.esd_bonus");
     const config::t_variable_id megafluxers =
@@ -957,7 +1014,7 @@ DOCTEST_TEST_CASE("global technology graph source state is saved and synchronize
         "design.tech.137.tech_field_id",
         "design.tech_field.59.prev_field_id",
         "design.tech_field.59.next_field_id",
-        "technology.starting_fields.0",
+        "technology.known_fields.0",
     };
     const config::s_config_snapshot_descriptor* descriptors[] = {
         &config::saved_config_snapshot,
@@ -1162,6 +1219,79 @@ DOCTEST_TEST_CASE("snapshot hard fails unknown or reordered host paths") {
         &reader, &config::synchronized_config_snapshot, &decoded));
     DOCTEST_CHECK(decoded.values[Variable_("race.picks.starting")].integer_value ==
         original.values[Variable_("race.picks.starting")].integer_value);
+}
+
+DOCTEST_TEST_CASE("stored treaty scoring values can be read but are not written back") {
+    constexpr char path[] = "ai.fix_treaty_scoring";
+    constexpr uint32_t payload_size = 8 + sizeof(path) - 1 + 1;
+    for (uint8_t legacy_value : {0, 1, 2}) {
+        std::vector<uint8_t> encoded(16 + payload_size);
+        SERIAL::Writer_ writer(encoded.data(), (uint32_t)encoded.size(), "snapshot write failed");
+        writer.Write_Uint32(0x4746434f);
+        writer.Write_Uint16(1);
+        writer.Write_Uint16(16);
+        writer.Write_Uint32(payload_size);
+        writer.Write_Uint32(1);
+        writer.Write_Uint16(sizeof(path) - 1);
+        writer.Write_Uint8(config::CONFIG_VALUE_BOOL);
+        writer.Write_Uint8(0);
+        writer.Write_Uint32(1);
+        writer.Write_Bytes(path, sizeof(path) - 1);
+        writer.Write_Uint8(legacy_value);
+
+        config::s_config_state decoded;
+        SERIAL::Reader_ reader(encoded.data(), (uint32_t)encoded.size(), "snapshot read failed");
+        const bool loaded = config::Read_Config_Snapshot(&reader, &config::saved_config_snapshot, &decoded);
+        DOCTEST_CHECK(loaded == (legacy_value <= 1));
+        if (loaded) {
+            DOCTEST_CHECK(reader.Remaining() == 0);
+            DOCTEST_CHECK(Encode_(&config::saved_config_snapshot, &decoded).size() == 16);
+        }
+    }
+}
+
+DOCTEST_TEST_CASE("legacy known field paths load in their old snapshot order") {
+    constexpr char lithovore_path[] = "technology.lithovore_allows_biomorphic_fungi";
+    constexpr char legacy_path[] = "technology.starting_fields.5";
+    constexpr char known_path[] = "technology.known_fields.5";
+    constexpr uint32_t payload_size =
+        8 + sizeof(lithovore_path) - 1 + 1 + 8 + sizeof(legacy_path) - 1 + 2;
+    std::vector<uint8_t> encoded(16 + payload_size);
+    SERIAL::Writer_ writer(encoded.data(), (uint32_t)encoded.size(), "snapshot write failed");
+    writer.Write_Uint32(0x4746434f);
+    writer.Write_Uint16(1);
+    writer.Write_Uint16(16);
+    writer.Write_Uint32(payload_size);
+    writer.Write_Uint32(2);
+
+    // The legacy path sorted after the lithovore setting; the new path sorts before it.
+    writer.Write_Uint16(sizeof(lithovore_path) - 1);
+    writer.Write_Uint8(config::CONFIG_VALUE_BOOL);
+    writer.Write_Uint8(0);
+    writer.Write_Uint32(1);
+    writer.Write_Bytes(lithovore_path, sizeof(lithovore_path) - 1);
+    writer.Write_Uint8(1);
+    writer.Write_Uint16(sizeof(legacy_path) - 1);
+    writer.Write_Uint8(config::CONFIG_VALUE_INT16);
+    writer.Write_Uint8(0);
+    writer.Write_Uint32(2);
+    writer.Write_Bytes(legacy_path, sizeof(legacy_path) - 1);
+    writer.Write_Int16(TECH_FIELD_ELECTRONICS);
+
+    config::s_config_state decoded;
+    SERIAL::Reader_ reader(encoded.data(), (uint32_t)encoded.size(), "snapshot read failed");
+    DOCTEST_REQUIRE(config::Read_Config_Snapshot(&reader, &config::saved_config_snapshot, &decoded));
+    DOCTEST_CHECK(reader.Remaining() == 0);
+    const auto known_field = Variable_(known_path);
+    const auto lithovore = Variable_(lithovore_path);
+    DOCTEST_REQUIRE(known_field != config::CONFIG_NO_VARIABLE);
+    DOCTEST_REQUIRE(lithovore != config::CONFIG_NO_VARIABLE);
+    DOCTEST_CHECK(decoded.values[known_field].integer_value == TECH_FIELD_ELECTRONICS);
+    DOCTEST_CHECK(decoded.values[lithovore].bool_value);
+
+    const auto rewritten = Encode_(&config::saved_config_snapshot, &decoded);
+    DOCTEST_REQUIRE(rewritten.size() >= 24 + sizeof(known_path) - 1);
+    DOCTEST_CHECK(std::memcmp(rewritten.data() + 24, known_path, sizeof(known_path) - 1) == 0);
 }
 
 DOCTEST_TEST_CASE("snapshot rejects missing host entries without applying state") {

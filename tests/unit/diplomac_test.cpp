@@ -23,8 +23,11 @@ namespace {
         int16_t council_winner = diplodef::council_winner;
         int16_t council_turn = diplodef::next_council_meeting_turn;
         decltype(diplodef::personality_relation_modifiers) modifiers;
+        int32_t stardate = MOX::stardate;
+        decltype(MOX::settings.game_difficulty) difficulty = MOX::settings.game_difficulty;
         uint32_t seed = game_random::Get_Random_Seed();
         decltype(diplomac::alternate_diplomacy) alternate = diplomac::alternate_diplomacy;
+        uint8_t population_check = diplomac::sneak_attack_population_check;
 
         s_diplomacy_scope() {
             memcpy(modifiers, diplodef::personality_relation_modifiers, sizeof(modifiers));
@@ -45,8 +48,11 @@ namespace {
             diplodef::council_winner = council_winner;
             diplodef::next_council_meeting_turn = council_turn;
             memcpy(diplodef::personality_relation_modifiers, modifiers, sizeof(modifiers));
+            MOX::stardate = stardate;
+            MOX::settings.game_difficulty = difficulty;
             game_random::Set_Random_Seed(seed);
             diplomac::alternate_diplomacy = alternate;
+            diplomac::sneak_attack_population_check = population_check;
         }
     };
 
@@ -60,6 +66,20 @@ namespace {
             0, 1, proposal_type, response, &demand_type, &demand_tech,
             &demand_gold, &demand_system, &demand_tribute);
     }
+}
+
+DOCTEST_TEST_CASE("AI tech exchanges accept any selected technology but not cancellation") {
+    constexpr int16_t tech_exchange = 0x65;
+    DOCTEST_CHECK(DIP_SCRN::Npc_Proposal_Was_Accepted(tech_exchange, 0));
+    DOCTEST_CHECK(DIP_SCRN::Npc_Proposal_Was_Accepted(tech_exchange, 1));
+    DOCTEST_CHECK(DIP_SCRN::Npc_Proposal_Was_Accepted(tech_exchange, 8));
+    DOCTEST_CHECK_FALSE(DIP_SCRN::Npc_Proposal_Was_Accepted(tech_exchange, -1));
+}
+
+DOCTEST_TEST_CASE("ordinary AI proposals accept OK but not Decline") {
+    constexpr int16_t trade_treaty = 0x63;
+    DOCTEST_CHECK(DIP_SCRN::Npc_Proposal_Was_Accepted(trade_treaty, 0));
+    DOCTEST_CHECK_FALSE(DIP_SCRN::Npc_Proposal_Was_Accepted(trade_treaty, 1));
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "Meklar and Bulrathi starting relations are symmetric") {
@@ -99,6 +119,247 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "accepted stop spying demand protec
     DOCTEST_REQUIRE(accepted == 1);
     DOCTEST_CHECK(MOX::player[responder].stop_spying_duration[requester] > 0);
     DOCTEST_CHECK(MOX::player[responder].stop_spying_duration[0] == 0);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "breaking research scores wars and fleet strength from the responding AI's side") {
+    const int16_t sender = 0;
+    const int16_t responder = 1;
+    const int16_t third_party = 2;
+    const int8_t nonaggression = 1;
+    const int8_t war = 4;
+    const struct {
+        int16_t at_war;
+        bool responder_stronger;
+        bool breaks_pact;
+    } cases[] = {
+        {sender, false, true},
+        {responder, false, false},
+        {-1, true, false},
+    };
+
+    for (const auto& scenario : cases) {
+        DOCTEST_CAPTURE(scenario.at_war);
+        DOCTEST_CAPTURE(scenario.responder_stronger);
+        TEST_DIPLOMAC::Reset_();
+        MOX::NUM_PLAYERS = 3;
+        MOX::player[sender].objectives = PLAYER_OBJECTIVE_HUMAN;
+        MOX::player[responder].personality = PLAYER_PERSONALITY_AGGRESSIVE;
+        MOX::player[sender].treaty[responder] = nonaggression;
+        MOX::player[responder].treaty[sender] = nonaggression;
+        MOX::player[sender].total_ship_strength[responder] = scenario.responder_stronger ? 100 : 1000;
+        MOX::player[responder].total_ship_strength[sender] = scenario.responder_stronger ? 1000 : 100;
+        if (scenario.at_war >= 0) {
+            MOX::player[scenario.at_war].treaty[third_party] = war;
+            MOX::player[third_party].treaty[scenario.at_war] = war;
+        }
+
+        game_random::Set_Random_Seed(14); // Score roll 120, personality roll 48.
+        int16_t response = 0;
+        diplomac::Get_Break_Research_Message(sender, responder, &response);
+
+        const int8_t expected_treaty = scenario.breaks_pact ? 0 : nonaggression;
+        DOCTEST_CHECK(response == (scenario.breaks_pact ? 159 : 158));
+        DOCTEST_CHECK(MOX::player[sender].treaty[responder] == expected_treaty);
+        DOCTEST_CHECK(MOX::player[responder].treaty[sender] == expected_treaty);
+    }
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty cancellation replies report retaliation without changing its effect") {
+    for (bool retaliates : {false, true}) {
+        for (int16_t kind : {1, 7, 9}) {
+            DOCTEST_CAPTURE(kind);
+            DOCTEST_CAPTURE(retaliates);
+            TEST_DIPLOMAC::Reset_();
+            auto& human = MOX::player[0];
+            auto& ai = MOX::player[1];
+            human.objectives = PLAYER_OBJECTIVE_HUMAN;
+            ai.personality = PLAYER_PERSONALITY_ERRATIC;
+            human.total_ship_strength[1] = 1000;
+            ai.total_ship_strength[0] = 100;
+            human.treaty[1] = ai.treaty[0] = kind == 7 ? 2 : 0;
+            game_random::Set_Random_Seed(retaliates ? 14 : 0);
+            int16_t response = 0;
+            switch (kind) {
+                case 1:
+                    diplomac::Get_Break_Treaty_Message(0, 1, &response);
+                    DOCTEST_CHECK(response == (retaliates ? 155 : 153));
+                    DOCTEST_CHECK(human.dishonored_flag[1] == 1);
+                    DOCTEST_CHECK(ai.dishonored_flag[0] == 1);
+                    break;
+                case 7:
+                    human.research_treaty[1] = ai.research_treaty[0] = 1;
+                    diplomac::Get_Break_Trade_Message(0, 1, &response);
+                    DOCTEST_CHECK(response == (retaliates ? 157 : 156));
+                    DOCTEST_CHECK(human.treaty[1] == (retaliates ? 0 : 2));
+                    DOCTEST_CHECK(human.research_treaty[1] == 1);
+                    DOCTEST_CHECK(ai.research_treaty[0] == 1);
+                    break;
+                case 9:
+                    diplomac::Get_Break_Tribute_Treaty_Message(0, 1, &response);
+                    DOCTEST_CHECK(response == (retaliates ? 173 : 171));
+                    break;
+            }
+            DOCTEST_CHECK((human.treaty[1] >= 4) == (retaliates && kind != 7));
+            DOCTEST_CHECK(human.treaty[1] == ai.treaty[0]);
+        }
+    }
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "honoring an alliance updates the attacked recipient's war message target") {
+    TEST_DIPLOMAC::Reset_();
+    MOX::NUM_PLAYERS = 4;
+    constexpr int16_t attacker = 0;
+    constexpr int16_t ally = 1;
+    constexpr int16_t recipient = 2;
+    constexpr int16_t stale_target = 3;
+    auto& ai = MOX::player[attacker];
+    auto& human = MOX::player[recipient];
+    human.objectives = PLAYER_OBJECTIVE_HUMAN;
+    ai.treaty[ally] = MOX::player[ally].treaty[attacker] = 2;
+    MOX::player[ally].treaty[recipient] = human.treaty[ally] = 4;
+    ai.contact[recipient] = human.contact[attacker] = 1;
+    ai.within_range[recipient] = 1;
+    ai.diplomacy_proposal_war_player[recipient] = stale_target;
+    ai.diplomacy_proposal_war_player[ally] = stale_target;
+    npcdiplo::Honor_Alliances(attacker, ally);
+    DOCTEST_CHECK(ai.treaty[recipient] >= 4);
+    DOCTEST_CHECK(ai.diplomacy_incident[recipient] == 19);
+    DOCTEST_CHECK(ai.diplomacy_proposal_war_player[recipient] == recipient);
+    DOCTEST_CHECK(ai.diplomacy_proposal_war_player[ally] == stale_target);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "sneak attack reasons distinguish direct and third-party betrayal") {
+    MOX::stardate = 35001;
+    for (int8_t betrayed_empire : {0, 2}) {
+        TEST_DIPLOMAC::Reset_();
+        MOX::NUM_PLAYERS = 3;
+        auto& attacker = MOX::player[0];
+        attacker.personality = PLAYER_PERSONALITY_AGGRESSIVE;
+        attacker.trust_worthiness[1] = -100;
+        attacker.trust_breaker_player[1] = betrayed_empire;
+        attacker.last_diplomacy_threat_turn[1] = 30;
+        int16_t score = 0;
+        int16_t message = 0;
+        int16_t unused = 0;
+        DOCTEST_CHECK(diplomac::Sneak_Attack_Evaluations(0, 1, &score, &message, &unused) != 0);
+        DOCTEST_CHECK(message == (betrayed_empire == 0 ? 176 : 177));
+    }
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "sneak attack population advantage is opt-in") {
+    const struct {
+        const char* description;
+        bool enabled;
+        int16_t attacker_pop;
+        int16_t target_pop;
+        int32_t attacker_fleet_strength;
+        int8_t personality;
+        int16_t expected_threshold;
+    } cases[] = {
+        {"classic ignores population advantage", false, 30, 20, 0, PLAYER_PERSONALITY_AGGRESSIVE, 200},
+        {"classic preserves zero-population behavior", false, 0, 20, 0, PLAYER_PERSONALITY_AGGRESSIVE, 150},
+        {"exactly 1.5 times qualifies", true, 30, 20, 0, PLAYER_PERSONALITY_AGGRESSIVE, 150},
+        {"short of 1.5 times does not qualify", true, 30, 21, 0, PLAYER_PERSONALITY_AGGRESSIVE, 200},
+        {"a more populous target does not qualify", true, 20, 30, 0, PLAYER_PERSONALITY_AGGRESSIVE, 200},
+        {"fleet advantage qualifies when disabled", false, 20, 30, 2, PLAYER_PERSONALITY_AGGRESSIVE, 150},
+        {"fleet advantage qualifies when enabled", true, 20, 30, 2, PLAYER_PERSONALITY_AGGRESSIVE, 150},
+        {"pacifists ignore both advantages", true, 30, 20, 2, PLAYER_PERSONALITY_PACIFIST, 200},
+    };
+    for (const auto& test_case : cases) {
+        DOCTEST_INFO(std::string(test_case.description));
+        TEST_DIPLOMAC::Reset_();
+        MOX::stardate = 35001;
+        MOX::NUM_PLAYERS = 4; // Three active AIs keep the separate few-rivals bonus out of this case.
+        constexpr int16_t attacker_idx = 1;
+        constexpr int16_t target_idx = 2;
+        for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
+            MOX::player[i].objectives = PLAYER_OBJECTIVE_MILITARIST;
+        }
+        auto& attacker = MOX::player[attacker_idx];
+        auto& target = MOX::player[target_idx];
+        target.objectives = PLAYER_OBJECTIVE_HUMAN;
+        attacker.total_pop = test_case.attacker_pop;
+        target.total_pop = test_case.target_pop;
+        attacker.total_ship_strength[target_idx] = test_case.attacker_fleet_strength;
+        attacker.personality = test_case.personality;
+        attacker.trust_worthiness[target_idx] = -100;
+        attacker.last_diplomacy_threat_turn[target_idx] = 30;
+        diplomac::sneak_attack_population_check = test_case.enabled;
+
+        int16_t threshold = 0;
+        int16_t message = 0;
+        int16_t unused = 0;
+        DOCTEST_REQUIRE(diplomac::Sneak_Attack_Evaluations(attacker_idx, target_idx, &threshold, &message, &unused) != 0);
+        DOCTEST_CHECK(threshold == test_case.expected_threshold);
+    }
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "AI tribute cannot be re-signed with the current recipient") {
+    const struct {
+        int16_t existing_tribute;
+        int16_t other_tribute;
+        bool signs_tribute;
+    } cases[] = {
+        {1, 0, false},
+        {2, 0, false},
+        {0, 0, true},
+        {0, 2, true},
+    };
+    for (const auto& test_case : cases) {
+        DOCTEST_CAPTURE(test_case.existing_tribute);
+        DOCTEST_CAPTURE(test_case.other_tribute);
+        TEST_DIPLOMAC::Reset_();
+        MOX::NUM_PLAYERS = 3;
+        MOX::stardate = 35001;
+        MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+        constexpr int16_t payer_idx = 0;
+        constexpr int16_t recipient_idx = 1;
+        constexpr int16_t other_idx = 2;
+        auto& payer = MOX::player[payer_idx];
+        auto& recipient = MOX::player[recipient_idx];
+        payer.personality = recipient.personality = PLAYER_PERSONALITY_AGGRESSIVE;
+        MOX::player[other_idx].objectives = PLAYER_OBJECTIVE_HUMAN;
+        payer.contact[recipient_idx] = recipient.contact[payer_idx] = 1;
+        payer.treaty[recipient_idx] = recipient.treaty[payer_idx] = 2;
+        payer.relations[recipient_idx] = recipient.relations[payer_idx] = 50;
+        payer.threats[recipient_idx] = recipient.threats[payer_idx] = 3;
+        payer.peace_duration[recipient_idx] = 11;
+        recipient.peace_duration[payer_idx] = 13;
+        recipient.bc_produced = 100;
+        recipient.total_ship_strength[payer_idx] = 1;
+        payer.tribute_treaty[recipient_idx] = test_case.existing_tribute;
+        payer.tribute_treaty[other_idx] = test_case.other_tribute;
+        // The first pair passes the negotiation gate and rolls high enough to sign tribute.
+        game_random::Set_Random_Seed(0);
+
+        npcdiplo::NPC_To_NPC_Treaty_Negotiations();
+
+        DOCTEST_CHECK(payer.tribute_treaty[recipient_idx] == (test_case.signs_tribute ? 2 : test_case.existing_tribute));
+        DOCTEST_CHECK(payer.tribute_treaty[other_idx] == test_case.other_tribute);
+        DOCTEST_CHECK(payer.relations[recipient_idx] == (test_case.signs_tribute ? 51 : 50));
+        DOCTEST_CHECK(payer.threats[recipient_idx] == (test_case.signs_tribute ? 0 : 3));
+        DOCTEST_CHECK(recipient.threats[payer_idx] == (test_case.signs_tribute ? 0 : 3));
+        DOCTEST_CHECK(payer.peace_duration[recipient_idx] == (test_case.signs_tribute ? 51 : 11));
+        DOCTEST_CHECK(recipient.peace_duration[payer_idx] == (test_case.signs_tribute ? 53 : 13));
+    }
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "active AI tribute counts as an agreement for threats") {
+    for (int16_t tribute : {-1, 0, 1, 2}) {
+        DOCTEST_CAPTURE(tribute);
+        TEST_DIPLOMAC::Reset_();
+        auto& payer = MOX::player[0];
+        payer.personality = PLAYER_PERSONALITY_PACIFIST;
+        payer.diplomacy_incident[1] = 1;
+        payer.diplomacy_severity[1] = -1; // Cannot pass the ordinary pacifist threat roll.
+        payer.tribute_treaty[1] = tribute;
+
+        npcdiplo::NPC_Threats();
+
+        const int expected = tribute > 0 ? 2 : 0;
+        DOCTEST_CHECK(payer.threats[1] == expected);
+        DOCTEST_CHECK(MOX::player[1].threats[0] == expected);
+    }
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "configured starting relations initialize current and base values") {

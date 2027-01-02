@@ -17,6 +17,25 @@ namespace NETMOX {
     /** Publishes gameplay authority for routing, snapshots, and Lua without changing this peer's own ID. */
     void Select_Gameplay_Host(s_network* network, const s_player* players, int32_t num_players);
 
+    struct s_diagnostic_network_ids {
+        int16_t own_net_id;
+        int16_t turn_host_net_id;
+        int16_t last_host_net_id;
+
+        int16_t Display_Host_Id() const {
+            return turn_host_net_id >= 0 ? turn_host_net_id : last_host_net_id;
+        }
+
+        bool Is_Local(int16_t id) const {
+            return id >= 0 && id == own_net_id;
+        }
+        bool Is_Host(int16_t id) const {
+            return id >= 0 && id == Display_Host_Id();
+        }
+    };
+
+    s_diagnostic_network_ids Diagnostic_Network_Ids(const s_network& network);
+
     constexpr uint32_t NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES = 8 * 1024 * 1024;
 
     extern s_network net;

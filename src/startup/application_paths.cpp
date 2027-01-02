@@ -60,6 +60,35 @@ namespace startup {
             return Within_(left, right) || Within_(right, left);
         }
 
+        bool Validate_Output_(const s_application_paths& paths, const fs::path& child, const fs::path& bundle,
+            bool colocated, bool allow_local_resources, std::string* error) {
+            const auto output = paths.writable_directory / child;
+            if ((!allow_local_resources && Overlap_(output, paths.resources_directory)) || Overlap_(output, bundle) ||
+                (!colocated && Overlap_(output, paths.game_directory)) || Overlap_(output, paths.legacy_cd_directory)) {
+                *error = "A writable output directory overlaps distributed resources or original assets: " + file_io::Text(output);
+                return false;
+            }
+            if (child != "mods" && !file_io::Plain_Output_Path(paths.writable_directory, child, true)) {
+                *error = "A writable output directory is aliased or invalid: " + file_io::Text(output);
+                return false;
+            }
+            return true;
+        }
+
+        bool Valid_Output_Subdir_(const std::string& subdir) {
+            if (subdir.empty()) return true;
+            for (const unsigned char c : subdir) {
+                if (c < 0x20 || c == 0x7f || strchr("\\:<>\"|?*", c) != nullptr) return false;
+            }
+            const auto path = file_io::Path(subdir);
+            if (path.has_root_path()) return false;
+            for (const auto& part : path) {
+                const auto name = file_io::Text(part);
+                if (name.empty() || name.back() == '.' || name.back() == ' ') return false;
+            }
+            return true;
+        }
+
         void Set_Game_(s_application_paths* paths, const fs::path& game, const std::string& source, const s_game_validation& validation, bool remember) {
             paths->game_directory = game;
             paths->legacy_cd_directory = validation.legacy_cd_directory;
@@ -149,10 +178,14 @@ namespace startup {
             return false;
         }
 
-        if (paths->game_directory.empty() && Load_Game_Location(paths->writable_directory, &game) &&
-            Resolve_Game_Layout(game, &game, &validation)) Set_Game_(paths, game, "remembered", validation, false);
+        if (paths->game_directory.empty() && Load_Game_Location(paths->writable_directory, &game)) {
+            validation = Validate_Game(game);
+            if (validation.usable) Set_Game_(paths, game, "remembered", validation, false);
+        }
         if (paths->game_directory.empty()) {
-            for (const auto& candidate : Discover_Games(context, Default_Game_Detectors())) {
+            auto discovery_context = *context;
+            if (services != nullptr && services->collect_install_roots != nullptr) services->collect_install_roots(&discovery_context);
+            for (const auto& candidate : Discover_Games(&discovery_context, Default_Game_Detectors())) {
                 if (candidate.validation.profile.empty()) continue;
                 Set_Game_(paths, candidate.directory, candidate.source, candidate.validation, true);
                 break;
@@ -189,24 +222,17 @@ namespace startup {
             *error = "The writable directory must not be inside the original game installation.";
             return false;
         }
-        // A writable parent is safe only if its fixed output subdirectories do not overlap resources/assets.
-        for (const char* child : {"saves", "saves/backups", "mods", "cache", "logs", "crashes"}) {
-            const auto output = paths->writable_directory / child;
-            if (Overlap_(output, paths->resources_directory) || Overlap_(output, context->bundle_directory) ||
-                (!colocated && Overlap_(output, paths->game_directory)) || Overlap_(output, paths->legacy_cd_directory)) {
-                *error = "A writable output directory overlaps distributed resources or original assets.";
-                return false;
-            }
-            if (strcmp(child, "mods") != 0 && !file_io::Plain_Output_Path(paths->writable_directory, child, true)) {
-                *error = "A writable output directory is aliased or invalid: " + file_io::Text(output);
-                return false;
+        if (!Validate_Output_(*paths, "mods", context->bundle_directory, colocated, false, error)) return false;
+        if (!paths->portable) {
+            for (const char* child : {"saves", "saves/backups", "logs", "crashes"}) {
+                if (!Validate_Output_(*paths, child, context->bundle_directory, colocated, false, error)) return false;
             }
         }
         return true;
     }
 
     bool Prepare_Writable_Directory(const s_application_paths* paths, std::string* error) {
-        std::vector<fs::path> directories = {paths->writable_directory, paths->writable_directory / "cache"};
+        std::vector<fs::path> directories = {paths->writable_directory};
         if (!paths->portable) directories.push_back(paths->writable_directory / "saves");
         for (const auto& directory : directories) {
             std::error_code code;
@@ -230,6 +256,32 @@ namespace startup {
             const bool removed = fs::remove(probe, code);
             if (!closed || !removed || code) {
                 *error = "Unable to finish write probe: " + file_io::Text(probe);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool Prepare_Portable_Output_Directory(const s_application_paths& paths,
+        const std::string& subdir, fs::path* directory, std::string* error) {
+        if (!Valid_Output_Subdir_(subdir)) {
+            *error = "Use an empty string or a relative folder path with forward slashes, without '.' or '..' components.";
+            return false;
+        }
+        const auto relative = file_io::Path(subdir);
+        *directory = subdir.empty() ? paths.writable_directory : paths.writable_directory / relative;
+        const bool colocated = Same_(paths.writable_directory, paths.game_directory);
+        // The explicit data opt-in can share the local resource directory, but not an alias to it.
+        const bool allow_local_resources = relative == "data" && Same_(*directory, paths.resources_directory);
+        for (const char* name : {"saves", "logs", "crashes"}) {
+            const auto child = subdir.empty() ? fs::path(name) : relative / name;
+            if (!Validate_Output_(paths, child, {}, colocated, allow_local_resources, error)) return false;
+        }
+        if (!subdir.empty()) {
+            std::error_code code;
+            fs::create_directories(*directory, code);
+            if (code) {
+                *error = "Cannot create portable output directory: " + file_io::Text(*directory) + ": " + code.message();
                 return false;
             }
         }

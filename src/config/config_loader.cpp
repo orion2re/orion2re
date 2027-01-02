@@ -908,13 +908,8 @@ namespace config {
             return false;
         }
         s_effective_config candidate;
-        std::vector<std::string> package_order;
-        if (!Stage_Config_With_Mods(document, active_config.base_package.c_str(), &candidate, &package_order, diagnostic, Load_Document)) {
-            return false;
-        }
-        if (package_order != active_config.package_order) {
-            diagnostic->message =
-                "active package order changed; restart or perform a full load";
+        if (!Stage_Config_With_Active_Mods(
+                document, active_config.base_package.c_str(), &candidate, diagnostic, Load_Document)) {
             return false;
         }
         if (merge_group == nullptr) merge_group = Merge_Config_Group;

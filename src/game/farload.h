@@ -36,6 +36,7 @@ namespace farload {
      * expected_element_size: Expected size of each record in bytes.
      */
     void* __cdecl Farload_Data_Static(const char* filename, int32_t resource_id, void* buffer, int32_t start_idx, int32_t record_count, int32_t expected_element_size);
+    void* __cdecl Farload_Data_Static(const char* filename, int32_t resource_id, void* buffer, int32_t start_idx, int32_t record_count, int32_t expected_element_size, bool* original_entry);
 
     /* Reloads an LBX entry using the next-block allocator.
      * filename: Library path to load from.
@@ -53,7 +54,7 @@ namespace farload {
      * record_count: Number of records to load, or 0xFFFF to load the remainder.
      * expected_element_size: Expected size of each record in bytes.
      */
-    void* __cdecl Farload_Library_Data(const char* library_name, int32_t entry_idx, void* buffer, int16_t allocation_mode, uint32_t start_idx, uint16_t record_count, uint16_t expected_element_size);
+    void* __cdecl Farload_Library_Data(const char* library_name, int32_t entry_idx, void* buffer, int16_t allocation_mode, uint32_t start_idx, uint16_t record_count, uint16_t expected_element_size, bool* original_entry = nullptr);
 
     /* Reloads structured record data using the first-block allocator.
      * path: Library path to load from.

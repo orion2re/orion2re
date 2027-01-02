@@ -1,12 +1,26 @@
 #include "pch.h"
 
+#include <memory>
+
 namespace TEXTBOX {
+    namespace {
+        struct s_animation_deleter {
+            void operator()(s_animation_header* animation) const {
+                free(animation);
+            }
+        };
+
+        using t_owned_animation = std::unique_ptr<s_animation_header, s_animation_deleter>;
+
+        t_owned_animation Load_Animation_(const char* filename, int32_t entry) {
+            // Allocation mode 0 loads into a standalone heap block, not the screen arena.
+            return t_owned_animation(static_cast<s_animation_header*>(farload::Farload_Library(filename, entry, nullptr, 0)));
+        }
+    } // namespace
+
     int16_t bottom_y;
-    uint8_t* textbox_seg;
-    s_animation_header* help_anim_bitmap;
     uint16_t field_save_ix;
     s_fieldsav_data textbox_field_save[2];
-    uint8_t reload_saved_block;
     int16_t box_x;
     int16_t box_y;
     uint16_t old_draw_fields_flag;
@@ -86,7 +100,7 @@ namespace TEXTBOX {
 
         bottom_y = y_bot + 43;
     }
-    void __cdecl Text_Box_Startup(int32_t required_buffer_size) {
+    static void Prepare_Text_Box_() {
         HAROLD::Save_Mouse_List();
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
@@ -107,17 +121,6 @@ namespace TEXTBOX {
 
         FIELDSAV::Save_Field_Stats(&textbox_field_save[field_save_ix]);
         field_save_ix++;
-
-        int32_t remaining_space = allocate::Get_Remaining_Block_Space(MOX::screen_seg);
-        if ((remaining_space - 0x200) < required_buffer_size) {
-            swap::Save_Block_To_Drive((uint8_t*)MOX::screen_seg, required_buffer_size + 0x200);
-            textbox_seg = (uint8_t*)allocate::Allocate_First_Block(MOX::screen_seg, required_buffer_size + 0x180);
-            reload_saved_block = 1;
-        } else {
-            allocate::Push_Block(MOX::screen_seg);
-            reload_saved_block = 0;
-            textbox_seg = (uint8_t*)allocate::Allocate_Next_Block(MOX::screen_seg, required_buffer_size + 0x180);
-        }
 
         s_animation_header* pic = (s_animation_header*)buffer::Buffer_Reload("textbox.lbx", 0, MOX::global_cache_seg);
         remap::Calculate_Picture_Remap_Colors(pic);
@@ -148,17 +151,11 @@ namespace TEXTBOX {
         } while (fields::Get_Input() == 0);
     }
 
-    void __cdecl Text_Box_Cleanup() {
+    static void Finish_Text_Box_() {
         RUSS::Mox_Sync_Update();
         field_save_ix--;
         FIELDSAV::Restore_Field_Stats(textbox_field_save);
         fields::Enable_Draw_All_Fields();
-
-        if (reload_saved_block != 0) {
-            swap::Restore_Block_From_Drive();
-        } else {
-            allocate::Pop_Block(MOX::screen_seg);
-        }
 
         MOX2::Put_Auto_Function(&textbox_af);
         fields::Activate_Auto_Function();
@@ -173,7 +170,6 @@ namespace TEXTBOX {
 
     void __cdecl Do_Text_Box(const char* title, const char* text, uint16_t input_ticks) {
         s_colors primary_colors;
-        s_animation_header* anim;
         s_colors secondary_colors;
         uint8_t color_2 = 0;
         uint8_t color_1 = 0;
@@ -186,7 +182,7 @@ namespace TEXTBOX {
         int16_t x = 0;
 
         Get_Mox_Text_Box_Base_Colors(0, &color_1, &color_2);
-        Text_Box_Startup(60000);
+        Prepare_Text_Box_();
 
         primary_colors = *MISC::Font_Colors2(5, color_1, color_2);
         secondary_colors = *MISC::Font_Colors2(3, color_1, color_2);
@@ -206,7 +202,7 @@ namespace TEXTBOX {
 
         Box_Centered_On_XY(&x, &y, max_height);
 
-        anim = (s_animation_header*)farload::Far_Reload_Next("textbox.lbx", 3, textbox_seg);
+        const auto anim = Load_Animation_("textbox.lbx", 3);
 
         if (title != nullptr) {
             fonts::Set_Remap_Font_Style(5, &primary_colors);
@@ -249,10 +245,10 @@ namespace TEXTBOX {
 
         Text_Box_Get_Input(input_ticks);
 
-        animate::Set_Animation_Frame(anim, 1);
-        animate::Remap_Draw(x + 158, bottom_y - 27, anim);
+        animate::Set_Animation_Frame(anim.get(), 1);
+        animate::Remap_Draw(x + 158, bottom_y - 27, anim.get());
 
-        Text_Box_Cleanup();
+        Finish_Text_Box_();
 
         MOX::FULL_DRAW_SCREEN_FLAG = 1;
     }
@@ -307,7 +303,7 @@ namespace TEXTBOX {
         uint8_t primary_color = 0;
         uint8_t secondary_color = 0;
 
-        Text_Box_Startup(0x11B34);
+        Prepare_Text_Box_();
         Get_Mox_Text_Box_Base_Colors(0, &primary_color, &secondary_color);
 
         s_colors* title_color_ptr = MISC::Font_Colors2(4, primary_color, secondary_color);
@@ -320,11 +316,8 @@ namespace TEXTBOX {
         fonts::Get_Font_Height();
         fonts::Set_Remap_Font_Style(2, &body_colors);
 
-        allocate::Push_Block(textbox_seg);
-
         uint16_t record_count = 0;
         uint32_t help_idx = (uint32_t)help_id;
-        uint32_t total_lbx_size = 0;
 
         char help_lbx_name[20];
         Get_Help_Lbx_Name(help_lbx_name, sizeof(help_lbx_name));
@@ -333,31 +326,10 @@ namespace TEXTBOX {
         bool has_anim[9];
 
         do {
-            allocate::Push_Block(textbox_seg);
-            void* record_data = farload::Far_Reload_Next_Data(help_lbx_name, 0, textbox_seg, help_idx, 1, sizeof(s_help_record));
-
-            memcpy(&records[record_count], record_data, sizeof(s_help_record));
+            farload::Farload_Data_Static(help_lbx_name, 0, &records[record_count], help_idx, 1, sizeof(s_help_record));
 
             FMTPARA::Get_Formatted_Paragraph_Max_Height(0x153, records[record_count].body);
-            allocate::Pop_Block(textbox_seg);
-
             has_anim[record_count] = (records[record_count].anim_lbx[0] != '\0');
-            if (has_anim[record_count]) {
-                uint16_t rec_idx = (uint16_t)(records[record_count].anim_info & 0xFFFF);
-                s_vfs_file* anim_file = vfs::fopen_lbx(records[record_count].anim_lbx, rec_idx);
-                if (anim_file == nullptr) {
-                    farload::Error_Handler(records[record_count].anim_lbx, 1, rec_idx);
-                }
-
-                int32_t anim_size = vfs::fsize(anim_file);
-                if (anim_size < 0) {
-                    vfs::fclose(anim_file);
-                    farload::Error_Handler(records[record_count].anim_lbx, 7, rec_idx);
-                }
-
-                total_lbx_size += (uint32_t)anim_size + 0x400;
-                vfs::fclose(anim_file);
-            }
 
             uint32_t next_idx = records[record_count].next_help_idx;
             if (next_idx == 0xFFFFFFFF) {
@@ -369,23 +341,14 @@ namespace TEXTBOX {
             record_count++;
         } while (help_idx != 0 && record_count <= 8);
 
-        allocate::Pop_Block(textbox_seg);
-
-        if (allocate::Get_Remaining_Block_Space(textbox_seg) < (int32_t)total_lbx_size) {
-            swap::Save_Block_To_Drive(textbox_seg, total_lbx_size + 0x11B34);
-            textbox_seg = (uint8_t*)allocate::Allocate_First_Block(MOX::screen_seg, total_lbx_size + 0x11B34);
-            reload_saved_block = 1;
-        }
-
-        s_animation_header* textbox_lbx_ptr = (s_animation_header*)farload::Far_Reload_Next("textbox.lbx", 3, textbox_seg);
-
-        help_anim_bitmap = (s_animation_header*)allocate::Allocate_Next_Block(textbox_seg, 0x30D4);
+        const auto textbox_animation = Load_Animation_("textbox.lbx", 3);
+        const auto help_anim_bitmap = t_owned_animation(static_cast<s_animation_header*>(allocate::Allocate_Space_No_Header(0x30D4)));
 
         int16_t title_y[9];
         uint8_t anim_frames[9];
         int16_t draw_x[9];
         int16_t format_width[9];
-        s_animation_header* anim_ptrs[9];
+        t_owned_animation animations[9];
         int16_t body_y[9];
         int16_t draw_y[9];
 
@@ -402,12 +365,12 @@ namespace TEXTBOX {
                 uint8_t frame = (uint8_t)(anim_info >> 16);
 
                 anim_frames[i] = frame;
-                anim_ptrs[i] = (s_animation_header*)farload::Far_Reload_Next(records[i].anim_lbx, rec_idx, textbox_seg);
-                animate::Set_Animation_Frame(anim_ptrs[i], frame);
-                bitmap::Draw_Picture_To_Bitmap(help_anim_bitmap, anim_ptrs[i]);
+                animations[i] = Load_Animation_(records[i].anim_lbx, rec_idx);
+                animate::Set_Animation_Frame(animations[i].get(), frame);
+                bitmap::Draw_Picture_To_Bitmap(help_anim_bitmap.get(), animations[i].get());
 
                 int16_t min_x, min_y, actual_width;
-                bitmap::Get_Bitmap_Actual_Size(help_anim_bitmap, &min_x, &min_y, &actual_width, &bmp_y_val);
+                bitmap::Get_Bitmap_Actual_Size(help_anim_bitmap.get(), &min_x, &min_y, &actual_width, &bmp_y_val);
 
                 draw_x[i] = 0x162 - actual_width - min_x;
                 draw_y[i] = current_y - min_y;
@@ -460,11 +423,11 @@ namespace TEXTBOX {
                 0);
 
             if (has_anim[i]) {
-                animate::Set_Animation_Frame(anim_ptrs[i], anim_frames[i]);
+                animate::Set_Animation_Frame(animations[i].get(), anim_frames[i]);
                 animate::Draw(
                     draw_x[i] + box_x,
                     draw_y[i] + box_y,
-                    anim_ptrs[i]);
+                    animations[i].get());
             }
         }
 
@@ -473,13 +436,13 @@ namespace TEXTBOX {
         fields::Add_Hidden_Field(0, 0, 639, 479, "\x1B", 41);
         Text_Box_Get_Input(0);
 
-        animate::Set_Animation_Frame(textbox_lbx_ptr, 1);
+        animate::Set_Animation_Frame(textbox_animation.get(), 1);
         animate::Remap_Draw(
             box_x + 158,
             bottom_y - 27,
-            textbox_lbx_ptr);
+            textbox_animation.get());
 
-        Text_Box_Cleanup();
+        Finish_Text_Box_();
         MOX::FULL_DRAW_SCREEN_FLAG = 1;
     }
 } // namespace TEXTBOX

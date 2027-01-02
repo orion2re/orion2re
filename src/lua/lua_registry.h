@@ -90,7 +90,8 @@ namespace orion2re::lua {
         std::string* diagnostic);
     bool Compare_Registry_Sources(const s_lua_registry* expected,
         const s_lua_registry* actual,
-        std::string* diagnostic);
+        std::string* diagnostic,
+        bool allow_source_hash_mismatch = false);
     bool Compare_Registry_Save_Compatibility(const s_lua_registry* expected,
         const s_lua_registry* actual,
         bool allow_source_hash_mismatch,

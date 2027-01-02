@@ -20,7 +20,6 @@ namespace {
         "XDG_CONFIG_HOME",
         "XDG_DATA_HOME",
         "XDG_STATE_HOME",
-        "XDG_CACHE_HOME",
         "XDG_DATA_DIRS",
         "ORION2RE_XDG",
     };
@@ -126,11 +125,19 @@ DOCTEST_TEST_SUITE("user paths") {
         user_paths::Init_Compact(root, environment.Path("install"), false);
         DOCTEST_CHECK(Redirect_("SAVE1.GAM", true) == root + "/saves/SAVE1.GAM");
         DOCTEST_CHECK(Redirect_("ORION2RE.SET", true) == root + "/ORION2RE.SET");
-        DOCTEST_CHECK(Redirect_("TEMP.TMP", true) == root + "/cache/TEMP.TMP");
         DOCTEST_CHECK(user_paths::Save_Backup_Directory() == root + "/saves/backups/");
+        DOCTEST_CHECK(std::string(user_paths::Get_Directory(user_paths::USER_DIRECTORY_STATE)) == root + "/");
+        DOCTEST_CHECK(user_paths::Logs_Directory() == root + "/logs");
         user_paths::Init_Compact(root, environment.Path("install"), true);
         DOCTEST_CHECK(Redirect_("SAVE1.GAM", true) == root + "/SAVE1.GAM");
         DOCTEST_CHECK(user_paths::Save_Backup_Directory() == root + "/saves/");
+        DOCTEST_CHECK(std::string(user_paths::Get_Directory(user_paths::USER_DIRECTORY_STATE)) == root + "/");
+        user_paths::Set_Portable_Output_Directory(root + "/data");
+        DOCTEST_CHECK(user_paths::Save_Backup_Directory() == root + "/data/saves/");
+        DOCTEST_CHECK(std::string(user_paths::Get_Directory(user_paths::USER_DIRECTORY_STATE)) == root + "/data/");
+        DOCTEST_CHECK(user_paths::Logs_Directory() == root + "/data/logs");
+        DOCTEST_CHECK(Redirect_("SAVE1.GAM", true) == root + "/SAVE1.GAM");
+        DOCTEST_CHECK(Redirect_("TEMP.TMP", true).empty());
     }
 
     DOCTEST_TEST_CASE("session directory isolates user files with or without XDG initialization") {
@@ -149,7 +156,7 @@ DOCTEST_TEST_SUITE("user paths") {
             const std::string directory = environment.Path("session");
             user_paths::Set_Session_Directory(directory);
             DOCTEST_CHECK(user_paths::Save_Backup_Directory() == directory + "/saves/");
-            for (const char* name : {"SAVE10.GAM", GAME_SETTINGS_FILENAME, "HOF.M2", "LANGUAGE.INI", "TEMP.TMP"}) {
+            for (const char* name : {"SAVE10.GAM", GAME_SETTINGS_FILENAME, "HOF.M2", "LANGUAGE.INI"}) {
                 DOCTEST_CHECK(Redirect_(name, true) == directory + "/" + name);
                 DOCTEST_CHECK(Redirect_(name, false) == directory + "/" + name);
             }
@@ -183,7 +190,7 @@ DOCTEST_TEST_SUITE("user paths") {
         s_user_environment environment;
         DOCTEST_REQUIRE(environment.Init());
         DOCTEST_CHECK(user_paths::Save_Backup_Directory() == environment.Path("home/.local/share/orion2re/saves/"));
-        const char* defaults[] = {"home/.config/orion2re/", "home/.local/share/orion2re/", "home/.local/state/orion2re/", "home/.cache/orion2re/"};
+        const char* defaults[] = {"home/.config/orion2re/", "home/.local/share/orion2re/", "home/.local/state/orion2re/"};
         for (int index = 0; index < user_paths::USER_DIRECTORY_COUNT; ++index) {
             const char* path = user_paths::Get_Directory(static_cast<user_paths::e_user_directory>(index));
             DOCTEST_CHECK(std::string(path) == environment.Path(defaults[index]));
@@ -194,6 +201,7 @@ DOCTEST_TEST_SUITE("user paths") {
             DOCTEST_CHECK((info.st_mode & 0777) == 0700);
 #endif
         }
+        DOCTEST_CHECK_FALSE(fs::exists(environment.Path("home/.cache")));
     }
 
     DOCTEST_TEST_CASE("XDG paths accept absolute overrides and reject relative or empty values") {
@@ -201,13 +209,11 @@ DOCTEST_TEST_SUITE("user paths") {
         Set_Variable_("XDG_CONFIG_HOME", environment.Path("config"));
         Set_Variable_("XDG_DATA_HOME", environment.Path("data") + "/");
         Set_Variable_("XDG_STATE_HOME", "relative/state");
-        Set_Variable_("XDG_CACHE_HOME", "");
         Set_Variable_("XDG_DATA_DIRS", environment.Path("first") + ":relative::" + environment.Path("second") + "/");
         DOCTEST_REQUIRE(environment.Init());
         DOCTEST_CHECK(std::string(user_paths::Get_Directory(user_paths::USER_DIRECTORY_CONFIG)) == environment.Path("config/orion2re/"));
         DOCTEST_CHECK(std::string(user_paths::Get_Directory(user_paths::USER_DIRECTORY_DATA)) == environment.Path("data/orion2re/"));
         DOCTEST_CHECK(std::string(user_paths::Get_Directory(user_paths::USER_DIRECTORY_STATE)) == environment.Path("home/.local/state/orion2re/"));
-        DOCTEST_CHECK(std::string(user_paths::Get_Directory(user_paths::USER_DIRECTORY_CACHE)) == environment.Path("home/.cache/orion2re/"));
         const auto& paths = user_paths::Get_Game_Asset_Directories();
         DOCTEST_REQUIRE(paths.size() == 4);
         DOCTEST_CHECK(paths[0] == environment.Path("data/orion2re/game/"));
@@ -252,7 +258,6 @@ DOCTEST_TEST_SUITE("user paths") {
         DOCTEST_CHECK(Redirect_("HOF.M2") == environment.Path("home/.local/share/orion2re/HOF.M2"));
         DOCTEST_CHECK(Redirect_("ORION2RE.RAC", true) == environment.Path("home/.local/share/orion2re/ORION2RE.RAC"));
         DOCTEST_CHECK(Redirect_("ORION2RE.SET", true) == environment.Path("home/.config/orion2re/ORION2RE.SET"));
-        DOCTEST_CHECK(Redirect_("TEMP.TMP", true) == environment.Path("home/.cache/orion2re/TEMP.TMP"));
         DOCTEST_CHECK(Redirect_("ORION2.LBX").empty());
         DOCTEST_CHECK(Redirect_("saves/SAVE1.GAM", true).empty());
         DOCTEST_CHECK(Redirect_("C:SAVE1.GAM", true).empty());

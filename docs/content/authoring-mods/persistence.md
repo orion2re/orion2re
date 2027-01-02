@@ -20,7 +20,7 @@ Do not copy a save-backed engine table into `storage` merely to preserve it. Do 
 Each Lua package receives a distinct `storage` root after setup:
 
 ```lua
-events.on("game.initialized", function(event)
+events.on("new_game.postprocess", function()
     storage.encounters = {}
     storage.total_rewards = 0
 end)
@@ -56,7 +56,7 @@ load exact package source
 -> execute main.lua and seal setup
 -> attach empty storage
 -> run new-game services and setup events
--> dispatch game.initialized
+-> dispatch game.initialized (network setup only)
 -> begin simulation
 ```
 
@@ -71,7 +71,7 @@ load exact package source
 -> continue simulation
 ```
 
-Use `game.loaded` only to rebuild transient Lua data:
+Use `game.loaded` to inspect the loaded game or rebuild transient Lua data, not to change saved state:
 
 ```lua
 local cached_total
@@ -106,9 +106,9 @@ An absent edge, invalid graph, migration error, or unsupported version transitio
 
 ## Package compatibility and saves
 
-A save records package IDs and versions, synchronized configuration, selected service providers, API and storage versions, executed Lua source identities, persistent storage, and other simulation identity. Exact installed versions qualify automatically. A different package version qualifies only when the installed manifest's directional `compatible_versions` accepts the saved version and all other required identity and migration checks succeed.
+A save records package IDs and versions, synchronized configuration, Lua runtime information, and persistent state. For a package at the same version, the Lua source paths and hashes (including migration scripts) must match. If the installed manifest's directional `compatible_versions` accepts the saved version, the updated package may change its scripts, services, callbacks, and prototypes without matching the old runtime identity.
 
-Changing Lua source without changing the package version does not make it compatible. Source hashes are checked independently and can reject a save or network peer even when IDs and versions look equal.
+The required packages and dependencies must still resolve, and the game must be able to restore the actual saved data. For example, saved trait IDs must still exist and storage migrations must succeed. Multiplayer peers still have to agree on the current synchronized setup; accepting an older save does not let peers use different mods or scripts from one another.
 
 ## Multiplayer identity
 

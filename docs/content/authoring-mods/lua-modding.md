@@ -1,199 +1,97 @@
-# Authoring Mods: Lua Modding
+# Make your first Lua mod
 
-Lua API version 1 runs one isolated, bounded Lua state for each enabled Lua package. A package executes one fixed `main.lua` during setup, registers supported behavior, and keeps the same state during the game session. Reloading a save creates fresh states from the exact package source and restores only engine-owned persistent data.
+Let's make a Lua mod that tells you when it runs, then change the color of the stars on a new map. You'll need a working Orion2 Redone installation and a plain-text editor. You don't need to install Lua separately.
 
-Lua is for deterministic simulation behavior. It is not a UI scripting system, an unrestricted file language, or a way to access native records and memory.
+Lua is useful when a mod needs to react to something the game does, like generating a planet. If you only want to change a setting that's already exposed, start with [CFG overrides](configuration-overrides.md). Lua can't change everything in the game or add new UI screens. The [API reference](events-and-api.md) lists what you can use today.
 
-## Current scope
+## Get a message in the game log
 
-API version 1 is the minimal foundation of the Orion2 Redone modding API. It provides isolated package runtimes, deterministic registration, semantic game objects, saved mod storage, migrations, multiplayer identity, and enough specific events and subsystem operations to migrate the Lua scripts shipped with the audited 1.50 patch.
+### Create the mod files
 
-It is not a complete scripting surface for the game. Only a small number of prototype categories, event points, rule hooks, services, and game subsystems are exposed today. More events, rules, prototype families, and subsystem APIs are expected in later revisions. Until a capability appears in the current [events and API reference](events-and-api.md), a mod must not assume that a similarly named object or hook exists.
+Close Redone and open your [personal files folder](../manual/overview/file-locations.md#find-your-saves-and-settings). In portable mode, use the folder beside the Redone executable. That's where this guide puts both the mod and the setting that enables it; you don't need to edit the game's installed `data/` folder.
 
-## Add Lua to a package
-
-Add `main.lua` at package root and matching manifest metadata:
-
-```json5
-lua: {
-  api: 1,
-  storage_version: 1,
-  migrations: [],
-},
-```
-
-All Lua packages participate in simulation identity. Keep the required `config` entry point even when its CFG file is empty.
-
-Minimal `main.lua`:
-
-```lua
-events.on("game.initialized", function(event)
-    storage.games_started = (storage.games_started or 0) + 1
-end)
-```
-
-During top-level `main.lua`, `storage` and live game objects are not available. The callback above closes over the global name and resolves `storage` only when the event runs after setup.
-
-## Setup and sealing
-
-During `main.lua`, API version 1 exposes these setup roots:
-
-| Namespace | Purpose |
-| --- | --- |
-| `events` | Register handlers for implemented semantic events. |
-| `rules` | Register modifiers for implemented calculations. |
-| `services` | Register a provider for an implemented exclusive service. |
-| `mod` | Export or import bounded interfaces between declared dependencies. |
-| `prototypes` | Define content through the prototype families currently exposed by the API. |
-| `defines` | Read stable enum and definition values. |
-| `game` | Access the game-state collections, objects, and shared RNG permitted by the current lifecycle. During top-level setup, only its RNG member is available. |
-| `require(name)` | Load a private package module. |
-
-After every enabled `main.lua` returns, the engine validates prototypes and registrations, resolves the exclusive service provider, computes simulation identity, and seals setup. Events, migrations, exports, and callbacks cannot add registrations or modify prototypes later.
-
-`prototypes` is the content-definition namespace, but API version 1 currently exposes only a narrow prototype surface. Do not infer that technologies, weapons, buildings, leaders, events, or other content categories are available merely because they would fit naturally below this namespace. Consult the current API reference before designing a mod around a prototype family. The prototype surface will expand as each game subsystem gains semantic identity, validation, persistence, and multiplayer behavior.
-
-## Private modules
-
-Organize implementation code in package-private modules:
+Create these files and folders, keeping any `user.cfg` you already have:
 
 ```text
-example_mod/
-  main.lua
-  content/rules.lua
+user.cfg
+mods/
+  example_mod/
+    mod.json5
+    main.lua
+    config/
+      main.cfg
 ```
 
-Load the module from `main.lua`:
+Paste this into `mods/example_mod/mod.json5`. This file tells Redone the mod's ID, which config file to read, and which Lua API version the script uses.
 
-```lua
-local rules_module = require("content.rules")
-rules_module.register()
+```json5
+{
+  id: "example_mod",
+  name: "My First Lua Mod",
+  version: "1.0.0",
+  requires: {
+    engine: ">=2.0.0 <3.0.0",
+  },
+  config: "config/main.cfg",
+  lua: {
+    api: 1,
+    storage_version: 1,
+    migrations: [],
+  },
+}
 ```
 
-Each module-name segment must match `[a-z_][a-z0-9_]*`. A dotted name maps to a private `.lua` path in the same package. Absolute paths, separators, traversal, case aliases, native modules, and cross-package source access are rejected. Modules are cached per mod, cycles are rejected, and callbacks may use only modules loaded before the module set was sealed.
+Leave `config/main.cfg` empty. Redone expects that file to exist even when the mod only uses Lua.
 
-Every executed module contributes its canonical path and source hash to compatibility identity.
-
-## Isolation and cross-mod calls
-
-Mods do not share globals, tables, closures, module caches, storage, or proxy objects. To call another mod, declare it as a dependency or optional dependency and use an explicit export:
-
-```lua
--- Provider main.lua
-mod.export("scores", 1, {
-    current = function()
-        return storage.score or 0
-    end,
-})
-```
-
-```lua
--- Dependent main.lua
-local scores = mod.import("provider_mod", "scores")
-```
-
-Calls are synchronous after setup seals. Nil, Boolean, integer, string, and bounded acyclic tables with Boolean, integer, or string keys can cross by validated copy. Functions inside the exported interface remain in the provider state, but arbitrary functions, userdata, threads, metatables, aliases, and cyclic tables do not cross as arguments or results. An export inherits the caller's lifecycle permissions and cannot grant broader game-state access.
-
-## Integer-only language profile
-
-The runtime uses signed 64-bit Lua integers and rejects floating-point gameplay arithmetic:
-
-- floating-point literals are rejected;
-- `/` and `^` are rejected;
-- use `//` for integer floor division;
-- native field conversions are range-checked; and
-- external Lua bytecode is rejected.
-
-Audit negative division carefully because `//` floors rather than truncating toward zero.
-
-The allowed standard library omits debug, IO, OS, unrestricted package loading, native dynamic modules, sockets, environment access, process control, wall-clock access in deterministic behavior, and runtime source compilation.
-
-## Debugging with print and msgbox
-
-Use `print(...)` to inspect values without interrupting a callback. Use `msgbox(...)` for a local informational dialog. Unlike `error(...)`, neither raises a script error or returns a value.
+Paste this into `main.lua`, beside `mod.json5`:
 
 ```lua
 events.on("new_game.postprocess", function()
-    local systems = game.systems:all()
-    print("Systems:", #systems)
-    msgbox("Finished checking the map")
+    print("First Lua mod is working")
 end)
 ```
 
-Both write to the game log with a `lua[package_id]:` prefix. Debug builds log by default. In release builds, launch with `-log` on Linux/macOS or `/log` on Windows and look for `logs/game.<pid>.log` in the game's state directory or beside the portable executable.
+Read that as: “When the new map is ready, run this function.” `print` writes to the game log, not to the screen.
 
-`msgbox` is for debugging, not player input. Only the machine running the callback can display it. During startup without a window, network play, or automated turn tests, it only logs. At most one nonempty dialog is requested per invocation, with a one-second cooldown after dismissal. Never depend on a dialog appearing.
+### Enable it and check the log
 
-The functions share a limit of 64 calls per invocation and 1,024 bytes per message. Arguments are tab-separated; control characters are sanitized. Tables, functions, and game objects print their type, not their contents or addresses. Print specific fields such as `system.id` and `system.name` instead.
+Add this line to `user.cfg` and save it. `example_mod` is the ID from `mod.json5`, not the display name. Keep the semicolon.
 
-## Stable objects and collections
-
-Live game entities are engine-owned proxy objects, not copied native tables. Collections use `get(stable_id)` and `all()`. `all()` returns a deterministic one-based sequence suitable for `ipairs`:
-
-```lua
-for _, planet in ipairs(game.planets:all()) do
-    local id = planet.id
-end
+```cfg
+enable example_mod;
 ```
 
-Every access validates object identity, lifetime, current lifecycle, and permissions. Retained objects can expire; check `object.valid` where the API supplies it. Structural methods, writable properties, and collection creation are available only in lifecycle contexts that own the necessary mutable state.
+1. Launch Redone with logging on. Debug builds log by default. For a regular release, use the command for your platform:
 
-### Inspect players and ships
+   - **Windows:** Run `./orion2re.exe /log` in PowerShell from the install folder.
+   - **macOS:** In Terminal, run `open -a "/path/to/Orion2 Redone.app" --args -log`, using the path to your app.
+   - **Linux:** Run `./orion2re -log` from the install folder, or `orion2re -log` if it's on your path.
 
-Read relationships directly from objects inside a callback. Check for `nil` before following an optional reference:
+2. Start a **new single-player game** and wait for the galaxy map. Loading an existing save doesn't run this event.
+3. Open the newest `game.<pid>.log` in `logs/` in your personal files folder. In portable mode, `logs/` is normally beside the executable; see [portable output folders](../manual/overview/file-locations.md#portable-output-folders) if you've moved it. Look for this line:
 
-```lua
-events.on("game.loaded", function()
-    for _, player in ipairs(game.players:all()) do
-        print(player.ruler, player.race_name, #player.freighted_pop)
-    end
-    for _, ship in ipairs(game.ships:all()) do
-        local destination = ship.destination
-        if destination and ship.status == defines.ship_status.in_transit then
-            print(ship.design.name, destination.name, ship.turns_left)
-        end
-        local leader = ship.leader
-        if leader then print(leader.title, leader.name, leader.xp) end
-    end
-end)
-```
+   ```text
+   lua[example_mod]: First Lua mod is working
+   ```
 
-Use `player:spy_count(other_player)` for directional spy counts. Read-only sequences such as `player.freighted_pop` are snapshots, not persistent storage. See the [object reference](events-and-api.md#players) for the available fields.
-
-## Definitions
-
-`defines` exposes immutable semantic values. Current namespaces are:
-
-```text
-defines.climate
-defines.planet_size
-defines.planet_type
-defines.gravity
-defines.minerals
-defines.government
-defines.planet_special
-defines.star_class
-defines.leader_status
-defines.leader_type
-defines.ship_status
-defines.ship_special
-defines.technology_status
-```
-
-Use names from these tables instead of copying numeric values. A value absent from the current namespace is not part of API version 1.
+**No message?** If no new log appeared, check the launch flag and log folder. If the log exists but the message is missing, check that you started a new game, that `user.cfg` contains `enable example_mod;`, and that your editor didn't add `.txt` to the file names. If Redone reports an error, start with the first message that names `example_mod`. The [troubleshooting guide](testing.md#lua-activation-failures) covers other startup errors.
 
 ## Mark home systems with yellow stars
 
-Star color is the system's `spectral_class`. Put this in `main.lua` to reserve yellow for home systems on a new map. The late hook changes the stars after the planets have been generated; it does not reroll planets or run when loading a save.
+Now let's make a change you can see. Close the game and **replace** the contents of `main.lua` with this script. Leave `mod.json5` and `user.cfg` as they are.
 
 ```lua
 events.on("new_game.postprocess", function()
     local colors = defines.star_class
     local homes = {}
+
     for _, player in ipairs(game.players:all()) do
         local home = player.home_system
-        if home then homes[home.id] = true end
+        if home then
+            homes[home.id] = true
+        end
     end
+
     for _, system in ipairs(game.systems:all()) do
         if homes[system.id] then
             system.spectral_class = colors.g
@@ -204,35 +102,54 @@ events.on("new_game.postprocess", function()
 end)
 ```
 
-`defines.star_class` provides `b` (blue-white), `f` (white), `g` (yellow), `k` (orange), `m` (red), `dwarf`, and `black_hole`. The example leaves all other non-home systems alone. See [system fields and write permissions](events-and-api.md#systems) and [1.50 object differences](migrating-150.md#object-coverage).
+Restart Redone and start a **new game**. Look at your home star on the galaxy map: it should be yellow. The script makes every player's home star yellow, changes other yellow stars to orange, and leaves everything else alone. It runs after the planets have been generated, so it doesn't reroll them. It doesn't run on an existing map when you load a save.
 
-## Random numbers
+The first loop records each home system's ID. The second uses those IDs to decide which stars to recolor. `spectral_class` is the color field, and `defines.star_class` gives you names for the colors: `g` is yellow and `k` is orange. To recolor the home stars without touching any other stars, remove the `elseif` line and the assignment beneath it. See [which system fields you can change](events-and-api.md#systems) for other ideas.
 
-Use the engine-owned deterministic stream:
+**Didn't see a change?** Make sure you restarted after saving `main.lua` and picked **New Game**, not **Continue**. If you're changing other fields too, check whether that field is writable during `new_game.postprocess`. Test with fresh games as you edit; changing Lua source can make earlier test saves incompatible.
+
+## Pick the right event
+
+At the top level of `main.lua`, `events.on` tells Redone what to run later. The function you pass in is called a *callback*. Redone reads the file while setting up the mod, but it doesn't run that function until the event happens. That's why calls such as `game.planets:all()` and reads from `storage` belong inside a callback that allows them, not at the top of the file.
+
+| I want to… | Start here |
+| --- | --- |
+| Inspect planets as they're generated or change supported fields | `planet.generated`, once per generated planet |
+| Change the finished map before play starts | `new_game.postprocess` |
+| Inspect the game after a save loads | `game.loaded`, without editing game objects or saved mod data |
+| Change a calculation such as population growth | [`rules.modify`](events-and-api.md#rules), rather than an event |
+
+If an object or field isn't available where you expect, check both the [event](events-and-api.md#events) and the [object's fields and permissions](events-and-api.md#game-collections-and-objects). An event may let you read a field without letting you change it. If the operation isn't in the reference, don't assume a similarly named function exists.
+
+### Inspect a saved game
+
+To try a read-only event, add this to the end of `main.lua`. Restart with logging on, start a fresh test game with this exact script, then save and load it.
 
 ```lua
-local roll = game.rng:integer(1, 100)
+events.on("game.loaded", function()
+    local planets = game.planets:all()
+    print("Planets in this save:", #planets)
+
+    for index, planet in ipairs(planets) do
+        print("Planet ID:", planet.id, "size:", planet.size)
+        if index == 5 then break end
+    end
+end)
 ```
 
-For `integer(minimum, maximum)`, `minimum` must be less than `maximum`; the implemented native-compatible result range is `minimum + 1` through `maximum`. Draws occur in package and callback order and are not rolled back when a later callback or validation step fails.
+The log should show the planet count, then the ID and size of up to five planets. `all()` gives you a list to loop over, and `#planets` counts the entries. Printing the fields you care about is more useful than `print(planet)`, which only tells you what type of value it is.
 
-The runtime also exposes the current unsigned 32-bit seed:
+## Debugging with print and msgbox
 
-```lua
-local seed = game.rng:get_seed()
-game.rng:set_seed(seed)
-```
+Start with `print("got here")` to check whether a callback ran. Once it does, print specific values just before the line that behaves unexpectedly. Look for `lua[example_mod]:` in the same log you used for the first example.
 
-These methods read or replace the shared engine stream, not a private stream for the calling package. Reseeding changes every later native and Lua draw and therefore changes deterministic simulation identity. Use seed access only when a feature must deliberately checkpoint and restore the shared stream, and restore it on both success and error paths. Prefer `integer` for ordinary random choices.
+Use `msgbox("Finished checking the map")` inside a callback if a local pop-up would help. It also writes to the log, and in cases like multiplayer it may only log. Don't use it to ask a player for input or rely on it appearing. See [debug output limits](lua-runtime-reference.md#debug-output-limits) for details.
 
-## Lua and configuration
+## Where to go next
 
-Lua API version 1 does not provide generic reads or writes by CFG path. Declarative mod settings should currently be expressed in the package's CFG files so they remain typed, validated, ordered, saveable, and predictable before simulation begins.
+- **Change a supported calculation.** Try the [population growth rule](events-and-api.md#populationgrowth). Redone Lua uses whole numbers: for example, `growth * 120 // 100` gives 120% of `growth`, rounded down. Use `//`, not `/`.
+- **Make a random choice.** Use `game.rng:integer(0, 100)` for a roll from 1 to 100. The lower bound is excluded, so `integer(1, 100)` would never roll a 1. The game and mods share the same [random number stream](lua-runtime-reference.md#random-numbers).
+- **Remember something in a save.** Use [`storage`](persistence.md#using-storage) for a mod's counters or decisions. Ordinary Lua variables don't survive save/load.
+- **Split a larger script into files.** See [private modules](lua-runtime-reference.md#private-modules) for how to use `require` inside a mod.
 
-Whether Lua mods should be able to define or mutate dynamic configuration remains an open API-design question. Such support could be useful for mod-owned options and behavior that changes during a game, but unrestricted configuration mutation would make package order, reload behavior, persistence, multiplayer synchronization, validation, and derived-state refresh harder to reason about. Any future interface should preserve the configuration system's typed and transactional guarantees, distinguish setup values from safe runtime changes, and give each changed subsystem an explicit validation and synchronization owner. Until such an interface is documented, use CFG for exposed settings, semantic Lua objects for supported runtime behavior, and `storage` for mod-private saved state.
-
-## Errors and resource limits
-
-Every mod has bounded source, module, memory, stack, recursion, instruction, registration, cross-mod call, result, and storage resources. A diagnostic identifies the package, callback kind and semantic name, source location where available, traceback, API operation, and exceeded limit.
-
-A deterministic callback error stops its owning operation. Successful writes and RNG draws made before the error are not generally rolled back. Some native construction owners, including galaxy generation, use their own staged candidate and can discard that candidate. Test failure paths rather than depending on rollback.
+When you're done experimenting, remove the `enable example_mod;` line and restart. Keep it enabled if you want to load a test save that requires it.

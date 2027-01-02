@@ -4,11 +4,8 @@
 
 namespace TEXTBOX {
     extern int16_t bottom_y;
-    extern uint8_t* textbox_seg;
-    extern s_animation_header* help_anim_bitmap;
     extern uint16_t field_save_ix;
     extern s_fieldsav_data textbox_field_save[2];
-    extern uint8_t reload_saved_block;
     extern int16_t box_x;
     extern int16_t box_y;
     extern uint16_t old_draw_fields_flag;
@@ -27,10 +24,6 @@ namespace TEXTBOX {
        out_color_b: Receives the secondary color index. */
     void __cdecl Get_Mox_Text_Box_Base_Colors(int16_t color_set, uint8_t* out_color_a, uint8_t* out_color_b);
 
-    /* Prepares textbox state, saves field state, and reserves backing memory.
-       required_buffer_size: Required scratch allocation size in bytes. */
-    void __cdecl Text_Box_Startup(int32_t required_buffer_size);
-
     /* Centers a standard textbox frame and draws its chrome.
        x_ptr: Receives the left x coordinate.
        y_ptr: Receives the top y coordinate.
@@ -40,9 +33,6 @@ namespace TEXTBOX {
     /* Waits for textbox dismissal input or for a timed delay to expire.
        ticks: Delay in ticks, or zero to wait for user input. */
     void __cdecl Text_Box_Get_Input(uint16_t ticks);
-
-    /* Restores field state, memory blocks, and input hooks after a textbox closes. */
-    void __cdecl Text_Box_Cleanup();
 
     /* Displays a formatted textbox, waits for dismissal, and restores the screen.
        title: Optional title string, or nullptr for a body-only box.

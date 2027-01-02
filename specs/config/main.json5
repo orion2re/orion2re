@@ -553,7 +553,7 @@
     technology_application_type: {
       title: "Technology application type",
       description: "Classifies the native object produced by a technology application.",
-      remarks: "Complete uint8 semantic-ID domain. Value 6 is reserved and remains valid for native compatibility; this is not the application ai_group field.",
+      remarks: "Value 6 is reserved and remains valid for native compatibility. This is distinct from the AI research category.",
       kind: "enum",
       base_type: "uint8",
       allow_numeric: true,
@@ -569,6 +569,58 @@
         armor: { value: 7, description: "The application unlocks ship armor." },
         computer: { value: 8, description: "The application unlocks a targeting computer." },
         special: { value: 9, description: "The application unlocks a ship special system." },
+      },
+    },
+    technology_ai_category: {
+      title: "Application AI category",
+      description: "Selects the AI valuation rules used for a technology application.",
+      remarks: "Named values retain the stock category IDs. Legacy CFG inputs may still use any uint8 number; IDs outside the native scoring table have no default weight.",
+      kind: "enum",
+      base_type: "uint8",
+      allow_numeric: true,
+      values: {
+        food_and_farming: 0,
+        industry: 1,
+        research: 2,
+        trade_and_economy: 3,
+        pollution_control: 4,
+        empire_infrastructure: 5,
+        population_growth: 6,
+        planetary_habitability: 7,
+        barracks: 8,
+        bases_and_system_defenses: 9,
+        planetary_shields: 10,
+        empire_advances: 11,
+        espionage_and_psionics: 12,
+        government_upgrades: 13,
+        communications: 14,
+        ground_combat_equipment: 15,
+        ground_combat_rifles: 16,
+        ship_and_logistics_advances: 17,
+        ship_drives: 18,
+        bombs: 19,
+        biological_weapons: 20,
+        missiles_and_torpedoes: 21,
+        ship_construction_and_transport: 22,
+        ship_maneuvering: 23,
+        sensors_and_scanners: 24,
+        ship_computers: 25,
+        beam_weapons: 26,
+        beam_weapon_support: 27,
+        missile_defense_and_disruption: 28,
+        missile_upgrades: 29,
+        fighter_and_bomber_bays: 30,
+        ship_durability: 31,
+        ship_armor: 32,
+        ship_shields: 33,
+        ship_shield_upgrades: 34,
+        boarding_and_capture: 35,
+        ship_utility: 36,
+        cloaking_and_stealth: 37,
+        exotic_ship_specials: 38,
+        fuel_cells: 39,
+        morale_and_entertainment: 40,
+        hyper_advanced_research: 41,
       },
     },
     technology_status: {
@@ -1979,6 +2031,13 @@
         flux_shield: 24, barrier_shield: 23,
       },
     },
+    build_queue_key: {
+      title: "Build queue key",
+      description: "Selects the build queue preset bound to Q or a digit key.",
+      remarks: "Use q for Q or enter the digit key itself. The in-game Autobuild prompt uses the same labels.",
+      kind: "enum", base_type: "uint8",
+      values: { q: 0, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "0": 10 },
+    },
     build_queue_instruction: {
       title: "Build queue instruction",
       description: "A mode, command, product, design, or building in an automatic build list.",
@@ -3111,7 +3170,7 @@
         { id: "name", title: "Name", description: "Configured name, or empty to use the localized resource name.", type: "string", string_storage: "arena", nullable: true, bind: ["name"] },
         { id: "tech_app_id", title: "Application ID", description: "Native technology application identity.", type: "technology_application", bind: ["tech_app_id"] },
         { id: "tech_field_id", title: "Technology field", description: "Owning technology field, or none for no field.", type: "technology_field_reference", bind: ["tech_field_id"] },
-        { id: "ai_group", title: "AI group", description: "AI grouping byte used for application selection.", type: "uint8", bind: ["ai_group"] },
+        { id: "ai_group", title: "AI category", description: "AI valuation category, by name or legacy number.", type: "technology_ai_category", bind: ["ai_category"] },
         { id: "in_strategic", title: "Strategic combat", description: "Makes this application available in strategic combat mode.", type: "bool", bind: ["in_strategic"] },
       ],
     },
@@ -3174,7 +3233,7 @@
         { id: "prev_field_id", title: "Previous field", description: "Previous field; starting_tech terminates traversal.", type: "technology_field_index", bind: ["prev_field_id"] },
         { id: "next_field_id", title: "Next field", description: "Next field; starting_tech terminates traversal.", type: "technology_field_index", bind: ["next_field_id"] },
         { id: "cost", title: "Cost", description: "Research cost.", type: "uint32", bind: ["cost"] },
-        { id: "ai_group", title: "AI group", description: "AI research grouping byte.", type: "uint8", bind: ["ai_group"] },
+        { id: "ai_group", title: "AI tier", description: "Numeric tier used to value applications in this field.", type: "uint8", bind: ["ai_tier"] },
       ],
     },
     fuel_data: {
@@ -3312,6 +3371,14 @@
       fields: [
         { id: "type", title: "Troop types", description: "Strength modifiers by troop type.", type: "troop_type", bind: ["type"] },
         { id: "bonus", title: "Troop bonuses", description: "Trait, technology, and system troop modifiers.", type: "troop_bonus", bind: ["bonus"] },
+      ],
+    },
+    ground_combat_roll_caps: {
+      title: "Ground-combat random roll bounds",
+      description: "Independent inclusive bounds for the random bonuses added to the two combat strengths. A positive bound rolls from one through that value; zero adds no bonus and consumes no RNG draw.",
+      fields: [
+        { id: "attacker", title: "Attacker", description: "Upper bound for the attacking side's random bonus.", type: "uint8", constraints: { max: 100 }, bind: ["attacker"] },
+        { id: "defender", title: "Defender", description: "Upper bound for the defending side's random bonus.", type: "uint8", constraints: { max: 100 }, bind: ["defender"] },
       ],
     },
     missile_defense: {
@@ -3663,7 +3730,7 @@
       description: "Controls queue-driven colony autobuild behavior.",
       fields: [
         { id: "enabled", title: "Enabled", description: "Enables queue-driven colony autobuild.", type: "bool", bind: ["enabled"] },
-        { id: "default", title: "Default queue", description: "Queue number prefilled when assigning autobuild to a colony.", type: "uint8", constraints: { min: 0, max: 10 }, bind: ["default_preset"] },
+        { id: "default", title: "Default queue", description: "Key label of the queue preselected when assigning autobuild to a colony.", type: "build_queue_key", bind: ["default_preset"] },
       ],
     },
     scan_bonus: {
@@ -4367,7 +4434,7 @@
     stealth_field: {
       title: "Stealth Field for Stealthy AI races",
       description: "Allows Stealthy AI races to install a researched Stealth Field.",
-      remarks: "False preserves classic behavior, where the Stealthy Ships trait excludes Stealth Field from AI designs.",
+      remarks: "Intended for mods that have set a value for stealth_field_beam_defense which gives this tech defensive properties in combat. False preserves classic behavior, where the Stealthy Ships trait excludes Stealth Field from AI designs.",
       examples: ["ai stealth_field = true;"],
       group: "gameplay",
       namespace: "ai",
@@ -4529,6 +4596,18 @@
         header: "game/diplomac.h",
         symbol: "diplomac::alternate_diplomacy",
       },
+    },
+
+    sneak_attack_population_check: {
+      title: "AI sneak attack population check",
+      description: "Lets a non-pacifist AI qualify for the sneak attack strength bonus when it has at least 1.5 times the target's population, even without a large fleet advantage.",
+      remarks: "False preserves classic behavior. Population can qualify the AI for the bonus, but fleet strength still determines the score modifier and the AI still needs a suitable target to launch a sneak attack.",
+      examples: ["ai sneak_attack_population_check = true;"],
+      group: "gameplay",
+      namespace: "ai",
+      type: "bool",
+      default: false,
+      bind_root: { header: "game/diplomac.h", symbol: "diplomac::sneak_attack_population_check" },
     },
 
     starting_relations: {
@@ -6223,12 +6302,12 @@
     autobuild: {
       title: "Colony autobuild",
       description: "Assigns automatic build queues to individual colonies.",
-      examples: ["colony autobuild enabled = true;", "colony autobuild default = 0;"],
+      examples: ["colony autobuild enabled = true;", "colony autobuild default = q;"],
       group: "gameplay",
       namespace: "colony",
       type: "autobuild_settings",
       bind_root: { header: "game/build_queue.h", symbol: "BUILD_QUEUE::autobuild_settings" },
-      default: { enabled: false, default: 0 },
+      default: { enabled: false, default: "q" },
     },
 
     scan_bonus: {
@@ -6322,6 +6401,17 @@
       },
       bind_root: { header: "game/mox.h", symbol: "MOX::crew_data" },
       default_source: "native",
+    },
+    crew_xp_cap: {
+      title: "Ship crew experience ceiling",
+      description: "Caps stored experience for player-owned ships independently of the Elite rank threshold.",
+      remarks: "The default of 0 preserves the classic end-of-turn cap at the configured Elite threshold. An explicit ceiling must be at least the Elite threshold. Extra experience can distinguish ships in fleet lists without unlocking additional crew ranks or changing leader experience.",
+      examples: ["combat crew_xp_cap = 2000;"],
+      group: "gameplay",
+      namespace: "combat",
+      type: "uint16",
+      default: 0,
+      bind_root: { header: "game/ericnet.h", symbol: "ERICNET::crew_xp_cap" },
     },
     crew_gains_turn_xp: {
       title: "Crew gains experience each turn",
@@ -6863,7 +6953,12 @@
     boarding: {
       title: "Tactical boarding rules",
       description: "Configures special restrictions and outcomes for tactical boarding actions.",
-      examples: ["combat boarding damper_survival_divisor = 3;"],
+      examples: [
+        "combat boarding damper_survival_divisor = 3;",
+        "combat boarding raid_roll_random_bonus attacker = 33;",
+        "combat boarding capture_roll_random_bonus defender = 33;",
+        "combat boarding raid_defender_casualty_margin = 25;",
+      ],
       group: "gameplay",
       namespace: "combat",
       type: {
@@ -6907,6 +7002,49 @@
             constraints: { max: 127 },
             default: 2,
             bind: ["raid_items_per_marine"],
+          },
+          {
+            id: "raid_roll_random_bonus",
+            title: "Raid random roll bounds",
+            description: "Configures the random bonus caps for each marine's opposed ship Raid roll, separately from Capture.",
+            type: "ground_combat_roll_caps",
+            default: { attacker: 100, defender: 100 },
+            bind: ["raid_roll_random_bonus"],
+          },
+          {
+            id: "capture_roll_random_bonus",
+            title: "Capture random roll bounds",
+            description: "Configures the random bonus caps for each opposed ship Capture round, including assault shuttles.",
+            type: "ground_combat_roll_caps",
+            default: { attacker: 100, defender: 100 },
+            bind: ["capture_roll_random_bonus"],
+          },
+          {
+            id: "raid_component_damage_margin",
+            title: "Raid component damage margin",
+            description: "The attacker's total must exceed the defender's total by strictly more than this value to damage components.",
+            type: "uint16",
+            constraints: { max: 32767 },
+            default: 20,
+            bind: ["raid_component_damage_margin"],
+          },
+          {
+            id: "raid_defender_casualty_margin",
+            title: "Raid defender casualty margin",
+            description: "The attacker's total must exceed the defender's total by strictly more than this value to kill a defending marine.",
+            type: "uint16",
+            constraints: { max: 32767 },
+            default: 50,
+            bind: ["raid_defender_casualty_margin"],
+          },
+          {
+            id: "raid_attacker_casualty_margin",
+            title: "Raid attacker casualty margin",
+            description: "The defender's total must exceed the attacker's total by strictly more than this value to kill a raiding marine.",
+            type: "uint16",
+            constraints: { max: 32767 },
+            default: 50,
+            bind: ["raid_attacker_casualty_margin"],
           },
         ],
       },
@@ -7713,6 +7851,7 @@
       title: "Technology application table",
       description: "Configures semantic source fields of every technology application.",
       remarks: "The derived application type is rebuilt by technology initialization and is not configurable. Empty names use localized LBX names.",
+      examples: ["design tech nuclear_drive ai_group = ship_drives;"],
       group: "technology", namespace: "design",
       bind_root: { header: "game/techdata.h", symbol: "TECHDATA::technology_applications" },
       type: { kind: "array", count: 212, index_base: 0, index_type: "technology_application", element: { type: "technology_application_data" } },
@@ -8155,19 +8294,20 @@
     },
 
     invasion: {
-      title: "Invasion technology capture chances",
-      description: "Configures technology-capture weights for buildings and population after a successful colony invasion.",
-      remarks: "At most four technologies are captured. AI weights add five per difficulty level; Average AI therefore uses the player defaults.",
+      title: "Planetary invasion rules",
+      description: "Configures combat rolls during planetary invasion and technology capture after victory.",
       examples: [
         "combat invasion technology_chance building_player = 125;",
         "combat invasion technology_chance population_ai = 55;",
+        "combat invasion roll_random_bonus attacker = 33;",
       ],
       group: "gameplay",
       namespace: "combat",
       type: {
         kind: "record",
         fields: [
-          { id: "technology_chance", title: "Technology capture chances", description: "Building and population technology-capture weights.", type: "invasion_technology_chance", bind: ["technology_chance"] },
+          { id: "technology_chance", title: "Technology capture chances", description: "Building and population technology-capture weights.", remarks: "At most four technologies are captured. AI weights add five per difficulty level; Average AI therefore uses the player defaults.", type: "invasion_technology_chance", bind: ["technology_chance"] },
+          { id: "roll_random_bonus", title: "Invasion random roll bounds", description: "Configures the random bonus caps for each planetary invasion round, including replays and AI invasion estimates. Does not apply to rebellions.", type: "ground_combat_roll_caps", bind: ["roll_random_bonus"] },
         ],
       },
       default: {
@@ -8177,6 +8317,7 @@
           population_player: 65,
           population_ai: 55,
         },
+        roll_random_bonus: { attacker: 100, defender: 100 },
       },
       bind_root: { header: "game/invasion.h", symbol: "invasion::settings" },
     },
@@ -8194,6 +8335,19 @@
         header: "game/invasion.h",
         symbol: "invasion::ground_commando_attacker_x2",
       },
+    },
+
+    xp_cap: {
+      title: "Leader experience ceiling",
+      description: "Caps experience earned by colony leaders and ship officers independently of their maximum level.",
+      remarks: "The default is 30000 XP. The ceiling accepts 0 through 32767. A ceiling below a level's experience threshold prevents leaders from earning enough XP for that level. Crew experience is controlled separately.",
+      examples: ["leaders xp_cap = 32767;"],
+      group: "gameplay",
+      namespace: "leaders",
+      type: "int16",
+      constraints: { min: 0 },
+      default: 30000,
+      bind_root: { header: "game/officer.h", symbol: "OFFICER::xp_cap" },
     },
 
     instructor_xp_ratio: {
@@ -9501,13 +9655,13 @@
       default_source: "native",
     },
 
-    starting_fields: {
-      title: "Pre-Warp and Average Technology starting fields",
+    known_fields: {
+      title: "Pre-Warp and Average Technology known fields",
       description: "Selects the completed technology fields at the start of Pre-Warp and Average Technology games.",
       remarks: "Pre-Warp completes only prewarp. Average Technology completes all six slots. Assign starting_tech to an Average-only slot to leave that field researchable in Average Technology games.",
       examples: [
-        "technology starting_fields prewarp = engineering;",
-        "technology starting_fields average_1 = starting_tech;",
+        "technology known_fields prewarp = engineering;",
+        "technology known_fields average_1 = starting_tech;",
       ],
       group: "gameplay",
       namespace: "technology",
@@ -9539,7 +9693,7 @@
     starting_techfield: {
       title: "Technology branch starting fields",
       description: "Selects the first field displayed and traversed in each technology branch.",
-      remarks: "This is independent of technology.starting_fields, which controls fields completed when a game starts. Field zero terminates branch traversal and cannot be selected as a branch root. Defaults preserve the native branch roots and match MOO2 1.50.",
+      remarks: "This is independent of technology.known_fields, which controls fields completed when a game starts. Field zero terminates branch traversal and cannot be selected as a branch root. Defaults preserve the native branch roots and match MOO2 1.50.",
       examples: [
         "technology starting_techfield biology = astro_biology;",
         "technology starting_techfield construction = engineering;",
@@ -9777,6 +9931,19 @@
       type: "bool",
       default: false,
       bind_root: { header: "game/savegame.h", symbol: "SAVEGAME::auto_backup" },
+    },
+
+    portable_output_subdir: {
+      title: "Portable output subdirectory",
+      description: "Sets the folder for portable turn backups, logs, and Windows crash reports, relative to the Redone executable.",
+      remarks: "Set in user.cfg and restart. Empty puts saves/, logs/, and crashes/ beside the executable. Use forward slashes for a relative path, or set it to data to put them under data/. Regular save slots and personal-folder mode are unaffected. This setting is not saved or synchronized.",
+      examples: ["interface portable_output_subdir = \"data\";"],
+      group: "interface",
+      namespace: "interface",
+      type: "string",
+      constraints: { max_length: 255 },
+      default: "",
+      bind_root: { header: "startup/application_paths.h", symbol: "startup::portable_output_subdir" },
     },
 
     auto_backup_player_names: {

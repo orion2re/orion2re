@@ -242,7 +242,7 @@ namespace MAINSCR {
     void __cdecl Check_Hot_Keys(int16_t key, int32_t unused_param);
 
     void __cdecl Add_Cheats();
-    bool __cdecl Check_Config_Reload_Hot_Key(int16_t key);
+    bool __cdecl Check_Config_Hot_Key(int16_t key);
 
     void __cdecl Do_Colony_Screen(int16_t colony_idx, int16_t* status_flag);
 

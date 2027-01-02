@@ -1,9 +1,12 @@
 #include "pch.h"
 
 #include "doctest/doctest.h"
+#include "config/config_loader.h"
 #include "game/auto_backup.h"
+#include "game/file_io.h"
 #include "game/savegame.h"
 #include "game/user_paths.h"
+#include "lua/lua_mod_runtime.h"
 #include "../fixtures/game_state.h"
 
 #include <chrono>
@@ -32,6 +35,14 @@ namespace {
             fs::current_path(previous);
             std::error_code error;
             fs::remove_all(root, error);
+        }
+    };
+
+    struct s_config_scope {
+        ~s_config_scope() {
+            orion2re::lua::Shutdown_Lua();
+            config::Shutdown_Config_Loader();
+            vfs::Shutdown();
         }
     };
 
@@ -161,6 +172,10 @@ DOCTEST_TEST_CASE("auto-backup rejects invalid sources and preserves corrupt exi
     std::string error;
     DOCTEST_CHECK_FALSE(auto_backup::Write("data/saves", {}, bytes.data(), bytes.size(), false, &error));
     DOCTEST_CHECK_FALSE(auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), 10, false, &error));
+    DOCTEST_CHECK_FALSE(auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), bytes.size() - 1, false, &error));
+    bytes.push_back(0);
+    DOCTEST_CHECK_FALSE(auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), bytes.size(), false, &error));
+    bytes.pop_back();
     DOCTEST_CHECK_FALSE(fs::exists("data/saves"));
     fs::create_directories("data/saves/2026_11_29_4ac7c6f8");
     const fs::path existing = "data/saves/2026_11_29_4ac7c6f8/2026_11_29_000.zip";
@@ -198,6 +213,50 @@ DOCTEST_TEST_CASE("autosave integration honors local preferences and keeps backu
     fs::remove("session/SAVE10.GAM");
     fs::create_directory("session/SAVE10.GAM");
     DOCTEST_CHECK_FALSE(FILEDEF::Write_Autosave(bytes.data(), bytes.size()));
+}
+
+DOCTEST_TEST_CASE("portable autosave keeps the save slot beside the executable with either backup layout") {
+    s_directory_scope scope;
+    s_config_scope config_scope;
+    DOCTEST_REQUIRE(vfs::Init(SAVEGAME_TEST_DATA_DIR));
+    config::s_effective_config effective;
+    config::s_cfg_diagnostic diagnostic;
+    bool loaded = false;
+    DOCTEST_INFO(diagnostic.message);
+    DOCTEST_REQUIRE(config::Load_Startup_Config("orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+
+    // The writer emits ship slot reservations after the game origin section.
+    test::s_game_state state;
+    test::s_saved_value saved_nebula_count(MOX::NUM_NEBULAS);
+    MOX::NUM_NEBULAS = 0;
+    MOX::settings.start_of_game_seed = 0x4ac7c6f8;
+    game_origin::state = {{2026, 11, 29}, {}};
+    std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test autosave overflow");
+    constexpr char description[sizeof(SAVEGAME::s_metadata::description)] = "(Auto Save)";
+    std::string error;
+    DOCTEST_INFO(error);
+    DOCTEST_REQUIRE(SAVEGAME::Write_Game(&writer, description, 123, &error));
+    bytes.resize(writer.Length());
+
+    const auto root = file_io::Text(scope.root);
+    user_paths::Init_Compact(root, root, true);
+    SAVEGAME::auto_backup = true;
+    SAVEGAME::auto_backup_player_names = false;
+    DOCTEST_REQUIRE(FILEDEF::Write_Autosave(bytes.data(), bytes.size()));
+    DOCTEST_CHECK(fs::is_regular_file("SAVE10.GAM"));
+    const fs::path folder = "saves/2026_11_29_4ac7c6f8";
+    DOCTEST_REQUIRE(fs::is_directory(folder));
+    DOCTEST_REQUIRE(Files_(folder) == 1);
+    Check_Zip_(fs::directory_iterator(folder)->path(), bytes);
+    DOCTEST_CHECK_FALSE(fs::exists("data/saves"));
+    user_paths::Set_Portable_Output_Directory(file_io::Text(scope.root / "data"));
+    DOCTEST_REQUIRE(FILEDEF::Write_Autosave(bytes.data(), bytes.size()));
+    const auto configured_folder = "data" / folder;
+    DOCTEST_REQUIRE(fs::is_directory(configured_folder));
+    DOCTEST_REQUIRE(Files_(configured_folder) == 1);
+    Check_Zip_(fs::directory_iterator(configured_folder)->path(), bytes);
+    DOCTEST_CHECK_FALSE(fs::exists("data/SAVE10.GAM"));
 }
 
 #if !defined(_WIN32)

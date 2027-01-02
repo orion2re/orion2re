@@ -19,7 +19,7 @@ Packages set up from lowest to highest package priority. Callbacks dispatch in t
 
 | Event | Immutable payload | Mutation and execution |
 | --- | --- | --- |
-| `game.initialized` | Empty | May initialize `storage` and use permitted live game operations. Runs once after new-game setup. |
+| `game.initialized` | Empty | May initialize `storage` and use permitted live game operations. Currently dispatched during network setup only, not for a new single-player game. |
 | `game.loaded` | Empty | Read-only. Rebuild transient Lua caches; do not change game state, storage, prototypes, registrations, services, or exports. |
 | `game.configuration_changed` | `reason`, `changes`, `changed_groups` | Storage migration/configuration lifecycle. See [persistence](persistence.md). |
 | `new_game.technology_setup` | `setup_sequence` | May change supported global technology source state before player technology assignment. Not run when loading a save. |
@@ -110,7 +110,7 @@ events.on("new_game.postprocess", function(event)
 end)
 ```
 
-This late hook runs after native transformations (including removal of marooned heroes), home-system and generated-planet callbacks, and initial area revelation. Unlike the exclusive generator service, multiple packages may register callbacks; normal package and registration ordering applies. All callbacks share one disposable galaxy candidate. The engine validates, compacts, and atomically installs it after all callbacks succeed, then recalculates colony state before the initial save. Failure discards the candidate, but does not undo RNG draws or Lua storage writes. In multiplayer only the setup host runs it; guests receive the resulting state.
+This late hook runs after native transformations (including removal of marooned heroes) and home-system and generated-planet callbacks. Unlike the exclusive generator service, multiple packages may register callbacks; normal package and registration ordering applies. All callbacks share one disposable galaxy candidate. After all callbacks succeed, the engine validates, compacts, and atomically installs it, applies `map starting_reveal_radius` to the final star positions, and recalculates colony state before the initial save. The reveal pass adds to the existing `visited` flags. Failure discards the candidate, but does not undo RNG draws or Lua storage writes. In multiplayer only the setup host runs it; guests receive the resulting state.
 
 Use this hook for legacy `newgame_postprocessor_script` behavior such as map mirroring. Both `galaxy_generator` and `new_game.postprocess` permit the topology operations below. Handles into either candidate expire when it is installed or discarded.
 
@@ -231,7 +231,9 @@ During `galaxy_generator` or `new_game.postprocess`, you can assign `x`, `y`, `s
 
 ### Global technology
 
-`game.technology` contains `applications`, `fields`, and `starting_fields` collections. Application and field collections provide `get(id)` and `all()`; `starting_fields:all()` returns its ordered source list.
+`game.technology` contains `applications`, `fields`, and `known_fields` collections. Application and field collections provide `get(id)` and `all()`. `known_fields:all()` returns the six configured new-game grant slots in order, regardless of the selected starting tech level; `known_fields:get(slot)` looks up a slot by its one-based position.
+
+When migrating a mod, use `known_fields` in both CFG (`technology known_fields`) and Lua (`game.technology.known_fields`). This does not change `technology starting_techfield`, which configures research branch roots.
 
 Applications expose `id` and `field`. Fields expose `id`, `cost`, `previous`, `next`, and ordered `applications`. During `new_game.technology_setup`, assign `application.field`, `field.previous`, or `field.next` to change the source graph. The engine validates membership, capacity, reciprocal links, branch coverage, cycles, and required starting fields after all callbacks.
 

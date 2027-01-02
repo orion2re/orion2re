@@ -654,7 +654,11 @@ namespace COMBINIT {
                 if (xp < 1) {
                     xp = 1;
                 }
-                MOX::ship[ship->ship_idx].crew_experience += xp;
+                s_ship_data& strategic_ship = MOX::ship[ship->ship_idx];
+                const uint16_t max_xp = ERICNET::crew_xp_cap != 0 && (uint8_t)strategic_ship.owner < MAX_PLAYERS
+                    ? ERICNET::crew_xp_cap : UINT16_MAX;
+                strategic_ship.crew_experience = (uint16_t)std::min<int32_t>(
+                    strategic_ship.crew_experience + xp, max_xp);
             }
         }
 

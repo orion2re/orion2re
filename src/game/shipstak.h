@@ -82,7 +82,8 @@ namespace SHIPSTAK {
     // count_ptr: Receives the number of entries written.
     void __cdecl Build_Ship_Type_Array(int16_t node_idx, int16_t* stack_array, int16_t* count_ptr);
 
-    // Orders interleaved {ship_idx, sort_key} entries by descending sort key.
+    // Orders interleaved {ship_idx, sort_key} entries by descending sort key,
+    // then by descending crew experience for combat ships of the same hull and picture.
     // left_entry: First qsort record.
     // right_entry: Second qsort record.
     int __cdecl qsort_ships_by_type(const void* left_entry, const void* right_entry);
@@ -90,4 +91,7 @@ namespace SHIPSTAK {
     // Sorts the ships in one stack by the generated type key.
     // stack_start_idx: First node in the stack to sort.
     void __cdecl Sort_Ships_In_Stack(int16_t stack_start_idx);
+
+    // Sorts a list of combat ship indexes in fleet-stack order.
+    void Sort_Combat_Ship_List(int16_t* ship_list, int16_t ship_count);
 } // namespace SHIPSTAK

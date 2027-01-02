@@ -8,7 +8,6 @@ namespace OFFICER {
     // Legacy galaxy-map UI encoding for race-only fleet labels. The first tagged
     // value represents ship-stack head node 9; subsequent values are contiguous.
     constexpr int16_t RACE_ONLY_SHIP_NODE_FIRST_INDEX = MAX_PLAYERS + 1;
-    constexpr int32_t MAX_OFFICER_XP = 30000;
 
     char s_OFFICER_LBX_00556980[16] = "OFFICER.LBX";
     s_colors normal_text_colors = {{61, 68, 67, 68, 68, 68, 68, 68}};
@@ -2322,7 +2321,7 @@ namespace OFFICER {
             if ((leader.status == 1 || leader.status == 0) && owner >= 0 && owner < MAX_PLAYERS) {
                 const int32_t bonus_xp = instructor_trains_leaders
                     ? static_cast<int32_t>(instructor_bonuses[owner]) * numerator / denominator : 0;
-                const auto turn_xp = static_cast<int16_t>(std::min(1 + bonus_xp, MAX_OFFICER_XP));
+                const auto turn_xp = static_cast<int16_t>(std::min<int32_t>(1 + bonus_xp, xp_cap));
                 Give_Officer_XP(owner, i, turn_xp);
             }
         }
@@ -2831,7 +2830,7 @@ namespace OFFICER {
 
         const int32_t total_xp = static_cast<int32_t>(MOX::leaders[leader_idx].xp) + xp_amount;
         MOX::leaders[leader_idx].xp = static_cast<int16_t>(std::clamp<int32_t>(
-            total_xp, std::numeric_limits<int16_t>::min(), MAX_OFFICER_XP));
+            total_xp, std::numeric_limits<int16_t>::min(), xp_cap));
 
         if (MOX::leaders[leader_idx].player_index == -1) {
             new_level = Get_Officer_Level(leader_idx);

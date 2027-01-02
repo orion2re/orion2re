@@ -541,7 +541,7 @@ namespace INTERNAL_STATE_DEBUG {
             ImGui::EndDisabled();
 
             Input_S16_("XP to grant", &g_xp_amount);
-            const int32_t xp_room = std::max<int32_t>(0, 30000 - live.xp);
+            const int32_t xp_room = std::max<int32_t>(0, OFFICER::xp_cap - live.xp);
             ImGui::BeginDisabled(
                 Network_Game_() || Leader_Metadata_Dirty_() ||
                 !Valid_Player_(live.player_index) || g_xp_amount <= 0 ||

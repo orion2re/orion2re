@@ -106,8 +106,9 @@ nav:
           - VFS and asset overrides: authoring-mods/vfs-and-assets.md
           - JSON5 string overrides: authoring-mods/string-overrides.md
           - Text formatting: authoring-mods/text-formatting.md
-          - Lua modding: authoring-mods/lua-modding.md
+          - Make your first Lua mod: authoring-mods/lua-modding.md
           - Events and API reference: authoring-mods/events-and-api.md
+          - Lua runtime reference: authoring-mods/lua-runtime-reference.md
           - Persistence, saves, and multiplayer: authoring-mods/persistence.md
           - Migrating a 1.50 mod: authoring-mods/migrating-150.md
           - Testing and troubleshooting: authoring-mods/testing.md

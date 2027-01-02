@@ -22,6 +22,7 @@ namespace {
     int16_t requested_race;
     int16_t requested_design;
     int16_t requested_variant;
+    uint32_t ship_class_roll = 20;
 
     struct s_beam_choices {
         int16_t normal_mods;
@@ -47,6 +48,7 @@ namespace {
         requested_race = -1;
         requested_design = -1;
         requested_variant = -1;
+        ship_class_roll = 20;
         MOX::settings = {};
         MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
         players[kPlayer].objectives = PLAYER_OBJECTIVE_HUMAN;
@@ -204,15 +206,56 @@ namespace KEN {
 }
 
 namespace AIPOWER {
-    int16_t Get_Best_Ship_Shield_Value(const s_tech_shield_data*, game::id_player) {
-        return 1;
+    int16_t Get_Best_Ship_Shield_Value(const s_tech_shield_data*, game::id_player player_id) {
+        return players[legacy_world::Slot(player_id)].tech_applications[TECH_APP_CLASS_X_SHIELD] ==
+            TECH_RESEARCH_STATUS_RESEARCHED ? 10 : 1;
     }
 }
 
 namespace game_random {
     uint32_t __cdecl Random(uint32_t max_val) {
-        return max_val;
+        return max_val == 20 ? ship_class_roll : max_val;
     }
+}
+
+DOCTEST_TEST_CASE("Missile frigate autodesign rejects Improved missiles against Class X shields") {
+    Reset_Aidesign_();
+    constexpr int16_t kDesigner = 1;
+    constexpr int16_t kHull = SHIP_SIZE_SMALL;
+    players[kPlayer].tech_applications[TECH_APP_CLASS_X_SHIELD] = TECH_RESEARCH_STATUS_RESEARCHED;
+    players[kDesigner].ship_design_theme = AI_SHIP_DESIGN_THEME_MISSILE;
+    ship_class_roll = 2;
+    MOX::cur_combat_x = 0;
+    TECHDATA::hull_data[kHull].size = 100;
+    // Improved's standard_missile_x10 allocation for a frigate.
+    aidesign::rules.allocations.profiles[aidesign::SHIP_DESIGN_ALLOCATION_STANDARD_MISSILE_X10][kHull] = {
+        -1, -1, -1, 10, -1, -1, -1, 85, -1, -1, 5, 0,
+    };
+
+    auto research_missile = [](int16_t weapon_id, int16_t tech_app_id, int16_t tech_field_id,
+                               uint16_t damage, uint8_t ai_tier) {
+        auto& weapon = TECHDATA::weapons[weapon_id];
+        weapon.type = WEAPON_TYPE_MISSILE;
+        weapon.tech_app_id = tech_app_id;
+        weapon.max_damage = damage;
+        players[kDesigner].tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
+        TECHDATA::technology_applications[tech_app_id].tech_field_id = tech_field_id;
+        TECHDATA::technology_fields[tech_field_id].ai_tier = ai_tier;
+    };
+    research_missile(WEAPON_NUCLEAR_MISSILE, TECH_APP_NUCLEAR_MISSILE, TECH_FIELD_CHEMISTRY, 6, 1);
+    research_missile(WEAPON_MERCULITE_MISSILE, TECH_APP_MERCULITE_MISSILE, TECH_FIELD_ADVANCED_CHEMISTRY, 12, 6);
+
+    s_ship_design design{};
+    const auto designer_id = legacy_world::Player_Id(kDesigner);
+    aidesign::Auto_Design_Ship(AI_World_(), designer_id, &design, kHull);
+    for (const auto& weapon : design.ship_weapon) {
+        DOCTEST_CHECK(weapon.type == WEAPON_NO_WEAPONS);
+    }
+
+    TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].max_damage = 14;
+    aidesign::Auto_Design_Ship(AI_World_(), designer_id, &design, kHull);
+    DOCTEST_CHECK(design.ship_weapon[0].type == WEAPON_MERCULITE_MISSILE);
+    DOCTEST_CHECK(design.ship_weapon[0].count > 0);
 }
 
 DOCTEST_TEST_CASE("heavy autodesign ignores beams without Heavy Mount") {

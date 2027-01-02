@@ -906,8 +906,7 @@ namespace platform {
     void __cdecl Toggle_Pages_Stub() {
     }
 
-    int Run_Main_Loop(const char* command_line) {
-        (void)command_line;
+    int Run_Main_Loop(bool) {
         return 0;
     }
 

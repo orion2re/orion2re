@@ -6,6 +6,8 @@
 
 #include "config/cfg_parser.h"
 #include "config/config_decode.h"
+#include "config/config_dump.h"
+#include "config/config_lifecycle.h"
 #include "config/config_runtime.h"
 #include "doctest/doctest.h"
 #include "game/antarans.h"
@@ -61,6 +63,7 @@
 #include "game/settler.h"
 #include "game/tech.h"
 #include "game/techinit.h"
+#include "../fixtures/game_state.h"
 
 namespace {
     bool Append_Decoded_(const char* source, config::s_config_write_set* write_set, config::s_cfg_diagnostic* diagnostic) {
@@ -233,7 +236,7 @@ DOCTEST_TEST_CASE("technology tables use stable native defaults and arena-backed
                       "Configured Tech") == 0);
     DOCTEST_CHECK(config::Is_Active_String(
         TECHDATA::technology_applications[TECH_APP_ADAMANTIUM_ARMOR].name));
-    DOCTEST_CHECK(TECHDATA::technology_applications[TECH_APP_ADAMANTIUM_ARMOR].ai_group == 9);
+    DOCTEST_CHECK(TECHDATA::technology_applications[TECH_APP_ADAMANTIUM_ARMOR].ai_category == 9);
     DOCTEST_CHECK(std::strcmp(TECHDATA::armor[ARMOR_TITANIUM_ARMOR].name,
                       "Configured Armor") == 0);
     DOCTEST_CHECK(TECHDATA::armor[ARMOR_TITANIUM_ARMOR].troops_bonus == 8);
@@ -260,6 +263,42 @@ DOCTEST_TEST_CASE("technology tables use stable native defaults and arena-backed
     DOCTEST_CHECK(TECHDATA::armor[ARMOR_TITANIUM_ARMOR].troops_bonus == native_troops_bonus);
     DOCTEST_CHECK(TECHDATA::drives[DRIVE_NUCLEAR_DRIVE].warp_speed == native_warp_speed);
     config::Shutdown_Runtime();
+}
+
+DOCTEST_TEST_CASE("named AI categories and legacy numbers configure the same byte") {
+    const char* common =
+        "design tech plasma_rifle = tech_app_id: plasma_rifle tech_field_id: 59"
+        " ai_group: 59 in_strategic: true;"
+        "design tech_field nuclear_fission ai_group = 7;";
+    config::s_config_state named_state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&named_state));
+    config::s_config_state numeric_state = named_state;
+
+    config::s_cfg_diagnostic diagnostic;
+    config::s_config_write_set named;
+    config::s_config_write_set numeric;
+    DOCTEST_REQUIRE(Append_Decoded_(common, &named, &diagnostic));
+    DOCTEST_REQUIRE(Append_Decoded_(common, &numeric, &diagnostic));
+    DOCTEST_REQUIRE(Append_Decoded_(
+        "design tech nuclear_drive ai_group = research;", &named, &diagnostic));
+    DOCTEST_REQUIRE(Append_Decoded_(
+        "design tech nuclear_drive ai_group = 2;", &numeric, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&named, &named_state, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&numeric, &numeric_state, &diagnostic));
+    DOCTEST_CHECK(States_Equal_(named_state, numeric_state));
+    DOCTEST_REQUIRE(config::Commit_State(&named_state));
+    DOCTEST_CHECK(TECHDATA::technology_applications[TECH_APP_NUCLEAR_DRIVE].ai_category == 2);
+    DOCTEST_CHECK(TECHDATA::technology_applications[TECH_APP_PLASMA_RIFLE].ai_category == 59);
+    DOCTEST_CHECK(TECHDATA::technology_fields[TECH_FIELD_NUCLEAR_FISSION].ai_tier == 7);
+
+    config::s_config_write_set invalid;
+    DOCTEST_CHECK_FALSE(Append_Decoded_(
+        "design tech nuclear_drive ai_group = unknown_category;", &invalid, &diagnostic));
+    DOCTEST_CHECK_FALSE(Append_Decoded_(
+        "design tech nuclear_drive ai_group = 256;", &invalid, &diagnostic));
+
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&named_state));
+    DOCTEST_REQUIRE(config::Commit_State(&named_state));
 }
 
 DOCTEST_TEST_CASE("technology field links use zero termination and valid field indexes") {
@@ -1057,20 +1096,26 @@ DOCTEST_TEST_CASE("colony autobuild settings bind and validate queue defaults") 
     DOCTEST_CHECK(BUILD_QUEUE::autobuild_settings.enabled == 0);
     DOCTEST_CHECK(BUILD_QUEUE::autobuild_settings.default_preset == 0);
 
-    config::s_config_write_set writes;
     config::s_cfg_diagnostic diagnostic;
-    DOCTEST_REQUIRE(Append_Decoded_(
-        "colony autobuild enabled = true; colony autobuild default = 10;",
-        &writes,
-        &diagnostic));
-    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
-    DOCTEST_REQUIRE(config::Commit_State(&state));
-    DOCTEST_CHECK(BUILD_QUEUE::autobuild_settings.enabled == 1);
-    DOCTEST_CHECK(BUILD_QUEUE::autobuild_settings.default_preset == 10);
+    constexpr char keys[] = "q1234567890";
+    static_assert(sizeof(keys) - 1 == BUILD_QUEUE::PRESET_COUNT);
+    for (int preset = 0; preset < BUILD_QUEUE::PRESET_COUNT; ++preset) {
+        const std::string source = std::string("colony autobuild enabled = true; colony autobuild default = ") +
+            keys[preset] + ";";
+        config::s_config_write_set writes;
+        DOCTEST_REQUIRE(Append_Decoded_(source.c_str(), &writes, &diagnostic));
+        DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+        DOCTEST_REQUIRE(config::Commit_State(&state));
+        DOCTEST_CHECK(BUILD_QUEUE::autobuild_settings.enabled == 1);
+        DOCTEST_CHECK(BUILD_QUEUE::autobuild_settings.default_preset == preset);
+    }
 
+    config::s_config_write_set writes;
+    DOCTEST_CHECK_FALSE(Append_Decoded_(
+        "colony autobuild default = 10;", &writes, &diagnostic));
     writes.writes.clear();
     DOCTEST_CHECK_FALSE(Append_Decoded_(
-        "colony autobuild default = 11;", &writes, &diagnostic));
+        "colony autobuild default = 00;", &writes, &diagnostic));
     writes.writes.clear();
     DOCTEST_CHECK_FALSE(Append_Decoded_(
         "experiment autobuild enabled = true;", &writes, &diagnostic));
@@ -1971,6 +2016,25 @@ DOCTEST_TEST_CASE("alternate diplomacy preserves the classic default") {
     DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
     DOCTEST_REQUIRE(config::Commit_State(&state));
     DOCTEST_CHECK(diplomac::alternate_diplomacy == 1);
+}
+
+DOCTEST_TEST_CASE("AI sneak attack population check defaults off and binds from the AI namespace") {
+    config::s_config_state state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(diplomac::sneak_attack_population_check == 0);
+
+    config::s_config_write_set writes;
+    config::s_cfg_diagnostic diagnostic;
+    DOCTEST_REQUIRE(Append_Decoded_(
+        "ai sneak_attack_population_check = true;", &writes, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(diplomac::sneak_attack_population_check == 1);
+
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(diplomac::sneak_attack_population_check == 0);
 }
 
 DOCTEST_TEST_CASE("starting relations preserve the complete 1.50 matrix") {
@@ -3277,9 +3341,9 @@ DOCTEST_TEST_CASE("Pre-Warp and Average Technology fields bind by starting slot"
     config::s_config_write_set writes;
     config::s_cfg_diagnostic diagnostic;
     DOCTEST_REQUIRE(Append_Decoded_(
-        "technology starting_fields prewarp = chemistry;"
-        "technology starting_fields average_1 = starting_tech;"
-        "technology starting_fields average_2 = electronics;",
+        "technology known_fields prewarp = chemistry;"
+        "technology known_fields average_1 = starting_tech;"
+        "technology known_fields average_2 = electronics;",
         &writes,
         &diagnostic));
     DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
@@ -3291,7 +3355,7 @@ DOCTEST_TEST_CASE("Pre-Warp and Average Technology fields bind by starting slot"
 
     writes.writes.clear();
     DOCTEST_CHECK_FALSE(Append_Decoded_(
-        "technology starting_fields average_5 = 83;", &writes, &diagnostic));
+        "technology known_fields average_5 = 83;", &writes, &diagnostic));
 
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
     DOCTEST_REQUIRE(config::Commit_State(&state));
@@ -3463,6 +3527,45 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
     DOCTEST_CHECK_FALSE(Append_Decoded_(
         "leaders instructor_xp_ratio = 1/0;", &writes, &diagnostic));
     configure_ratio("leaders instructor_xp_ratio = 0/1;");
+}
+
+DOCTEST_TEST_CASE("leader XP ceiling changes stored XP without raising level limits") {
+    test::s_game_state world;
+    config::s_config_state state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(OFFICER::xp_cap == 30000);
+
+    config::s_config_write_set writes;
+    config::s_cfg_diagnostic diagnostic;
+    DOCTEST_CHECK_FALSE(Append_Decoded_("leaders xp_cap = -1;", &writes, &diagnostic));
+    writes.writes.clear();
+    DOCTEST_CHECK_FALSE(Append_Decoded_("leaders xp_cap = 32768;", &writes, &diagnostic));
+    writes.writes.clear();
+    DOCTEST_REQUIRE(Append_Decoded_("leaders xp_cap = 32767;", &writes, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(OFFICER::xp_cap == 32767);
+
+    auto& leader = world.leaders[0];
+    leader.player_index = 0;
+    leader.type = LEADER_TYPE_SHIP;
+    leader.status = 1;
+    leader.xp = 30000;
+    OFFICER::Check_For_Officer_Level();
+    DOCTEST_CHECK((leader.xp == 30001));
+    DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 4); // Level 5.
+    DOCTEST_CHECK(leader.display_level_popup == 0);
+
+    MOX::player[0].traits[TRAIT_WARLORD] = 1;
+    OFFICER::Give_Officer_XP(0, 0, 4000);
+    DOCTEST_CHECK((leader.xp == 32767));
+    DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5); // Level 6.
+    DOCTEST_CHECK(leader.display_level_popup == 0);
+
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(OFFICER::xp_cap == 30000);
 }
 
 DOCTEST_TEST_CASE("leader Warlord setting preserves the classic default") {
@@ -5553,6 +5656,60 @@ DOCTEST_TEST_CASE("satellite special priorities bind as two-dimensional choices"
         &diagnostic));
 }
 
+DOCTEST_TEST_CASE("config dump shows the effective station alternatives and their sources") {
+    config::s_effective_config effective;
+    DOCTEST_REQUIRE(config::Initialize_Effective_Config(&effective));
+    config::s_cfg_document document;
+    config::s_cfg_diagnostic diagnostic;
+    const char source[] = "combat starbase_special =\n"
+        "    5: damper_field hard_shields\n"
+        "    14: wide_area_jammer multi_wave_ecm_jammer ecm_jammer;\n";
+    DOCTEST_REQUIRE(config::Parse_Cfg("station.cfg", source, sizeof(source) - 1,
+        &document, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Config_Document_To_Candidate(&document,
+        "test-mod", &effective, &diagnostic));
+
+    const std::string dump = config::Build_Config_Dump(effective, [](std::string_view field) {
+        return field.starts_with("combat.starbase_special.5.");
+    });
+    DOCTEST_CHECK(dump ==
+        "combat.starbase_special.5.1 = damper_field # \"station.cfg\":2:8 (test-mod)\n"
+        "combat.starbase_special.5.2 = hard_shields # \"station.cfg\":2:21 (test-mod)\n"
+        "combat.starbase_special.5.3 = ecm_jammer # built-in default (no CFG override recorded)\n");
+}
+
+DOCTEST_TEST_CASE("config dump uses schema selectors and symbolic flags for field values") {
+    config::s_effective_config effective;
+    DOCTEST_REQUIRE(config::Initialize_Effective_Config(&effective));
+    config::s_cfg_document document;
+    config::s_cfg_diagnostic diagnostic;
+    const char source[] = "map monsters natural_chance impossible = 25;\n"
+        "ships guardian weapons 1 mods = hv,co;\n"
+        "ships guardian specials = damper_field,lightning_field;\n"
+        "ai autobuild_rules candidates automated_factory weight = base: 17 formula: additive;\n";
+    DOCTEST_REQUIRE(config::Parse_Cfg("fields.cfg", source, sizeof(source) - 1,
+        &document, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Config_Document_To_Candidate(&document,
+        "test-mod", &effective, &diagnostic));
+
+    const std::string dump = config::Build_Config_Dump(effective, [](std::string_view field) {
+        return field.find("natural_chance.impossible") != std::string_view::npos ||
+            field.starts_with("ships.guardian.weapons.1.mods ") ||
+            field.starts_with("ships.guardian.specials ") ||
+            field.find("candidates.automated_factory.weight.") != std::string_view::npos;
+    });
+    DOCTEST_CHECK(dump.find("map.monsters.natural_chance.impossible = 25 # "
+        "map.monsters.natural_chance.4;") != std::string::npos);
+    DOCTEST_CHECK(dump.find("ships.guardian.weapons.1.mods = hv,co # ") != std::string::npos);
+    DOCTEST_CHECK(dump.find("ships.guardian.specials = damper_field,lightning_field # ") !=
+        std::string::npos);
+    DOCTEST_CHECK(dump.find("ai.autobuild_rules.candidates.automated_factory.weight.base = 17 # "
+        "ai.autobuild_rules.candidates.7.weight.base; last CFG write to aggregate:") != std::string::npos);
+    DOCTEST_CHECK(dump.find("ai.autobuild_rules.candidates.automated_factory.weight.formula = additive # ") !=
+        std::string::npos);
+    DOCTEST_CHECK(dump.find("natural_chance.simple") == std::string::npos);
+}
+
 DOCTEST_TEST_CASE("planetary defense modification masks preserve 1.50 defaults") {
     config::s_config_state state;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
@@ -6211,6 +6368,60 @@ DOCTEST_TEST_CASE("raid item count preserves the 1.50 default and bounds") {
         &diagnostic));
 }
 
+DOCTEST_TEST_CASE("opposed combat roll caps and raid margins preserve classic defaults and bind independently") {
+    config::s_config_state state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(BOARDING::boarding.raid_roll_random_bonus.attacker == 100);
+    DOCTEST_CHECK(BOARDING::boarding.raid_roll_random_bonus.defender == 100);
+    DOCTEST_CHECK(BOARDING::boarding.capture_roll_random_bonus.attacker == 100);
+    DOCTEST_CHECK(BOARDING::boarding.capture_roll_random_bonus.defender == 100);
+    DOCTEST_CHECK(invasion::settings.roll_random_bonus.attacker == 100);
+    DOCTEST_CHECK(invasion::settings.roll_random_bonus.defender == 100);
+    DOCTEST_CHECK(BOARDING::boarding.raid_component_damage_margin == 20);
+    DOCTEST_CHECK(BOARDING::boarding.raid_defender_casualty_margin == 50);
+    DOCTEST_CHECK(BOARDING::boarding.raid_attacker_casualty_margin == 50);
+
+    config::s_config_write_set writes;
+    config::s_cfg_diagnostic diagnostic;
+    DOCTEST_REQUIRE(Append_Decoded_(
+        "combat boarding raid_roll_random_bonus attacker = 33;"
+        "combat boarding raid_roll_random_bonus defender = 0;"
+        "combat boarding capture_roll_random_bonus attacker = 34;"
+        "combat boarding capture_roll_random_bonus defender = 35;"
+        "combat invasion roll_random_bonus attacker = 36;"
+        "combat invasion roll_random_bonus defender = 37;"
+        "combat boarding raid_component_damage_margin = 0;"
+        "combat boarding raid_defender_casualty_margin = 25;"
+        "combat boarding raid_attacker_casualty_margin = 32767;",
+        &writes, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(BOARDING::boarding.raid_roll_random_bonus.attacker == 33);
+    DOCTEST_CHECK(BOARDING::boarding.raid_roll_random_bonus.defender == 0);
+    DOCTEST_CHECK(BOARDING::boarding.capture_roll_random_bonus.attacker == 34);
+    DOCTEST_CHECK(BOARDING::boarding.capture_roll_random_bonus.defender == 35);
+    DOCTEST_CHECK(invasion::settings.roll_random_bonus.attacker == 36);
+    DOCTEST_CHECK(invasion::settings.roll_random_bonus.defender == 37);
+    DOCTEST_CHECK(BOARDING::boarding.raid_component_damage_margin == 0);
+    DOCTEST_CHECK(BOARDING::boarding.raid_defender_casualty_margin == 25);
+    DOCTEST_CHECK(BOARDING::boarding.raid_attacker_casualty_margin == 32767);
+
+    for (const char* invalid : {
+             "combat boarding raid_roll_random_bonus attacker = 101;",
+             "combat boarding capture_roll_random_bonus defender = -1;",
+             "combat invasion roll_random_bonus attacker = 101;",
+             "combat boarding raid_component_damage_margin = -1;",
+             "combat boarding raid_defender_casualty_margin = 32768;",
+         }) {
+        writes.writes.clear();
+        DOCTEST_CHECK_FALSE(Append_Decoded_(invalid, &writes, &diagnostic));
+    }
+
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+}
+
 DOCTEST_TEST_CASE("boarding result auto-close preserves the classic default") {
     config::s_config_state state;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
@@ -6585,6 +6796,32 @@ DOCTEST_TEST_CASE("crew quality data preserves native defaults and binds signed 
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
     DOCTEST_REQUIRE(config::Commit_State(&state));
     DOCTEST_CHECK(std::memcmp(MOX::crew_data, defaults, sizeof(defaults)) == 0);
+}
+
+DOCTEST_TEST_CASE("crew XP ceiling binds independently of the Elite threshold") {
+    config::s_config_state state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(ERICNET::crew_xp_cap == 0);
+
+    config::s_config_write_set writes;
+    config::s_cfg_diagnostic diagnostic;
+    DOCTEST_REQUIRE(Append_Decoded_("combat crew_xp_cap = 65535;", &writes, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(ERICNET::crew_xp_cap == 65535);
+    DOCTEST_CHECK(MOX::crew_data[CREW_QUALITY_ELITE].experience == 500);
+
+    writes.writes.clear();
+    DOCTEST_CHECK_FALSE(Append_Decoded_("combat crew_xp_cap = 65536;", &writes, &diagnostic));
+    writes.writes.clear();
+    DOCTEST_REQUIRE(Append_Decoded_("combat crew_xp_cap = 499;", &writes, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+    DOCTEST_CHECK_FALSE(config::Commit_State(&state));
+
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(ERICNET::crew_xp_cap == 0);
 }
 
 DOCTEST_TEST_CASE("ship-design rebuild policy binds by technology field") {

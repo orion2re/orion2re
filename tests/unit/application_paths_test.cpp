@@ -58,9 +58,9 @@ namespace {
             Write(directory / "BUFFER0.LBX", "pictures");
             Write(directory / "GSTAR.LBX", "stars");
         }
-        bool Resolve(const startup::s_startup_options& options, startup::s_application_paths* paths, std::string* error) {
+        bool Resolve(const startup::s_startup_options& options, startup::s_application_paths* paths, std::string* error, const startup::s_platform_services* services = nullptr) {
             bool cancelled = false;
-            return startup::Resolve_Application_Paths(&options, &context, nullptr, nullptr, paths, &cancelled, error);
+            return startup::Resolve_Application_Paths(&options, &context, nullptr, services, paths, &cancelled, error);
         }
     };
 
@@ -90,7 +90,7 @@ TEST_CASE("three roots resolve without changing cwd or creating user directories
     CHECK(fs::current_path() == cwd);
     REQUIRE(startup::Prepare_Writable_Directory(&paths, &error));
     CHECK(fs::is_directory(paths.writable_directory / "saves"));
-    CHECK(fs::is_directory(paths.writable_directory / "cache"));
+    CHECK_FALSE(fs::exists(paths.writable_directory / "cache"));
     CHECK_FALSE(fs::exists(paths.resources_directory / "saves"));
 }
 
@@ -103,10 +103,86 @@ TEST_CASE("co-located game selects portable and forced user mode remains compact
     REQUIRE(fixture.Resolve(options, &paths, &error));
     CHECK(paths.portable);
     CHECK(paths.writable_directory == fixture.context.executable_directory);
+    fs::path output;
+    REQUIRE(startup::Prepare_Portable_Output_Directory(paths, "", &output, &error));
+    CHECK(output == paths.writable_directory);
+    REQUIRE(startup::Prepare_Portable_Output_Directory(paths, "data", &output, &error));
+    CHECK(output == paths.resources_directory);
     options.path_mode = "user";
     REQUIRE(fixture.Resolve(options, &paths, &error));
     CHECK_FALSE(paths.portable);
     CHECK(paths.writable_directory == fixture.context.user_directory);
+}
+
+TEST_CASE("portable state stays beside the executable with an external data-dir") {
+    s_fixture fixture;
+    fixture.Game(fixture.context.executable_directory);
+    const auto local_data = fixture.context.executable_directory / "data";
+    const auto shared_data = fixture.root / "shared";
+    fs::rename(local_data, shared_data);
+    startup::s_startup_options options;
+    options.data_directory = file_io::Text(shared_data);
+    startup::s_application_paths paths;
+    std::string error;
+    REQUIRE(fixture.Resolve(options, &paths, &error));
+    CHECK(paths.portable);
+    CHECK(paths.resources_directory == shared_data);
+    CHECK_FALSE(fs::exists(local_data));
+    REQUIRE(startup::Prepare_Writable_Directory(&paths, &error));
+    CHECK_FALSE(fs::exists(local_data));
+    fs::path output;
+    REQUIRE(startup::Prepare_Portable_Output_Directory(paths, "data", &output, &error));
+    CHECK(output == local_data);
+    CHECK(fs::is_directory(local_data));
+    CHECK_FALSE(fs::exists(paths.writable_directory / "cache"));
+    CHECK_FALSE(fs::exists(paths.writable_directory / "saves"));
+}
+
+TEST_CASE("portable output uses only relative paths and reserves the resource tree") {
+    s_fixture fixture;
+    fixture.Game(fixture.context.executable_directory);
+    startup::s_startup_options options;
+    startup::s_application_paths paths;
+    std::string error;
+    REQUIRE(fixture.Resolve(options, &paths, &error));
+    fs::path output;
+    for (const char* subdir : {"../other", "/other", "C:/other", "other\\nested", "other/../data", "other/.", "data.", "data/custom"}) {
+        CAPTURE(subdir);
+        CHECK_FALSE(startup::Prepare_Portable_Output_Directory(paths, subdir, &output, &error));
+    }
+    CHECK_FALSE(fs::exists(paths.writable_directory / "other"));
+    CHECK_FALSE(fs::exists(paths.resources_directory / "custom"));
+    REQUIRE(startup::Prepare_Portable_Output_Directory(paths, "other/nested", &output, &error));
+    CHECK(output == paths.writable_directory / "other/nested");
+    CHECK(fs::is_directory(output));
+}
+
+TEST_CASE("a CD fallback to the same directory does not prevent portable startup") {
+    s_fixture fixture;
+    const auto& game = fixture.context.executable_directory;
+    fixture.Game(game);
+    fs::create_directory(game / "subdir");
+    std::vector<std::string> paths = {".", "./", "subdir/..", file_io::Text(game)};
+#if defined(_WIN32)
+    paths.push_back(".\\"); // Steam's Windows ORIONCD.INI.
+#else
+    const auto alias = fixture.root / "cd-alias";
+    fs::create_directory_symlink(game, alias);
+    paths.push_back(file_io::Text(alias));
+#endif
+    for (const auto& cd_path : paths) {
+        CAPTURE(cd_path);
+        fixture.Write(game / "ORIONCD.INI", cd_path + "\r\n");
+        startup::s_startup_options options;
+        startup::s_application_paths resolved;
+        std::string error;
+        const bool ok = fixture.Resolve(options, &resolved, &error);
+        INFO(error);
+        CHECK(ok);
+        CHECK(resolved.portable);
+        CHECK(resolved.writable_directory == game);
+        CHECK(resolved.legacy_cd_directory.empty());
+    }
 }
 
 TEST_CASE("explicit auto mode ignores environment overrides but honors packaging markers") {
@@ -173,11 +249,38 @@ TEST_CASE("bundle resources require user mode even with co-located assets") {
 }
 
 #if !defined(_WIN32)
-TEST_CASE("writable subdirectories cannot point into distributed resources") {
+TEST_CASE("portable state folders and their data parent cannot be aliases") {
     s_fixture fixture;
     fixture.Game(fixture.context.executable_directory);
-    fs::create_directory_symlink(fixture.context.executable_directory / "data", fixture.context.executable_directory / "logs");
+    const auto data = fixture.context.executable_directory / "data";
     startup::s_startup_options options;
+    startup::s_application_paths paths;
+    std::string error;
+    REQUIRE(fixture.Resolve(options, &paths, &error));
+    fs::path output;
+    for (const auto* name : {"saves", "logs", "crashes"}) {
+        CAPTURE(name);
+        fs::create_directory_symlink(data, data / name);
+        CHECK(startup::Prepare_Portable_Output_Directory(paths, "", &output, &error));
+        CHECK_FALSE(startup::Prepare_Portable_Output_Directory(paths, "data", &output, &error));
+        CHECK(error.find("aliased") != std::string::npos);
+        fs::remove(data / name);
+    }
+    const auto shared = fixture.root / "shared";
+    fs::rename(data, shared);
+    fs::create_directory_symlink(shared, data);
+    REQUIRE(fixture.Resolve(options, &paths, &error));
+    CHECK_FALSE(startup::Prepare_Portable_Output_Directory(paths, "data", &output, &error));
+    CHECK(error.find("aliased") != std::string::npos);
+}
+
+TEST_CASE("user output subdirectories cannot point into distributed resources") {
+    s_fixture fixture;
+    fixture.Game(fixture.context.executable_directory);
+    fs::create_directory(fixture.context.user_directory);
+    fs::create_directory_symlink(fixture.context.executable_directory / "data", fixture.context.user_directory / "logs");
+    startup::s_startup_options options;
+    options.path_mode = "user";
     startup::s_application_paths paths;
     std::string error;
     CHECK_FALSE(fixture.Resolve(options, &paths, &error));
@@ -236,6 +339,63 @@ TEST_CASE("remembered game skips discovery and no-dialog does not create files")
     CHECK_FALSE(fixture.Resolve(options, &paths, &error));
     CHECK(error.find("game-dir") != std::string::npos);
     CHECK_FALSE(fs::exists(fixture.context.user_directory / "saves"));
+}
+
+TEST_CASE("platform install roots are collected only for fallback discovery") {
+    s_fixture fixture;
+    static int collection_calls = 0;
+    collection_calls = 0;
+    const startup::s_platform_services services = {nullptr, Pick_, [](const std::string&) { return true; }, [](startup::s_platform_context*) { ++collection_calls; }};
+    startup::s_startup_options options;
+    options.no_dialog = true;
+    startup::s_application_paths paths;
+    const auto original = fixture.root / "original";
+    std::string error;
+
+    SUBCASE("explicit selection") {
+        fixture.Game(original);
+        options.game_directory = file_io::Text(original);
+        REQUIRE(fixture.Resolve(options, &paths, &error, &services));
+        CHECK(paths.game_source == "command line");
+        CHECK(collection_calls == 0);
+    }
+    SUBCASE("beside executable") {
+        fixture.Game(fixture.context.executable_directory);
+        REQUIRE(fixture.Resolve(options, &paths, &error, &services));
+        CHECK(paths.game_source == "beside executable");
+        CHECK(collection_calls == 0);
+    }
+    SUBCASE("remembered location becomes unusable") {
+        const auto replacement = fixture.root / "replacement";
+        fixture.Game(original);
+        fixture.Game(original / "game");
+        fixture.Game(replacement);
+        fs::create_directories(fixture.context.user_directory);
+        REQUIRE(startup::Save_Game_Location(fixture.context.user_directory, original, &error));
+        REQUIRE(fixture.Resolve(options, &paths, &error, &services));
+        CHECK(paths.game_source == "remembered");
+        CHECK(paths.game_directory == original);
+        CHECK_FALSE(paths.remember_game);
+        CHECK(collection_calls == 0);
+
+        REQUIRE(fs::remove(original / "BUFFER0.LBX"));
+        options.no_dialog = false;
+        picker_selections = {replacement};
+        picker_calls = 0;
+        REQUIRE(fixture.Resolve(options, &paths, &error, &services));
+        CHECK(collection_calls == 1);
+        CHECK(picker_calls == 1);
+        CHECK(paths.game_source == "user selection");
+        CHECK(paths.game_directory == replacement);
+        CHECK(paths.remember_game);
+
+        REQUIRE(startup::Save_Game_Location(paths.writable_directory, paths.game_directory, &error));
+        REQUIRE(fixture.Resolve(options, &paths, &error, &services));
+        CHECK(paths.game_source == "remembered");
+        CHECK(paths.game_directory == replacement);
+        CHECK(collection_calls == 1);
+        CHECK(picker_calls == 1);
+    }
 }
 
 TEST_CASE("fingerprints hash two files as a profile and distinguish unknown from missing") {
@@ -306,6 +466,11 @@ TEST_CASE("native platform context is read-only and uses an absolute executable 
     CHECK(context.executable_directory.is_absolute());
     CHECK(fs::is_directory(context.executable_directory));
     CHECK(services->pick_game != nullptr);
+#if defined(_WIN32)
+    CHECK(context.steam_roots.empty());
+    CHECK(context.game_roots.empty());
+    CHECK(services->collect_install_roots != nullptr);
+#endif
 }
 
 TEST_CASE("UTF-8 file boundary supports binary data and exclusive creation on every platform") {
@@ -391,4 +556,7 @@ TEST_CASE("legacy CD fallback is explicit and relative to the game directory") {
     std::string error;
     REQUIRE(fixture.Resolve(options, &paths, &error));
     CHECK(std::filesystem::equivalent(paths.legacy_cd_directory, fixture.root / "cd"));
+    options.writable_directory = file_io::Text(fixture.root / "cd/user");
+    CHECK_FALSE(fixture.Resolve(options, &paths, &error));
+    CHECK(error.find("inside the original game installation") != std::string::npos);
 }

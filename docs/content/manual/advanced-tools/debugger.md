@@ -22,6 +22,14 @@ The debugger can inspect general game and AI state, configuration and runtime in
 
 Some editors keep changes in a draft until they are applied. Cancel or close one of these editors to discard its draft, or use its reload action to restore the current live values. Other controls change the running game immediately.
 
+## Copy the effective configuration
+
+In the **Config** panel, enter a search such as `combat.starbase_special.5.` and select **Copy config dump**. This copies the matching effective fields as a text report. Clear the search to copy all fields. The report uses schema names for indexes and values where available and shows the canonical path when it differs. It is intended for sharing and debugging, not for loading as a CFG file.
+
+To save the full report without enabling the debugger, hold **Alt** and press **E** three times on the Main, colony Build, or Tactical Combat screen. This writes or replaces `effective-config.txt` in the same [writable `logs/` directory](../overview/file-locations.md) used by the game log, even if game logging is disabled. The shortcut also works in multiplayer.
+
+Each line includes the recorded CFG file and position when available. For aggregate settings whose provenance is tracked as a group, the report labels that source as the last write to the aggregate, not necessarily to the displayed field. Values without a recorded CFG source are identified separately.
+
 ## Risks
 
 Edits take effect in the running game and can create combinations that ordinary play never produces. They can change scoring, invalidate assumptions made by the AI, or make a save difficult to continue. Do not use the debugger in a valued game without first keeping a separate save.

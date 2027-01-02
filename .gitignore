@@ -12,6 +12,10 @@ out/
 /cmake/local-user.cmake
 /src/config/generated/
 /data/saves/
+/data/logs/
+/data/crashes/
+/saves/
+/logs/
 /.venv/
 build-*/
 Testing

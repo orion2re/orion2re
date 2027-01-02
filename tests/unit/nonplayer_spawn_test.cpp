@@ -91,7 +91,7 @@ namespace {
     }
 } // namespace
 
-DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonplayer spawning preserves full-map coordinates and random sequence") {
+DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonplayer spawning preserves full-map coordinates and random sequence regardless of star pictures") {
     struct s_case {
         uint32_t seed;
         int16_t x;
@@ -104,22 +104,27 @@ DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonplayer spawning preserves full-ma
         {0, 759, 600, 816, 633, 0x0DAA96F5},
         {1, 759, 600, 831, 513, 0xD9E2B600},
         {0xDEADBEEF, 759, 600, 804, 555, 0x74134DE8},
-        {1, 30, 30, 114, 114, 0xF94BDF32},
-        {1, 1488, 1170, 1416, 1101, 0xF94BDF32},
+        {1, 30, 30, 120, 120, 0xF94BDF32},
+        {1, 1488, 1170, 1416, 1089, 0xF94BDF32},
         {UINT32_MAX, 30, 1170, 153, 1086, 0x9F609E64},
+        {20, 1518, 1200, 1464, 1089, 0xB0D6E603},
     };
 
     MOX::max_map_scale = 30;
     MOX::MAP_MAX_X = 1518;
     MOX::MAP_MAX_Y = 1200;
-    for (const s_case& test_case : cases) {
-        DOCTEST_CAPTURE(test_case.seed);
-        stars[0].x = test_case.x;
-        stars[0].y = test_case.y;
-        const s_spawn_result result = Spawn_(test_case.seed, 30, NONPLAYER_SHIP_TYPE_ANTARAN);
-        DOCTEST_CHECK(result.x == test_case.expected_x);
-        DOCTEST_CHECK(result.y == test_case.expected_y);
-        DOCTEST_CHECK(result.seed == test_case.expected_seed);
+    for (int16_t picture_size : {37, 33}) {
+        MOX::star_width = MOX::star_height = picture_size;
+        DOCTEST_CAPTURE(picture_size);
+        for (const s_case& test_case : cases) {
+            DOCTEST_CAPTURE(test_case.seed);
+            stars[0].x = test_case.x;
+            stars[0].y = test_case.y;
+            const s_spawn_result result = Spawn_(test_case.seed, 30, NONPLAYER_SHIP_TYPE_ANTARAN);
+            DOCTEST_CHECK(result.x == test_case.expected_x);
+            DOCTEST_CHECK(result.y == test_case.expected_y);
+            DOCTEST_CHECK(result.seed == test_case.expected_seed);
+        }
     }
 }
 

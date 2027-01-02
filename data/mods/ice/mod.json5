@@ -2,7 +2,8 @@
   id: "ice",
   name: "ICE",
   description: "More challenging Ai, new race picks, rebalanced tech tree, enhanced map, and new game behavior.",
-  version: "35",
+  version: "36",
+  compatible_versions: "35",
 
   requires: {
     engine: ">=2.0.0 <3.0.0",

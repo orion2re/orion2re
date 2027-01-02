@@ -88,6 +88,12 @@ namespace BUILD_QUEUE {
 
     int Parse_Autobuild_Preset(const char* text);
 
+    constexpr char Hotkey_For_Preset(int preset_idx) {
+        constexpr char keys[] = "Q1234567890";
+        static_assert(sizeof(keys) - 1 == PRESET_COUNT);
+        return preset_idx >= 0 && preset_idx < PRESET_COUNT ? keys[preset_idx] : '\0';
+    }
+
     constexpr int Preset_For_Hotkey(char hotkey) {
         if (hotkey == 'q' || hotkey == 'Q') return 0;
         if (hotkey >= '1' && hotkey <= '9') return hotkey - '0';

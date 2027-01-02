@@ -84,7 +84,12 @@ namespace GAME_OVERVIEW_DEBUG {
             const s_network& network = NETMOX::net;
             const char* role = "Offline";
             if (network.is_network_active != 0) {
-                role = network.local_net_id == network.net_host_id ? "Host" : "Client";
+                const auto ids = NETMOX::Diagnostic_Network_Ids(network);
+                if (ids.own_net_id < 0 || ids.Display_Host_Id() < 0) {
+                    role = "Unknown";
+                } else {
+                    role = ids.Is_Host(ids.own_net_id) ? "Host" : "Client";
+                }
             }
 
             if (ImGui::BeginTable("network_stats", 2,

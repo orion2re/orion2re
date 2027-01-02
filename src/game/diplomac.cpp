@@ -25,6 +25,7 @@ namespace diplomac {
     } // namespace
 
     uint8_t alternate_diplomacy = 0;
+    uint8_t sneak_attack_population_check = 0;
 
     int16_t diplomacy_proposal_system_bribe;
 
@@ -341,11 +342,14 @@ namespace diplomac {
         int16_t trust_mod = (MOX::player[player_idx].trust_worthiness[target_idx] * 3) / 5;
         if (trust_mod < min_mod && MOX::player[player_idx].trust_breaker_player[target_idx] != -1) {
             min_mod = trust_mod;
-            msg_id = 176 /* 0xB0 */ + (MOX::player[player_idx].trust_breaker_player[target_idx] == player_idx);
+            msg_id = MOX::player[player_idx].trust_breaker_player[target_idx] == player_idx ? 176 : 177;
         }
         score += trust_mod;
 
-        if ((Fleet_Strength_Comparison(player_idx, target_idx) >= 300 || MOX::player[player_idx].total_pop * 3 <= MOX::player[player_idx].total_pop * 2) &&
+        // Keep the original self-comparison when the option is disabled.
+        const int16_t population_comparison_idx = sneak_attack_population_check != 0 ? target_idx : player_idx;
+        if ((Fleet_Strength_Comparison(player_idx, target_idx) >= 300 ||
+             MOX::player[population_comparison_idx].total_pop * 3 <= MOX::player[player_idx].total_pop * 2) &&
             MOX::player[player_idx].personality != PLAYER_PERSONALITY_PACIFIST) {
             int16_t str_mod = (int16_t)(Fleet_Strength_Comparison(player_idx, target_idx) / -40);
             if (str_mod < min_mod) {
@@ -2519,11 +2523,8 @@ namespace diplomac {
         if (war_roll <= war_chance && treaty_break_score > 100) {
             diplomac::Declare_War(victim_idx, actor_idx);
             *msg_id = 155 /* 0x9b */;
-        }
-
-        *msg_id = 154 /* 0x9a */;
-        if (MOX::player[actor_idx].personality != PLAYER_PERSONALITY_HONORABLE) {
-            *msg_id = 153 /* 0x99 */;
+        } else {
+            *msg_id = MOX::player[actor_idx].personality == PLAYER_PERSONALITY_HONORABLE ? 154 : 153;
         }
 
         MOX::player[victim_idx].dishonored_flag[actor_idx] = 1;
@@ -2554,9 +2555,8 @@ namespace diplomac {
             if (treaty == 1 || treaty == 2) {
                 Break_Treaties(other_player_idx, this_player_idx);
 
-                // Note: The binary explicitly overwrites 0x9D with 0x9C immediately after this assignment.
-                // This appears to be a logic bug in the original code where a message choice was intended.
                 *out_message_id = 157 /* 0x9d */;
+                return;
             }
         }
 
@@ -2586,25 +2586,14 @@ namespace diplomac {
         if (personality_threshold >= random_150 && score > 75) {
             Declare_War(other_player_idx, acting_player_idx);
             *out_msg_id = 173 /* 0xAD MSG_WAR_BREAK_TRIBUTE */;
-        }
-
-        // Note: The following logic checks the acting player's personality and sets the message ID,
-        // effectively overwriting the value 173 (MSG_WAR_BREAK_TRIBUTE) if war was declared.
-        if (MOX::player[acting_player_idx].personality == PLAYER_PERSONALITY_HONORABLE) {
-            *out_msg_id = 172 /* 0xAC MSG_PERSONALITY_BREAK_TRIBUTE_AGGRESSIVE */;
         } else {
-            *out_msg_id = 171 /* 0xAB MSG_PERSONALITY_BREAK_TRIBUTE_NORMAL */;
+            *out_msg_id = personality == PLAYER_PERSONALITY_HONORABLE ? 172 : 171;
         }
     }
 
-    /**
-     * Determines whether an AI player should break research/trade treaties.
-     * Note: This function always sets out_msg_id to 0x9E due to the flow
-     * in the original compiled code, making the 0x9F branch effectively dead code.
-     */
     void __cdecl Get_Break_Research_Message(int16_t other_player_idx, int16_t this_player_idx, int16_t* out_msg_id) {
-        int16_t war_count = Get_War_Count(other_player_idx, this_player_idx);
-        int16_t fleet_diff = Fleet_Comparison(other_player_idx, this_player_idx);
+        int16_t war_count = Get_War_Count(this_player_idx, other_player_idx);
+        int16_t fleet_diff = Fleet_Comparison(this_player_idx, other_player_idx);
         int16_t rand_bonus = (int16_t)game_random::Random(200);
 
         // Calculate diplomatic score based on state and military comparison
@@ -2617,11 +2606,10 @@ namespace diplomac {
         if (personality_limit >= personality_roll && break_score > 100) {
             int8_t treaty_type = MOX::player[this_player_idx].treaty[other_player_idx];
 
-            // 1 = Trade, 2 = Research
             if (treaty_type == 1 || treaty_type == 2) {
                 Break_Treaties(other_player_idx, this_player_idx);
-                // This value is immediately overwritten by 0x9E below
                 *out_msg_id = 159 /* 0x9f */;
+                return;
             }
         }
 
@@ -2757,7 +2745,7 @@ namespace diplomac {
                     // If player A has learned this application
                     if (MOX::player[plr_a].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                         int16_t field_id = TECHDATA::technology_applications[i].tech_field_id;
-                        uint8_t ai_group = TECHDATA::technology_fields[field_id].ai_group;
+                        uint8_t ai_group = TECHDATA::technology_fields[field_id].ai_tier;
                         if (ai_group > max_ai_group) {
                             max_ai_group = ai_group;
                         }
@@ -2765,7 +2753,7 @@ namespace diplomac {
                 }
 
                 int16_t target_field_id = TECHDATA::technology_applications[gift_data].tech_field_id;
-                uint8_t target_ai_group = TECHDATA::technology_fields[target_field_id].ai_group;
+                uint8_t target_ai_group = TECHDATA::technology_fields[target_field_id].ai_tier;
                 gift_value = (target_ai_group * 5) / max_ai_group;
             } break;
 
@@ -2986,28 +2974,28 @@ namespace diplomac {
         if (demands_tech == 1) {
             npcdiplo::Get_Differential_Tech_List(player_idx, target_idx, 0, 0xc343cb00, diff_tech_list, diff_tech_categories, &num_techs, 1);
 
-            uint32_t target_max_ai_group = 1;
-            uint32_t player_max_ai_group = 1;
+            uint32_t demander_max_tier = 1;
+            uint32_t payer_max_tier = 1;
 
             for (int i = 0; i < 204; ++i) {
                 if (MOX::player[player_idx].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     int16_t tech_field_id = TECHDATA::technology_applications[i].tech_field_id;
-                    uint8_t ai_group = TECHDATA::technology_fields[tech_field_id].ai_group;
-                    if (target_max_ai_group < ai_group) {
-                        target_max_ai_group = ai_group;
+                    uint8_t ai_group = TECHDATA::technology_fields[tech_field_id].ai_tier;
+                    if (demander_max_tier < ai_group) {
+                        demander_max_tier = ai_group;
                     }
                 }
                 if (MOX::player[target_idx].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     int16_t tech_field_id = TECHDATA::technology_applications[i].tech_field_id;
-                    uint8_t ai_group = TECHDATA::technology_fields[tech_field_id].ai_group;
-                    if (player_max_ai_group < ai_group) {
-                        player_max_ai_group = ai_group;
+                    uint8_t ai_group = TECHDATA::technology_fields[tech_field_id].ai_tier;
+                    if (payer_max_tier < ai_group) {
+                        payer_max_tier = ai_group;
                     }
                 }
             }
 
-            if (player_max_ai_group < target_max_ai_group) {
-                tech_severity_limit = (int16_t)((player_max_ai_group * 10) / target_max_ai_group);
+            if (payer_max_tier < demander_max_tier) {
+                tech_severity_limit = (int16_t)((payer_max_tier * 10) / demander_max_tier);
             } else {
                 tech_severity_limit = 10;
             }

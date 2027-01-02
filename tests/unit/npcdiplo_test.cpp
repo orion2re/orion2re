@@ -10,6 +10,13 @@ namespace TEST_NPCDIPLO {
     void Set_Tech_Value_For_App_(int16_t app, int32_t value);
 }
 
+DOCTEST_TEST_CASE("AI treaty scoring counts trade and research independently") {
+    DOCTEST_CHECK(npcdiplo::Existing_Agreement_Score(false, false) == 0);
+    DOCTEST_CHECK(npcdiplo::Existing_Agreement_Score(true, false) == 10);
+    DOCTEST_CHECK(npcdiplo::Existing_Agreement_Score(false, true) == 10);
+    DOCTEST_CHECK(npcdiplo::Existing_Agreement_Score(true, true) == 20);
+}
+
 namespace {
     void Prepare_Human_Trade_() {
         TEST_NPCDIPLO::Reset_();

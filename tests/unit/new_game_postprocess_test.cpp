@@ -210,6 +210,39 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
     }
 }
 
+TEST_CASE("starting reveal uses the postprocessed galaxy") {
+    s_postprocess_state state;
+    MOX::star[0].y = 50;
+    MOX::star[1].y = 50;
+    bool reveal_enabled = true;
+    SUBCASE("with a starting reveal radius") {
+        MAPGEN::starting_reveal_radius = 12;
+    }
+    SUBCASE("with starting reveal disabled") {
+        reveal_enabled = false;
+    }
+    state.Install_Postprocessor(R"lua(
+events.on("new_game.postprocess", function()
+  local source = game.systems:get(3)
+  source.visited = 0
+  source.x, source.y = 100, 260
+  local copy = game.systems:copy(source)
+  copy.x = 400
+  local distant = game.systems:get(2)
+  distant.x, distant.y = 250, 395
+  distant.visited = 1
+end)
+)lua");
+
+    bool succeeded = false;
+    REQUIRE(MAPGEN::Finalize_Configured_New_Game(&succeeded));
+    REQUIRE(succeeded);
+    REQUIRE(MOX::NUM_STARS == 5);
+    CHECK(MOX::star[3].visited == (reveal_enabled ? 1 : 0));
+    CHECK(MOX::star[4].visited == (reveal_enabled ? 2 : 0));
+    CHECK(MOX::star[2].visited == 1);
+}
+
 TEST_CASE("postprocessing reserves yellow stars for home systems") {
     s_postprocess_state state;
     MOX::star[0].spectral_class = STAR_CLASS_B;

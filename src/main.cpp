@@ -6,6 +6,7 @@
 #endif
 
 #include "config/config_loader.h"
+#include "config/text_encoding.h"
 #include "game/save_load_smoke.h"
 #include "game/user_paths.h"
 #include "game/turn_oracle.h"
@@ -79,17 +80,16 @@ static void SDLCALL Game_Log_Output_(void* userdata, int category, SDL_LogPriori
     }
 }
 
-static const char* Logs_Parent_Path_() {
+static std::string Logs_Directory_() {
 #if defined(ORION2RE_DEBUG_BUILD)
-    if (save_load_smoke::Is_Enabled()) return save_load_smoke::Workspace();
+    if (save_load_smoke::Is_Enabled()) return std::string(save_load_smoke::Workspace()) + "logs";
 #endif
-    return user_paths::Is_Enabled() ? user_paths::Get_Directory(user_paths::USER_DIRECTORY_STATE) : SDL_GetBasePath();
+    return user_paths::Logs_Directory();
 }
 
 static void Configure_Game_Log_() {
-    const char* base_path = Logs_Parent_Path_();
-    const std::string logs_path = std::string(base_path != nullptr ? base_path : "") + "logs";
-    if (!file_io::Plain_Output(file_io::Path(logs_path), true) || !SDL_CreateDirectory(logs_path.c_str())) {
+    const std::string logs_path = Logs_Directory_();
+    if (logs_path.empty() || !file_io::Plain_Output(file_io::Path(logs_path), true) || !SDL_CreateDirectory(logs_path.c_str())) {
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "unable to create log directory '%s': %s", logs_path.c_str(), SDL_GetError());
         return;
     }
@@ -136,25 +136,19 @@ extern "C" const char* __lsan_default_suppressions() {
 #endif
 
 static void Configure_Sanitizer_Runtime_() {
-    const char* base_path = Logs_Parent_Path_();
-    if (base_path == nullptr) {
+    const std::string logs_path = Logs_Directory_();
+    if (logs_path.empty()) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "ASAN: unable to resolve game directory: %s", SDL_GetError());
         return;
     }
 
-    char* logs_path = nullptr;
-    if (SDL_asprintf(&logs_path, "%slogs", base_path) < 0) {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "ASAN: unable to allocate logs path");
-        return;
-    }
-    if (!file_io::Plain_Output(file_io::Path(logs_path), true) || !SDL_CreateDirectory(logs_path)) {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "ASAN: unable to create '%s': %s", logs_path, SDL_GetError());
-        SDL_free(logs_path);
+    if (!file_io::Plain_Output(file_io::Path(logs_path), true) || !SDL_CreateDirectory(logs_path.c_str())) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "ASAN: unable to create '%s': %s", logs_path.c_str(), SDL_GetError());
         return;
     }
 
     char* report_path = nullptr;
-    if (SDL_asprintf(&report_path, "%s/asan", logs_path) >= 0) {
+    if (SDL_asprintf(&report_path, "%s/asan", logs_path.c_str()) >= 0) {
         // Set the runtime path directly; environment options were read before main.
         __sanitizer_set_report_path(report_path);
         SDL_free(report_path);
@@ -168,7 +162,7 @@ static void Configure_Sanitizer_Runtime_() {
     const int process_id = getpid();
 #endif
     char* stderr_path = nullptr;
-    if (SDL_asprintf(&stderr_path, "%s/sanitizer-stderr.%d.log", logs_path, process_id) >= 0) {
+    if (SDL_asprintf(&stderr_path, "%s/sanitizer-stderr.%d.log", logs_path.c_str(), process_id) >= 0) {
         // GCC's separate UBSan runtime does not use ASan's report path. Redirect
         // the descriptor too, since sanitizer diagnostics bypass C stdio.
         FILE* stderr_log = file_io::Plain_Output(file_io::Path(stderr_path), false) ? file_io::Open(stderr_path, "a") : nullptr;
@@ -190,7 +184,6 @@ static void Configure_Sanitizer_Runtime_() {
     } else {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Sanitizers: unable to allocate stderr path");
     }
-    SDL_free(logs_path);
 }
 #endif
 
@@ -217,6 +210,7 @@ int main(int argc, char** argv) {
     const char* installed_datadir = nullptr;
 #endif
     startup::s_application_paths application_paths;
+    bool use_bundle_icon = false;
     const bool isolated_smoke = !startup_options.save_load_smoke.empty() && startup_options.data_directory.empty();
     if (!startup_options_valid) {
         fprintf(stderr, "%s\n", startup_error.c_str());
@@ -235,6 +229,7 @@ int main(int argc, char** argv) {
             if (!startup_options.no_dialog && !startup_options.print_paths) Show_Message_Box(nullptr, startup_error.c_str(), "Orion2 Redone", true);
             return EXIT_FAILURE;
         }
+        use_bundle_icon = !context.bundle_directory.empty();
         if (startup_options.print_paths) {
             printf("resources: %s\ngame: %s\nwritable: %s\nmode: %s\nsource: %s\nvalidation: %s\n",
                 file_io::Text(application_paths.resources_directory).c_str(), file_io::Text(application_paths.game_directory).c_str(),
@@ -251,23 +246,6 @@ int main(int argc, char** argv) {
             file_io::Text(application_paths.game_directory), application_paths.portable);
         fprintf(stderr, "Original assets: %s: %s\n", file_io::Text(application_paths.game_directory).c_str(), application_paths.diagnostic.c_str());
     }
-#if defined(_WIN32) && !defined(ORION2RE_ASAN_BUILD)
-    const std::wstring crash_parent = isolated_smoke ? file_io::Path(startup_options.save_load_smoke).wstring() : application_paths.writable_directory.wstring();
-    const bool crash_handler_installed = crash_dump::Install_Windows_Handler(crash_parent.c_str());
-#endif
-    if (logging_enabled) {
-        Configure_Game_Log_();
-    }
-#if defined(_WIN32) && !defined(ORION2RE_ASAN_BUILD)
-    if (!crash_handler_installed) {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "unable to initialize Windows crash dumps");
-    }
-#endif
-
-#if defined(ORION2RE_ASAN_BUILD)
-    Configure_Sanitizer_Runtime_();
-#endif
-
     MOX2::skip_intro = startup_options.skip_intro ? 1 : 0;
     MOX::cmd_line_seed = startup_options.seed;
     MAINMENU::autoload_save_slot = static_cast<int16_t>(startup_options.load_save - 1);
@@ -277,7 +255,6 @@ int main(int argc, char** argv) {
     if (isolated_smoke && !startup::Resolve_Game_Asset_Directory(startup_options.game_directory, &original_game_directory, &startup_error)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "main: %s", startup_error.c_str());
         printf("%s\n", startup_error.c_str());
-        Shutdown_Game_Log_();
         return EXIT_FAILURE;
     }
 
@@ -285,7 +262,6 @@ int main(int argc, char** argv) {
     if (!turn_oracle::Prepare(&startup_options, &startup_error)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "main: %s", startup_error.c_str());
         printf("%s\n", startup_error.c_str());
-        Shutdown_Game_Log_();
         return EXIT_FAILURE;
     }
     if (turn_oracle::Is_Enabled() || save_load_smoke::Is_Enabled()) MOX2::skip_intro = 1;
@@ -309,7 +285,6 @@ int main(int argc, char** argv) {
     }
     if (!game_directory_ready) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "main: %s", startup_error.c_str());
-        Shutdown_Game_Log_();
         return -1;
     }
 
@@ -326,27 +301,22 @@ int main(int argc, char** argv) {
         startup_error = "Unable to load Orion2 Redone resources from '" + data_directory + "'. The archive may be damaged or a path may be too long.";
         fprintf(stderr, "%s\n", startup_error.c_str());
         if (!isolated_smoke && !startup_options.no_dialog) Show_Message_Box(nullptr, startup_error.c_str(), "Orion2 Redone", true);
-        Shutdown_Game_Log_();
         return -1;
     }
     if (!isolated_smoke && !application_paths.legacy_cd_directory.empty() &&
         !vfs::Set_Raw_Fallback_Path(file_io::Text(application_paths.legacy_cd_directory).c_str())) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "main: legacy CD path is too long");
         vfs::Shutdown();
-        Shutdown_Game_Log_();
         return EXIT_FAILURE;
     }
-    SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "data directory: %s", data_directory.c_str());
 
     if (!original_game_directory.empty()) {
         if (vfs::Add_Raw_Search_Path(original_game_directory.c_str()) == 0) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "main: game-dir exceeds the supported path length");
             vfs::Shutdown();
-            Shutdown_Game_Log_();
             return EXIT_FAILURE;
         }
         MOX2::use_explicit_game_directory = true;
-        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "original game directory: %s", original_game_directory.c_str());
     }
 
     orion2re::lua::Set_Lua_Output(Lua_Output_);
@@ -354,10 +324,30 @@ int main(int argc, char** argv) {
     config::s_cfg_diagnostic config_diagnostic;
     bool config_loaded = false;
     const char* startup_config_path = startup_options.config_path.c_str();
-    if (!config::Load_Startup_Config(startup_config_path, "base_game", &effective_config, &config_loaded, &config_diagnostic, startup_options.config_selected)) {
+    bool config_ok = config::Load_Startup_Config(startup_config_path, "base_game", &effective_config, &config_loaded, &config_diagnostic, startup_options.config_selected);
+    if (config_ok && application_paths.portable) {
+        constexpr char setting[] = "interface.portable_output_subdir";
+        config::t_variable_id id;
+        config_ok = config::Find_Variable(setting, sizeof(setting) - 1, &id);
+        if (config_ok) {
+            const auto& value = effective_config.state.values.Read(id).string_value;
+            std::string subdir;
+            config::Decode_Cp850_To_Utf8(value.data(), value.size(), &subdir);
+            std::filesystem::path output_dir;
+            config_ok = startup::Prepare_Portable_Output_Directory(application_paths, subdir, &output_dir, &startup_error);
+            if (config_ok) {
+                user_paths::Set_Portable_Output_Directory(file_io::Text(output_dir));
+            } else {
+                config_diagnostic.location = effective_config.provenance.Read(id).location;
+            }
+        } else {
+            startup_error = "Unable to read the portable output setting.";
+        }
+        if (!config_ok) config_diagnostic.message = std::string(setting) + ": " + startup_error;
+    }
+    if (!config_ok) {
         char config_error[2048];
         snprintf(config_error, sizeof(config_error), "Failed to load configuration:\n%s:%u:%u: %s", config_diagnostic.location.source.empty() ? startup_config_path : config_diagnostic.location.source.c_str(), config_diagnostic.location.line, config_diagnostic.location.column, config_diagnostic.message.c_str());
-        SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION, "%s", config_error);
         fprintf(stderr, "%s\n", config_error);
         if (startup_options.save_load_smoke.empty() && !startup_options.no_dialog) {
             Show_Message_Box(nullptr, config_error, "Orion2 Redone", true);
@@ -366,15 +356,34 @@ int main(int argc, char** argv) {
         config::Shutdown_Config_Loader();
         config::Shutdown_Runtime();
         vfs::Shutdown();
-        Shutdown_Game_Log_();
-        return -1;
+        return EXIT_FAILURE;
+    }
+
+#if defined(_WIN32) && !defined(ORION2RE_ASAN_BUILD)
+    const std::wstring crash_parent = file_io::Path(isolated_smoke ? startup_options.save_load_smoke.c_str() :
+        user_paths::Get_Directory(user_paths::USER_DIRECTORY_STATE)).wstring();
+    const bool crash_handler_installed = crash_dump::Install_Windows_Handler(crash_parent.c_str());
+#endif
+    if (logging_enabled) Configure_Game_Log_();
+#if defined(_WIN32) && !defined(ORION2RE_ASAN_BUILD)
+    if (!crash_handler_installed) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "unable to initialize Windows crash dumps");
+    }
+#endif
+#if defined(ORION2RE_ASAN_BUILD)
+    Configure_Sanitizer_Runtime_();
+#endif
+
+    SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "data directory: %s", data_directory.c_str());
+    if (!original_game_directory.empty()) {
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "original game directory: %s", original_game_directory.c_str());
     }
     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
         config_loaded ? "configuration: loaded %s" : "configuration: %s not found; using defaults", startup_config_path);
     if (application_paths.remember_game && !startup::Save_Game_Location(application_paths.writable_directory,
             application_paths.game_directory, &startup_error)) fprintf(stderr, "%s\n", startup_error.c_str());
 
-    int result = platform::Run_Main_Loop(nullptr);
+    int result = platform::Run_Main_Loop(use_bundle_icon);
 #if defined(ORION2RE_DEBUG_BUILD)
     if (save_load_smoke::Is_Enabled() && result == 0) result = save_load_smoke::Exit_Status();
     if (turn_oracle::Is_Enabled()) {

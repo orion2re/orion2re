@@ -6,6 +6,7 @@
 #include "game/loader.h"
 #include "config/config_loader.h"
 #include "game/savegame.h"
+#include "game/save_sections.h"
 #include "game/initgame.h"
 #include "game/newgame.h"
 #include "lua/lua_game.h"
@@ -157,6 +158,162 @@ namespace {
         }
     };
 } // namespace
+
+DOCTEST_TEST_CASE("diplomacy statements use the supplied recipient and handle missing betrayal records") {
+    Fixture fixture;
+    constexpr int16_t defender = 0;
+    constexpr int16_t other_human = 1;
+    constexpr int16_t ambassador = 2;
+    constexpr int16_t betrayed_empire = 3;
+    const int16_t saved_player = MOX::PLAYER_NUM;
+    const int16_t saved_player_count = MOX::NUM_PLAYERS;
+    const uint32_t saved_seed = game_random::Get_Random_Seed();
+    const int16_t saved_music = DIP_SCRN::diplomacy_current_music;
+    // One synthetic message variant with the recipient-name and betrayal-name tokens.
+    std::string message(5202, '\0');
+    message[1] = 1;
+    message[2] = static_cast<char>(0x80);
+    message[3] = '/';
+    message[4] = static_cast<char>(0x94);
+    fixture.Write("data/DIPLOMSE.LBX/177", Fixture::Record(message));
+
+    MOX::PLAYER_NUM = other_human;
+    MOX::NUM_PLAYERS = 4;
+    strlcpy(fixture.players[defender].name, "Defender", sizeof(s_player::name));
+    strlcpy(fixture.players[other_human].name, "Other Human", sizeof(s_player::name));
+    strlcpy(fixture.players[betrayed_empire].race_name, "Third Empire", sizeof(s_player::race_name));
+    fixture.players[ambassador].trust_breaker_player[defender] = betrayed_empire;
+    fixture.players[ambassador].trust_breaker_player[other_human] = -1;
+
+    char text[80];
+    DIP_SCRN::Get_Diplomacy_Statement(177, defender, ambassador, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "Defender/Third Empire");
+    DIP_SCRN::Get_Diplomacy_Statement(177, other_human, ambassador, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "Other Human/?");
+    fixture.players[ambassador].trust_breaker_player[defender] = MAX_PLAYERS;
+    DIP_SCRN::Get_Diplomacy_Statement(177, defender, ambassador, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "Defender/?");
+
+    MOX::PLAYER_NUM = saved_player;
+    MOX::NUM_PLAYERS = saved_player_count;
+    game_random::Set_Random_Seed(saved_seed);
+    DIP_SCRN::diplomacy_current_music = saved_music;
+}
+
+DOCTEST_TEST_CASE("stock cancellation replies use neutral localized wording without replacing custom entries") {
+    Fixture fixture;
+    std::string message(5202, '\0');
+    message[1] = 1;
+    const auto base_record = Fixture::Record(message);
+    s_lbx_disk_header header{};
+    header.entry_count = 173;
+    header.magic = 0xFEAD;
+    uint32_t offsets[510] = {};
+    std::string entries;
+    for (uint16_t i = 0; i < header.entry_count; ++i) {
+        offsets[i] = sizeof(header) + sizeof(offsets) + entries.size();
+        if (i == 157 || i == 159 || i == 171 || i == 172) entries += base_record;
+    }
+    offsets[header.entry_count] = sizeof(header) + sizeof(offsets) + entries.size();
+    std::string archive(reinterpret_cast<const char*>(&header), sizeof(header));
+    archive.append(reinterpret_cast<const char*>(offsets), sizeof(offsets));
+    archive += entries;
+    fixture.Write("DIPLOMSE.LBX", archive);
+    fixture.Write("DIPLOMSF.LBX", archive);
+
+    const uint32_t saved_seed = game_random::Get_Random_Seed();
+    const int16_t saved_music = DIP_SCRN::diplomacy_current_music;
+    char text[100];
+    for (int16_t id : {171, 172}) {
+        DIP_SCRN::Get_Diplomacy_Statement(id, 0, 1, text, sizeof(text));
+        DOCTEST_CHECK(strstr(text, "The tribute agreement is over.") != nullptr);
+    }
+    fixture.players[1].last_broken_treaty[0] = 1;
+    DIP_SCRN::Get_Diplomacy_Statement(157, 0, 1, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "We are ending our non-aggression pact as well.");
+    fixture.players[1].last_broken_treaty[0] = 2;
+    DIP_SCRN::Get_Diplomacy_Statement(159, 0, 1, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "We are ending our alliance as well.");
+
+    MOX::settings.language = 2;
+    DIP_SCRN::Get_Diplomacy_Statement(171, 0, 1, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "Le tribut prend fin.");
+    MOX::settings.language = 0;
+    memcpy(message.data() + 2, "Custom reply", sizeof("Custom reply"));
+    fixture.Write("data/DIPLOMSE.LBX/171", Fixture::Record(message));
+    DIP_SCRN::Get_Diplomacy_Statement(171, 0, 1, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "Custom reply");
+    game_random::Set_Random_Seed(saved_seed);
+    DIP_SCRN::diplomacy_current_music = saved_music;
+}
+
+DOCTEST_TEST_CASE("text boxes and help work with a full screen arena without a scratch file") {
+    Fixture fixture;
+    struct s_restore_directory {
+        fs::path path = fs::current_path();
+        ~s_restore_directory() { fs::current_path(path); }
+    } restore_directory;
+    fs::current_path(fixture.root);
+
+    struct s_test_animation {
+        s_animation_header header;
+        uint32_t offsets[3];
+        s_palette_header palette;
+        s_packed_frame_header frame;
+    } animation{};
+    animation.header.width = 1;
+    animation.header.height = 1;
+    animation.header.frame_count = 2;
+    animation.header.flags = ANIMATION_FLAG_HAS_PALETTE;
+    animation.offsets[0] = animation.offsets[1] = offsetof(s_test_animation, frame);
+    animation.offsets[2] = sizeof(animation);
+    animation.frame.start_y = 1; // Empty sprite frame.
+    const std::string bytes(reinterpret_cast<const char*>(&animation), sizeof(animation));
+    for (const char* entry : {"000", "001", "002", "003"}) {
+        fixture.Write(std::string("data/TEXTBOX.LBX/") + entry, bytes);
+    }
+    s_help_record help{};
+    help.title[0] = '\x14'; // No title.
+    strlcpy(help.anim_lbx, "TEXTBOX.LBX", sizeof(help.anim_lbx));
+    fixture.Write("data/HELP.LBX/000", Fixture::Record(std::string(reinterpret_cast<const char*>(&help), sizeof(help))));
+
+    std::vector<uint8_t> off(640 * 480), back(640 * 480);
+    video::s_scan_list_entry refresh[480]{}, stencil[480]{};
+    test::s_saved_value saved_off{video::g_page_off};
+    test::s_saved_value saved_back{video::g_page_back};
+    test::s_saved_value saved_x{video::g_screen_res_x};
+    test::s_saved_value saved_y{video::g_screen_res_y};
+    test::s_saved_value saved_page{video::current_video_page};
+    test::s_saved_value saved_buffer{platform::g_render_buffer};
+    test::s_saved_value saved_refresh{video::refresh_scan_list};
+    test::s_saved_value saved_stencil{video::refresh_stencil_list};
+    test::s_saved_value saved_refresh_flag{video::screen_refresh_flag};
+    test::s_saved_value saved_animation{animate::animation_header};
+    test::s_saved_value saved_palette{animate::palette_header};
+    test::s_saved_value saved_game_type{MOX::game_type};
+    MOX::game_type = 0;
+    video::g_page_off = {off.data(), 640, 480};
+    video::g_page_back = {back.data(), 640, 480};
+    video::g_screen_res_x = 640;
+    video::g_screen_res_y = 480;
+    video::refresh_scan_list = refresh;
+    video::refresh_stencil_list = stencil;
+    video::Set_Page_Off();
+    graphics::Reset_Window();
+
+    const auto capacity = allocate::Get_Max_Block_Space(MOX::screen_seg);
+    DOCTEST_REQUIRE(allocate::Allocate_Next_Block_No_Header(MOX::screen_seg, capacity) != nullptr);
+    const auto mark_depth = allocate::mark_stack_pos[0];
+    TEXTBOX::Timed_Text_Box(nullptr, "", 1);
+    DOCTEST_CHECK(allocate::Get_Remaining_Block_Space(MOX::screen_seg) == 0);
+    key::Push_Key_Code(0x011B, SDL_SCANCODE_ESCAPE);
+    TEXTBOX::Draw_Help_Entry(0);
+    DOCTEST_CHECK(allocate::Get_Remaining_Block_Space(MOX::screen_seg) == 0);
+    DOCTEST_CHECK(allocate::mark_stack_pos[0] == mark_depth);
+    DOCTEST_CHECK(TEXTBOX::field_save_ix == 0);
+    DOCTEST_CHECK_FALSE(fs::exists("TEMP.TMP"));
+    DOCTEST_CHECK_FALSE(fs::exists("cache"));
+}
 
 DOCTEST_TEST_CASE("imported setup preferences recover without changing the loaded player count") {
     Fixture fixture;
@@ -633,7 +790,15 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     MOX::ship[0].officer_index = -1;
     bool expect_warning = false;
     bool from_popup = false;
+    bool near_ship_limit = false;
+    bool unknown_reservation_section = false;
     DOCTEST_SUBCASE("healthy build needs no warning") {}
+    DOCTEST_SUBCASE("last available empire slot stays with its original owner") {
+        near_ship_limit = true;
+    }
+    DOCTEST_SUBCASE("an unrecognized optional section falls back to rebuilding reservations") {
+        unknown_reservation_section = true;
+    }
     DOCTEST_SUBCASE("foreign completed ship warns without repairing") {
         MOX::ship[0].owner = 1;
         MOX::ship[0].status = 0;
@@ -649,6 +814,35 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         expect_warning = true;
         from_popup = true;
     }
+    MOX::stardate = 35000;
+    if (near_ship_limit) {
+        MOX::NUM_SHIPS = MAX_SHIPS - 1;
+        for (int i = 1; i < 3; ++i) {
+            MOX::ship[i].owner = MAX_PLAYERS;
+            MOX::ship[i].status = 5;
+            MOX::ship[i].location = -1;
+            MOX::ship[i].officer_index = -1;
+        }
+        // Fill the table without drawing thousands of fleet icons.
+        for (int i = 3; i < MOX::NUM_SHIPS; ++i) {
+            MOX::ship[i].status = 6;
+            MOX::ship[i].officer_index = -1;
+        }
+        MOX::ship[MAX_SHIPS - 1].owner = 1;
+    } else {
+        SHIPMOVE::Allocate_New_Ship_Slots();
+    }
+    // The turn ends after slot assignment; a rebuild would see a different rotation.
+    ++MOX::stardate;
+    const int16_t saved_ship_count = MOX::NUM_SHIPS;
+    const auto next_slot = [](int16_t player_idx) -> int16_t {
+        for (int16_t i = 0; i < MAX_SHIPS; ++i) {
+            if (MOX::ship[i].owner == player_idx && (i >= MOX::NUM_SHIPS || MOX::ship[i].status == 5)) return i;
+        }
+        return -1;
+    };
+    const int16_t saved_first_slot = next_slot(1);
+    const int16_t saved_second_slot = next_slot(2);
     const s_ship_data saved_ship = MOX::ship[0];
     int16_t saved_queue[7];
     memcpy(saved_queue, colonies[0].producing, sizeof(saved_queue));
@@ -663,6 +857,9 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     CONFIG_REFRESH::Resources_Loaded();
     CONFIG_REFRESH::Request_Resource_Reload();
     CONFIG_REFRESH::Reload_Resources_Between_Screens();
+    constexpr int8_t saved_history_btns = 0x05; // History tab, with two graphs selected.
+    MOX::player[0].history_btns = saved_history_btns;
+    MOX::settings.game_difficulty = GAME_DIFFICULTY_HARD;
     std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
     SERIAL::Writer_ writer(bytes.data(), (uint32_t)bytes.size(), "test save overflow");
     std::string error;
@@ -670,6 +867,13 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     const bool written = SAVEGAME::Write_Game(&writer, description, 123, &error);
     DOCTEST_INFO(error);
     DOCTEST_REQUIRE(written);
+    if (unknown_reservation_section) {
+        const uint32_t size = MAX_SHIPS - saved_ship_count;
+        SERIAL::Writer_ header(bytes.data() + writer.Length() - size - SAVEGAME::SECTION_HEADER_SIZE,
+            SAVEGAME::SECTION_HEADER_SIZE,
+            "test section overflow");
+        SAVEGAME::Write_Section_Header(&header, 0, SAVEGAME::SECTION_FORMAT_VERSION, 0, size);
+    }
     fixture.Write("SAVE1.GAM", std::string((char*)bytes.data(), writer.Length()));
     const auto prior = fs::current_path();
     struct Restore_Directory {
@@ -679,6 +883,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         }
     } restore{prior};
     fs::current_path(fixture.root);
+    MOX::settings.game_difficulty = GAME_DIFFICULTY_EASY;
     std::string warning = "stale warning";
     if (from_popup) {
         MOX::current_screen = SCREEN_MAIN_MENU;
@@ -693,7 +898,9 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     } else {
         DOCTEST_REQUIRE(FILEDEF::Load_Game(0, &warning) == 1);
     }
-    DOCTEST_CHECK((MOX::NUM_SHIPS == 1));
+    DOCTEST_CHECK(MOX::settings.game_difficulty == GAME_DIFFICULTY_HARD);
+    DOCTEST_CHECK(MOX::player[0].history_btns == saved_history_btns);
+    DOCTEST_CHECK(MOX::NUM_SHIPS == saved_ship_count);
     DOCTEST_CHECK(memcmp(&saved_ship, &MOX::ship[0], sizeof(saved_ship)) == 0);
     DOCTEST_CHECK(memcmp(saved_queue, colonies[0].producing, sizeof(saved_queue)) == 0);
     DOCTEST_CHECK((colonies[0].producing[0] == COLBLDG::Colony_Production_From_Ship_Index(0)));
@@ -709,14 +916,25 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     const int16_t first_ship = COLBLDG::Create_Ship_From_Design(1, &design, 0);
     DOCTEST_REQUIRE(first_ship >= 1);
     DOCTEST_CHECK((reservations[first_ship].owner == 1));
+    if (unknown_reservation_section) {
+        DOCTEST_CHECK(first_ship != saved_first_slot);
+    } else {
+        DOCTEST_CHECK(first_ship == saved_first_slot);
+    }
+    if (near_ship_limit) DOCTEST_CHECK(first_ship == MAX_SHIPS - 1);
     memcpy(MOX::ship, reservations.data(), reservations.size() * sizeof(s_ship_data));
-    MOX::NUM_SHIPS = 1;
+    MOX::NUM_SHIPS = saved_ship_count;
     const int16_t second_ship = COLBLDG::Create_Ship_From_Design(2, &design, 0);
-    DOCTEST_REQUIRE(second_ship >= 1);
-    DOCTEST_CHECK((reservations[second_ship].owner == 2));
-    DOCTEST_CHECK(first_ship != second_ship);
+    if (near_ship_limit) {
+        DOCTEST_CHECK(second_ship == -1);
+    } else {
+        DOCTEST_REQUIRE(second_ship >= 1);
+        DOCTEST_CHECK((reservations[second_ship].owner == 2));
+        DOCTEST_CHECK(first_ship != second_ship);
+        if (!unknown_reservation_section) DOCTEST_CHECK(second_ship == saved_second_slot);
+    }
     memcpy(MOX::ship, reservations.data(), reservations.size() * sizeof(s_ship_data));
-    MOX::NUM_SHIPS = 1;
+    MOX::NUM_SHIPS = saved_ship_count;
     DOCTEST_CHECK((MOX::NUM_COLONIES == 1));
     DOCTEST_CHECK((planets[1].colony_index == -1));
     DOCTEST_CHECK((colonies[0].allocated_to == -1));

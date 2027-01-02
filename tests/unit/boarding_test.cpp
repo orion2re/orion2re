@@ -14,6 +14,9 @@ namespace TEST_BOARDING {
     void Set_Combat_Shield_Max_(int16_t value);
     void Set_Raid_Choice_(int16_t value);
     int Raid_Selection_Count_();
+    void Set_Boarding_Strengths_(int16_t attacker, int16_t defender);
+    const std::vector<uint32_t>& Random_Bounds_();
+    invasion::s_ground_combat_roll_caps Capture_Roll_Caps_();
     void Prepare_Long_Raid_();
     void Prepare_Oversized_Raid_();
     const char* Last_Raid_Message_();
@@ -748,6 +751,99 @@ DOCTEST_TEST_CASE("super-fast combat suppresses raid reports") {
     CMBTFIR2::Resolve_Raid(0, 1, &raiders);
 
     DOCTEST_CHECK(TEST_BOARDING::Last_Raid_Message_()[0] == '\0');
+}
+
+DOCTEST_TEST_CASE("raid changes only the opposed roll bounds, not the component selection draw") {
+    for (bool custom : {false, true}) {
+        TEST_BOARDING::Reset_();
+        TEST_BOARDING::Prepare_Long_Raid_();
+        TEST_BOARDING::Set_Raid_Choice_(2);
+        TEST_BOARDING::Set_Random_Value_(100);
+        TEST_BOARDING::Set_Boarding_Strengths_(0, 0);
+        BOARDING::boarding.raid_items_per_marine = 1;
+        MOX::combat_data[1].marine_count = 1;
+        if (custom) {
+            BOARDING::boarding.raid_roll_random_bonus = {33, 11};
+        } else {
+            TEST_BOARDING::Set_Boarding_Strengths_(22, 0);
+        }
+        int16_t raiders = 1;
+
+        CMBTFIR2::Resolve_Raid(0, 1, &raiders);
+
+        const std::vector<uint32_t> expected = custom
+            ? std::vector<uint32_t>{33, 11, 100}
+            : std::vector<uint32_t>{100, 100, 100};
+        DOCTEST_CHECK(TEST_BOARDING::Random_Bounds_() == expected);
+        DOCTEST_CHECK(TEST_BOARDING::Raid_Selection_Count_() == 1);
+        DOCTEST_CHECK((MOX::combat_data[1].marine_count == 1));
+        DOCTEST_CHECK(raiders == 1);
+    }
+}
+
+DOCTEST_TEST_CASE("raid outcome margins are independent and strictly exceeded") {
+    struct s_case {
+        int16_t strength_difference;
+        int component_selections;
+        int defender_marines;
+        int raiders;
+    };
+    for (bool custom : {false, true}) {
+        const int16_t damage = custom ? 5 : 20;
+        const int16_t defender = custom ? 25 : 50;
+        const int16_t attacker = custom ? 30 : 50;
+        const s_case cases[] = {
+            {damage, 0, 1, 1}, {int16_t(damage + 1), 1, 1, 1},
+            {defender, 1, 1, 1}, {int16_t(defender + 1), 1, 0, 1},
+            {int16_t(-attacker), 0, 1, 1}, {int16_t(-attacker - 1), 0, 1, 0},
+        };
+        for (const auto& test_case : cases) {
+            DOCTEST_CAPTURE(custom);
+            DOCTEST_CAPTURE(test_case.strength_difference);
+            TEST_BOARDING::Reset_();
+            TEST_BOARDING::Prepare_Long_Raid_();
+            TEST_BOARDING::Set_Raid_Choice_(2);
+            TEST_BOARDING::Set_Random_Value_(1);
+            TEST_BOARDING::Set_Boarding_Strengths_(test_case.strength_difference, 0);
+            BOARDING::boarding.raid_items_per_marine = 1;
+            MOX::combat_data[1].marine_count = 1;
+            if (custom) {
+                BOARDING::boarding.raid_roll_random_bonus = {0, 0};
+                BOARDING::boarding.raid_component_damage_margin = damage;
+                BOARDING::boarding.raid_defender_casualty_margin = defender;
+                BOARDING::boarding.raid_attacker_casualty_margin = attacker;
+            }
+            int16_t raiders = 1;
+
+            CMBTFIR2::Resolve_Raid(0, 1, &raiders);
+
+            DOCTEST_CHECK(TEST_BOARDING::Raid_Selection_Count_() == test_case.component_selections);
+            DOCTEST_CHECK((MOX::combat_data[1].marine_count == test_case.defender_marines));
+            DOCTEST_CHECK(raiders == test_case.raiders);
+            DOCTEST_CHECK(TEST_BOARDING::Random_Bounds_().size() ==
+                (custom ? 0 : 2) + test_case.component_selections);
+        }
+    }
+}
+
+DOCTEST_TEST_CASE("ship capture passes its own roll caps to opposed combat") {
+    for (bool custom : {false, true}) {
+        TEST_BOARDING::Reset_();
+        MOX::combat_data[0].owner = 0;
+        MOX::combat_data[1].owner = 1;
+        MOX::combat_data[1].marine_count = 1;
+        BOARDING::boarding.raid_roll_random_bonus = {7, 9};
+        if (custom) {
+            BOARDING::boarding.capture_roll_random_bonus = {0, 33};
+        }
+
+        CMBTFIR2::Resolve_Capture(0, 1, 1, 0, 0);
+
+        const auto caps = TEST_BOARDING::Capture_Roll_Caps_();
+        DOCTEST_CHECK(caps.attacker == (custom ? 0 : 100));
+        DOCTEST_CHECK(caps.defender == (custom ? 33 : 100));
+        DOCTEST_CHECK((MOX::combat_data[1].owner == 0));
+    }
 }
 
 DOCTEST_TEST_CASE("boarding result auto-close is disabled by default") {

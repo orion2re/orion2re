@@ -107,7 +107,7 @@ namespace npcdiplo {
                     if ((p1.treaty[p2_idx] >= 1 && p1.treaty[p2_idx] <= 3) ||
                         p1.trade_treaty[p2_idx] != 0 ||
                         p1.research_treaty[p2_idx] != 0 ||
-                        p1.tribute_treaty[p2_idx] < 0) {
+                        p1.tribute_treaty[p2_idx] > 0) {
                         increment = 2;
                     }
 
@@ -400,7 +400,7 @@ namespace npcdiplo {
                                             if (COLCALC::Player_May_Get_Tech_App(p2, tech_id)) {
                                                 int16_t field_id = TECHDATA::technology_applications[tech_id].tech_field_id;
                                                 uint32_t cost = TECHDATA::technology_fields[field_id].cost;
-                                                if (TECHDATA::technology_applications[tech_id].ai_group == 39) {
+                                                if (TECHDATA::technology_applications[tech_id].ai_category == 39) {
                                                     cost *= 1000;
                                                 }
                                                 if (cost > max_val_for_p2) {
@@ -415,7 +415,7 @@ namespace npcdiplo {
                                             if (COLCALC::Player_May_Get_Tech_App(p1, tech_id)) {
                                                 int16_t field_id = TECHDATA::technology_applications[tech_id].tech_field_id;
                                                 uint32_t cost = TECHDATA::technology_fields[field_id].cost;
-                                                if (TECHDATA::technology_applications[tech_id].ai_group == 39) {
+                                                if (TECHDATA::technology_applications[tech_id].ai_category == 39) {
                                                     cost *= 1000;
                                                 }
                                                 if (cost > max_val_for_p1) {
@@ -605,9 +605,9 @@ namespace npcdiplo {
                     MOX::player[player_idx].within_range[i] == 1) {
                     if (MOX::player[i].objectives == PLAYER_OBJECTIVE_HUMAN) {
                         diplomac::Change_Relations(-10000, i, player_idx, 19 /* 0x13 */, 0, 0);
+                        MOX::player[player_idx].diplomacy_proposal_war_player[i] = (int8_t)i;
                     }
 
-                    MOX::player[player_idx].diplomacy_proposal_war_player[ally_idx] = (int8_t)i;
                     diplomac::Declare_War(player_idx, i);
                 }
             }
@@ -640,8 +640,7 @@ namespace npcdiplo {
 
                     if (plr_i.treaty[j] == 1 /* TREATY_PEACE */) score_base += 20;
                     if (plr_i.treaty[j] == 2 /* TREATY_NON_AGGRESSION */) score_base += 40;
-                    if (plr_i.trade_treaty[j] != 0) score_base += 10;
-                    if (plr_i.trade_treaty[j] != 0) score_base += 10;
+                    score_base += Existing_Agreement_Score(plr_i.trade_treaty[j] != 0, plr_i.research_treaty[j] != 0);
 
                     int32_t common_score = score_base;
                     for (int16_t k = 0; k < (int16_t)MOX::NUM_PLAYERS; ++k) {
@@ -652,22 +651,22 @@ namespace npcdiplo {
                         }
                     }
 
-                    int32_t num_player_allies = 0;
-                    int32_t num_nonplayer_allies = 0;
+                    int32_t human_war_count = 0;
+                    int32_t ai_war_count = 0;
                     for (int16_t k = 0; k < (int16_t)MOX::NUM_PLAYERS; ++k) {
                         if (k != i && k != j) {
                             if (plr_j.treaty[k] >= 4) {
                                 if (MOX::player[k].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                                    num_player_allies++;
+                                    human_war_count++;
                                 } else {
-                                    num_nonplayer_allies++;
+                                    ai_war_count++;
                                 }
                             }
                             if (plr_i.treaty[k] >= 4) {
                                 if (MOX::player[k].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                                    num_player_allies++;
+                                    human_war_count++;
                                 } else {
-                                    num_nonplayer_allies++;
+                                    ai_war_count++;
                                 }
                             }
                         }
@@ -676,9 +675,9 @@ namespace npcdiplo {
                     int32_t alliance_score = common_score +
                         diplodef::personality_relation_modifiers[(uint8_t)plr_j.personality] +
                         diplodef::personality_relation_modifiers[(uint8_t)plr_i.personality] +
-                        plr_i.treaty_modifier[j] + game_random::Random(100) + (num_player_allies * 50);
+                        plr_i.treaty_modifier[j] + game_random::Random(100) + (human_war_count * 50);
 
-                    if (alliance_score >= 200 && plr_i.treaty[j] == 1 /* TREATY_PEACE */ && num_nonplayer_allies == 0) {
+                    if (alliance_score >= 200 && plr_i.treaty[j] == 1 /* TREATY_PEACE */ && ai_war_count == 0) {
                         diplomac::Start_Treaty(i, j, 2 /* ALLIANCE_TYPE */);
                     } else if (alliance_score >= 100 && plr_i.treaty[j] != 1 && plr_i.treaty[j] != 2) {
                         diplomac::Start_Treaty(i, j, 1 /* PEACE_TYPE */);
@@ -705,17 +704,7 @@ namespace npcdiplo {
                         diplodef::personality_relation_modifiers[(uint8_t)plr_i.personality] +
                         plr_i.treaty_modifier[j] + game_random::Random(100);
 
-                    bool is_paying_tribute = false;
-                    if (MOX::NUM_PLAYERS > 0) {
-                        int16_t n = (int16_t)MOX::NUM_PLAYERS;
-                        do {
-                            if (plr_i.tribute_treaty[j] < 0) {
-                                is_paying_tribute = true;
-                            }
-                        } while (--n != 0);
-                    }
-
-                    if (tribute_score_val > 150 && !is_paying_tribute) {
+                    if (tribute_score_val > 150 && plr_i.tribute_treaty[j] <= 0) {
                         if (diplomac::Fleet_Strength_Comparison(i, j) < 100) {
                             if (plr_i.bc_produced < plr_j.bc_produced &&
                                 (int32_t)game_random::Random(20) <= (int32_t)MOX::settings.game_difficulty + 1) {

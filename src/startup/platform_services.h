@@ -32,6 +32,8 @@ namespace startup {
             std::filesystem::path* selection,
             std::string* error);
         bool (*confirm_unrecognized)(const std::string& message) = nullptr;
+        // Called only when startup needs automatic game discovery.
+        void (*collect_install_roots)(s_platform_context* context) = nullptr;
     };
 
     const s_platform_services* Native_Platform_Services();

@@ -12,7 +12,7 @@ This is separate from [Using mods](../manual/legacy-modding/index.md), which exp
 | Change individual strings in supported LBX resources | [JSON5 string overrides](string-overrides.md) |
 | Replace graphics, sound, video, a complete text asset or LBX file, or one LBX entry | [VFS asset overrides](vfs-and-assets.md) |
 | Edit a text resource that uses inline layout, substitution, or style commands | [Text formatting](text-formatting.md) |
-| React to a supported game event or change a supported calculation | [Lua events and rules](events-and-api.md) |
+| React to a supported game event or change a supported calculation | [Make your first Lua mod](lua-modding.md) or look up [Lua events and rules](events-and-api.md) |
 | Transform the generated galaxy through the supported topology API | Lua `galaxy_generator` service or late `new_game.postprocess` event |
 | Keep mod-private state in saves | Lua `storage` and [persistence](persistence.md) |
 | Add behavior for which no semantic API exists | Request a new semantic event, rule, service, or object operation; do not depend on native memory layout |

@@ -326,6 +326,52 @@ DOCTEST_TEST_CASE("crew progression preserves the full unsigned experience domai
     DOCTEST_CHECK(MOX::ship[0].crew_experience == UINT16_MAX);
 }
 
+DOCTEST_TEST_CASE("crew XP ceiling allows extra experience without changing crew ranks") {
+    Reset_Colony_();
+    const uint16_t thresholds[] = {0, 50, 150, 500, 1000};
+    uint16_t saved_thresholds[CREW_QUALITY_COUNT];
+    for (int i = 0; i < CREW_QUALITY_COUNT; ++i) {
+        saved_thresholds[i] = MOX::crew_data[i].experience;
+        MOX::crew_data[i].experience = thresholds[i];
+    }
+    const uint16_t saved_xp_cap = ERICNET::crew_xp_cap;
+    const uint8_t saved_turn_xp = ERICNET::crew_gains_turn_xp;
+    ERICNET::crew_gains_turn_xp = 1;
+    s_ship_data& ship = MOX::ship[0];
+    ship.crew_experience = 498;
+
+    ERICNET::crew_xp_cap = 0;
+    ERICNET::Do_XP_For_Ship(0, 5);
+    DOCTEST_CHECK((ship.crew_experience == 500));
+    DOCTEST_CHECK(ship.crew_quality == CREW_QUALITY_ELITE);
+
+    ERICNET::crew_xp_cap = 1500;
+    ERICNET::Do_XP_For_Ship(0, 600);
+    DOCTEST_CHECK((ship.crew_experience == 1101));
+    DOCTEST_CHECK(ship.crew_quality == CREW_QUALITY_ELITE);
+    MOX::player[0].traits[TRAIT_WARLORD] = 1;
+    ERICNET::Do_XP_For_Ship(0, 600);
+    DOCTEST_CHECK((ship.crew_experience == 1500));
+    DOCTEST_CHECK(ship.crew_quality == CREW_QUALITY_ULTRA_ELITE);
+
+    ERICNET::crew_xp_cap = UINT16_MAX;
+    ship.crew_experience = UINT16_MAX;
+    // An academy grant at the storage ceiling must not wrap XP to zero.
+    MOX::star[0].planet_index[0] = 0;
+    for (int i = 1; i < 5; ++i) {
+        MOX::star[0].planet_index[i] = -1;
+    }
+    MOX::colony[0].buildings[BUILDING_SPACE_ACADEMY] = 1;
+    ERICNET::Do_XP_For_Ship(0, 2);
+    DOCTEST_CHECK((ship.crew_experience == UINT16_MAX));
+
+    for (int i = 0; i < CREW_QUALITY_COUNT; ++i) {
+        MOX::crew_data[i].experience = saved_thresholds[i];
+    }
+    ERICNET::crew_xp_cap = saved_xp_cap;
+    ERICNET::crew_gains_turn_xp = saved_turn_xp;
+}
+
 DOCTEST_TEST_CASE("Warlord promotion stays within the crew quality table") {
     Reset_Colony_();
     MOX::crew_data[CREW_QUALITY_GREEN].experience = 0;

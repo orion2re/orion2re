@@ -2010,9 +2010,22 @@ TEST_CASE("Lua source hash mismatch can be allowed for mod development") {
     CHECK(orion2re::lua::Compare_Registry_Save_Compatibility(
         &saved, &active, false, &diagnostic));
     CHECK(diagnostic.empty());
+
+    // Updating one mod must not mask edits to another mod at the same version.
+    saved.packages_high_to_low_priority.push_back({"unchanged", "1.0.0"});
+    active.packages_high_to_low_priority.push_back({"unchanged", "1.0.0"});
+    auto unchanged = saved.runtime_packages[0];
+    unchanged.package_id = "unchanged";
+    unchanged.sources = {{"mods/unchanged/main.lua", "original hash"}};
+    saved.runtime_packages.push_back(unchanged);
+    unchanged.sources[0].source_hash = "edited hash";
+    active.runtime_packages.push_back(unchanged);
+    CHECK_FALSE(orion2re::lua::Compare_Registry_Save_Compatibility(
+        &saved, &active, false, &diagnostic));
+    CHECK(diagnostic.find("Scripts in mod 'unchanged' differ") != std::string::npos);
 }
 
-TEST_CASE("Lua compatibility errors distinguish mod lists APIs storage and script changes") {
+TEST_CASE("Save compatibility checks sources without requiring exact runtime identity") {
     using namespace orion2re::lua;
     s_lua_registry required;
     required.packages_high_to_low_priority = {{"example", "1.0.0"}, {"core", "1.0.0"}};
@@ -2026,6 +2039,7 @@ TEST_CASE("Lua compatibility errors distinguish mod lists APIs storage and scrip
     required.fingerprint = "identity";
     s_lua_registry loaded = required;
     std::string expected;
+    bool save_compatible = false;
     SUBCASE("different mod set with the same count") {
         loaded.packages_high_to_low_priority[1].id = "other";
         expected = "The required and loaded mod lists differ.\nRequired mods: 'example', 'core'.\nLoaded mods: 'example', 'other'.";
@@ -2042,14 +2056,22 @@ TEST_CASE("Lua compatibility errors distinguish mod lists APIs storage and scrip
     SUBCASE("different API") {
         loaded.runtime_packages[0].api = 2;
         expected = "Mod 'example' uses a different scripting API.\nRequired: 1.\nLoaded: 2.";
+        save_compatible = true;
     }
     SUBCASE("different storage format") {
         loaded.runtime_packages[0].storage_version = 2;
         expected = "Mod 'example' uses a different save-data format.\nRequired: 1.\nLoaded: 2.";
+        save_compatible = true;
     }
     SUBCASE("different callback registrations") {
         loaded.runtime_packages[0].callbacks.push_back({});
         expected = "Mod 'example' registers different script callbacks from the required configuration.";
+        save_compatible = true;
+    }
+    SUBCASE("different trait prototypes") {
+        loaded.prototype_identity = "changed";
+        expected = "Mod-defined gameplay data differs from the required configuration. Use matching mod versions and settings.";
+        save_compatible = true;
     }
     SUBCASE("additional script") {
         loaded.runtime_packages[0].sources.push_back({"mods/example/extra.lua", "extra"});
@@ -2067,13 +2089,14 @@ TEST_CASE("Lua compatibility errors distinguish mod lists APIs storage and scrip
         loaded.lua_version = "different";
         expected = "The scripting engine version differs.\nRequired version: " + required.lua_version +
             ".\nThis game uses: different. Use a compatible game version.";
+        save_compatible = true;
     }
     std::string diagnostic;
     CHECK_FALSE(Compare_Registry_Fingerprints(&required, &loaded, &diagnostic));
     CHECK(diagnostic == expected);
     CHECK(diagnostic.find("mods/") == std::string::npos);
-    CHECK_FALSE(Compare_Registry_Save_Compatibility(&required, &loaded, false, &diagnostic));
-    CHECK(diagnostic == expected);
+    CHECK(Compare_Registry_Save_Compatibility(&required, &loaded, false, &diagnostic) == save_compatible);
+    CHECK(diagnostic == (save_compatible ? "" : expected));
 }
 
 TEST_CASE("Lua mod runtime retains callbacks globals and storage") {

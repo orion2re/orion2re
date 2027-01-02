@@ -25,3 +25,7 @@ The section version describes this envelope. The blob version describes the owne
 - Orion2 Redone skips `XTRA` on load and does not preserve it on resave. A fork → upstream → fork round trip preserves the game state, not this metadata. Invalid outer framing, such as a section size that extends past the extension block, can still make the save unreadable.
 
 Using `XTRA` does not require a save-version bump. Existing readers that support the save's version and its section framing can skip `XTRA` even if they do not recognize the type.
+
+## Engine-owned ship slot reservations
+
+Version 8 saves can contain one optional `SSRV` section (`0x56525353`, section version `1`, flags `0`). Its payload contains one signed owner byte per slot from `NUM_SHIPS` up to the 10,000-slot capacity; earlier slots already have owners in the normal ship records. Valid owners are player indices, `8` for Antaran reservations, and `-1` for unassigned slots. Readers that support the section restore these reservations instead of rebuilding them. Older saves without the section still use the rebuild path.

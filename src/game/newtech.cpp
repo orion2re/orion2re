@@ -48,10 +48,10 @@ namespace newtech {
                 s_player* player = &MOX::player[player_idx];
 
                 for (int app_idx = 0; app_idx < 75; ++app_idx) {
-                    if (TECHDATA::technology_applications[app_idx].ai_group == target_ai_group) {
+                    if (TECHDATA::technology_applications[app_idx].ai_category == target_ai_group) {
                         if (player->tech_applications[app_idx] == TECH_RESEARCH_STATUS_RESEARCHED) {
                             int16_t field_id = TECHDATA::technology_applications[app_idx].tech_field_id;
-                            uint8_t field_ai_group = TECHDATA::technology_fields[field_id].ai_group;
+                            uint8_t field_ai_group = TECHDATA::technology_fields[field_id].ai_tier;
 
                             if (max_ai_group < (int16_t)field_ai_group) {
                                 max_ai_group = (int16_t)field_ai_group;
@@ -84,10 +84,10 @@ namespace newtech {
         int32_t max_field_ai_group = 0;
 
         for (int i = 0; i < 75; ++i) {
-            if (TECHDATA::technology_applications[i].ai_group == target_ai_group) {
+            if (TECHDATA::technology_applications[i].ai_category == target_ai_group) {
                 if (MOX::player[player_idx].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     int16_t tech_field_id = TECHDATA::technology_applications[i].tech_field_id;
-                    uint8_t field_ai_group = TECHDATA::technology_fields[tech_field_id].ai_group;
+                    uint8_t field_ai_group = TECHDATA::technology_fields[tech_field_id].ai_tier;
 
                     if (field_ai_group > max_field_ai_group) {
                         max_field_ai_group = (int16_t)field_ai_group;
@@ -112,16 +112,20 @@ namespace newtech {
             return 0;
         }
 
-        uint8_t ai_group = TECHDATA::technology_applications[tech_app_idx].ai_group;
-        int category_is_multi = MOX::tech_categories[ai_group][1];
+        const uint8_t ai_group = TECHDATA::technology_applications[tech_app_idx].ai_category;
+        // Legacy mods can use IDs outside the scoring table (e.g. VDC-GM3 uses 59).
+        constexpr int8_t unweighted_category[2] = {0, 0};
+        const auto& category = ai_group < std::size(MOX::tech_categories)
+            ? MOX::tech_categories[ai_group] : unweighted_category;
+        int category_is_multi = category[1];
 
-        int tech_field_ai_group = TECHDATA::technology_fields[TECHDATA::technology_applications[tech_app_idx].tech_field_id].ai_group;
+        int tech_field_ai_group = TECHDATA::technology_fields[TECHDATA::technology_applications[tech_app_idx].tech_field_id].ai_tier;
         if (tech_field_ai_group > 22) {
             tech_field_ai_group = 22;
         }
 
         int base_value = newtech::tech_research_level_values[tech_field_ai_group];
-        int modifier = MOX::tech_categories[ai_group][0];
+        int modifier = category[0];
 
         switch (MOX::player[player_idx].ship_design_theme) {
             case AI_SHIP_DESIGN_THEME_BALANCED:
@@ -298,9 +302,9 @@ namespace newtech {
         if (category_is_multi == 0) {
             int last_known_field_ai_group = 0;
             for (int i = 0; i < TECH_APP_BIOLOGY; ++i) {
-                if (TECHDATA::technology_applications[i].ai_group == ai_group &&
+                if (TECHDATA::technology_applications[i].ai_category == ai_group &&
                     MOX::player[player_idx].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                    last_known_field_ai_group = TECHDATA::technology_fields[TECHDATA::technology_applications[i].tech_field_id].ai_group;
+                    last_known_field_ai_group = TECHDATA::technology_fields[TECHDATA::technology_applications[i].tech_field_id].ai_tier;
                 }
             }
 

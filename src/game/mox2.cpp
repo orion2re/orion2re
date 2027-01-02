@@ -262,8 +262,7 @@ namespace MOX2 {
                 sound::Stop_All_Sounds();
                 JIM::Stop_Background_Music();
 
-                // The interrupted screen may have left arena marks or a swapped-out text box.
-                swap::Restore_Block_From_Drive();
+                // The interrupted screen may have left arena marks.
                 while (allocate::mark_stack_pos[0] > initial_block_stack_depth) {
                     allocate::Pop_Block(nullptr);
                 }

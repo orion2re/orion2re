@@ -27,7 +27,7 @@ namespace aibomb {
 
                 remaining_tries--;
 
-                invasion::Resolve_Ground_Combat(&invader, &defender);
+                invasion::Resolve_Ground_Combat(&invader, &defender, invasion::settings.roll_random_bonus);
 
                 if ((uint8_t)invader.current_troop_type_idx < UNIT_COUNT) {
                     invader_wins++;

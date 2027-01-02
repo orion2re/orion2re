@@ -3,8 +3,8 @@
 The virtual file system (VFS) resolves read-only game assets from loose development overrides, enabled package layers, shared data, and the original installation. A mod can replace a complete asset or an individual LBX entry without modifying the original files.
 
 For individual strings in supported text resources, prefer [JSON5 string overrides](string-overrides.md)
-instead of replacing binary LBX entries. These sidecars use the same package
-`data/` paths and VFS precedence, while retaining unchanged strings from the LBX.
+instead of replacing binary LBX entries. Sidecars use the same package `data/`
+paths, but have their own [merge order](string-overrides.md#precedence-and-reloading).
 
 ## Public and private package paths
 
@@ -50,16 +50,25 @@ providing active streamed assets until stream ownership/reopening is implemented
 
 ## Resolution order
 
-For each virtual asset, Orion2 Redone searches:
+For an ordinary public game asset read, Orion2 Redone searches:
 
 1. loose `data/overrides/`;
-2. enabled package `data/` projections, highest-priority package first;
-3. optional `data/base.zip`;
-4. loose files under `data/`;
-5. original files in the game directory; and
-6. original files in the configured fallback installation path, if present.
+2. `data/` assets from enabled directory packages, highest-priority package first;
+3. `data/` assets from enabled ZIP packages, highest-priority package first;
+4. optional `data/base.zip`;
+5. loose files under `data/`;
+6. original files in the game directory; and
+7. original files in the configured fallback installation path, if present.
 
-The first match wins. A loose development override hides every mod version. Later independent enables have higher priority and win asset collisions with earlier ones. A package has higher priority than dependencies or packages enabled within its CFG. Repeated enables do not change priority. All enabled packages win over shared data and original assets.
+The first match wins. A file in `data/overrides/` hides every mod version. An
+enabled directory package can serve as a local development override for a ZIP
+package: if two different mods provide `INTRO.LBX`, the directory copy wins even
+if the ZIP was enabled later.
+
+Within each format, [package priority](packages-and-manifests.md#priority-and-application-order)
+decides collisions: later independent enables win, a package outranks dependencies
+or packages enabled within its CFG, and repeated enables do not change priority.
+This search order does not govern CFG assignments, Lua setup, or JSON5 sidecar merging.
 
 `data/base.zip` is the only archive mounted automatically from `data/`. Mod archives belong under `data/mods/` and still require an `enable` statement.
 
@@ -120,13 +129,15 @@ Do not archive the containing `visual_mod/` directory itself.
 
 ## Collision testing
 
-Test both resource and CFG collisions because they use the same package priority in opposite processing directions: the first package is searched first for assets and applied last for configuration.
+Test asset and CFG collisions separately. Ordinary asset reads use the source
+order above; [CFG assignments](configuration-overrides.md#package-order-and-collision-behavior)
+take effect in statement order.
 
 When the wrong asset appears:
 
 1. Remove or inspect `data/overrides/`.
 2. Confirm the package is enabled.
 3. Confirm the asset is below the package's `data/` directory.
-4. Confirm the highest-priority package (the last independent enable) is intended to win.
+4. If the expected asset is in a ZIP, check for a competing unpacked package. For packages in the same format, check their priority.
 5. Check case-insensitive duplicate paths in the directory or ZIP.
 6. For an LBX entry, confirm the three-digit entry number and payload-only format.

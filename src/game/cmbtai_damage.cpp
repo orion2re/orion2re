@@ -215,33 +215,35 @@ namespace CMBTAI {
         int32_t range_penalty = 0;
         int32_t damage_bonus_pct = 0;
         int64_t attack_defense_delta;
-        int32_t points_blocked;
-        int16_t use_planetary_shield_adjustment = 0;
+        int32_t points_blocked = 0;
 
         uint16_t specials = MOX::combat_data[ship_idx].weapons[weapon_slot_idx].specials;
         int16_t weapon_id = MOX::combat_data[ship_idx].weapons[weapon_slot_idx].weapon_id;
         const s_tech_weapon_data& weapon = TECHDATA::weapons[weapon_id];
+        const bool targets_planet = target_type_flag == TARGET_TYPE_SHIP && target_idx == 0;
+        const bool is_beam = weapon.type == WEAPON_TYPE_BEAM;
+        bool planet_has_damper = false;
 
-        if (target_type_flag == TARGET_TYPE_SHIP &&
-            target_idx == 0 &&
-            weapon.type == WEAPON_TYPE_BEAM &&
-            (weapon.natural_mods &
-                WEAPON_NATURAL_FLAG_IGNORES_ARMOR_STRUCTURE) != 0) {
-            return 0;
-        }
+        if (targets_planet && is_beam) {
+            if ((weapon.natural_mods & (WEAPON_NATURAL_FLAG_ANTI_SHIELD |
+                    WEAPON_NATURAL_FLAG_IGNORES_ARMOR_STRUCTURE)) != 0) {
+                return 0;
+            }
 
-        points_blocked = target_type_flag == TARGET_TYPE_SHIP
-            ? Expected_Shield_Block(target_idx)
-            : 0;
-        if (target_type_flag == TARGET_TYPE_SHIP) {
-            use_planetary_shield_adjustment = target_idx == 0;
-            if (Expected_Shield_Piercing(target_idx, weapon_id, specials)) {
-                points_blocked = 0;
+            // Match Apply_Damage_To_Planet: even shield-piercing beams face this absorption.
+            const bool has_defenses = CMBTFIRE::Does_Combat_Planet_Have_Defenses() != 0;
+            planet_has_damper = has_defenses &&
+                COMBINIT::Does_Combat_Ship_Have_Special(0, SPECIAL_DAMPER_FIELD) != 0;
+            points_blocked = MOX::combat_data[0].shield_arc_current[
+                has_defenses && !planet_has_damper ? 0 : 1];
+        } else if (target_type_flag == TARGET_TYPE_SHIP) {
+            if (!Expected_Shield_Piercing(target_idx, weapon_id, specials)) {
+                points_blocked = Expected_Shield_Block(target_idx);
             }
         }
 
         int32_t dist_modifier;
-        if (weapon.type == WEAPON_TYPE_BEAM) {
+        if (is_beam) {
             CMBTFIRE::Get_Beam_Weapon_Modifiers(ship_idx, distance, specials, weapon_id, &range_penalty, &damage_bonus_pct);
             dist_modifier = 40 - range_penalty;
             if (dist_modifier > 95) {
@@ -289,12 +291,17 @@ namespace CMBTAI {
             max_damage = Expected_Damage_After_Absorber(target_idx, max_damage);
         }
 
-        if (use_planetary_shield_adjustment != 0) {
-            int16_t shield_id = INITSHIP::Best_Ship_Shield(MOX::combat_defender_player);
-            if (weapon.type == WEAPON_TYPE_BEAM) {
-                min_damage /= 2;
-                max_damage /= 2;
+        if (targets_planet && is_beam) {
+            min_damage /= 2;
+            max_damage /= 2;
+            const int32_t best_hit = max_damage - points_blocked;
+            // Damper Field rounds down per hit, not over the sum of expected damage.
+            if (best_hit <= 0 || (planet_has_damper &&
+                    CMBTFIRE::Damper_Field_Remaining_Damage(best_hit) == 0)) {
+                return 0;
             }
+        } else if (targets_planet) {
+            int16_t shield_id = INITSHIP::Best_Ship_Shield(MOX::combat_defender_player);
             if (shield_id != SPECIAL_DAMPER_FIELD) {
                 min_damage -= TECHDATA::shields[shield_id].shield_class;
                 max_damage -= TECHDATA::shields[shield_id].shield_class;

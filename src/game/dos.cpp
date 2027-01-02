@@ -113,18 +113,6 @@ namespace dos {
         file_io::Remove(path);
     }
 
-    int32_t __cdecl Disk_Free(void) {
-        char temp_path[DOS_MAX_PATH];
-        std::filesystem::path directory = ".";
-        if (user_paths::Redirect_Legacy_Path("TEMP.TMP", true, temp_path, sizeof(temp_path))) {
-            if (temp_path[0] == '\0') return 0;
-            directory = file_io::Path(temp_path).parent_path();
-        }
-        std::error_code error;
-        const auto available = std::filesystem::space(directory, error).available;
-        return error ? 0 : static_cast<int32_t>(std::min<uintmax_t>(available, INT32_MAX));
-    }
-
     struct tm* __cdecl Time_Stamp(const char* pathname) {
         SDL_PathInfo path_info;
         time_t modified_time;

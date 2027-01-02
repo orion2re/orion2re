@@ -2,14 +2,15 @@
   id: "ice-x",
   name: "ICE-X",
   description: "Hardest Ai and Antarans layered on the base ICE mod.",
-  version: "35",
+  version: "36",
+  compatible_versions: "35",
 
   requires: {
     engine: ">=2.0.0 <3.0.0",
   },
 
   dependencies: [
-    { id: "ice", version: "35" },
+    { id: "ice", version: "36" },
   ],
   load_after: ["ice"],
 

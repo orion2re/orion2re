@@ -59,6 +59,7 @@ namespace vfs {
     // missing optional file from one that exists but cannot be opened.
     s_vfs_file* Open_Config_Layer(e_config_layer layer, const char* path, bool* exists);
     s_vfs_file* fopen_lbx(const char* lbx_name, int32_t entry_idx);
+    bool Is_Original_Lbx_Entry(const s_vfs_file* file);
 
     // Start cursor at zero; close each returned file. Do not change mounts while
     // iterating matching read-only files from highest to lowest priority.

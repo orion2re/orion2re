@@ -43,7 +43,7 @@ colony android_morale = all_droids;
 
 An assignment before `enable` can be overridden by that mod. A package activates only once per configuration evaluation, including when loaded as a dependency; repeating `enable` does not reapply its settings or change its priority. To reset a value, assign it explicitly.
 
-This replaces the older behavior where all mod settings overrode main/user settings regardless of statement position. Later independent `enable` lines now also have higher resource priority, instead of the first one winning. When upgrading an existing multi-mod configuration, review its order; reverse independent `enable` lines to retain their previous resource priority, and move settings before `enable` if the mod should override them.
+This replaces the older behavior where all mod settings overrode main/user settings regardless of statement position. When upgrading an existing multi-mod configuration, review its order and move settings before `enable` if the mod should override them. For ordinary assets, later independent `enable` lines now win within the same format, instead of the first one winning. Reversing those lines can restore the previous order within that format, but [directory mods still outrank ZIP mods](../../authoring-mods/vfs-and-assets.md#resolution-order).
 
 The [configuration reference](../../generated/configuration/index.md) lists current setting names, effects, accepted values, and built-in defaults. Copy the configuration path and example from the relevant entry rather than relying on a 1.50 parameter name.
 
@@ -92,7 +92,7 @@ If the error is unclear, close the game and temporarily rename the config file y
 
 On the Main, Build, and Tactical Combat screens, hold Alt and type R then E to reload the full configuration. Full reload is not allowed during multiplayer games. Hold Alt and type R then I to reload interface options; this is allowed during multiplayer games.
 
-Restarting the game is safer after changing enabled packages or gameplay rules. Reloading does not make an incompatible mod safe for an existing saved game.
+Reloading keeps the current package list and priority, including the list restored from a save or multiplayer host. It rereads settings from those packages, then applies local configuration assignments. `enable` directives do not change the active packages during reload. Restart to apply changes to the startup package selection.
 
 ## Saves and multiplayer
 

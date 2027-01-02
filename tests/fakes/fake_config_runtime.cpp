@@ -380,6 +380,7 @@ namespace DIP_SCRN {
 
 namespace diplomac {
     uint8_t alternate_diplomacy;
+    uint8_t sneak_attack_population_check;
     int16_t starting_relations[STARTING_RELATIONS_RACE_COUNT][STARTING_RELATIONS_RACE_COUNT] = {
         {0, 0, -24, 24, 0, 0, -12, 0, -24, 0, 12, 0, 24, 0},
         {0, 0, -12, 24, 0, 0, 0, -12, 0, 0, 0, 0, 0, 0},

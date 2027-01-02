@@ -280,6 +280,11 @@ namespace vfs_detail {
 } // namespace vfs_detail
 
 namespace vfs {
+    bool Is_Original_Lbx_Entry(const s_vfs_file* file) {
+        return file != nullptr && file->backend_kind == vfs_detail::VFS_BACKEND_SLICE &&
+            (file->source_kind == vfs_detail::VFS_SOURCE_RAW || file->source_kind == vfs_detail::VFS_SOURCE_FALLBACK);
+    }
+
     s_vfs_file* fopen_lbx(const char* lbx_name, int32_t entry_idx) {
         char entry_path[vfs_detail::VFS_MAX_PATH];
         s_vfs_file* entry_override_file;

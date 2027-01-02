@@ -1311,7 +1311,8 @@ namespace MAINPUPS {
                         if (COLGCBT::g_ctr % 10 != 0 && !invasion_done) {
                             break;
                         }
-                        invasion::Ground_Combat_Round(MAINPUPS::g_data_ptr->attacker, MAINPUPS::g_data_ptr->defender);
+                        invasion::Ground_Combat_Round(
+                            MAINPUPS::g_data_ptr->attacker, MAINPUPS::g_data_ptr->defender, invasion::settings.roll_random_bonus);
                         MAINPUPS::Update_CCP_Display_Data_Invasion(
                             MAINPUPS::g_data_ptr,
                             MAINPUPS::g_data_ptr->attacker,

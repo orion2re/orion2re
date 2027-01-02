@@ -46,10 +46,9 @@ namespace config {
         const s_config_state* prior_state = nullptr,
         const s_effective_config* prepared_base = nullptr,
         t_lua_save_stager stage_lua_save = nullptr);
-    bool Stage_Config_With_Mods(const s_cfg_document& base_document,
+    bool Stage_Config_With_Active_Mods(const s_cfg_document& base_document,
         const char* package_id,
         s_effective_config* candidate,
-        std::vector<std::string>* package_order,
         s_cfg_diagnostic* diagnostic,
         t_config_document_loader load_document);
     bool Stage_Config_With_Mods_Transaction(const s_cfg_document& base_document,

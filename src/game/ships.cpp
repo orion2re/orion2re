@@ -165,23 +165,25 @@ namespace SHIPS {
             int16_t final_x_scaled = star_x_scaled + dx;
             int16_t final_y_scaled = star_y_scaled + dy;
 
-            int16_t star_width_half = (int16_t)MOX::star_width / 2;
-            if (final_x_scaled < star_width_half + 22) {
-                final_x_scaled = star_width_half + 22;
+            // Keep the classic fresh-galaxy spawn margins, regardless of which pictures are loaded.
+            constexpr int16_t left_and_top_spawn_margin = 40;
+            constexpr int16_t right_spawn_margin = 18;
+            constexpr int16_t bottom_spawn_margin = 37;
+            if (final_x_scaled < left_and_top_spawn_margin) {
+                final_x_scaled = left_and_top_spawn_margin;
             } else {
                 int16_t scaled_map_max_x = (int16_t)((int32_t)MOX::MAP_MAX_X * 10 / map_scale);
-                if (final_x_scaled > (scaled_map_max_x - star_width_half)) {
-                    final_x_scaled = scaled_map_max_x - star_width_half;
+                if (final_x_scaled > (scaled_map_max_x - right_spawn_margin)) {
+                    final_x_scaled = scaled_map_max_x - right_spawn_margin;
                 }
             }
 
-            int16_t star_height_half = (int16_t)MOX::star_height / 2;
-            if (final_y_scaled < star_height_half + 22) {
-                final_y_scaled = star_height_half + 22;
+            if (final_y_scaled < left_and_top_spawn_margin) {
+                final_y_scaled = left_and_top_spawn_margin;
             } else {
                 int16_t scaled_map_max_y = (int16_t)((int32_t)MOX::MAP_MAX_Y * 10 / map_scale);
-                if (final_y_scaled > (scaled_map_max_y - (int16_t)MOX::star_height)) {
-                    final_y_scaled = scaled_map_max_y - (int16_t)MOX::star_height;
+                if (final_y_scaled > (scaled_map_max_y - bottom_spawn_margin)) {
+                    final_y_scaled = scaled_map_max_y - bottom_spawn_margin;
                 }
             }
 

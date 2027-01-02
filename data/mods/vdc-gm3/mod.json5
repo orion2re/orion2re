@@ -1,8 +1,10 @@
 {
   id: "vdc-gm3",
+  aliases: ["vdc-gm3old"],
   name: "VDC-GM3",
   description: "Very Difficult Choice mod with new tech tree and rebalanced picks.",
-  version: "203.75.1",
+  version: "204.75.4",
+  compatible_versions: ">=202.75.1 <204.75.10",
 
   requires: {
     engine: ">=2.0.0 <3.0.0",

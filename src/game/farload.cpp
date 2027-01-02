@@ -72,7 +72,7 @@ namespace farload {
         return Farload_Library(file_name, entry_idx, nullptr, 0);
     }
 
-    void* __cdecl Farload_Library_Data(const char* library_name, int32_t entry_idx, void* buffer, int16_t allocation_mode, uint32_t start_idx, uint16_t record_count, uint16_t expected_element_size) {
+    void* __cdecl Farload_Library_Data(const char* library_name, int32_t entry_idx, void* buffer, int16_t allocation_mode, uint32_t start_idx, uint16_t record_count, uint16_t expected_element_size, bool* original_entry) {
         s_vfs_file* file;
         uint16_t total_count;
         uint16_t element_size;
@@ -86,6 +86,7 @@ namespace farload {
         if (file == nullptr) {
             Error_Handler(library_name, 1, entry_idx);
         }
+        if (original_entry != nullptr) *original_entry = vfs::Is_Original_Lbx_Entry(file);
 
         if (vfs::fread(&total_count, sizeof(total_count), 1, file) != 1 ||
             vfs::fread(&element_size, sizeof(element_size), 1, file) != 1) {
@@ -214,6 +215,10 @@ namespace farload {
 
     void* __cdecl Farload_Data_Static(const char* filename, int32_t resource_id, void* buffer, int32_t start_idx, int32_t record_count, int32_t expected_element_size) {
         return farload::Farload_Library_Data(filename, resource_id, buffer, 3, (uint32_t)start_idx, (uint16_t)record_count, (uint16_t)expected_element_size);
+    }
+
+    void* __cdecl Farload_Data_Static(const char* filename, int32_t resource_id, void* buffer, int32_t start_idx, int32_t record_count, int32_t expected_element_size, bool* original_entry) {
+        return farload::Farload_Library_Data(filename, resource_id, buffer, 3, (uint32_t)start_idx, (uint16_t)record_count, (uint16_t)expected_element_size, original_entry);
     }
 
     void __cdecl Set_Alternate_Path(char* input_path) {

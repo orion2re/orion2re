@@ -1615,8 +1615,8 @@ namespace platform {
         video::Toggle_Pages();
     }
 
-    int Run_Main_Loop(const char* command_line) {
-        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "platform: Run_Main_Loop start cmd='%s'", command_line != nullptr ? command_line : "");
+    int Run_Main_Loop(bool use_bundle_icon) {
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "platform: Run_Main_Loop start");
 
         SDL_SetHint(SDL_HINT_APP_ID, "orion2re");
         if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -1688,7 +1688,10 @@ namespace platform {
         }
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "platform: hidden window created");
 
-        Set_Window_Icon(g_sdl_window);
+        // SDL's Cocoa backend replaces the application icon, including Finder customizations.
+        if (!use_bundle_icon) {
+            Set_Window_Icon(g_sdl_window);
+        }
         g_main_window = g_sdl_window;
 
         g_sdl_renderer = SDL_CreateRenderer(g_sdl_window, nullptr);

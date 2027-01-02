@@ -27,13 +27,17 @@ independent of the selected language.
 
 ## Precedence and reloading
 
-Standard [VFS precedence](vfs-and-assets.md#resolution-order) applies, including loose overrides and mounted packages.
-A complete LBX file in a higher-priority layer suppresses the matching JSON5
-sidecar from lower-priority layers. For example, VDC's `techdesc.lbx` takes
-precedence over v150's `techdesc.json5` when VDC is above v150. A sidecar at the
-same priority as its LBX, or above it, still replaces the listed strings. This
-rule is rechecked when strings are loaded after
-mounting, unmounting, or reordering packages.
+The engine checks `data/overrides/` first for sidecars, then checks enabled
+packages in [package priority](packages-and-manifests.md#priority-and-application-order)
+order, regardless of whether they are directories or ZIPs. Shared data and
+original files follow the package layers.
+
+The complete LBX is selected by the ordinary [VFS resolution order](vfs-and-assets.md#resolution-order).
+The selected LBX suppresses sidecars below its layer in the sidecar search order.
+For example, if the VFS selects VDC's `techdesc.lbx` and VDC has higher package
+priority than v150, v150's `techdesc.json5` is ignored. A sidecar in the same
+layer as the selected LBX, or above it, can still replace strings. The engine
+rechecks this rule when it next loads strings after a package change.
 
 Eligible sidecars are merged per string ID. For example, if a higher-priority mod's
 `estrings.json5` changes ID 1 and a lower-priority mod's sidecar changes ID 2, both

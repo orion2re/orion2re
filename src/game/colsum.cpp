@@ -562,12 +562,12 @@ namespace COLSUM {
             COLONY::Set_Colony_Font_To(1);
 
             int16_t item_producing = colony->producing[0];
-            const int autobuild_preset = BUILD_QUEUE::autobuild_settings.enabled != 0
-                ? BUILD_QUEUE::Decode_Autobuild_Preset(colony->auto_building)
-                : -1;
+            const char autobuild_key = BUILD_QUEUE::autobuild_settings.enabled != 0
+                ? BUILD_QUEUE::Hotkey_For_Preset(BUILD_QUEUE::Decode_Autobuild_Preset(colony->auto_building))
+                : '\0';
             const bool autobuild_active =
                 BUILD_QUEUE::Is_Legacy_Autobuild(colony->auto_building) ||
-                autobuild_preset >= 0;
+                autobuild_key != '\0';
             if (item_producing != COLONY_PRODUCTION_NONE) {
                 /* Fmtpara: these inline "\x1B?" sequences apply specific color attributes to the auto-build text. */
                 if (turn_count < 1 || turn_count > 9999) {
@@ -593,10 +593,8 @@ namespace COLSUM {
                     }
                 }
 
-                if (autobuild_preset >= 0) {
-                    strlcat(buffer, " [Q", sizeof(buffer));
-                    char preset_text[8];
-                    snprintf(preset_text, sizeof(preset_text), "%d]", autobuild_preset);
+                if (autobuild_key != '\0') {
+                    const char preset_text[] = {' ', '[', autobuild_key, ']', '\0'};
                     strlcat(buffer, preset_text, sizeof(buffer));
                 }
                 COLONY::Set_Colony_Font_To_Blue(2, 0);
@@ -606,8 +604,8 @@ namespace COLSUM {
             }
 
             if (autobuild_active) {
-                if (autobuild_preset >= 0) {
-                    snprintf(buffer, sizeof(buffer), "Auto Build Queue %d", autobuild_preset);
+                if (autobuild_key != '\0') {
+                    snprintf(buffer, sizeof(buffer), "Auto Build Queue %c", autobuild_key);
                 } else {
                     snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x5D), "\x1B"
                                                                                  "1",

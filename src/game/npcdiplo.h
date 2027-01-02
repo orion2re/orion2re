@@ -9,6 +9,8 @@ namespace npcdiplo {
     extern s_npcdiplo_tech target_tech[TECH_APP_COUNT];
     extern uint16_t ai_surrender_delay;
 
+    int16_t Existing_Agreement_Score(bool has_trade, bool has_research);
+
     /// Computes the reaction score for a proposed technology exchange.
     /// @param player_idx Player evaluating the exchange.
     /// @param target_idx Other player involved in the exchange.

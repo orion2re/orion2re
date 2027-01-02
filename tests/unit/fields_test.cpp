@@ -1077,6 +1077,26 @@ DOCTEST_TEST_CASE("interpret keyboard input completes multi hotkey sequence") {
     DOCTEST_CHECK(resolved_field == field_idx);
 }
 
+DOCTEST_TEST_CASE("config dump requires three Alt+E presses and does not consume plain E") {
+    Fields_Test_Reset reset;
+
+    const int16_t e_field = fields::Add_Hot_Key("e");
+    const int16_t dump_field = fields::Add_Multi_Hot_Key_Field("EEE");
+    int16_t resolved_field = 0;
+    test::fakes::g_read_key_value = 'e';
+    DOCTEST_CHECK(fields::Interpret_Keyboard_Input(&resolved_field) == 'e');
+    DOCTEST_CHECK(resolved_field == e_field);
+
+    resolved_field = 0;
+    test::fakes::g_read_key_value = 0x1200;
+    for (int press = 0; press < 2; ++press) {
+        DOCTEST_CHECK(fields::Interpret_Keyboard_Input(&resolved_field) == 0x1200);
+        DOCTEST_CHECK(resolved_field == 0);
+    }
+    DOCTEST_CHECK(fields::Interpret_Keyboard_Input(&resolved_field) == -1);
+    DOCTEST_CHECK(resolved_field == dump_field);
+}
+
 DOCTEST_TEST_CASE("interpret keyboard input maps additional command keys to negative command indices") {
     Fields_Test_Reset reset;
     int16_t field_idx = 0;
@@ -1236,6 +1256,37 @@ DOCTEST_TEST_CASE("interpret mouse input returns escape cancel when keyboard esc
     test::fakes::g_read_key_value = 0x011B;
 
     DOCTEST_CHECK(fields::Interpret_Mouse_Input() == -1);
+}
+
+DOCTEST_TEST_CASE("interpret mouse input enter starts and confirms editing a hovered continuous input field") {
+    for (const int32_t key_code : {0x1C0D, 0xE00D}) {
+        DOCTEST_CAPTURE(key_code);
+        Fields_Test_Reset reset;
+        s_animation_header picture{};
+        char buffer[32] = "Frigate";
+
+        const int16_t field_idx = fields::Add_Continuous_String_Input_Field(10, 20, 40, 10, buffer, 12, 0, &picture, 0, 0);
+        test::fakes::g_mouse_pointer_x = 12;
+        test::fakes::g_mouse_pointer_y = 22;
+        test::fakes::g_keyboard_status = 1;
+        test::fakes::g_read_key_value = key_code;
+
+        DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+        DOCTEST_CHECK(fields::input_field_active == 1);
+        DOCTEST_CHECK(fields::active_input_field_number == field_idx);
+        DOCTEST_CHECK(std::strcmp(fields::continuous_string, "Frigate") == 0);
+
+        test::fakes::g_read_key_value = 's';
+        DOCTEST_CHECK(fields::Interpret_Mouse_Input() == 0);
+        DOCTEST_CHECK(std::strcmp(fields::continuous_string, "Frigates") == 0);
+        DOCTEST_CHECK(std::strcmp(buffer, "Frigate") == 0);
+
+        test::fakes::g_read_key_value = key_code;
+        DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+        DOCTEST_CHECK(std::strcmp(buffer, "Frigates") == 0);
+        DOCTEST_CHECK(fields::input_field_active == 0);
+        DOCTEST_CHECK(fields::active_input_field_number == -1);
+    }
 }
 
 DOCTEST_TEST_CASE("interpret mouse input enter confirms active continuous input field") {

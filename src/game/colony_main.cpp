@@ -52,17 +52,16 @@ namespace COLONY {
             preset = BUILD_QUEUE::autobuild_settings.default_preset;
         }
 
-        char input[4];
-        snprintf(input, sizeof(input), "%d", preset);
-        char prompt[] = "Auto Build Queue: 0-10";
-        char invalid[] = "Enter a queue number from 0 to 10, or leave it blank to disable autobuild.";
+        char input[3] = {BUILD_QUEUE::Hotkey_For_Preset(preset)};
+        char prompt[] = "Auto Build Queue: Q or 0-9";
+        char invalid[] = "Enter Q or a single digit (0-9), or leave it blank to disable autobuild.";
 
         fonts::Set_Font_Style(3, &COLONY::font_color_array);
         const int16_t input_width = fonts::Get_String_Width("000");
         fields::Clear_Mouse_Buffer();
 
         while (namestar::Input_Box_Popup_Animated(
-                   input, sizeof(input), 2, input_width, prompt, namestar::Star_Name_Popup_Screen_Center_X(), namestar::Star_Name_Popup_Screen_Center_Y()) != 0) {
+                   input, sizeof(input), sizeof(input), input_width, prompt, namestar::Star_Name_Popup_Screen_Center_X(), namestar::Star_Name_Popup_Screen_Center_Y()) != 0) {
             const int selected = BUILD_QUEUE::Parse_Autobuild_Preset(input);
             if (selected == -1) {
                 colony.auto_building = BUILD_QUEUE::AUTOBUILD_DISABLED;
@@ -966,7 +965,7 @@ namespace COLONY {
             fonts::Set_Font_Style_Shadow_Down(1, &COLONY::bright_blue_font_color_array);
             if (autobuild_preset >= 0) {
                 char auto_msg[40];
-                snprintf(auto_msg, sizeof(auto_msg), "Auto Build Queue %d", autobuild_preset);
+                snprintf(auto_msg, sizeof(auto_msg), "Auto Build Queue %c", BUILD_QUEUE::Hotkey_For_Preset(autobuild_preset));
                 fonts::Print_Centered(0x242 /* 578 */, 0x1c /* 28 */, auto_msg);
             } else {
                 fonts::Print_Centered(0x242 /* 578 */, 0x1c /* 28 */, ESTRINGS::E_Strings(0xbd));

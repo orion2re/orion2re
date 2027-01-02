@@ -204,7 +204,9 @@ namespace FILEDEF {
         const bool queues_valid = BUILD_QUEUE::Validate_Queued_Ships(&game::current, &queue_problem);
         COLONIZE::Restore_Colony_Slot_Reservations();
         // Disk loads are authoritative; clients receive these reservations in the host snapshot.
-        SHIPMOVE::Allocate_New_Ship_Slots();
+        if (!metadata.has_ship_slot_reservations) {
+            SHIPMOVE::Allocate_New_Ship_Slots();
+        }
 
         if (MOX::nebula_screen_seg == 0) {
             MOX::NUM_NEBULAS = 0;
