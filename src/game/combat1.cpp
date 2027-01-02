@@ -21,9 +21,9 @@ namespace COMBAT1 {
         if (input_value == dump_config_button) {
             std::string message;
             if (config::Save_Active_Config_Dump(owner, &message)) {
-                GENDRAW::Message_Box(message.c_str());
+                GENDRAW::Message_Box(owner, message.c_str());
             } else {
-                GENDRAW::Warning_Box(message.c_str());
+                GENDRAW::Warning_Box(owner, message.c_str());
             }
             return true;
         }

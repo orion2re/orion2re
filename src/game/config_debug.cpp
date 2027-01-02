@@ -170,7 +170,6 @@ namespace CONFIG_DEBUG {
         }
 
         void Draw_(const debug_overlay::s_panel_context& context) {
-            (void)context;
             static ImGuiTextFilter filter;
             static std::vector<uint8_t> visible;
             static const char* copy_status = nullptr;
@@ -178,7 +177,7 @@ namespace CONFIG_DEBUG {
 
             if (filter.Draw("Search name, group, or type", -1.0f)) copy_status = nullptr;
             Update_Visible_(filter, &visible);
-            const config::s_active_config* active = config::Get_Active_Config();
+            const config::s_active_config* active = config::Get_Active_Config(context.owner);
             ImGui::BeginDisabled(active == nullptr);
             if (ImGui::Button("Copy config dump") && active != nullptr) {
                 const std::string dump = config::Build_Config_Dump(active->baseline.effective,

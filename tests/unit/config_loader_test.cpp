@@ -494,12 +494,12 @@ DOCTEST_TEST_CASE("active config dump writes effective fields to redirected port
     config::s_cfg_diagnostic diagnostic;
     bool loaded = false;
     DOCTEST_REQUIRE(config::Load_Startup_Config(
-        game::current_game, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+        files.owner, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
     DOCTEST_REQUIRE(loaded);
 
     const fs::path output = files.Root_Path() / "data/logs/effective-config.txt";
     std::string message;
-    DOCTEST_REQUIRE(config::Save_Active_Config_Dump(game::current_game, &message));
+    DOCTEST_REQUIRE(config::Save_Active_Config_Dump(files.owner, &message));
     DOCTEST_CHECK(message == "Config dump saved to logs/effective-config.txt.");
     DOCTEST_CHECK_FALSE(fs::exists(files.Root_Path() / "logs/effective-config.txt"));
     {
@@ -513,7 +513,7 @@ DOCTEST_TEST_CASE("active config dump writes effective fields to redirected port
 
     fs::remove(output);
     fs::create_directory(output);
-    DOCTEST_CHECK_FALSE(config::Save_Active_Config_Dump(game::current_game, &message));
+    DOCTEST_CHECK_FALSE(config::Save_Active_Config_Dump(files.owner, &message));
     DOCTEST_CHECK(message == "Could not open logs/effective-config.txt for writing.");
     DOCTEST_CHECK(fs::is_directory(output));
 }

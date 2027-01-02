@@ -21,7 +21,7 @@ namespace MAINSCR {
         if (key == dump_config_command) {
             std::string message;
             config::Save_Active_Config_Dump(owner, &message);
-            HAROLD::User_Box(&MOX::draw_main_screen_to_back, message.c_str(), 0);
+            HAROLD::User_Box(owner, &MOX::draw_main_screen_to_back, message.c_str(), 0);
             return true;
         }
         const bool reload_all = key == reload_config_command;
