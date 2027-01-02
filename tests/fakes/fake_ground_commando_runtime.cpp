@@ -1,15 +1,13 @@
 #include "pch.h"
+#include "../fixtures/ship_rows.h"
+#include "../fixtures/star_roster.h"
+#include "../fixtures/colony_roster.h"
+#include "../fixtures/planet_roster.h"
 
 #include "doctest/doctest.h"
 #include "game/officer_roster.h"
 
 namespace {
-    s_leader_data leaders[MAX_LEADERS];
-    s_player players[2];
-    s_colony colonies[2];
-    s_planet_data planets[1];
-    s_star_data stars[1];
-    s_ship_data ships[2];
     int16_t officer_ids[MAX_LEADERS];
     int colony_officer;
     s_animation_header animation;
@@ -17,7 +15,6 @@ namespace {
     uint32_t random_result;
     std::vector<uint32_t> random_bounds;
     int granted_tech_count;
-    s_combfind_star_has_player star_players[MAX_PLAYERS];
 }
 
 namespace test_ground_commando_runtime {
@@ -33,7 +30,7 @@ namespace test_ground_commando_runtime {
     int rebel_choices;
     uint8_t rebel_weights[MAX_PLAYERS];
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         killed_ships.clear();
         messages.clear();
         message_players.clear();
@@ -41,22 +38,24 @@ namespace test_ground_commando_runtime {
         stats_player = owner_at_icon_update = -1;
         random_seed = 0x1234;
         memset(rebel_weights, 0, sizeof(rebel_weights));
-        MOX::NUM_PLAYERS = 2;
-        MOX::NUM_SHIPS = 2;
         OFFICER::leader_page = 0;
-        memset(leaders, 0, sizeof(leaders));
-        memset(players, 0, sizeof(players));
-        memset(colonies, 0, sizeof(colonies));
-        memset(planets, 0, sizeof(planets));
-        memset(stars, 0, sizeof(stars));
-        memset(ships, 0, sizeof(ships));
+        world = std::move(*std::make_unique<game::s_game_state>());
+        auto ships = test_ships::Rows(world);
+        auto& players = world.players;
+        world.player_count = 2;
+        ship_slots::Resize(world, 2);
+        ships.resize(2);
+        test_colonies::Reset(world, 2);
+        test_planets::Reset(world, 1);
+        test_stars::Reset(world, 1);
+        ships.assign(2, s_ship_data{});
         memset(&animation, 0, sizeof(animation));
-        colonies[0].planet = 0;
-        MOX::NUM_COLONIES = 1;
-        colonies[0].owner = 0;
-        planets[0].star_index = 0;
-        players[0].home_planet_id = -1;
-        players[1].home_planet_id = -1;
+        auto& colony = test_colonies::Record(0, world);
+        colony.planet_id = game::id_planet{0};
+        colony.owner = legacy_world::Decode_Player_Slot(0);
+        test_planets::Record(0, world).star_id = game::id_star{0};
+        players[0].home_planet_id = game::NO_PLANET;
+        players[1].home_planet_id = game::NO_PLANET;
         for (int skill_idx = 0; skill_idx < 54; ++skill_idx) {
             MOX::skill_data[skill_idx].cost = 0;
         }
@@ -67,12 +66,13 @@ namespace test_ground_commando_runtime {
         MOX::skill_data[28].skill_mask = LEADER_GENERAL_SKILL_MEGAWEALTH;
         MOX::skill_data[29].skill_mask = LEADER_GENERAL_SKILL_MEGAWEALTH2;
         for (int i = 0; i < MAX_LEADERS; ++i) {
-            leaders[i].status = -1;
-            leaders[i].player_index = -1;
-            leaders[i].location = -1;
+            auto& leader = world.leaders[i];
+            leader.status = -1;
+            leader.employer = game::NO_PLAYER;
+            leader.location = -1;
             officer_ids[i] = -1;
         }
-        MOX::PLAYER_NUM = 0;
+        MOX::local_player = game::id_player{0};
         MOX::officer_scrn_type = LEADER_TYPE_SHIP;
         MOX::n_fltscrn_officers = 0;
         OFFICER::leaders_no_limit = 0;
@@ -84,36 +84,19 @@ namespace test_ground_commando_runtime {
         random_result = 1;
         random_bounds.clear();
         granted_tech_count = 0;
-        memset(star_players, 0, sizeof(star_players));
         invasion::settings.roll_random_bonus = invasion::classic_ground_combat_roll_caps;
-    }
-
-    s_colony* Colony_(int index) {
-        return &colonies[index];
-    }
-
-    s_leader_data* Leader_(int index) {
-        return &leaders[index];
-    }
-
-    s_ship_data* Ship_(int index) {
-        return &ships[index];
     }
 
     void Set_Colony_Officer_(int leader_idx) {
         colony_officer = leader_idx;
     }
 
-    void Set_Officer_Level_(int16_t level) {
+    void Set_Officer_Level_(game::s_game_state& world, int16_t level) {
         const int16_t level_thresholds[] = {0, 60, 150, 300, 500, 1000};
         int leader_idx = colony_officer >= 0 ? colony_officer : 0;
-        leaders[leader_idx].xp = level_thresholds[level];
-    }
-
-    void Set_Leader_(int index, int8_t player, int8_t type, int8_t status) {
-        leaders[index].player_index = player;
-        leaders[index].type = type;
-        leaders[index].status = status;
+        auto& leader = world.leaders.at(leader_idx);
+        if (leader.employer == game::NO_PLAYER) leader.employer = game::id_player{0};
+        leader.xp = level_thresholds[level];
     }
 
     const int16_t* Officer_Ids_() {
@@ -141,10 +124,6 @@ namespace test_ground_commando_runtime {
     }
 } // namespace test_ground_commando_runtime
 
-namespace COMBFIND {
-    s_combfind_star_has_player* current_star_has_player = star_players;
-}
-
 namespace buffer {
     void* __cdecl Buffer_Reload(const char*, int32_t entry, void*) {
         last_buffer_entry = entry;
@@ -153,18 +132,11 @@ namespace buffer {
 } // namespace buffer
 
 namespace MOX {
-    s_leader_data* leaders = ::leaders;
-    s_player* player = players;
-    s_colony* colony = colonies;
-    s_star_data* star = stars;
+
     void* global_cache_seg;
-    s_planet_data* planet = planets;
-    s_ship_data* ship = ships;
+    int16_t cur_combat_x;
+
     s_settings settings = {};
-    int16_t NUM_COLONIES = 1;
-    int16_t NUM_PLAYERS = 2;
-    int16_t NUM_SHIPS = 2;
-    int16_t PLAYER_NUM = 0;
     int16_t n_fltscrn_officers = 0;
     int16_t* officer_id_list = officer_ids;
     int8_t officer_scrn_type = LEADER_TYPE_SHIP;
@@ -200,9 +172,9 @@ namespace aitech {
 }
 
 namespace COLCALC {
-    void __cdecl Update_Player_Stats(s_player* player) {
+    void Update_Player_Stats(game::s_game_state& state, s_player* player) {
         ++test_ground_commando_runtime::stats_updates;
-        test_ground_commando_runtime::stats_player = (int16_t)(player - MOX::player);
+        test_ground_commando_runtime::stats_player = (int16_t)(player - state.players.data());
     }
 
     s_population_capacity population_capacity = {
@@ -210,42 +182,44 @@ namespace COLCALC {
         {25, 25, 25, 25, 25, 25, 40, 60, 80, 100},
     };
 
-    int __cdecl Colony_Officer(s_colony*) {
-        return colony_officer;
+    game::id_leader Colony_Officer(const game::s_game_state&, const s_colony*) {
+        return leader_slots::Decode(colony_officer);
     }
 
-    int16_t __cdecl Colony_Race_Pop_Limit(s_colony*, int16_t) {
+    short Colony_Race_Pop_Limit(const game::s_game_state&, const s_colony*, int16_t) {
         return MAX_COLONY_POPULATION;
     }
 
-    int16_t __cdecl Colony_Food2_Per_Farmer(
-        const s_colony*, int16_t, s_colony_job_production*) {
+    int16_t Colony_Food2_Per_Farmer(const game::s_game_state&,
+        const s_colony*, game::id_player, s_colony_job_production*) {
         return 1;
     }
 
-    bool __cdecl Player_May_Get_Tech_App(s_player* player, int tech_app) {
+    bool Player_May_Get_Tech_App(const s_player* player, int tech_app, bool, bool) {
         return player->tech_applications[tech_app] !=
             TECH_RESEARCH_STATUS_RESEARCHED;
     }
 
-    void __cdecl Player_Gets_Tech_App(s_player* player, int16_t tech_app) {
+    void Player_Gets_Tech_App(game::s_game&, s_player* player, int16_t tech_app, const game::s_tech_grant_context&) {
         player->tech_applications[tech_app] = TECH_RESEARCH_STATUS_RESEARCHED;
         ++granted_tech_count;
     }
 
-    void __cdecl Do_Colony_Owner_Change_Star_Colony_Stuff(s_colony*) {
+
+    void Do_Colony_Owner_Change_Star_Colony_Stuff(game::s_game_state&, const s_colony&) {
     }
 
-    void __cdecl Colony_Environmental_Stuff(s_colony*) {
+    void Colony_Environmental_Stuff(const game::s_game_state&, s_colony&) {
     }
 
-    void __cdecl Compute_Star_Colony_Stuff(s_star_data*) {
+    void Compute_Star_Colony_Stuff(const game::s_game_state&, s_star_data&) {
     }
+
 }
 
 namespace RUSS {
-    int16_t __cdecl Get_Weighted_Choice_Char(uint8_t* weights, int16_t count) {
-        DOCTEST_REQUIRE(count == MOX::NUM_PLAYERS);
+    int16_t Get_Weighted_Choice_Char(game::s_game_state& state, const uint8_t* weights, int16_t count) {
+        DOCTEST_REQUIRE(count == state.player_count);
         DOCTEST_REQUIRE(count <= MAX_PLAYERS);
         ++test_ground_commando_runtime::rebel_choices;
         std::copy_n(weights, count, test_ground_commando_runtime::rebel_weights);
@@ -257,77 +231,73 @@ namespace RUSS {
         return -1;
     }
 
-    void __cdecl Shuffle(void*, int16_t, int16_t) {
+    void Shuffle(game::s_game_state&, void*, int16_t, int16_t) {
     }
 
-    int16_t __cdecl Get_Weighted_Choice_Short(
-        const uint16_t* weights, int16_t count) {
-        for (int16_t index = 0; index < count; ++index) {
+    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state&, const uint16_t* weights, uint32_t count) {
+        for (uint32_t index = 0; index < count; ++index) {
             if (weights[index] != 0) {
                 return index;
             }
         }
-        return -1;
+        return std::nullopt;
     }
 } // namespace RUSS
 
 namespace game_random {
-    uint32_t __cdecl Get_Random_Seed() {
-        ++test_ground_commando_runtime::seed_queries;
-        return test_ground_commando_runtime::random_seed;
-    }
-
-    uint32_t __cdecl Random(uint32_t bound) {
+    uint32_t Random(game::s_game_state&, uint32_t bound) {
         random_bounds.push_back(bound);
         return random_result;
     }
 } // namespace game_random
 
 namespace SHIPS {
-    void __cdecl Kill_Ship(int16_t ship_idx) {
+    void Kill_Ship(game::s_game_state& state, s_ship_data& ship) {
+        const auto ship_idx = test_ships::Rows(state).Row_Of(ship);
         DOCTEST_REQUIRE(ship_idx >= 0);
         DOCTEST_REQUIRE(ship_idx < 2);
         test_ground_commando_runtime::killed_ships.push_back(ship_idx);
-        MOX::ship[ship_idx].status = 5;
+        ship.status = 5;
     }
 }
 
 namespace MAINSCR {
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state& world) {
         ++test_ground_commando_runtime::icon_updates;
-        test_ground_commando_runtime::owner_at_icon_update = MOX::colony[0].owner;
+        test_ground_commando_runtime::owner_at_icon_update = legacy_world::Encode_Player_Slot(test_colonies::Record(0, world).owner);
     }
 }
 
 namespace MSG_ {
-    void __cdecl Add_Msg(s_MSG message, int16_t player) {
+    void __cdecl Add_Msg(s_MSG message, game::id_player player) {
         test_ground_commando_runtime::messages.push_back(message);
-        test_ground_commando_runtime::message_players.push_back(player);
+        test_ground_commando_runtime::message_players.push_back(legacy_world::Encode_Player_Slot(player));
     }
 }
 
-namespace COMBINIT {
-    int16_t __cdecl Take_Captured_Satellite(int16_t) {
-        return -1;
+namespace MSG_QUEUE {
+    void Add(game::s_game_state&, game::id_player player, const s_MSG& message) {
+        MSG_::Add_Msg(message, player);
     }
-} // namespace COMBINIT
+}
 
 namespace ERICNET {
-    void __cdecl Add_Building(int16_t, int16_t) {
+    void Add_Building(game::s_game_state&, game::id_colony, int16_t) {
     }
 
-    void __cdecl Remove_Building(int16_t colony_idx, int16_t building_idx) {
-        MOX::colony[colony_idx].buildings[building_idx] = 0;
+    void Remove_Building(game::s_game& owner, game::id_colony id, int16_t building_idx) {
+        const auto colony_idx = static_cast<int16_t>(id.id);
+        test_colonies::Record(colony_idx, owner.world).buildings[building_idx] = 0;
     }
 } // namespace ERICNET
 
 namespace BOMB {
-    int32_t __cdecl Handle_Leader_At_Lost_Colony(s_colony*) {
-        return -1;
+    game::id_leader Handle_Leader_At_Lost_Colony(game::s_game&, game::id_colony) {
+        return game::NO_LEADER;
     }
 } // namespace BOMB
 
 namespace COLBLDG {
-    void __cdecl Clear_Colony_Queue(int16_t) {
+    void __cdecl Clear_Colony_Queue(game::s_game_state&, game::id_colony, game::id_player) {
     }
 } // namespace COLBLDG

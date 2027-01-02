@@ -1,5 +1,7 @@
 #include "pch.h"
 
+#include "ship_scrap.h"
+
 namespace FLT1 {
     void __cdecl Fill_FltScrn_Scroll_Bar() {
         int16_t thumb_height = MOX::scroll_bar->thumb_height_px;
@@ -67,131 +69,81 @@ namespace FLT1 {
         return found_index;
     }
 
-    void __cdecl Restore_Current_Fleet_Summary() {
-        MOX::galaxy_map_scanned_star = -1;
+    void Restore_Current_Fleet_Summary(const game::s_game_state& world) {
+        MOX::galaxy_map_scanned_star = game::NO_STAR;
         MOX::scanned_small_ship = -1;
 
         if (MOX::small_ship_stack_ptr < 0 ||
-            MOX::small_ship_stack_ptr >= MOX::ship_stack_count) {
+            MOX::small_ship_stack_ptr >= world.ship_stacks.Count()) {
             return;
         }
 
-        int16_t node_idx = MOX::ship_stack_start[MOX::small_ship_stack_ptr];
+        int16_t node_idx = world.ship_stacks.Head(MOX::small_ship_stack_ptr);
         MOX::scanned_small_ship = F_Ship_Icon_From_Node_Ptr(node_idx);
     }
 
-    void __cdecl Get_Technology_From_Scrapped_Ship(s_ship_data* ship, int16_t player_id, uint8_t show_msg) {
-        uint16_t tech_apps[SCRAP_TECH_CANDIDATE_CAPACITY];
-        uint16_t got_tech_apps[SCRAP_TECH_ACQUIRED_CAPACITY] = {};
-
-        for (int i = 0; i < SCRAP_TECH_CANDIDATE_CAPACITY; i++) {
-            tech_apps[i] = 0xFFFF;
+    static std::string Salvage_Message(const ship_scrap::s_salvage& salvage) {
+        char lbx_message[200], message[500];
+        MISC::Get_LBX_Message(116, lbx_message);
+        snprintf(message, sizeof(message), lbx_message, salvage.hull_name.c_str());
+        for (const auto tech : salvage.applications) {
+            strlcat(message, "\x1A" "0^ ", sizeof(message));
+            strlcat(message, TECHDATA::technology_applications[tech].name, sizeof(message));
+            strlcat(message, string::s_Newline, sizeof(message));
         }
+        strlcpy(MOX::temp_string, salvage.hull_name.c_str(), sizeof(MOX::temp_string));
+        return message;
+    }
 
-        int16_t num_new_techs = 0;
+    bool Scrap_Ships(game::s_game& owner, game::id_player player, std::span<const game::id_ship> keys, bool interactive) {
+        auto& world = owner.world;
+        const auto plan = ship_scrap::Prepare(world, player, keys);
+        if (!plan) return false;
+        const auto& selection = plan->ships;
+        const auto unchanged = [&] { return ship_scrap::Is_Current(world, *plan); };
+        const auto confirm = [&](const char* message) {
+            if (HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, message, 1) != 0) return unchanged();
+            char cancelled[200];
+            strlcpy(cancelled, HAROLD::H_Message(127), sizeof(cancelled));
+            HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, cancelled, 3);
+            return false;
+        };
 
-        int16_t fuel_id = INITSHIP::Best_Ship_Fuel(ship->owner);
-        if (fuel_id > -1 && fuel_id < FUEL_COUNT) {
-            uint16_t tech_id = TECHDATA::fuel[fuel_id].tech_app_id;
-            if (!HACCESS::Player_Has_Tech(tech_id, player_id)) {
-                tech_apps[num_new_techs++] = tech_id;
-            }
+        if (!plan->at_owned_colony && interactive) {
+            const auto* race = world.players[player.id].race_name;
+            const int16_t message_id = (selection.size() == 1 ? 122 : 124) + MISC::Is_Vowel(race[0]);
+            char message[300];
+            snprintf(message, sizeof(message), HAROLD::H_Message(message_id), race);
+            if (!confirm(message)) return false;
         }
-
-        if (ship->d.shield_type > 0) {
-            uint16_t shield_tech_id = TECHDATA::shields[ship->d.shield_type].tech_app_id;
-            if (!HACCESS::Player_Has_Tech(shield_tech_id, player_id)) {
-                tech_apps[num_new_techs++] = shield_tech_id;
-            }
-        }
-
-        if (ship->d.ftl_type > 0) {
-            uint16_t drive_tech_id = TECHDATA::drives[ship->d.ftl_type].tech_app_id;
-            if (!HACCESS::Player_Has_Tech(drive_tech_id, player_id)) {
-                tech_apps[num_new_techs++] = drive_tech_id;
-            }
-        }
-
-        if (ship->d.computer_type > 0) {
-            uint16_t computer_tech_id = TECHDATA::computers[ship->d.computer_type].tech_app_id;
-            if (!HACCESS::Player_Has_Tech(computer_tech_id, player_id)) {
-                tech_apps[num_new_techs++] = computer_tech_id;
-            }
-        }
-
-        if (ship->d.armor_type > 0) {
-            uint16_t armor_tech_id = TECHDATA::armor[ship->d.armor_type].tech_app_id;
-            if (!HACCESS::Player_Has_Tech(armor_tech_id, player_id)) {
-                tech_apps[num_new_techs++] = armor_tech_id;
-            }
-        }
-
-        for (int i = 0; i < SCRAP_TECH_WEAPON_SLOT_COUNT; i++) {
-            int16_t weapon_type = ship->d.ship_weapon[i].type;
-            if (weapon_type > 0) {
-                uint16_t weapon_tech_id = TECHDATA::weapons[weapon_type].tech_app_id;
-                if (!HACCESS::Player_Has_Tech(weapon_tech_id, player_id)) {
-                    tech_apps[num_new_techs++] = weapon_tech_id;
-                }
+        if (interactive) {
+            for (const auto& ship : selection) {
+                if (ship.officer_id == game::NO_LEADER) continue;
+                char leader_name[200];
+                strlcpy(leader_name, OFFICER::Leader_Name(owner.world, leader_slots::Encode(ship.officer_id), 1), sizeof(leader_name));
+                char message[300];
+                snprintf(message, sizeof(message), HAROLD::H_Message(126), ship.d.name, leader_name);
+                if (!confirm(message)) return false;
             }
         }
-
-        for (int i = 1; i < SPECIAL_REGENERATION; i++) {
-            if (struct_::Test_Bit_Field(ship->d.special_device_flags, i)) {
-                uint16_t special_tech_id = TECHDATA::specials[i].tech_app_id;
-                if (!HACCESS::Player_Has_Tech(special_tech_id, player_id)) {
-                    tech_apps[num_new_techs++] = special_tech_id;
-                }
-            }
+        for (const auto& ship : selection) {
+            if (ship.officer_id == game::NO_LEADER) continue;
+            if (!SHIPMOVE::Confirm_Officer_Change(owner, ship.officer_id, nullptr, 0) || !unchanged()) return false;
         }
 
-        if (num_new_techs > 0) {
-            char lbx_message[200];
-            char message[500];
-
-            MISC::Get_LBX_Message(116, lbx_message);
-            snprintf(message, sizeof(message), lbx_message, ship->d.name);
-
-            int32_t first_idx = game_random::Random(num_new_techs) - 1;
-            int16_t num_acquired = 1;
-            got_tech_apps[0] = tech_apps[first_idx];
-
-            for (int i = 0; i < num_new_techs; i++) {
-                if (i != first_idx) {
-                    if (((int32_t)game_random::Random(100) - 1) < ((SCRAP_TECH_ACQUIRED_CAPACITY - num_acquired) * 5)) {
-                        got_tech_apps[num_acquired++] = tech_apps[i];
-                    }
-                }
-            }
-
-            /* fmtpara \x1A0 restores left alignment before each recovered-technology line. */
-            for (int i = 0; i < num_acquired; i++) {
-                uint16_t tech_id = got_tech_apps[i];
-                bool already_selected = false;
-                for (int j = 0; j < i; j++) {
-                    if (got_tech_apps[j] == tech_id) {
-                        already_selected = true;
-                        break;
-                    }
-                }
-
-                if (tech_id != 0 && !already_selected) {
-                    COLCALC::Player_Gets_Tech_App(&MOX::player[player_id], tech_id);
-
-                    strlcat(message, "\x1A"
-                                     "0",
-                        sizeof(message));
-                    strlcat(message, "^ ", sizeof(message));
-                    strlcat(message, TECHDATA::technology_applications[tech_id].name, sizeof(message));
-                    strlcat(message, string::s_Newline, sizeof(message));
-                }
-            }
-
-            strlcpy(MOX::temp_string, ship->d.name, sizeof(MOX::temp_string));
-
-            if (show_msg != 0) {
-                HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, message, 2);
-            }
+        if (interactive && plan->quoted_refund > 0) {
+            char message[300];
+            snprintf(message, sizeof(message), HAROLD::H_Message(selection.size() == 1 ? 128 : 129), plan->quoted_refund);
+            if (!confirm(message)) return false;
         }
+
+        const auto recovery = interactive ? ship_scrap::e_recovery::refund_and_salvage : ship_scrap::e_recovery::none;
+        const auto result = ship_scrap::Apply(owner, *plan, recovery, MOX::Tech_Grant_Context());
+        if (!result) return false;
+        std::vector<std::string> recovered;
+        for (const auto& salvage : result->salvaged) recovered.push_back(Salvage_Message(salvage));
+        // Display-only notices can process network updates. Do not hold ship records across them.
+        for (const auto& message : recovered) HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, message.c_str(), 2);
+        return true;
     }
 } // namespace FLT1

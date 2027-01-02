@@ -236,7 +236,7 @@ namespace EVANHELP {
             EVANHELP::Append_Help_List(EVANHELP::main_screen_help_list, &help_list_count, 25, 303, 73, 0, 156, 19);
         }
 
-        if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
+        if (MOVEBOX::Fleet_Box_Selected()) {
             int16_t button_height = animate::Get_Height(MOX::fleet_box_close_lg_button_seg);
             int16_t button_left = MOX::fleet_box.x + 2;
             int16_t button_top = MOX::fleet_box.y - button_height + MOX::fleet_box.field8_0xe;
@@ -299,10 +299,10 @@ namespace EVANHELP {
         MAINMENU::Set_Main_Menu_Screen_Help_List_Aux(plntsum_screen_help_list, 15);
     }
 
-    void __cdecl Set_Officer_Screen_Help() {
+    void Set_Officer_Screen_Help(const game::s_game_state& world) {
         int16_t displayed_skill_counts[4] = {0};
 
-        OFFICER::Get_N_Skills_Per_Officer_Displayed(displayed_skill_counts);
+        OFFICER::Get_N_Skills_Per_Officer_Displayed(world, displayed_skill_counts);
 
         if (MOX::officer_scrn_type == 1) {
             Set_ColOff_Screen_Help_List(displayed_skill_counts);

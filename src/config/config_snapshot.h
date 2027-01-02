@@ -12,6 +12,8 @@ namespace SERIAL {
     class Writer_;
 } // namespace SERIAL
 
+namespace game { struct s_game; }
+
 namespace config {
 
     constexpr uint32_t CONFIG_MAX_SNAPSHOT_SIZE = 3 * 1024 * 1024;
@@ -52,7 +54,7 @@ namespace config {
     bool Read_Config_Snapshot(SERIAL::Reader_* reader,
         const s_config_snapshot_descriptor* descriptor,
         s_config_state* state);
-    bool Apply_Config_Snapshot(SERIAL::Reader_* reader,
+    bool Apply_Config_Snapshot(game::s_game& owner, SERIAL::Reader_* reader,
         const s_config_snapshot_descriptor* descriptor);
 
 } // namespace config

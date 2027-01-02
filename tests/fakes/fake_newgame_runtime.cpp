@@ -3,7 +3,6 @@
 #include "lua/lua_game.h"
 
 namespace {
-    s_player players[1];
     uint8_t race_specials[31];
     char race_name[] = "Test";
     char player_name[] = "Player";
@@ -43,11 +42,9 @@ namespace TEST_NEWGAME {
 } // namespace TEST_NEWGAME
 
 namespace MOX {
-    int16_t NUM_PLAYERS;
-    int16_t PLAYER_NUM;
-    int32_t stardate;
+
     s_settings settings = {};
-    s_player* player = players;
+
     char* race_names[20] = {race_name};
     s_animation_header* screen_seg;
 }
@@ -59,7 +56,7 @@ namespace struct_ {
 }
 
 namespace RUSS {
-    void __cdecl Mox_Update() {}
+    void Mox_Update(game::s_game&) {}
 }
 
 namespace RACESEL {
@@ -67,7 +64,7 @@ namespace RACESEL {
 }
 
 namespace RACECUST {
-    void __cdecl Race_Customization(int16_t) {}
+    void Race_Customization(game::s_game_state&, s_player&, int16_t) {}
 }
 
 namespace allocate {
@@ -84,26 +81,26 @@ namespace farload {
 }
 
 namespace KEN {
-    void __cdecl Init_NPC_Personalities_Objectives_Themes() {}
+    void Init_NPC_Personalities_Objectives_Themes(game::s_game_state&) {}
 }
 
 namespace TECHINIT {
-    bool Finalize_Configured_New_Game_Technology(std::string*) {
+    bool Finalize_Configured_New_Game_Technology(game::s_game&, std::string*) {
         technology_setup_order = next_order++;
         return true;
     }
 
-    void __cdecl Init_Player_Tech(int16_t) {
+    void Init_Player_Tech(game::s_game_state&, game::id_player) {
         player_technology_order = next_order++;
     }
 }
 
 namespace INITSHIP {
-    void __cdecl Init_Ship_Designs(int16_t) {
+    void Init_Ship_Designs(game::s_game&, game::id_player) {
         ship_design_order = next_order++;
     }
 
-    int16_t __cdecl Best_Ship_Fuel(int16_t) {
+    int16_t Best_Ship_Fuel(const game::s_game_state&, game::owner_slot) {
         return 0;
     }
 }
@@ -117,11 +114,11 @@ namespace raceopt {
 }
 
 namespace HOMEGEN {
-    void __cdecl Assign_Home_Star_Names() {}
+    void Assign_Home_Star_Names(game::s_game_state&) {}
 }
 
 namespace diplomac {
-    void Init_Diplomatic_Relations() {}
+    void Init_Diplomatic_Relations(game::s_game_state&) {}
 }
 
 namespace exitm {
@@ -134,7 +131,7 @@ namespace orion2re::lua::game {
 
     void Reset_Semantic_State() {}
 
-    void Player_Setup(const s_player_setup_event*) {
+    void Player_Setup(::game::s_game&, const s_player_setup_event*) {
         player_setup_order = next_order++;
     }
 

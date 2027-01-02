@@ -6,13 +6,13 @@
 #include "lua/lua_game.h"
 
 namespace {
-    s_player players[MAX_PLAYERS];
     std::string tech_name_block;
     arena::s_arena* string_arena;
     int reload_count;
     int resource_request_count;
     uint32_t random_count;
     int16_t granted_apps[TECHINIT::POSTWARP_TECH_COUNT];
+    int16_t grant_coordinates[TECHINIT::POSTWARP_TECH_COUNT];
     int grant_count;
 }
 
@@ -44,7 +44,11 @@ namespace TEST_TECHINIT {
         return granted_apps[index];
     }
 
-    void Reset_() {
+    int16_t Grant_Coordinate_(int index) {
+        return grant_coordinates[index];
+    }
+
+    void Reset_(game::s_game_state& world) {
         if (string_arena != nullptr) {
             arena::Release(string_arena);
             string_arena = nullptr;
@@ -54,10 +58,12 @@ namespace TEST_TECHINIT {
         resource_request_count = 0;
         random_count = 0;
         grant_count = 0;
+        MOX::cur_combat_x = 0;
         memset(granted_apps, 0, sizeof(granted_apps));
-        memset(players, 0, sizeof(players));
+        world.players = ::player_roster::Make_Roster();
         memset(&MOX::settings, 0, sizeof(MOX::settings));
-        MOX::NUM_PLAYERS = 1;
+        world.rules = {};
+        world.player_count = 1;
     }
 }
 
@@ -68,7 +74,7 @@ namespace CONFIG_REFRESH {
 }
 
 namespace orion2re::lua::game {
-    bool Technology_Setup(const s_technology_setup_event*,
+    bool Technology_Setup(::game::s_game&, const s_technology_setup_event*,
         std::string*) {
         return true;
     }
@@ -93,12 +99,12 @@ namespace LOADER {
 }
 
 namespace RUSS {
-    void __cdecl Mox_Update() {
+    void Mox_Update(game::s_game&) {
     }
 }
 
 namespace game_random {
-    uint32_t __cdecl Random(uint32_t max_val) {
+    uint32_t Random(game::s_game_state&, uint32_t max_val) {
         if (max_val == 0) {
             return 1;
         }
@@ -107,50 +113,55 @@ namespace game_random {
 }
 
 namespace newtech {
-    int16_t __cdecl Choose_Tech_Application(int16_t) {
+    s_research_context Installed_Research_Context() { return {}; }
+    int16_t Choose_Tech_Application(game::s_game_state&, game::id_player, const s_research_context&) {
         return 1;
     }
 }
 
 namespace INITSHIP {
-    int16_t __cdecl Best_Warp_Drive(int16_t) {
+    int16_t Best_Warp_Drive(game::owner_slot) {
         return 0;
     }
+    int16_t Best_Warp_Drive(const game::s_game_state&, game::owner_slot owner) { return Best_Warp_Drive(owner); }
 
-    int16_t __cdecl Calc_Player_FTL_Speed(int16_t) {
+    int16_t __cdecl Calc_Player_FTL_Speed(game::id_player) {
         return 0;
     }
+    int16_t Calc_Player_FTL_Speed(const game::s_game_state&, game::id_player player) { return Calc_Player_FTL_Speed(player); }
 }
 
 
 namespace MOX {
+    int16_t cur_combat_x;
     int16_t first_field_in_group[10] = {
         0, 18, 55, 57, 29, 7, 22, 28, 10, 74};
-    s_player* player = players;
+
     s_settings settings = {};
-    int16_t NUM_PLAYERS = 1;
     void* techname_seg;
 }
 
 namespace COLCALC {
     int16_t __cdecl Colony_Empire_Base_Food2_Produced(
-        const s_colony*, int16_t, int16_t, s_colony_job_production*) {
+        const s_colony*, game::id_player, int16_t, s_colony_job_production*) {
         return 0;
     }
 
     int16_t __cdecl Colony_Empire_Base_Industry_Produced(
-        const s_colony*, int16_t, int16_t, s_colony_job_production*) {
+        const s_colony*, game::id_player, int16_t, s_colony_job_production*) {
         return 0;
     }
 
     int16_t __cdecl Colony_Empire_Base_Research_Produced(
-        const s_colony*, int16_t, int16_t, s_colony_job_production*) {
+        const s_colony*, game::id_player, int16_t, s_colony_job_production*) {
         return 0;
     }
 
-    void __cdecl Player_Gets_Tech_App(s_player* player, int16_t tech_app_id) {
+    void Player_Gets_Tech_App(game::s_game&, s_player* player, int16_t tech_app_id, const game::s_tech_grant_context& context) {
+        grant_coordinates[grant_count] = context.combat_x;
         granted_apps[grant_count++] = tech_app_id;
         player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
         player->got_new_app = 1;
+        ++MOX::cur_combat_x;
     }
 } // namespace COLCALC

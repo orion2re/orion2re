@@ -1,26 +1,27 @@
 #include "pch.h"
 
 namespace CMBTDRW1 {
-    int16_t __cdecl Relative_Bearing(int16_t ship_a_idx, int16_t ship_b_idx) {
+    int16_t Relative_Bearing(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t ship_a_idx, int16_t ship_b_idx) {
         int16_t x1, y1;
         int16_t x2, y2;
         int16_t bearing;
         int8_t facing;
 
         // Get coordinates for ship A
-        COMBINIT::Ship_Center_Offsets(ship_a_idx, &x1, &y1);
-        x1 += MOX::combat_data[ship_a_idx].x * 20;
-        y1 += MOX::combat_data[ship_a_idx].y * 20;
+        COMBINIT::Ship_Center_Offsets(world, combat, ship_a_idx, &x1, &y1);
+        x1 += combat.combat_data[ship_a_idx].x * 20;
+        y1 += combat.combat_data[ship_a_idx].y * 20;
 
         // Get coordinates for ship B
-        COMBINIT::Ship_Center_Offsets(ship_b_idx, &x2, &y2);
-        x2 += MOX::combat_data[ship_b_idx].x * 20;
-        y2 += MOX::combat_data[ship_b_idx].y * 20;
+        COMBINIT::Ship_Center_Offsets(world, combat, ship_b_idx, &x2, &y2);
+        x2 += combat.combat_data[ship_b_idx].x * 20;
+        y2 += combat.combat_data[ship_b_idx].y * 20;
 
         // Calculate angle between ships. Y-axis is inverted in screen space calculation here.
         bearing = angle::Get_Angle(x2 - x1, y1 - y2);
 
-        facing = MOX::combat_data[ship_a_idx].facing_dir;
+        facing = combat.combat_data[ship_a_idx].facing_dir;
 
         // Subtract ship A's heading from the absolute bearing.
         // Heading is in 16 discrete directions (0-15), where each unit is 22.5 degrees.
@@ -35,23 +36,21 @@ namespace CMBTDRW1 {
         return bearing;
     }
 
-    int16_t __cdecl Relative_Bearing_XY(int16_t ship_idx, int16_t target_x, int16_t target_y) {
+    int16_t Relative_Bearing_XY(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t target_x, int16_t target_y) {
         int16_t off_x;
         int16_t off_y;
-        int16_t result_bearing;
-        s_combat_data* ship;
+        COMBINIT::Ship_Center_Offsets(world, combat_state, ship_idx, &off_x, &off_y);
+        return Relative_Bearing_From_Center(combat_state.combat_data[ship_idx], off_x, off_y, target_x, target_y);
+    }
 
-        COMBINIT::Ship_Center_Offsets(ship_idx, &off_x, &off_y);
+    int16_t Relative_Bearing_From_Center(const s_combat_data& ship, int16_t off_x, int16_t off_y,
+        int16_t target_x, int16_t target_y) {
+        off_x += (int16_t)ship.x * 20;
+        off_y += (int16_t)ship.y * 20;
+        int16_t result_bearing = angle::Get_Angle((int32_t)(target_x - off_x), (int32_t)(off_y - target_y));
 
-        ship = &MOX::combat_data[ship_idx];
-
-        off_x += (int16_t)ship->x * 20;
-        off_y += (int16_t)ship->y * 20;
-
-        result_bearing = angle::Get_Angle((int32_t)(target_x - off_x), (int32_t)(off_y - target_y));
-
-        result_bearing -= (int16_t)(ship->facing_dir / 2);
-        result_bearing += (int16_t)(ship->facing_dir * -22);
+        result_bearing -= (int16_t)(ship.facing_dir / 2);
+        result_bearing += (int16_t)(ship.facing_dir * -22);
 
         if (result_bearing < 0) {
             result_bearing += 360;
@@ -86,12 +85,12 @@ namespace CMBTDRW1 {
         return arc_flags;
     }
 
-    void __cdecl Get_Draw_Ship_Offsets(int16_t ship_idx, int16_t* out_x, int16_t* out_y) {
+    void Get_Draw_Ship_Offsets(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t* out_x, int16_t* out_y) {
         *out_x = 0;
         *out_y = 0;
 
         if (ship_idx == 0) {
-            if (MOX::cmbt_colony_id == -1) {
+            if (combat_state.cmbt_colony_id == game::NO_COLONY) {
                 *out_x = 7;
                 *out_y = 7;
                 return;
@@ -106,7 +105,7 @@ namespace CMBTDRW1 {
             };
 
             int16_t planet_size =
-                MOX::planet[MOX::colony[MOX::cmbt_colony_id].planet].size;
+                world.planets.at(world.colonies.at(combat_state.cmbt_colony_id).planet_id).size;
             if (planet_size < PLANET_SIZE_TINY ||
                 planet_size >= PLANET_SIZE_COUNT) {
                 return;
@@ -117,9 +116,9 @@ namespace CMBTDRW1 {
             return;
         }
 
-        int8_t facing_dir = MOX::combat_data[ship_idx].facing_dir;
+        int8_t facing_dir = combat_state.combat_data[ship_idx].facing_dir;
 
-        switch ((MOX::combat_data[ship_idx].size_class + 1) / 2) {
+        switch ((combat_state.combat_data[ship_idx].size_class + 1) / 2) {
             case 0:
                 *out_x = -16;
                 *out_y = -16;

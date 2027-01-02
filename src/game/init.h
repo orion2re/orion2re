@@ -11,5 +11,5 @@ namespace init {
      * @param unused Observed unused driver-initialization argument.
      * @param font_name Font file name to load, or an empty string to use the system font.
      */
-    int8_t __cdecl Init_Drivers(uint32_t unused, char* font_name);
+    int8_t Init_Drivers(game::s_game& owner, uint32_t unused, char* font_name);
 } // namespace init

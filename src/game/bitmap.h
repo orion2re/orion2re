@@ -96,5 +96,5 @@ namespace bitmap {
     void __cdecl Mask_Brighten_Bitmap(int32_t x, int32_t y, s_animation_header* dst_anim, s_animation_header* src_anim, uint8_t color);
 
     // Applies the jumble effect from `src` into `dest` using the configured noise threshold and jumble mask.
-    void __cdecl Jumble_Bitmap(s_animation_header* dest, s_animation_header* src, int16_t noise_threshold, int16_t jumble_mask);
+    void Jumble_Bitmap(game::s_game_state& world, s_animation_header* dest, s_animation_header* src, int16_t noise_threshold, int16_t jumble_mask);
 } // namespace bitmap

@@ -4,13 +4,7 @@ namespace MOX {
 #ifndef TEST_CONFIG_RUNTIME_EXTERNAL_SETTINGS
     s_settings settings = {};
 #endif
-#ifdef TEST_CONFIG_RUNTIME_EXTERNAL_KEN
-    int16_t NUM_PLAYERS = 1;
-    s_player _config_test_players[1] = {};
-    s_player* player = _config_test_players;
-#endif
 #ifndef TEST_CONFIG_RUNTIME_EXTERNAL_SHIPS
-    int16_t NUM_SHIPS;
 #endif
     uint8_t food_per_farmer_table[PLANET_CLIMATE_COUNT] = {
         0,

@@ -1,6 +1,7 @@
 #include "pch.h"
 
-#include "legacy_world.h"
+#include "legacy_ids.h"
+#include "ship_ids.h"
 
 namespace init {
     namespace {
@@ -14,7 +15,7 @@ namespace init {
         memset(io_buffer, 0, kIoBufferSize);
     }
 
-    int8_t __cdecl Init_Drivers(uint32_t unused, char* font_name) {
+    int8_t Init_Drivers(game::s_game& owner, uint32_t unused, char* font_name) {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "init: Init_Drivers start font='%s'", font_name != nullptr ? font_name : "<null>");
 
         init::Create_IO_Buffer();
@@ -44,7 +45,7 @@ namespace init {
         video::Set_Page_Off();
         graphics::Fill(0, 0, 639, 479, 0);
 
-        platform::Toggle_Pages_Stub();
+        platform::Toggle_Pages_Stub(owner);
 
         video::Set_Page_Off();
         graphics::Fill(0, 0, 639, 479, 0);
@@ -59,19 +60,12 @@ namespace allocate {
         return 0x2800 + MAX_SHIPS - ORIGINAL_MAX_SHIPS;
     }
 
-    void Allocate_Data_Space() {
+    void Allocate_Data_Space(game::s_game_state& world) {
         MOX::global_screen_seg = Allocate_Space(Global_Screen_Space());
         MOX::techname_seg = Allocate_Space(30000);
         MOX::special_names_seg = Allocate_Space(1000);
 
-        MOX::planet = (s_planet_data*)Allocate_Space(MAX_PLANETS * sizeof(s_planet_data));
-        struct_::Clear_Structure(MOX::planet, MAX_PLANETS * sizeof(s_planet_data));
-
-        MOX::player = (s_player*)Allocate_Space(MAX_PLAYERS * sizeof(s_player));
-        struct_::Clear_Structure(MOX::player, MAX_PLAYERS * sizeof(s_player));
-
-        MOX::colony = (s_colony*)Allocate_Space(MAX_COLONIES * sizeof(s_colony));
-        struct_::Clear_Structure(MOX::colony, MAX_COLONIES * sizeof(s_colony));
+        game::Reset_Planets(world);
 
         MOX::nebula_screen_seg = Allocate_Space(12 * 0x10000);
 
@@ -82,18 +76,7 @@ namespace allocate {
         // DOS-space allocations for low-level segments
         MOX::global_data_seg = Allocate_Dos_Space(Global_Data_Space());
 
-        MOX::nebula = (s_nebula*)Allocate_Dos_Space(MAX_NEBULAS * sizeof(s_nebula));
-        struct_::Clear_Structure(MOX::nebula, MAX_NEBULAS * sizeof(s_nebula));
 
-        MOX::star = (s_star_data*)Allocate_Dos_Space(MAX_STARS * sizeof(s_star_data));
-        struct_::Clear_Structure(MOX::star, MAX_STARS * sizeof(s_star_data));
 
-        MOX::ship = (s_ship_data*)Allocate_Dos_Space(MAX_SHIPS * sizeof(s_ship_data));
-        struct_::Clear_Structure(MOX::ship, MAX_SHIPS * sizeof(s_ship_data));
-
-        MOX::leaders = (s_leader_data*)Allocate_Dos_Space(MAX_LEADERS * sizeof(s_leader_data));
-        struct_::Clear_Structure(MOX::leaders, MAX_LEADERS * sizeof(s_leader_data));
-
-        game::current = legacy_world::World();
     }
 } // namespace allocate

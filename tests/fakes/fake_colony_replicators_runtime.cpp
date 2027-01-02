@@ -1,8 +1,12 @@
 #include "pch.h"
+#include "../fixtures/ship_rows.h"
+#include "../fixtures/star_roster.h"
+#include "../fixtures/planet_roster.h"
+#include "../fixtures/colony_roster.h"
 
 namespace TEST_COLONY_REPLICATORS {
-    void Reset_() {
-        memset(MOX::colony, 0, sizeof(s_colony) * MAX_COLONIES);
+    void Reset_(game::s_game_state& world) {
+        test_colonies::Reset(world);
         memset(TECHDATA::buildings, 0, sizeof(TECHDATA::buildings));
         TECHDATA::buildings[BUILDING_AUTOMATED_FACTORY].maintenance = 2;
         COLCALC::replicator_food_pp = 2;
@@ -18,24 +22,24 @@ namespace TEST_COLONY_REPLICATORS {
 }
 
 namespace TEST_GOVERNMENT_BONUS {
-    void Reset_() {
-        s_player* players = MOX::player;
-        s_colony* colonies = MOX::colony;
-        s_planet_data* planets = MOX::planet;
-        s_star_data* stars = MOX::star;
+    void Reset_(game::s_game_state& world) {
+        s_player* players = world.players.data();
+        test_stars::Slots<1> stars{world};
         memset(players, 0, sizeof(s_player) * MAX_PLAYERS);
-        memset(colonies, 0, sizeof(s_colony) * MAX_COLONIES);
-        memset(planets, 0, sizeof(s_planet_data) * MAX_PLANETS);
-        memset(stars, 0, sizeof(s_star_data) * (MAX_STARS + 1));
+        test_colonies::Reset(world, 1);
+        test_planets::Reset(world, 1);
+        stars.Reset();
         for (int player = 0; player < MAX_PLAYERS; ++player) {
-            stars[0].officer_index[player] = -1;
+            stars[0].officer_id[player] = game::NO_LEADER;
         }
-        colonies[0].owner = 0;
-        colonies[0].planet = 0;
-        planets[0].star_index = 0;
-        planets[0].gravity_class = PLANET_GRAVITY_NORMAL_G;
-        planets[0].food_per_farmer = 2;
-        planets[0].mineral_class = 0;
+        auto& colony = test_colonies::Record(0, world);
+        colony.owner = legacy_world::Decode_Player_Slot(0);
+        colony.planet_id = game::id_planet{0};
+        auto& planet = test_planets::Record(0, world);
+        planet.star_id = game::id_star{static_cast<uint32_t>(0)};
+        planet.gravity_class = PLANET_GRAVITY_NORMAL_G;
+        planet.food_per_farmer = 2;
+        planet.mineral_class = 0;
         COLCALC::minerals_per_mine[0] = 1;
         players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
         COLCALC::android_morale = COLCALC::ANDROID_MORALE_WORKERS_ONLY;
@@ -47,36 +51,23 @@ namespace TEST_GOVERNMENT_BONUS {
         };
         memcpy(COLCALC::climate_maintenance_modifiers, maintenance,
                sizeof(maintenance));
-        MOX::NUM_PLAYERS = 1;
-        MOX::NUM_COLONIES = 1;
+        world.player_count = 1;
     }
 
-    void Cleanup_() {
-        memset(MOX::player, 0, sizeof(s_player) * MAX_PLAYERS);
-        memset(MOX::colony, 0, sizeof(s_colony) * MAX_COLONIES);
-        memset(MOX::planet, 0, sizeof(s_planet_data) * MAX_PLANETS);
-        memset(MOX::star, 0, sizeof(s_star_data) * (MAX_STARS + 1));
-        COLCALC::minerals_per_mine[0] = 0;
-        MOX::NUM_PLAYERS = 0;
-        MOX::NUM_COLONIES = 0;
-    }
 }
 
 namespace TEST_PLAYER_STATS {
-    void Reset_() {
-        memset(MOX::player, 0, sizeof(s_player) * MAX_PLAYERS);
-        memset(MOX::ship, 0, sizeof(s_ship_data) * MAX_SHIPS);
-        memset(MOX::leaders, 0, sizeof(s_leader_data) * MAX_LEADERS);
-        memset(MOX::planet, 0, sizeof(s_planet_data) * MAX_PLANETS);
-        memset(MOX::star, 0, sizeof(s_star_data) * (MAX_STARS + 1));
+    void Reset_(game::s_game_state& world) {
+        world = std::move(*std::make_unique<game::s_game_state>());
+        test_planets::Reset(world);
+        test_stars::Reset(world);
         memset(&MOX::settings, 0, sizeof(MOX::settings));
-        for (int i = 0; i < MAX_LEADERS; ++i) {
-            MOX::leaders[i].status = -1;
-            MOX::leaders[i].player_index = -1;
+        for (auto& leader : world.leaders) {
+            leader.status = -1;
+            leader.employer = game::NO_PLAYER;
         }
-        MOX::NUM_PLAYERS = 1;
-        MOX::NUM_COLONIES = 0;
-        MOX::NUM_SHIPS = 1;
+        world.player_count = 1;
+        ship_slots::Resize(world, 1);
         const uint8_t defaults[SHIP_SIZE_COUNT] = {1, 2, 4, 8, 16, 32};
         memcpy(COLCALC::scout_lab_research_bonus, defaults, sizeof(defaults));
         COLCALC::command_points = {5, 1, 2, 3, 1, 2, 3, 2};

@@ -1,16 +1,13 @@
 #include "pch.h"
+#include "../fixtures/ship_rows.h"
+#include "../fixtures/star_roster.h"
+#include "../fixtures/colony_roster.h"
+#include "../fixtures/planet_roster.h"
 
 #include "fake_colony_services.h"
 #include "lua/lua_game.h"
 
 namespace {
-    s_colony colonies[2];
-    // MOX::planet points past the sentinel, leaving two usable planet records.
-    s_planet_data planet_storage[3];
-    s_player players[MAX_PLAYERS];
-    s_star_data stars[2];
-    s_ship_data ships[2];
-    s_leader_data leaders[MAX_LEADERS];
     char race_name[] = "Fixture race";
     int32_t destroy_colony_reason;
     int16_t add_spy_result;
@@ -29,32 +26,23 @@ namespace {
 namespace TEST_COLONY_POP_GROWTH {
     s_services services;
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         services = {};
-        MOX::NUM_COLONIES = 1;
-        MOX::NUM_PLAYERS = 1;
-        MOX::NUM_STARS = 0;
-        MOX::NUM_SHIPS = 1;
-        MOX::stardate = 35000;
-        memset(REPORT::something_interesting_happened, 0, sizeof(REPORT::something_interesting_happened));
         for (char*& name : MOX::race_names) {
             name = race_name;
         }
-        memset(colonies, 0, sizeof(colonies));
-        memset(planet_storage, 0, sizeof(planet_storage));
-        memset(players, 0, sizeof(players));
-        memset(stars, 0, sizeof(stars));
-        memset(ships, 0, sizeof(ships));
-        memset(leaders, 0, sizeof(leaders));
+        world = std::move(*std::make_unique<game::s_game_state>());
+        world.stardate = 35000;
+        world.player_count = 1;
+        test_ships::Rows(world).resize(2);
         memset(TECHDATA::buildings, 0, sizeof(TECHDATA::buildings));
         memset(
             TECHDATA::technology_applications,
             0,
             sizeof(TECHDATA::technology_applications));
-        planet_storage[0].colony_index = 1;
-        planet_storage[1].size = PLANET_SIZE_HUGE;
-        colonies[1].buildings[BUILDING_CAPITOL] = 1;
-        stars[0].officer_index[0] = -1;
+        test_planets::Record(0, world).size = PLANET_SIZE_HUGE;
+        test_colonies::Record(1, world).buildings[BUILDING_CAPITOL] = 1;
+        test_stars::Record(0, world).officer_id[0] = game::NO_LEADER;
         TECHDATA::buildings[BUILDING_CAPITOL].tech_app = TECH_APP_CAPITOL;
         destroy_colony_reason = -1;
         add_spy_result = 1;
@@ -129,8 +117,11 @@ namespace TEST_COLONY_POP_GROWTH {
         memset(MOX::food_per_farmer_table, 0, sizeof(MOX::food_per_farmer_table));
     }
 
-    void Reset_Services_() {
-        Reset_();
+    void Reset_Services_(game::s_game_state& world) {
+        Reset_(world);
+        test_colonies::Slots<2> colonies{world};
+        test_stars::Slots<2> stars{world};
+        auto ships = test_ships::Rows(world);
         static char command_title[] = "Command summary";
         static char industry_title[] = "Industry summary";
         static char research_title[] = "Research summary";
@@ -138,36 +129,37 @@ namespace TEST_COLONY_POP_GROWTH {
         COLCALC::industry_summary_msg = industry_title;
         COLCALC::research_summary_msg = research_title;
         memset(&MOX::settings, 0, sizeof(MOX::settings));
-        MOX::NUM_PLAYERS = 2;
-        MOX::NUM_STARS = 1;
-        MOX::NUM_SHIPS = 2;
-        for (auto& leader : leaders) {
-            leader.player_index = -1;
+        world.player_count = 2;
+        test_stars::Resize(1, world);
+        ship_slots::Resize(world, 2);
+        for (auto& leader : world.leaders) {
+            leader.employer = game::NO_PLAYER;
             leader.status = -1;
             leader.location = -1;
         }
-        for (auto& ship : ships) {
-            ship.officer_index = -1;
+        for (size_t row = 0; row < ships.size(); ++row) {
+            auto& ship = ships[row];
+            ship.officer_id = game::NO_LEADER;
         }
-        for (auto& player : players) {
-            player.home_planet_id = -1;
-            player.last_attacker = -1;
+        for (auto& player : world.players) {
+            player.home_planet_id = game::NO_PLANET;
+            player.last_attacker = game::NO_OWNER;
         }
         for (auto& star : stars) {
-            memset(star.planet_index, 0xff, sizeof(star.planet_index));
-            memset(star.officer_index, 0xff, sizeof(star.officer_index));
-            memset(star.surrender_to, 0xff, sizeof(star.surrender_to));
+            for (auto& link : star.orbit_planet_ids) link = game::NO_PLANET;
+            std::ranges::fill(star.officer_id, game::NO_LEADER);
+            std::ranges::fill(star.surrender_to, game::star_surrender_order::None());
         }
         for (int i = 0; i < 2; ++i) {
-            colonies[i].planet = i;
+            colonies[i].planet_id = SERIAL::Decode_Legacy_Planet_Reference(i);
             colonies[i].n_pops = 1;
             for (int slot = 0; slot < 7; ++slot) {
                 colonies[i].producing[slot] = COLONY_PRODUCTION_NONE;
             }
-            MOX::planet[i].colony_index = i;
-            MOX::planet[i].star_index = i;
-            stars[i].planet_index[0] = i;
-            stars[i].has_colony = 1;
+            test_planets::Record(i, world).colony_id = game::id_colony{static_cast<uint32_t>(i)};
+            test_planets::Record(i, world).star_id = game::id_star{static_cast<uint32_t>(i)};
+            stars[i].orbit_planet_ids[0] = game::id_planet{static_cast<uint32_t>(i)};
+            stars[i].has_colony = game::player_bitmap::From_Byte(1);
         }
     }
 
@@ -222,7 +214,7 @@ namespace TEST_COLONY_POP_GROWTH {
 } // namespace TEST_COLONY_POP_GROWTH
 
 namespace orion2re::lua::game {
-    std::int16_t Modify_Population_Growth(
+    std::int16_t Modify_Population_Growth(::game::s_game&,
         const s_population_growth_context* context, std::int64_t growth) {
         ++population_growth_calls;
         population_growth_context = *context;
@@ -232,26 +224,16 @@ namespace orion2re::lua::game {
 } // namespace orion2re::lua::game
 
 namespace MOX {
-    int16_t NUM_COLONIES = 1;
-    int16_t NUM_PLAYERS = 1;
-    int16_t NUM_STARS = 0;
-    int16_t NUM_SHIPS = 1;
-    int16_t planet_count = static_cast<int16_t>(std::size(planet_storage) - 1);
-    int32_t stardate = 35000;
+    int16_t cur_combat_x;
+
     char* race_names[20];
-    s_colony* colony = colonies;
-    s_planet_data* planet = &planet_storage[1];
-    s_player* player = players;
-    s_star_data* star = stars;
-    s_ship_data* ship = ships;
-    s_leader_data* leaders = ::leaders;
+
     s_settings settings = {};
     s_crew_data crew_data[CREW_QUALITY_COUNT] = {};
     uint8_t food_per_farmer_table[PLANET_CLIMATE_COUNT] = {};
 }
 
 namespace REPORT {
-    uint8_t something_interesting_happened[MAX_PLAYERS];
 }
 
 namespace TECHDATA {
@@ -261,48 +243,56 @@ namespace TECHDATA {
 }
 
 namespace EVENTS {
-    void __cdecl Event_Race_Eliminated(int8_t player) {
+    game::s_planning_context Planning_Context_For(const game::s_game_state&) { return {}; }
+    void __cdecl Event_Race_Eliminated(game::id_player player_key) {
+        int player = legacy_world::Encode_Player_Slot(player_key);
         TEST_COLONY_POP_GROWTH::services.eliminated.push_back(player);
     }
 
-    int16_t __cdecl Event_Check_Space_Anomaly_At_Star(int16_t star) {
+    void Event_Race_Eliminated(game::s_game_state&, game::id_player player) {
+        Event_Race_Eliminated(player);
+    }
+
+    int16_t Event_Check_Space_Anomaly_At_Star(const game::s_game_state&, int16_t star) {
         TEST_COLONY_POP_GROWTH::services.anomalies.push_back(star);
         return TEST_COLONY_POP_GROWTH::services.anomaly_result;
     }
 
-    int16_t __cdecl Event_Check_Space_Anomaly(int16_t) {
+    int16_t Event_Check_Space_Anomaly(const game::s_game_state&, game::id_colony) {
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Colony_Researching(int16_t) {
+    int16_t Event_Check_Colony_Researching(const game::s_game_state&, game::id_colony) {
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Population_Boom(int16_t) {
+    int16_t Event_Check_Population_Boom(const game::s_game_state&, game::id_colony) {
         return population_boom;
     }
 
-    int16_t __cdecl Event_Check_Plague(int16_t) {
+    int16_t Event_Check_Plague(const game::s_game_state&, game::id_colony) {
         return plague;
     }
 }
 
 namespace OFFICER {
-    void __cdecl Deassign_Officer(int16_t leader) {
-        TEST_COLONY_POP_GROWTH::services.deassigned.push_back(leader);
-        MOX::leaders[leader].location = -1;
-        MOX::leaders[leader].status = 0;
-        MOX::leaders[leader].eta = 0;
+    void Deassign_Officer(game::s_game_state& state, game::id_leader leader, bool) {
+        TEST_COLONY_POP_GROWTH::services.deassigned.push_back(leader_slots::Encode(leader));
+        auto& officer = state.leaders.at(leader.id);
+        officer.location = -1;
+        officer.status = 0;
+        officer.eta = 0;
     }
 
-    void __cdecl Move_Officer_To_Pool(int16_t leader) {
-        TEST_COLONY_POP_GROWTH::services.pooled.push_back(leader);
-        MOX::leaders[leader].location = -1;
-        MOX::leaders[leader].status = 0;
-        MOX::leaders[leader].eta = 0;
+    void Move_Officer_To_Pool(game::s_game& owner, game::id_leader leader) {
+        TEST_COLONY_POP_GROWTH::services.pooled.push_back(leader_slots::Encode(leader));
+        auto& officer = owner.world.leaders.at(leader.id);
+        officer.location = -1;
+        officer.status = 0;
+        officer.eta = 0;
     }
 
-    int16_t __cdecl Owned_Officer_Level(int16_t) {
+    int16_t Owned_Officer_Level(const game::s_game_state&, game::id_leader) {
         return 0;
     }
 }
@@ -314,9 +304,9 @@ namespace special {
 }
 
 namespace MSG_ {
-    void __cdecl Add_Msg(s_MSG message, int16_t player) {
+    void __cdecl Add_Msg(s_MSG message, game::id_player player) {
         TEST_COLONY_POP_GROWTH::services.messages.push_back(message);
-        TEST_COLONY_POP_GROWTH::services.message_players.push_back(player);
+        TEST_COLONY_POP_GROWTH::services.message_players.push_back(legacy_world::Encode_Player_Slot(player));
     }
 }
 
@@ -325,39 +315,40 @@ namespace RUSS {
         ++TEST_COLONY_POP_GROWTH::services.settings_checks;
     }
 
-    void __cdecl Mox_Update() {
+    void __cdecl Mox_Update(game::s_game&) {
         ++TEST_COLONY_POP_GROWTH::services.screen_updates;
     }
 
-    void __cdecl Shuffle_Sint(int16_t*, int16_t) {
+    void Shuffle_Sint(game::s_game_state&, int16_t*, int16_t) {
     }
 
-    int16_t __cdecl Get_Weighted_Choice_Int(uint32_t*, int16_t) {
+    int16_t Get_Weighted_Choice_Int(game::s_game_state&, const uint32_t*, int16_t) {
         return 1;
     }
 }
 
 namespace BOMB {
-    void __cdecl Destroy_Colony(s_colony*, int32_t capturing_player) {
+    void Destroy_Colony(game::s_game&, game::id_colony, int32_t capturing_player) {
         destroy_colony_reason = capturing_player;
     }
 }
 
 namespace ERICNET {
-    void __cdecl Add_Building(int16_t colony_idx, int16_t building_idx) {
-        MOX::colony[colony_idx].buildings[building_idx] = 1;
+    void Add_Building(game::s_game_state& state, game::id_colony colony_idx, int16_t building_idx) {
+        state.colonies.at(colony_idx).buildings[building_idx] = 1;
     }
 
-    void __cdecl Calc_Ship_Level(int16_t) {
+    void __cdecl Calc_Ship_Level(s_ship_data&) {
         ++calc_ship_level_calls;
     }
 
-    void __cdecl Remove_Building(int16_t, int16_t) {
+    void Remove_Building(game::s_game&, game::id_colony, int16_t) {
     }
 }
 
 namespace AIBUILD {
-    void __cdecl Player_Colony_Autobuild(AIDATA::s_state*, const game::s_view*, game::id_colony, s_colony* colony) {
+    void __cdecl Player_Colony_Autobuild(AIDATA::t_colony_assessments&, AIDATA::t_star_assessments&, const AIDATA::t_player_assessments&,
+        game::s_game_state&, int16_t, game::id_colony, s_colony* colony) {
         if (legacy_autobuild_product != COLONY_PRODUCTION_NONE) {
             colony->producing[0] = legacy_autobuild_product;
         }
@@ -365,18 +356,30 @@ namespace AIBUILD {
 }
 
 namespace BILL {
-    int16_t __cdecl Get_Their_Spy_Number(int16_t player, int16_t target) {
-        TEST_COLONY_POP_GROWTH::services.spy_reads.push_back({player, target});
-        return TEST_COLONY_POP_GROWTH::services.spies[player][target];
+    int16_t __cdecl Get_Their_Spy_Number(game::id_player player, game::id_player target) {
+        TEST_COLONY_POP_GROWTH::services.spy_reads.push_back({static_cast<int16_t>(player.id), static_cast<int16_t>(target.id)});
+        return TEST_COLONY_POP_GROWTH::services.spies[player.id][target.id];
     }
 
-    void __cdecl Set_Their_Spy_Number(int16_t player, int16_t target, int16_t count) {
-        TEST_COLONY_POP_GROWTH::services.spy_writes.push_back({player, target, count});
-        TEST_COLONY_POP_GROWTH::services.spies[player][target] = count;
+    void __cdecl Set_Their_Spy_Number(game::id_player player, game::id_player target, int16_t count) {
+        TEST_COLONY_POP_GROWTH::services.spy_writes.push_back({static_cast<int16_t>(player.id), static_cast<int16_t>(target.id), count});
+        TEST_COLONY_POP_GROWTH::services.spies[player.id][target.id] = count;
     }
 
-    int16_t __cdecl Add_Their_Spy(int16_t, int16_t) {
+    int16_t Get_Their_Spy_Number(const game::s_game_state&, game::id_player player, game::id_player target) {
+        return Get_Their_Spy_Number(player, target);
+    }
+
+    void Set_Their_Spy_Number(game::s_game_state&, game::id_player player, game::id_player target, int16_t count) {
+        Set_Their_Spy_Number(player, target, count);
+    }
+
+    int16_t __cdecl Add_Their_Spy(game::id_player, game::id_player) {
         return add_spy_result;
+    }
+
+    int16_t Add_Their_Spy(game::s_game_state&, game::id_player player, game::id_player target) {
+        return Add_Their_Spy(player, target);
     }
 }
 
@@ -388,32 +391,42 @@ namespace BUILD_QUEUE {
 }
 
 namespace COLBLDG {
-    void __cdecl Clear_Colony_Queue(int16_t colony) {
-        TEST_COLONY_POP_GROWTH::services.queues.push_back(colony);
-        for (int slot = 0; slot < 7; ++slot) {
-            MOX::colony[colony].producing[slot] = COLONY_PRODUCTION_NONE;
-        }
+    void __cdecl Clear_Colony_Queue(game::s_game_state& world, game::id_colony id, game::id_player owner) {
+        TEST_COLONY_POP_GROWTH::services.queues.push_back(id);
+        TEST_COLONY_POP_GROWTH::services.queue_owners.push_back(owner);
+        std::ranges::fill(world.colonies.at(id).producing, COLONY_PRODUCTION_NONE);
     }
 
-    int16_t __cdecl Create_Ship(int16_t player, int16_t design, int16_t colony) {
-        TEST_COLONY_POP_GROWTH::services.creations.push_back({player, design, colony});
-        return -1;
+    game::id_ship Create_Ship(game::id_player player, int16_t design, game::id_colony colony) {
+        TEST_COLONY_POP_GROWTH::services.creations.push_back({player.id, design, colony.id});
+        return game::NO_SHIP;
     }
 
-    void __cdecl Delete_Prod_From_Colony_Queue(int16_t, int16_t product) {
-        deleted_product = product;
+    game::id_ship Create_Ship(game::s_game_state&, game::id_player player, int16_t design, game::id_colony colony,
+        std::optional<game::id_player>) {
+        return Create_Ship(player, design, colony);
+    }
+
+    void __cdecl Delete_Prod_From_Colony_Queue(game::s_game_state&, game::id_colony, game::colony_product product) {
+        deleted_product = production::Code_Or(product);
     }
 }
 
 namespace DESIGN {
-    int16_t __cdecl Cost_Of_Design(int16_t, s_ship_design*) {
+    int16_t __cdecl Cost_Of_Design(game::id_player, s_ship_design*) {
         return 0;
     }
 
-    void __cdecl Cost_Reduction_For_Govt_Type(
-        int16_t player_idx, int32_t* cost) {
-        const int8_t government =
-            MOX::player[player_idx].traits[TRAIT_CURRENT_GOVERNMENT];
+    int16_t Calculate_Design(const game::s_game_state&, game::id_player player, s_ship_design* design, uint8_t*) {
+        return Cost_Of_Design(player, design);
+    }
+
+    void Cost_Reduction_For_Govt_Type(const game::s_game_state& world,
+        game::id_player player, int32_t* cost) {
+        Apply_Government_Cost_Reduction(world.players[player.id].traits[TRAIT_CURRENT_GOVERNMENT], cost);
+    }
+
+    void __cdecl Apply_Government_Cost_Reduction(int8_t government, int32_t* cost) {
         if ((uint8_t)government >= GOVERNMENT_COUNT) {
             return;
         }
@@ -431,86 +444,87 @@ namespace DESIGN {
 }
 
 namespace INITSHIP {
-    void __cdecl Update_Player_Ship_Designs(int16_t player) {
-        TEST_COLONY_POP_GROWTH::services.designs.push_back(player);
+    void Update_Player_Ship_Designs(game::s_game&, game::id_player player, const game::s_tech_grant_context&) {
+        TEST_COLONY_POP_GROWTH::services.designs.push_back(legacy_world::Encode_Player_Slot(player));
     }
 
-    void __cdecl Init_Ship_Designs(int16_t) {
+    void Init_Ship_Designs(game::s_game&, game::id_player) {
         ++init_ship_designs_calls;
     }
 }
 
 namespace COLCALC {
-    void __cdecl Twiddle_Initial_Homeworld(s_colony* colony) {
-        TEST_COLONY_POP_GROWTH::services.homeworlds.push_back((int16_t)(colony - MOX::colony));
+    void Colony_Industry_Production(const game::s_game_state& world, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_Industry_Production(world, id, c, out); }
+    void Colony_Food_Production(const game::s_game_state& world, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_Food_Production(world, id, c, out); }
+    void Colony_Research_Production(const game::s_game_state& world, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_Research_Production(world, id, c, out); }
+    void Colony_BC_Production(const game::s_game_state& world, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_BC_Production(world, id, c, out); }
+    void Pass_Out_Imports(game::s_game&, game::s_game_state&, game::id_player, game::id_colony, int16_t) {}
+    void Update_Player_Stats(game::s_game_state& world, s_player* player, int16_t) { Update_Player_Stats(world, player); }
+    void Twiddle_Initial_Homeworld(game::s_game&, game::id_colony colony_id, s_colony&) {
+        TEST_COLONY_POP_GROWTH::services.homeworlds.push_back(static_cast<int16_t>(colony_id.id));
     }
-
-    void __cdecl Compute_Player_Maintenance(s_player* player, STRBUILD::s_builder* builder) {
-        TEST_COLONY_POP_GROWTH::services.maintenance_summary_player = (int16_t)(player - MOX::player);
+    void Compute_Player_Maintenance(game::s_game_state& world, s_player* player, STRBUILD::s_builder* builder) {
+        TEST_COLONY_POP_GROWTH::services.maintenance_summary_player = (int16_t)(player - world.players.data());
         STRBUILD::Cat(builder, "Maintenance detail");
     }
 
-    void __cdecl Player_Gets_Tech_App(s_player* player, int16_t tech_app_id) {
+    void Player_Gets_Tech_App(game::s_game&, s_player* player, int16_t tech_app_id, const game::s_tech_grant_context&) {
         player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
     }
 
-    int16_t __cdecl Colony_Empire_Base_Food2_Produced(
-        const s_colony*, int16_t, int16_t, s_colony_job_production*) {
+    int16_t Colony_Empire_Base_Food2_Produced(
+        const game::s_game_state&, const s_colony*, game::id_player, int16_t, s_colony_job_production*) {
         return 8;
     }
 
-    int16_t __cdecl Colony_Empire_Base_Industry_Produced(
-        const s_colony*, int16_t, int16_t, s_colony_job_production*) {
+    int16_t Colony_Empire_Base_Industry_Produced(
+        const game::s_game_state&, const s_colony*, game::id_player, int16_t, s_colony_job_production*) {
         return 6;
     }
 
-    int16_t __cdecl Colony_Empire_Base_Research_Produced(
-        const s_colony*, int16_t, int16_t, s_colony_job_production*) {
+    int16_t Colony_Empire_Base_Research_Produced(
+        const game::s_game_state&, const s_colony*, game::id_player, int16_t, s_colony_job_production*) {
         return 4;
     }
 
-    void __cdecl Colony_Morale(s_colony*, STRBUILD::s_builder*) {
+    void Colony_Morale(const game::s_game_state&, s_colony*, STRBUILD::s_builder*) {
     }
 
-    void __cdecl Colony_Industry_Production(s_colony* colony, STRBUILD::s_builder* builder) {
+    void Colony_Industry_Production(const game::s_game_state&, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* builder) {
         if (builder != nullptr) {
-            TEST_COLONY_POP_GROWTH::services.industry_summary_colony = (int16_t)(colony - MOX::colony);
+            TEST_COLONY_POP_GROWTH::services.industry_summary_colony = static_cast<int16_t>(colony_id.id);
             STRBUILD::Cat(builder, "Industry detail");
         }
     }
 
-    void __cdecl Colony_Food_Production(s_colony*, STRBUILD::s_builder*) {
+    void Colony_Food_Production(const game::s_game_state&, game::id_colony, s_colony*, STRBUILD::s_builder*) {
     }
 
     void __cdecl Colony_Replicators(s_colony*) {
     }
 
-    void __cdecl Colony_Research_Production(s_colony* colony, STRBUILD::s_builder* builder) {
+    void Colony_Research_Production(const game::s_game_state&, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* builder) {
         if (builder != nullptr) {
-            TEST_COLONY_POP_GROWTH::services.research_summary_colony = (int16_t)(colony - MOX::colony);
+            TEST_COLONY_POP_GROWTH::services.research_summary_colony = static_cast<int16_t>(colony_id.id);
             STRBUILD::Cat(builder, "Research detail");
         }
     }
 
-    void __cdecl Colony_BC_Production(s_colony*, STRBUILD::s_builder*) {
+    void Colony_BC_Production(const game::s_game_state&, game::id_colony, s_colony*, STRBUILD::s_builder*) {
     }
 
-    void __cdecl Pass_Out_Imports(int16_t, s_colony*) {
-    }
-
-    void __cdecl Update_Player_Stats(s_player* player) {
-        TEST_COLONY_POP_GROWTH::services.stats.push_back((int16_t)(player - MOX::player));
+    void Update_Player_Stats(game::s_game_state& world, s_player* player) {
+        TEST_COLONY_POP_GROWTH::services.stats.push_back((int16_t)(player - world.players.data()));
     }
 }
 
 namespace COLONY {
     bool __cdecl Colony_Pop_Is_Annihilation_Target(
-        const s_colony*, uint32_t) {
+        const s_colony*, const s_colony_pop&) {
         return false;
     }
 
-    void __cdecl Fix_Colony_Queue(int16_t colony_idx) {
-        s_colony& colony = MOX::colony[colony_idx];
+    void Fix_Colony_Queue(s_colony& colony) {
         int destination = 0;
         for (int source = 0; source < 7; ++source) {
             if (colony.producing[source] != COLONY_PRODUCTION_NONE) {
@@ -520,56 +534,69 @@ namespace COLONY {
         while (destination < 7) {
             colony.producing[destination++] = COLONY_PRODUCTION_NONE;
         }
+        while (colony.producing[0] == COLONY_PRODUCTION_REPEAT) {
+            for (int i = 0; i < 6; ++i) colony.producing[i] = colony.producing[i + 1];
+            colony.producing[6] = COLONY_PRODUCTION_NONE;
+        }
     }
 }
 
 namespace game_random {
-    uint32_t __cdecl Random(uint32_t) {
+    uint32_t Random(game::s_game_state&, uint32_t) {
         return 1;
     }
 }
 
 namespace GEO {
+    std::span<const s_nebula> Session_Nebulas_For(const game::s_game_state&) { return {}; }
+    int32_t __cdecl Parsecs_Between_Points(int16_t x1, int16_t y1, int16_t x2, int16_t y2) {
+        return (std::abs(x1 - x2) + std::abs(y1 - y2) + 29) / 30;
+    }
     int32_t __cdecl Parsecs_Between_Stars(int16_t, int16_t) {
         return 0;
     }
 }
 
 namespace SHIPMOVE {
-    void __cdecl Update_Ship_ETAs(int16_t player) {
+    void Update_Ship_ETAs(game::s_game_state&, game::id_player player_key) {
+        int player = legacy_world::Encode_Player_Slot(player_key);
         TEST_COLONY_POP_GROWTH::services.fleet_etas.push_back(player);
     }
 
-    void __cdecl Update_All_Ship_Ranges() {
+    void Update_Ship_ETAs(game::s_game_state& state, game::id_player player, std::span<const s_nebula>) {
+        Update_Ship_ETAs(state, player);
+    }
+
+    void Update_All_Ship_Ranges(game::s_game_state&) {
         ++TEST_COLONY_POP_GROWTH::services.range_updates;
     }
 
-    bool __cdecl Star_In_Normal_Range_Of_Player(s_star_data* star, int16_t player) {
-        TEST_COLONY_POP_GROWTH::services.normal_ranges.push_back({(int16_t)(star - MOX::star), player});
+    bool Star_In_Normal_Range_Of_Player(const game::s_game_state&, const s_star_data& star, game::id_player player) {
+        TEST_COLONY_POP_GROWTH::services.normal_ranges.push_back({static_cast<int16_t>(star.id.id), static_cast<int16_t>(player.id)});
         return TEST_COLONY_POP_GROWTH::services.in_normal_range;
     }
 
-    bool __cdecl Star_In_Range_Of_Player(s_star_data* star, int16_t player, int16_t range) {
-        TEST_COLONY_POP_GROWTH::services.ranges.push_back({(int16_t)(star - MOX::star), player, range});
+    bool Star_In_Range_Of_Player(const game::s_game_state&, const s_star_data& star, game::id_player player, int16_t range) {
+        TEST_COLONY_POP_GROWTH::services.ranges.push_back({static_cast<int16_t>(star.id.id), static_cast<int16_t>(player.id), range});
         return TEST_COLONY_POP_GROWTH::services.in_range;
     }
 }
 
 namespace spy {
-    void __cdecl Bring_Home_Spies_Vs(int16_t player, int16_t target) {
-        TEST_COLONY_POP_GROWTH::services.spies_home.push_back({player, target});
+    void Bring_Home_Spies_Vs(game::s_game_state&, game::id_player player_key, game::id_player target_key) {
+        TEST_COLONY_POP_GROWTH::services.spies_home.push_back({player_key, target_key});
     }
 }
 
 namespace SHIPS {
-    void __cdecl Kill_Ship(int16_t ship) {
-        TEST_COLONY_POP_GROWTH::services.killed.push_back(ship);
-        MOX::ship[ship].status = 5;
+    void Kill_Ship(game::s_game_state& state, s_ship_data& ship) {
+        TEST_COLONY_POP_GROWTH::services.killed.push_back(test_ships::Rows(state).Row_Of(ship));
+        ship.status = 5;
     }
 }
 
 namespace MAINSCR {
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {
         ++TEST_COLONY_POP_GROWTH::services.icon_updates;
     }
 }
@@ -578,28 +605,31 @@ namespace CONTACT {
     void __cdecl Compute_Contacts() {
         ++TEST_COLONY_POP_GROWTH::services.contact_updates;
     }
+    void Compute_Contacts(game::s_game_state&) { Compute_Contacts(); }
 }
 
 namespace diplomac {
-    void __cdecl Change_Relations(int16_t amount, int16_t player, int16_t target, int16_t reason, int16_t star, int16_t extra) {
-        TEST_COLONY_POP_GROWTH::services.relations.push_back({amount, player, target, reason, star, extra});
+    void Change_Relations(game::s_game_state&, int16_t amount, game::id_player player_key, game::id_player target_key, int16_t reason, int16_t star, int16_t extra) {
+        int player = legacy_world::Encode_Player_Slot(player_key);
+        int target = legacy_world::Encode_Player_Slot(target_key);
+        TEST_COLONY_POP_GROWTH::services.relations.push_back({amount, static_cast<int16_t>(player), static_cast<int16_t>(target), reason, star, extra});
     }
 }
 
 namespace invasion {
-    void __cdecl Enforce_Population_Limits_At_Colony(s_colony* colony) {
-        TEST_COLONY_POP_GROWTH::services.population_limits.push_back((int16_t)(colony - MOX::colony));
+    void Enforce_Population_Limits_At_Colony(game::s_game_state& state, s_colony& colony) {
+        TEST_COLONY_POP_GROWTH::services.population_limits.push_back(static_cast<int16_t>(state.planets.at(colony.planet_id).colony_id.id));
     }
 }
 
 namespace maintain {
-    void __cdecl Player_Maintenance(s_player* player) {
-        TEST_COLONY_POP_GROWTH::services.maintenance.push_back((int16_t)(player - MOX::player));
+    void Player_Maintenance(game::s_game&, game::id_player player) {
+        TEST_COLONY_POP_GROWTH::services.maintenance.push_back(static_cast<int16_t>(player.id));
     }
 }
 
 namespace TEXTBOX {
-    void __cdecl Text_Box(const char* title, const char* text) {
+    void Text_Box(game::s_game&, const char* title, const char* text) {
         TEST_COLONY_POP_GROWTH::services.titles.emplace_back(title);
         TEST_COLONY_POP_GROWTH::services.texts.emplace_back(text);
     }

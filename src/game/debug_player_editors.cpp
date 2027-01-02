@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "legacy_ids.h"
 
 #if defined(ORION2RE_ENABLE_DEBUG_OVERLAY)
 #include <imgui.h>
@@ -25,7 +26,7 @@ namespace debug_game_editors {
         };
 
         s_editor_state<s_player> g_player_editor = {};
-        s_editor_state<s_antaran> g_antaran_editor = {};
+        s_editor_state<game::s_antaran_progression> g_antaran_editor = {};
         int32_t g_settler_slot = 0;
         int32_t g_tech_field = 0;
         int32_t g_tech_application = 0;
@@ -39,9 +40,9 @@ namespace debug_game_editors {
                 NETMOX::net.is_network_active != 0;
         }
 
-        bool Valid_Player_(int16_t player) {
-            return MOX::player != nullptr && player >= 0 &&
-                player < std::clamp<int16_t>(MOX::NUM_PLAYERS, 0, MAX_PLAYERS);
+        bool Valid_Player_(const game::s_game_state& world, int16_t player) {
+            return player >= 0 &&
+                player < std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
         }
 
         bool Input_S8_(const char* label, int8_t* value) {
@@ -49,9 +50,23 @@ namespace debug_game_editors {
             return ImGui::InputScalar(label, ImGuiDataType_S8, value, &step, nullptr, "%d");
         }
 
+        bool Input_S8_(const char* label, game::id_player* value) {
+            auto slot = static_cast<int8_t>(value->id);
+            if (!Input_S8_(label, &slot)) return false;
+            *value = game::id_player{static_cast<uint32_t>(slot)};
+            return true;
+        }
+
         bool Input_U8_(const char* label, uint8_t* value) {
             const uint8_t step = 1;
             return ImGui::InputScalar(label, ImGuiDataType_U8, value, &step, nullptr, "%u");
+        }
+
+        bool Input_U8_(const char* label, unaligned::field<game::owner_slot>* value) {
+            auto slot = static_cast<uint8_t>(value->get().code);
+            if (!Input_U8_(label, &slot)) return false;
+            *value = game::owner_slot{slot};
+            return true;
         }
 
         bool Input_S16_(const char* label, int16_t* value) {
@@ -71,7 +86,11 @@ namespace debug_game_editors {
 
         template <typename T>
         bool Dirty_(const s_editor_state<T>& editor) {
-            return memcmp(&editor.draft, &editor.baseline, sizeof(T)) != 0;
+            if constexpr (std::is_same_v<T, s_player>) {
+                return editor.draft != editor.baseline;
+            } else {
+                return memcmp(&editor.draft, &editor.baseline, sizeof(T)) != 0;
+            }
         }
 
         template <typename T>
@@ -84,6 +103,15 @@ namespace debug_game_editors {
                 return false;
             }
             memcpy(merged, &draft, sizeof(T));
+            return true;
+        }
+
+        template <size_t N>
+        bool Merge_Ship_Designs_(const s_ship_design (&baseline)[N], const s_ship_design (&draft)[N],
+                                 const s_ship_design (&live)[N], s_ship_design (*merged)[N]) {
+            if (std::ranges::equal(draft, baseline)) return true;
+            if (!std::ranges::equal(live, baseline) && !std::ranges::equal(live, draft)) return false;
+            std::ranges::copy(draft, *merged);
             return true;
         }
 
@@ -149,9 +177,13 @@ namespace debug_game_editors {
             MERGE_PLAYER_FIELD(current_research_application);
             MERGE_PLAYER_FIELD(got_new_app);
             MERGE_PLAYER_FIELD(ship_range);
-            MERGE_PLAYER_FIELD(ship_designs);
+            valid = Merge_Ship_Designs_(baseline.ship_designs, draft.ship_designs,
+                                        live.ship_designs, &merged->ship_designs) && valid;
             MERGE_PLAYER_FIELD(ships_built);
-            MERGE_PLAYER_FIELD(contact);
+            if (draft.contact != baseline.contact) {
+                if (live.contact != baseline.contact && live.contact != draft.contact) valid = false;
+                else merged->contact = draft.contact;
+            }
             MERGE_PLAYER_FIELD(just_established_contact);
             MERGE_PLAYER_FIELD(n_times_established_contact);
             MERGE_PLAYER_FIELD(within_range);
@@ -228,7 +260,7 @@ namespace debug_game_editors {
             MERGE_PLAYER_FIELD(war_buildup_duration);
             MERGE_PLAYER_FIELD(last_diplomacy_proposal_turn);
             MERGE_PLAYER_FIELD(diplomacy_proposal_rejection);
-            MERGE_PLAYER_FIELD(opportunity_planet_num);
+            MERGE_PLAYER_FIELD(opportunity_planet_id);
             MERGE_PLAYER_FIELD(opportunity_planet_value);
             MERGE_PLAYER_FIELD(opportunity_actual_attacker_ratio);
             MERGE_PLAYER_FIELD(temp_diplomacy_dummy1);
@@ -265,10 +297,10 @@ namespace debug_game_editors {
         }
 
         bool Merge_Antaran_(
-            const s_antaran& baseline,
-            const s_antaran& draft,
-            const s_antaran& live,
-            s_antaran* merged) {
+            const game::s_antaran_progression& baseline,
+            const game::s_antaran_progression& draft,
+            const game::s_antaran_progression& live,
+            game::s_antaran_progression* merged) {
             *merged = live;
             bool valid = true;
 #define MERGE_ANTARAN_FIELD(field) \
@@ -279,7 +311,7 @@ namespace debug_game_editors {
             MERGE_ANTARAN_FIELD(defensive_ships);
             MERGE_ANTARAN_FIELD(offensive_ships);
             MERGE_ANTARAN_FIELD(offensive_deployed);
-            MERGE_ANTARAN_FIELD(field6_0x3c);
+            MERGE_ANTARAN_FIELD(invasion_check_suppressed);
             MERGE_ANTARAN_FIELD(invasion_stardate);
             MERGE_ANTARAN_FIELD(attack_notified_mask);
             MERGE_ANTARAN_FIELD(offensive_titan_built);
@@ -310,7 +342,7 @@ namespace debug_game_editors {
                 design.computer_type < 0 || design.computer_type >= COMPUTER_COUNT ||
                 design.armor_type < 0 || design.armor_type >= ARMOR_COUNT ||
                 design.picture_num < 0 || design.picture_num > 47 ||
-                design.previous_owner > NONPLAYER_SHIP_TYPE_HYDRA) {
+                !factions::Valid_Design_Owner(design.previous_owner)) {
                 return false;
             }
             for (const s_ship_weapons& weapon : design.ship_weapon) {
@@ -324,15 +356,16 @@ namespace debug_game_editors {
             return true;
         }
 
-        bool Validate_Player_(const s_player& player) {
+        bool Validate_Player_(const game::s_game_state& world, const s_player& player) {
             if (player.name[sizeof(player.name) - 1] != '\0' ||
                 player.race_name[sizeof(player.race_name) - 1] != '\0' ||
                 player.race > 14 || player.color >= MAX_PLAYERS ||
                 player.personality >= PLAYER_PERSONALITY_COUNT ||
                 !((player.objectives <= PLAYER_OBJECTIVE_ECOLOGIST) ||
                     player.objectives == PLAYER_OBJECTIVE_HUMAN) ||
-                player.home_planet_id < -1 || player.home_planet_id >= MOX::planet_count ||
-                player.officer_for_hire < -1 || player.officer_for_hire >= MAX_LEADERS ||
+                (player.home_planet_id != game::NO_PLANET &&
+                    !world.planets.contains(player.home_planet_id)) ||
+                (player.officer_for_hire != game::NO_LEADER && player.officer_for_hire.id >= MAX_LEADERS) ||
                 player.settlers_freighted < 0 ||
                 player.settlers_freighted > MAX_FREIGHTED_SETTLERS ||
                 player.current_research_field < 0 ||
@@ -341,8 +374,8 @@ namespace debug_game_editors {
                     (uint8_t)player.current_research_application >= TECH_APP_COUNT) ||
                 (player.current_research_field != 0 &&
                     player.current_research_application == -1) ||
-                player.council_voted_for < -1 || player.council_voted_for >= MAX_PLAYERS ||
-                player.surrender_to < -1 || player.surrender_to >= MAX_PLAYERS) {
+                (player.council_voted_for != game::NO_PLAYER && player.council_voted_for.id >= MAX_PLAYERS) ||
+                (player.surrender_to != game::NO_PLAYER && player.surrender_to.id >= MAX_PLAYERS)) {
                 return false;
             }
             for (const s_ship_design& design : player.ship_designs) {
@@ -351,21 +384,19 @@ namespace debug_game_editors {
                 }
             }
             for (int32_t index = 0; index < player.settlers_freighted; ++index) {
-                const SETTLER::value_type value = player.settlers[index].val;
-                const int16_t source = SETTLER::Get_Source_Colony(value);
-                const int16_t destination = SETTLER::Get_Dest_Planet(value);
-                if ((source != SETTLER::SOURCE_COLONY_IN_TRANSIT &&
-                        (source < 0 || source >= MOX::NUM_COLONIES)) ||
-                    destination < 0 || destination >= MOX::planet_count ||
-                    SETTLER::Get_Race(value) > POP::RACE_NATIVE ||
-                    SETTLER::Get_Prof(value) > POP::PROF_SCIENTIST) {
+                const auto& settler = player.settlers[index];
+                const auto source = settler.source_colony;
+                if ((source != game::NO_COLONY && !world.colonies.contains(source)) ||
+                    !world.planets.contains(settler.destination) ||
+                    settler.race > POP::RACE_NATIVE || settler.eta > 15 ||
+                    settler.profession > POP::PROF_SCIENTIST) {
                     return false;
                 }
             }
             return true;
         }
 
-        bool Validate_Antaran_(const s_antaran& antaran) {
+        bool Validate_Antaran_(const game::s_antaran_progression& antaran) {
             if (antaran.resource_offensive < 0 || antaran.resource_defensive < 0 ||
                 antaran.offensive_titan_built > 1) {
                 return false;
@@ -380,21 +411,21 @@ namespace debug_game_editors {
             return true;
         }
 
-        void Recalculate_Player_(int16_t player_index) {
-            s_player& player = MOX::player[player_index];
+        void Recalculate_Player_(game::s_game& owner, s_player& player) {
+            auto& world = owner.world;
             for (s_ship_design& design : player.ship_designs) {
-                design.speed = static_cast<uint8_t>(INITSHIP::Get_FTL_Speed(
-                    player_index, design.ftl_type));
-                design.cost = DESIGN::Calculate_Design(
-                    player_index, &design, &design.combat_speed);
+                design.speed = static_cast<uint8_t>(INITSHIP::Get_FTL_Speed(world,
+                    factions::From_Player(player.id), design.ftl_type));
+                design.cost = DESIGN::Calculate_Design(world,
+                    player.id, &design, &design.combat_speed);
             }
-            COLCALC::Compute_All_Star_Colony_Stuff();
-            COLCALC::All_Colony_Calculations();
+            COLCALC::Compute_All_Star_Colony_Stuff(world);
+            COLCALC::All_Colony_Calculations(owner);
             COLCALC::Compute_Player_Total_Known_Tech_Cost(&player);
-            COLCALC::Update_Player_Stats(&player);
-            SHIPMOVE::Update_All_Ship_Ranges();
-            SHIPMOVE::Recalculate_All_Moving_Fleets();
-            SHIPS::Build_Ship_Icons();
+            COLCALC::Update_Player_Stats(world, &player);
+            SHIPMOVE::Update_All_Ship_Ranges(world);
+            SHIPMOVE::Recalculate_All_Moving_Fleets(world);
+            SHIPS::Build_Ship_Icons(world);
             Request_Redraw_();
         }
 
@@ -422,7 +453,7 @@ namespace debug_game_editors {
             ImGui::EndDisabled();
         }
 
-        void Draw_Identity_(s_player& player) {
+        void Draw_Identity_(const game::s_game_state& world, s_player& player) {
             ImGui::InputText("name", player.name, sizeof(player.name));
             ImGui::InputText("race_name", player.race_name, sizeof(player.race_name));
             Input_S8_("picture", &player.picture);
@@ -431,46 +462,47 @@ namespace debug_game_editors {
             Input_U8_("color", &player.color);
             Input_U8_("personality", &player.personality);
             Input_U8_("objectives", &player.objectives);
-            debug_game_widgets::Planet_Reference(
-                "home_planet_id", &player.home_planet_id);
+            auto home = player.home_planet_id;
+            if (debug_game_widgets::Planet_Reference(world, "home_planet_id", &home)) {
+                player.home_planet_id = home;
+            }
             Input_S16_("network_player_id", &player.network_player_id);
             Input_S8_("player_done_flags", &player.player_done_flags);
             ImGui::Text("dead_field: %d (unknown, read-only)", (int)player.dead_field);
         }
 
-        void Draw_Settler_(s_player& player) {
+        void Draw_Settler_(const game::s_game_state& world, s_player& player) {
             ImGui::SliderInt(
                 "Settler slot", &g_settler_slot, 0, MAX_FREIGHTED_SETTLERS - 1);
             s_settler_info& settler = player.settlers[g_settler_slot];
-            int16_t source = SETTLER::Get_Source_Colony(settler.val);
-            int16_t destination = SETTLER::Get_Dest_Planet(settler.val);
-            uint8_t race = (uint8_t)SETTLER::Get_Race(settler.val);
-            uint8_t eta = (uint8_t)SETTLER::Get_Eta(settler.val);
-            int8_t job = (int8_t)SETTLER::Get_Prof(settler.val);
-            if (Input_S16_("source_colony", &source)) {
-                SETTLER::Set_Source_Colony(&settler.val, source);
+            const auto source = settler.source_colony;
+            uint32_t source_id = source == game::NO_COLONY ? 0 : source.id;
+            auto destination = settler.destination;
+            int8_t job = static_cast<int8_t>(settler.profession);
+            if (ImGui::InputScalar("Source colony ID", ImGuiDataType_U32, &source_id)) {
+                settler.source_colony = game::id_colony{source_id};
             }
-            if (debug_game_widgets::Planet_Reference(
+            bool in_transit = source == game::NO_COLONY;
+            if (ImGui::Checkbox("In transit", &in_transit)) {
+                settler.source_colony = in_transit ? game::NO_COLONY : game::id_colony{source_id};
+            }
+            if (debug_game_widgets::Planet_Reference(world,
                     "dest_planet", &destination, false)) {
-                SETTLER::Set_Dest_Planet(&settler.val, destination);
+                settler.destination = destination;
             }
-            if (Input_U8_("race", &race)) {
-                SETTLER::Set_Race(&settler.val, race);
-            }
-            if (Input_U8_("eta", &eta)) {
-                SETTLER::Set_Eta(&settler.val, eta);
-            }
+            Input_U8_("race", &settler.race);
+            Input_U8_("eta", &settler.eta);
             if (debug_game_widgets::Enum(
                     "job", &job, k_population_jobs, 3)) {
-                SETTLER::Set_Prof(&settler.val, (POP::e_prof)job);
+                settler.profession = static_cast<uint8_t>(job);
             }
             ImGui::Text(
-                "Packed: 0x%016llX | %s",
-                (unsigned long long)settler.val,
+                "Destination ID: %u | %s",
+                settler.destination.id,
                 g_settler_slot < player.settlers_freighted ? "active" : "inactive");
         }
 
-        void Draw_Economy_(s_player& player) {
+        void Draw_Economy_(const game::s_game_state& world, s_player& player) {
             Input_S8_("research_breakthrough", &player.research_breakthrough);
             Input_U8_("tax_rate", &player.tax_rate);
             Input_S32_("bc", &player.bc);
@@ -481,7 +513,7 @@ namespace debug_game_editors {
             Read_Only_S16_("food_freighted", &player.food_freighted);
             Input_S16_("settlers_freighted", &player.settlers_freighted);
             if (ImGui::CollapsingHeader("settlers")) {
-                Draw_Settler_(player);
+                Draw_Settler_(world, player);
             }
             ImGui::SeparatorText("Calculated empire totals");
             Read_Only_S16_("total_pop", &player.total_pop);
@@ -526,7 +558,8 @@ namespace debug_game_editors {
             Input_S8_("won_council_vote", &player.won_council_vote);
             Input_U16_("player_defeated[counterparty]", &player.player_defeated[g_counterparty]);
             Input_S16_("captured_population", &player.captured_population);
-            Input_S8_("last_attacker", &player.last_attacker);
+            auto last_attacker = static_cast<int8_t>(player.last_attacker.code);
+            if (Input_S8_("last_attacker", &last_attacker)) player.last_attacker = game::owner_slot{last_attacker};
             Input_U8_("ship_design_theme", &player.ship_design_theme);
             Input_S8_("ship_special_theme", &player.ship_special_theme);
             for (int32_t index = 0; index < 4; ++index) {
@@ -603,10 +636,12 @@ namespace debug_game_editors {
                 ImGui::TreePop();
             }
             Input_S8_("picture_num", &design.picture_num);
-            Input_U8_("previous_owner", &design.previous_owner);
-            Read_Only_S16_("cost", &design.cost);
+            Input_S32_("previous_owner", &design.previous_owner.code);
+            auto cost = design.cost;
+            Read_Only_S16_("cost", &cost);
             Read_Only_U8_("combat_speed", &design.combat_speed);
-            Input_U16_("date_of_design", &design.date_of_design);
+            auto date = design.date_of_design;
+            if (Input_U16_("date_of_design", &date)) design.date_of_design = date;
             ImGui::PopID();
         }
 
@@ -631,13 +666,13 @@ namespace debug_game_editors {
             }
         }
 
-        void Draw_Strategy_(s_player& player) {
-            Input_S8_("just_established_contact", &player.just_established_contact);
+        void Draw_Strategy_(const game::s_game_state& world, s_player& player) {
+            debug_game_widgets::Player_Bitmap(world, "just_established_contact", &player.just_established_contact);
             Input_S8_("do_not_research", &player.do_not_research);
-            Input_S16_("offensive_stagepoint", &player.offensive_stagepoint);
+            debug_game_widgets::Star_Reference(world, "offensive_stagepoint", &player.offensive_stagepoint);
             Read_Only_S8_("best_ftl_drive", &player.best_ftl_drive);
             Read_Only_U8_("ship_speed", &player.ship_speed);
-            debug_game_widgets::Officer_Reference(
+            debug_game_widgets::Officer_Reference(world,
                 "officer_for_hire", &player.officer_for_hire);
             Read_Only_S16_("n_trade_pops", &player.n_trade_pops);
             Read_Only_S16_("n_research_pops", &player.n_research_pops);
@@ -652,14 +687,14 @@ namespace debug_game_editors {
             Input_S8_("failed_to_expand", &player.failed_to_expand);
         }
 
-        void Draw_Counterparty_Selector_() {
+        void Draw_Counterparty_Selector_(const game::s_game_state& world) {
             g_counterparty = std::clamp(g_counterparty, 0, MAX_PLAYERS - 1);
             ImGui::SliderInt("Counterparty slot", &g_counterparty, 0, MAX_PLAYERS - 1);
-            if (Valid_Player_((int16_t)g_counterparty)) {
-                char race_name[sizeof(MOX::player[0].race_name) + 1];
+            if (Valid_Player_(world, (int16_t)g_counterparty)) {
+                char race_name[sizeof(world.players[0].race_name) + 1];
                 strlcpy(
                     race_name,
-                    MOX::player[g_counterparty].race_name,
+                    world.players[g_counterparty].race_name,
                     sizeof(race_name));
                 ImGui::SameLine();
                 ImGui::TextUnformatted(race_name);
@@ -669,12 +704,21 @@ namespace debug_game_editors {
             }
         }
 
-        void Draw_Diplomacy_(s_player& player) {
+        void Input_Planet_Id_(const char* label, game::id_planet& field) {
+            auto id = field;
+            if (ImGui::InputScalar(label, ImGuiDataType_U32, &id.id)) field = id;
+            if (id == game::NO_PLANET) {
+                ImGui::SameLine();
+                ImGui::TextUnformatted("No planet");
+            }
+        }
+
+        void Draw_Diplomacy_(const game::s_game_state& world, s_player& player) {
 #define DIP_S8(field) Input_S8_(#field, &player.field[g_counterparty])
 #define DIP_U8(field) Input_U8_(#field, &player.field[g_counterparty])
 #define DIP_S16(field) Input_S16_(#field, &player.field[g_counterparty])
 #define DIP_S32(field) Input_S32_(#field, &player.field[g_counterparty])
-            DIP_S8(contact);
+            debug_game_widgets::Player_Bit("contact", &player.contact, g_counterparty);
             DIP_S8(n_times_established_contact);
             DIP_S8(within_range);
             DIP_S16(current_trade_agreement_level);
@@ -692,7 +736,7 @@ namespace debug_game_editors {
             DIP_S8(diplomacy_message);
             DIP_S16(diplomacy_severity);
             DIP_S16(diplomacy_value);
-            DIP_S16(diplomacy_system);
+            debug_game_widgets::Star_Reference(world, "diplomacy_system", &player.diplomacy_system[g_counterparty]);
             DIP_S16(treaty_modifier);
             DIP_S16(trade_modifier);
             DIP_S16(tech_exchange_modifier);
@@ -719,7 +763,7 @@ namespace debug_game_editors {
             DIP_S8(diplomacy_proposal_war_player);
             DIP_S32(diplomacy_proposal_exchange_max_value);
             DIP_U8(diplomacy_proposal_exchange_tech);
-            DIP_S16(diplomacy_proposal_system_bribe);
+            debug_game_widgets::Star_Reference(world, "diplomacy_proposal_system_bribe", &player.diplomacy_proposal_system_bribe[g_counterparty]);
             DIP_S16(reward_amount);
             DIP_U8(reward_tech);
             DIP_S8(reward_attack_player);
@@ -730,7 +774,7 @@ namespace debug_game_editors {
             DIP_S8(stop_blockading_duration);
             DIP_S16(last_diplomacy_proposal_turn);
             DIP_S16(diplomacy_proposal_rejection);
-            DIP_S16(opportunity_planet_num);
+            Input_Planet_Id_("opportunity_planet_id", player.opportunity_planet_id[g_counterparty]);
             DIP_S16(opportunity_planet_value);
             DIP_S32(opportunity_actual_attacker_ratio);
             DIP_S16(temp_diplomacy_dummy1);
@@ -744,7 +788,7 @@ namespace debug_game_editors {
 #undef DIP_S16
 #undef DIP_S32
             ImGui::SeparatorText("Player-wide diplomacy state");
-            Input_S16_("sneak_attack_planet", &player.sneak_attack_planet);
+            Input_Planet_Id_("sneak_attack_planet", player.sneak_attack_planet);
             Input_S8_("sneak_attack_message", &player.sneak_attack_message);
             Input_S8_("sneak_attack_player", &player.sneak_attack_player);
             Input_S8_("council_threat", &player.council_threat);
@@ -769,8 +813,8 @@ namespace debug_game_editors {
             Input_S8_("history_btns", &player.history_btns);
         }
 
-        void Draw_Map_And_Lifecycle_(s_player& player) {
-            Input_U8_("ignoring", &player.ignoring);
+        void Draw_Map_And_Lifecycle_(const game::s_game_state& world, s_player& player) {
+            debug_game_widgets::Player_Bitmap(world, "ignoring", &player.ignoring);
             Input_S8_("cheated", &player.cheated);
             Input_U16_("stardate_last_offered_hero", &player.stardate_last_offered_hero);
             Input_S8_("current_zoom_level", &player.current_zoom_level);
@@ -780,7 +824,7 @@ namespace debug_game_editors {
             Input_S8_("surrender_to", &player.surrender_to);
             Input_S16_("time_since_last_lucky_event", &player.time_since_last_lucky_event);
             Input_S8_("has_galactic_lore", &player.has_galactic_lore);
-            Input_S8_("warned_about_cheating_player", &player.warned_about_cheating_player);
+            debug_game_widgets::Player_Bitmap(world, "warned_about_cheating_player", &player.warned_about_cheating_player);
             Input_S8_("cheated_this_turn", &player.cheated_this_turn);
             Read_Only_S32_("tribute_income", &player.tribute_income);
             if (ImGui::TreeNode("filler (unknown, read-only)")) {
@@ -808,15 +852,15 @@ namespace debug_game_editors {
             }
         }
 
-        void Draw_Player_Form_(s_player& player) {
-            Draw_Counterparty_Selector_();
+        void Draw_Player_Form_(const game::s_game_state& world, s_player& player) {
+            Draw_Counterparty_Selector_(world);
             if (ImGui::BeginTabBar("player_tabs")) {
                 if (ImGui::BeginTabItem("Identity")) {
-                    Draw_Identity_(player);
+                    Draw_Identity_(world, player);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Economy")) {
-                    Draw_Economy_(player);
+                    Draw_Economy_(world, player);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Research")) {
@@ -828,11 +872,11 @@ namespace debug_game_editors {
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Strategy")) {
-                    Draw_Strategy_(player);
+                    Draw_Strategy_(world, player);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Diplomacy")) {
-                    Draw_Diplomacy_(player);
+                    Draw_Diplomacy_(world, player);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Traits/history")) {
@@ -840,28 +884,28 @@ namespace debug_game_editors {
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Map/lifecycle")) {
-                    Draw_Map_And_Lifecycle_(player);
+                    Draw_Map_And_Lifecycle_(world, player);
                     ImGui::EndTabItem();
                 }
                 ImGui::EndTabBar();
             }
         }
 
-        void Load_Player_(int16_t player) {
+        void Load_Player_(const game::s_game_state& world, int16_t player) {
             g_player_editor.index = player;
             g_player_editor.pending_index = -1;
-            g_player_editor.baseline = MOX::player[player];
+            g_player_editor.baseline = world.players[player];
             g_player_editor.draft = g_player_editor.baseline;
             g_player_editor.open = true;
             g_player_editor.focus_requested = true;
             g_counterparty = std::clamp<int32_t>(g_counterparty, 0, MAX_PLAYERS - 1);
         }
 
-        void Load_Antaran_(int16_t ignored) {
+        void Load_Antaran_(const game::s_game_state& world, int16_t ignored) {
             (void)ignored;
             g_antaran_editor.index = 0;
             g_antaran_editor.pending_index = -1;
-            g_antaran_editor.baseline = MOX::antarans;
+            g_antaran_editor.baseline = world.antarans;
             g_antaran_editor.draft = g_antaran_editor.baseline;
             g_antaran_editor.open = true;
             g_antaran_editor.focus_requested = true;
@@ -869,9 +913,10 @@ namespace debug_game_editors {
 
         template <typename T>
         void Draw_Discard_Popup_(
+            const game::s_game_state& world,
             const char* popup,
             s_editor_state<T>* editor,
-            void (*load)(int16_t)) {
+            void (*load)(const game::s_game_state&, int16_t)) {
             if (editor->discard_requested) {
                 ImGui::OpenPopup(popup);
                 editor->discard_requested = false;
@@ -883,7 +928,7 @@ namespace debug_game_editors {
                     const int16_t pending = editor->pending_index;
                     ImGui::CloseCurrentPopup();
                     if (pending >= 0) {
-                        load(pending);
+                        load(world, pending);
                     } else {
                         editor->open = false;
                     }
@@ -898,8 +943,9 @@ namespace debug_game_editors {
             }
         }
 
-        void Draw_Player_Editor_() {
-            if (!g_player_editor.open || !Valid_Player_(g_player_editor.index)) {
+        void Draw_Player_Editor_(game::s_game& owner) {
+            auto& world = owner.world;
+            if (!g_player_editor.open || !Valid_Player_(world, g_player_editor.index)) {
                 g_player_editor.open = false;
                 return;
             }
@@ -914,34 +960,34 @@ namespace debug_game_editors {
             if (ImGui::Begin(title, &open)) {
                 int32_t selected_player = g_player_editor.index;
                 const int32_t player_count = std::clamp<int16_t>(
-                    MOX::NUM_PLAYERS, 0, MAX_PLAYERS);
+                    world.player_count, 0, MAX_PLAYERS);
                 ImGui::BeginDisabled(Dirty_(g_player_editor));
                 if (player_count > 0 && ImGui::SliderInt("Player", &selected_player, 0, player_count - 1) &&
                     selected_player != g_player_editor.index) {
-                    Load_Player_((int16_t)selected_player);
+                    Load_Player_(world, (int16_t)selected_player);
                 }
                 ImGui::EndDisabled();
-                Draw_Player_Form_(g_player_editor.draft);
+                Draw_Player_Form_(world, g_player_editor.draft);
                 ImGui::Separator();
                 const bool dirty = Dirty_(g_player_editor);
-                const bool valid = Validate_Player_(g_player_editor.draft);
+                const bool valid = Validate_Player_(world, g_player_editor.draft);
                 s_player merged;
                 const bool mergeable = Merge_Player_(
                     g_player_editor.baseline,
                     g_player_editor.draft,
-                    MOX::player[g_player_editor.index],
+                    world.players[g_player_editor.index],
                     &merged);
                 ImGui::BeginDisabled(
                     !dirty || !valid || !mergeable || Network_Game_());
                 if (ImGui::Button("Save")) {
-                    MOX::player[g_player_editor.index] = merged;
-                    Recalculate_Player_(g_player_editor.index);
-                    Load_Player_(g_player_editor.index);
+                    world.players[g_player_editor.index] = merged;
+                    Recalculate_Player_(owner, world.players[g_player_editor.index]);
+                    Load_Player_(world, g_player_editor.index);
                 }
                 ImGui::EndDisabled();
                 ImGui::SameLine();
                 if (ImGui::Button("Reload live")) {
-                    Load_Player_(g_player_editor.index);
+                    Load_Player_(world, g_player_editor.index);
                 }
                 ImGui::SameLine();
                 if (ImGui::Button("Close")) {
@@ -968,10 +1014,10 @@ namespace debug_game_editors {
                 open = true;
             }
             g_player_editor.open = open;
-            Draw_Discard_Popup_("Discard player changes?", &g_player_editor, Load_Player_);
+            Draw_Discard_Popup_(world, "Discard player changes?", &g_player_editor, Load_Player_);
         }
 
-        void Draw_Antaran_Form_(s_antaran& antaran) {
+        void Draw_Antaran_Form_(game::s_game_state& world, game::s_antaran_progression& antaran) {
             Input_S16_("attack_pressure", &antaran.attack_pressure);
             Input_S16_("resource_offensive", &antaran.resource_offensive);
             Input_S16_("resource_defensive", &antaran.resource_defensive);
@@ -997,26 +1043,28 @@ namespace debug_game_editors {
                 ImGui::EndTable();
             }
             ImGui::Text(
-                "field6_0x3c: 0x%02X (unknown, read-only)",
-                (unsigned)antaran.field6_0x3c);
+                "Invasion check: %s (0x%02X, read-only)",
+                antaran.invasion_check_suppressed ? "suppressed" : "allowed",
+                (unsigned)antaran.invasion_check_suppressed);
             Input_S32_("invasion_stardate", &antaran.invasion_stardate);
-            Input_U8_("attack_notified_mask", &antaran.attack_notified_mask);
+            debug_game_widgets::Player_Bitmap(world, "attack_notified_mask", &antaran.attack_notified_mask);
             Input_U8_("offensive_titan_built", &antaran.offensive_titan_built);
             Input_U8_(
                 "offensive_limit_exhausted_mask",
                 &antaran.offensive_limit_exhausted_mask);
             ImGui::SeparatorText("Calculated live values");
             ImGui::TextUnformatted("These values update after the draft is saved.");
-            ImGui::Text("Total resources: %d", (int)antarans::Antaran_Total_Resources());
-            ImGui::Text("Offensive force: %d", (int)antarans::Antaran_Offensive_Force());
-            ImGui::Text("Defensive force: %d", (int)antarans::Antaran_Defensive_Force());
-            ImGui::Text("Next offensive size: %d", (int)antarans::Next_Antaran_Ship_Size());
+            const auto& fleet = world.antarans;
+            ImGui::Text("Total resources: %d", (int)antarans::Antaran_Total_Resources(fleet));
+            ImGui::Text("Offensive force: %d", (int)antarans::Antaran_Offensive_Force(fleet));
+            ImGui::Text("Defensive force: %d", (int)antarans::Antaran_Defensive_Force(fleet));
+            ImGui::Text("Next offensive size: %d", (int)antarans::Next_Antaran_Ship_Size(fleet));
             ImGui::Text(
                 "Should attack: %s",
-                antarans::Antarans_Should_Attack() ? "yes" : "no");
+                antarans::Antarans_Should_Attack(world) ? "yes" : "no");
         }
 
-        void Draw_Antaran_Editor_() {
+        void Draw_Antaran_Editor_(game::s_game_state& world) {
             if (!g_antaran_editor.open) {
                 return;
             }
@@ -1027,27 +1075,27 @@ namespace debug_game_editors {
             ImGui::SetNextWindowSize(ImVec2(620.0f, 520.0f), ImGuiCond_FirstUseEver);
             bool open = true;
             if (ImGui::Begin("Antaran Editor", &open)) {
-                Draw_Antaran_Form_(g_antaran_editor.draft);
+                Draw_Antaran_Form_(world, g_antaran_editor.draft);
                 ImGui::Separator();
                 const bool dirty = Dirty_(g_antaran_editor);
                 const bool valid = Validate_Antaran_(g_antaran_editor.draft);
-                s_antaran merged;
+                game::s_antaran_progression merged;
                 const bool mergeable = Merge_Antaran_(
                     g_antaran_editor.baseline,
                     g_antaran_editor.draft,
-                    MOX::antarans,
+                    world.antarans,
                     &merged);
                 ImGui::BeginDisabled(
                     !dirty || !valid || !mergeable || Network_Game_());
                 if (ImGui::Button("Save")) {
-                    MOX::antarans = merged;
-                    Load_Antaran_(0);
+                    world.antarans = merged;
+                    Load_Antaran_(world, 0);
                     Request_Redraw_();
                 }
                 ImGui::EndDisabled();
                 ImGui::SameLine();
                 if (ImGui::Button("Reload live")) {
-                    Load_Antaran_(0);
+                    Load_Antaran_(world, 0);
                 }
                 ImGui::SameLine();
                 if (ImGui::Button("Close")) {
@@ -1074,22 +1122,23 @@ namespace debug_game_editors {
                 open = true;
             }
             g_antaran_editor.open = open;
-            Draw_Discard_Popup_(
+            Draw_Discard_Popup_(world,
                 "Discard Antaran changes?", &g_antaran_editor, Load_Antaran_);
         }
 
         void Draw_(const debug_overlay::s_panel_context& context) {
-            (void)context;
-            Draw_Player_Editor_();
-            Draw_Antaran_Editor_();
+            Draw_Player_Editor_(context.owner);
+            Draw_Antaran_Editor_(context.owner.world);
         }
 
         debug_overlay::s_screen_panel_registration g_registration(
             debug_overlay::k_all_screens, Draw_);
     } // namespace
 
-    void Open_Player(int16_t player_index) {
-        if (!Valid_Player_(player_index)) {
+    void Open_Player(const game::s_game_state& world, game::id_player player) {
+        if (player.id >= MAX_PLAYERS) return;
+        const auto player_index = static_cast<int16_t>(player.id);
+        if (!Valid_Player_(world, player_index)) {
             return;
         }
         if (g_player_editor.open && g_player_editor.index == player_index) {
@@ -1101,24 +1150,23 @@ namespace debug_game_editors {
             g_player_editor.discard_requested = true;
             return;
         }
-        Load_Player_(player_index);
+        Load_Player_(world, player_index);
     }
 
-    void Open_Antaran() {
+    void Open_Antaran(const game::s_game_state& world) {
         if (g_antaran_editor.open) {
             g_antaran_editor.focus_requested = true;
             return;
         }
-        Load_Antaran_(0);
+        Load_Antaran_(world, 0);
     }
 } // namespace debug_game_editors
 #else
 namespace debug_game_editors {
-    void Open_Player(int16_t player_index) {
-        (void)player_index;
+    void Open_Player(const game::s_game_state&, game::id_player) {
     }
 
-    void Open_Antaran() {
+    void Open_Antaran(const game::s_game_state&) {
     }
 } // namespace debug_game_editors
 #endif

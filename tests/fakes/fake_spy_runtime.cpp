@@ -1,49 +1,35 @@
 #include "pch.h"
 
 namespace {
-    s_player players[3];
-    s_leader_data leaders[MAX_LEADERS];
-    uint8_t spies[3][3];
     uint32_t random_results[16];
     uint32_t random_bounds[16];
     int random_result_count;
     int random_call_count;
+    bool use_seeded_random;
     int16_t level_leaders[MAX_LEADERS];
     int level_call_count;
 }
 
 namespace TEST_SPY {
-    void Reset_() {
-        memset(players, 0, sizeof(players));
-        memset(leaders, 0, sizeof(leaders));
-        memset(spies, 0, sizeof(spies));
+    void Reset_(game::s_game_state& world) {
+        world.player_count = 3;
+        for (int i = 0; i < 3; ++i) {
+            world.first_message[i] = i * 4;
+            world.message_capacity[i] = 4;
+        }
         memset(random_results, 0, sizeof(random_results));
         memset(random_bounds, 0, sizeof(random_bounds));
         memset(level_leaders, 0, sizeof(level_leaders));
         random_result_count = 0;
         random_call_count = 0;
+        use_seeded_random = false;
         level_call_count = 0;
         for (int index = 0; index < MAX_LEADERS; ++index) {
-            leaders[index].player_index = -1;
+            world.leaders.at(index).id = game::id_leader{static_cast<uint32_t>(index)};
+            world.leaders.at(index).employer = game::NO_PLAYER;
         }
-        players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_FEUDAL;
+        world.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_FEUDAL;
         spy::spy_tech_bonus = {10, 0, 5, 10, 10, 10};
-    }
-
-    s_player* Player_() {
-        return &players[0];
-    }
-
-    s_player* Player_(int index) {
-        return &players[index];
-    }
-
-    s_leader_data* Leader_(int index) {
-        return &leaders[index];
-    }
-
-    void Set_Assassin_Spies_(uint8_t count) {
-        spies[1][0] = count;
     }
 
     void Set_Random_Results_(const uint32_t* values, int count) {
@@ -54,6 +40,8 @@ namespace TEST_SPY {
     int Random_Call_Count_() {
         return random_call_count;
     }
+
+    void Use_Seeded_Random_() { use_seeded_random = true; }
 
     uint32_t Random_Bound_(int index) {
         return random_bounds[index];
@@ -67,32 +55,28 @@ namespace TEST_SPY {
         return level_leaders[index];
     }
 
-    uint8_t Assassin_Spies_() {
-        return spies[1][0];
-    }
 }
 
 namespace MOX {
-    s_player* player = players;
-    s_leader_data* leaders = ::leaders;
-    int16_t NUM_PLAYERS = 3;
+
 }
 
 namespace COLCALC {
-    uint8_t __cdecl Leader_At_Anomaly(s_leader_data*) {
+    uint8_t Leader_At_Anomaly(const game::s_game_state&, const s_leader_data*) {
         return 0;
     }
 }
 
 namespace OFFICER {
-    int16_t __cdecl Owned_Officer_Level(int16_t leader_idx) {
-        level_leaders[level_call_count++] = leader_idx;
+    int16_t Owned_Officer_Level(const game::s_game_state&, game::id_leader leader) {
+        level_leaders[level_call_count++] = leader_slots::Encode(leader);
         return 0;
     }
 }
 
 namespace game_random {
-    uint32_t __cdecl Random(uint32_t bound) {
+    uint32_t Random(game::s_game_state& world, uint32_t bound) {
+        if (use_seeded_random) return Random_From_Seed(world.random_seed, bound);
         random_bounds[random_call_count] = bound;
         if (random_call_count >= random_result_count) {
             ++random_call_count;
@@ -103,16 +87,12 @@ namespace game_random {
 }
 
 namespace BILL {
-    int16_t __cdecl Get_Their_Spy_Number(int16_t player_idx, int16_t enemy_idx) {
-        return spies[player_idx][enemy_idx];
+    int16_t Get_Their_Spy_Number(const game::s_game_state& state, game::id_player player, game::id_player enemy) {
+        return state.players[player.id].spies[enemy.id] & spy::MAX_SPIES_PER_TARGET;
     }
 
-    void __cdecl Set_Their_Spy_Number(int16_t player_idx, int16_t enemy_idx, int16_t count) {
-        spies[player_idx][enemy_idx] = (uint8_t)count;
-    }
-}
-
-namespace MSG_ {
-    void __cdecl Add_Msg(s_MSG, int16_t) {
+    void Set_Their_Spy_Number(game::s_game_state& state, game::id_player player, game::id_player enemy, int16_t count) {
+        auto& entry = state.players[player.id].spies[enemy.id];
+        entry = (entry & ~spy::MAX_SPIES_PER_TARGET) | (count & spy::MAX_SPIES_PER_TARGET);
     }
 }

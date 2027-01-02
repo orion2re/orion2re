@@ -1,7 +1,8 @@
 #include "pch.h"
 
 namespace COMBAT1 {
-    void __cdecl Seeking_Missiles(int16_t player_idx, bool time_warp_only) {
+    void Seeking_Missiles(game::s_game& owner, game::owner_slot side, bool time_warp_only) {
+        const auto player_idx = side.code;
         int16_t resolved_missile_idx[MAX_COMBAT_FLYERS];
         int16_t resolved_target_idx[MAX_COMBAT_FLYERS];
         int16_t is_finished;
@@ -10,16 +11,16 @@ namespace COMBAT1 {
 
         if (CMBTMIS::smarter_fighter_retargeting && !time_warp_only) {
             for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
-                const s_missile& fighter = MOX::missile[i];
+                const s_missile& fighter = owner.Combat().missile[i];
                 if (fighter.type <= WEAPON_NO_WEAPONS || fighter.quantity <= 0 ||
                     fighter.fighter_count <= 0 ||
-                    (MOX::combat_init == 0 && fighter.owner == player_idx) ||
+                    (MOX::combat_init == 0 && fighter.owner.get() == side) ||
                     TECHDATA::weapons[fighter.type].type != WEAPON_TYPE_FIGHTER ||
                     (!fighter.target_is_missile &&
                         fighter.target_unit_idx == fighter.source_unit_idx)) {
                     continue;
                 }
-                CMBTMIS::Reconsider_Fighter_Target(i);
+                CMBTMIS::Reconsider_Fighter_Target(owner.world, owner.Combat(), i);
             }
         }
 
@@ -31,7 +32,7 @@ namespace COMBAT1 {
                 int16_t screen_updated = 0;
 
                 for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
-                    s_missile* missile = &MOX::missile[i];
+                    s_missile* missile = &owner.Combat().missile[i];
                     int16_t target_idx = missile->target_unit_idx;
                     const bool target_is_missile = missile->target_is_missile != 0;
 
@@ -52,26 +53,26 @@ namespace COMBAT1 {
                         if (missile->fighter_count == -1) {
                             continue;
                         }
-                    } else if ((target_is_missile ? MOX::missile[target_idx].owner
-                                                  : MOX::combat_data[target_idx].owner) != player_idx) {
-                        if (player_idx != MOX::combat_defender_player || missile->source_unit_idx != target_idx ||
-                            MOX::combat_data[missile->source_unit_idx].owner == player_idx) {
+                    } else if ((target_is_missile ? owner.Combat().missile[target_idx].owner.get().code
+                                                  : owner.Combat().combat_data[target_idx].owner.code) != player_idx) {
+                        if (player_idx != owner.Combat().defending_faction.code || missile->source_unit_idx != target_idx ||
+                            owner.Combat().combat_data[missile->source_unit_idx].owner.code == player_idx) {
                             continue;
                         }
                     }
 
                     if (!target_is_missile) {
-                        COMBINIT::Ship_Center_Offsets(target_idx, &target_x, &target_y);
-                        target_x += MOX::combat_data[target_idx].x * 20;
-                        target_y += MOX::combat_data[target_idx].y * 20;
+                        COMBINIT::Ship_Center_Offsets(owner.world, owner.Combat(), target_idx, &target_x, &target_y);
+                        target_x += owner.Combat().combat_data[target_idx].x * 20;
+                        target_y += owner.Combat().combat_data[target_idx].y * 20;
                     } else {
-                        target_x = MOX::missile[target_idx].x;
-                        target_y = MOX::missile[target_idx].y;
+                        target_x = owner.Combat().missile[target_idx].x;
+                        target_y = owner.Combat().missile[target_idx].y;
                     }
 
-                    uint8_t resolve_flag = CMBTMIS::Move_Missile(i, target_x, target_y, missile->speed);
+                    uint8_t resolve_flag = CMBTMIS::Move_Missile(owner.Combat(), owner, i, target_x, target_y, missile->speed);
 
-                    if (CMBTMIS::Missile_On_Combat_Screen(i)) {
+                    if (CMBTMIS::Missile_On_Combat_Screen(owner.Combat(), i)) {
                         screen_updated = 1;
                     }
 
@@ -90,43 +91,43 @@ namespace COMBAT1 {
 
                 if (screen_updated != 0) {
                     video::Set_Page_Off();
-                    CMBTDRW1::Draw_Main_Combat_Screen();
-                    RUSS::Mox_Sync_Update();
+                    CMBTDRW1::Draw_Main_Combat_Screen(owner);
+                    RUSS::Mox_Sync_Update(owner);
                 }
 
                 for (int16_t j = 0; j < resolve_count; ++j) {
                     int16_t m_idx = resolved_missile_idx[j];
                     int16_t t_idx = resolved_target_idx[j];
-                    s_missile* missile = &MOX::missile[m_idx];
+                    s_missile* missile = &owner.Combat().missile[m_idx];
 
                     if (missile->target_unit_idx == t_idx) {
                         if (missile->target_is_missile != 0) {
-                            target_x = MOX::missile[t_idx].x;
-                            target_y = MOX::missile[t_idx].y;
-                            CMBTMIS::Resolve_Missile(
+                            target_x = owner.Combat().missile[t_idx].x;
+                            target_y = owner.Combat().missile[t_idx].y;
+                            CMBTMIS::Resolve_Missile(owner,
                                 m_idx, target_x, target_y, true);
                             continue;
                         }
 
-                        s_combat_data* target_ship = &MOX::combat_data[t_idx];
+                        s_combat_data* target_ship = &owner.Combat().combat_data[t_idx];
                         if (target_ship->unit_status == 0) {
-                            int16_t owner = CMBTMIS::Missile_Owner(m_idx);
-                            if (owner != target_ship->owner || missile->source_unit_idx == t_idx) {
-                                COMBINIT::Ship_Center_Offsets(t_idx, &target_x, &target_y);
+                            int16_t missile_owner = CMBTMIS::Missile_Owner(owner.Combat(), m_idx).code;
+                            if (missile_owner != target_ship->owner.code || missile->source_unit_idx == t_idx) {
+                                COMBINIT::Ship_Center_Offsets(owner.world, owner.Combat(), t_idx, &target_x, &target_y);
                                 target_x += target_ship->x * 20;
                                 target_y += target_ship->y * 20;
-                                MOX::cur_ship = t_idx;
-                                CMBTMIS::Resolve_Missile(
+                                owner.Combat().cur_ship = t_idx;
+                                CMBTMIS::Resolve_Missile(owner,
                                     m_idx, target_x, target_y, true);
                             } else {
-                                CMBTMIS::Kill_Missile(m_idx);
+                                CMBTMIS::Kill_Missile(owner.world, owner.Combat(), m_idx);
                             }
                         } else {
                             if (CMBTMIS::smarter_fighter_retargeting &&
                                 TECHDATA::weapons[missile->type].type == WEAPON_TYPE_FIGHTER) {
-                                CMBTMIS::Retarget_Missile(m_idx);
+                                CMBTMIS::Retarget_Missile(owner.world, owner.Combat(), m_idx);
                             } else {
-                                CMBTMIS::Kill_Missile(m_idx);
+                                CMBTMIS::Kill_Missile(owner.world, owner.Combat(), m_idx);
                             }
                         }
                     }
@@ -135,7 +136,7 @@ namespace COMBAT1 {
         }
 
         for (int16_t k = 0; k < MAX_COMBAT_FLYERS; ++k) {
-            s_missile* missile = &MOX::missile[k];
+            s_missile* missile = &owner.Combat().missile[k];
             int16_t target_idx = missile->target_unit_idx;
 
             if (missile->type < 1 || TECHDATA::weapons[missile->type].type == WEAPON_TYPE_FIGHTER ||
@@ -146,9 +147,9 @@ namespace COMBAT1 {
             } else {
                 bool should_increment = false;
                 if (MOX::combat_init == 0) {
-                    if (MOX::combat_data[target_idx].owner != player_idx) {
-                        if (player_idx == MOX::combat_defender_player && missile->source_unit_idx == target_idx &&
-                            MOX::combat_data[missile->source_unit_idx].owner != player_idx) {
+                    if (owner.Combat().combat_data[target_idx].owner.code != player_idx) {
+                        if (player_idx == owner.Combat().defending_faction.code && missile->source_unit_idx == target_idx &&
+                            owner.Combat().combat_data[missile->source_unit_idx].owner.code != player_idx) {
                             should_increment = true;
                         }
                     } else {

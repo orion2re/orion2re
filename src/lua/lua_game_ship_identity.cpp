@@ -5,99 +5,83 @@
 namespace orion2re::lua::game {
     namespace {
 
-        uint64_t ship_generations_[MAX_SHIPS];
-        thread_local uint64_t* scoped_ship_generations_ = nullptr;
+        constexpr size_t ship_generation_bytes = MAX_SHIPS * sizeof(uint64_t);
+        uint64_t ship_world_ = 1;
+        uint64_t last_ship_world_ = 1;
 
-        uint64_t* Ship_Generations() {
-            return scoped_ship_generations_ == nullptr
-                ? ship_generations_
-                : scoped_ship_generations_;
+        size_t Ship_Generation_Count(const ::game::s_game_state& world) {
+            return world.ship_slots.size() > MAX_SHIPS ? 0 : world.ship_slots.size();
         }
 
     } // namespace
 
-    s_ship_generation_scope::s_ship_generation_scope(uint64_t* generations)
-        : previous_(scoped_ship_generations_) {
-        scoped_ship_generations_ = generations;
+    uint64_t Ship_World() {
+        return ship_world_;
     }
 
-    s_ship_generation_scope::~s_ship_generation_scope() {
-        scoped_ship_generations_ = previous_;
+    uint64_t Reserve_Ship_World() { return ++last_ship_world_; }
+
+    void Advance_Ship_World() { ship_world_ = Reserve_Ship_World(); }
+
+    void Restore_Ship_World(uint64_t world) {
+        ship_world_ = world;
     }
 
-    void Reset_Ship_Generations() {
-        memset(Ship_Generations(), 0, sizeof(ship_generations_));
+    void Reset_Ship_Generations(::game::s_game_state& world) {
+        world.ship_generations.fill(0);
     }
 
-    bool Advance_Ship_Generation(int16_t ship_id) {
+    bool Advance_Ship_Generation(::game::s_game_state& world, int16_t ship_id) {
+        auto& generations = world.ship_generations;
         if (ship_id < 0 || ship_id >= MAX_SHIPS ||
-            Ship_Generations()[ship_id] == UINT64_MAX) {
+            generations[ship_id] == UINT64_MAX) {
             return false;
         }
-        ++Ship_Generations()[ship_id];
+        ++generations[ship_id];
         return true;
     }
 
-    uint64_t Ship_Generation(int16_t ship_id) {
+    uint64_t Ship_Generation(const ::game::s_game_state& world, int16_t ship_id) {
         return ship_id < 0 || ship_id >= MAX_SHIPS
             ? 0
-            : Ship_Generations()[ship_id];
+            : world.ship_generations[ship_id];
     }
 
-    size_t Ship_Generation_Count() {
-        return MOX::NUM_SHIPS < 0 || MOX::NUM_SHIPS > MAX_SHIPS
-            ? 0
-            : static_cast<size_t>(MOX::NUM_SHIPS);
-    }
-
-    bool Capture_Ship_Generations(
-        uint64_t* generations, size_t capacity, size_t* count) {
-        if (generations == nullptr || count == nullptr ||
-            Ship_Generation_Count() > capacity) {
-            return false;
-        }
-        *count = Ship_Generation_Count();
-        memcpy(generations,
-            Ship_Generations(),
-            *count * sizeof(ship_generations_[0]));
-        return true;
-    }
-
-    bool Restore_Ship_Generations(
+    bool Restore_Ship_Generations(::game::s_game_state& world,
         const uint64_t* generations, size_t count) {
         if ((count != 0 && generations == nullptr) || count > MAX_SHIPS ||
-            count != Ship_Generation_Count()) {
+            count != Ship_Generation_Count(world)) {
             return false;
         }
-        Reset_Ship_Generations();
-        memcpy(Ship_Generations(),
+        Reset_Ship_Generations(world);
+        memcpy(world.ship_generations.data(),
             generations,
-            count * sizeof(ship_generations_[0]));
+            count * sizeof(uint64_t));
         return true;
     }
 
-    bool Capture_Ship_Generation_State(
+    bool Capture_Ship_Generation_State(const ::game::s_game_state& world,
         uint64_t* generations, size_t count) {
         if (generations == nullptr || count != MAX_SHIPS) {
             return false;
         }
-        memcpy(generations, Ship_Generations(), sizeof(ship_generations_));
+        memcpy(generations, world.ship_generations.data(), ship_generation_bytes);
         return true;
     }
 
-    bool Restore_Ship_Generation_State(
+    bool Restore_Ship_Generation_State(::game::s_game_state& world,
         const uint64_t* generations, size_t count) {
         if (generations == nullptr || count != MAX_SHIPS) {
             return false;
         }
-        memcpy(Ship_Generations(), generations, sizeof(ship_generations_));
+        memcpy(world.ship_generations.data(), generations, ship_generation_bytes);
         return true;
     }
 
-    void Restore_Legacy_Ship_Generations() {
-        Reset_Ship_Generations();
-        for (size_t index = 0; index < Ship_Generation_Count(); ++index) {
-            Ship_Generations()[index] = 1;
+    void Restore_Legacy_Ship_Generations(::game::s_game_state& world) {
+        Reset_Ship_Generations(world);
+        for (size_t index = 0; index < Ship_Generation_Count(world); ++index) {
+            world.ship_generations[index] = 1;
         }
     }
 

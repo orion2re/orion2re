@@ -1,7 +1,6 @@
 #include "pch.h"
 
 namespace {
-    s_colony colonies[MAX_COLONIES];
     char help_message[] = "help";
     char planet_name[] = "Planet";
 }
@@ -9,54 +8,40 @@ namespace {
 namespace TEST_COLMOVE {
     int16_t help_call_count;
     int16_t settle_call_count;
+    int16_t confirmation_count;
+    bool accept_transfer;
+    bool advance_date_on_confirmation;
+    std::vector<int16_t> transfer_delays;
 
     void Reset_() {
-        memset(colonies, 0, sizeof(colonies));
         memset(&MOX::settings, 0, sizeof(MOX::settings));
         help_call_count = 0;
         settle_call_count = 0;
-        COLMOVE::cluster_colony_n = -1;
+        confirmation_count = 0;
+        accept_transfer = true;
+        advance_date_on_confirmation = false;
+        transfer_delays.clear();
+        COLMOVE::cluster_colony_n = game::NO_COLONY;
         COLMOVE::native_population_transfer = false;
     }
 }
 
 namespace MOX {
-    s_colony* colony = colonies;
     s_settings settings;
 }
 
 namespace COLONY {
     uint8_t full_draw;
 
-    int16_t __cdecl Pop_To_Pop_State(int16_t, int16_t) {
+    int16_t __cdecl Pop_To_Pop_State(const s_colony_pop&) {
         return 0;
     }
 
-    int16_t __cdecl Sum_Colonists(
-            int16_t colony_idx,
-            int16_t job,
-            int16_t,
-            int16_t,
-            int16_t,
-            int16_t) {
-        int16_t count = 0;
-        const s_colony& colony = MOX::colony[colony_idx];
-
-        for (int16_t i = 0; i < colony.n_pops; ++i) {
-            const uint32_t pop = colony.pop[i];
-            if (POP::Is_Assigned(pop) && (int16_t)POP::Get_Prof(pop) == job) {
-                ++count;
-            }
-        }
-
-        return count;
-    }
-
-    s_animation_header* __cdecl C_Anims(int16_t) {
+    s_animation_header* C_Anims(game::s_game&, int16_t) {
         return nullptr;
     }
 
-    s_animation_header* __cdecl Colony_Pop_Anim(int16_t, int16_t) {
+    s_animation_header* Colony_Pop_Anim(const game::s_game_state&, const s_colony&, int16_t) {
         return nullptr;
     }
 
@@ -68,7 +53,7 @@ namespace COLONY {
         return help_message;
     }
 
-    char* __cdecl Pop_Race_String(int16_t, int16_t) {
+    const char* Pop_Race_String(const game::s_game_state&, game::id_colony, int16_t) {
         return help_message;
     }
 
@@ -79,13 +64,13 @@ namespace COLONY {
     void __cdecl Reset_Mouse_Picture() {
     }
 
-    void __cdecl Clear_Mouse_Picture() {
+    void Clear_Mouse_Picture(const game::s_game_state&) {
     }
 
-    void __cdecl Col_Calc_Wrapper(int16_t) {
+    void Col_Calc_Wrapper(game::s_game&, game::id_colony) {
     }
 
-    void __cdecl Reset_Field_Mode() {
+    void Reset_Field_Mode(game::s_game&) {
     }
 }
 
@@ -96,12 +81,14 @@ namespace ESTRINGS {
 }
 
 namespace GENDRAW {
-    void __cdecl Help(const char*) {
+    void Message_Box(game::s_game&, const char*) {
         ++TEST_COLMOVE::help_call_count;
     }
 
-    int16_t __cdecl Do_Confirmation_Box(const char*) {
-        return 1;
+    int16_t Do_Confirmation_Box(game::s_game& owner, const char*) {
+        ++TEST_COLMOVE::confirmation_count;
+        if (TEST_COLMOVE::advance_date_on_confirmation) ++owner.world.stardate;
+        return TEST_COLMOVE::accept_transfer;
     }
 }
 
@@ -117,40 +104,50 @@ namespace HAROLD {
 }
 
 namespace COLCALC {
-    void __cdecl Colony_Calculation(int16_t) {
+    void Recalculate_Colony_And_Player(game::s_game_state&, game::id_colony) {
+    }
+
+    void Recalculate_Colony_And_Player(game::s_game&, game::id_colony) {
     }
 }
 
 namespace HACCESS {
-    char* __cdecl Get_Planet_Name(int16_t) {
+    char* Get_Planet_Name(const game::s_game_state&, game::id_planet) {
         return planet_name;
     }
 }
 
 namespace SETTLER {
     void __cdecl Pop_Tries_To_Settle(
-            s_colony*,
+            const game::s_game_state&,
+            game::id_colony,
             int16_t,
-            s_colony*,
+            game::id_colony,
             s_settler_settle_result* result) {
         memset(result, 0, sizeof(*result));
         result->can_settle = 1;
+        const auto completed = TEST_COLMOVE::settle_call_count;
+        if (completed < std::ssize(TEST_COLMOVE::transfer_delays)) {
+            const auto delay = TEST_COLMOVE::transfer_delays[completed];
+            result->can_settle = delay >= 0;
+            if (delay >= 0) result->eta_turns = delay;
+        }
     }
 
-    void __cdecl Settle_Pop(s_colony* source_colony, int16_t pop_idx, s_colony* destination_colony) {
+    void Settle_Pop(game::s_game_state& world, game::id_colony source_id,
+        int16_t pop_idx, game::id_colony destination_id) {
+        auto* source_colony = &world.colonies.at(source_id);
+        auto* destination_colony = &world.colonies.at(destination_id);
         destination_colony->pop[destination_colony->n_pops] = source_colony->pop[pop_idx];
+        destination_colony->pop[destination_colony->n_pops].assigned = true;
         ++destination_colony->n_pops;
-
-        for (int16_t i = pop_idx; i + 1 < source_colony->n_pops; ++i) {
-            source_colony->pop[i] = source_colony->pop[i + 1];
-        }
-
         --source_colony->n_pops;
+        source_colony->pop[pop_idx] = source_colony->pop[source_colony->n_pops];
         ++TEST_COLMOVE::settle_call_count;
     }
 }
 
 namespace TEXTBOX {
-    void __cdecl Text_Box(const char*, const char*) {
+    void Text_Box(game::s_game&, const char*, const char*) {
     }
 }

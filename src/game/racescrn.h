@@ -34,8 +34,7 @@ struct s_racescrn_mouse_group {
 
 struct s_racescrn_race_display {
     int16_t list_idx;
-    int16_t player_idx;
-    struct s_player* player;
+    game::id_player player;
     int16_t race;
     int8_t is_empty_slot;
     int8_t is_eliminated;
@@ -103,7 +102,7 @@ namespace RACESCRN {
      *  @param race_displays Output display array.
      *  @param agent_group Output icon group for unassigned agents.
      */
-    void __cdecl Init_Race_Display_Data(s_racescrn_race_display* race_displays, s_racescrn_mouse_group* agent_group);
+    void Init_Race_Display_Data(game::s_game_state& world, s_racescrn_race_display* race_displays, s_racescrn_mouse_group* agent_group);
 
     /** Recomputes spacing and extents for an icon group.
      *  @param group Group to update.
@@ -120,11 +119,11 @@ namespace RACESCRN {
     /** Draws the race portraits and banner frames for each active display slot.
      *  @param race_displays Display array to render.
      */
-    void __cdecl Draw_Race_Photos(s_racescrn_race_display* race_displays);
+    void Draw_Race_Photos(const game::s_game_state& world, s_racescrn_race_display* race_displays);
     /** Draws player names, treaty text, and spy/agent bonus text for each display slot.
      *  @param display Display array to render.
      */
-    void __cdecl Draw_Race_Text(s_racescrn_race_display* display);
+    void Draw_Race_Text(game::s_game_state& world, s_racescrn_race_display* display);
     /** Draws the relationship bars and slider markers for each display slot.
      *  @param displays Display array to render.
      */
@@ -147,7 +146,7 @@ namespace RACESCRN {
      */
     int8_t __cdecl Setup_Race_Display_Fields(s_racescrn_race_display* race_displays, int16_t base_field_id);
     /** Draws the full race screen for the current input and mode state. */
-    void __cdecl Draw_Race_Screen();
+    void __cdecl Draw_Race_Screen(game::s_game& owner);
 
     /** Draws an icon group either directly to the screen or into its destination bitmap.
      *  @param group Group to draw.
@@ -165,7 +164,7 @@ namespace RACESCRN {
     /** Moves the currently carried spies into the target group, respecting capacity.
      *  @param target_group Destination icon group.
      */
-    void __cdecl Move_Spy_Group_From_Mouse(s_racescrn_mouse_group* target_group);
+    void Move_Spy_Group_From_Mouse(const game::s_game_state& world, s_racescrn_mouse_group* target_group);
     /** Transfers up to count icons from one group to another and refreshes both layouts.
      *  @param src Source icon group.
      *  @param dst Destination icon group.
@@ -175,7 +174,7 @@ namespace RACESCRN {
     /** Rebuilds the mouse-carried spy bitmap, including the transfer-count overlay.
      *  @param spy_icon Icon sprite drawn into the mouse bitmap.
      */
-    void __cdecl Redraw_Spy_Mouse(s_animation_header* spy_icon);
+    void Redraw_Spy_Mouse(const game::s_game_state& world, s_animation_header* spy_icon);
     /** Adds full-slot selection fields for the target-selection mode.
      *  @param race_displays Display array to update.
      *  @param field_id_base Lowest field ID to preserve.
@@ -190,14 +189,14 @@ namespace RACESCRN {
      *  @param mouse_group Source group to pull from.
      *  @param mouse_sprite Icon sprite drawn into the mouse bitmap.
      */
-    void __cdecl Move_Spies_Group(s_racescrn_mouse_group* mouse_group, s_animation_header* mouse_sprite);
+    void Move_Spies_Group(const game::s_game_state& world, s_racescrn_mouse_group* mouse_group, s_animation_header* mouse_sprite);
     /** Normalizes mission indices after spy transfers. */
     void __cdecl Adjust_Spy_Mission_Data();
     /** Writes the current spy counts and mission selections back to player state.
      *  @param race_displays Display array to commit.
      */
-    void __cdecl Update_Spy_Stuff(s_racescrn_race_display* race_displays);
+    void Update_Spy_Stuff(game::s_game_state& world, s_racescrn_race_display* race_displays);
 
     /** Runs the race screen until the player exits. */
-    void __cdecl Race_Screen();
+    void Race_Screen(game::s_game& owner);
 } // namespace RACESCRN

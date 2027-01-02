@@ -2,6 +2,11 @@
 
 #include <string>
 
+namespace SERIAL { class Reader_; }
+namespace SAVEGAME { struct s_metadata; }
+namespace game { struct s_game; }
+struct s_settings;
+
 namespace FILEDEF {
     /* Loads ORION2RE.SET into the global settings state and reapplies the saved sound volume. */
     void Load_Game_Settings();
@@ -13,14 +18,17 @@ namespace FILEDEF {
     /* Writes the current game state to a zero-based save slot.
      * slot_index: Save slot index to write.
      */
-    bool __cdecl Save_Game(int16_t slot_index);
+    bool Save_Game(game::s_game& owner, int16_t slot_index);
     /** Writes an already-serialized autosave without running UI or network callbacks. */
     bool Write_Autosave(const void* data, size_t size);
+    // Player-facing load policy, without screen or resource setup.
+    bool Read_Game_For_Play(game::s_game& owner, SERIAL::Reader_* reader, SAVEGAME::s_metadata* metadata,
+        s_settings* settings, uint32_t* random_seed, std::string* error);
     /* Loads a saved game from a zero-based save slot.
      * slot_index: Save slot index to read.
      * warning: If non-null, receives nonfatal warnings instead of deferring them to the main screen.
      */
-    uint32_t __cdecl Load_Game(int16_t slot_index, std::string* warning = nullptr);
+    uint32_t Load_Game(game::s_game& owner, int16_t slot_index, std::string* warning = nullptr);
     /** Returns and clears the last load's deferred warning, if any. */
     std::string Consume_Load_Warning();
     extern const char s_Auto_Save_00556938[12];

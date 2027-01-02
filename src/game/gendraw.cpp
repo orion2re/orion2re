@@ -15,21 +15,19 @@ namespace GENDRAW {
     int16_t old_draw_fields_flag;
     int16_t old_help_list_active;
 
-    void __cdecl Message_Box(const char* text) {
-        TEXTBOX::Do_Text_Box(nullptr, text, 0);
+    static void Message_Box_Exploding(game::s_game& owner, const char* text);
+
+    void Message_Box(game::s_game& owner, const char* text) {
+        TEXTBOX::Do_Text_Box(owner, nullptr, text, 0);
     }
 
-    void __cdecl Help(const char* message) {
-        Message_Box(message);
-    }
-
-    void __cdecl Warning_Box(const char* message) {
+    void Warning_Box(game::s_game& owner, const char* message) {
         warning_box = 1;
-        Message_Box_Exploding(message);
+        Message_Box_Exploding(owner, message);
     }
 
-    void __cdecl Message_Box_Exploding_Star(const char* text, int16_t star_idx) {
-        Message_Box_Exploding(text);
+    void Message_Box_Exploding_Star(game::s_game& owner, const char* text, int16_t star_idx) {
+        Message_Box_Exploding(owner, text);
     }
 
     void __cdecl Draw_Confirm_Box() {
@@ -48,15 +46,15 @@ namespace GENDRAW {
         animate::Remap_Draw(0x159, 0x12e, image_seg[2]);
     }
 
-    void __cdecl Message_Box_Startup() {
+    static void Message_Box_Startup(game::s_game& owner) {
         HAROLD::Save_Mouse_List();
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
         allocate::Push_Block(MOX::screen_seg);
         MOX2::Get_Auto_Function(&gendraw_af);
         old_help_list_active = fields::help_list_active;
         fields::help_list_active = 0;
-        MOX2::Execute_Auto_Function(&gendraw_af);
+        MOX2::Execute_Auto_Function(owner, gendraw_af);
         old_draw_fields_flag = fields::draw_fields_flag;
         fields::Enable_Draw_All_Fields();
         fields::Draw_Visible_Fields();
@@ -87,8 +85,8 @@ namespace GENDRAW {
         animate::Draw(0xD0, box_y, box_bitmap);
     }
 
-    void __cdecl Message_Box_Exploding(const char* str) {
-        Message_Box_Startup();
+    static void Message_Box_Exploding(game::s_game& owner, const char* str) {
+        Message_Box_Startup(owner);
 
         fonts::Set_Font_Style(4, &message_text_colors);
         fonts::Set_Font_LF(0x12);
@@ -131,26 +129,26 @@ namespace GENDRAW {
         video::Copy_Off_To_Back();
 
         setvesa::Add_Square_To_Scan_List(0, 0, 0x27F, 0x1DF);
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
 
         bitmap::Screen_Bitmap_Capture(0xD0, message_box_y + 0x25, 0x1B2, message_box_y + 0x9D, box_bitmap);
 
         fields::Assign_Auto_Function(Draw_Animating_Message_Box, 2);
 
-        int16_t input = fields::Get_Input();
+        int16_t input = fields::Get_Input(owner);
         while (input == 0) {
             timer::Mark_Time();
             Draw_Animating_Message_Box();
             setvesa::Add_Square_To_Scan_List(5, 0x14, 0x24D, 0x1CB);
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             timer::Release_Time(2);
-            input = fields::Get_Input();
+            input = fields::Get_Input(owner);
         }
 
         Message_Box_Cleanup();
     }
 
-    int16_t __cdecl Confirmation_Box(const char* text) {
+    int16_t Do_Confirmation_Box(game::s_game& owner, const char* text) {
         uint8_t color_1;
         uint8_t color_2;
         s_colors font_colors;
@@ -160,7 +158,7 @@ namespace GENDRAW {
 
         font_colors = *colors_ptr;
         fonts::Set_Remap_Font_Style(4, &font_colors);
-        Message_Box_Startup();
+        Message_Box_Startup(owner);
 
         for (int i = 0; i < 3; ++i) {
             image_seg[i] = (s_animation_header*)buffer::Buffer_Reload("confirm.lbx", i, (uint8_t*)MOX::global_cache_seg);
@@ -198,15 +196,15 @@ namespace GENDRAW {
         Draw_Confirm_Box();
         video::Copy_Off_To_Back();
         setvesa::Add_Square_To_Scan_List(0, 0, 0x27f, 0x1df);
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         fields::Assign_Auto_Function(Draw_Confirm_Box, 2);
 
         int16_t input;
         do {
             timer::Mark_Time();
-            input = fields::Get_Input();
+            input = fields::Get_Input(owner);
             if (input == 0) {
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
             timer::Release_Time(2);
         } while (input != first_field && input != second_field);
@@ -217,9 +215,6 @@ namespace GENDRAW {
         return (input == first_field) ? 1 : 0;
     }
 
-    int16_t __cdecl Do_Confirmation_Box(const char* msg) {
-        return Confirmation_Box(msg);
-    }
 
     void __cdecl _Print_1_Or_More_Formatted_Lines_Centered(int16_t x, int16_t y, int16_t width, const char* text, s_animation_header* bitmap) {
         int16_t max_height = FMTPARA::Get_Formatted_Paragraph_Max_Height(width, text);

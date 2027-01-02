@@ -1,14 +1,15 @@
 #include "pch.h"
 
-#include "legacy_world.h"
+#include "legacy_ids.h"
+#include "ship_ids.h"
 
 #include "game/tech.h"
 
 namespace aitech {
 
-    static bool AI_Hypertech_Thresholds_Reached(const s_rules* research_rules, const s_player* player) {
+    static bool AI_Hypertech_Thresholds_Reached(const uint8_t* thresholds, const s_player* player) {
         for (int32_t i = 0; i < TECH_APP_COUNT - TECH_APP_BIOLOGY; ++i) {
-            if (player->hyper_advanced_tech[i] < research_rules->hypertech_threshold[i]) {
+            if (player->hyper_advanced_tech[i] < thresholds[i]) {
                 return false;
             }
         }
@@ -16,30 +17,29 @@ namespace aitech {
         return true;
     }
 
-    static int16_t Choose_AI_Tech_Application(const s_rules* research_rules, game::id_player player_id, s_player* player) {
-        const auto legacy_player = legacy_world::Index(player_id);
-        if (!legacy_player) return -1;
-        int16_t app_id = newtech::Choose_Tech_Application(*legacy_player);
+    static int16_t Choose_AI_Tech_Application(game::s_game_state& world, s_player* player, const newtech::s_research_context& context) {
+        int16_t app_id = newtech::Choose_Tech_Application(world, player->id, context);
 
         while (app_id >= TECH_APP_BIOLOGY && app_id <= TECH_APP_SOCIOLOGY) {
             int32_t hypertech_idx = app_id - TECH_APP_BIOLOGY;
             if (player->hyper_advanced_tech[hypertech_idx] <
-                research_rules->hypertech_threshold[hypertech_idx]) {
+                context.hypertech_thresholds[hypertech_idx]) {
                 return app_id;
             }
 
-            if (AI_Hypertech_Thresholds_Reached(research_rules, player)) {
+            if (AI_Hypertech_Thresholds_Reached(context.hypertech_thresholds, player)) {
                 player->do_not_research = 1;
                 return app_id;
             }
 
-            app_id = (int16_t)newtech::Choose_Hyper_Advanced_Tech();
+            app_id = (int16_t)newtech::Choose_Hyper_Advanced_Tech(world);
         }
 
         return app_id;
     }
 
-    void __cdecl AI_Tech_Select(const game::s_view* world, s_player* player) {
+    void AI_Tech_Select(game::s_game_state& world, s_player* player, const newtech::s_research_context& context) {
+        if (!context.applications || !context.hypertech_thresholds) return;
         bool needs_new_tech = false;
 
         // Check if current field research is completed or if a new app was recently acquired
@@ -52,13 +52,12 @@ namespace aitech {
         player->got_new_app = 0;
 
         if (needs_new_tech) {
-            const uint32_t player_idx = (uint32_t)(player - world->players);
-            int16_t app_id = Choose_AI_Tech_Application(&rules, legacy_world::Player_Id(player_idx), player);
+            int16_t app_id = Choose_AI_Tech_Application(world, player, context);
 
             player->current_research_application = (int8_t)app_id;
 
             // Look up field ID from technology applications table
-            int8_t field_id = (int8_t)TECHDATA::technology_applications[app_id].tech_field_id;
+            int8_t field_id = (int8_t)context.applications[app_id].tech_field_id;
             player->current_research_field = field_id;
             player->research_breakthrough = 0;
         }

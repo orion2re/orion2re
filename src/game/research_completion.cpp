@@ -15,7 +15,8 @@ namespace COLCALC {
             : 0;
     }
 
-    void __cdecl Check_For_Research_Breakthrough(s_player* player) {
+    void Check_For_Research_Breakthrough(game::s_game& owner, s_player* player, const game::s_tech_grant_context& context) {
+        auto& state = owner.world;
         uint8_t field = (uint8_t)player->current_research_field;
 
         if (field == 0) {
@@ -39,14 +40,14 @@ namespace COLCALC {
 
         if ((fixed_research_cost != 0 && breakthrough_chance != 0) ||
             (fixed_research_cost == 0 &&
-                (int32_t)game_random::Random(100) <= breakthrough_chance)) {
+                (int32_t)game_random::Random(state, 100) <= breakthrough_chance)) {
             int64_t points_spent = 0;
             if (keep_research_on_breakthrough != 0) {
                 points_spent = (int64_t)Player_Research_Cost(player, field) * 2;
             }
             Resolve_Research_Completion(
                 player, keep_research_on_breakthrough != 0, points_spent);
-            Give_Player_Field(player, field, 0);
+            Give_Player_Field(owner, player, field, 0, context);
         }
     }
 } // namespace COLCALC

@@ -39,22 +39,22 @@ namespace TECH {
     extern bool allow_future_technology_browsing;
 
     /** Opens the technology selection screen for the current player. */
-    void __cdecl Tech_Select();
+    void Tech_Select(game::s_game& owner);
 
     /** Displays the technology screen in select or change mode.
      * @param changing_tech Nonzero to open the change-research variant.
      */
-    void __cdecl _Tech_Select(uint8_t changing_tech);
+    void _Tech_Select(game::s_game& owner, uint8_t changing_tech);
 
     /** Restores palette, help, and audio state after leaving the technology screen. */
-    void __cdecl Reset_Screen();
+    void Reset_Screen(game::s_game& owner);
 
     /** Returns the research cost for a field or application.
      * @param id Technology field or application identifier.
      * @param is_tech_app Nonzero when @p id names an application instead of a field.
      * @param player_idx Player whose cost modifiers should be used.
      */
-    int32_t __cdecl New_Get_Tech_Cost(int16_t id, uint8_t is_tech_app, int16_t player_idx);
+    int32_t New_Get_Tech_Cost(const game::s_game_state& world, int16_t id, uint8_t is_tech_app, game::id_player player);
 
     extern int32_t tech_select_pos[8];
     extern int32_t tech_change_pos[8];
@@ -84,15 +84,15 @@ namespace TECH {
      * @param entries Destination array of eight research entries.
      * @param research_cost_offset Research already accumulated toward the displayed field.
      */
-    int16_t __cdecl Init_Entry_Data(s_list_item_research* entries, int32_t research_cost_offset);
+    int16_t Init_Entry_Data(game::s_game& owner, s_list_item_research* entries, int32_t research_cost_offset);
     /** Creates the per-entry radio-button fields for selectable research entries. */
     void __cdecl Setup_Entry_Buttons(s_list_item_research* entries, s_animation_header** images);
     /** Draws the main technology selection screen state. */
-    void __cdecl Draw_Tech_Select();
+    void __cdecl Draw_Tech_Select(game::s_game& owner);
     /** Draws one research entry's field, cost, and visible applications. */
-    void __cdecl Display_Entry_Text(s_list_item_research* item);
+    void Display_Entry_Text(const game::s_game_state& world, s_list_item_research* item);
     /** Draws all eight research entries. */
-    void __cdecl Display_All_Entry_Text(s_list_item_research* entries);
+    void Display_All_Entry_Text(const game::s_game_state& world, s_list_item_research* entries);
     /** Marks the entry matching a clicked field id as selected. */
     s_list_item_research* __cdecl Set_Selected_Entry(s_list_item_research* research_list, int16_t field_id);
     /** Returns the currently selected research entry, if any. */
@@ -103,32 +103,32 @@ namespace TECH {
     /** Redraws the selected research entry highlight state. */
     void __cdecl Display_Selected_Entry_Text(s_list_item_research* entry);
     /** Draws the selection arrow next to the active application line. */
-    void __cdecl Draw_Little_Arrow(s_list_item_research* entry);
+    void Draw_Little_Arrow(const game::s_game_state& world, s_list_item_research* entry);
     /** Shows the help text and displayed cost for a technology application.
      * @param unused_x Retained legacy x-coordinate parameter; currently unused.
      * @param app_id Technology application to describe.
      */
-    void __cdecl Draw_Application_Description(int32_t unused_x, uint16_t app_id);
+    void Draw_Application_Description(game::s_game& owner, int32_t unused_x, uint16_t app_id);
     /** Opens the grouped technology list popup for a selected entry.
      * @param entry Entry whose group should be listed.
      * @param is_change_mode Nonzero when opened from the change-research screen.
      */
-    int16_t __cdecl _Tech_List(s_list_item_research* entry, uint8_t is_change_mode);
+    int16_t _Tech_List(game::s_game& owner, s_list_item_research* entry, uint8_t is_change_mode);
 
     /** Populates the list popup with all visible technologies in a group. */
-    void __cdecl Get_Group_List(s_list_state* list, int16_t group_id);
+    void Get_Group_List(const game::s_game_state& world, s_list_state* list, int16_t group_id);
 
     /** Draws the grouped technology list popup state. */
-    void __cdecl Draw_Tech_List();
+    void __cdecl Draw_Tech_List(game::s_game& owner);
 
     /** Opens the change-research flow from the current screen. */
-    void __cdecl Tech_Change();
+    void Tech_Change(game::s_game& owner);
 
     /** Returns the display name for a technology application.
      * @param tech_app_id Technology application identifier.
      * @param player_idx Player whose hyper-tech suffix should be reflected in the name.
      */
-    char* __cdecl Technology_Applications_Name(int16_t tech_app_id, int16_t player_idx);
+    char* Technology_Applications_Name(const game::s_game_state& world, int16_t tech_app_id, game::id_player player);
     /** Maps a hyper-tech field id to its synthetic application id. */
     int16_t __cdecl Get_Hyper_Tech_App_ID(int16_t tech_field_id);
     /** Returns the display name for a technology field. */

@@ -3,7 +3,6 @@
 #include "fake_main_screen_hud_runtime.h"
 
 namespace {
-    s_player player;
     int16_t fitted_style;
     int16_t spacing;
     s_colors current_colors;
@@ -14,14 +13,14 @@ namespace TEST_MAIN_SCREEN_HUD {
     std::vector<s_draw> draws;
     std::vector<s_fit> fits;
 
-    void Reset() {
+    void Reset(s_player& player) {
         player = {};
         player.bc = 500;
         player.surplus_bc = 120;
         player.current_research_field = 1;
         player.research_produced = 25;
         MOX::settings = {};
-        MOX::PLAYER_NUM = 0;
+        MOX::local_player = game::id_player{0};
         MOX::red_color_pulse_value = 0;
         draws.clear();
         fits.clear();
@@ -29,10 +28,8 @@ namespace TEST_MAIN_SCREEN_HUD {
 }
 
 namespace MOX {
-    s_player* player = &::player;
-    int16_t PLAYER_NUM;
+
     s_settings settings;
-    int32_t stardate;
     uint8_t red_color_pulse_value;
 }
 
@@ -127,11 +124,11 @@ namespace HAROLD {
 }
 
 namespace EVENTS {
-    int16_t __cdecl Event_Check_Warp_Beast() {
+    int16_t Event_Check_Warp_Beast(const game::s_game_state&) {
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Hyperspace_Flux() {
+    int16_t Event_Check_Hyperspace_Flux(const game::s_game_state&) {
         return 0;
     }
 }
@@ -149,11 +146,11 @@ namespace line {
 }
 
 namespace COLCALC {
-    int16_t __cdecl Player_N_Turns_Until_Research_Complete(s_player*) {
+    int16_t __cdecl Player_N_Turns_Until_Research_Complete(const s_player*) {
         return 3;
     }
 
-    int32_t __cdecl Chance_For_Research_Breakthrough(s_player*) {
+    int32_t __cdecl Chance_For_Research_Breakthrough(const s_player*) {
         return 20;
     }
 }

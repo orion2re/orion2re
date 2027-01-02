@@ -64,7 +64,7 @@ namespace palstore {
         video::current_palette[palette_index].b = blue;
     }
 
-    int16_t Slow_Fade_In() {
+    int16_t Slow_Fade_In(game::s_game& owner) {
         int16_t intensity = 100;
         int16_t input_occurred = 0;
         int16_t exit_loop = 0;
@@ -85,7 +85,7 @@ namespace palstore {
 
             Darken_Palette((int32_t)intensity);
             video::Submit_Palette();
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             if (intensity-- == 0) {
                 break;

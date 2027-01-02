@@ -46,19 +46,22 @@ namespace TEST_CMBTSPEC {
 
     void Set_Frames_(uint16_t count) { animation.frame_count = count; }
 
-    void Reset_() {
+    void Reset_(game::s_combat_context& combat_state) {
+        combat_state.combat_data = ::combat_data;
+        combat_state.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
         memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
         memset(&animation, 0, sizeof(animation));
         animation.width = 100;
+        for (auto& ship : combat_data) ship.stasis_source_idx = COMBAT_SHIP_NONE;
         animation.height = 100;
         MOX::draw_ship_bitmap = MOX::ship_bitmap = MOX::combat_bitmap = &animation;
         MOX::small_tractor_seg = &animation;
         MOX::ship_frame = 0;
-        MOX::cur_ship = 0;
+        combat_state.cur_ship = 0;
         MOX::auto_combat = 0;
-        MOX::combat_defender_player = 1;
+        combat_state.defending_faction = game::owner_slot{1};
         CMBTSPEC::g_engine_sfx_handle = 0;
         draw_count = glass_count = flip_count = bounds_count = 0;
         requested_width = requested_height = draw_x = draw_y = 0;
@@ -96,12 +99,12 @@ namespace TEST_CMBTSPEC {
         bitmap_line_x2 = 0;
         bitmap_line_y2 = 0;
 
-        MOX::combat_total_ship_count = 2;
+        combat_state.combat_total_ship_count = 2;
         MOX::apply_damage_to_planet = 0;
         MOX::super_fast_flag = 1;
         MOX::ordnance_bonus[0] = 100;
-        MOX::combat_data[0].owner = 0;
-        MOX::combat_data[1].structure_max = 1000;
+        combat_state.combat_data[0].owner = game::owner_slot{0};
+        combat_state.combat_data[1].structure_max = 1000;
         MOX::dont_draw_ship = -1;
         MOX::net_flag = 0;
         MOX::speedx2_flag = 0;
@@ -172,15 +175,12 @@ namespace TEST_CMBTSPEC {
 }
 
 namespace MOX {
-    int16_t ship_frame, auto_combat, combat_defender_player, cur_ship;
+    int16_t ship_frame, auto_combat;
     s_animation_header* ship_bitmap;
     s_animation_header* small_tractor_seg;
     void* tractor_remap_colors;
     void* plasma_web_remap_colors;
     void* stasis_bubble_remap_colors;
-    s_combat_data* combat_data = ::combat_data;
-    s_missile* missile = missiles;
-    int16_t combat_total_ship_count;
     uint16_t apply_damage_to_planet;
     int16_t super_fast_flag;
     int16_t cur_combat_x;
@@ -204,8 +204,10 @@ namespace TECHDATA {
 }
 
 namespace CMBTFIR2 {
+    s_tactical_damage_environment Live_Damage_Environment() { return {}; }
+
     s_combat_bonus combat_bonus = {};
-    int16_t __cdecl Damage_From_Ship_Exploding(int16_t ship) {
+    int16_t Damage_From_Ship_Exploding(game::s_game&, int16_t ship) {
         ++TEST_CMBTSPEC::explosion_queries;
         TEST_CMBTSPEC::explosion_ship = ship;
         return 42;
@@ -264,10 +266,10 @@ namespace ERICNET {
 }
 
 namespace COMBINIT {
-    int16_t __cdecl Does_Combat_Ship_Have_Special(int16_t ship_idx, int16_t special_id) {
+    int16_t __cdecl Does_Combat_Ship_Have_Special(game::s_combat_context& combat_state, int16_t ship_idx, int16_t special_id) {
         const uint8_t mask = (uint8_t)(1u << (special_id % 8));
-        return (MOX::combat_data[ship_idx].special_device_flags[special_id / 8] & mask) != 0 &&
-            (MOX::combat_data[ship_idx].special_device_damage_flags[special_id / 8] & mask) == 0;
+        return (combat_state.combat_data[ship_idx].special_device_flags[special_id / 8] & mask) != 0 &&
+            (combat_state.combat_data[ship_idx].special_device_damage_flags[special_id / 8] & mask) == 0;
     }
 
     void __cdecl Ship_Center_Offsets(int16_t, int16_t* x, int16_t* y) {
@@ -275,21 +277,27 @@ namespace COMBINIT {
         *y = 0;
     }
 
-    void __cdecl Snap_Center_Combat_Screen(int16_t, int16_t) {
+    void Ship_Center_Offsets(const game::s_game_state&, const game::s_combat_context&, int16_t i, int16_t* x, int16_t* y) {
+        Ship_Center_Offsets(i, x, y);
+    }
+
+    void Snap_Center_Combat_Screen(game::s_game&, int16_t, int16_t) {
     }
 }
 
 namespace CMBTDRW1 {
-    void __cdecl Full_Draw_Combat_Screen() { ++TEST_CMBTSPEC::full_draw_calls; }
-    int16_t __cdecl Ship_On_Screen(int16_t) {
+    int16_t Relative_Bearing_From_Center(const s_combat_data&, int16_t, int16_t, int16_t, int16_t) { return 0; }
+
+    void Full_Draw_Combat_Screen(game::s_game&) { ++TEST_CMBTSPEC::full_draw_calls; }
+    int16_t Ship_On_Screen(game::s_combat_context& combat_state, const game::s_game_state&, int16_t) {
         return 1;
     }
 
-    int16_t __cdecl Ship_Completely_On_Screen(int16_t) {
+    int16_t Ship_Completely_On_Screen(game::s_combat_context& combat_state, const game::s_game_state&, int16_t) {
         return 1;
     }
 
-    void __cdecl Get_Ship_Center_Draw_XY(int16_t, int16_t* x, int16_t* y) {
+    void Get_Ship_Center_Draw_XY(game::s_combat_context& combat_state, const game::s_game_state&, int16_t, int16_t* x, int16_t* y) {
         *x = 0;
         *y = 0;
     }
@@ -298,22 +306,22 @@ namespace CMBTDRW1 {
         return 0;
     }
 
-    void __cdecl Draw_Main_Combat_Screen() {
+    void Draw_Main_Combat_Screen(game::s_game&) {
     }
 
-    void __cdecl Draw_Ship(int16_t, int16_t, int16_t) {
+    void Draw_Ship(game::s_combat_context& combat_state, const game::s_game_state&, int16_t, int16_t, int16_t) {
     }
 
-    void __cdecl Draw_Ship_To_Bitmap(int16_t, int16_t, int16_t, int16_t) {
+    void Draw_Ship_To_Bitmap(game::s_combat_context& combat_state, const game::s_game_state&, int16_t, int16_t, int16_t, int16_t) {
         ++cloak_frame_count;
     }
 
-    void __cdecl Get_Draw_Ship_Offsets(int16_t, int16_t* x, int16_t* y) {
+    void Get_Draw_Ship_Offsets(game::s_combat_context& combat_state, const game::s_game_state&, int16_t, int16_t* x, int16_t* y) {
         *x = 0;
         *y = 0;
     }
 
-    void __cdecl Refresh_Combat_Screen_Full() {
+    void Refresh_Combat_Screen_Full(game::s_game&) {
     }
 }
 
@@ -387,66 +395,90 @@ namespace line {
 }
 
 namespace CMBTMOV1 {
-    int8_t __cdecl Ship_Is_In_Stasis(int16_t) {
+    int8_t __cdecl Ship_Is_In_Stasis(game::s_combat_context& combat_state, int16_t) {
         return 0;
     }
 }
 
 namespace CMBTFIRE {
+    int16_t Combat_Ship_Death_Type(const s_combat_data&) { return 0; }
+
+    void Destroy_Supplied_Ship(game::s_game_state&, game::s_combat_context&, int16_t, int16_t,
+        int16_t (&)[15], std::span<const int16_t, 2>, const CMBTFIR2::s_tactical_damage_environment&) {}
+
     bool __cdecl Spherical_Effect_In_Range(
         int16_t, int16_t, int16_t, SPHERICAL_EFFECT) {
         return true;
+    }
+
+    bool Spherical_Effect_In_Range(const game::s_game_state&, const game::s_combat_context&,
+        int16_t source, int16_t target, int16_t target_type, SPHERICAL_EFFECT effect) {
+        return Spherical_Effect_In_Range(source, target, target_type, effect);
     }
 
     int16_t __cdecl Facing_Shield(int16_t facing) {
         return facing;
     }
 
-    uint16_t __cdecl Apply_Ship_Damage(
-        int16_t, int16_t* damage, int16_t*, int16_t, uint16_t, uint16_t,
-        int16_t, int16_t, int16_t) {
+    static uint16_t Record_Ship_Damage(int16_t damage) {
         ++apply_ship_damage_call_count;
-        applied_ship_damage += *damage;
+        applied_ship_damage += damage;
         return 0;
     }
 
-    int16_t __cdecl Is_Combat_Ship_Dead(int16_t) {
+    uint16_t Apply_Ship_Damage(game::s_game&, int16_t, int16_t* damage, int16_t*, int16_t,
+        uint16_t, uint16_t, int16_t, int16_t, int16_t) {
+        return Record_Ship_Damage(*damage);
+    }
+
+    uint16_t Apply_Unit_Damage(game::s_game_state&, game::s_combat_context&, int16_t,
+        int16_t* damage, int16_t*, int16_t, uint16_t, uint16_t, int16_t,
+        int16_t, int16_t, const CMBTFIR2::s_tactical_damage_environment&) {
+        return Record_Ship_Damage(*damage);
+    }
+
+    int16_t __cdecl Is_Combat_Ship_Dead(game::s_combat_context& combat_state, int16_t) {
         return 0;
     }
 
-    void __cdecl Destroy_Ship(int16_t, int16_t, int16_t, int16_t) {
+    void Destroy_Ship(game::s_combat_context& combat_state, game::s_game&, int16_t, int16_t, int16_t, int16_t) {
     }
 }
 
 namespace CMBTMIS {
-    char __cdecl Move_Missile(int16_t, int16_t, int16_t, int16_t distance) {
+    char Move_Missile(game::s_combat_context& combat_state, game::s_game&, int16_t, int16_t, int16_t, int16_t distance) {
         ++missile_move_call_count;
         missile_move_distance = distance;
         return missile_move_result;
     }
 
-    int16_t __cdecl Resolve_Missile(int16_t, int16_t, int16_t, bool) {
+    int16_t Resolve_Missile(game::s_game&, int16_t, int16_t, int16_t, bool) {
         ++missile_resolve_call_count;
         return 0;
     }
 
-    void __cdecl Retarget_Missile(int16_t) {
+    void Retarget_Missile(const game::s_game_state&, game::s_combat_context&, int16_t) {
     }
 
-    int16_t __cdecl Missile_Owner(int16_t) {
-        return 0;
+    game::owner_slot __cdecl Missile_Owner(game::s_combat_context& combat_state, int16_t) {
+        return game::owner_slot{0};
     }
 
     int32_t __cdecl Get_Missile_Hits(int16_t, int16_t, uint16_t) {
         return 1;
     }
 
-    void __cdecl Kill_Missile(int16_t) {
+    int32_t Get_Missile_Hits(const game::s_game_state&, int16_t type, game::owner_slot owner, uint16_t flags) {
+        return Get_Missile_Hits(type, owner.code, flags);
     }
+
+    void Kill_Missile(const game::s_game_state&, game::s_combat_context&, int16_t) {
+    }
+
 }
 
 namespace game_random {
-    uint32_t __cdecl Random(uint32_t maximum) {
+    uint32_t Random(game::s_game_state&, uint32_t maximum) {
         ++random_call_count;
         return use_random_result ? random_result : maximum;
     }
@@ -462,7 +494,7 @@ namespace BEAMS {
         int16_t, int16_t, uint8_t, int16_t) {
     }
 
-    void __cdecl Add_Damage_Indicator_For_Ship(
+    void Add_Damage_Indicator_For_Ship(game::s_combat_context& combat_state, const game::s_game_state&,
         int16_t, int16_t, int16_t, uint8_t, int16_t total_damage, int16_t) {
         damage_indicator_total = total_damage;
     }
@@ -470,7 +502,7 @@ namespace BEAMS {
     void __cdecl Draw_Damage_Message_Queue() {
     }
 
-    void __cdecl Draw_Damage_Message_Queue_Until_Done() {
+    void Draw_Damage_Message_Queue_Until_Done(game::s_game&) {
     }
 }
 
@@ -549,7 +581,7 @@ namespace timer {
 }
 
 namespace RUSS {
-    void __cdecl Mox_Sync_Update() {
+    void Mox_Sync_Update(game::s_game&) {
     }
 }
 
@@ -559,11 +591,11 @@ namespace ERIC {
 }
 
 namespace COMBAT1 {
-    void __cdecl Assign_Combat_Grids(int16_t ship) {
+    void Assign_Combat_Grids(game::s_combat_context& combat_state, const game::s_game_state&, int16_t ship) {
         ++TEST_CMBTSPEC::grid_calls;
         TEST_CMBTSPEC::grid_ship = ship;
     }
-    void Recalculate_Combat_Ship(int16_t ship, bool reset) {
+    void Recalculate_Combat_Ship(const game::s_game_state&, game::s_combat_context&, int16_t ship, bool reset) {
         ++TEST_CMBTSPEC::recalculate_calls;
         TEST_CMBTSPEC::recalculated_ship = ship;
         TEST_CMBTSPEC::reset_movement = reset;

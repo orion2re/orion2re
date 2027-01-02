@@ -1,11 +1,14 @@
 #include "pch.h"
+#include "../fixtures/ship_rows.h"
 
 #include "doctest/doctest.h"
 #include "game/flt1.h"
+#include "game/ship_scrap.h"
 
 namespace TEST_FLEET_SUMMARY {
+    extern void (*on_confirmation)(game::s_game&);
     void Reset_Scroll_Draw_();
-    void Reset_Tech_Plunder_();
+    void Reset_Tech_Plunder_(game::s_game_state& world);
     void Set_Best_Fuel_(int16_t fuel_id);
     void Set_Random_Percentage_(uint32_t value);
     int16_t Window_Left_();
@@ -18,33 +21,75 @@ namespace TEST_FLEET_SUMMARY {
     int16_t Granted_Tech_(int16_t index);
 }
 
-DOCTEST_TEST_CASE("current fleet summary follows the selected stack") {
-    MOX::ship_icon_count = 2;
-    MOX::ship_stack_count = 2;
-    MOX::small_ship_stack_ptr = 1;
-    MOX::ship_stack_start[1] = 42;
-    MOX::ship_icon[0].node_idx = 7;
-    MOX::ship_icon[1].node_idx = 42;
-    MOX::scanned_small_ship = 0;
-    MOX::galaxy_map_scanned_star = 5;
+DOCTEST_TEST_CASE("scrap confirmation follows a reordered ship but rejects its replacement") {
+    auto owner = std::make_unique<game::s_game>();
+    auto& state = owner->world;
+    TEST_FLEET_SUMMARY::Reset_Tech_Plunder_(state);
+    state = {};
+    const auto star = game::Create_Star(state, {.has_colony = game::player_bitmap::From_Byte(1)});
+    DOCTEST_REQUIRE(star);
+    state.next_ship_id = 90003;
+    ship_slots::Resize(state, 2);
+    test_ships::Rows(state).resize(2);
+    const game::id_ship key{90000}, other{90001};
+    s_ship_data ship{};
+    ship.id = key;
+    ship.officer_id = game::NO_LEADER;
+    ship.d.cost = 100;
+    test_ships::Rows(state).Replace_Row(0, ship);
+    test_ships::Rows(state).Replace_Row(1, s_ship_data{.id = other});
 
-    FLT1::Restore_Current_Fleet_Summary();
+    DOCTEST_SUBCASE("reordered selection") {
+        TEST_FLEET_SUMMARY::on_confirmation = [](game::s_game& game) { test_ships::Rows(game.world).Swap_Rows(0, 1); };
+        const game::id_ship keys[] = {key};
+        DOCTEST_CHECK(FLT1::Scrap_Ships(*owner, game::id_player{0}, keys, true));
+        DOCTEST_CHECK((state.players[0].bc == 50));
+        DOCTEST_CHECK((test_ships::Rows(state)[0].status == 0));
+        DOCTEST_CHECK((test_ships::Rows(state)[1].status == 5));
+    }
+    DOCTEST_SUBCASE("replacement selection") {
+        TEST_FLEET_SUMMARY::on_confirmation = [](game::s_game& game) {
+            test_ships::Rows(game.world).Set_Key_At_Row(0, game::id_ship{90002});
+        };
+        const game::id_ship keys[] = {key, other};
+        DOCTEST_CHECK_FALSE(FLT1::Scrap_Ships(*owner, game::id_player{0}, keys, true));
+        DOCTEST_CHECK((state.players[0].bc == 0));
+        DOCTEST_CHECK((test_ships::Rows(state)[0].status == 0));
+        DOCTEST_CHECK((test_ships::Rows(state)[1].status == 0));
+    }
+    TEST_FLEET_SUMMARY::on_confirmation = nullptr;
+}
+
+DOCTEST_TEST_CASE("current fleet summary follows the selected stack") {
+    game::s_game_state world;
+    MOX::ship_icon_count = 2;
+    MOX::small_ship_stack_ptr = 1;
+    test_ships::Rows(world).Set_Key_At_Row(0, game::id_ship{7});
+    test_ships::Rows(world).Set_Key_At_Row(1, game::id_ship{42});
+    test_ships::Add_Visible_Stack(world, {0});
+    test_ships::Add_Visible_Stack(world, {1});
+    MOX::ship_icon[0].node_idx = 0;
+    MOX::ship_icon[1].node_idx = 1;
+    MOX::scanned_small_ship = 0;
+    MOX::galaxy_map_scanned_star = game::id_star{70000};
+
+    FLT1::Restore_Current_Fleet_Summary(world);
 
     DOCTEST_CHECK(MOX::scanned_small_ship == 1);
-    DOCTEST_CHECK(MOX::galaxy_map_scanned_star == -1);
+    DOCTEST_CHECK(MOX::galaxy_map_scanned_star == game::NO_STAR);
 }
 
 DOCTEST_TEST_CASE("current fleet summary clears invalid stack state") {
+    game::s_game_state world;
     MOX::ship_icon_count = 1;
-    MOX::ship_stack_count = 1;
     MOX::small_ship_stack_ptr = -1;
     MOX::scanned_small_ship = 0;
-    MOX::galaxy_map_scanned_star = 5;
+    MOX::galaxy_map_scanned_star = game::id_star{70000};
 
-    FLT1::Restore_Current_Fleet_Summary();
+    FLT1::Restore_Current_Fleet_Summary(world);
 
     DOCTEST_CHECK(MOX::scanned_small_ship == -1);
-    DOCTEST_CHECK(MOX::galaxy_map_scanned_star == -1);
+    DOCTEST_CHECK(MOX::galaxy_map_scanned_star == game::NO_STAR);
 }
 
 DOCTEST_TEST_CASE("fleet scrollbar uses screen-specific geometry") {
@@ -75,13 +120,14 @@ DOCTEST_TEST_CASE("fleet scrollbar uses screen-specific geometry") {
 }
 
 DOCTEST_TEST_CASE("scrap plunder includes shields and skips absent components") {
-    TEST_FLEET_SUMMARY::Reset_Tech_Plunder_();
+    auto owner = std::make_unique<game::s_game>();
+    TEST_FLEET_SUMMARY::Reset_Tech_Plunder_(owner->world);
 
     s_ship_data ship{};
     ship.d.shield_type = SHIELD_CLASS_I_SHIELD;
     TECHDATA::shields[SHIELD_CLASS_I_SHIELD].tech_app_id = TECH_APP_CLASS_I_SHIELD;
 
-    FLT1::Get_Technology_From_Scrapped_Ship(&ship, 0, 0);
+    ship_scrap::Recover_Technology(*owner, ship, game::id_player{0}, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(TEST_FLEET_SUMMARY::Candidate_Count_() == 1);
     DOCTEST_CHECK(TEST_FLEET_SUMMARY::Grant_Count_() == 1);
@@ -90,13 +136,14 @@ DOCTEST_TEST_CASE("scrap plunder includes shields and skips absent components") 
 
 DOCTEST_TEST_CASE("scrap plunder inspects all eight weapon slots") {
     for (int16_t slot = 0; slot < SCRAP_TECH_WEAPON_SLOT_COUNT; ++slot) {
-        TEST_FLEET_SUMMARY::Reset_Tech_Plunder_();
+        auto owner = std::make_unique<game::s_game>();
+        TEST_FLEET_SUMMARY::Reset_Tech_Plunder_(owner->world);
 
         s_ship_data ship{};
         ship.d.ship_weapon[slot].type = WEAPON_MASS_DRIVER;
         TECHDATA::weapons[WEAPON_MASS_DRIVER].tech_app_id = TECH_APP_MASS_DRIVER;
 
-        FLT1::Get_Technology_From_Scrapped_Ship(&ship, 0, 0);
+        ship_scrap::Recover_Technology(*owner, ship, game::id_player{0}, MOX::Tech_Grant_Context());
 
         DOCTEST_INFO("weapon slot: " << slot);
         DOCTEST_CHECK(TEST_FLEET_SUMMARY::Candidate_Count_() == 1);
@@ -106,7 +153,8 @@ DOCTEST_TEST_CASE("scrap plunder inspects all eight weapon slots") {
 }
 
 DOCTEST_TEST_CASE("scrap plunder grants duplicate applications once") {
-    TEST_FLEET_SUMMARY::Reset_Tech_Plunder_();
+    auto owner = std::make_unique<game::s_game>();
+    TEST_FLEET_SUMMARY::Reset_Tech_Plunder_(owner->world);
     TEST_FLEET_SUMMARY::Set_Random_Percentage_(1);
 
     s_ship_data ship{};
@@ -114,7 +162,7 @@ DOCTEST_TEST_CASE("scrap plunder grants duplicate applications once") {
     ship.d.ship_weapon[1].type = WEAPON_MASS_DRIVER;
     TECHDATA::weapons[WEAPON_MASS_DRIVER].tech_app_id = TECH_APP_MASS_DRIVER;
 
-    FLT1::Get_Technology_From_Scrapped_Ship(&ship, 0, 0);
+    ship_scrap::Recover_Technology(*owner, ship, game::id_player{0}, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(TEST_FLEET_SUMMARY::Candidate_Count_() == 2);
     DOCTEST_CHECK(TEST_FLEET_SUMMARY::Grant_Count_() == 1);
@@ -122,7 +170,8 @@ DOCTEST_TEST_CASE("scrap plunder grants duplicate applications once") {
 }
 
 DOCTEST_TEST_CASE("scrap plunder stores every accepted candidate safely") {
-    TEST_FLEET_SUMMARY::Reset_Tech_Plunder_();
+    auto owner = std::make_unique<game::s_game>();
+    TEST_FLEET_SUMMARY::Reset_Tech_Plunder_(owner->world);
     TEST_FLEET_SUMMARY::Set_Best_Fuel_(FUEL_STANDARD_FUEL_CELLS);
     TEST_FLEET_SUMMARY::Set_Random_Percentage_(1);
 
@@ -149,7 +198,7 @@ DOCTEST_TEST_CASE("scrap plunder stores every accepted candidate safely") {
         TECHDATA::specials[special].tech_app_id = special + 13;
     }
 
-    FLT1::Get_Technology_From_Scrapped_Ship(&ship, 0, 0);
+    ship_scrap::Recover_Technology(*owner, ship, game::id_player{0}, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(TEST_FLEET_SUMMARY::Candidate_Count_() == SCRAP_TECH_CANDIDATE_CAPACITY);
     DOCTEST_CHECK(TEST_FLEET_SUMMARY::Grant_Count_() == SCRAP_TECH_ACQUIRED_CAPACITY);

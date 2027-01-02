@@ -6,11 +6,11 @@
 
 namespace {
     struct Ground_Combat_Fixture {
+        game::s_game_state world;
         s_invasion_side_info sides[2] = {};
         s_invasion_side_info* saved_attack = COLGCBT::g_attack_ptr;
         s_invasion_side_info* saved_defend = COLGCBT::g_defend_ptr;
         uint8_t saved_full_draw = COLONY::full_draw;
-        uint32_t saved_seed = game_random::Get_Random_Seed();
         std::array<uint8_t, sizeof(COLGCBT::g_units)> saved_units;
 
         Ground_Combat_Fixture() {
@@ -30,7 +30,6 @@ namespace {
             COLGCBT::g_attack_ptr = saved_attack;
             COLGCBT::g_defend_ptr = saved_defend;
             COLONY::full_draw = saved_full_draw;
-            game_random::Set_Random_Seed(saved_seed);
             memcpy(COLGCBT::g_units, saved_units.data(), sizeof(COLGCBT::g_units));
         }
 
@@ -62,22 +61,22 @@ namespace {
 
 DOCTEST_TEST_CASE_FIXTURE(Ground_Combat_Fixture, "default invasion rounds match the classic rolls and seed") {
     for (uint32_t seed : {0u, 1u, 0x1234u, 0xFFFFFFFFu}) {
-        game_random::Set_Random_Seed(seed);
-        const auto attacker_roll = game_random::Random(100);
-        const auto defender_roll = game_random::Random(100);
-        const auto expected_seed = game_random::Get_Random_Seed();
+        world.random_seed = seed;
+        const auto attacker_roll = game_random::Random(world, 100);
+        const auto defender_roll = game_random::Random(world, 100);
+        const auto expected_seed = world.random_seed;
 
         for (auto& side : sides) {
             side.current_troop_type_idx = UNIT_MARINES;
             side.unit_counts[UNIT_MARINES] = 1;
             side.unit_hps[UNIT_MARINES] = 1;
         }
-        game_random::Set_Random_Seed(seed);
-        invasion::Ground_Combat_Round(&sides[0], &sides[1], invasion::settings.roll_random_bonus);
+        world.random_seed = seed;
+        invasion::Ground_Combat_Round(world, &sides[0], &sides[1], invasion::settings.roll_random_bonus);
 
         DOCTEST_CHECK((sides[0].unit_counts[UNIT_MARINES] == (attacker_roll > defender_roll)));
         DOCTEST_CHECK((sides[1].unit_counts[UNIT_MARINES] == (defender_roll > attacker_roll)));
-        DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
+        DOCTEST_CHECK(world.random_seed == expected_seed);
     }
 }
 
@@ -87,13 +86,13 @@ DOCTEST_TEST_CASE_FIXTURE(Ground_Combat_Fixture, "zero roll caps keep simultaneo
         side.unit_hps[UNIT_MARINES] = 2;
     }
     constexpr uint32_t seed = 0x1234;
-    game_random::Set_Random_Seed(seed);
+    world.random_seed = seed;
 
-    invasion::Ground_Combat_Round(&sides[0], &sides[1], {0, 0});
+    invasion::Ground_Combat_Round(world, &sides[0], &sides[1], {0, 0});
 
     DOCTEST_CHECK((sides[0].current_unit_damage == 1));
     DOCTEST_CHECK((sides[1].current_unit_damage == 1));
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == seed);
+    DOCTEST_CHECK(world.random_seed == seed);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(Ground_Combat_Fixture, "ground combat reconciles skipped casualties on either side") {

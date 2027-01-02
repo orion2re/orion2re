@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../fixtures/star_roster.h"
 
 #include <string>
 #include <vector>
@@ -23,21 +24,13 @@ namespace {
 
 namespace MOX {
     uint8_t draw_main_screen_to_back;
-    int8_t game_type;
-    int16_t NUM_STARS;
-    int16_t cur_map_scale;
-    int16_t max_map_scale;
-    int16_t cur_map_x;
-    int16_t cur_map_y;
-    int16_t MAP_MAX_X;
-    int16_t MAP_MAX_Y;
+
     int16_t near_star_x;
     int16_t near_star_y;
     int16_t mid_star_x;
     int16_t mid_star_y;
     int16_t far_star_x;
     int16_t far_star_y;
-    s_star_data* star;
 } // namespace MOX
 
 namespace fields {
@@ -50,13 +43,13 @@ namespace fields {
 } // namespace fields
 
 namespace config {
-    bool Save_Active_Config_Dump(std::string* message) {
+    bool Save_Active_Config_Dump(const game::s_game&, std::string* message) {
         ++dump_count;
         *message = "Config dump saved to logs/effective-config.txt.";
         return true;
     }
 
-    bool Reload_All_Active_Config_Groups(s_cfg_diagnostic* diagnostic) {
+    bool Reload_All_Active_Config_Groups(game::s_game&, s_cfg_diagnostic* diagnostic) {
         full_reload_count++;
         if (!reload_result) {
             diagnostic->message = "reload failed";
@@ -64,7 +57,7 @@ namespace config {
         return reload_result;
     }
 
-    bool Reload_Active_Config_Groups(bool network_game,
+    bool Reload_Active_Config_Groups(game::s_game&, bool network_game,
         s_cfg_diagnostic* diagnostic,
         t_config_group_merger,
         t_config_group_reload_policy) {
@@ -82,11 +75,12 @@ namespace HAROLD {
         return (static_cast<int32_t>(value) * MOX::cur_map_scale) / 10;
     }
 
-    uint8_t __cdecl Player_Has_Visited(int16_t player_idx, int16_t star_idx) {
-        return MOX::star[star_idx].visited & (1u << player_idx);
+    bool Player_Has_Visited(const game::s_game_state& world, game::id_player player, int16_t star_idx) {
+        const auto star = world.stars.find(game::Star_Key_At_Slot(world, star_idx));
+        return star != world.stars.end() && star->second.visited.test(player);
     }
 
-    int16_t __cdecl User_Box(uint8_t*, const char* message, int16_t) {
+    int16_t User_Box(game::s_game&, uint8_t*, const char* message, int16_t) {
         user_box_message = message;
         return 0;
     }
@@ -116,8 +110,7 @@ DOCTEST_TEST_CASE("classic Maximum display replaces overview behavior only in it
     };
     const uint8_t saved_setting = MAINSCR::maximum_galaxy_display;
     const bool saved_markers = MAINSCR::main_map_overview_markers;
-    const int8_t saved_galaxy_size = MOX::settings.galaxy_size;
-    const int16_t saved_stars = MOX::NUM_STARS;
+    game::s_game_state world;
     const int16_t saved_scale = MOX::cur_map_scale;
     const int16_t saved_max_scale = MOX::max_map_scale;
     for (const auto& test_case : cases) {
@@ -126,24 +119,23 @@ DOCTEST_TEST_CASE("classic Maximum display replaces overview behavior only in it
         DOCTEST_CAPTURE(test_case.stars);
         DOCTEST_CAPTURE(test_case.scale);
         MAINSCR::maximum_galaxy_display = test_case.mode;
-        MOX::settings.galaxy_size = test_case.galaxy_size;
-        MOX::NUM_STARS = test_case.stars;
+        world.rules.galaxy_size = test_case.galaxy_size;
+        test_stars::Resize(test_case.stars, world);
         MOX::cur_map_scale = test_case.scale;
         MOX::max_map_scale = 100;
         for (bool markers : {false, true}) {
             MAINSCR::main_map_overview_markers = markers;
-            DOCTEST_CHECK(MAINSCR::Use_Maximum_Galaxy_Overview() == test_case.overview);
+            DOCTEST_CHECK(MAINSCR::Use_Maximum_Galaxy_Overview(world) == test_case.overview);
         }
     }
     MAINSCR::maximum_galaxy_display = saved_setting;
     MAINSCR::main_map_overview_markers = saved_markers;
-    MOX::settings.galaxy_size = saved_galaxy_size;
-    MOX::NUM_STARS = saved_stars;
     MOX::cur_map_scale = saved_scale;
     MOX::max_map_scale = saved_max_scale;
 }
 
 DOCTEST_TEST_CASE("main-screen centering clamps each axis without changing zoom") {
+    game::s_game_state world;
     struct s_center_case {
         int16_t width;
         int16_t height;
@@ -167,13 +159,13 @@ DOCTEST_TEST_CASE("main-screen centering clamps each axis without changing zoom"
         DOCTEST_CAPTURE(test_case.width);
         DOCTEST_CAPTURE(test_case.height);
         DOCTEST_CAPTURE(test_case.scale);
-        MOX::MAP_MAX_X = test_case.width;
-        MOX::MAP_MAX_Y = test_case.height;
+        world.geometry.max_x = test_case.width;
+        world.geometry.max_y = test_case.height;
         MOX::cur_map_scale = test_case.scale;
         MOX::cur_map_x = 0;
         MOX::cur_map_y = 0;
         MOX::draw_main_screen_to_back = 0;
-        MAINSCR::Center_Map(test_case.target_x, test_case.target_y);
+        MAINSCR::Center_Map(world, test_case.target_x, test_case.target_y);
         DOCTEST_CHECK(MOX::cur_map_x == test_case.expected_x);
         DOCTEST_CHECK(MOX::cur_map_y == test_case.expected_y);
         DOCTEST_CHECK(MOX::cur_map_scale == test_case.scale);
@@ -204,11 +196,13 @@ DOCTEST_TEST_CASE("main-screen research unit labels follow the selected language
 
 DOCTEST_TEST_CASE("main-screen tax percentage matches research font and line spacing") {
     const bool saved_setting = MAINSCR::main_screen_tax_rate;
+    auto world = std::make_unique<game::s_game_state>();
+    auto& player = world->players[0];
     MAINSCR::main_screen_tax_rate = true;
     for (uint8_t rate = 10; rate <= 50; rate += 10) {
-        TEST_MAIN_SCREEN_HUD::Reset();
-        MOX::player[0].tax_rate = rate;
-        MAINSCR::Print_Main_Screen_Data();
+        TEST_MAIN_SCREEN_HUD::Reset(player);
+        player.tax_rate = rate;
+        MAINSCR::Print_Main_Screen_Data(*world);
         const auto& draws = TEST_MAIN_SCREEN_HUD::draws;
         DOCTEST_REQUIRE(draws.size() >= 4);
         const auto& tax = draws[1];
@@ -255,15 +249,17 @@ DOCTEST_TEST_CASE("main-screen tax percentage matches research font and line spa
 
 DOCTEST_TEST_CASE("main-screen hides tax when disabled or zero and preserves negative colors") {
     const bool saved_setting = MAINSCR::main_screen_tax_rate;
+    auto world = std::make_unique<game::s_game_state>();
+    auto& player = world->players[0];
     for (bool enabled : {false, true}) {
         for (uint8_t rate : {0, 20}) {
-            TEST_MAIN_SCREEN_HUD::Reset();
+            TEST_MAIN_SCREEN_HUD::Reset(player);
             MAINSCR::main_screen_tax_rate = enabled;
-            MOX::player[0].tax_rate = rate;
-            MOX::player[0].bc = -500;
-            MOX::player[0].surplus_bc = -120;
+            player.tax_rate = rate;
+            player.bc = -500;
+            player.surplus_bc = -120;
             MOX::settings.language = 1;
-            MAINSCR::Print_Main_Screen_Data();
+            MAINSCR::Print_Main_Screen_Data(*world);
             const auto& draws = TEST_MAIN_SCREEN_HUD::draws;
             const bool shows_tax = enabled && rate != 0;
             DOCTEST_REQUIRE(draws.size() >= 4);
@@ -301,30 +297,31 @@ DOCTEST_TEST_CASE("main-screen relocation mode uses the restored destination cur
 }
 
 DOCTEST_TEST_CASE("bulk relocation confirmations hide destinations the current player has not visited") {
-    s_star_data stars[2]{};
-    strcpy(stars[1].name, "Orion");
-    stars[1].visited = 1u << 0;
-    s_star_data* saved_stars = MOX::star;
-    const int16_t saved_player = MOX::PLAYER_NUM;
-    MOX::star = stars;
+    game::s_game owner;
+    auto& world = owner.world;
+    const auto saved_player = MOX::local_player;
+    test_stars::Resize(2, world);
+    auto& destination = test_stars::Record(1, world);
+    strcpy(destination.name, "Orion");
+    destination.visited.set(game::id_player{0});
 
-    MOX::PLAYER_NUM = 1;
-    MAINSCR::Show_Relocation_Confirmation(1, HESTR_0DD_ALL_NEW_SHIPS_BUILT_WI, &MOX::draw_main_screen_to_back);
+    MOX::local_player = game::id_player{1};
+    MAINSCR::Show_Relocation_Confirmation(owner, 1, HESTR_0DD_ALL_NEW_SHIPS_BUILT_WI, &MOX::draw_main_screen_to_back);
     DOCTEST_CHECK(user_box_message == "All new ships built will be sent to (unexplored)");
-    MAINSCR::Show_Relocation_Confirmation(1, HESTR_077_ALL_SHIPS_WILL_BE_RELO, &MOX::draw_main_screen_to_back);
+    MAINSCR::Show_Relocation_Confirmation(owner, 1, HESTR_077_ALL_SHIPS_WILL_BE_RELO, &MOX::draw_main_screen_to_back);
     DOCTEST_CHECK(user_box_message == "All Ships will be relocated to (unexplored)");
 
-    MOX::PLAYER_NUM = 0;
-    MAINSCR::Show_Relocation_Confirmation(1, HESTR_0DD_ALL_NEW_SHIPS_BUILT_WI, &MOX::draw_main_screen_to_back);
+    MOX::local_player = game::id_player{0};
+    MAINSCR::Show_Relocation_Confirmation(owner, 1, HESTR_0DD_ALL_NEW_SHIPS_BUILT_WI, &MOX::draw_main_screen_to_back);
     DOCTEST_CHECK(user_box_message == "All new ships built will be sent to Orion");
-    MAINSCR::Show_Relocation_Confirmation(1, HESTR_077_ALL_SHIPS_WILL_BE_RELO, &MOX::draw_main_screen_to_back);
+    MAINSCR::Show_Relocation_Confirmation(owner, 1, HESTR_077_ALL_SHIPS_WILL_BE_RELO, &MOX::draw_main_screen_to_back);
     DOCTEST_CHECK(user_box_message == "All Ships will be relocated to Orion");
 
-    MOX::star = saved_stars;
-    MOX::PLAYER_NUM = saved_player;
+    MOX::local_player = saved_player;
 }
 
 DOCTEST_TEST_CASE("main-screen RI registration reloads without consuming R") {
+    game::s_game owner;
     registered_hotkeys.clear();
     reload_count = 0;
     full_reload_count = 0;
@@ -350,21 +347,22 @@ DOCTEST_TEST_CASE("main-screen RI registration reloads without consuming R") {
                                             "ALLAI",
                                             "SCOR",
                                         });
-    DOCTEST_CHECK_FALSE(MAINSCR::Check_Config_Hot_Key(107));
+    DOCTEST_CHECK_FALSE(MAINSCR::Check_Config_Reload_Hot_Key(owner, 107));
     DOCTEST_CHECK(reload_count == 0);
-    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(105));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(owner, 105));
     DOCTEST_CHECK(reload_count == 1);
     DOCTEST_CHECK(full_reload_count == 0);
     DOCTEST_CHECK_FALSE(observed_network_game);
     DOCTEST_CHECK(MOX::draw_main_screen_to_back == 1);
 
     MOX::draw_main_screen_to_back = 0;
-    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(104));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(owner, 104));
     DOCTEST_CHECK(full_reload_count == 1);
     DOCTEST_CHECK(MOX::draw_main_screen_to_back == 1);
 }
 
 DOCTEST_TEST_CASE("main-screen RI reports reload failure once") {
+    game::s_game owner;
     registered_hotkeys.clear();
     reload_count = 0;
     full_reload_count = 0;
@@ -387,7 +385,7 @@ DOCTEST_TEST_CASE("main-screen RI reports reload failure once") {
                                             "ALLAI",
                                             "SCOR",
                                         });
-    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(205));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(owner, 205));
     DOCTEST_CHECK(reload_count == 1);
     DOCTEST_CHECK(observed_network_game);
     DOCTEST_CHECK(user_box_message == "reload failed");
@@ -395,13 +393,14 @@ DOCTEST_TEST_CASE("main-screen RI reports reload failure once") {
 
     reload_result = true;
     user_box_message.clear();
-    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(204));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(owner, 204));
     DOCTEST_CHECK(full_reload_count == 0);
     DOCTEST_CHECK(user_box_message ==
         "You may not reload config in a multiplayer game.");
 }
 
 DOCTEST_TEST_CASE("main-screen EEE exports config during multiplayer without reloading") {
+    game::s_game owner;
     registered_hotkeys.clear();
     reload_count = 0;
     full_reload_count = 0;
@@ -412,7 +411,7 @@ DOCTEST_TEST_CASE("main-screen EEE exports config during multiplayer without rel
     MAINSCR::Add_Cheats();
 
     DOCTEST_REQUIRE(registered_hotkeys[6] == "EEE");
-    DOCTEST_CHECK(MAINSCR::Check_Config_Hot_Key(106));
+    DOCTEST_CHECK(MAINSCR::Check_Config_Reload_Hot_Key(owner, 106));
     DOCTEST_CHECK(dump_count == 1);
     DOCTEST_CHECK(reload_count == 0);
     DOCTEST_CHECK(full_reload_count == 0);

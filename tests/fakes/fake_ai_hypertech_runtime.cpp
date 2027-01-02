@@ -1,7 +1,6 @@
 #include "pch.h"
 
 namespace {
-    s_player players[MAX_PLAYERS];
     int16_t selected_tech_application;
     int32_t hypertech_choices[MAX_PLAYERS];
     int32_t hypertech_choice_count;
@@ -10,16 +9,11 @@ namespace {
 
 namespace TEST_AI_HYPERTECH {
     void Reset_() {
-        memset(players, 0, sizeof(players));
         memset(TECHDATA::technology_applications, 0, sizeof(TECHDATA::technology_applications));
         memset(aitech::rules.hypertech_threshold, 0, sizeof(aitech::rules.hypertech_threshold));
         selected_tech_application = TECH_APP_NO_TECH;
         hypertech_choice_count = 0;
         hypertech_choice_index = 0;
-    }
-
-    s_player* Player_() {
-        return &players[0];
     }
 
     void Set_Selected_Tech_Application_(int16_t tech_application) {
@@ -38,7 +32,7 @@ namespace TEST_AI_HYPERTECH {
 }
 
 namespace MOX {
-    s_player* player = players;
+
 }
 
 namespace aitech {
@@ -50,11 +44,11 @@ namespace TECHDATA {
 }
 
 namespace newtech {
-    int16_t __cdecl Choose_Tech_Application(int16_t) {
+    int16_t Choose_Tech_Application(game::s_game_state&, game::id_player, const s_research_context&) {
         return selected_tech_application;
     }
 
-    int32_t __cdecl Choose_Hyper_Advanced_Tech() {
+    int32_t Choose_Hyper_Advanced_Tech(game::s_game_state&) {
         if (hypertech_choice_index >= hypertech_choice_count) {
             return TECH_APP_NO_TECH;
         }

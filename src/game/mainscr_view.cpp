@@ -2,9 +2,9 @@
 
 namespace MAINSCR {
     namespace {
-        bool Is_Extended_Max_Map_View() {
+        bool Is_Extended_Max_Map_View(const game::s_game_state& world) {
             return MAP_SCALE::Is_Extended_Max_Map_View_(
-                MOX::NUM_STARS,
+                std::ssize(world.stars),
                 ORIGINAL_MAX_STARS,
                 MOX::cur_map_scale,
                 MOX::max_map_scale);
@@ -16,11 +16,12 @@ namespace MAINSCR {
         {18, 0, 22, 22, 526, 420},
     };
 
-    void Show_Relocation_Confirmation(int16_t target_star_idx, int16_t message_id, uint8_t* redraw) {
+    void Show_Relocation_Confirmation(game::s_game& owner, int16_t target_star_idx, int16_t message_id, uint8_t* redraw) {
+        const auto& world = owner.world;
         char unexplored_label[80];
         const char* destination;
-        if (HAROLD::Player_Has_Visited(MOX::PLAYER_NUM, target_star_idx)) {
-            destination = MOX::star[target_star_idx].name;
+        if (HAROLD::Player_Has_Visited(world, MOX::local_player, target_star_idx)) {
+            destination = world.stars.at(game::Star_Key_At_Slot(world, target_star_idx)).name;
         } else {
             snprintf(unexplored_label, sizeof(unexplored_label), "(%s)", HAROLD::H_Message(HESTR_094_UNEXPLORED));
             destination = unexplored_label;
@@ -28,17 +29,17 @@ namespace MAINSCR {
 
         char message[256];
         snprintf(message, sizeof(message), HAROLD::H_Message(message_id), destination);
-        HAROLD::User_Box(redraw, message, 0);
+        HAROLD::User_Box(owner, redraw, message, 0);
     }
 
-    bool Use_Classic_Maximum_Galaxy_Display() {
+    static bool Use_Classic_Maximum_Galaxy_Display(const game::s_game_state& world) {
         return maximum_galaxy_display == MAXIMUM_GALAXY_DISPLAY_CLASSIC &&
-            MOX::settings.galaxy_size == GALAXY_SIZE_MAXIMUM &&
-            Is_Extended_Max_Map_View();
+            world.rules.galaxy_size == GALAXY_SIZE_MAXIMUM &&
+            Is_Extended_Max_Map_View(world);
     }
 
-    bool Use_Maximum_Galaxy_Overview() {
-        return Is_Extended_Max_Map_View() && !Use_Classic_Maximum_Galaxy_Display();
+    bool Use_Maximum_Galaxy_Overview(const game::s_game_state& world) {
+        return Is_Extended_Max_Map_View(world) && !Use_Classic_Maximum_Galaxy_Display(world);
     }
 
     int16_t __cdecl Get_New_Paralax_XYs(int16_t target_map_x, int16_t target_map_y, int16_t scale) {
@@ -93,13 +94,13 @@ namespace MAINSCR {
         return wrap_count_y;
     }
 
-    void __cdecl Center_Map(int16_t target_x, int16_t target_y) {
+    void Center_Map(const game::s_game_state& world, int16_t target_x, int16_t target_y) {
         int16_t old_x = MOX::cur_map_x;
         int16_t old_y = MOX::cur_map_y;
 
         // Calculate top-left corner based on centered target
-        MOX::cur_map_x = MAP_SCALE::Clamp_Map_Offset_(target_x - HAROLD::Get_Up_Scaled_Value(253), MOX::MAP_MAX_X, HAROLD::Get_Up_Scaled_Value(506));
-        MOX::cur_map_y = MAP_SCALE::Clamp_Map_Offset_(target_y - HAROLD::Get_Up_Scaled_Value(200), MOX::MAP_MAX_Y, HAROLD::Get_Up_Scaled_Value(400));
+        MOX::cur_map_x = MAP_SCALE::Clamp_Map_Offset_(target_x - HAROLD::Get_Up_Scaled_Value(253), world.geometry.max_x, HAROLD::Get_Up_Scaled_Value(506));
+        MOX::cur_map_y = MAP_SCALE::Clamp_Map_Offset_(target_y - HAROLD::Get_Up_Scaled_Value(200), world.geometry.max_y, HAROLD::Get_Up_Scaled_Value(400));
 
         // If viewport position changed, update parallax offsets
         if (old_x != MOX::cur_map_x || old_y != MOX::cur_map_y) {

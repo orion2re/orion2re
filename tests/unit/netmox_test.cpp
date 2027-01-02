@@ -1,30 +1,68 @@
 #include "pch.h"
+#include "../fixtures/ship_rows.h"
+
+#include <memory>
+#include <ostream>
+#include "game/legacy_ship_location_codec.h"
+#include "game/star_serialization.h"
+#include "../fixtures/star_roster.h"
+#include "../fixtures/colony_roster.h"
+#include "game/colony_serialization.h"
+#include "game/colony_roster_serialization.h"
+#include "game/ship_serialization.h"
+#include "game/combat_ship_sync.h"
+#include "game/notice_serialization.h"
+#include "game/battle_results_serialization.h"
+#include "game/star_surrender_serialization.h"
+#include "../fixtures/planet_roster.h"
+#include "../fixtures/game_state.h"
 
 #include "doctest/doctest.h"
-#include "game/world_view.h"
 #include "game/game_origin.h"
+#include "game/game_runtime.h"
 #include "game/build_queue.h"
-#include "game/legacy_world.h"
 #include "game/netproto.h"
+#include "game/session_packet_serialization.h"
+#include "game/turn_network_serialization.h"
+#include "game/creation_serialization.h"
+#include "game/history_serialization.h"
+#include "game/antaran_serialization.h"
+#include "game/council_queries.h"
+#include "game/council_serialization.h"
+#include "game/event_serialization.h"
+#include "game/nebula_serialization.h"
+#include "game/ship_ids.h"
+#include "game/leader_serialization.h"
+#include "game/planet_serialization.h"
+#include "game/player_network_serialization.h"
+#include "lua/lua_network.h"
 
 #include <array>
 #include <cstring>
 #include <vector>
 
 namespace netcode {
-    extern void (*g_net_update_hook)();
-    extern void (*g_net_send_hook)(int32_t, int16_t, void*, uint32_t);
+    extern void (*g_net_update_hook)(game::s_game&);
+    extern void (*g_net_send_hook)(game::s_game&, int32_t, int16_t, void*, uint32_t);
 }
 
 namespace TEST_LUA_NETWORK {
     void Set_Network_Lua_Enabled_(bool enabled);
     void Set_Queued_Load_State_(bool queued);
+    void Set_Capture_Regular_State_(bool capture);
+    extern bool queued_load_state;
     int Prepared_Payload_Count_();
+    extern int32_t world_date_at_prepare;
+    extern int32_t candidate_date_at_prepare;
+    extern int32_t world_date_at_refresh;
+    extern uint32_t native_ship_count_at_prepare;
+    extern int32_t world_date_at_commit;
 }
 
 namespace TEST_NETMOX_UI {
     extern int ship_icon_refresh_count;
     extern int32_t last_refresh_sync_state;
+    extern int mox_update_count;
 }
 
 namespace {
@@ -32,26 +70,29 @@ namespace {
     std::vector<uint8_t> g_game_orders_payload;
     std::vector<uint8_t> g_pick_position_payload;
 
-    std::vector<uint8_t> Ship_Orders_(int player_idx,
+    std::vector<uint8_t> Ship_Orders_(const game::s_game_state& state, int player_idx,
                                      std::initializer_list<int16_t> colony_ids,
                                      std::initializer_list<int16_t> ship_ids) {
         std::vector<uint8_t> bytes(65536);
         NETPROTO::Packet_Writer_ writer(bytes.data(), bytes.size(), "test orders overflow");
-        writer.Write_Uint32(MOX::stardate);
+        writer.Write_Int32(state.stardate);
         writer.Write_Uint8(player_idx);
-        writer.Write_Bytes(&MOX::player[player_idx], sizeof(s_player));
-        const std::vector<s_net_pack_star_order> stars(MOX::NUM_STARS);
-        writer.Write_Bytes(stars.data(), stars.size() * sizeof(s_net_pack_star_order));
-        writer.Write_Int16(MOX::NUM_COLONIES);
-        for (int16_t colony_idx : colony_ids) {
-            writer.Write_Int16(colony_idx);
-            writer.Write_Bytes(&MOX::colony[colony_idx], sizeof(s_colony));
+        NETPROTO::Write_Player(writer, state.players[player_idx], state);
+        writer.Write_Uint16(static_cast<uint16_t>(state.stars.size()));
+        for (const auto& [key, star] : state.stars) {
+            writer.Write_Uint32(key.id);
+            const uint8_t legacy_order[24]{};
+            writer.Write_Bytes(legacy_order, sizeof(legacy_order));
         }
-        writer.Write_Int16(-1);
-        writer.Write_Int16(MOX::NUM_SHIPS);
+        writer.Write_Uint32(state.next_colony_id);
+        for (int16_t colony_idx : colony_ids) {
+            SERIAL::Write_Colony_Packet(writer, state, state.colonies.at(game::id_colony{static_cast<uint32_t>(colony_idx)}));
+        }
+        writer.Write_Uint32(game::NO_COLONY.id);
+        writer.Write_Int16(static_cast<int16_t>(state.ship_slots.size()));
         for (int16_t ship_idx : ship_ids) {
             writer.Write_Int16(ship_idx);
-            writer.Write_Bytes(&MOX::ship[ship_idx], sizeof(s_ship_data));
+            SERIAL::Write_Ship_Packet(writer, ship_slots::At(state, ship_idx));
         }
         writer.Write_Int16(-1);
         writer.Write_Int16(-1);
@@ -59,55 +100,69 @@ namespace {
         return bytes;
     }
 
-    void Prepare_Ship_Orders_State_() {
-        MOX::PLAYER_NUM = 0;
-        MOX::NUM_PLAYERS = 3;
-        MOX::NUM_STARS = 1;
-        MOX::planet_count = 2;
-        MOX::NUM_COLONIES = 2;
-        MOX::NUM_SHIPS = 2;
-        MOX::stardate = 35073;
+    void Prepare_Ship_Orders_State_(game::s_game_state& state) {
+        state = {};
+        MOX::local_player = game::id_player{0};
+        state.player_count = 3;
+        test_stars::Resize(1, state);
+        test_planets::Resize_Dense(2, state);
+        ship_slots::Resize(state, 2);
+        state.stardate = 35073;
         MOX::game_type = 3;
         NETMOX::net = {};
         SETTLER::max_pop_freighted = MAX_FREIGHTED_SETTLERS;
-        memset(MOX::player, 0, MAX_PLAYERS * sizeof(s_player));
-        memset(MOX::ship, 0, MAX_SHIPS * sizeof(s_ship_data));
-        memset(MOX::star, 0, sizeof(s_star_data));
-        memset(MOX::colony, 0, 2 * sizeof(s_colony));
-        memset(MOX::planet, 0, 2 * sizeof(s_planet_data));
-        strcpy(MOX::player[1].name, "Tom");
-        strcpy(MOX::player[2].name, "Moz");
-        strcpy(MOX::star[0].name, "Jacob");
-        MOX::planet[0].orbit = 3;
-        MOX::planet[1].orbit = 1;
-        for (int i = 0; i < MAX_LEADERS; ++i) MOX::leaders[i].player_index = -1;
-        for (int i = 0; i < MAX_SHIPS; ++i) MOX::ship[i].status = 5;
-        for (int i = 0; i < 2; ++i) {
-            MOX::colony[i].owner = i + 1;
-            MOX::colony[i].planet = i;
-            MOX::planet[i].colony_index = i;
-            MOX::ship[i].owner = i + 1;
-            MOX::ship[i].status = 6;
-            MOX::ship[i].location = 0;
-            for (int q = 0; q < 7; ++q) MOX::colony[i].producing[q] = COLONY_PRODUCTION_NONE;
-            MOX::colony[i].producing[0] = COLBLDG::Colony_Production_From_Ship_Index(i);
+        strcpy(state.players[1].name, "Tom");
+        strcpy(state.players[2].name, "Moz");
+        auto& star = test_stars::Record(0, state);
+        strcpy(star.name, "Jacob");
+        test_planets::Record(0, state).orbit = 3;
+        test_planets::Record(1, state).orbit = 1;
+        star.orbit_planet_ids[3] = game::id_planet{0};
+        star.orbit_planet_ids[1] = game::id_planet{1};
+        for (uint32_t i = 0; i < MAX_LEADERS; ++i) {
+            state.leaders[i].id = game::id_leader{i};
+            state.leaders[i].employer = game::NO_PLAYER;
+            state.leaders[i].status = -1;
         }
+        for (int i = 0; i < 2; ++i) {
+            const auto id = static_cast<uint32_t>(i);
+            auto& colony = test_colonies::Record(i, state);
+            colony.owner = game::id_player{id + 1};
+            colony.planet_id = game::id_planet{id};
+            auto& planet = test_planets::Record(i, state);
+            planet.star_id = game::id_star{0};
+            planet.colony_id = colony.id;
+            s_ship_data ship{};
+            ship.id = game::id_ship{id};
+            ship.owner = game::owner_slot{i + 1};
+            ship.status = 6;
+            ship.position = {game::e_ship_location::at_star, game::id_star{0}};
+            ship_slots::Put(state, i, ship);
+            std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
+            colony.producing[0] = game::Queued_Ship_Product(ship.id);
+        }
+        state.next_ship_id = 1000;
+        state.creation_budget.enabled = true;
+        state.creation_budget.peer = game::id_player{0};
+        state.creation_budget.ship_id_floor = 1000;
+        state.creation_budget.colony_id_floor = state.next_colony_id;
+        state.creation_budget.ships[1] = state.creation_budget.ships[2] = 4;
     }
 
-    void Snapshot_Encode_Mutation_Hook_() {
+    void Snapshot_Encode_Mutation_Hook_(game::s_game& owner) {
         ++g_net_update_hook_invocations;
-        MOX::player[1].bc += 999;
+        owner.world.players[1].bc += 999;
         netcode::g_net_update_hook = nullptr;
     }
 
-    void Capture_Game_Orders_(int32_t, int16_t packet_id, void* packet, uint32_t packet_len) {
+    void Capture_Game_Orders_(game::s_game&, int32_t, int16_t packet_id, void* packet, uint32_t packet_len) {
         if (packet_id == NET_PACKET_GAME_ORDERS_PAYLOAD) {
             uint8_t* bytes = static_cast<uint8_t*>(packet);
             g_game_orders_payload.assign(bytes, bytes + packet_len);
         }
     }
 
-    void Capture_Pick_Position_(int32_t, int16_t packet_id, void* packet, uint32_t packet_len) {
+    void Capture_Pick_Position_(game::s_game&, int32_t, int16_t packet_id, void* packet, uint32_t packet_len) {
         if (packet_id == NET_PACKET_PICK_YOUR_POSITION) {
             uint8_t* bytes = (uint8_t*)packet;
             g_pick_position_payload.assign(bytes, bytes + packet_len);
@@ -117,7 +172,7 @@ namespace {
     constexpr uint32_t Broadcast_Game_Data_Snapshot_Max_Bytes_() {
         return
             sizeof(NETMOX::net.host_election_id) +
-            sizeof(MOX::stardate) +
+            sizeof(int32_t) +
             sizeof(MOX::settings.random_events) +
             sizeof(MOX::settings.game_difficulty) +
             sizeof(MOX::settings.number_of_players) +
@@ -128,312 +183,288 @@ namespace {
             sizeof(MOX::settings.xenons_exist) +
             sizeof(uint32_t) +
             sizeof(uint16_t) +
-            MAX_PLAYERS * sizeof(s_player) +
+            MAX_PLAYERS * NETPROTO::PLAYER_BYTES +
             sizeof(uint16_t) +
-            (MAX_STARS + 1) * sizeof(s_star_data) +
+            sizeof(uint32_t) + MAX_STARS * SERIAL::KEYED_STAR_BYTES + SERIAL::STAR_BYTES +
             sizeof(uint16_t) +
-            MAX_PLANETS * sizeof(s_planet_data) +
+            sizeof(uint32_t) + MAX_PLANETS * SERIAL::PLANET_BYTES +
             sizeof(uint16_t) +
-            MAX_COLONIES * sizeof(s_colony) +
+            sizeof(uint32_t) + MAX_COLONIES * SERIAL::COLONY_PACKET_BYTES + sizeof(uint16_t) +
+            MAX_COLONIES * SERIAL::COLONY_RESERVATION_BYTES +
+            sizeof(int16_t) + sizeof(uint32_t) + sizeof(uint16_t) +
+            MAX_SHIPS * (sizeof(uint16_t) + SERIAL::SHIP_PACKET_BYTES) +
+            SERIAL::LEADER_STATE_BYTES +
+            sizeof(uint16_t) +
+            MAX_REPORTS * SERIAL::REPORT_BYTES +
+            EVENT_COUNT * SERIAL::EVENT_BYTES +
+            MAX_PLAYERS * 3 + // First message, capacity and count bytes.
+            MAX_MESSAGES * SERIAL::MESSAGE_BYTES +
+            SERIAL::COUNCIL_BYTES +
+            SERIAL::ANTARAN_SNAPSHOT_BYTES +
+            sizeof(uint8_t) +
+            MAX_NEBULAS * SERIAL::NEBULA_BYTES +
+            sizeof(uint32_t) +
             sizeof(int16_t) +
-            MAX_SHIPS * sizeof(s_ship_data) +
-            MAX_LEADERS * sizeof(s_leader_data) +
-            sizeof(uint16_t) +
-            sizeof(REPORT::reports) +
-            sizeof(EVENTS::event_data) +
-            sizeof(MSG_::first_msg) +
-            sizeof(MSG_::max_msgs) +
-            sizeof(MSG_::n_msgs) +
-            sizeof(MSG_::msgs) +
-            sizeof(diplodef::COUNCIL_FLAG) +
-            sizeof(diplodef::next_council_meeting_turn) +
-            sizeof(MOX::antarans) +
-            sizeof(MOX::NUM_NEBULAS) +
-            MAX_NEBULAS * sizeof(s_nebula) +
-            sizeof(EVENTS::last_event_year) +
-            sizeof(EVENTS::event_delay_count) +
-            sizeof(MOX::bill_savegame) + sizeof(uint32_t) + game_origin::SERIALIZED_SIZE;
+            SERIAL::HISTORY_METADATA_BYTES + sizeof(uint32_t) + game_origin::SERIALIZED_SIZE + SERIAL::CREATION_ALLOWANCES_BYTES;
+    }
+
+    size_t Snapshot_Ships_Offset_(const std::vector<uint8_t>& bytes) {
+        SERIAL::Reader_ reader(bytes.data(), bytes.size(), "snapshot layout underflow", true);
+        reader.Skip(sizeof(int16_t) + sizeof(uint32_t) + 8 + sizeof(uint32_t));
+        const auto players = reader.Read_Uint16();
+        reader.Skip(players * NETPROTO::PLAYER_BYTES);
+        const auto stars = reader.Read_Uint16();
+        reader.Skip(sizeof(uint32_t) + stars * SERIAL::KEYED_STAR_BYTES + SERIAL::STAR_BYTES);
+        const auto planets = reader.Read_Uint16();
+        reader.Skip(sizeof(uint32_t) + planets * SERIAL::PLANET_BYTES);
+        const auto colonies = reader.Read_Uint16();
+        const auto state = std::make_unique<game::s_game_state>();
+        DOCTEST_REQUIRE(SERIAL::Read_Keyed_Colony_Block(*state, reader, colonies, nullptr, SERIAL::e_colony_block_layout::packet));
+        DOCTEST_REQUIRE_FALSE(reader.Failed());
+        return reader.Length();
     }
 
     struct Scoped_Netmox_Roundtrip_State_ {
+        std::unique_ptr<game::s_game> storage = std::make_unique<game::s_game>();
+        game::s_game& owner = *storage;
+        game::s_game_state& world = owner.world;
         game_origin::s_origin saved_origin = game_origin::state;
-        game::s_view saved_world = game::current;
         s_network saved_net = NETMOX::net;
-        uint32_t saved_stardate = MOX::stardate;
         s_settings saved_settings = MOX::settings;
-        int8_t saved_game_type = MOX::game_type;
-        int16_t saved_player_num = MOX::PLAYER_NUM;
-        int16_t saved_num_players = MOX::NUM_PLAYERS;
-        int16_t saved_num_stars = MOX::NUM_STARS;
-        int16_t saved_planet_count = MOX::planet_count;
-        int16_t saved_num_colonies = MOX::NUM_COLONIES;
-        int16_t saved_num_ships = MOX::NUM_SHIPS;
-        uint8_t saved_num_nebulas = MOX::NUM_NEBULAS;
+        const game::s_session_state saved_session = game::current_session;
         uint16_t saved_max_pop_freighted = SETTLER::max_pop_freighted;
-        s_antaran saved_antarans = MOX::antarans;
-        uint32_t saved_random_seed = game_random::Get_Random_Seed();
-        int16_t saved_report_count = REPORT::n_reports;
-        std::array<int16_t, 6> saved_bill_savegame = {};
-        std::array<s_report, 50> saved_reports = {};
-        std::array<s_event_data, 36> saved_event_data = {};
-        std::array<uint8_t, MAX_PLAYERS> saved_first_msg = {};
-        std::array<uint8_t, MAX_PLAYERS> saved_max_msgs = {};
-        std::array<uint8_t, MAX_PLAYERS> saved_n_msgs = {};
-        std::array<s_MSG, 100> saved_msgs = {};
-        s_player* saved_player_ptr = MOX::player;
-        s_star_data* saved_star_ptr = MOX::star;
-        s_planet_data* saved_planet_ptr = MOX::planet;
-        s_colony* saved_colony_ptr = MOX::colony;
-        s_ship_data* saved_ship_ptr = MOX::ship;
-        s_leader_data* saved_leader_ptr = MOX::leaders;
-        s_nebula* saved_nebula_ptr = MOX::nebula;
         s_animation_header* saved_screen_seg = MOX::screen_seg;
-        void (*saved_net_send_hook)(int32_t, int16_t, void*, uint32_t) = netcode::g_net_send_hook;
-        uint8_t* saved_snapshot_cache_buffer = NETMOX::net_snapshot_cache.buffer;
-        uint8_t* saved_snapshot_cache_current_ptr = NETMOX::net_snapshot_cache.current_ptr;
-        uint32_t saved_snapshot_cache_size = NETMOX::net_snapshot_cache.buffer_size;
-
-        std::vector<s_player> players = std::vector<s_player>(MAX_PLAYERS);
-        std::vector<s_star_data> stars = std::vector<s_star_data>(MAX_STARS + 1);
-        std::vector<s_planet_data> planets = std::vector<s_planet_data>(MAX_PLANETS);
-        std::vector<s_colony> colonies = std::vector<s_colony>(MAX_COLONIES);
-        std::vector<s_ship_data> ships = std::vector<s_ship_data>(MAX_SHIPS);
-        std::vector<s_leader_data> leaders = std::vector<s_leader_data>(MAX_LEADERS);
-        std::vector<s_nebula> nebulas = std::vector<s_nebula>(MAX_NEBULAS);
-
-        Scoped_Netmox_Roundtrip_State_() {
-            std::memcpy(saved_bill_savegame.data(), MOX::bill_savegame, sizeof(MOX::bill_savegame));
-            std::memcpy(saved_reports.data(), REPORT::reports, sizeof(REPORT::reports));
-            std::memcpy(saved_event_data.data(), EVENTS::event_data, sizeof(EVENTS::event_data));
-            std::memcpy(saved_first_msg.data(), MSG_::first_msg, sizeof(MSG_::first_msg));
-            std::memcpy(saved_max_msgs.data(), MSG_::max_msgs, sizeof(MSG_::max_msgs));
-            std::memcpy(saved_n_msgs.data(), MSG_::n_msgs, sizeof(MSG_::n_msgs));
-            std::memcpy(saved_msgs.data(), MSG_::msgs, sizeof(MSG_::msgs));
-
-            MOX::player = players.data();
-            MOX::star = stars.data();
-            MOX::planet = planets.data();
-            MOX::colony = colonies.data();
-            MOX::ship = ships.data();
-            MOX::leaders = leaders.data();
-            MOX::nebula = nebulas.data();
-        }
+        decltype(netcode::g_net_send_hook) saved_net_send_hook = netcode::g_net_send_hook;
+        std::vector<uint8_t> saved_baseline = std::exchange(NETMOX::network_session.snapshot_baseline, {});
 
         ~Scoped_Netmox_Roundtrip_State_() {
             game_origin::state = saved_origin;
-            game::current = saved_world;
             TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(false);
             TEST_LUA_NETWORK::Set_Queued_Load_State_(false);
+            TEST_LUA_NETWORK::Set_Capture_Regular_State_(false);
             if (MOX::screen_seg != saved_screen_seg) {
                 std::free((s_alloc_header*)MOX::screen_seg - 1);
             }
 
-            MOX::player = saved_player_ptr;
-            MOX::star = saved_star_ptr;
-            MOX::planet = saved_planet_ptr;
-            MOX::colony = saved_colony_ptr;
-            MOX::ship = saved_ship_ptr;
-            MOX::leaders = saved_leader_ptr;
-            MOX::nebula = saved_nebula_ptr;
-
             NETMOX::net = saved_net;
-            MOX::stardate = saved_stardate;
             MOX::settings = saved_settings;
-            MOX::game_type = saved_game_type;
-            MOX::PLAYER_NUM = saved_player_num;
-            MOX::NUM_PLAYERS = saved_num_players;
-            MOX::NUM_STARS = saved_num_stars;
-            MOX::planet_count = saved_planet_count;
-            MOX::NUM_COLONIES = saved_num_colonies;
-            MOX::NUM_SHIPS = saved_num_ships;
-            MOX::NUM_NEBULAS = saved_num_nebulas;
+            game::current_session = saved_session;
             SETTLER::max_pop_freighted = saved_max_pop_freighted;
-            MOX::antarans = saved_antarans;
             MOX::screen_seg = saved_screen_seg;
             netcode::g_net_send_hook = saved_net_send_hook;
-            game_random::Set_Random_Seed(saved_random_seed);
-            REPORT::n_reports = saved_report_count;
-            std::memcpy(MOX::bill_savegame, saved_bill_savegame.data(), sizeof(MOX::bill_savegame));
-            std::memcpy(REPORT::reports, saved_reports.data(), sizeof(REPORT::reports));
-            std::memcpy(EVENTS::event_data, saved_event_data.data(), sizeof(EVENTS::event_data));
-            std::memcpy(MSG_::first_msg, saved_first_msg.data(), sizeof(MSG_::first_msg));
-            std::memcpy(MSG_::max_msgs, saved_max_msgs.data(), sizeof(MSG_::max_msgs));
-            std::memcpy(MSG_::n_msgs, saved_n_msgs.data(), sizeof(MSG_::n_msgs));
-            std::memcpy(MSG_::msgs, saved_msgs.data(), sizeof(MSG_::msgs));
 
-            if (NETMOX::net_snapshot_cache.buffer != saved_snapshot_cache_buffer) {
-                std::free(NETMOX::net_snapshot_cache.buffer);
-            }
-            NETMOX::net_snapshot_cache.buffer = saved_snapshot_cache_buffer;
-            NETMOX::net_snapshot_cache.current_ptr = saved_snapshot_cache_current_ptr;
-            NETMOX::net_snapshot_cache.buffer_size = saved_snapshot_cache_size;
+            NETMOX::network_session.snapshot_baseline = std::move(saved_baseline);
         }
     };
 
-    void Fill_Netmox_Roundtrip_State_() {
-        MOX::PLAYER_NUM = 1;
-        MOX::NUM_PLAYERS = 3;
-        MOX::NUM_STARS = 4;
-        MOX::planet_count = 6;
-        MOX::NUM_COLONIES = 5;
-        MOX::NUM_SHIPS = 7;
-        MOX::NUM_NEBULAS = 2;
-        MOX::stardate = 35123;
-        MOX::settings.random_events = 1;
-        MOX::settings.game_difficulty = 3;
-        MOX::settings.number_of_players = 3;
-        MOX::settings.galaxy_size = 2;
-        MOX::settings.galaxy_age = 1;
-        MOX::settings.strategic_combat_flag = 1;
-        MOX::settings.starting_civilization_level = 4;
-        MOX::settings.xenons_exist = 1;
+    void Fill_Netmox_Roundtrip_State_(game::s_game_state& state) {
+        MOX::local_player = game::id_player{1};
+        constexpr int fixture_colony_count = 5;
         NETMOX::net.host_election_id = 77;
-        diplodef::COUNCIL_FLAG = 1;
-        diplodef::next_council_meeting_turn = 42;
-        EVENTS::last_event_year = 123456u;
-        EVENTS::event_delay_count = 9;
-        REPORT::n_reports = 3;
-        game_random::Set_Random_Seed(0x13572468u);
+        state = std::move(*std::make_unique<game::s_game_state>());
+        state.stardate = 35123;
+        state.random_seed = 0x13572468u;
+        state.rules = {.random_events = 1, .xenons_exist = 1, .game_difficulty = 3,
+            .strategic_combat_flag = 1, .galaxy_size = 2, .galaxy_age = 1,
+            .starting_civilization_level = 4, .number_of_players = 3, .start_of_game_seed = 0xabcdef01u};
+        state.council = {game::e_council_phase::convened, 42};
+        state.player_count = 3;
+        ship_slots::Resize(state, 7);
+        auto ships = test_ships::Rows(state);
+        ships.resize(static_cast<int16_t>(state.ship_slots.size()));
+        state.spare_ship_owners[7] = game::owner_slot{MAX_PLAYERS};
+        state.spare_ship_owners[MAX_SHIPS - 1] = game::owner_slot{1};
+        test_stars::Resize(4, state);
+        test_planets::Resize_Dense(6, state);
+        state.geometry.nebula_count = 2;
+        state.report_count = 3;
+        state.events.last_event_stardate = 123456u;
+        state.events.delay_count = 9;
+        state.history_metadata = {};
 
-        std::memset(MOX::player, 0, MAX_PLAYERS * sizeof(s_player));
-        std::memset(MOX::star, 0, (MAX_STARS + 1) * sizeof(s_star_data));
-        std::memset(MOX::planet, 0, MAX_PLANETS * sizeof(s_planet_data));
-        std::memset(MOX::colony, 0, MAX_COLONIES * sizeof(s_colony));
-        std::memset(MOX::ship, 0, MAX_SHIPS * sizeof(s_ship_data));
-        std::memset(MOX::leaders, 0, MAX_LEADERS * sizeof(s_leader_data));
-        std::memset(MOX::nebula, 0, MAX_NEBULAS * sizeof(s_nebula));
-        std::memset(REPORT::reports, 0, sizeof(REPORT::reports));
-        std::memset(EVENTS::event_data, 0, sizeof(EVENTS::event_data));
-        std::memset(MSG_::first_msg, 0, sizeof(MSG_::first_msg));
-        std::memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
-        std::memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
-        std::memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
-        std::memset(MOX::bill_savegame, 0, sizeof(MOX::bill_savegame));
-        std::memset(&MOX::antarans, 0, sizeof(MOX::antarans));
-
-        for (int i = 0; i < MOX::NUM_PLAYERS; ++i) {
-            MOX::player[i].network_player_id = (int16_t)(100 + i);
-            MOX::player[i].objectives = (i == 2) ? PLAYER_OBJECTIVE_MILITARIST : PLAYER_OBJECTIVE_HUMAN;
-            MOX::player[i].race = (uint8_t)(i + 3);
-            MOX::player[i].color = (uint8_t)(i + 1);
-            MOX::player[i].home_planet_id = (int16_t)i;
-            MOX::player[i].ship_range = (int16_t)(30 + i);
-            MOX::player[i].bc = 1000 + i * 77;
-            MOX::player[i].tech_applications[0] = (uint8_t)(11 + i);
-            MOX::player[i].tech_applications[17] = (uint8_t)(22 + i);
-            MOX::player[i].name[0] = (char)('A' + i);
-            MOX::player[i].race_name[0] = (char)('K' + i);
+        for (int i = 0; i < state.player_count; ++i) {
+            auto& player = state.players[i];
+            player.network_player_id = (int16_t)(100 + i);
+            player.objectives = (i == 2) ? PLAYER_OBJECTIVE_MILITARIST : PLAYER_OBJECTIVE_HUMAN;
+            player.race = (uint8_t)(i + 3);
+            player.color = (uint8_t)(i + 1);
+            player.home_planet_id = game::id_planet{static_cast<uint32_t>(i)};
+            player.ship_range = (int16_t)(30 + i);
+            player.bc = 1000 + i * 77;
+            player.tech_applications[0] = (uint8_t)(11 + i);
+            player.tech_applications[17] = (uint8_t)(22 + i);
+            player.name[0] = (char)('A' + i);
+            player.race_name[0] = (char)('K' + i);
         }
 
-        for (int i = 0; i <= MOX::NUM_STARS; ++i) {
-            MOX::star[i].x = (int16_t)(10 + i * 3);
-            MOX::star[i].y = (int16_t)(20 + i * 5);
-            MOX::star[i].owner = (int8_t)(i % MOX::NUM_PLAYERS);
-            MOX::star[i].surrender_to[0] = (int8_t)(i + 1);
-            MOX::star[i].surrender_to[1] = (int8_t)(i + 2);
-            MOX::star[i].officer_index[0] = (int8_t)(30 + i);
+        for (int i = 0; i <= std::ssize(state.stars); ++i) {
+            auto& star = i == std::ssize(state.stars) ? state.antares_destination : test_stars::Record(i, state);
+            star.x = (int16_t)(10 + i * 3);
+            star.y = (int16_t)(20 + i * 5);
+            star.owner = game::owner_slot{(int8_t)(i % state.player_count)};
+            star.surrender_to[0] = SERIAL::Decode_Star_Surrender(static_cast<int8_t>(i + 1));
+            star.surrender_to[1] = SERIAL::Decode_Star_Surrender(static_cast<int8_t>(i + 2));
+            star.officer_id[0] = leader_slots::Decode(30 + i);
         }
 
-        for (int i = 0; i < MOX::planet_count; ++i) {
-            MOX::planet[i].star_index = (int8_t)(i % MOX::NUM_STARS);
-            MOX::planet[i].orbit = (int8_t)(i % 5);
-            MOX::planet[i].colony_index = (int16_t)((i < MOX::NUM_COLONIES) ? i : -1);
-            MOX::planet[i].planet_type = (int8_t)(i + 1);
-            MOX::planet[i].climate = (char)(i + 2);
+        for (int i = 0; i < static_cast<int16_t>(state.planets.size()); ++i) {
+            auto& planet = test_planets::Record(i, state);
+            planet.star_id = game::id_star{static_cast<uint32_t>((int8_t)(i % std::ssize(state.stars)))};
+            planet.orbit = (int8_t)(i % 5);
+            planet.colony_id = i < fixture_colony_count ? game::id_colony{static_cast<uint32_t>(i)} : game::NO_COLONY;
+            planet.planet_type = (int8_t)(i + 1);
+            planet.climate = (char)(i + 2);
         }
 
-        for (int i = 0; i < MOX::NUM_COLONIES; ++i) {
-            MOX::colony[i].owner = (int8_t)(i % MOX::NUM_PLAYERS);
-            MOX::colony[i].planet = (int16_t)i;
-            MOX::colony[i].morale = (int8_t)(50 + i);
-            MOX::colony[i].pollution = (int16_t)(i * 2);
-            MOX::colony[i].pop_growth[0] = (int16_t)(100 + i);
+        for (int i = 0; i < fixture_colony_count; ++i) {
+            auto& colony = test_colonies::Record(i, state);
+            colony.owner = legacy_world::Decode_Player_Slot((int8_t)(i % state.player_count));
+            colony.planet_id = SERIAL::Decode_Legacy_Planet_Reference((int16_t)i);
+            colony.morale = (int8_t)(50 + i);
+            colony.pollution = (int16_t)(i * 2);
+            colony.pop_growth[0] = (int16_t)(100 + i);
         }
 
-        for (int i = 0; i < MOX::NUM_SHIPS; ++i) {
-            MOX::ship[i].owner = (int8_t)(i % MOX::NUM_PLAYERS);
-            MOX::ship[i].location = (int16_t)(i % MOX::NUM_STARS);
-            MOX::ship[i].status = 0;
-            MOX::ship[i].turns_left = (int8_t)(i + 1);
-            MOX::ship[i].d.ship_type = (int8_t)(i % 3);
+        state.next_ship_id = 91000;
+        for (int i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
+            ships.Set_Key_At_Row(i, game::Allocate_Ship_Id(state));
+            auto& ship = ships[i];
+            ship.owner = game::owner_slot{(int8_t)(i % state.player_count)};
+            ship.position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, (int16_t)(i % std::ssize(state.stars)), std::ssize(state.stars));
+            ship.status = 0;
+            ship.turns_left = (int8_t)(i + 1);
+            ship.d.ship_type = (int8_t)(i % 3);
         }
 
         for (int i = 0; i < MAX_LEADERS; ++i) {
-            MOX::leaders[i].player_index = (int8_t)(i % MOX::NUM_PLAYERS);
-            MOX::leaders[i].location = (int8_t)(i % MOX::NUM_STARS);
-            MOX::leaders[i].eta = (int8_t)(i + 3);
+            auto& leader = state.leaders.at(i);
+            leader.id = game::id_leader{static_cast<uint32_t>(i)};
+            leader.employer = legacy_world::Decode_Player_Slot((i % state.player_count));
+            leader.location = (int8_t)(i % std::ssize(state.stars));
+            leader.eta = (int8_t)(i + 3);
         }
 
-        for (int i = 0; i < REPORT::n_reports; ++i) {
-            REPORT::reports[i].type = (uint8_t)(i + 1);
-            REPORT::reports[i].player_idx = (int16_t)i;
-            REPORT::reports[i].action = (uint8_t)(7 + i);
-            REPORT::reports[i].d.steal.tech_app_id = (int16_t)(100 + i);
-            for (size_t j = 0; j < sizeof(REPORT::reports[i].reserved); ++j) {
-                REPORT::reports[i].reserved[j] = (uint8_t)(10 + i + j);
+        for (int i = 0; i < state.report_count; ++i) {
+            auto& report = state.reports[i];
+            const auto recipient = game::id_player{static_cast<uint32_t>(i)};
+            if (i == 2) {
+                report = Make_Report(recipient, s_report_artifacts{game::id_planet{1}, static_cast<int16_t>(100 + i)});
+            } else {
+                s_unrecognized_report opaque{static_cast<uint8_t>(i + 1), static_cast<uint8_t>(7 + i)};
+                opaque.wire_payload[2] = static_cast<uint8_t>(100 + i);
+                report = Make_Report(recipient, opaque);
             }
         }
 
-        for (int i = 0; i < 36; ++i) {
-            EVENTS::event_data[i].player_idx = (int8_t)(i % MOX::NUM_PLAYERS);
-            EVENTS::event_data[i].status = (int8_t)(i % 7);
-            EVENTS::event_data[i].turn_count = (int16_t)(i * 3);
-            EVENTS::event_data[i].target_id = (int16_t)(1000 + i);
-            EVENTS::event_data[i].amount = (int16_t)(2000 + i);
-            EVENTS::event_data[i].max_amount = (int16_t)(3000 + i);
+        for (int i = 0; i < EVENT_COUNT; ++i) {
+            auto& event = state.events.records[i];
+            event.player = legacy_world::Decode_Player_Slot((int8_t)(i % state.player_count));
+            event.status = (int8_t)(i % 7);
+            event.turn_count = (int8_t)(i * 3);
+            event.target_id = (int16_t)(1000 + i);
+            event.amount = (int16_t)(2000 + i);
+            event.max_amount = (int16_t)(3000 + i);
+            if (SERIAL::Event_Targets_Ship(i)) {
+                event.target_id = 1;
+                event.ship_target = state.ship_slots[1];
+            }
         }
 
-        for (int i = 0; i < MOX::NUM_PLAYERS; ++i) {
-            MSG_::first_msg[i] = (uint8_t)(i * 2);
-            MSG_::max_msgs[i] = (uint8_t)(10 + i);
-            MSG_::n_msgs[i] = (uint8_t)(3 + i);
+        for (int i = 0; i < state.player_count; ++i) {
+            state.first_message[i] = (uint8_t)(i * 2);
+            state.message_capacity[i] = (uint8_t)(10 + i);
+            state.message_count[i] = (uint8_t)(3 + i);
         }
 
         for (int i = 0; i < 100; ++i) {
-            MSG_::msgs[i].msg_type = (int8_t)(i % 9);
-            MSG_::msgs[i].priority = (uint8_t)(i % 5);
-            MSG_::msgs[i].u.financial.a = (int16_t)(500 + i);
-            MSG_::msgs[i].u.financial.b = (int16_t)(700 + i);
+            s_MSG draft{.msg_type = MSG_TYPE_FINANCIAL, .priority = static_cast<uint8_t>(i % 5)};
+            draft.u.financial = {static_cast<int16_t>(500 + i), static_cast<int16_t>(700 + i)};
+            state.messages[i] = s_message(draft);
         }
 
-        for (int i = 0; i < MOX::NUM_NEBULAS; ++i) {
-            MOX::nebula[i].x = (int16_t)(5 + i);
-            MOX::nebula[i].y = (int16_t)(7 + i);
-            MOX::nebula[i].type = (int8_t)(9 + i);
+        for (int i = 0; i < state.geometry.nebula_count; ++i) {
+            state.geometry.nebulas[i] = {int16_t(5 + i), int16_t(7 + i), int8_t(9 + i)};
         }
 
-        for (int i = 0; i < 6; ++i) {
-            MOX::bill_savegame[i] = (int16_t)(600 + i);
-        }
+        state.history_metadata = {600, 61, 602, 603, 604, 605};
 
-        MOX::antarans.attack_notified_mask = 3;
-        MOX::antarans.attack_pressure = 4;
-        MOX::antarans.resource_offensive = 5;
-        MOX::antarans.resource_defensive = 6;
-        MOX::antarans.invasion_stardate = 777;
-        MOX::antarans.offensive_titan_built = 1;
-        MOX::antarans.offensive_limit_exhausted_mask = 0x05;
+        auto& antaran = state.antarans;
+        antaran.attack_notified_mask = game::player_bitmap::From_Byte(3);
+        antaran.attack_pressure = 4;
+        antaran.resource_offensive = 5;
+        antaran.resource_defensive = 6;
+        antaran.defensive_ships[0] = 7;
+        antaran.offensive_ships[1] = 8;
+        antaran.offensive_deployed[1] = 2;
+        antaran.invasion_check_suppressed = 0xa7;
+        antaran.invasion_stardate = 777;
+        antaran.offensive_titan_built = 1;
+        antaran.offensive_limit_exhausted_mask = 0x05;
     }
 }
 
 DOCTEST_TEST_SUITE("netmox packet limits") {
 
+DOCTEST_TEST_CASE("combat destination keeps its key when star positions change") {
+    auto state_storage = std::make_unique<game::s_game_state>();
+    auto& state = *state_storage;
+    const auto first = game::Create_Star(state);
+    state.next_star_id = 90000;
+    const auto second = game::Create_Star(state);
+    DOCTEST_REQUIRE((first && second));
+    const auto battle = game::Destination_At_Row(state, 1);
+    const auto antares = game::Destination_At_Row(state, game::ANTARES_POSITION);
+    DOCTEST_CHECK(battle.star_id.get() == *second);
+    DOCTEST_REQUIRE(state.stars.erase(*first) == 1);
+    game::Rebuild_Star_Order(state);
+    DOCTEST_CHECK(game::Destination_Row(state, battle) == 0);
+    DOCTEST_CHECK(game::Destination_Row(state, antares) == game::ANTARES_POSITION);
+}
+
 DOCTEST_TEST_CASE("host target selection refreshes ship icons before entering combat selection") {
     Scoped_Netmox_Roundtrip_State_ state;
+    auto& targets = NETMOX::network_session.combat_targets;
+    test::s_saved_value saved_targets{targets};
+    targets.emplace();
     NETMOX::net = {};
     NETMOX::net.local_net_id = 17;
     NETMOX::net.net_host_id = 17;
     NETMOX::net.sync_state = NET_SYNC_STATE_READY;
-    MOX::PLAYER_NUM = 0;
-    std::array<uint8_t, sizeof(int16_t) + sizeof(s_combfind_target)> packet = {};
+    MOX::local_player = game::id_player{0};
+    std::array<uint8_t, NETMOX::COMBAT_DESTINATION_BYTES + NETMOX::TARGET_LIST_BYTES> packet = {};
+    auto& roster = state.world;
+    game::Reset_Stars(roster);
+    roster.next_star_id = 90000;
+    const auto star = game::Create_Star(roster);
+    DOCTEST_REQUIRE(star == game::id_star{90000});
+    const game::id_colony wide_target{80000};
+    test_colonies::Record(wide_target.id, roster);
+    SERIAL::Writer_ writer(packet.data(), packet.size(), "combat target list overflow");
+    writer.Write_Uint8(static_cast<uint8_t>(game::e_ship_target::star));
+    writer.Write_Uint32(star->id);
+    writer.Write_Uint32(wide_target.id);
+    for (int i = 1; i < 5; ++i) writer.Write_Uint32(game::NO_COLONY.id);
+    writer.Write_Int16(1);
+    for (int i = 0; i < 15; ++i) writer.Write_Int16(0);
+    writer.Write_Int16(0);
     const int previous_refreshes = TEST_NETMOX_UI::ship_icon_refresh_count;
 
-    NETMOX::Decode_Pick_Target_Info(packet.data(), static_cast<uint32_t>(packet.size()));
+    NETMOX::Decode_Pick_Target_Info(state.owner, packet.data(), static_cast<uint32_t>(packet.size()));
 
     DOCTEST_CHECK(TEST_NETMOX_UI::ship_icon_refresh_count == previous_refreshes + 1);
     DOCTEST_CHECK(TEST_NETMOX_UI::last_refresh_sync_state == NET_SYNC_STATE_READY);
     DOCTEST_CHECK(NETMOX::net.sync_state == NET_SYNC_STATE_PICKING_COMBAT_TARGET);
+    DOCTEST_CHECK(NETMOX::net.combat_destination.star_id.get() == *star);
+    DOCTEST_CHECK(game::Destination_Row(roster, NETMOX::net.combat_destination) == 0);
     DOCTEST_CHECK((NETMOX::net.player_net_info[0].player_state == NET_PLAYER_STATE_PICK_TARGET_INFO));
+    DOCTEST_CHECK(targets->num_colony_targets == 1);
+    DOCTEST_CHECK((targets->colony_targets[0].get() == wide_target));
+    roster.colonies.erase(wide_target);
+    targets->num_colony_targets = 0;
+    NETMOX::net.sync_state = NET_SYNC_STATE_READY;
+    NETMOX::Decode_Pick_Target_Info(state.owner, packet.data(), static_cast<uint32_t>(packet.size()));
+    DOCTEST_CHECK(NETMOX::net.sync_state == NET_SYNC_STATE_READY);
+    DOCTEST_CHECK(targets->num_colony_targets == 0);
 }
 
 DOCTEST_TEST_CASE("large combat payload allocations stay within the shared limit") {
@@ -441,57 +472,56 @@ DOCTEST_TEST_CASE("large combat payload allocations stay within the shared limit
     constexpr uint32_t game_orders_payload_bytes =
         sizeof(uint32_t) +
         sizeof(uint8_t) +
-        sizeof(s_player) +
-        MAX_STARS * sizeof(s_net_pack_star_order) +
+        NETPROTO::PLAYER_BYTES +
+        sizeof(uint16_t) + MAX_STARS * (sizeof(uint32_t) + NETPROTO::STAR_ORDER_BYTES) +
+        sizeof(uint32_t) +
+        MAX_COLONIES * SERIAL::COLONY_PACKET_BYTES +
+        sizeof(uint32_t) +
         sizeof(int16_t) +
-        MAX_COLONIES * (sizeof(int16_t) + sizeof(s_colony)) +
+        MAX_SHIPS * (sizeof(int16_t) + SERIAL::SHIP_PACKET_BYTES) +
         sizeof(int16_t) +
-        sizeof(int16_t) +
-        MAX_SHIPS * (sizeof(int16_t) + sizeof(s_ship_data)) +
-        sizeof(int16_t) +
-        MAX_LEADERS * (sizeof(int16_t) + sizeof(s_leader_data)) +
+        MAX_LEADERS * SERIAL::LEADER_UPDATE_BYTES +
         sizeof(int16_t);
 
     constexpr uint32_t battle_results_remote_payload_bytes =
-        sizeof(int16_t) * 4 +
-        sizeof(int16_t) +
-        MAX_PLAYERS * sizeof(s_combfind_star_has_player) +
-        sizeof(uint8_t) +
+        sizeof(int16_t) * 3 + sizeof(uint32_t) +
+        NETMOX::COMBAT_DESTINATION_BYTES +
+        COMBFIND::STAR_PRESENCE_WIRE_BYTES +
         sizeof(int16_t) * 2 +
-        2 * (sizeof(MOX::player[0].tech_applications) + sizeof(uint8_t)) +
-        MAX_LEADERS * (sizeof(int16_t) + sizeof(s_leader_data)) +
+        2 * (sizeof(s_player::tech_applications) + sizeof(uint8_t)) +
+        MAX_LEADERS * SERIAL::LEADER_UPDATE_BYTES +
         sizeof(int16_t) +
-        (sizeof(int16_t) * 2 + sizeof(uint8_t) * 2 + sizeof(s_colony)) +
+        (sizeof(uint32_t) * 2 + sizeof(uint8_t) * 2 + SERIAL::COLONY_PACKET_FIELDS_BYTES) +
         sizeof(int16_t) +
-        MAX_SHIPS * (sizeof(int16_t) + sizeof(s_ship_data)) +
+        MAX_SHIPS * (sizeof(int16_t) + SERIAL::SHIP_PACKET_BYTES) +
         sizeof(int16_t);
 
     constexpr uint32_t you_are_target_remote_payload_bytes =
+        combat_ship_sync::HOST_ALLOCATION_MAX_BYTES +
         sizeof(NETMOX::s_packet_0x12) +
-        MAX_PLAYERS * sizeof(s_combfind_star_has_player) +
-        sizeof(uint8_t) +
-        2 * (sizeof(MOX::player[0].tech_fields) + sizeof(MOX::player[0].tech_applications)) +
-        MAX_LEADERS * (sizeof(int16_t) + sizeof(s_leader_data)) +
+        COMBFIND::STAR_PRESENCE_WIRE_BYTES +
+        2 * (sizeof(s_player::tech_fields) + sizeof(s_player::tech_applications)) +
+        MAX_LEADERS * SERIAL::LEADER_UPDATE_BYTES +
         sizeof(int16_t) +
         2 * sizeof(uint8_t) +
-        (sizeof(int16_t) * 3 + sizeof(uint8_t) * 2 + sizeof(s_colony)) +
+        (sizeof(uint32_t) * 2 + sizeof(uint8_t) * 2 + SERIAL::COLONY_PACKET_FIELDS_BYTES) +
         sizeof(int16_t) +
-        MAX_SHIPS * (sizeof(int16_t) + sizeof(s_ship_data)) +
+        MAX_SHIPS * (sizeof(int16_t) + SERIAL::SHIP_PACKET_BYTES) +
         sizeof(int16_t);
 
     constexpr uint32_t pick_target_remote_payload_bytes =
-        sizeof(int16_t) +
-        sizeof(s_combfind_target) +
-        MAX_PLAYERS * sizeof(s_combfind_star_has_player) +
-        sizeof(uint8_t) +
-        MAX_PLAYERS * (sizeof(MOX::player[0].tech_fields) + sizeof(MOX::player[0].tech_applications)) +
-        MAX_LEADERS * (sizeof(int16_t) + sizeof(s_leader_data)) +
+        combat_ship_sync::HOST_ALLOCATION_MAX_BYTES +
+        NETMOX::COMBAT_DESTINATION_BYTES +
+        NETMOX::TARGET_LIST_BYTES +
+        COMBFIND::STAR_PRESENCE_WIRE_BYTES +
+        MAX_PLAYERS * (sizeof(s_player::tech_fields) + sizeof(s_player::tech_applications)) +
+        MAX_LEADERS * SERIAL::LEADER_UPDATE_BYTES +
         sizeof(int16_t) +
         MAX_PLAYERS * sizeof(uint8_t) +
+        sizeof(uint32_t) +
+        5 * (sizeof(uint32_t) + sizeof(uint8_t) * 2 + SERIAL::COLONY_PACKET_FIELDS_BYTES) +
         sizeof(int16_t) +
-        5 * (sizeof(int16_t) * 2 + sizeof(uint8_t) * 2 + sizeof(s_colony)) +
-        sizeof(int16_t) +
-        MAX_SHIPS * (sizeof(int16_t) + sizeof(s_ship_data)) +
+        MAX_SHIPS * (sizeof(int16_t) + SERIAL::SHIP_PACKET_BYTES) +
         sizeof(int16_t);
 
     DOCTEST_CHECK(game_orders_payload_bytes <= max_network_payload_bytes);
@@ -501,13 +531,13 @@ DOCTEST_TEST_CASE("large combat payload allocations stay within the shared limit
 }
 
 DOCTEST_TEST_CASE("broadcast differential layout still matches legacy fixed-size arrays") {
-    DOCTEST_CHECK(sizeof(REPORT::reports) == 50 * sizeof(s_report));
-    DOCTEST_CHECK(sizeof(EVENTS::event_data) == 36 * sizeof(s_event_data));
-    DOCTEST_CHECK(sizeof(MSG_::msgs) == 100 * sizeof(s_MSG));
-    DOCTEST_CHECK(sizeof(MSG_::first_msg) == MAX_PLAYERS * sizeof(MSG_::first_msg[0]));
-    DOCTEST_CHECK(sizeof(MSG_::max_msgs) == MAX_PLAYERS * sizeof(MSG_::max_msgs[0]));
-    DOCTEST_CHECK(sizeof(MSG_::n_msgs) == MAX_PLAYERS * sizeof(MSG_::n_msgs[0]));
-    DOCTEST_CHECK(sizeof(MOX::bill_savegame) == 6 * sizeof(MOX::bill_savegame[0]));
+    DOCTEST_CHECK(SERIAL::REPORT_BYTES == 22);
+    DOCTEST_CHECK(EVENT_COUNT * SERIAL::EVENT_BYTES == 36 * 21);
+    DOCTEST_CHECK(SERIAL::MESSAGE_BYTES == 21);
+    DOCTEST_CHECK(sizeof(game::s_game_state::first_message) == MAX_PLAYERS);
+    DOCTEST_CHECK(sizeof(game::s_game_state::message_capacity) == MAX_PLAYERS);
+    DOCTEST_CHECK(sizeof(game::s_game_state::message_count) == MAX_PLAYERS);
+    DOCTEST_CHECK(SERIAL::HISTORY_METADATA_BYTES == 12);
 }
 
 DOCTEST_TEST_CASE("broadcast snapshot maximum fits the shared network payload limit") {
@@ -527,27 +557,25 @@ DOCTEST_TEST_CASE("differential decode requires full shared payload workspace on
 
 DOCTEST_TEST_CASE("network packet structs stay byte packed and size stable") {
     DOCTEST_CHECK(alignof(s_net_pack_combat_target_chosen) == 1);
-    DOCTEST_CHECK(sizeof(s_net_pack_combat_target_chosen) == 6);
+    DOCTEST_CHECK(sizeof(s_net_pack_combat_target_chosen) == 8);
     DOCTEST_CHECK(offsetof(s_net_pack_combat_target_chosen, combat_defender_id) == 0);
     DOCTEST_CHECK(offsetof(s_net_pack_combat_target_chosen, combat_planet_id) == 2);
-    DOCTEST_CHECK(offsetof(s_net_pack_combat_target_chosen, combat_target_player_id) == 4);
+    DOCTEST_CHECK(offsetof(s_net_pack_combat_target_chosen, combat_target_player_id) == 6);
 
-    DOCTEST_CHECK(alignof(s_net_pack_change_relation) == 1);
-    DOCTEST_CHECK(sizeof(s_net_pack_change_relation) == 12);
-    DOCTEST_CHECK(offsetof(s_net_pack_change_relation, incident_value) == 10);
+    DOCTEST_CHECK(NETMOX::CHANGE_RELATIONS_BYTES == 15);
 
     DOCTEST_CHECK(alignof(s_net_pack_monster_update) == 1);
-    DOCTEST_CHECK(sizeof(s_net_pack_monster_update) == 10);
+    DOCTEST_CHECK(sizeof(s_net_pack_monster_update) == 12);
     DOCTEST_CHECK(offsetof(s_net_pack_monster_update, monster_type) == 0);
     DOCTEST_CHECK(offsetof(s_net_pack_monster_update, target_planet_id) == 4);
-    DOCTEST_CHECK(offsetof(s_net_pack_monster_update, player_idx_or_amount) == 6);
+    DOCTEST_CHECK(offsetof(s_net_pack_monster_update, player_idx_or_amount) == 8);
 
     DOCTEST_CHECK(alignof(NETMOX::s_packet_dragon_info) == 1);
-    DOCTEST_CHECK(sizeof(NETMOX::s_packet_dragon_info) == sizeof(int16_t));
+    DOCTEST_CHECK(sizeof(NETMOX::s_packet_dragon_info) == sizeof(uint32_t));
 
     DOCTEST_CHECK(alignof(NETMOX::s_packet_0x12) == 1);
     DOCTEST_CHECK(sizeof(NETMOX::s_packet_0x12) ==
-                  sizeof(int16_t) * 4);
+                  NETMOX::COMBAT_DESTINATION_BYTES + sizeof(int16_t) * 2 + sizeof(uint32_t));
 
     DOCTEST_CHECK(alignof(NETMOX::s_NET_MSG_RANK) == 1);
     DOCTEST_CHECK(sizeof(NETMOX::s_NET_MSG_RANK) ==
@@ -561,200 +589,644 @@ DOCTEST_TEST_CASE("network packet structs stay byte packed and size stable") {
     DOCTEST_CHECK(sizeof(NETMOX::s_NET_MSG_RACE) ==
                   sizeof(uint8_t) + sizeof(int8_t));
 
-    DOCTEST_CHECK(alignof(NETMOX::s_NET_MSG_SYNC_PLAYER) == 1);
-    DOCTEST_CHECK(sizeof(NETMOX::s_NET_MSG_SYNC_PLAYER) ==
-                  sizeof(int32_t) + sizeof(s_player) + MAX_STARS * sizeof(int8_t) + sizeof(int32_t) + sizeof(s_player));
-
     DOCTEST_CHECK(alignof(s_net_pack_drop_out_info) == 1);
     DOCTEST_CHECK(sizeof(s_net_pack_drop_out_info) ==
-                  sizeof(s_player) + MAX_STARS * sizeof(int8_t));
+                  NETPROTO::PLAYER_BYTES + sizeof(s_net_star_surrender_wire));
 
-    DOCTEST_CHECK(alignof(s_net_pack_end_ai_diplomacy) == 1);
-    DOCTEST_CHECK(sizeof(s_net_pack_end_ai_diplomacy) ==
-                  sizeof(int32_t) + sizeof(s_player) + MAX_STARS * sizeof(int8_t) + sizeof(int32_t) + sizeof(s_player));
+    DOCTEST_CHECK(NETPROTO::DIPLOMACY_STATE_BYTES <= NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
+}
+
+DOCTEST_TEST_CASE("session packet codecs preserve the legacy field bytes") {
+    const std::array<uint8_t, 5> rank{0x78, 0x56, 0x34, 0x12, 0xff};
+    DOCTEST_CHECK(NETPROTO::Encode_Election_Rank(0x12345678, -1) == rank);
+    const std::array<uint8_t, 8> diplomacy{2, 3, 0xfe, 0xff, 0x01, 0x02, 0, 0x10};
+    DOCTEST_CHECK(NETPROTO::Encode_Diplomacy_Message({2, 3, -2, 0x0201, 0x1000}) == diplomacy);
+    const std::array<uint8_t, 16> action{0xff, 0xff, 2, 0, 0x78, 0x56, 0x34, 0x12,
+        0x23, 0x01, 4, 0, 0xfb, 0xff, 6, 0};
+    DOCTEST_CHECK(NETPROTO::Encode_Tactical_Action({-1, 2, 0x12345678, 0x123, 4, -5, 6}) == action);
+
+    s_net_pack_start_game start{};
+    start.net_host_id = 0x12345678;
+    start.num_connected_players = 2;
+    start.net_ids[7] = -1;
+    start.number_of_players = 8;
+    start.version_string[0] = 'v';
+    std::array<uint8_t, 96> setup{0x78, 0x56, 0x34, 0x12, 2, 0};
+    std::fill_n(setup.begin() + 34, 4, 0xff);
+    setup[40] = 8;
+    setup[46] = 'v';
+    DOCTEST_CHECK(NETPROTO::Encode_Setup_Prefix(start) == setup);
+    SERIAL::Reader_ reader(setup.data(), setup.size(), "setup fixture underflow");
+    const auto load = NETPROTO::Read_Setup_Prefix<s_load_net_screen_packet>(reader);
+    DOCTEST_CHECK(load.begin_state == 0x5678);
+    DOCTEST_CHECK(load.ignored_net_host_id_upper16 == 0x1234);
+    DOCTEST_CHECK((int32_t(load.network_ids[7]) == -1));
+    DOCTEST_CHECK(load.number_of_players == 8);
+    DOCTEST_CHECK(reader.Remaining() == 0);
+    DOCTEST_CHECK(NETPROTO::Encode_Setup_Prefix(load) == setup);
+}
+
+DOCTEST_TEST_CASE("diplomacy and sync state preserve the legacy block offsets") {
+    static_assert(NETPROTO::PLAYER_BYTES == 14678);
+    static_assert(sizeof(s_net_star_surrender_wire::bytes) == 5122);
+    NETPROTO::s_diplomacy_state state{};
+    state.first_slot = 0x12345678;
+    state.first_player.bytes[0] = 0x11;
+    state.first_player.bytes[14677] = 0x22;
+    state.surrender_to.bytes[0] = 0x33;
+    state.surrender_to.bytes[5121] = 0x44;
+    state.second_slot = -2;
+    state.second_player.bytes[0] = 0x55;
+    state.second_player.bytes[14677] = 0x66;
+
+    std::array<uint8_t, 34486> expected{0x78, 0x56, 0x34, 0x12, 0x11};
+    expected[14681] = 0x22;
+    expected[14682] = 0x33;
+    expected[19803] = 0x44;
+    expected[19804] = 0xfe;
+    std::fill_n(expected.begin() + 19805, 3, 0xff);
+    expected[19808] = 0x55;
+    expected[34485] = 0x66;
+    DOCTEST_CHECK(std::ranges::equal(NETPROTO::Encode_Diplomacy_State(state), expected));
+
+    NETPROTO::s_diplomacy_state decoded{};
+    DOCTEST_REQUIRE(NETPROTO::Decode_Diplomacy_State(expected.data(), expected.size(), decoded));
+    DOCTEST_CHECK(decoded.first_slot == state.first_slot);
+    DOCTEST_CHECK(decoded.second_slot == state.second_slot);
+    DOCTEST_CHECK(std::ranges::equal(decoded.first_player.bytes, state.first_player.bytes));
+    DOCTEST_CHECK(std::ranges::equal(decoded.surrender_to.bytes, state.surrender_to.bytes));
+    DOCTEST_CHECK(std::ranges::equal(decoded.second_player.bytes, state.second_player.bytes));
+    DOCTEST_CHECK_FALSE(NETPROTO::Decode_Diplomacy_State(expected.data(), expected.size() - 1, decoded));
+}
+
+DOCTEST_TEST_CASE("star orders preserve the legacy 24-byte body") {
+    const NETPROTO::s_star_order order{.flags = 0x81234567, .name = "Sol", .officer_index = -2, .surrender_to = -3};
+    const std::array<uint8_t, 24> expected{
+        0x67, 0x45, 0x23, 0x81, 'S', 'o', 'l', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0xfe, 0xff, 0xff, 0xff, 0xfd,
+    };
+    std::array<uint8_t, 24> bytes{};
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "star order overflow");
+    NETPROTO::Write_Star_Order(writer, order);
+    DOCTEST_CHECK(writer.Length() == expected.size());
+    DOCTEST_CHECK(bytes == expected);
+    SERIAL::Reader_ reader(expected.data(), expected.size(), "star order underflow", true);
+    const auto decoded = NETPROTO::Read_Star_Order(reader);
+    DOCTEST_CHECK_FALSE(reader.Failed());
+    DOCTEST_CHECK(reader.Remaining() == 0);
+    DOCTEST_CHECK(decoded.flags == order.flags);
+    DOCTEST_CHECK(std::ranges::equal(decoded.name, order.name));
+    DOCTEST_CHECK(decoded.officer_index == -2);
+    DOCTEST_CHECK(decoded.surrender_to == -3);
+}
+
+DOCTEST_TEST_CASE("star surrender deltas use keys and reject a duplicate without applying") {
+    auto state_storage = std::make_unique<game::s_game_state>();
+    auto& state = *state_storage;
+    const auto first = game::Create_Star(state);
+    state.next_star_id = 90000;
+    const auto second = game::Create_Star(state);
+    DOCTEST_REQUIRE((first && second));
+    state.stars.at(*first).surrender_to[0] = game::star_surrender_order::To(game::id_player{5});
+    state.stars.at(*second).surrender_to[0] = game::star_surrender_order::Proposal(game::id_player{7});
+    s_net_star_surrender_wire wire{};
+    NETPROTO::Write_Star_Surrender(wire, state, game::id_player{0});
+    std::ranges::reverse(state.star_order);
+    state.star_order_sorted = false;
+    NETPROTO::star_surrender_updates updates;
+    DOCTEST_REQUIRE(NETPROTO::Read_Star_Surrender(wire, state, updates));
+    NETPROTO::Apply_Star_Surrender(state, game::id_player{1}, updates);
+    const auto& direct = state.stars.at(*first).surrender_to[1];
+    const auto& proposal = state.stars.at(*second).surrender_to[1];
+    DOCTEST_CHECK(direct.Ordered_Recipient() == game::id_player{5});
+    DOCTEST_CHECK(proposal.Proposed_Recipient() == game::id_player{7});
+    DOCTEST_CHECK(proposal.Ordered_Recipient() == game::NO_PLAYER);
+
+    std::copy_n(wire.bytes + sizeof(uint16_t), sizeof(uint32_t),
+        wire.bytes + sizeof(uint16_t) + sizeof(uint32_t) + sizeof(uint8_t));
+    updates.clear();
+    DOCTEST_CHECK_FALSE(NETPROTO::Read_Star_Surrender(wire, state, updates));
+}
+
+DOCTEST_TEST_CASE("combat target header preserves a wide colony ID") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    auto& state = scope.world;
+    const auto planet = game::Create_Planet(state, {});
+    DOCTEST_REQUIRE(planet.has_value());
+    state.next_colony_id = 70000;
+    const auto colony = game::Create_Colony(state, {.planet_id = *planet});
+    DOCTEST_REQUIRE(colony.has_value());
+    state.planets.at(*planet).colony_id = *colony;
+    NETMOX::net.local_net_id = NETMOX::net.net_host_id;
+
+    std::array<uint8_t, sizeof(NETMOX::s_packet_0x12)> packet{};
+    SERIAL::Writer_ writer(packet.data(), packet.size(), "combat target overflow");
+    writer.Write_Uint8(static_cast<uint8_t>(game::e_ship_target::antares));
+    writer.Write_Uint32(game::NO_STAR.id);
+    writer.Write_Int16(0);
+    writer.Write_Int16(1);
+    writer.Write_Uint32(colony->id);
+    DOCTEST_REQUIRE(writer.Length() == packet.size());
+    NETMOX::Decode_You_Are_Target_Info(state, packet.data(), packet.size());
+    DOCTEST_CHECK(NETMOX::net.combat_planet_id.get() == *planet);
+
+    NETMOX::net.combat_planet_id = game::NO_PLANET;
+    NETMOX::Decode_Dragon_Info(state, packet.data() + NETMOX::COMBAT_DESTINATION_BYTES + 2 * sizeof(int16_t), sizeof(uint32_t));
+    DOCTEST_CHECK(NETMOX::net.combat_planet_id.get() == *planet);
+}
+
+DOCTEST_TEST_CASE("battle results preserve typed star, planet, and invasion colony references") {
+    s_battle_results sent{};
+    sent.player_info.combat_destination = {game::e_star_destination::star, game::id_star{90001}};
+    sent.planet_id = game::id_planet{70000};
+    sent.player_info.combat_planet_id = game::id_planet{80000};
+    sent.player_info.combat_defender_id = game::owner_slot{NONPLAYER_SHIP_TYPE_GUARDIAN};
+    sent.player_info.combat_attacker_id = game::owner_slot{1};
+    sent.player_info.combat_target_player_id = game::NO_OWNER;
+    sent.player_info.diplomacy_target_id = game::NO_PLAYER;
+    sent.info.captured_tech_planet_id = game::id_planet{90000};
+    sent.info.attacker_invasion.colony_id = game::id_colony{100000};
+    sent.info.attacker_invasion.faction = game::owner_slot{3};
+    sent.info.attacker_invasion.opponent = game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN};
+    sent.bomb.colony_id = game::id_colony{100001};
+    sent.bomb.attacker = game::NO_OWNER;
+    sent.info.captured_techs_data[0] = 5;
+    sent.info.attacker_invasion.n_ships = 2;
+
+    std::array<uint8_t, SERIAL::BATTLE_RESULTS_BYTES> bytes{};
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "battle results overflow");
+    SERIAL::Write_Battle_Results(writer, sent);
+    DOCTEST_REQUIRE(writer.Length() == bytes.size());
+    SERIAL::Reader_ reader(bytes.data(), bytes.size(), "battle results underflow");
+    s_battle_results received{};
+    SERIAL::Read_Battle_Results(reader, received);
+    DOCTEST_CHECK(reader.Remaining() == 0);
+    DOCTEST_CHECK(received.player_info.combat_destination == sent.player_info.combat_destination);
+    DOCTEST_CHECK(received.planet_id.get() == game::id_planet{70000});
+    DOCTEST_CHECK(received.player_info.combat_planet_id.get() == game::id_planet{80000});
+    DOCTEST_CHECK(received.player_info.combat_defender_id.get() == game::owner_slot{NONPLAYER_SHIP_TYPE_GUARDIAN});
+    DOCTEST_CHECK(received.player_info.combat_attacker_id.get() == game::owner_slot{1});
+    DOCTEST_CHECK(received.player_info.combat_target_player_id.get() == game::NO_OWNER);
+    DOCTEST_CHECK(received.player_info.diplomacy_target_id.get() == game::NO_PLAYER);
+    DOCTEST_CHECK(received.info.captured_tech_planet_id.get() == game::id_planet{90000});
+    DOCTEST_CHECK(received.info.attacker_invasion.colony_id.get() == game::id_colony{100000});
+    DOCTEST_CHECK(received.info.attacker_invasion.faction.get() == game::owner_slot{3});
+    DOCTEST_CHECK(received.info.attacker_invasion.opponent.get() == game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
+    DOCTEST_CHECK(received.info.defender_invasion.colony_id.get() == game::NO_COLONY);
+    DOCTEST_CHECK(received.bomb.colony_id.get() == game::id_colony{100001});
+    DOCTEST_CHECK(received.bomb.attacker.get() == game::NO_OWNER);
+    DOCTEST_CHECK((received.info.captured_techs_data[0] == 5));
+    DOCTEST_CHECK((received.info.attacker_invasion.n_ships == 2));
 }
 
 DOCTEST_TEST_CASE("pick-position packet preserves expanded freight storage") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
-    MOX::NUM_PLAYERS = MAX_PLAYERS;
-    MOX::player[MAX_PLAYERS - 1].settlers[MAX_FREIGHTED_SETTLERS - 1].val =
-            0x123456789ABCDEF0ull;
+    auto& world = scope.world;
+    Fill_Netmox_Roundtrip_State_(world);
+    world.player_count = MAX_PLAYERS;
+    const s_settler_info freight{.source_colony = game::id_colony{80000}, .destination = game::id_planet{70000}, .race = 3, .eta = 2, .profession = 1};
+    auto& last = world.players[MAX_PLAYERS - 1];
+    auto& first = world.players[0];
+    last.settlers[MAX_FREIGHTED_SETTLERS - 1] = freight;
+    last.home_planet_id = game::id_planet{70000};
+    last.sneak_attack_planet = game::id_planet{73000};
+    last.opportunity_planet_id[0] = game::id_planet{80000};
+    first.home_planet_id = game::NO_PLANET;
+    first.sneak_attack_planet = game::NO_PLANET;
+    first.opportunity_planet_id[MAX_PLAYERS - 1] = game::NO_PLANET;
     MOX::screen_seg = (s_animation_header*)allocate::Allocate_Space(
             NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES + sizeof(s_alloc_header));
 
     g_pick_position_payload.clear();
     netcode::g_net_send_hook = &Capture_Pick_Position_;
-    NETMOX::Send_Pick_Your_Position(123);
+    NETMOX::Send_Pick_Your_Position(scope.owner, 123);
     netcode::g_net_send_hook = nullptr;
 
     constexpr uint32_t expected_size =
-            sizeof(int16_t) + MAX_PLAYERS * sizeof(s_player);
+            sizeof(int16_t) + MAX_PLAYERS * NETPROTO::PLAYER_BYTES;
     DOCTEST_CHECK(expected_size > 65535u);
     DOCTEST_REQUIRE(g_pick_position_payload.size() == expected_size);
 
-    memset(MOX::player, 0, MAX_PLAYERS * sizeof(s_player));
-    NETMOX::Decode_Pick_Your_Position(
+    world.players = player_roster::Make_Roster();
+    NETMOX::Decode_Pick_Your_Position(world,
             (s_net_pack_pick_your_position*)g_pick_position_payload.data(),
             (uint32_t)g_pick_position_payload.size());
     DOCTEST_CHECK((
-        MOX::player[MAX_PLAYERS - 1].settlers[MAX_FREIGHTED_SETTLERS - 1].val ==
-        0x123456789ABCDEF0ull));
+        last.settlers[MAX_FREIGHTED_SETTLERS - 1] == freight));
+    DOCTEST_CHECK(last.home_planet_id == game::id_planet{70000});
+    DOCTEST_CHECK(last.sneak_attack_planet == game::id_planet{73000});
+    DOCTEST_CHECK(last.opportunity_planet_id[0] == game::id_planet{80000});
+    DOCTEST_CHECK(first.home_planet_id == game::NO_PLANET);
+    DOCTEST_CHECK(first.sneak_attack_planet == game::NO_PLANET);
+    DOCTEST_CHECK(first.opportunity_planet_id[MAX_PLAYERS - 1] == game::NO_PLANET);
 
-    MOX::NUM_PLAYERS = 3;
-    NETMOX::Decode_Pick_Your_Position(
+    world.player_count = 3;
+    NETMOX::Decode_Pick_Your_Position(world,
             (s_net_pack_pick_your_position*)g_pick_position_payload.data(),
             (uint32_t)g_pick_position_payload.size() - 1);
-    DOCTEST_CHECK(MOX::NUM_PLAYERS == 3);
+    DOCTEST_CHECK(world.player_count == 3);
 
     s_net_pack_pick_your_position* packet =
             (s_net_pack_pick_your_position*)g_pick_position_payload.data();
     packet->num_players = MAX_PLAYERS + 1;
-    NETMOX::Decode_Pick_Your_Position(
+    NETMOX::Decode_Pick_Your_Position(world,
             packet, (uint32_t)g_pick_position_payload.size());
-    DOCTEST_CHECK(MOX::NUM_PLAYERS == 3);
+    DOCTEST_CHECK(world.player_count == 3);
+}
+
+DOCTEST_TEST_CASE("player wire records do not encode or overwrite the destination slot ID") {
+    auto state_storage = std::make_unique<game::s_game_state>();
+    auto& state = *state_storage;
+    state.next_star_id = 70000;
+    const auto star = game::Create_Star(state);
+    DOCTEST_REQUIRE(star);
+    s_player source{};
+    source.bc = 123;
+    source.id = game::id_player{1};
+    source.diplomacy_system[0] = *star;
+    const auto wire = NETPROTO::Encode_Player(source, state);
+    source.id = game::id_player{7};
+    const auto other = NETPROTO::Encode_Player(source, state);
+    DOCTEST_CHECK(std::memcmp(wire.bytes, other.bytes, sizeof(wire.bytes)) == 0);
+
+    DOCTEST_REQUIRE(NETPROTO::Decode_Player(wire.bytes, sizeof(wire.bytes), state.players[2], state));
+    DOCTEST_CHECK(state.players[2].id == game::id_player{2});
+    DOCTEST_CHECK(state.players[2].bc == 123);
+    DOCTEST_CHECK(state.players[2].diplomacy_system[0] == *star);
+}
+
+DOCTEST_TEST_CASE("O2P5 contact flags remain eight bytes at their legacy offset") {
+    auto state = std::make_unique<game::s_game_state>();
+    s_player source{};
+    source.contact.set_slot(2);
+    source.contact.set_slot(7);
+    source.just_established_contact = game::player_bitmap::Only_Slot(3);
+    auto wire = NETPROTO::Encode_Player(source, *state);
+    static_assert(sizeof(wire.bytes) == 14678);
+    constexpr size_t contact_offset = 0x301e;
+    constexpr uint8_t canonical[]{0, 0, 1, 0, 0, 0, 0, 1, 0x08};
+    DOCTEST_CHECK(std::ranges::equal(canonical, std::span(wire.bytes).subspan(contact_offset, std::size(canonical))));
+
+    auto& decoded = state->players[2];
+    DOCTEST_REQUIRE(NETPROTO::Decode_Player(wire.bytes, sizeof(wire.bytes), decoded, *state));
+    DOCTEST_CHECK(decoded.contact == source.contact);
+    DOCTEST_CHECK(decoded.just_established_contact == source.just_established_contact);
+
+    wire.bytes[contact_offset + 2] = 2;
+    wire.bytes[contact_offset + 7] = 0x80; // A signed legacy flag may be negative.
+    DOCTEST_REQUIRE(NETPROTO::Decode_Player(wire.bytes, sizeof(wire.bytes), decoded, *state));
+    DOCTEST_CHECK(decoded.contact == source.contact);
+    const auto normalized = NETPROTO::Encode_Player(decoded, *state);
+    DOCTEST_CHECK(std::ranges::equal(canonical, std::span(normalized.bytes).subspan(contact_offset, std::size(canonical))));
 }
 
 DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized game state") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
-    game_origin::state = game_origin::Capture(MOX::player, MOX::NUM_PLAYERS, {2026, 11, 29});
+    auto& state = scope.world;
+    auto ships = test_ships::Rows(state);
+    Fill_Netmox_Roundtrip_State_(state);
+    game_origin::state = game_origin::Capture(state.players.data(), state.player_count, {2026, 11, 29});
     const game_origin::s_origin expected_origin = game_origin::state;
+    DOCTEST_REQUIRE(game::Erase_Planet(state, game::id_planet{5}));
+    state.next_planet_id = 70000;
+    const auto wide_planet = game::Create_Planet(state, {.colony_id = game::NO_COLONY, .star_id = game::id_star{static_cast<uint32_t>(1)}, .orbit = 3});
+    DOCTEST_REQUIRE(wide_planet.has_value());
+    std::swap(state.planet_order.front(), state.planet_order.back());
+    auto old_star = state.stars.at(game::id_star{3});
+    DOCTEST_REQUIRE(state.stars.erase(game::id_star{3}) == 1);
+    game::Rebuild_Star_Order(state);
+    state.next_star_id = 90000;
+    const auto wide_star = game::Create_Star(state, old_star);
+    DOCTEST_REQUIRE(wide_star == game::id_star{90000});
+    ships[0].position = {game::e_ship_location::in_flight, *wide_star};
+    for (int i = 1; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
+        if (ships[i].position.star_id == game::id_star{3}) ships[i].position.star_id = *wide_star;
+    }
+    for (auto& [id, planet] : state.planets) {
+        if (planet.star_id == game::id_star{3}) planet.star_id = *wide_star;
+    }
+    state.planets.at(game::id_planet{0}).colony_id = game::NO_COLONY;
+    DOCTEST_REQUIRE(state.colonies.erase(game::id_colony{0}) == 1);
+    state.next_colony_id = 80000;
+    const auto wide_colony = game::Create_Colony(state, {.owner = 0, .planet_id = *wide_planet});
+    DOCTEST_REQUIRE(wide_colony == game::id_colony{80000});
+    state.planets.at(*wide_planet).colony_id = *wide_colony;
+    auto& production = state.colonies.at(*wide_colony);
+    production.producing[0] = game::Queued_Ship_Product(test_ships::Rows(state)[0].id);
+    production.just_produced = game::Queued_Ship_Product(game::id_ship{90042});
 
     const s_network expected_net = NETMOX::net;
-    const uint32_t expected_stardate = MOX::stardate;
-    const s_settings expected_settings = MOX::settings;
-    const uint32_t expected_random_seed = game_random::Get_Random_Seed();
-    const int16_t expected_num_players = MOX::NUM_PLAYERS;
-    const int16_t expected_num_stars = MOX::NUM_STARS;
-    const int16_t expected_planet_count = MOX::planet_count;
-    const int16_t expected_num_colonies = MOX::NUM_COLONIES;
-    const int16_t expected_num_ships = MOX::NUM_SHIPS;
-    const uint8_t expected_num_nebulas = MOX::NUM_NEBULAS;
-    const int16_t expected_report_count = REPORT::n_reports;
-    std::vector<s_player> expected_players(MOX::player, MOX::player + MAX_PLAYERS);
-    std::vector<s_star_data> expected_stars(MOX::star, MOX::star + MAX_STARS + 1);
-    std::vector<s_planet_data> expected_planets(MOX::planet, MOX::planet + MAX_PLANETS);
-    std::vector<s_colony> expected_colonies(MOX::colony, MOX::colony + MAX_COLONIES);
-    std::vector<s_ship_data> expected_ships(MOX::ship, MOX::ship + MAX_SHIPS);
-    std::vector<s_leader_data> expected_leaders(MOX::leaders, MOX::leaders + MAX_LEADERS);
-    std::array<s_report, 50> expected_reports = {};
-    std::array<s_event_data, 36> expected_events = {};
+    const auto expected_stardate = state.stardate;
+    s_settings expected_settings = MOX::settings;
+    MOX::Write_Rules(expected_settings, state.rules);
+    const uint32_t expected_random_seed = state.random_seed;
+    const int16_t expected_num_players = state.player_count;
+    const int16_t expected_num_stars = std::ssize(state.stars);
+    const int16_t expected_planet_count = static_cast<int16_t>(state.planets.size());
+    const uint32_t expected_next_colony_id = state.next_colony_id;
+    const int16_t expected_num_ships = static_cast<int16_t>(state.ship_slots.size());
+    state.players[0].offensive_stagepoint = *wide_star;
+    state.players[0].diplomacy_system[1] = *wide_star;
+    state.players[0].diplomacy_proposal_system_bribe[1] = *wide_star;
+    std::vector<s_player> expected_players(state.players.begin(), state.players.end());
+    test_stars::Record(1, state).orbit_planet_ids[3] = *wide_planet;
+    test_stars::Record(1, state).orbit_planet_ids[4] = game::NO_PLANET;
+    ships[0].d.ship_type = SHIP_TYPE_COLONY;
+    ships[0].colonization_target = *wide_planet;
+    s_MSG colony_message{.msg_type = MSG_TYPE_COLONY};
+    colony_message.u.colony.planet_id = *wide_planet;
+    state.messages[0] = s_message(colony_message);
+    state.events.records[EVENT_MINERAL_DEPOSIT].planet_target = *wide_planet;
+    state.events.records[EVENT_PLAGUE].colony_target = *wide_colony;
+    constexpr size_t empty_row = 6;
+    const auto removed_ship = state.ship_slots.at(empty_row);
+    ship_slots::Put(state, empty_row, ship_slots::Vacant(game::owner_slot{2}));
+    const auto expected_stars = state.stars;
+    const auto expected_colonies = state.colonies;
+    auto expected_ships = ships.Copy_Rows();
+    expected_ships[empty_row] = ship_slots::Vacant();
+    state.colony_reservations[0] = {game::id_colony{79998}, game::id_colony{80002}};
+    state.colony_reservations[1] = {game::id_colony{80001}};
+    auto expected_state_storage = std::make_unique<game::s_game_state>(state);
+    expected_state_storage->spare_ship_owners.fill({});
+    const auto& expected_state = *expected_state_storage;
     std::array<uint8_t, MAX_PLAYERS> expected_first_msg = {};
     std::array<uint8_t, MAX_PLAYERS> expected_max_msgs = {};
     std::array<uint8_t, MAX_PLAYERS> expected_n_msgs = {};
-    std::array<s_MSG, 100> expected_msgs = {};
-    std::array<int16_t, 6> expected_bill = {};
-    std::vector<s_nebula> expected_nebulas(MOX::nebula, MOX::nebula + MAX_NEBULAS);
-    const s_antaran expected_antarans = MOX::antarans;
+    const auto expected_history = state.history_metadata;
 
-    std::memcpy(expected_reports.data(), REPORT::reports, sizeof(REPORT::reports));
-    std::memcpy(expected_events.data(), EVENTS::event_data, sizeof(EVENTS::event_data));
-    std::memcpy(expected_first_msg.data(), MSG_::first_msg, sizeof(MSG_::first_msg));
-    std::memcpy(expected_max_msgs.data(), MSG_::max_msgs, sizeof(MSG_::max_msgs));
-    std::memcpy(expected_n_msgs.data(), MSG_::n_msgs, sizeof(MSG_::n_msgs));
-    std::memcpy(expected_msgs.data(), MSG_::msgs, sizeof(MSG_::msgs));
-    std::memcpy(expected_bill.data(), MOX::bill_savegame, sizeof(MOX::bill_savegame));
+    std::ranges::copy(state.first_message, expected_first_msg.begin());
+    std::ranges::copy(state.message_capacity, expected_max_msgs.begin());
+    std::ranges::copy(state.message_count, expected_n_msgs.begin());
 
     std::vector<uint8_t> payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const uint32_t payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), (uint32_t)payload.size());
+    const uint32_t payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, payload.data(), (uint32_t)payload.size());
+    SERIAL::Reader_ prefix(payload.data(), payload_len, "invalid test snapshot prefix");
+    DOCTEST_CHECK(prefix.Read_Int16() == expected_net.host_election_id);
+    DOCTEST_CHECK(prefix.Read_Uint32() == expected_stardate);
+
+    constexpr std::array<uint8_t, 11> nebula_block{2, 5, 0, 7, 0, 9, 6, 0, 8, 0, 10};
+    constexpr size_t bytes_after_nebulas = sizeof(uint32_t) + sizeof(uint16_t) +
+        SERIAL::HISTORY_METADATA_BYTES + sizeof(uint32_t) + game_origin::SERIALIZED_SIZE + SERIAL::CREATION_ALLOWANCES_BYTES;
+    DOCTEST_REQUIRE(payload_len >= nebula_block.size() + bytes_after_nebulas);
+    const auto offset = payload_len - bytes_after_nebulas - nebula_block.size();
+    DOCTEST_CHECK(std::ranges::equal(nebula_block, std::span(payload).subspan(offset, nebula_block.size())));
 
     std::memset(&NETMOX::net, 0, sizeof(NETMOX::net));
-    MOX::stardate = 0;
     game_origin::state = {};
     std::memset(&MOX::settings, 0, sizeof(MOX::settings));
-    MOX::NUM_PLAYERS = 0;
-    MOX::NUM_STARS = 0;
-    MOX::planet_count = 0;
-    MOX::NUM_COLONIES = 0;
-    MOX::NUM_SHIPS = 0;
-    MOX::NUM_NEBULAS = 0;
-    REPORT::n_reports = 0;
-    std::memset(MOX::player, 0, MAX_PLAYERS * sizeof(s_player));
-    std::memset(MOX::star, 0, (MAX_STARS + 1) * sizeof(s_star_data));
-    std::memset(MOX::planet, 0, MAX_PLANETS * sizeof(s_planet_data));
-    std::memset(MOX::colony, 0, MAX_COLONIES * sizeof(s_colony));
-    std::memset(MOX::ship, 0, MAX_SHIPS * sizeof(s_ship_data));
-    std::memset(MOX::leaders, 0, MAX_LEADERS * sizeof(s_leader_data));
-    std::memset(REPORT::reports, 0, sizeof(REPORT::reports));
-    std::memset(EVENTS::event_data, 0, sizeof(EVENTS::event_data));
-    std::memset(MSG_::first_msg, 0, sizeof(MSG_::first_msg));
-    std::memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
-    std::memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
-    std::memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
-    std::memset(&MOX::antarans, 0, sizeof(MOX::antarans));
-    std::memset(MOX::nebula, 0, MAX_NEBULAS * sizeof(s_nebula));
-    std::memset(MOX::bill_savegame, 0, sizeof(MOX::bill_savegame));
-    game_random::Set_Random_Seed(0);
+    state = std::move(*std::make_unique<game::s_game_state>());
+    state.history_metadata = {};
+    state.random_seed = 0;
 
     // A fresh guest has never run local new-game or save-load initialization.
-    game::current = {};
-    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(payload.data(), payload_len, 1) == 1);
+    game::current_session.game_type = 3;
+    game::current_session.map.cur_map_x = 127;
+    game::current_session.map.cur_map_y = -21;
+    game::current_session.map.cur_map_scale = 42;
+    const auto guest_session = game::current_session;
+    game::Ensure_Game_Runtime(scope.owner).ai.initialized = true;
+    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(scope.owner, payload.data(), payload_len, 1) == 1);
+    DOCTEST_CHECK_FALSE(game::Ensure_Game_Runtime(scope.owner).ai.initialized);
+    DOCTEST_CHECK(game::current_session == guest_session);
 
-    DOCTEST_CHECK(game::current.settings == &MOX::settings);
-    DOCTEST_CHECK(game::current.players == MOX::player);
-    DOCTEST_CHECK(game::current.ships == MOX::ship);
-    DOCTEST_CHECK(game::current.stars == MOX::star);
-    DOCTEST_CHECK(game::current.colonies == MOX::colony);
-    DOCTEST_CHECK(game::current.planets == MOX::planet);
-    DOCTEST_CHECK(game::current.leaders == MOX::leaders);
-    DOCTEST_CHECK(game::current.Ship_Count() == expected_num_ships);
+
+    DOCTEST_CHECK(state.player_count == expected_num_players);
+    DOCTEST_CHECK(state.ship_slots.size() == expected_num_ships);
+    DOCTEST_CHECK(std::ssize(state.stars) == expected_num_stars);
+    DOCTEST_CHECK(std::ssize(state.colonies) == std::ssize(expected_colonies));
+    DOCTEST_CHECK(std::ssize(state.planets) == expected_planet_count);
 
     DOCTEST_CHECK(NETMOX::net.host_election_id == expected_net.host_election_id);
-    DOCTEST_CHECK(MOX::stardate == expected_stardate);
+    DOCTEST_CHECK(state.stardate == expected_stardate);
     DOCTEST_CHECK(game_origin::state.date.year == expected_origin.date.year);
     DOCTEST_CHECK(game_origin::state.date.month == expected_origin.date.month);
     DOCTEST_CHECK(game_origin::state.date.day == expected_origin.date.day);
     DOCTEST_CHECK(std::string(game_origin::state.player_names) == expected_origin.player_names);
     DOCTEST_CHECK(std::memcmp(&MOX::settings, &expected_settings, sizeof(expected_settings)) == 0);
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_random_seed);
-    DOCTEST_CHECK(MOX::NUM_PLAYERS == expected_num_players);
-    DOCTEST_CHECK(MOX::NUM_STARS == expected_num_stars);
-    DOCTEST_CHECK(MOX::planet_count == expected_planet_count);
-    DOCTEST_CHECK(MOX::NUM_COLONIES == expected_num_colonies);
-    DOCTEST_CHECK(MOX::NUM_SHIPS == expected_num_ships);
-    DOCTEST_CHECK(MOX::NUM_NEBULAS == expected_num_nebulas);
-    DOCTEST_CHECK(REPORT::n_reports == expected_report_count);
-    DOCTEST_CHECK(std::memcmp(MOX::player, expected_players.data(), MAX_PLAYERS * sizeof(s_player)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::star, expected_stars.data(), (MAX_STARS + 1) * sizeof(s_star_data)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::planet, expected_planets.data(), MAX_PLANETS * sizeof(s_planet_data)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::colony, expected_colonies.data(), MAX_COLONIES * sizeof(s_colony)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::ship, expected_ships.data(), MAX_SHIPS * sizeof(s_ship_data)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::leaders, expected_leaders.data(), MAX_LEADERS * sizeof(s_leader_data)) == 0);
-    DOCTEST_CHECK(std::memcmp(REPORT::reports, expected_reports.data(), sizeof(REPORT::reports)) == 0);
-    DOCTEST_CHECK(std::memcmp(EVENTS::event_data, expected_events.data(), sizeof(EVENTS::event_data)) == 0);
-    DOCTEST_CHECK(std::memcmp(MSG_::first_msg, expected_first_msg.data(), sizeof(MSG_::first_msg)) == 0);
-    DOCTEST_CHECK(std::memcmp(MSG_::max_msgs, expected_max_msgs.data(), sizeof(MSG_::max_msgs)) == 0);
-    DOCTEST_CHECK(std::memcmp(MSG_::n_msgs, expected_n_msgs.data(), sizeof(MSG_::n_msgs)) == 0);
-    DOCTEST_CHECK(std::memcmp(MSG_::msgs, expected_msgs.data(), sizeof(MSG_::msgs)) == 0);
-    DOCTEST_CHECK(std::memcmp(&MOX::antarans, &expected_antarans, sizeof(expected_antarans)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::nebula, expected_nebulas.data(), MAX_NEBULAS * sizeof(s_nebula)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::bill_savegame, expected_bill.data(), sizeof(MOX::bill_savegame)) == 0);
+    DOCTEST_CHECK(state.random_seed == expected_random_seed);
+    DOCTEST_CHECK(state.player_count == expected_num_players);
+    DOCTEST_CHECK(std::ssize(state.stars) == expected_num_stars);
+    DOCTEST_CHECK(static_cast<int16_t>(state.planets.size()) == expected_planet_count);
+    DOCTEST_CHECK(state.next_colony_id == expected_next_colony_id);
+    DOCTEST_CHECK(state.ship_slots.size() == expected_num_ships);
+    for (int i = 0; i < MAX_PLAYERS; ++i) {
+        const auto expected = NETPROTO::Encode_Player(expected_players[i], state);
+        const auto actual = NETPROTO::Encode_Player(state.players[i], state);
+        DOCTEST_CHECK(state.players[i].id == game::id_player{static_cast<uint32_t>(i)});
+        DOCTEST_CHECK(std::memcmp(expected.bytes, actual.bytes, sizeof(expected.bytes)) == 0);
+    }
+    DOCTEST_CHECK(state.stars == expected_stars);
+    DOCTEST_CHECK(game::Star_Key_At_Slot(state, 3) == *wide_star);
+    DOCTEST_CHECK(state.players[0].offensive_stagepoint == *wide_star);
+    DOCTEST_CHECK(state.players[0].diplomacy_system[1] == *wide_star);
+    DOCTEST_CHECK(state.players[0].diplomacy_proposal_system_bribe[1] == *wide_star);
+    DOCTEST_CHECK(state.players[0].diplomacy_proposal_system_bribe[2] == game::NO_STAR);
+    DOCTEST_CHECK(ships[0].position.star_id == *wide_star);
+    DOCTEST_CHECK(test_stars::Record(1, state).orbit_planet_ids[3] == game::id_planet{70000});
+    DOCTEST_CHECK(test_stars::Record(1, state).orbit_planet_ids[4] == game::NO_PLANET);
+    DOCTEST_CHECK_FALSE(state.colonies.contains(game::id_colony{0}));
+    DOCTEST_CHECK(state.colonies.at(*wide_colony).planet_id == *wide_planet);
+    DOCTEST_CHECK(ships[0].colonization_target == *wide_planet);
+    DOCTEST_CHECK(state.messages[0].View().u.colony.planet_id.get() == *wide_planet);
+    DOCTEST_CHECK(state.events.records[EVENT_MINERAL_DEPOSIT].planet_target == *wide_planet);
+    DOCTEST_CHECK(state.events.records[EVENT_PLAGUE].colony_target == *wide_colony);
+    DOCTEST_CHECK(expected_colonies == state.colonies);
+    DOCTEST_CHECK(state.ship_slots[empty_row] == game::NO_SHIP);
+    DOCTEST_CHECK_FALSE(state.ships.contains(removed_ship));
+    // Empty-row owners are single-player compatibility data, not network records.
+    DOCTEST_CHECK(ship_slots::Owner(state, empty_row) == game::owner_slot{});
+    DOCTEST_CHECK(ships.Copy_Rows() == expected_ships);
+    DOCTEST_CHECK(state == expected_state);
+    for (int i = 0; i < MAX_PLAYERS; ++i) {
+        DOCTEST_CAPTURE(i);
+        DOCTEST_CHECK(int(state.first_message[i]) == int(expected_first_msg[i]));
+        DOCTEST_CHECK(int(state.message_capacity[i]) == int(expected_max_msgs[i]));
+        DOCTEST_CHECK(int(state.message_count[i]) == int(expected_n_msgs[i]));
+    }
+    for (size_t i = 0; i < std::size(state.messages); ++i) {
+        DOCTEST_CAPTURE(i);
+        std::array<uint8_t, SERIAL::MESSAGE_BYTES> expected{}, received{};
+        SERIAL::Writer_ expected_writer(expected.data(), expected.size(), "test notice overflow");
+        SERIAL::Writer_ received_writer(received.data(), received.size(), "test notice overflow");
+        SERIAL::Write_Message(&expected_writer, &expected_state.messages[i]);
+        SERIAL::Write_Message(&received_writer, &state.messages[i]);
+        DOCTEST_CHECK(received == expected);
+    }
+    DOCTEST_CHECK(state.history_metadata == expected_history);
 
     std::vector<uint8_t> payload_roundtrip(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const uint32_t payload_roundtrip_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload_roundtrip.data(), (uint32_t)payload_roundtrip.size());
+    const uint32_t payload_roundtrip_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, payload_roundtrip.data(), (uint32_t)payload_roundtrip.size());
     DOCTEST_CHECK(payload_roundtrip_len == payload_len);
     DOCTEST_CHECK(std::memcmp(payload_roundtrip.data(), payload.data(), payload_len) == 0);
+
 }
 
-DOCTEST_TEST_CASE("loaded Lua state extends the current native snapshot") {
+DOCTEST_TEST_CASE("explicit snapshots use their owner without borrowing the live transport or Lua load queue") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
+    const auto encode_live = [&] {
+        std::vector<uint8_t> bytes(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
+        bytes.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, bytes.data(), bytes.size()));
+        return bytes;
+    };
+    const auto before = encode_live();
+    const auto prior_transport = NETMOX::net;
+    const auto prior_session = game::current_session;
+    auto owner = std::make_unique<game::s_game>();
+    owner->world = scope.world;
+    auto& world = owner->world;
+    world.stardate += 9;
+    world.random_seed = 98765;
+    world.rules.start_of_game_seed = 87654;
+    world.players[1].bc += 777;
+    world.antarans.attack_pressure = 19;
+    world.events.delay_count = 11;
+    world.council.next_meeting_turn = 82;
+    world.history_metadata.next_sample = 17;
+    world.geometry.nebulas[0].x = 123;
+    world.messages[0].priority = 7;
+    const game_origin::s_origin origin{{2026, 11, 29}, "_detached"};
+    std::vector<uint8_t> payload(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
+    const auto size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(*owner, 306, origin, false,
+        payload.data(), payload.size());
+    DOCTEST_CHECK(encode_live() == before);
+    DOCTEST_CHECK(std::memcmp(&prior_transport, &NETMOX::net, sizeof(prior_transport)) == 0);
+    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(scope.owner, payload.data(), size, 1));
+    DOCTEST_CHECK(game::current_session == prior_session);
+    const auto& live = scope.world;
+    DOCTEST_CHECK(live.stardate == world.stardate);
+    DOCTEST_CHECK(live.random_seed == world.random_seed);
+    DOCTEST_CHECK(live.rules == world.rules);
+    DOCTEST_CHECK((live.players[1].bc == world.players[1].bc));
+    DOCTEST_CHECK(live.antarans == world.antarans);
+    DOCTEST_CHECK(live.events == world.events);
+    DOCTEST_CHECK(live.council == world.council);
+    DOCTEST_CHECK(live.history_metadata == world.history_metadata);
+    DOCTEST_CHECK(live.geometry.nebulas == world.geometry.nebulas);
+    DOCTEST_CHECK(live.messages[0] == world.messages[0]);
+    DOCTEST_CHECK(NETMOX::net.host_election_id == 306);
+    DOCTEST_CHECK(std::string(game_origin::state.player_names) == origin.player_names);
+
+    game::Ensure_Game_Runtime(*owner);
+    TEST_LUA_NETWORK::Set_Queued_Load_State_(true);
+    const auto lua_size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(*owner, 306, origin, true,
+        payload.data(), payload.size());
+    DOCTEST_CHECK(lua_size == size + 20 + 1);
+    DOCTEST_CHECK(TEST_LUA_NETWORK::queued_load_state);
+    owner->runtime.reset();
+    DOCTEST_CHECK_THROWS_WITH(NETMOX::Encode_Broadcast_Game_Data_Snapshot(*owner, 306, origin, true,
+        payload.data(), payload.size()), "world has no bound Lua runtime");
+    DOCTEST_CHECK(TEST_LUA_NETWORK::queued_load_state);
+}
+
+DOCTEST_TEST_CASE("rejected snapshots preserve native state, peer session and baseline") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Fill_Netmox_Roundtrip_State_(scope.world);
+    auto& world = scope.world;
+    std::vector<uint8_t> payload(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
+    uint32_t size = 0;
+    bool lua_payload = false;
+    bool saved_state = false;
+    const auto sent_stardate = world.stardate;
+    const auto sent_ship_count = world.ship_slots.size();
+    DOCTEST_SUBCASE("late native rejection") {
+        size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, payload.data(), payload.size());
+        // A trailing byte is rejected after the native records have been read.
+        payload[size++] = 0;
+    }
+    DOCTEST_SUBCASE("late regular Lua rejection") {
+        lua_payload = true;
+        TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(true);
+        TEST_LUA_NETWORK::Set_Capture_Regular_State_(true);
+        size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, payload.data(), payload.size());
+        payload[size - 1] = 0;
+    }
+    DOCTEST_SUBCASE("late saved-game Lua rejection") {
+        lua_payload = true;
+        saved_state = true;
+        TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(true);
+        TEST_LUA_NETWORK::Set_Queued_Load_State_(true);
+        size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, payload.data(), payload.size());
+        payload[size - 1] = 0;
+    }
+    TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(false);
+    world.stardate += 17;
+    world.random_seed = 65432;
+    world.events.delay_count = 8;
+    world.antarans.attack_pressure = 9;
+    world.players[1].bc += 321;
+    world.geometry.max_x = 987;
+    game_origin::state = {{2026, 11, 28}, "_receiver"};
+    game::current_session.map.cur_map_x = 83;
+    MOX::settings.animations_on = 0;
+    NETMOX::net.host_election_id = 312;
+    const auto prior_transport = NETMOX::net;
+    const auto prior_session = game::current_session;
+    const auto prior_settings = MOX::settings;
+    const auto prior_world = std::make_unique<game::s_game_state>(world);
+    const auto first_star = world.star_order.front();
+    const auto* prior_star = &world.stars.at(first_star);
+    const std::vector<uint8_t> baseline{1, 2, 3};
+    NETMOX::Store_Snapshot_Baseline(scope.owner, baseline);
+    std::vector<uint8_t> before(payload.size());
+    before.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, before.data(), before.size()));
+    for (const bool differential : {false, true}) {
+        DOCTEST_CAPTURE(differential);
+        std::vector<uint8_t> received(payload.size());
+        const auto received_size = differential
+            ? NETMOX::Make_Difference_Buffer(scope.owner, baseline, payload.data(), size, received.data(), received.size())
+            : static_cast<int32_t>(size);
+        if (!differential) std::copy_n(payload.begin(), size, received.begin());
+        TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(lua_payload);
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(
+            scope.owner, received.data(), received_size, differential ? 0 : 1));
+        if (lua_payload) {
+            DOCTEST_CHECK(TEST_LUA_NETWORK::world_date_at_prepare == prior_world->stardate);
+            DOCTEST_CHECK(TEST_LUA_NETWORK::candidate_date_at_prepare == sent_stardate);
+            DOCTEST_CHECK(TEST_LUA_NETWORK::native_ship_count_at_prepare == sent_ship_count);
+        }
+        DOCTEST_CHECK(&world.stars.at(first_star) == prior_star);
+        TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(false);
+        std::vector<uint8_t> after(payload.size());
+        after.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, after.data(), after.size()));
+        DOCTEST_CHECK(after == before);
+        DOCTEST_CHECK(world == *prior_world);
+        DOCTEST_CHECK(game::current_session == prior_session);
+        DOCTEST_CHECK(std::memcmp(&prior_transport, &NETMOX::net, sizeof(prior_transport)) == 0);
+        DOCTEST_CHECK(std::memcmp(&prior_settings, &MOX::settings, sizeof(prior_settings)) == 0);
+        DOCTEST_CHECK(NETMOX::network_session.snapshot_baseline == baseline);
+    }
+}
+
+DOCTEST_TEST_CASE("Lua state extends the current native snapshot") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    auto& state = scope.world;
+    Fill_Netmox_Roundtrip_State_(state);
+    orion2re::lua::Reset_Lua_Network_Session();
 
     NETMOX::net.host_election_id = 306;
-    MOX::player[0].network_player_id = 306;
-    MOX::player[1].network_player_id = 308;
-    MOX::player[2].network_player_id = -1;
-    MOX::player[2].objectives = PLAYER_OBJECTIVE_ECOLOGIST;
-    MOX::player[1].bc += 999;
-    MOX::stardate = 35200;
-    const int32_t expected_player_bc = MOX::player[1].bc;
+    state.players[0].network_player_id = 306;
+    state.players[1].network_player_id = 308;
+    state.players[2].network_player_id = -1;
+    state.players[2].objectives = PLAYER_OBJECTIVE_ECOLOGIST;
+    state.players[1].bc += 999;
+    state.stardate = 35200;
+    const int32_t expected_player_bc = state.players[1].bc;
     TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(true);
-    TEST_LUA_NETWORK::Set_Queued_Load_State_(true);
+    bool saved_state = false;
+    DOCTEST_SUBCASE("saved-game setup restores the candidate before publishing and refreshing") {
+        saved_state = true;
+        TEST_LUA_NETWORK::Set_Queued_Load_State_(true);
+    }
+    DOCTEST_SUBCASE("regular Lua state prepares before native publication") {
+        TEST_LUA_NETWORK::Set_Capture_Regular_State_(true);
+    }
+    const auto sent_ship_count = state.ship_slots.size();
 
     std::vector<uint8_t> payload(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
     const uint32_t payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(
-        payload.data(), static_cast<uint32_t>(payload.size()));
+        scope.owner, payload.data(), static_cast<uint32_t>(payload.size()));
     SERIAL::Reader_ envelope(
         payload.data(), payload_len, "invalid test Lua network envelope");
     envelope.Skip(sizeof(uint32_t) + sizeof(uint16_t) * 2);
@@ -774,115 +1246,122 @@ DOCTEST_TEST_CASE("loaded Lua state extends the current native snapshot") {
         sizeof(MOX::settings.starting_civilization_level) +
         sizeof(MOX::settings.xenons_exist) +
         sizeof(uint32_t));
-    DOCTEST_REQUIRE(native.Read_Int16() == MOX::NUM_PLAYERS);
+    DOCTEST_REQUIRE(native.Read_Int16() == state.player_count);
     std::array<s_player, 3> transferred_players = {};
-    native.Read_Bytes(transferred_players.data(), sizeof(transferred_players));
+    for (auto& player : transferred_players) DOCTEST_REQUIRE(NETPROTO::Read_Player(native, player, state));
+    DOCTEST_CHECK(native.Read_Uint16() == state.stars.size());
+    DOCTEST_CHECK(native.Read_Uint32() == state.next_star_id);
+    native.Skip(state.stars.size() * SERIAL::KEYED_STAR_BYTES + SERIAL::STAR_BYTES);
+    DOCTEST_CHECK(native.Read_Uint16() == state.planets.size());
+    DOCTEST_CHECK(native.Read_Uint32() == state.next_planet_id);
+    native.Skip(state.planets.size() * SERIAL::PLANET_BYTES);
+    DOCTEST_CHECK(native.Read_Uint16() == state.colonies.size());
+    DOCTEST_CHECK(native.Read_Uint32() == state.next_colony_id);
 
     DOCTEST_CHECK((transferred_players[0].network_player_id == 306));
     DOCTEST_CHECK((transferred_players[1].network_player_id == 308));
     DOCTEST_CHECK((transferred_players[2].network_player_id == -1));
     DOCTEST_CHECK(transferred_players[2].objectives == PLAYER_OBJECTIVE_ECOLOGIST);
-    DOCTEST_CHECK(transferred_players[1].bc == expected_player_bc);
+    DOCTEST_CHECK((transferred_players[1].bc == expected_player_bc));
     DOCTEST_CHECK(envelope.Remaining() == native_size + 1);
     envelope.Skip(native_size);
     DOCTEST_CHECK(envelope.Read_Uint8() == 0xA5);
 
-    MOX::stardate = 0;
-    MOX::player[0].network_player_id = -1;
-    MOX::player[1].bc = 0;
+    state.stardate = 0;
+    if (!saved_state) ship_slots::Resize(state, 0);
+    state.players[0].network_player_id = -1;
+    state.players[1].bc = 0;
     DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(
-        payload.data(), payload_len, 1) == 1);
-    DOCTEST_CHECK(MOX::stardate == 35200);
-    DOCTEST_CHECK((MOX::player[0].network_player_id == 306));
-    DOCTEST_CHECK((MOX::player[1].bc == expected_player_bc));
+        scope.owner, payload.data(), payload_len, 1) == 1);
+    DOCTEST_CHECK(state.stardate == 35200);
+    DOCTEST_CHECK((state.players[0].network_player_id == 306));
+    DOCTEST_CHECK((state.players[1].bc == expected_player_bc));
     DOCTEST_CHECK(TEST_LUA_NETWORK::Prepared_Payload_Count_() == 1);
+    DOCTEST_CHECK(TEST_LUA_NETWORK::world_date_at_prepare == 0);
+    DOCTEST_CHECK(TEST_LUA_NETWORK::candidate_date_at_prepare == 35200);
+    DOCTEST_CHECK(TEST_LUA_NETWORK::world_date_at_refresh == (saved_state ? 35200 : -1));
+    DOCTEST_CHECK(TEST_LUA_NETWORK::native_ship_count_at_prepare == sent_ship_count);
+    DOCTEST_CHECK(TEST_LUA_NETWORK::world_date_at_commit == (saved_state ? -1 : 35200));
+    DOCTEST_CHECK(NETMOX::network_session.snapshot_baseline == std::vector(payload.begin(), payload.begin() + payload_len));
 }
 
 DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prior snapshot") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    auto& state = scope.world;
+    auto ships = test_ships::Rows(state);
+    Fill_Netmox_Roundtrip_State_(state);
     game_origin::state.date = {2026, 11, 29};
     strlcpy(game_origin::state.player_names, "_ir_tom", sizeof(game_origin::state.player_names));
 
     std::vector<uint8_t> base_payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const uint32_t base_payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(base_payload.data(), (uint32_t)base_payload.size());
+    const uint32_t base_payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, base_payload.data(), (uint32_t)base_payload.size());
 
-    s_net_snapshot_cache* cache = NETMOX::Open_Net_Snapshot_Cache(base_payload_len);
-    NETMOX::Write_Net_Snapshot_Cache(cache, base_payload.data(), base_payload_len);
+    NETMOX::Store_Snapshot_Baseline(scope.owner, {base_payload.data(), base_payload_len});
 
-    MOX::stardate += 19;
-    MOX::settings.galaxy_age = 3;
-    MOX::player[1].bc += 321;
-    MOX::player[1].tech_applications[3] ^= 0x5a;
-    MOX::star[2].owner = 2;
-    MOX::star[2].surrender_to[1] = 7;
-    MOX::planet[3].planet_type = 9;
-    MOX::colony[1].morale = 88;
-    MOX::ship[3].turns_left = 12;
-    MOX::leaders[4].eta = 21;
-    REPORT::n_reports = 2;
-    REPORT::reports[0].type = 9;
-    EVENTS::event_data[5].status = 6;
-    MSG_::first_msg[1] = 44;
-    MSG_::msgs[7].priority = 4;
-    diplodef::COUNCIL_FLAG = 0;
-    diplodef::next_council_meeting_turn = 99;
-    MOX::antarans.attack_pressure = 8;
-    MOX::nebula[0].x = 44;
-    EVENTS::last_event_year = 654321u;
-    EVENTS::event_delay_count = 4;
-    MOX::bill_savegame[1] = 777;
+    state.stardate += 19;
+    state.rules.galaxy_age = 3;
+    state.players[1].bc += 321;
+    state.players[1].tech_applications[3] ^= 0x5a;
+    test_stars::Record(2, state).owner = game::owner_slot{2};
+    test_stars::Record(2, state).surrender_to[1] = game::star_surrender_order::To(game::id_player{7});
+    test_planets::Record(3, state).planet_type = 9;
+    test_colonies::Record(1, state).morale = 88;
+    ships[3].turns_left = 12;
+    state.leaders[4].eta = 21;
+    state.report_count = 2;
+    std::get<s_unrecognized_report>(state.reports[0].payload).wire_type = 9;
+    state.events.records[5].status = 6;
+    state.first_message[1] = 44;
+    state.messages[7].priority = 4;
+    state.council = {game::e_council_phase::other_nominee_won, 99};
+    state.players[1].won_council_vote = 1;
+    state.antarans.attack_pressure = 8;
+    state.geometry.nebulas[0].x = 44;
+    state.events.last_event_stardate = 654321u;
+    state.events.delay_count = 4;
+    state.history_metadata.next_sample = 77;
 
     DOCTEST_SUBCASE("unchanged snapshot length") {}
     DOCTEST_SUBCASE("snapshot grows") {
-        MOX::NUM_NEBULAS = 3;
+        state.geometry.nebula_count = 3;
     }
     DOCTEST_SUBCASE("snapshot shrinks") {
-        MOX::NUM_NEBULAS = 1;
-        MOX::nebula[1] = {};
+        state.geometry.nebula_count = 1;
+        state.geometry.nebulas[1] = {};
     }
 
     const s_network expected_net = NETMOX::net;
-    const uint32_t expected_stardate = MOX::stardate;
-    const s_settings expected_settings = MOX::settings;
-    const uint32_t expected_random_seed = game_random::Get_Random_Seed();
-    const int16_t expected_num_players = MOX::NUM_PLAYERS;
-    const int16_t expected_num_stars = MOX::NUM_STARS;
-    const int16_t expected_planet_count = MOX::planet_count;
-    const int16_t expected_num_colonies = MOX::NUM_COLONIES;
-    const int16_t expected_num_ships = MOX::NUM_SHIPS;
-    const uint8_t expected_num_nebulas = MOX::NUM_NEBULAS;
-    const int16_t expected_report_count = REPORT::n_reports;
-    std::vector<s_player> expected_players(MOX::player, MOX::player + MAX_PLAYERS);
-    std::vector<s_star_data> expected_stars(MOX::star, MOX::star + MAX_STARS + 1);
-    std::vector<s_planet_data> expected_planets(MOX::planet, MOX::planet + MAX_PLANETS);
-    std::vector<s_colony> expected_colonies(MOX::colony, MOX::colony + MAX_COLONIES);
-    std::vector<s_ship_data> expected_ships(MOX::ship, MOX::ship + MAX_SHIPS);
-    std::vector<s_leader_data> expected_leaders(MOX::leaders, MOX::leaders + MAX_LEADERS);
-    std::array<s_report, 50> expected_reports = {};
-    std::array<s_event_data, 36> expected_events = {};
+    const auto expected_stardate = state.stardate;
+    s_settings expected_settings = MOX::settings;
+    MOX::Write_Rules(expected_settings, state.rules);
+    const uint32_t expected_random_seed = state.random_seed;
+    const int16_t expected_num_players = state.player_count;
+    const int16_t expected_num_stars = std::ssize(state.stars);
+    const int16_t expected_planet_count = static_cast<int16_t>(state.planets.size());
+    const int16_t expected_num_colonies = state.next_colony_id;
+    const int16_t expected_num_ships = static_cast<int16_t>(state.ship_slots.size());
+    std::vector<s_player> expected_players(state.players.begin(), state.players.end());
+    const auto expected_stars = state.stars;
+    const auto expected_colonies = state.colonies;
+    const auto expected_ships = ships.Copy_Rows();
+    auto expected_state_storage = std::make_unique<game::s_game_state>(state);
+    expected_state_storage->spare_ship_owners.fill({});
+    const auto& expected_state = *expected_state_storage;
     std::array<uint8_t, MAX_PLAYERS> expected_first_msg = {};
     std::array<uint8_t, MAX_PLAYERS> expected_max_msgs = {};
     std::array<uint8_t, MAX_PLAYERS> expected_n_msgs = {};
-    std::array<s_MSG, 100> expected_msgs = {};
-    std::array<int16_t, 6> expected_bill = {};
-    std::vector<s_nebula> expected_nebulas(MOX::nebula, MOX::nebula + MAX_NEBULAS);
-    const s_antaran expected_antarans = MOX::antarans;
+    const auto expected_history = state.history_metadata;
 
-    std::memcpy(expected_reports.data(), REPORT::reports, sizeof(REPORT::reports));
-    std::memcpy(expected_events.data(), EVENTS::event_data, sizeof(EVENTS::event_data));
-    std::memcpy(expected_first_msg.data(), MSG_::first_msg, sizeof(MSG_::first_msg));
-    std::memcpy(expected_max_msgs.data(), MSG_::max_msgs, sizeof(MSG_::max_msgs));
-    std::memcpy(expected_n_msgs.data(), MSG_::n_msgs, sizeof(MSG_::n_msgs));
-    std::memcpy(expected_msgs.data(), MSG_::msgs, sizeof(MSG_::msgs));
-    std::memcpy(expected_bill.data(), MOX::bill_savegame, sizeof(MOX::bill_savegame));
+    std::ranges::copy(state.first_message, expected_first_msg.begin());
+    std::ranges::copy(state.message_capacity, expected_max_msgs.begin());
+    std::ranges::copy(state.message_count, expected_n_msgs.begin());
 
     std::vector<uint8_t> next_payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const uint32_t next_payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(next_payload.data(), (uint32_t)next_payload.size());
+    const uint32_t next_payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, next_payload.data(), (uint32_t)next_payload.size());
 
     std::vector<uint8_t> diff_payload(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES - next_payload_len);
-    const int32_t diff_payload_len = NETMOX::Make_Difference_Buffer(
-        cache,
+    const int32_t diff_payload_len = NETMOX::Make_Difference_Buffer(scope.owner,
+        NETMOX::network_session.snapshot_baseline,
         next_payload.data(),
         (int32_t)next_payload_len,
         diff_payload.data(),
@@ -890,82 +1369,70 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
 
     game_origin::state = {};
     std::memset(&NETMOX::net, 0, sizeof(NETMOX::net));
-    MOX::stardate = 0;
     std::memset(&MOX::settings, 0, sizeof(MOX::settings));
-    MOX::NUM_PLAYERS = 0;
-    MOX::NUM_STARS = 0;
-    MOX::planet_count = 0;
-    MOX::NUM_COLONIES = 0;
-    MOX::NUM_SHIPS = 0;
-    MOX::NUM_NEBULAS = 0;
-    REPORT::n_reports = 0;
-    std::memset(MOX::player, 0, MAX_PLAYERS * sizeof(s_player));
-    std::memset(MOX::star, 0, (MAX_STARS + 1) * sizeof(s_star_data));
-    std::memset(MOX::planet, 0, MAX_PLANETS * sizeof(s_planet_data));
-    std::memset(MOX::colony, 0, MAX_COLONIES * sizeof(s_colony));
-    std::memset(MOX::ship, 0, MAX_SHIPS * sizeof(s_ship_data));
-    std::memset(MOX::leaders, 0, MAX_LEADERS * sizeof(s_leader_data));
-    std::memset(REPORT::reports, 0, sizeof(REPORT::reports));
-    std::memset(EVENTS::event_data, 0, sizeof(EVENTS::event_data));
-    std::memset(MSG_::first_msg, 0, sizeof(MSG_::first_msg));
-    std::memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
-    std::memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
-    std::memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
-    std::memset(&MOX::antarans, 0, sizeof(MOX::antarans));
-    std::memset(MOX::nebula, 0, MAX_NEBULAS * sizeof(s_nebula));
-    std::memset(MOX::bill_savegame, 0, sizeof(MOX::bill_savegame));
-    game_random::Set_Random_Seed(0);
+    state = std::move(*std::make_unique<game::s_game_state>());
+    state.history_metadata = {};
+    state.random_seed = 0;
 
-    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(diff_payload.data(), (size_t)diff_payload_len, 0) == 1);
+    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(scope.owner, diff_payload.data(), (size_t)diff_payload_len, 0) == 1);
 
     DOCTEST_CHECK(game_origin::state.date.year == 2026);
     DOCTEST_CHECK(game_origin::state.date.month == 11);
     DOCTEST_CHECK(game_origin::state.date.day == 29);
     DOCTEST_CHECK(std::string(game_origin::state.player_names) == "_ir_tom");
     DOCTEST_CHECK(NETMOX::net.host_election_id == expected_net.host_election_id);
-    DOCTEST_CHECK(MOX::stardate == expected_stardate);
+    DOCTEST_CHECK(state.stardate == expected_stardate);
     DOCTEST_CHECK(std::memcmp(&MOX::settings, &expected_settings, sizeof(expected_settings)) == 0);
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_random_seed);
-    DOCTEST_CHECK(MOX::NUM_PLAYERS == expected_num_players);
-    DOCTEST_CHECK(MOX::NUM_STARS == expected_num_stars);
-    DOCTEST_CHECK(MOX::planet_count == expected_planet_count);
-    DOCTEST_CHECK(MOX::NUM_COLONIES == expected_num_colonies);
-    DOCTEST_CHECK(MOX::NUM_SHIPS == expected_num_ships);
-    DOCTEST_CHECK(MOX::NUM_NEBULAS == expected_num_nebulas);
-    DOCTEST_CHECK(REPORT::n_reports == expected_report_count);
-    DOCTEST_CHECK(std::memcmp(MOX::player, expected_players.data(), MAX_PLAYERS * sizeof(s_player)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::star, expected_stars.data(), (MAX_STARS + 1) * sizeof(s_star_data)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::planet, expected_planets.data(), MAX_PLANETS * sizeof(s_planet_data)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::colony, expected_colonies.data(), MAX_COLONIES * sizeof(s_colony)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::ship, expected_ships.data(), MAX_SHIPS * sizeof(s_ship_data)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::leaders, expected_leaders.data(), MAX_LEADERS * sizeof(s_leader_data)) == 0);
-    DOCTEST_CHECK(std::memcmp(REPORT::reports, expected_reports.data(), sizeof(REPORT::reports)) == 0);
-    DOCTEST_CHECK(std::memcmp(EVENTS::event_data, expected_events.data(), sizeof(EVENTS::event_data)) == 0);
-    DOCTEST_CHECK(std::memcmp(MSG_::first_msg, expected_first_msg.data(), sizeof(MSG_::first_msg)) == 0);
-    DOCTEST_CHECK(std::memcmp(MSG_::max_msgs, expected_max_msgs.data(), sizeof(MSG_::max_msgs)) == 0);
-    DOCTEST_CHECK(std::memcmp(MSG_::n_msgs, expected_n_msgs.data(), sizeof(MSG_::n_msgs)) == 0);
-    DOCTEST_CHECK(std::memcmp(MSG_::msgs, expected_msgs.data(), sizeof(MSG_::msgs)) == 0);
-    DOCTEST_CHECK(std::memcmp(&MOX::antarans, &expected_antarans, sizeof(expected_antarans)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::nebula, expected_nebulas.data(), MAX_NEBULAS * sizeof(s_nebula)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::bill_savegame, expected_bill.data(), sizeof(MOX::bill_savegame)) == 0);
+    DOCTEST_CHECK(state.random_seed == expected_random_seed);
+    DOCTEST_CHECK(state.player_count == expected_num_players);
+    DOCTEST_CHECK(std::ssize(state.stars) == expected_num_stars);
+    DOCTEST_CHECK(static_cast<int16_t>(state.planets.size()) == expected_planet_count);
+    DOCTEST_CHECK(state.next_colony_id == expected_num_colonies);
+    DOCTEST_CHECK(state.ship_slots.size() == expected_num_ships);
+    for (int i = 0; i < MAX_PLAYERS; ++i) {
+        const auto expected = NETPROTO::Encode_Player(expected_players[i], state);
+        const auto actual = NETPROTO::Encode_Player(state.players[i], state);
+        DOCTEST_CHECK(std::memcmp(expected.bytes, actual.bytes, sizeof(expected.bytes)) == 0);
+    }
+    DOCTEST_CHECK(state.stars == expected_stars);
+    DOCTEST_CHECK(expected_colonies == state.colonies);
+    DOCTEST_CHECK(ships.Copy_Rows() == expected_ships);
+    DOCTEST_CHECK(state == expected_state);
+    DOCTEST_CHECK(council::Accepted_Winner(state) == game::id_player{1});
+    for (int i = 0; i < MAX_PLAYERS; ++i) {
+        DOCTEST_CAPTURE(i);
+        DOCTEST_CHECK(int(state.first_message[i]) == int(expected_first_msg[i]));
+        DOCTEST_CHECK(int(state.message_capacity[i]) == int(expected_max_msgs[i]));
+        DOCTEST_CHECK(int(state.message_count[i]) == int(expected_n_msgs[i]));
+    }
+    DOCTEST_CHECK(state.history_metadata == expected_history);
 
     std::vector<uint8_t> payload_roundtrip(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const uint32_t payload_roundtrip_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload_roundtrip.data(), (uint32_t)payload_roundtrip.size());
+    const uint32_t payload_roundtrip_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, payload_roundtrip.data(), (uint32_t)payload_roundtrip.size());
     DOCTEST_CHECK(payload_roundtrip_len == next_payload_len);
     DOCTEST_CHECK(std::memcmp(payload_roundtrip.data(), next_payload.data(), next_payload_len) == 0);
 }
 
+DOCTEST_TEST_CASE("snapshot baseline owns a copy of the latest snapshot") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    uint8_t source[] = {1, 2, 3};
+    NETMOX::Store_Snapshot_Baseline(scope.owner, source);
+    source[0] = 4;
+    const auto& baseline = NETMOX::network_session.snapshot_baseline;
+    DOCTEST_CHECK((baseline == std::vector<uint8_t>{1, 2, 3}));
+
+    NETMOX::Store_Snapshot_Baseline(scope.owner, std::span(source).first(1));
+    DOCTEST_CHECK((baseline == std::vector<uint8_t>{4}));
+}
+
 DOCTEST_TEST_CASE("snapshot differences round trip growing and shrinking state") {
+    auto owner = std::make_unique<game::s_game>();
     const std::array<int, 11> lengths = {1, 2, 8, 9, 10, 243, 244, 245, 488, 489, 1024};
     for (int base_size : lengths) {
         for (int next_size : lengths) {
             DOCTEST_CAPTURE(base_size);
             DOCTEST_CAPTURE(next_size);
             std::vector<uint8_t> baseline(base_size, 0x42);
-            s_net_snapshot_cache cache = {};
-            cache.buffer = baseline.data();
-            cache.current_ptr = baseline.data();
-            cache.buffer_size = static_cast<uint32_t>(baseline.size());
 
             for (int pattern = 0; pattern < 3; ++pattern) {
                 DOCTEST_CAPTURE(pattern);
@@ -976,14 +1443,14 @@ DOCTEST_TEST_CASE("snapshot differences round trip growing and shrinking state")
                     }
                 }
                 std::vector<uint8_t> diff(next_size * 2 + 1);
-                const int diff_size = NETMOX::Make_Difference_Buffer(
-                    &cache, next.data(), next_size, diff.data(), static_cast<int>(diff.size()));
+                const int diff_size = NETMOX::Make_Difference_Buffer(*owner,
+                    baseline, next.data(), next_size, diff.data(), static_cast<int>(diff.size()));
                 DOCTEST_REQUIRE(diff_size > 0);
                 DOCTEST_REQUIRE(diff_size <= static_cast<int>(diff.size()));
                 DOCTEST_CHECK(diff[diff_size - 1] == 0xFF);
 
                 std::vector<uint8_t> decoded(next_size);
-                DOCTEST_REQUIRE(NETMOX::Decode_Difference_Buffer(&cache, decoded.data(), next_size, diff.data(), diff_size) == next_size);
+                DOCTEST_REQUIRE(NETMOX::Decode_Difference_Buffer(*owner, baseline, decoded.data(), next_size, diff.data(), diff_size) == next_size);
                 DOCTEST_CHECK(decoded == next);
                 DOCTEST_CHECK(baseline == std::vector<uint8_t>(base_size, 0x42));
             }
@@ -992,22 +1459,19 @@ DOCTEST_TEST_CASE("snapshot differences round trip growing and shrinking state")
 }
 
 DOCTEST_TEST_CASE("snapshot difference decoder accepts legacy copy and literal runs") {
+    auto owner = std::make_unique<game::s_game>();
     std::array<uint8_t, 6> baseline = {1, 2, 3, 4, 5, 6};
-    s_net_snapshot_cache cache = {};
-    cache.buffer = baseline.data();
-    cache.current_ptr = baseline.data();
-    cache.buffer_size = static_cast<uint32_t>(baseline.size());
     std::array<uint8_t, 6> diff = {2, 0xF7, 7, 8, 2, 0xFF};
     std::array<uint8_t, 6> decoded = {};
     const std::array<uint8_t, 6> expected = {1, 2, 7, 8, 5, 6};
 
-    DOCTEST_REQUIRE(NETMOX::Decode_Difference_Buffer(&cache, decoded.data(), static_cast<int>(decoded.size()), diff.data(), static_cast<int>(diff.size())) == static_cast<int>(expected.size()));
+    DOCTEST_REQUIRE(NETMOX::Decode_Difference_Buffer(*owner, baseline, decoded.data(), static_cast<int>(decoded.size()), diff.data(), static_cast<int>(diff.size())) == static_cast<int>(expected.size()));
     DOCTEST_CHECK(decoded == expected);
 }
 
 DOCTEST_TEST_CASE("broadcast snapshot encode suppresses live network updates while serializing") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    Fill_Netmox_Roundtrip_State_(scope.world);
 
     MOX::game_type = 3;
     NETMOX::net.is_network_active = 1;
@@ -1016,153 +1480,224 @@ DOCTEST_TEST_CASE("broadcast snapshot encode suppresses live network updates whi
     netcode::g_net_update_hook = &Snapshot_Encode_Mutation_Hook_;
 
     std::vector<uint8_t> payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const int32_t expected_bc = MOX::player[1].bc;
-    const uint32_t payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), (uint32_t)payload.size());
+    const int32_t expected_bc = scope.world.players[1].bc;
+    const uint32_t payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, payload.data(), (uint32_t)payload.size());
 
     DOCTEST_CHECK(payload_len > 0);
     DOCTEST_CHECK(g_net_update_hook_invocations == 0);
-    DOCTEST_CHECK(MOX::player[1].bc == expected_bc);
+    DOCTEST_CHECK((scope.world.players[1].bc == expected_bc));
 
     netcode::g_net_update_hook = nullptr;
 }
 
-DOCTEST_TEST_CASE("client snapshots retain host ship reservations beyond NUM_SHIPS regardless of local player") {
+DOCTEST_TEST_CASE("client snapshots retain host creation allowances regardless of local player") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
-    MOX::ship[81].owner = 1;
-    MOX::ship[81].status = 5;
-    MOX::ship[82].owner = 2;
-    MOX::ship[82].status = 5;
-    const int16_t count = MOX::NUM_SHIPS;
+    auto& state = scope.world;
+    Fill_Netmox_Roundtrip_State_(state);
+    entity_allocation::Refresh_Ships(state, game::id_player{0}, state.stardate, 2);
+    const auto expected = state.creation_budget;
+    const auto count = state.ship_slots.size();
     std::vector<uint8_t> payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
-    const uint32_t size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), payload.size());
-    MOX::PLAYER_NUM = 2;
-    MOX::ship[81].owner = 0;
-    MOX::ship[82].owner = 0;
-    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(payload.data(), size, 1) == 1);
-    DOCTEST_CHECK((MOX::NUM_SHIPS == count));
-    DOCTEST_CHECK((MOX::ship[81].owner == 1));
-    DOCTEST_CHECK((MOX::ship[82].owner == 2));
+    const uint32_t size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, payload.data(), payload.size());
+    MOX::local_player = game::id_player{2};
+    state.creation_budget.ships.fill(0);
+    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(scope.owner, payload.data(), size, 1) == 1);
+    DOCTEST_CHECK(state.ship_slots.size() == count);
+    DOCTEST_CHECK(state.creation_budget.ships == expected.ships);
+    DOCTEST_CHECK(state.creation_budget.nonplayer_ships == expected.nonplayer_ships);
+    DOCTEST_CHECK(state.creation_budget.peer == game::id_player{2});
+}
+
+DOCTEST_TEST_CASE("peer orders encode, validate and commit without binding a live world") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    const auto updates_before = TEST_NETMOX_UI::mox_update_count;
+    Prepare_Ship_Orders_State_(scope.world);
+    constexpr game::id_player sender{1};
+    const auto& live = scope.world;
+    const auto live_before = std::make_unique<game::s_game_state>(live);
+    auto source = std::make_unique<game::s_game_state>(live);
+    auto receiver = std::make_unique<game::s_game_state>(live);
+    ++source->stardate;
+    receiver->stardate = source->stardate;
+    source->players[sender.id].bc = 512;
+    source->next_star_id = receiver->next_star_id = 90000;
+    const auto stagepoint = game::Create_Star(*source);
+    DOCTEST_REQUIRE(stagepoint);
+    DOCTEST_REQUIRE(game::Create_Star(*receiver) == stagepoint);
+    DOCTEST_CHECK_FALSE(live.stars.contains(*stagepoint));
+    source->players[sender.id].offensive_stagepoint = *stagepoint;
+    source->colonies.at(game::id_colony{0}).production_spent = 29;
+    constexpr game::id_star location{0};
+    source->stars.at(location).ignore_combat_ships.set(sender);
+    source->stars.at(location).officer_id[sender.id] = game::id_leader{7};
+    strlcpy(source->stars.at(location).name, "Sender name", sizeof(s_star_data::name));
+    const bool send_name = source->stars.at(location).colonize_player == factions::From_Player(sender);
+    constexpr game::id_ship ordered{0}, other{1};
+    source->ships.at(ordered).status = 4;
+    std::swap(receiver->ship_slots[0], receiver->ship_slots[1]);
+    receiver->leaders[3].employer = sender;
+    receiver->leaders[3].status = 0;
+    source->leaders[3].xp = 65;
+    std::array<uint8_t, MAX_LEADERS> deassignments{};
+    deassignments[3] = 1;
+    std::vector<uint8_t> bytes(65536);
+    NETPROTO::Packet_Writer_ writer(bytes.data(), bytes.size(), "test orders overflow");
+    DOCTEST_REQUIRE(NETMOX::Write_Game_Orders(*source, sender, writer, deassignments));
+    // Old receivers use the signed low byte even though the field is four bytes.
+    constexpr size_t officer_offset = 4 + 1 + NETPROTO::PLAYER_BYTES + 2 + 4 + 19;
+    DOCTEST_REQUIRE(writer.Length() > officer_offset + 3);
+    DOCTEST_CHECK(bytes[officer_offset] == 7);
+    bytes[officer_offset + 1] = 1;
+    const auto receiver_before = std::make_unique<game::s_game_state>(*receiver);
+    std::string diagnostic;
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(live, sender, bytes.data(), writer.Length(), &diagnostic));
+    DOCTEST_CHECK_FALSE(NETMOX::Apply_Game_Orders(*receiver, game::id_player{2}, bytes.data(), writer.Length(), &diagnostic));
+    DOCTEST_CHECK_FALSE(NETMOX::Apply_Game_Orders(*receiver, sender, bytes.data(), writer.Length() - 1, &diagnostic));
+    DOCTEST_REQUIRE(NETMOX::Validate_Game_Orders(*receiver, sender, bytes.data(), writer.Length(), &diagnostic));
+    DOCTEST_CHECK(*receiver == *receiver_before);
+    DOCTEST_REQUIRE(NETMOX::Apply_Game_Orders(*receiver, sender, bytes.data(), writer.Length(), &diagnostic));
+    DOCTEST_CHECK(receiver->players[sender.id].bc == 512);
+    DOCTEST_CHECK(receiver->players[sender.id].offensive_stagepoint == *stagepoint);
+    DOCTEST_CHECK(receiver->colonies.at(game::id_colony{0}).production_spent == 29);
+    DOCTEST_CHECK(receiver->stars.at(location).ignore_combat_ships.test(sender));
+    DOCTEST_CHECK(receiver->stars.at(location).officer_id[sender.id] == game::id_leader{7});
+    DOCTEST_CHECK(std::string_view(receiver->stars.at(location).name) == (send_name ? "Sender name" : "Jacob"));
+    DOCTEST_CHECK(receiver->ship_slots[1] == ordered);
+    DOCTEST_CHECK(receiver->ships.at(ordered).status == 4);
+    DOCTEST_CHECK(receiver->ship_slots[0] == other);
+    DOCTEST_CHECK(receiver->ships.at(other) == receiver_before->ships.at(other));
+    DOCTEST_CHECK(receiver->leaders[3].employer == game::NO_PLAYER);
+    DOCTEST_CHECK(receiver->leaders[3].xp == 65);
+    DOCTEST_CHECK(live == *live_before);
+    DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == updates_before);
 }
 
 DOCTEST_TEST_CASE("independent reserved ship orders merge without aliasing either colony queue") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Prepare_Ship_Orders_State_();
+    auto& state = scope.world;
+    Prepare_Ship_Orders_State_(state);
+    state.creation_budget = {};
+    ship_slots::Resize(state, 0);
     for (int i = 0; i < 2; ++i) {
-        MOX::ship[i].status = 5;
-        MOX::colony[i].producing[0] = COLONY_PRODUCTION_NONE;
+        test_colonies::Record(i, state).producing[0] = COLONY_PRODUCTION_NONE;
     }
-    MOX::NUM_SHIPS = 0;
-    const auto base_ships = scope.ships;
-    const auto base_colonies = scope.colonies;
-    MOX::NUM_SHIPS = 1;
-    MOX::ship[0].status = 6;
-    MOX::colony[0].producing[0] = -100;
-    auto first = Ship_Orders_(1, {0}, {0});
-    memcpy(MOX::ship, base_ships.data(), base_ships.size() * sizeof(s_ship_data));
-    memcpy(MOX::colony, base_colonies.data(), base_colonies.size() * sizeof(s_colony));
-    MOX::NUM_SHIPS = 2;
-    MOX::ship[1].status = 6;
-    MOX::colony[1].producing[0] = -101;
-    auto second = Ship_Orders_(2, {1}, {1});
-    memcpy(MOX::ship, base_ships.data(), base_ships.size() * sizeof(s_ship_data));
-    memcpy(MOX::colony, base_colonies.data(), base_colonies.size() * sizeof(s_colony));
-    MOX::NUM_SHIPS = 0;
+    state.creation_budget.enabled = true;
+    state.creation_budget.peer = game::id_player{0};
+    state.creation_budget.ship_id_floor = state.next_ship_id;
+    state.creation_budget.ships[1] = state.creation_budget.ships[2] = 1;
+    const auto base = std::make_unique<game::s_game_state>(state);
+    std::array<std::vector<uint8_t>, 2> orders;
+    std::array<game::id_ship, 2> keys;
+    for (uint32_t peer = 1; peer <= 2; ++peer) {
+        state = *base;
+        state.creation_budget.peer = game::id_player{peer};
+        s_ship_data ship{};
+        ship.id = ship_slots::Allocate_Key(state, {});
+        keys[peer - 1] = ship.id;
+        ship.owner = game::owner_slot{static_cast<int32_t>(peer)};
+        ship.status = 6;
+        ship.position = {game::e_ship_location::at_star, game::id_star{0}};
+        ship_slots::Grow(state, 1);
+        ship_slots::Put(state, 0, ship);
+        test_colonies::Record(peer - 1, state).producing[0] = game::Queued_Ship_Product(ship.id);
+        orders[peer - 1] = Ship_Orders_(state, peer, {static_cast<int16_t>(peer - 1)}, {0});
+    }
+    state = *base;
     std::string diagnostic;
-    DOCTEST_REQUIRE(NETMOX::Validate_Game_Orders(first.data(), first.size(), &diagnostic));
-    NETMOX::Decode_Game_Orders(first.data(), first.size());
-    DOCTEST_REQUIRE(NETMOX::Validate_Game_Orders(second.data(), second.size(), &diagnostic));
-    NETMOX::Decode_Game_Orders(second.data(), second.size());
-    DOCTEST_CHECK((MOX::colony[0].producing[0] == -100));
-    DOCTEST_CHECK((MOX::colony[1].producing[0] == -101));
-    DOCTEST_CHECK((MOX::ship[0].owner == 1));
-    DOCTEST_CHECK((MOX::ship[1].owner == 2));
-    const game::s_view world = legacy_world::World();
-    DOCTEST_CHECK(BUILD_QUEUE::Validate_Queued_Ships(&world, &diagnostic));
+    for (uint32_t peer = 1; peer <= 2; ++peer) {
+        auto& packet = orders[peer - 1];
+        DOCTEST_REQUIRE(NETMOX::Validate_Game_Orders(state, packet.data(), packet.size(), &diagnostic));
+        DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(scope.owner, packet.data(), packet.size(), game::id_player{peer}));
+    }
+    DOCTEST_CHECK(keys[0] != keys[1]);
+    DOCTEST_CHECK(test_colonies::Record(0, state).producing[0] == game::Queued_Ship_Product(keys[0]));
+    DOCTEST_CHECK(test_colonies::Record(1, state).producing[0] == game::Queued_Ship_Product(keys[1]));
+    DOCTEST_CHECK(state.ships.at(keys[0]).owner == game::owner_slot{1});
+    DOCTEST_CHECK(state.ships.at(keys[1]).owner == game::owner_slot{2});
+    DOCTEST_CHECK(BUILD_QUEUE::Validate_Queued_Ships(&state, &diagnostic));
 }
 
 DOCTEST_TEST_CASE("ship slot collisions are rejected before any orders mutate host state") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Prepare_Ship_Orders_State_();
+    auto& state = scope.world;
+    Prepare_Ship_Orders_State_(state);
+    int target = 0, sender = 2;
     DOCTEST_SUBCASE("existing foreign ship") {}
-    DOCTEST_SUBCASE("foreign reservation beyond NUM_SHIPS") {
-        MOX::NUM_SHIPS = 3;
-        MOX::ship[2].owner = 2;
-        MOX::ship[2].status = 5;
+    DOCTEST_SUBCASE("retired foreign identity") {
+        ship_slots::Grow(state, 3);
+        auto retired = ship_slots::Vacant(game::owner_slot{2});
+        retired.id = game::id_ship{2};
+        ship_slots::Put(state, 2, retired);
+        target = 2;
+        sender = 1;
     }
-    const int target = MOX::NUM_SHIPS == 3 ? 2 : 0;
-    const int sender = target == 2 ? 1 : 2;
     const int colony_idx = sender - 1;
-    const s_ship_data before_ship = MOX::ship[target];
-    const int16_t before_product = MOX::colony[colony_idx].producing[0];
-    MOX::colony[colony_idx].producing[0] = COLBLDG::Colony_Production_From_Ship_Index(target);
-    MOX::ship[target].owner = sender;
-    MOX::ship[target].status = 6;
-    auto orders = Ship_Orders_(sender, {static_cast<int16_t>(colony_idx)}, {static_cast<int16_t>(target)});
-    MOX::ship[target] = before_ship;
-    MOX::colony[colony_idx].producing[0] = before_product;
-    if (target == 2) MOX::NUM_SHIPS = 2;
-    const auto before_players = scope.players;
-    const auto before_colonies = scope.colonies;
-    const auto before_ships = scope.ships;
+    const auto before = std::make_unique<game::s_game_state>(state);
+    auto& ship = ship_slots::At(state, target);
+    test_colonies::Record(colony_idx, state).producing[0] = game::Queued_Ship_Product(ship.id);
+    ship.owner = game::owner_slot{sender};
+    ship.status = 6;
+    auto orders = Ship_Orders_(state, sender, {static_cast<int16_t>(colony_idx)}, {static_cast<int16_t>(target)});
+    state = *before;
     std::string diagnostic;
-    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(orders.data(), orders.size(), &diagnostic));
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(state, orders.data(), orders.size(), &diagnostic));
     DOCTEST_CHECK(diagnostic.find("collision") != std::string::npos);
-    DOCTEST_CHECK_FALSE(NETMOX::Try_Decode_Game_Orders(orders.data(), orders.size(), &diagnostic));
-    DOCTEST_CHECK(memcmp(before_players.data(), MOX::player, before_players.size() * sizeof(s_player)) == 0);
-    DOCTEST_CHECK(memcmp(before_colonies.data(), MOX::colony, before_colonies.size() * sizeof(s_colony)) == 0);
-    DOCTEST_CHECK(memcmp(before_ships.data(), MOX::ship, before_ships.size() * sizeof(s_ship_data)) == 0);
+    DOCTEST_CHECK_FALSE(NETMOX::Try_Decode_Game_Orders(scope.owner, orders.data(), orders.size(), &diagnostic));
+    DOCTEST_CHECK(state == *before);
 }
 
 DOCTEST_TEST_CASE("queued ship orders require a live unique owned construction record at the colony star") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Prepare_Ship_Orders_State_();
+    auto& state = scope.world;
+    Prepare_Ship_Orders_State_(state);
     std::string diagnostic;
     DOCTEST_SUBCASE("valid refit") {
-        MOX::ship[0].status = 4;
-        const auto orders = Ship_Orders_(1, {0}, {0});
-        DOCTEST_CHECK(NETMOX::Validate_Game_Orders(orders.data(), orders.size(), &diagnostic));
+        ship_slots::At(state, 0).status = 4;
+        const auto orders = Ship_Orders_(state, 1, {0}, {0});
+        DOCTEST_CHECK(NETMOX::Validate_Game_Orders(state, orders.data(), orders.size(), &diagnostic));
         return;
     }
     DOCTEST_SUBCASE("missing ship") {
-        const auto orders = Ship_Orders_(1, {0}, {});
-        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(orders.data(), orders.size(), &diagnostic));
+        const auto orders = Ship_Orders_(state, 1, {0}, {});
+        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(state, orders.data(), orders.size(), &diagnostic));
         return;
     }
-    DOCTEST_SUBCASE("already completed ship") { MOX::ship[0].status = 0; }
-    DOCTEST_SUBCASE("wrong location") { MOX::ship[0].location = 1; }
-    DOCTEST_SUBCASE("out of range queue reference") { MOX::colony[0].producing[0] = INT16_MIN; }
-    DOCTEST_SUBCASE("duplicate queue reference") { MOX::colony[0].producing[1] = -100; }
-    const auto orders = Ship_Orders_(1, {0}, {0});
-    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(orders.data(), orders.size(), &diagnostic));
+    DOCTEST_SUBCASE("already completed ship") { ship_slots::At(state, 0).status = 0; }
+    DOCTEST_SUBCASE("wrong location") {
+        test_stars::Resize(2, state);
+        ship_slots::At(state, 0).position = {game::e_ship_location::at_star, game::id_star{1}};
+    }
+    DOCTEST_SUBCASE("out of range queue reference") { test_colonies::Record(0, state).producing[0] = INT16_MIN; }
+    DOCTEST_SUBCASE("duplicate queue reference") { test_colonies::Record(0, state).producing[1] = test_colonies::Record(0, state).producing[0]; }
+    const auto orders = Ship_Orders_(state, 1, {0}, {0});
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(state, orders.data(), orders.size(), &diagnostic));
     DOCTEST_CHECK_FALSE(diagnostic.empty());
     DOCTEST_CHECK(diagnostic.find("Tom - Jacob IV") != std::string::npos);
 }
 
 DOCTEST_TEST_CASE("overlapping ship diagnostics identify both colonies without changing their records") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Prepare_Ship_Orders_State_();
-    MOX::colony[1].owner = 1;
-    MOX::colony[1].producing[0] = -100;
-    const auto before_colonies = scope.colonies;
-    const auto before_ships = scope.ships;
-    const game::s_view world = legacy_world::World();
+    auto& world = scope.world;
+    Prepare_Ship_Orders_State_(world);
+    test_colonies::Record(1, world).owner = game::id_player{1};
+    test_colonies::Record(1, world).producing[0] = test_colonies::Record(0, world).producing[0];
+    const auto before = std::make_unique<game::s_game_state>(world);
     std::string diagnostic;
     DOCTEST_CHECK_FALSE(BUILD_QUEUE::Validate_Queued_Ships(&world, &diagnostic));
     DOCTEST_CHECK(diagnostic.find("Tom - Jacob IV") != std::string::npos);
     DOCTEST_CHECK(diagnostic.find("Tom - Jacob II") != std::string::npos);
     DOCTEST_CHECK(diagnostic.find("same ship build") != std::string::npos);
-    DOCTEST_CHECK(memcmp(before_colonies.data(), MOX::colony, before_colonies.size() * sizeof(s_colony)) == 0);
-    DOCTEST_CHECK(memcmp(before_ships.data(), MOX::ship, before_ships.size() * sizeof(s_ship_data)) == 0);
+    DOCTEST_CHECK(world == *before);
 }
 
 DOCTEST_TEST_CASE("ship warning labels bound unterminated saved names") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Prepare_Ship_Orders_State_();
-    memset(MOX::player[1].name, 'T', sizeof(MOX::player[1].name));
-    memset(MOX::star[0].name, 'J', sizeof(MOX::star[0].name));
-    MOX::colony[0].producing[1] = -100;
-    const game::s_view world = legacy_world::World();
+    auto& world = scope.world;
+    Prepare_Ship_Orders_State_(world);
+    memset(world.players[1].name, 'T', sizeof(world.players[1].name));
+    auto& star = test_stars::Record(0, world);
+    memset(star.name, 'J', sizeof(star.name));
+    test_colonies::Record(0, world).producing[1] = test_colonies::Record(0, world).producing[0];
     std::string diagnostic;
     DOCTEST_CHECK_FALSE(BUILD_QUEUE::Validate_Queued_Ships(&world, &diagnostic));
     DOCTEST_CHECK(diagnostic.find(std::string(20, 'T') + " - " + std::string(15, 'J') + " IV") != std::string::npos);
@@ -1170,31 +1705,79 @@ DOCTEST_TEST_CASE("ship warning labels bound unterminated saved names") {
 
 DOCTEST_TEST_CASE("game orders preflight rejects truncated and duplicate records without mutation") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Prepare_Ship_Orders_State_();
-    const auto orders = Ship_Orders_(1, {0}, {0});
+    auto& world = scope.world;
+    Prepare_Ship_Orders_State_(world);
+    const auto orders = Ship_Orders_(world, 1, {0}, {0});
     std::string diagnostic;
-    for (uint32_t length : {0u, 4u, 5u, static_cast<uint32_t>(5 + sizeof(s_player)),
+    for (uint32_t length : {0u, 4u, 5u, static_cast<uint32_t>(5 + NETPROTO::PLAYER_BYTES),
                             static_cast<uint32_t>(orders.size() - 1)}) {
-        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(orders.data(), length, &diagnostic));
+        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(world, orders.data(), length, &diagnostic));
         DOCTEST_CHECK_FALSE(diagnostic.empty());
     }
-    const auto duplicate_ships = Ship_Orders_(1, {0}, {0, 0});
-    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(duplicate_ships.data(), duplicate_ships.size(), &diagnostic));
-    const auto duplicate_colonies = Ship_Orders_(1, {0, 0}, {0});
-    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(duplicate_colonies.data(), duplicate_colonies.size(), &diagnostic));
-    DOCTEST_CHECK((MOX::ship[0].status == 6));
-    DOCTEST_CHECK((MOX::colony[0].producing[0] == -100));
+    const auto duplicate_ships = Ship_Orders_(world, 1, {0}, {0, 0});
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(world, duplicate_ships.data(), duplicate_ships.size(), &diagnostic));
+    const auto duplicate_colonies = Ship_Orders_(world, 1, {0, 0}, {0});
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(world, duplicate_colonies.data(), duplicate_colonies.size(), &diagnostic));
+    DOCTEST_CHECK(ship_slots::At(world, 0).status == 6);
+    DOCTEST_CHECK(test_colonies::Record(0, world).producing[0] == game::Queued_Ship_Product(game::id_ship{0}));
+}
+
+DOCTEST_TEST_CASE("only live peer-order entry points service the game, including each committed colony") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    auto& world = scope.world;
+    Prepare_Ship_Orders_State_(world);
+    constexpr game::id_player sender{1};
+    MOX::local_player = sender;
+    world.colonies.at(game::id_colony{1}).owner = sender;
+    world.ships.at(game::id_ship{1}).owner = factions::From_Player(sender);
+    world.colonies.at(game::id_colony{0}).production_spent = 10;
+    world.colonies.at(game::id_colony{1}).production_spent = 20;
+    MOX::screen_seg = static_cast<s_animation_header*>(allocate::Allocate_Space(
+        NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES + sizeof(s_alloc_header)));
+    NETMOX::net.is_network_active = 1;
+    NETMOX::net.net_host_id = 101;
+    NETMOX::net.local_net_id = 202;
+    NETMOX::Clear_Leader_Deassignments();
+
+    const auto before = TEST_NETMOX_UI::mox_update_count;
+    std::vector<uint8_t> bytes(65536);
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test game orders overflow");
+    DOCTEST_REQUIRE(NETMOX::Write_Game_Orders(world, sender, writer));
+    bytes.resize(writer.Length());
+    DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == before);
+
+    g_game_orders_payload.clear();
+    netcode::g_net_send_hook = &Capture_Game_Orders_;
+    NETMOX::Send_Game_Orders(scope.owner);
+    netcode::g_net_send_hook = nullptr;
+    DOCTEST_REQUIRE(g_game_orders_payload == bytes);
+    // Player, star, colony, and ship sections, plus the pre-send update.
+    const auto after_send = TEST_NETMOX_UI::mox_update_count;
+    DOCTEST_CHECK(after_send - before == 5);
+
+    DOCTEST_REQUIRE(NETMOX::Apply_Game_Orders(world, sender, bytes.data(), bytes.size(), nullptr));
+    DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == after_send);
+    DOCTEST_CHECK_FALSE(NETMOX::Decode_Game_Orders(scope.owner, bytes.data(), bytes.size() - 1, sender));
+    DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == after_send);
+
+    world.colonies.at(game::id_colony{0}).production_spent = 0;
+    world.colonies.at(game::id_colony{1}).production_spent = 0;
+    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(scope.owner, bytes.data(), bytes.size(), sender));
+    // Five section boundaries and one update per colony.
+    DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count - after_send == 7);
+    DOCTEST_CHECK((world.colonies.at(game::id_colony{0}).production_spent == 10));
+    DOCTEST_CHECK((world.colonies.at(game::id_colony{1}).production_spent == 20));
 }
 
 DOCTEST_TEST_CASE("game orders preserve expanded freight storage") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    auto& state = scope.world;
+    Fill_Netmox_Roundtrip_State_(state);
 
     MOX::game_type = 3;
-    MOX::PLAYER_NUM = 1;
-    MOX::NUM_STARS = 0;
-    MOX::NUM_COLONIES = 0;
-    MOX::NUM_SHIPS = 0;
+    MOX::local_player = game::id_player{1};
+    test_stars::Resize(0, state);
+    ship_slots::Resize(state, 0);
     MOX::screen_seg = static_cast<s_animation_header*>(allocate::Allocate_Space(
         NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES + sizeof(s_alloc_header)));
     NETMOX::net.is_network_active = 1;
@@ -1202,13 +1785,14 @@ DOCTEST_TEST_CASE("game orders preserve expanded freight storage") {
     NETMOX::net.local_net_id = 202;
 
     SETTLER::max_pop_freighted = MAX_FREIGHTED_SETTLERS;
-    s_player* player = &MOX::player[MOX::PLAYER_NUM];
+    s_player* player = &state.players.at(MOX::local_player.id);
     player->settlers_freighted = MAX_FREIGHTED_SETTLERS;
-    player->settlers[MAX_FREIGHTED_SETTLERS - 1].val = 0x123456789ABCDEF0ull;
+    const s_settler_info freight{.destination = game::id_planet{70000}, .race = 2, .eta = 3};
+    player->settlers[MAX_FREIGHTED_SETTLERS - 1] = freight;
 
     g_game_orders_payload.clear();
     netcode::g_net_send_hook = &Capture_Game_Orders_;
-    NETMOX::Send_Game_Orders();
+    NETMOX::Send_Game_Orders(scope.owner);
     netcode::g_net_send_hook = nullptr;
 
     DOCTEST_REQUIRE(!g_game_orders_payload.empty());
@@ -1216,25 +1800,24 @@ DOCTEST_TEST_CASE("game orders preserve expanded freight storage") {
     player->settlers_freighted = 0;
     std::memset(player->settlers, 0, sizeof(player->settlers));
 
-    NETMOX::Decode_Game_Orders(
-        g_game_orders_payload.data(),
-        static_cast<uint32_t>(g_game_orders_payload.size()));
+    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(
+        scope.owner, g_game_orders_payload.data(),
+        static_cast<uint32_t>(g_game_orders_payload.size()), game::id_player{1}));
 
     DOCTEST_CHECK(player->settlers_freighted == MAX_FREIGHTED_SETTLERS);
     DOCTEST_CHECK(
-        player->settlers[MAX_FREIGHTED_SETTLERS - 1].val ==
-        0x123456789ABCDEF0ull);
+        player->settlers[MAX_FREIGHTED_SETTLERS - 1] == freight);
 }
 
 DOCTEST_TEST_CASE("game orders preserve the advanced XP of a deassigned leader") {
     Scoped_Netmox_Roundtrip_State_ scope;
-    Fill_Netmox_Roundtrip_State_();
+    auto& state = scope.world;
+    Fill_Netmox_Roundtrip_State_(state);
 
     MOX::game_type = 3;
-    MOX::PLAYER_NUM = 1;
-    MOX::NUM_STARS = 0;
-    MOX::NUM_COLONIES = 0;
-    MOX::NUM_SHIPS = 0;
+    MOX::local_player = game::id_player{1};
+    test_stars::Resize(0, state);
+    ship_slots::Resize(state, 0);
     MOX::screen_seg = static_cast<s_animation_header*>(allocate::Allocate_Space(
         NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES + sizeof(s_alloc_header)));
     NETMOX::net.is_network_active = 1;
@@ -1242,32 +1825,513 @@ DOCTEST_TEST_CASE("game orders preserve the advanced XP of a deassigned leader")
     NETMOX::net.local_net_id = 202;
 
     constexpr int16_t leader_idx = 4;
-    MOX::leaders[leader_idx].player_index = 1;
-    MOX::leaders[leader_idx].status = 0;
-    MOX::leaders[leader_idx].xp = 59;
+    auto& leader = state.leaders.at(leader_idx);
+    leader.id = game::id_leader{leader_idx};
+    leader.employer = game::id_player{1};
+    leader.status = 0;
+    leader.xp = 59;
 
     NETMOX::Mark_Leader_Deassigned(leader_idx);
-    MOX::leaders[leader_idx].xp = 60;
-    NETMOX::Ditch_Leader(leader_idx);
+    leader.xp = 60;
+    NETMOX::Ditch_Leader(state, leader.id);
 
     g_game_orders_payload.clear();
     netcode::g_net_send_hook = &Capture_Game_Orders_;
-    NETMOX::Send_Game_Orders();
+    NETMOX::Send_Game_Orders(scope.owner);
     netcode::g_net_send_hook = nullptr;
 
     DOCTEST_REQUIRE(!g_game_orders_payload.empty());
 
-    MOX::leaders[leader_idx].player_index = 1;
-    MOX::leaders[leader_idx].status = 0;
-    MOX::leaders[leader_idx].xp = 59;
+    leader.employer = game::id_player{1};
+    leader.status = 0;
+    leader.xp = 59;
 
-    NETMOX::Decode_Game_Orders(
-        g_game_orders_payload.data(),
-        static_cast<uint32_t>(g_game_orders_payload.size()));
+    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(
+        scope.owner, g_game_orders_payload.data(),
+        static_cast<uint32_t>(g_game_orders_payload.size()), game::id_player{1}));
 
-    DOCTEST_CHECK(MOX::leaders[leader_idx].xp == 60);
-    DOCTEST_CHECK(MOX::leaders[leader_idx].player_index == -1);
-    DOCTEST_CHECK(MOX::leaders[leader_idx].status == -1);
+    DOCTEST_CHECK(leader.xp == 60);
+    DOCTEST_CHECK(leader.id == game::id_leader{leader_idx});
+    DOCTEST_CHECK(leader.employer == game::NO_PLAYER);
+    DOCTEST_CHECK(leader.status == -1);
+}
+
+DOCTEST_TEST_CASE("rejected game orders do not apply earlier sections") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    auto& state = scope.world;
+    Fill_Netmox_Roundtrip_State_(state);
+    MOX::game_type = 3;
+    MOX::local_player = game::id_player{1};
+    ship_slots::Resize(state, 0);
+    MOX::screen_seg = static_cast<s_animation_header*>(allocate::Allocate_Space(
+        NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES + sizeof(s_alloc_header)));
+    NETMOX::net.is_network_active = 1;
+    NETMOX::net.net_host_id = 101;
+    NETMOX::net.local_net_id = 202;
+
+    constexpr game::id_colony valid{70000};
+    constexpr game::id_colony conflicting{70001};
+    const auto first = game::Create_Planet(state, {.colony_id = valid});
+    const auto second = game::Create_Planet(state, {.colony_id = conflicting});
+    DOCTEST_REQUIRE((first && second));
+    test_colonies::Set(valid.id, {.owner = 1, .planet_id = *first}, state);
+    test_colonies::Set(conflicting.id, {.owner = 1, .planet_id = *second}, state);
+    state.players[1].bc = 800;
+    test_stars::Record(0, state).ignore_colony_ships |= game::player_bitmap::From_Byte(2);
+
+    g_game_orders_payload.clear();
+    netcode::g_net_send_hook = &Capture_Game_Orders_;
+    NETMOX::Send_Game_Orders(scope.owner);
+    netcode::g_net_send_hook = nullptr;
+    DOCTEST_REQUIRE(!g_game_orders_payload.empty());
+
+    for (int mode = 0; mode < 3; ++mode) {
+        DOCTEST_CAPTURE(mode);
+        state.colonies.erase(valid);
+        state.colonies.erase(conflicting);
+        state.planets.at(*first).colony_id = game::NO_COLONY;
+        state.planets.at(*second).colony_id = game::NO_COLONY;
+        state.colony_reservations[2] = mode == 0 ? std::vector{conflicting} : std::vector<game::id_colony>{};
+        state.next_colony_id = 70000;
+        state.players[1].bc = 17;
+        test_stars::Record(0, state).ignore_colony_ships &= game::player_bitmap::From_Byte(~2);
+        const auto before = state;
+        const auto bytes = static_cast<uint32_t>(g_game_orders_payload.size());
+        DOCTEST_CHECK_FALSE(NETMOX::Decode_Game_Orders(scope.owner, g_game_orders_payload.data(),
+            mode == 1 ? bytes - 1 : bytes, game::id_player{mode == 2 ? 2u : 1u}));
+        DOCTEST_CHECK(state == before);
+        DOCTEST_CHECK((state.players[1].bc == 17));
+        DOCTEST_CHECK_FALSE(test_stars::Record(0, state).ignore_colony_ships.test(game::id_player{1}));
+    }
+}
+
+DOCTEST_TEST_CASE("game orders require both ship identity and a valid wide destination") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    auto& state = scope.world;
+    auto ships = test_ships::Rows(state);
+    Fill_Netmox_Roundtrip_State_(state);
+    MOX::game_type = 3;
+    MOX::local_player = game::id_player{1};
+    ship_slots::Resize(state, 1);
+    MOX::screen_seg = static_cast<s_animation_header*>(allocate::Allocate_Space(
+        NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES + sizeof(s_alloc_header)));
+    NETMOX::net.is_network_active = 1;
+    NETMOX::net.net_host_id = 101;
+    NETMOX::net.local_net_id = 202;
+    state.next_star_id = 90000;
+    const auto destination = *game::Create_Star(state);
+    const auto ship_key = ships[0].id;
+    for (int mode = 0; mode < 3; ++mode) {
+        DOCTEST_CAPTURE(mode);
+        const auto key = mode == 1 ? game::id_star{90001} : destination;
+        ships.Set_Key_At_Row(0, mode == 2 ? game::NO_SHIP : ship_key);
+        ships[0].owner = game::owner_slot{1};
+        ships[0].status = 1;
+        ships[0].position = {game::e_ship_location::in_flight, key};
+        state.players[1].bc = 800;
+        g_game_orders_payload.clear();
+        netcode::g_net_send_hook = &Capture_Game_Orders_;
+        NETMOX::Send_Game_Orders(scope.owner);
+        netcode::g_net_send_hook = nullptr;
+        DOCTEST_REQUIRE(!g_game_orders_payload.empty());
+        ships.Set_Key_At_Row(0, ship_key);
+        ships[0].position = {game::e_ship_location::at_star, game::id_star{0}};
+        state.players[1].bc = 17;
+        const auto before = state;
+        const bool decoded = NETMOX::Decode_Game_Orders(scope.owner, g_game_orders_payload.data(),
+            static_cast<uint32_t>(g_game_orders_payload.size()), game::id_player{1});
+        if (mode == 0) {
+            DOCTEST_CHECK(decoded);
+            DOCTEST_CHECK(ships[0].position.star_id == destination);
+        } else {
+            DOCTEST_CHECK_FALSE(decoded);
+            DOCTEST_CHECK(state == before);
+            DOCTEST_CHECK(ships[0].position.star_id == game::id_star{0});
+            DOCTEST_CHECK((state.players[1].bc == 17));
+        }
+    }
+}
+
+DOCTEST_TEST_CASE("orders reconcile a collision between peer ship rows by stable key") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Fill_Netmox_Roundtrip_State_(scope.world);
+    MOX::game_type = 3;
+    MOX::local_player = game::id_player{1};
+    MOX::screen_seg = static_cast<s_animation_header*>(allocate::Allocate_Space(
+        NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES + sizeof(s_alloc_header)));
+    NETMOX::net.is_network_active = 1;
+    NETMOX::net.net_host_id = 101;
+    NETMOX::net.local_net_id = 202;
+    auto& state = scope.world;
+    auto ships = test_ships::Rows(state);
+    ship_slots::Resize(state, 1);
+    state.next_ship_id = 90002;
+    const game::id_ship host_ship{90000};
+    const game::id_ship peer_ship{90001};
+    ships[0].owner = game::owner_slot{1};
+    ships[0].status = 4;
+    ships.Set_Key_At_Row(0, peer_ship);
+    auto& queue = state.colonies.at(game::id_colony{1});
+    DOCTEST_REQUIRE(legacy_world::Encode_Player_Slot(queue.owner) == 1);
+    queue.producing[0] = game::Queued_Ship_Product(peer_ship);
+    queue.just_produced = game::Queued_Ship_Product(peer_ship);
+    ships[0].position = {game::e_ship_location::at_star, state.planets.at(queue.planet_id).star_id};
+    g_game_orders_payload.clear();
+    netcode::g_net_send_hook = &Capture_Game_Orders_;
+    NETMOX::Send_Game_Orders(scope.owner);
+    netcode::g_net_send_hook = nullptr;
+    DOCTEST_REQUIRE(!g_game_orders_payload.empty());
+
+    ships[0].owner = game::owner_slot{0};
+    ships.Set_Key_At_Row(0, host_ship);
+    const auto bytes = static_cast<uint32_t>(g_game_orders_payload.size());
+    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(scope.owner, g_game_orders_payload.data(), bytes, game::id_player{1}));
+    DOCTEST_CHECK(state.ship_slots.size() == 2);
+    DOCTEST_CHECK(ships[0].id == host_ship);
+    DOCTEST_CHECK(ships[1].id == peer_ship);
+    DOCTEST_CHECK(game::Queued_Ship_Key(state.colonies.at(game::id_colony{1}).producing[0]) == peer_ship);
+    DOCTEST_CHECK(game::Queued_Ship_Key(state.colonies.at(game::id_colony{1}).just_produced) == peer_ship);
+    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(scope.owner, g_game_orders_payload.data(), bytes, game::id_player{1}));
+    DOCTEST_CHECK(state.ship_slots.size() == 2);
+    DOCTEST_CHECK(ships[1].id == peer_ship);
+}
+
+DOCTEST_TEST_CASE("compact snapshots scale with records, preserve ordering, and bind allowances to the guest") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Fill_Netmox_Roundtrip_State_(scope.world);
+    auto& state = scope.world;
+    entity_allocation::Refresh_Ships(state, game::id_player{0}, state.stardate, 2);
+    std::array<size_t, MAX_PLAYERS> demand{};
+    entity_allocation::Refresh_Colonies(state, game::id_player{0}, state.stardate, demand);
+    std::vector<uint8_t> bytes(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
+    const auto small_size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, bytes.data(), bytes.size());
+    DOCTEST_CHECK(small_size < MAX_SHIPS * SERIAL::SHIP_PACKET_BYTES / 2);
+    ship_slots::Grow(state, MAX_SHIPS);
+    const auto size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(scope.owner, bytes.data(), bytes.size());
+    DOCTEST_CHECK(size == small_size);
+    bytes.resize(size);
+    const auto ships_offset = Snapshot_Ships_Offset_(bytes);
+    SERIAL::Reader_ ships(bytes.data() + ships_offset, bytes.size() - ships_offset, "compact ships underflow", true);
+    DOCTEST_CHECK(ships.Read_Uint16() == MAX_SHIPS);
+    DOCTEST_CHECK(ships.Read_Uint32() == state.next_ship_id);
+    DOCTEST_CHECK(ships.Read_Uint16() == state.ships.size());
+    const auto expected = std::make_unique<game::s_game_state>(state);
+    DOCTEST_SUBCASE("restore the host projection without materializing vacancies") {
+        MOX::local_player = game::id_player{2};
+        state = {};
+        DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(scope.owner, bytes.data(), bytes.size(), 1));
+        DOCTEST_CHECK(state.ships == expected->ships);
+        DOCTEST_CHECK(state.ship_slots == expected->ship_slots);
+        DOCTEST_CHECK(state.creation_budget.ships == expected->creation_budget.ships);
+        DOCTEST_CHECK(state.creation_budget.colonies == expected->creation_budget.colonies);
+        DOCTEST_CHECK(state.creation_budget.peer == game::id_player{2});
+        DOCTEST_CHECK(state.colony_reservations[0].empty());
+        DOCTEST_CHECK(ship_slots::First_Available_Reservation(state, game::owner_slot{2}) == 7);
+    }
+    DOCTEST_SUBCASE("reject more records than projected slots") {
+        bytes[ships_offset + 6] = 0xff;
+        bytes[ships_offset + 7] = 0xff;
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(scope.owner, bytes.data(), bytes.size(), 1));
+    }
+    DOCTEST_SUBCASE("reject repeated row positions") {
+        const auto second = ships_offset + 8 + sizeof(uint16_t) + SERIAL::SHIP_PACKET_BYTES;
+        bytes[second] = bytes[ships_offset + 8];
+        bytes[second + 1] = bytes[ships_offset + 9];
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(scope.owner, bytes.data(), bytes.size(), 1));
+    }
+    DOCTEST_SUBCASE("reject a record outside the projection") {
+        bytes[ships_offset + 8] = 0xff;
+        bytes[ships_offset + 9] = 0xff;
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(scope.owner, bytes.data(), bytes.size(), 1));
+    }
+    DOCTEST_SUBCASE("reject vacant records disguised as real ships") {
+        const auto key = ships_offset + 8 + sizeof(uint16_t) + SERIAL::SHIP_RECORD_BYTES;
+        std::fill_n(bytes.begin() + key, sizeof(uint32_t), 0xff);
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(scope.owner, bytes.data(), bytes.size(), 1));
+    }
+    DOCTEST_SUBCASE("reject overcommitted creation allowances") {
+        const auto credit = bytes.size() - SERIAL::CREATION_ALLOWANCES_BYTES + 1 + 2 * sizeof(uint32_t);
+        bytes[credit] = bytes[credit + 1] = 0xff;
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(scope.owner, bytes.data(), bytes.size(), 1));
+    }
+}
+
+DOCTEST_TEST_CASE("online orders admit only current-lane creations within host-issued allowances") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Fill_Netmox_Roundtrip_State_(scope.world);
+    auto& state = scope.world;
+    MOX::game_type = 3;
+    MOX::local_player = game::id_player{1};
+    MOX::screen_seg = static_cast<s_animation_header*>(allocate::Allocate_Space(
+        NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES + sizeof(s_alloc_header)));
+    NETMOX::net.is_network_active = 1;
+    NETMOX::net.net_host_id = 101;
+    NETMOX::net.local_net_id = 202;
+    ship_slots::Resize(state, 0);
+    for (auto& [key, colony] : state.colonies) {
+        std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
+        colony.just_produced = COLONY_PRODUCTION_NONE;
+    }
+    const auto site = game::Create_Planet(state, {.star_id = game::id_star{0}});
+    DOCTEST_REQUIRE(site.has_value());
+    state.stars.at(game::id_star{0}).orbit_planet_ids[4] = *site;
+    state.stars.at(game::id_star{0}).colonize_player = game::owner_slot{1};
+    state.next_ship_id = 90000;
+    state.next_colony_id = 80000;
+    state.creation_budget.enabled = true;
+    state.creation_budget.peer = game::id_player{0};
+    state.creation_budget.ship_id_floor = state.next_ship_id;
+    state.creation_budget.colony_id_floor = state.next_colony_id;
+    state.creation_budget.ships[1] = 2;
+    state.creation_budget.colonies[1] = 1;
+    const auto host = std::make_unique<game::s_game_state>(state);
+    state.creation_budget.peer = game::id_player{1};
+    auto ship_key = ship_slots::Allocate_Key(state, {});
+    s_ship_data ship{};
+    ship.id = ship_key;
+    ship.owner = game::owner_slot{1};
+    ship.status = 4;
+    ship.position = {game::e_ship_location::at_star, game::id_star{0}};
+    ship_slots::Grow(state, 1);
+    ship_slots::Put(state, 0, ship);
+    const auto colony = game::Create_Colony(state, {.owner = game::id_player{1}, .planet_id = *site});
+    DOCTEST_REQUIRE(colony.has_value());
+    state.planets.at(*site).colony_id = *colony;
+    state.colonies.at(*colony).producing[0] = game::Queued_Ship_Product(ship_key);
+    bool valid = true;
+    bool replaces_retired = false;
+    DOCTEST_SUBCASE("valid creations and repeated packets consume credits only once") {}
+    DOCTEST_SUBCASE("a new ship cannot use another player's identity lane") {
+        ship_key = game::id_ship{90000};
+        ship.id = ship_key;
+        ship_slots::Put(state, 0, ship);
+        state.colonies.at(*colony).producing[0] = game::Queued_Ship_Product(ship_key);
+        valid = false;
+    }
+    DOCTEST_SUBCASE("a new colony cannot use another player's identity lane") {
+        auto moved = state.colonies.at(*colony);
+        state.colonies.erase(*colony);
+        moved.id = game::id_colony{80000};
+        state.colonies.emplace(moved.id, moved);
+        state.planets.at(*site).colony_id = moved.id;
+        valid = false;
+    }
+    g_game_orders_payload.clear();
+    netcode::g_net_send_hook = &Capture_Game_Orders_;
+    NETMOX::Send_Game_Orders(scope.owner);
+    netcode::g_net_send_hook = nullptr;
+    DOCTEST_REQUIRE(!g_game_orders_payload.empty());
+    state = *host;
+    DOCTEST_SUBCASE("scrapping an existing hull can fund its replacement with zero remaining credit") {
+        const auto creation = state.creation_budget;
+        state.creation_budget.enabled = false;
+        ship_slots::Grow(state, 1);
+        auto old = ship;
+        old.id = game::id_ship{1};
+        ship_slots::Put(state, 0, old);
+        state.creation_budget = creation;
+        state.creation_budget.ships[1] = 0;
+        replaces_retired = true;
+    }
+    DOCTEST_SUBCASE("ship creation cannot exceed the host's allowance") {
+        state.creation_budget.ships[1] = 0;
+        valid = false;
+    }
+    DOCTEST_SUBCASE("colony creation cannot exceed the host's allowance") {
+        state.creation_budget.colonies[1] = 0;
+        valid = false;
+    }
+    DOCTEST_SUBCASE("a matching ship lane does not admit identities older than the issued floor") {
+        state.next_ship_id = 90032;
+        state.creation_budget.ship_id_floor = 90016;
+        valid = false;
+    }
+    DOCTEST_SUBCASE("a matching colony lane does not admit identities older than the issued floor") {
+        state.next_colony_id = 80032;
+        state.creation_budget.colony_id_floor = 80016;
+        valid = false;
+    }
+    DOCTEST_SUBCASE("an old turn packet cannot spend a later turn's credits") {
+        ++state.stardate;
+        valid = false;
+    }
+    DOCTEST_SUBCASE("colonization priority is independent of the creation allowance") {
+        state.stars.at(game::id_star{0}).colonize_player = game::owner_slot{2};
+        valid = false;
+    }
+    const auto before = std::make_unique<game::s_game_state>(state);
+    const auto decode = [&]() {
+        return NETMOX::Decode_Game_Orders(scope.owner, g_game_orders_payload.data(), g_game_orders_payload.size(), game::id_player{1});
+    };
+    DOCTEST_CHECK(decode() == valid);
+    if (valid) {
+        DOCTEST_CHECK(state.creation_budget.ships[1] == (replaces_retired ? 0 : 1));
+        DOCTEST_CHECK(state.creation_budget.colonies[1] == 0);
+        DOCTEST_CHECK(state.ships.contains(ship_key));
+        DOCTEST_CHECK(state.colonies.contains(*colony));
+        const auto accepted = std::make_unique<game::s_game_state>(state);
+        DOCTEST_REQUIRE(decode());
+        DOCTEST_CHECK(state == *accepted);
+    } else DOCTEST_CHECK(state == *before);
+}
+
+DOCTEST_TEST_CASE("combat colony records retain refit keys across row collisions and missing participants") {
+    const game::id_ship queued{90000}, absent{90001}, unrelated{90002};
+    auto sender_storage = std::make_unique<game::s_game_state>();
+    auto& sender = *sender_storage;
+    ship_slots::Resize(sender, 2);
+    test_ships::Rows(sender).resize(2);
+    test_ships::Rows(sender).Replace_Row(0, s_ship_data{.id = queued});
+    test_ships::Rows(sender).Replace_Row(1, s_ship_data{.id = absent});
+    s_colony colony{};
+    colony.id = game::id_colony{70000};
+    colony.producing[0] = game::Queued_Ship_Product(queued);
+    colony.producing[1] = game::Queued_Ship_Product(absent);
+    colony.producing[2] = BUILDING_MARINE_BARRACKS;
+    colony.just_produced = game::Queued_Ship_Product(queued);
+    for (uint32_t i = 0; i < std::size(colony.pop); ++i) {
+        colony.pop[i] = SERIAL::Decode_Colony_Pop(0xBEEF0000u + i * 57);
+    }
+
+    std::array<uint8_t, SERIAL::COLONY_PACKET_FIELDS_BYTES> bytes{};
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "combat colony test overflow");
+    SERIAL::Write_Colony_Packet_Fields(writer, sender, colony);
+    DOCTEST_REQUIRE(writer.Length() == bytes.size());
+
+    s_colony decoded{};
+    SERIAL::Reader_ truncated(bytes.data(), bytes.size() - 1, "combat colony test underflow", true);
+    DOCTEST_CHECK_FALSE(SERIAL::Read_Colony_Packet_With_Id(truncated, decoded, colony.id));
+    DOCTEST_CHECK(decoded == s_colony{});
+    SERIAL::Reader_ reader(bytes.data(), bytes.size(), "combat colony test underflow", true);
+    DOCTEST_REQUIRE(SERIAL::Read_Colony_Packet_With_Id(reader, decoded, colony.id));
+    DOCTEST_CHECK(reader.Remaining() == 0);
+    DOCTEST_CHECK(game::Queued_Ship_Key(decoded.producing[0]) == queued);
+    DOCTEST_CHECK(game::Queued_Ship_Key(decoded.producing[1]) == absent);
+    DOCTEST_CHECK(decoded.producing[2] == BUILDING_MARINE_BARRACKS);
+    DOCTEST_CHECK(game::Queued_Ship_Key(decoded.just_produced) == queued);
+    DOCTEST_CHECK(std::ranges::equal(decoded.pop, colony.pop));
+
+    auto receiver_storage = std::make_unique<game::s_game_state>();
+    auto& receiver = *receiver_storage;
+    ship_slots::Resize(receiver, 2);
+    test_ships::Rows(receiver).resize(2);
+    test_ships::Rows(receiver).Replace_Row(0, s_ship_data{.id = unrelated});
+    test_ships::Rows(receiver).Replace_Row(1, s_ship_data{.id = queued});
+    DOCTEST_CHECK(game::Queued_Ship_Row(receiver, decoded.producing[0]) == 1);
+    DOCTEST_CHECK(game::Queued_Ship_Row(receiver, decoded.producing[1]) == -1);
+}
+
+DOCTEST_TEST_CASE("combat results match survivors by key rather than sender row") {
+    auto state_storage = std::make_unique<game::s_game_state>();
+    auto& state = *state_storage;
+    const auto location = *game::Create_Star(state);
+    test_ships::Rows(state).resize(3);
+    ship_slots::Resize(state, 3);
+    state.next_ship_id = 90003;
+    for (int row = 0; row < static_cast<int16_t>(state.ship_slots.size()); ++row) {
+        s_ship_data ship{};
+        ship.id = game::id_ship{90000u + static_cast<uint32_t>(row)};
+        ship.owner = game::owner_slot{static_cast<int>(row == 2 ? 2 : 0)};
+        ship.position = {game::e_ship_location::at_star, location};
+        test_ships::Rows(state).Replace_Row(row, ship);
+    }
+    const auto& casualty = test_ships::Rows(state)[0];
+    auto survivor = test_ships::Rows(state)[1];
+    survivor.crew_experience = 80;
+    std::array<uint8_t, 2 * SERIAL::SHIP_PACKET_BYTES + 8> bytes{};
+    const auto write = [&](bool duplicate, bool missing_key = false) {
+        SERIAL::Writer_ writer(bytes.data(), static_cast<uint32_t>(bytes.size()), "combat test overflow");
+        writer.Write_Int16(2);
+        writer.Write_Int16(0);
+        auto incoming = survivor;
+        if (missing_key) incoming.id = game::NO_SHIP;
+        SERIAL::Write_Ship_Packet(writer, incoming);
+        if (duplicate) {
+            writer.Write_Int16(1);
+            SERIAL::Write_Ship_Packet(writer, survivor);
+        }
+        writer.Write_Int16(-1);
+        return writer.Length();
+    };
+    combat_ship_sync::s_batch batch;
+    SERIAL::Reader_ rejected(bytes.data(), write(true), "combat test underflow", true);
+    DOCTEST_CHECK_FALSE(combat_ship_sync::Read_Batch(rejected, state, batch));
+    DOCTEST_CHECK(batch.updates.empty());
+    DOCTEST_CHECK(casualty.id == game::id_ship{90000});
+    SERIAL::Reader_ missing(bytes.data(), write(false, true), "combat test underflow", true);
+    DOCTEST_CHECK_FALSE(combat_ship_sync::Read_Batch(missing, state, batch));
+    DOCTEST_CHECK(batch.updates.empty());
+
+    SERIAL::Reader_ reader(bytes.data(), write(false), "combat test underflow", true);
+    DOCTEST_REQUIRE(combat_ship_sync::Read_Batch(reader, state, batch));
+    DOCTEST_CHECK(combat_ship_sync::Casualty_Keys(state, batch, 0, game::owner_slot{0}, game::owner_slot{1}) == std::vector{game::id_ship{90000}});
+    combat_ship_sync::Apply_Batch(state, batch);
+    DOCTEST_CHECK(state.ship_slots.size() == 3);
+    DOCTEST_CHECK(test_ships::Rows(state)[0].id == game::id_ship{90000});
+    DOCTEST_CHECK(test_ships::Rows(state)[1] == survivor);
+    DOCTEST_CHECK(test_ships::Rows(state)[2].id == game::id_ship{90002});
+
+}
+
+DOCTEST_TEST_CASE("combat participants retain host order without replacing guest strategic rows") {
+    auto state_storage = std::make_unique<game::s_game_state>();
+    auto& state = *state_storage;
+    const auto location = *game::Create_Star(state);
+    const auto other_star = *game::Create_Star(state);
+    const auto destination = game::Destination_At_Row(state, 0);
+    const game::id_ship first{90001}, second{90000}, nonparticipant{90002}, refit{90003}, new_ship{91000};
+    test_ships::Rows(state).resize(4);
+    ship_slots::Resize(state, 4);
+    state.next_ship_id = 90004;
+    s_ship_data ship{};
+    ship.position = {game::e_ship_location::at_star, location};
+    ship.id = second;
+    test_ships::Rows(state).Replace_Row(0, ship);
+    ship.id = first;
+    test_ships::Rows(state).Replace_Row(1, ship);
+    ship.id = nonparticipant;
+    test_ships::Rows(state).Replace_Row(2, ship);
+    ship.id = refit;
+    ship.status = 4;
+    ship.position = {game::e_ship_location::at_star, other_star};
+    test_ships::Rows(state).Replace_Row(3, ship);
+    const auto off_battle_entry = state.ships.find(refit);
+    const auto* off_battle = off_battle_entry == state.ships.end() ? nullptr : &off_battle_entry->second;
+    const auto off_battle_copy = *off_battle;
+    const auto product = game::Queued_Ship_Product(refit);
+    game::Set_Leader_Ship(state.leaders.at(0), *off_battle, -1);
+
+    std::array<uint8_t, 3 * (sizeof(int16_t) + SERIAL::SHIP_PACKET_BYTES) + 2 * sizeof(int16_t)> bytes{};
+    SERIAL::Writer_ writer(bytes.data(), static_cast<uint32_t>(bytes.size()), "participant test overflow");
+    writer.Write_Int16(3);
+    writer.Write_Int16(0);
+    SERIAL::Write_Ship_Packet(writer, state.ships.at(first));
+    writer.Write_Int16(1);
+    SERIAL::Write_Ship_Packet(writer, state.ships.at(second));
+    writer.Write_Int16(2);
+    ship = state.ships.at(second);
+    ship.id = new_ship;
+    ship.owner = game::owner_slot{1};
+    SERIAL::Write_Ship_Packet(writer, ship);
+    writer.Write_Int16(-1);
+
+    SERIAL::Reader_ reader(bytes.data(), writer.Length(), "participant test underflow", true);
+    combat_ship_sync::s_batch batch;
+    DOCTEST_REQUIRE(combat_ship_sync::Read_Batch(reader, state, batch));
+    const auto order = combat_ship_sync::Participant_Order(batch, destination);
+    combat_ship_sync::Apply_Batch(state, batch);
+    DOCTEST_CHECK(state.ship_slots.size() == 5);
+    DOCTEST_CHECK(::ship_slots::Slot(state, first) == 1);
+    DOCTEST_CHECK(::ship_slots::Slot(state, second) == 0);
+    DOCTEST_CHECK(::ship_slots::Slot(state, nonparticipant) == 2);
+    DOCTEST_CHECK(::ship_slots::Slot(state, new_ship) == 4);
+    DOCTEST_CHECK(game::Find_Queued_Ship(state, product) == off_battle);
+    DOCTEST_CHECK(game::Find_Leader_Ship(state, state.leaders.at(0)) == off_battle);
+    DOCTEST_CHECK(*off_battle == off_battle_copy);
+    const auto fleets = game::Select_Combat_Fleets(state, 0, game::owner_slot{0}, game::owner_slot{1}, &order);
+    DOCTEST_CHECK(fleets.attacker == std::vector{first, second});
+    DOCTEST_CHECK(fleets.defender == std::vector{new_ship});
+    DOCTEST_CHECK(game::Initiative_Roster_Rank(state, first, &order) < game::Initiative_Roster_Rank(state, second, &order));
 }
 
 }

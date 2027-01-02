@@ -112,22 +112,25 @@ namespace MULTPLAY {
         Set_Multi_Player_Game_Type();
     }
 
-    int8_t __cdecl Hotseat_Player_Status(int16_t player_idx) {
+    int8_t Hotseat_Player_Status(const game::s_game_state& world, game::id_player player) {
         int8_t status = 0;
+        if (player.id >= MAX_PLAYERS) return status;
+        const auto& record = world.players[player.id];
 
-        if (MOX::player[player_idx].objectives == PLAYER_OBJECTIVE_HUMAN && MOX::player[player_idx].eliminated == 0) {
-            status = (int8_t)((MOX::player[player_idx].player_done_flags == 0) + 1);
+        if (record.objectives == PLAYER_OBJECTIVE_HUMAN && record.eliminated == 0) {
+            status = (int8_t)((record.player_done_flags == 0) + 1);
         }
 
         return status;
     }
 
-    void __cdecl Add_Banner_Field(int16_t player_idx, int16_t vertical_idx) {
+    void Add_Banner_Field(const game::s_game_state& world, game::id_player player, int16_t vertical_idx) {
+        const auto& record = world.players.at(player.id);
         int16_t x1 = MOX::mp_screen->screen_x + 40;
         int16_t y1 = MOX::mp_screen->screen_y + 65 + vertical_idx * 36;
 
-        uint8_t race = static_cast<uint8_t>(MOX::player[player_idx].race);
-        uint8_t color = static_cast<uint8_t>(MOX::player[player_idx].color);
+        uint8_t race = static_cast<uint8_t>(record.race);
+        uint8_t color = static_cast<uint8_t>(record.color);
 
         int16_t lbx_entry = color + (race * 8) + 46;
 
@@ -138,10 +141,10 @@ namespace MULTPLAY {
 
         int16_t field_id = fields::Add_Hidden_Field(x1, y1, x1 + width, y1 + height, s__00551100, 41);
 
-        MOX::mp_screen->game_list_field_ids[player_idx] = field_id;
+        MOX::mp_screen->game_list_field_ids[player.id] = field_id;
     }
 
-    void __cdecl Hotseat_Add_Next_Player_Fields(void) {
+    void Hotseat_Add_Next_Player_Fields(const game::s_game_state& world) {
         int16_t banner_idx = 0;
         int16_t y_offset = 0;
 
@@ -149,10 +152,10 @@ namespace MULTPLAY {
             hotseat_player_hotkeys[player_idx] = -1000;
         }
 
-        if (MOX::NUM_PLAYERS > 0) {
-            for (int16_t player_idx = 0; player_idx < MOX::NUM_PLAYERS; ++player_idx) {
-                if (MOX::player[player_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                    if (MOX::player[player_idx].eliminated != 0) {
+        if (world.player_count > 0) {
+            for (int16_t player_idx = 0; player_idx < world.player_count; ++player_idx) {
+                if (world.players[player_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
+                    if (world.players[player_idx].eliminated != 0) {
                         MOX::mp_screen->player_field_ids[player_idx] = -1000;
                         MOX::mp_screen->game_list_field_ids[player_idx] = -1000;
                     } else {
@@ -168,7 +171,7 @@ namespace MULTPLAY {
                             MOX::mp_screen->player_field_ids[player_idx] =
                                 fields::Add_Hidden_Field(left, top, right, bottom, s__00551100, 0x29);
 
-                            MULTPLAY::Add_Banner_Field(player_idx, banner_idx);
+                            MULTPLAY::Add_Banner_Field(world, world.players[player_idx].id, banner_idx);
                             if (MOX::mp_screen->player_button_status[player_idx] == 2) {
                                 const char hotkey[2] = {
                                     (char)('1' + player_idx),
@@ -213,22 +216,22 @@ namespace MULTPLAY {
         NETMOX::net.mode = 0;
     }
 
-    void __cdecl Hotseat_Set_Next_Player_Status(void) {
+    void Hotseat_Set_Next_Player_Status(const game::s_game_state& world) {
         int16_t ready_player_count = 0;
 
         for (int16_t player_idx = 0; player_idx < MAX_PLAYERS; ++player_idx) {
-            if (player_idx < MOX::NUM_PLAYERS) {
-                const int8_t player_status = MULTPLAY::Hotseat_Player_Status(player_idx);
+            if (player_idx < world.player_count) {
+                const auto& player = world.players[player_idx];
+                const int8_t player_status = MULTPLAY::Hotseat_Player_Status(world, player.id);
                 MOX::mp_screen->player_button_status[player_idx] = player_status;
 
-                if ((MOX::player[player_idx].objectives == PLAYER_OBJECTIVE_HUMAN) &&
-                    (MOX::player[player_idx].eliminated == 0)) {
-                    MOX::mp_screen->forced_player_idx = player_idx;
+                if ((player.objectives == PLAYER_OBJECTIVE_HUMAN) && (player.eliminated == 0)) {
+                    MOX::mp_screen->forced_player = player.id;
                     ++MOX::mp_screen->force_player_selection;
                 }
 
                 if ((MOX::mp_screen->player_button_status[player_idx] == 1) &&
-                    (MOX::player[player_idx].eliminated == 0)) {
+                    (player.eliminated == 0)) {
                     ++ready_player_count;
                 }
             }

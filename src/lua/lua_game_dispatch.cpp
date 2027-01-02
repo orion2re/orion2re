@@ -1,5 +1,8 @@
 #include "pch.h"
 
+#include "game/legacy_ids.h"
+#include "game/game_runtime.h"
+
 #include "lua/lua_game.h"
 
 #include <climits>
@@ -7,6 +10,7 @@
 
 #include "lua/lua_game_internal.h"
 #include "lua/lua_game_setup.h"
+#include "lua/lua_game_ship_identity.h"
 #include "lua/lua_mod_runtime.h"
 #include "game/techinit.h"
 
@@ -14,6 +18,8 @@ extern "C" {
 #include <lauxlib.h>
 #include <lua.h>
 }
+
+using game::Star_Key_At_Slot;
 
 namespace orion2re::lua::game {
     namespace {
@@ -87,7 +93,7 @@ namespace orion2re::lua::game {
             const int object = lua_gettop(lua_state);
             lua_newtable(lua_state);
             const int values = lua_gettop(lua_state);
-            lua_pushinteger(lua_state, event->player_id);
+            lua_pushinteger(lua_state, event->player_id.id);
             lua_setfield(lua_state, values, "player_id");
             lua_newtable(lua_state);
             lua_pushvalue(lua_state, values);
@@ -109,7 +115,7 @@ namespace orion2re::lua::game {
             const int object = lua_gettop(lua_state);
             lua_newtable(lua_state);
             const int values = lua_gettop(lua_state);
-            lua_pushinteger(lua_state, event->planet_id);
+            lua_pushinteger(lua_state, event->planet_id.id);
             lua_setfield(lua_state, values, "planet_id");
             lua_newtable(lua_state);
             lua_pushvalue(lua_state, values);
@@ -131,9 +137,9 @@ namespace orion2re::lua::game {
             const int object = lua_gettop(lua_state);
             lua_newtable(lua_state);
             const int values = lua_gettop(lua_state);
-            lua_pushinteger(lua_state, event->player_id);
+            lua_pushinteger(lua_state, event->player_id.id);
             lua_setfield(lua_state, values, "player_id");
-            lua_pushinteger(lua_state, event->system_id);
+            lua_pushinteger(lua_state, Star_Key_At_Slot(internal::Map_Invocation_World(lua_state), event->system_id).id);
             lua_setfield(lua_state, values, "system_id");
             lua_newtable(lua_state);
             lua_pushvalue(lua_state, values);
@@ -156,13 +162,13 @@ namespace orion2re::lua::game {
             const int object = lua_gettop(lua_state);
             lua_newtable(lua_state);
             const int values = lua_gettop(lua_state);
-            const auto set_integer = [&](const char* name, std::int16_t value) {
+            const auto set_integer = [&](const char* name, lua_Integer value) {
                 lua_pushinteger(lua_state, value);
                 lua_setfield(lua_state, values, name);
             };
-            set_integer("colony_id", context->colony_id);
-            set_integer("planet_id", context->planet_id);
-            set_integer("owner_id", context->owner_id);
+            set_integer("colony_id", context->colony_id.id);
+            set_integer("planet_id", context->planet_id.id);
+            set_integer("owner_id", context->owner_id.id);
             set_integer("race_id", context->race_id);
             set_integer("race_population", context->race_population);
             set_integer("total_population", context->total_population);
@@ -198,8 +204,8 @@ namespace orion2re::lua::game {
                 lua_pushinteger(lua_state, value);
                 lua_setfield(lua_state, values, name);
             };
-            set_integer("attacker_player_id", context->attacker_player_id);
-            set_integer("target_player_id", context->target_player_id);
+            set_integer("attacker_player_id", context->attacker.code);
+            set_integer("target_player_id", context->target.code);
             set_integer("weapon_id", context->weapon_id);
             set_integer("beam_ordinal", context->beam_ordinal);
             set_integer("beam_count", context->beam_count);
@@ -235,6 +241,8 @@ namespace orion2re::lua::game {
 
     void Reset_Semantic_State() {
         next_event_sequence_ = 1;
+        // Aborted loads restore the active stamp but do not reuse a staged stamp.
+        Advance_Ship_World();
         internal::Advance_Topology_Generation();
     }
 
@@ -246,6 +254,7 @@ namespace orion2re::lua::game {
         replacement->prior_event_sequence = next_event_sequence_;
         replacement->prior_topology_generation =
             internal::Topology_Generation();
+        replacement->prior_ship_world = Ship_World();
         replacement->active = true;
         Reset_Semantic_State();
     }
@@ -257,24 +266,17 @@ namespace orion2re::lua::game {
         }
     }
 
-    void Planet_Generated(const s_planet_generated_event* event) {
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+    void Planet_Generated(const ::game::s_game& owner, ::game::s_game_state& world, const s_planet_generated_event* event) {
+        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(owner);
         const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count == 0 || !Setup_Callback_Allowed_()) {
             return;
         }
-        if (event == nullptr || MOX::planet == nullptr ||
-            MOX::star == nullptr || MOX::planet_count < 0 ||
-            MOX::planet_count > MAX_PLANETS || MOX::NUM_STARS < 0 ||
-            MOX::NUM_STARS > MAX_STARS || event->planet_id < 0 ||
-            event->planet_id >= MOX::planet_count) {
+        if (!event) {
             exitm::Exit_With_Message("invalid planet.generated Lua event");
         }
-        const s_planet_data& planet = MOX::planet[event->planet_id];
-        if (planet.star_index < 0 || planet.star_index >= MOX::NUM_STARS ||
-            planet.orbit < 0 || planet.orbit >= 5 ||
-            MOX::star[planet.star_index].planet_index[planet.orbit] !=
-                event->planet_id) {
+        int16_t system;
+        if (!internal::Resolve_Planet_System(world, event->planet_id, &system)) {
             exitm::Exit_With_Message("invalid planet.generated planet");
         }
 
@@ -286,7 +288,7 @@ namespace orion2re::lua::game {
                     "planet.generated",
                     Build_Planet_Generated_Event_,
                     const_cast<s_planet_generated_event*>(event),
-                    &result)) {
+                    &result, nullptr, &world, 0, nullptr, nullptr, Get_Active_Game_Traits(owner))) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s event=planet.generated error=%s",
@@ -306,18 +308,19 @@ namespace orion2re::lua::game {
             return;
         }
         next_event_sequence_ = replacement->prior_event_sequence;
+        Restore_Ship_World(replacement->prior_ship_world);
         internal::Restore_Topology_Generation(
             replacement->prior_topology_generation);
         replacement->active = false;
     }
 
-    bool Technology_Setup(const s_technology_setup_event* event,
+    bool Technology_Setup(::game::s_game& owner, const s_technology_setup_event* event,
         std::string* diagnostic) {
         if (diagnostic == nullptr) {
             return false;
         }
         diagnostic->clear();
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(owner);
         const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count == 0 || !Setup_Callback_Allowed_()) {
             return true;
@@ -335,7 +338,7 @@ namespace orion2re::lua::game {
                     "new_game.technology_setup",
                     Build_Technology_Setup_Event_,
                     const_cast<s_technology_setup_event*>(event),
-                    &result)) {
+                    &result, nullptr, &owner.world, 0, nullptr, &owner.runtime->ruleset, Get_Active_Game_Traits(owner))) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 *diagnostic = "package=" +
                     std::string(package_id == nullptr ? "" : package_id) +
@@ -347,16 +350,15 @@ namespace orion2re::lua::game {
         return true;
     }
 
-    void Player_Setup(const s_player_setup_event* event) {
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+    void Player_Setup(::game::s_game& owner, const s_player_setup_event* event) {
+        auto& world = owner.world;
+        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(owner);
         const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count == 0 || !Setup_Callback_Allowed_()) {
             return;
         }
-        if (event == nullptr || MOX::player == nullptr ||
-            MOX::NUM_PLAYERS < 0 || MOX::NUM_PLAYERS > MAX_PLAYERS ||
-            event->player_id < 0 ||
-            event->player_id >= MOX::NUM_PLAYERS) {
+        if (event == nullptr || world.player_count < 0 || world.player_count > MAX_PLAYERS ||
+            event->player_id.id >= static_cast<uint32_t>(world.player_count)) {
             exitm::Exit_With_Message(
                 "invalid new_game.player_setup Lua event");
         }
@@ -369,7 +371,7 @@ namespace orion2re::lua::game {
                     "new_game.player_setup",
                     Build_Player_Setup_Event_,
                     const_cast<s_player_setup_event*>(event),
-                    &result)) {
+                    &result, nullptr, &world, 0, nullptr, nullptr, Get_Active_Game_Traits(owner))) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s event=new_game.player_setup error=%s",
@@ -383,27 +385,22 @@ namespace orion2re::lua::game {
         }
     }
 
-    void Home_System_Generated(const s_home_system_generated_event* event) {
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+    void Home_System_Generated(const ::game::s_game& owner, ::game::s_game_state& world, const s_home_system_generated_event* event) {
+        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(owner);
         const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count == 0 || !Setup_Callback_Allowed_()) {
             return;
         }
-        if (event == nullptr || MOX::player == nullptr ||
-            MOX::planet == nullptr || MOX::star == nullptr ||
-            MOX::NUM_PLAYERS < 0 || MOX::NUM_PLAYERS > MAX_PLAYERS ||
-            MOX::planet_count < 0 || MOX::planet_count > MAX_PLANETS ||
-            MOX::NUM_STARS < 0 || MOX::NUM_STARS > MAX_STARS ||
-            event->player_id < 0 ||
-            event->player_id >= MOX::NUM_PLAYERS || event->system_id < 0 ||
-            event->system_id >= MOX::NUM_STARS) {
+        if (event == nullptr || world.player_count < 0 || world.player_count > MAX_PLAYERS ||
+            world.stars.size() > MAX_STARS ||
+            event->player_id.id >= static_cast<uint32_t>(world.player_count) || event->system_id < 0 ||
+            event->system_id >= std::ssize(world.stars)) {
             exitm::Exit_With_Message(
                 "invalid new_game.home_system_generated Lua event");
         }
-        const std::int16_t home_planet_id =
-            MOX::player[event->player_id].home_planet_id;
-        if (home_planet_id < 0 || home_planet_id >= MOX::planet_count ||
-            MOX::planet[home_planet_id].star_index != event->system_id) {
+        const auto home = world.players.at(event->player_id.id).home_planet_id;
+        int16_t system;
+        if (!internal::Resolve_Planet_System(world, home, &system) || system != event->system_id) {
             exitm::Exit_With_Message(
                 "invalid new_game.home_system_generated home system");
         }
@@ -416,7 +413,7 @@ namespace orion2re::lua::game {
                     "new_game.home_system_generated",
                     Build_Home_System_Generated_Event_,
                     const_cast<s_home_system_generated_event*>(event),
-                    &result)) {
+                    &result, nullptr, &world, 0, nullptr, nullptr, Get_Active_Game_Traits(owner))) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s event=new_game.home_system_generated error=%s",
@@ -430,8 +427,9 @@ namespace orion2re::lua::game {
         }
     }
 
-    void Ship_Destroyed(const s_ship_destroyed_event* event) {
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+    void Ship_Destroyed(::game::s_game& owner, const s_ship_destroyed_event* event) {
+        auto& world = owner.world;
+        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(owner);
         const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count == 0) {
             return;
@@ -439,15 +437,16 @@ namespace orion2re::lua::game {
         if (MOX::game_type == 2 || MOX::game_type == 3) {
             return;
         }
-        if (event == nullptr || MOX::combat_data == nullptr ||
+        const auto* combat = owner.tactical_combat.get();
+        if (event == nullptr || !combat || !combat->combat_data ||
             event->destroyed_combat_ship < 0 ||
-            event->destroyed_combat_ship >= MOX::combat_total_ship_count) {
+            event->destroyed_combat_ship >= combat->combat_total_ship_count) {
             exitm::Exit_With_Message("invalid ship.destroyed Lua event");
         }
 
         internal::s_ship_destroyed_record record =
-            internal::Snapshot_Ship_Destroyed_Event(
-                event, next_event_sequence_++);
+            internal::Snapshot_Ship_Destroyed_Event(*combat,
+                world, event, next_event_sequence_++);
         for (std::size_t index = 0; index < runtime_count; ++index) {
             auto* runtime = const_cast<s_lua_mod_runtime*>(
                 Get_Mod_Runtime(runtimes, index));
@@ -456,7 +455,7 @@ namespace orion2re::lua::game {
                     "ship.destroyed",
                     internal::Build_Ship_Destroyed_Event,
                     &record,
-                    &result)) {
+                    &result, nullptr, &world, 0, nullptr, nullptr, Get_Active_Game_Traits(owner))) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s event=ship.destroyed error=%s",
@@ -470,13 +469,13 @@ namespace orion2re::lua::game {
         }
     }
 
-    std::int16_t Modify_Population_Growth(
+    std::int16_t Modify_Population_Growth(::game::s_game& owner,
         const s_population_growth_context* context, std::int64_t growth) {
         if (growth < INT16_MIN || growth > INT16_MAX) {
             exitm::Exit_With_Message(
                 "native population growth exceeds its signed 16-bit field");
         }
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(owner);
         const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         const bool network_game =
             MOX::game_type == 2 || MOX::game_type == 3;
@@ -484,10 +483,8 @@ namespace orion2re::lua::game {
             (network_game && authoritative_population_growth_depth_ == 0)) {
             return growth;
         }
-        if (context == nullptr || context->colony_id < 0 ||
-            context->colony_id >= MAX_COLONIES || context->planet_id < 0 ||
-            context->planet_id >= MAX_PLANETS || context->owner_id < 0 ||
-            context->owner_id >= MAX_PLAYERS || context->race_id < 0 ||
+        if (context == nullptr || context->colony_id == NO_COLONY ||
+            context->planet_id == NO_PLANET || context->owner_id.id >= MAX_PLAYERS || context->race_id < 0 ||
             context->race_id >= MAX_PLAYERS ||
             context->race_population < 0 ||
             context->total_population < context->race_population ||
@@ -508,7 +505,7 @@ namespace orion2re::lua::game {
                     INT16_MIN,
                     INT16_MAX,
                     &value,
-                    &result)) {
+                    &result, Get_Active_Game_Traits(owner), &owner.world)) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s rule=population.growth error=%s",
@@ -523,23 +520,21 @@ namespace orion2re::lua::game {
         return static_cast<std::int16_t>(value);
     }
 
-    std::int16_t Modify_Combat_Beam_Damage(
+    std::int16_t Modify_Combat_Beam_Damage(::game::s_game& owner,
         const s_combat_beam_damage_context* context, std::int64_t damage) {
         if (damage < 0 || damage > INT16_MAX) {
             exitm::Exit_With_Message(
                 "native combat beam damage exceeds its signed 16-bit field");
         }
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(owner);
         const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count == 0 || MOX::game_type == 2 ||
             MOX::game_type == 3) {
             return static_cast<std::int16_t>(damage);
         }
-        constexpr std::int16_t maximum_combat_player_id = 14;
-        if (context == nullptr || context->attacker_player_id < 0 ||
-            context->attacker_player_id > maximum_combat_player_id ||
-            context->target_player_id < 0 ||
-            context->target_player_id > maximum_combat_player_id ||
+        if (context == nullptr || context->attacker.code < 0 ||
+            context->attacker.code > NONPLAYER_SHIP_TYPE_HYDRA ||
+            context->target.code < 0 || context->target.code > NONPLAYER_SHIP_TYPE_HYDRA ||
             context->weapon_id <= WEAPON_NO_WEAPONS ||
             context->weapon_id >= WEAPON_COUNT || context->beam_ordinal == 0 ||
             context->beam_ordinal > context->beam_count) {
@@ -559,7 +554,7 @@ namespace orion2re::lua::game {
                     0,
                     INT16_MAX,
                     &value,
-                    &result)) {
+                    &result, Get_Active_Game_Traits(owner), &owner.world)) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s rule=combat.beam_damage error=%s",

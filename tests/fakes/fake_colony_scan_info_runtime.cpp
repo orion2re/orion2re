@@ -1,11 +1,10 @@
 #include "pch.h"
+#include "../fixtures/colony_roster.h"
+#include "../fixtures/planet_roster.h"
 
 #include <cstdarg>
 
 namespace {
-    s_colony colonies[MAX_COLONIES];
-    s_planet_data planets[MAX_PLANETS];
-    s_player players[MAX_PLAYERS];
     char output[1000];
     int32_t product_cost;
     int32_t breakthrough_chance;
@@ -30,18 +29,18 @@ namespace {
 }
 
 namespace TEST_COLONY_SCAN_INFO {
-    void Reset_() {
-        memset(colonies, 0, sizeof(colonies));
-        memset(planets, 0, sizeof(planets));
-        memset(players, 0, sizeof(players));
+    void Reset_(game::s_game_state& world) {
+        game::Reset_Colonies(world);
+        game::Reset_Planets(world);
+        world.players = ::player_roster::Make_Roster();
         memset(output, 0, sizeof(output));
         product_cost = 0;
         breakthrough_chance = 0;
         capture_empire_info = false;
 
-        COLONY::g_colony_n = 0;
+        COLONY::g_colony_n = game::id_colony{0};
         COLSUM::print_research_value = COLSUM::RESEARCH_VALUE_CLASSIC;
-        MOX::PLAYER_NUM = 0;
+        MOX::local_player = game::id_player{0};
         MOX::settings.language = 0;
     }
 
@@ -63,11 +62,7 @@ namespace TEST_COLONY_SCAN_INFO {
 }
 
 namespace MOX {
-    s_colony* colony = colonies;
-    s_planet_data* planet = planets;
-    s_player* player = players;
-    s_ship_data* ship;
-    int16_t PLAYER_NUM;
+
     s_settings settings;
 
     char* planet_size_string[PLANET_SIZE_COUNT] = {
@@ -86,9 +81,9 @@ namespace MOX {
 }
 
 namespace COLONY {
-    int16_t g_colony_n;
+    game::id_colony g_colony_n;
 
-    int16_t __cdecl Calculate_Current_Production_Turn_Count(int16_t) {
+    int16_t Calculate_Current_Production_Turn_Count(game::s_game_state&, game::id_colony) {
         return 0;
     }
 
@@ -98,23 +93,23 @@ namespace COLONY {
     void __cdecl Set_Colony_Font() {
     }
 
-    int16_t __cdecl Sum_Colonists(int16_t, int16_t, int16_t, int16_t, int16_t, int16_t) {
+    int16_t Sum_Colonists(const game::s_game_state&, game::id_colony, int16_t, int16_t, int16_t, int16_t, int16_t) {
         return 0;
     }
 }
 
 namespace COLXPORT {
-    int16_t* g_colony_list_ptr;
+    game::id_colony* g_colony_list_ptr;
 }
 
 namespace HACCESS {
-    char* __cdecl Get_Planet_Name_No_Prime(int16_t) {
+    char* Get_Planet_Name_No_Prime(const game::s_game_state&, game::id_planet) {
         return size_medium;
     }
 }
 
 namespace COLBLDG {
-    char* __cdecl Selection_Name(int16_t) {
+    const char* Selection_Name(const game::s_game_state&, game::id_colony, game::colony_product) {
         return size_medium;
     }
 }
@@ -124,27 +119,27 @@ namespace TECHDATA {
 }
 
 namespace COLDRAW {
-    void __cdecl Draw_Colony_Wee_Prod(int16_t, int16_t, int16_t, int16_t, int16_t, int16_t) {
+    void Draw_Colony_Wee_Prod(const s_colony&, int16_t, int16_t, int16_t, int16_t, int16_t) {
     }
 
-    void __cdecl Draw_Info_Wee_Morale(int16_t, int16_t, int16_t, int32_t) {
+    void Draw_Info_Wee_Morale(game::s_game&, game::id_colony, int16_t, int16_t, int32_t) {
     }
 }
 
 namespace COLCALC {
-    int __cdecl Player_Research_Cost(s_player*, int16_t) {
+    int __cdecl Player_Research_Cost(const s_player*, int16_t) {
         return product_cost;
     }
 
-    int32_t __cdecl Chance_For_Research_Breakthrough(s_player*) {
+    int32_t __cdecl Chance_For_Research_Breakthrough(const s_player*) {
         return breakthrough_chance;
     }
 
-    int16_t __cdecl Planet_Max_Population_For_Player(s_planet_data*, int16_t) {
+    int16_t Planet_Max_Population_For_Player(const game::s_game_state&, const s_planet_data*, game::id_player) {
         return 20;
     }
 
-    int32_t __cdecl Colony_Producing_Product_Cost(s_colony*) {
+    int32_t Colony_Product_Cost(const game::s_game_state&, const s_colony*, game::colony_product) {
         return product_cost;
     }
 }

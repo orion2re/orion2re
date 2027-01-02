@@ -1,11 +1,14 @@
 #include "pch.h"
 
-#include "legacy_world.h"
+#include "legacy_ids.h"
+#include "ship_ids.h"
+#include "colony_reservations.h"
 
 #include "game/savegame.h"
 #include "game/auto_backup.h"
 #include "game/config_refresh.h"
 #include "game/build_queue.h"
+#include "game/game_origin.h"
 
 namespace FILEDEF {
     const char s_Auto_Save_00556938[12] = "(Auto Save)";
@@ -16,10 +19,12 @@ namespace FILEDEF {
 
         FILE* file = fopen_case(GAME_SETTINGS_FILENAME, "rb");
         if (file != nullptr) {
-            s_settings loaded_settings;
-            const bool loaded = fread(&loaded_settings, sizeof(loaded_settings), 1, file) == 1;
+            SAVEGAME::t_settings_bytes bytes;
+            const bool loaded = fread(bytes.data(), bytes.size(), 1, file) == 1;
             fclose(file);
             if (loaded) {
+                s_settings loaded_settings{};
+                SAVEGAME::Decode_Settings(bytes, loaded_settings);
                 loaded_settings.number_of_players = (int8_t)INITGAME::Normalize_New_Game_Player_Count(
                     loaded_settings.number_of_players, NEW_GAME_DEFAULT_PLAYER_COUNT);
                 MOX::settings = loaded_settings;
@@ -38,7 +43,8 @@ namespace FILEDEF {
             return false;
         }
 
-        const bool written = fwrite(&MOX::settings, sizeof(MOX::settings), 1, file) == 1;
+        const auto bytes = SAVEGAME::Encode_Settings(MOX::settings);
+        const bool written = fwrite(bytes.data(), bytes.size(), 1, file) == 1;
         const bool closed = fclose(file) == 0;
 
         RUSS::Assert_Settings();
@@ -57,8 +63,8 @@ namespace FILEDEF {
         return written && closed;
     }
 
-    bool __cdecl Save_Game(int16_t slot_index) {
-        uint32_t random_seed = game_random::Get_Random_Seed();
+    bool Save_Game(game::s_game& owner, int16_t slot_index) {
+        uint32_t random_seed = owner.world.random_seed;
 
         HAROLD::Save_Mouse_List();
 
@@ -75,7 +81,7 @@ namespace FILEDEF {
         uint8_t* save_buffer = static_cast<uint8_t*>(malloc(SAVEGAME::BUFFER_CAPACITY));
         if (save_buffer == nullptr) {
             char error_message[] = "Error saving game.\n";
-            GENDRAW::Message_Box(error_message);
+            GENDRAW::Message_Box(owner, error_message);
             HAROLD::Restore_Mouse_List();
             return false;
         }
@@ -83,11 +89,11 @@ namespace FILEDEF {
         int16_t description_slot_index = (slot_index > 8) ? 9 : slot_index;
         SERIAL::Writer_ writer(save_buffer, SAVEGAME::BUFFER_CAPACITY, "Save game buffer overflow");
         std::string save_error;
-        if (!SAVEGAME::Write_Game(&writer,
+        if (!SAVEGAME::Write_Game(owner, game::current_session, MOX::settings, game_origin::state, &writer,
                 MOX::save_game_description[description_slot_index].description,
                 random_seed,
                 &save_error)) {
-            GENDRAW::Warning_Box(save_error.c_str());
+            GENDRAW::Warning_Box(owner, save_error.c_str());
             free(save_buffer);
             HAROLD::Restore_Mouse_List();
             return false;
@@ -97,7 +103,7 @@ namespace FILEDEF {
 
         if (fp == nullptr) {
             char error_message[] = "Error saving game.\n";
-            GENDRAW::Message_Box(error_message);
+            GENDRAW::Message_Box(owner, error_message);
             free(save_buffer);
             HAROLD::Restore_Mouse_List();
             return false;
@@ -113,7 +119,7 @@ namespace FILEDEF {
 
         HAROLD::Restore_Mouse_List();
         if (!written || !closed) {
-            GENDRAW::Message_Box("Error saving game.");
+            GENDRAW::Message_Box(owner, "Error saving game.");
             return false;
         }
         RUSS::Assert_Settings();
@@ -125,7 +131,20 @@ namespace FILEDEF {
         return std::exchange(pending_load_warning, {});
     }
 
-    uint32_t __cdecl Load_Game(int16_t slot_index, std::string* warning) {
+    bool Read_Game_For_Play(game::s_game& owner, SERIAL::Reader_* reader, SAVEGAME::s_metadata* metadata,
+        s_settings* settings, uint32_t* random_seed, std::string* error) {
+        if (!SAVEGAME::Read_Game(owner, reader, metadata, settings, random_seed, error)) return false;
+        if (metadata->version < SERIAL::KEYED_STATE_VERSION) {
+            auto& state = owner.world;
+            const int players = state.player_count;
+            const int first = (metadata->stardate % players + players) % players;
+            game::Fill_Colony_Reservations(state, players, first, state.colony_slots.size());
+        }
+        return true;
+    }
+
+    uint32_t Load_Game(game::s_game& owner, int16_t slot_index, std::string* warning) {
+        auto& world = owner.world;
         pending_load_warning.clear();
         if (warning != nullptr) warning->clear();
         char filename[256];
@@ -135,7 +154,7 @@ namespace FILEDEF {
 
         snprintf(filename, sizeof(filename), "SAVE%d.GAM", slot_index + 1);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         RUSS::Assert_Settings();
 
         FILE* file = fopen_case(filename, "rb");
@@ -167,10 +186,10 @@ namespace FILEDEF {
         SERIAL::Reader_ reader(save_buffer, file_size, "Invalid or truncated save game", true);
         SAVEGAME::s_metadata metadata = {};
         std::string load_error;
-        if (!SAVEGAME::Read_Game(
-                &reader, &metadata, &saved_settings, &random_seed, &load_error)) {
+        if (!Read_Game_For_Play(
+                owner, &reader, &metadata, &saved_settings, &random_seed, &load_error)) {
             if (!load_error.empty()) {
-                GENDRAW::Warning_Box(load_error.c_str());
+                GENDRAW::Warning_Box(owner, load_error.c_str());
             } else {
                 const char* fmt = nullptr;
                 switch (MOX::settings.language) {
@@ -183,7 +202,7 @@ namespace FILEDEF {
                 if (fmt) {
                     snprintf(error_message, sizeof(error_message), fmt, slot_index + 1);
                 }
-                GENDRAW::Warning_Box(error_message);
+                GENDRAW::Warning_Box(owner, error_message);
             }
             video::Set_Page_Off();
             graphics::Fill(0, 0, 639, 479, 0);
@@ -192,59 +211,55 @@ namespace FILEDEF {
         }
         free(save_buffer);
 
-        AIDATA::Reset(&AIDATA::state);
-        game::current = legacy_world::World();
         MISC::Increment_Mouse_Clock_Image();
 
         int16_t description_slot_index = (slot_index >= 9) ? 9 : slot_index;
         memcpy(MOX::save_game_description[description_slot_index].description, metadata.description, sizeof(metadata.description));
-        MOX::stardate = metadata.stardate;
-        MOX::game_type = metadata.game_type;
+        game::current_session.game_type = metadata.game_type;
         std::string queue_problem;
-        const bool queues_valid = BUILD_QUEUE::Validate_Queued_Ships(&game::current, &queue_problem);
-        COLONIZE::Restore_Colony_Slot_Reservations();
+        const bool queues_valid = BUILD_QUEUE::Validate_Queued_Ships(&world, &queue_problem);
         // Disk loads are authoritative; clients receive these reservations in the host snapshot.
-        if (!metadata.has_ship_slot_reservations) {
-            SHIPMOVE::Allocate_New_Ship_Slots();
+        if (!metadata.has_ship_slot_reservations && !world.creation_budget.enabled) {
+            SHIPMOVE::Allocate_New_Ship_Slots(owner.world);
         }
 
         if (MOX::nebula_screen_seg == 0) {
-            MOX::NUM_NEBULAS = 0;
+            world.geometry.nebula_count = 0;
         }
 
-        MOX2::Init_Map_Defaults();
-        game_random::Set_Random_Seed(random_seed);
-        RUSS::Mox_Update();
-        BILL::Cache_Player_Scientist_Anim();
-        RUSS::Mox_Update();
+        MOX2::Init_Map_Defaults(owner.world);
+        world.random_seed = random_seed;
+        RUSS::Mox_Update(owner);
+        BILL::Cache_Player_Scientist_Anim(owner.world);
+        RUSS::Mox_Update(owner);
 
-        if (MOX::NUM_NEBULAS != 0) {
-            MAPGEN::Load_Nebula_Pictures();
+        if (world.geometry.nebula_count != 0) {
+            MAPGEN::Load_Nebula_Pictures(owner);
         }
 
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
-        if (MOVEBOX::Moveable_Box_Selected(2)) {
-            FLEETPOP::Reload_Fleet_Box_Data();
+        MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
+        if (MOVEBOX::Fleet_Box_Selected()) {
+            FLEETPOP::Reload_Fleet_Box_Data(world);
         }
 
         COLCALC::No_Op1();
-        MOX::Apply_Save_Settings(&saved_settings);
-        HAROLD::Confirm_Planet_And_Star_Index_Link("loading a game");
+        MOX::Apply_Save_Settings(world, &saved_settings);
+        HAROLD::Confirm_Planet_And_Star_Index_Link(world, "loading a game");
         RUSS::Assert_Settings();
-        MAINSCR::Update_Star_Owners();
+        MAINSCR::Update_Star_Owners(world);
         RUSS::Assert_Settings();
-        HAROLD::Load_Leader_Titles();
+        HAROLD::Load_Leader_Titles(owner.world);
 
         for (int i = 0; i < MAX_PLAYERS; ++i) {
-            if (MOX::player[i].dead_field != 0) {
-                MOX::player[i].research_accumulated = (uint16_t)MOX::player[i].dead_field;
-                MOX::player[i].dead_field = 0;
+            if (world.players[i].dead_field != 0) {
+                world.players[i].research_accumulated = (uint16_t)world.players[i].dead_field;
+                world.players[i].dead_field = 0;
             }
         }
 
-        for (int i = 0; i < MOX::NUM_PLAYERS; ++i) {
-            for (int j = 0; j < MOX::NUM_PLAYERS; ++j) {
-                MOX::player[i].delayed_diplomacy_orders[j] = -1;
+        for (int i = 0; i < world.player_count; ++i) {
+            for (int j = 0; j < world.player_count; ++j) {
+                world.players[i].delayed_diplomacy_orders[j] = -1;
             }
         }
 

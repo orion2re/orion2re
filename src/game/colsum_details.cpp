@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "legacy_ids.h"
 
 namespace COLSUM {
     int16_t g_sort_index;
@@ -59,57 +60,60 @@ namespace COLSUM {
         return s_empire_population_formats[use_short_format ? 1 : 0][language < 5 ? language : 0];
     }
 
-    void __cdecl Sort_Col_List() {
-        int16_t outer_count = MAX_COLONIES;
-        do {
-            for (int16_t i = 0; i < MAX_COLONIES - 1; ++i) {
-                int16_t val1 = COLXPORT::g_colony_list_ptr[i];
-                int16_t val2 = COLXPORT::g_colony_list_ptr[i + 1];
+    static int16_t cmp(int16_t lhs, int16_t rhs);
+    static int16_t cmp_Alpha(const game::s_game_state& world, const s_colony& a, const s_colony& b);
+    static int16_t cmp_Prod(game::s_game_state& world, game::id_colony design_colony,
+        game::id_colony colony_idx_1, game::id_colony colony_idx_2);
+    static int16_t Prod_To_Sort_Type(const game::s_game_state& world, game::colony_product production_id);
 
-                if (Switched_cmp(val1, val2) > 0) {
-                    COLXPORT::g_colony_list_ptr[i] = val2;
-                    COLXPORT::g_colony_list_ptr[i + 1] = val1;
+    void Sort_Col_List(game::s_game_state& world, std::span<game::id_colony> list, int16_t mode,
+        game::id_colony design_colony) {
+        for (size_t pass = 0; pass < list.size(); ++pass) {
+            for (size_t i = 1; i < list.size(); ++i) {
+                if (Switched_cmp(world, mode, design_colony, list[i - 1], list[i]) > 0) {
+                    std::swap(list[i - 1], list[i]);
                 }
             }
-            outer_count--;
-        } while (outer_count != 0);
+        }
     }
 
-    int16_t __cdecl Switched_cmp(int16_t colony_idx_1, int16_t colony_idx_2) {
-        if (colony_idx_1 == -1 || colony_idx_2 == -1) {
+    int16_t Switched_cmp(game::s_game_state& world, int16_t mode, game::id_colony design_colony,
+        game::id_colony colony_idx_1, game::id_colony colony_idx_2) {
+        if (colony_idx_1 == game::NO_COLONY || colony_idx_2 == game::NO_COLONY || mode < 0 || mode > 7) {
             return 0;
         }
 
-        switch (g_sort_index) {
+        const auto& a = world.colonies.at(colony_idx_1);
+        const auto& b = world.colonies.at(colony_idx_2);
+        switch (mode) {
             case 0:
-                return cmp_Alpha(colony_idx_1, colony_idx_2);
+                return cmp_Alpha(world, a, b);
             case 1:
-                return -cmp_Pops(colony_idx_1, colony_idx_2);
+                return -cmp(static_cast<uint8_t>(a.n_pops), static_cast<uint8_t>(b.n_pops));
             case 2:
-                return -cmp_Food(colony_idx_1, colony_idx_2);
+                return -cmp(a.production[ECON_FOOD], b.production[ECON_FOOD]);
             case 3:
-                return -cmp_Industry(colony_idx_1, colony_idx_2);
+                return -cmp(a.production[ECON_INDUSTRY], b.production[ECON_INDUSTRY]);
             case 4:
-                return -cmp_Research(colony_idx_1, colony_idx_2);
+                return -cmp(a.production[ECON_RESEARCH], b.production[ECON_RESEARCH]);
             case 5:
-                return cmp_Prod(colony_idx_1, colony_idx_2);
+                return cmp_Prod(world, design_colony, colony_idx_1, colony_idx_2);
             case 6:
-                return -cmp_BC(colony_idx_1, colony_idx_2);
+                return -cmp(a.production[ECON_BC], b.production[ECON_BC]);
             case 7:
-                return -cmp(MOX::colony[colony_idx_1].production_spent,
-                    MOX::colony[colony_idx_2].production_spent);
+                return -cmp(a.production_spent, b.production_spent);
             default:
                 return 0;
         }
     }
 
-    void __cdecl Draw_Empire_Info() {
+    void Draw_Empire_Info(const game::s_game_state& world) {
         char buffer[200];
 
         COLONY::Set_Colony_Font_To(2);
 
-        int16_t player_num = MOX::PLAYER_NUM;
-        s_player* player = &MOX::player[player_num];
+        int16_t player_num = legacy_world::Encode_Player_Slot(MOX::local_player);
+        const auto* player = &world.players[player_num];
 
         // Part 0: BC
         ERIC::String_Builder2(buffer, sizeof(buffer), 0, ESTRINGS::E_Strings(0x76 /* 118 */), ESTRINGS::s_0_0055110c, ESTRINGS::s_1_00551110, player->bc);
@@ -173,21 +177,21 @@ namespace COLSUM {
         COLONY::Set_Colony_Font();
     }
 
-    int16_t __cdecl cmp_Alpha(int16_t colony_idx_1, int16_t colony_idx_2) {
+    static int16_t cmp_Alpha(const game::s_game_state& world, const s_colony& a, const s_colony& b) {
         char name1[52];
         char name2[52];
         char* planet_name_ptr;
 
-        planet_name_ptr = HACCESS::Get_Planet_Name_No_Prime(MOX::colony[colony_idx_1].planet);
+        planet_name_ptr = HACCESS::Get_Planet_Name_No_Prime(world, a.planet_id);
         strlcpy(name1, planet_name_ptr, sizeof(name1));
 
-        planet_name_ptr = HACCESS::Get_Planet_Name_No_Prime(MOX::colony[colony_idx_2].planet);
+        planet_name_ptr = HACCESS::Get_Planet_Name_No_Prime(world, b.planet_id);
         strlcpy(name2, planet_name_ptr, sizeof(name2));
 
         return (int16_t)strcasecmp(name1, name2);
     }
 
-    int16_t __cdecl cmp(int16_t lhs, int16_t rhs) {
+    static int16_t cmp(int16_t lhs, int16_t rhs) {
         if (lhs < rhs) {
             return -1;
         }
@@ -195,47 +199,21 @@ namespace COLSUM {
         return (int16_t)(rhs < lhs);
     }
 
-    int16_t __cdecl cmp_Pops(int16_t colony_idx1, int16_t colony_idx2) {
-        uint16_t pops1 = static_cast<uint8_t>(MOX::colony[colony_idx1].n_pops);
-        uint16_t pops2 = static_cast<uint8_t>(MOX::colony[colony_idx2].n_pops);
+    static int16_t cmp_Prod(game::s_game_state& world, game::id_colony design_colony,
+        game::id_colony colony_idx_1, game::id_colony colony_idx_2) {
+        game::colony_product prod1 = world.colonies.at(colony_idx_1).producing[0];
+        game::colony_product prod2 = world.colonies.at(colony_idx_2).producing[0];
 
-        return cmp(pops1, pops2);
-    }
-
-    int16_t __cdecl cmp_Food(int16_t colony_idx1, int16_t colony_idx2) {
-        return cmp(MOX::colony[colony_idx1].production[ECON_FOOD],
-            MOX::colony[colony_idx2].production[ECON_FOOD]);
-    }
-
-    int16_t __cdecl cmp_Industry(int16_t colony_idx_1, int16_t colony_idx_2) {
-        return cmp(MOX::colony[colony_idx_1].production[ECON_INDUSTRY],
-            MOX::colony[colony_idx_2].production[ECON_INDUSTRY]);
-    }
-
-    int16_t __cdecl cmp_Research(int16_t colony_idx_1, int16_t colony_idx_2) {
-        return cmp(MOX::colony[colony_idx_1].production[ECON_RESEARCH],
-            MOX::colony[colony_idx_2].production[ECON_RESEARCH]);
-    }
-
-    int16_t __cdecl cmp_BC(int16_t colony_idx_1, int16_t colony_idx_2) {
-        return cmp(MOX::colony[colony_idx_1].production[ECON_BC],
-            MOX::colony[colony_idx_2].production[ECON_BC]);
-    }
-
-    int16_t __cdecl cmp_Prod(int16_t colony_idx_1, int16_t colony_idx_2) {
-        int16_t prod1 = MOX::colony[colony_idx_1].producing[0];
-        int16_t prod2 = MOX::colony[colony_idx_2].producing[0];
-
-        int16_t sort_type1 = Prod_To_Sort_Type(prod1);
-        int16_t sort_type2 = Prod_To_Sort_Type(prod2);
+        int16_t sort_type1 = Prod_To_Sort_Type(world, prod1);
+        int16_t sort_type2 = Prod_To_Sort_Type(world, prod2);
 
         int16_t sort_res = cmp(sort_type1, sort_type2);
         if (sort_res != 0) {
             return -sort_res;
         }
 
-        const char* name1 = COLBLDG::Selection_Name(prod1);
-        const char* name2 = COLBLDG::Selection_Name(prod2);
+        const char* name1 = COLBLDG::Selection_Name(world, design_colony, prod1);
+        const char* name2 = COLBLDG::Selection_Name(world, design_colony, prod2);
 
         int name_diff = strcmp(name1, name2);
         if (name_diff != 0) {
@@ -243,34 +221,35 @@ namespace COLSUM {
             return -normalized_diff;
         }
 
-        int16_t turns1 = COLONY::Calculate_Current_Production_Turn_Count(colony_idx_1);
-        int16_t turns2 = COLONY::Calculate_Current_Production_Turn_Count(colony_idx_2);
+        int16_t turns1 = COLONY::Calculate_Current_Production_Turn_Count(world, colony_idx_1);
+        int16_t turns2 = COLONY::Calculate_Current_Production_Turn_Count(world, colony_idx_2);
 
         return cmp(turns1, turns2);
     }
 
-    void __cdecl Draw_Colony_Scan_Info(void) {
+    void Draw_Colony_Scan_Info(game::s_game& owner) {
+        auto& world = owner.world;
         int16_t total_roundoff;
         int16_t total_growth;
-        int16_t planet_idx;
+        game::id_planet planet_idx;
         uint8_t climate_idx;
         char buffer[1000];
 
         total_roundoff = 0;
         total_growth = 0;
 
-        if (COLONY::g_colony_n != -1) {
-            s_colony* colony = &MOX::colony[COLONY::g_colony_n];
+        if (COLONY::g_colony_n != game::NO_COLONY) {
+            auto* colony = &world.colonies.at(COLONY::g_colony_n);
             climate_idx = (uint8_t)colony->climate;
-            planet_idx = colony->planet;
+            planet_idx = colony->planet_id;
 
             int16_t y_pos = 349 /* 0x15d */;
             for (int16_t i = 0; i < ECON_COUNT; ++i) {
-                COLDRAW::Draw_Colony_Wee_Prod(COLONY::g_colony_n, i, 106, y_pos, 366, 20);
+                COLDRAW::Draw_Colony_Wee_Prod(*colony, i, 106, y_pos, 366, 20);
                 y_pos += 18;
             }
 
-            COLDRAW::Draw_Info_Wee_Morale(COLONY::g_colony_n, 106, 421, 366);
+            COLDRAW::Draw_Info_Wee_Morale(owner, COLONY::g_colony_n, 106, 421, 366);
             COLONY::Set_Colony_Font_To(1);
 
             for (int16_t i = 0; i < COLONY_POP_RACE_COUNT; ++i) {
@@ -279,9 +258,9 @@ namespace COLSUM {
             }
 
             int32_t inbound_population = 0;
-            s_player* owner = &MOX::player[colony->owner];
+            const auto* owner = &world.players.at(colony->owner.id);
             for (int16_t i = 0; i < owner->settlers_freighted; ++i) {
-                if (SETTLER::Get_Dest_Planet(owner->settlers[i].val) == colony->planet) {
+                if (owner->settlers[i].destination == colony->planet_id) {
                     inbound_population++;
                 }
             }
@@ -296,7 +275,7 @@ namespace COLSUM {
                 net_production = 0;
             }
 
-            COLONY::Sum_Colonists(COLONY::g_colony_n, -1, -1, -1, -1, -1);
+            COLONY::Sum_Colonists(world, COLONY::g_colony_n, -1, -1, -1, -1, -1);
 
             const char* sign_str = "";
             if (total_growth < 0) {
@@ -305,25 +284,25 @@ namespace COLSUM {
                            "2";
             }
 
-            s_planet_data* planet = &MOX::planet[planet_idx];
-            int16_t max_pop = COLCALC::Planet_Max_Population_For_Player(planet, MOX::PLAYER_NUM);
+            const auto* planet = &world.planets.at(planet_idx);
+            int16_t max_pop = COLCALC::Planet_Max_Population_For_Player(world, planet, MOX::local_player);
             const char* format = ESTRINGS::E_Strings(74 /* 0x4a */);
             if (strstr(format, "%s%d") == nullptr) {
                 uint8_t language = MOX::settings.language;
                 format = s_colony_scan_info_formats[language < 5 ? language : 0];
             }
 
-            snprintf(buffer, sizeof(buffer), format, sign_str, MOX::planet_size_string[planet->size], MOX::planet_climate_string[climate_idx], MOX::planet_gravity_string[planet->gravity_class], MOX::mineral_class_string[planet->mineral_class], (uint32_t)(uint8_t)colony->n_pops, (int32_t)max_pop, sign_str, inbound_population, (int32_t)total_roundoff, (int32_t)total_growth, population_change, (int32_t)colony->production_spent + colony->bought_outright, COLCALC::Colony_Producing_Product_Cost(colony), net_production, "\x1B"
+            snprintf(buffer, sizeof(buffer), format, sign_str, MOX::planet_size_string[planet->size], MOX::planet_climate_string[climate_idx], MOX::planet_gravity_string[planet->gravity_class], MOX::mineral_class_string[planet->mineral_class], (uint32_t)(uint8_t)colony->n_pops, (int32_t)max_pop, sign_str, inbound_population, (int32_t)total_roundoff, (int32_t)total_growth, population_change, (int32_t)colony->production_spent + colony->bought_outright, COLCALC::Colony_Product_Cost(world, colony, colony->producing[0]), net_production, "\x1B"
                 "0");
 
             BILL::Squeeze_Print_Formatted_Paragraph(13, 354, 80, 88, buffer, 0);
         }
     }
 
-    int16_t __cdecl Prod_To_Sort_Type(int16_t production_id) {
+    static int16_t Prod_To_Sort_Type(const game::s_game_state& world, game::colony_product production_id) {
         if (COLBLDG::Colony_Production_Is_Queued_Ship(production_id)) {
-            // Queued ship production maps through the queued-ship helper to the ship index.
-            return static_cast<int16_t>(MOX::ship[COLBLDG::Colony_Production_Ship_Index(production_id)].d.size) + 10000;
+            const auto* ship = game::Find_Queued_Ship(world, production_id);
+            return ship ? 10000 + ship->d.size : 0;
         }
 
         if (production_id == COLONY_PRODUCTION_FREIGHTERS) {
@@ -332,7 +311,7 @@ namespace COLSUM {
 
         // Handle specific building indices (1-48)
         if (COLBLDG::Colony_Production_Is_Building(production_id)) {
-            return static_cast<int16_t>(TECHDATA::buildings[production_id].cost) + 10;
+            return static_cast<int16_t>(TECHDATA::buildings[production::Code_Or(production_id)].cost) + 10;
         }
 
         // Special categories of items/projects
@@ -362,7 +341,7 @@ namespace COLSUM {
             production_id == COLONY_PRODUCTION_DOOM_STAR ||
             production_id == COLONY_PRODUCTION_REFIT ||
             production_id == COLONY_PRODUCTION_SEPARATOR ||
-            production_id >= BUILDING_COUNT) {
+            production::Code_Or(production_id) >= BUILDING_COUNT) {
             return 0;
         }
 

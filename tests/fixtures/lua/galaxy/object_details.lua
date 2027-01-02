@@ -5,7 +5,7 @@ end
 local prior_colony, prior_design, prior_freight
 events.on("game.initialized", function()
   local player, other = game.players:get(0), game.players:get(1)
-  local ship = game.ships:get(0)
+  local ship = game.ships:get(prior_design and 4 or 0)
   if prior_colony then
     assert(not prior_colony.valid and not prior_design.valid)
     assert(prior_design ~= ship.design and ship.design.valid)

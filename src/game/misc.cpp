@@ -195,14 +195,14 @@ namespace MISC {
         }
     }
 
-    void __cdecl Fade_Into_Screen(void (*draw_callback)(), uint8_t* status_flag, int16_t palette_id) {
+    void Fade_Into_Screen(game::s_game& owner, const MOX2::action_func_t& draw_callback, uint8_t* status_flag, int16_t palette_id) {
         fields::Disable_Draw_All_Fields();
 
         *status_flag = 1;
         palette::Clear_Palette_Changes(0, 0xff);
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
 
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         fonts::Load_Palette(palette_id, 0, 0xff);
         palette::Set_Palette_Changes(0, 0xff);
 
@@ -212,18 +212,18 @@ namespace MISC {
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         video::Set_Page_Off();
 
-        draw_callback();
+        MOX2::Execute_Auto_Function(owner, draw_callback);
 
         palette::Clear_Palette_Changes(0, 0xff);
 
         if (MOX::reloaded_ship_palette == 0) {
-            ERIC::Fast_Fade_In();
+            ERIC::Fast_Fade_In(owner);
         } else {
             ERIC::Set_Fade_Percent(0);
             palstore::Darken_Palette(0);
         }
 
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         MOX::reloaded_ship_palette = 0;
 
         fields::Enable_Draw_All_Fields();
@@ -570,7 +570,7 @@ namespace MISC {
         *out_end_y = font_height;
     }
 
-    void __cdecl Draw_Advancing_Fill_Message(uint8_t font_style, int16_t* p_frame_index, int16_t total_frames, s_colors* p_colors, s_colors* target_color, int16_t x, int16_t y, char* text, s_animation_header* anim, uint8_t alignment) {
+    void Draw_Advancing_Fill_Message(game::s_game& owner, uint8_t font_style, int16_t* p_frame_index, int16_t total_frames, s_colors* p_colors, s_colors* target_color, int16_t x, int16_t y, char* text, s_animation_header* anim, uint8_t alignment) {
         int16_t rect_x1;
         int16_t rect_y1;
         int16_t rect_x2;
@@ -580,11 +580,11 @@ namespace MISC {
 
         MISC::Get_Advancing_Bitmap_String_Range(*p_frame_index, total_frames, &rect_x1, &rect_y1, &rect_x2, &rect_y2, text, alignment);
 
-        RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
         MISC::Replace_Bitmap_Colors(0, 0, rect_x2, rect_y2, 0, p_colors->colors, target_color->colors, 8, anim);
 
-        RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
         animate::Draw(x, y, anim);
 
@@ -646,14 +646,14 @@ namespace MISC {
         return MOX::temp_string;
     }
 
-    void __cdecl Fade_To_Black() {
-        ERIC::Fast_Fade_Out();
+    void Fade_To_Black(game::s_game& owner) {
+        ERIC::Fast_Fade_Out(owner);
         video::Set_Page_Off();
 
         // Fill the screen (640x480) with black color (index 0)
         graphics::Fill(0, 0, 0x27f, 0x1df, 0);
 
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
     }
 
     void __cdecl _Print_Shadow_Down(int16_t x, int16_t y, uint8_t shadow_color, const char* text) {

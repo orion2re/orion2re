@@ -339,6 +339,45 @@ DOCTEST_TEST_CASE("LAN discovery deduplicates exact duplicate endpoints") {
     DOCTEST_CHECK(run_result == 0);
 }
 
+DOCTEST_TEST_CASE("LAN browser discovers a local router over UDP without a seeded endpoint") {
+    s_router_config config;
+    Router_Copy_String(config.listen_host, sizeof(config.listen_host), "127.0.0.1");
+    Router_Copy_String(config.router_id, sizeof(config.router_id), "local-discovery-test");
+    config.tcp_port = 0;
+    config.discovery_port = 0;
+    config.enable_discovery = true;
+    config.enable_signal_handlers = false;
+    s_router_service service;
+    Router_Service_Init(&service, &config);
+    int run_result = -1;
+    std::thread thread;
+    Service_Thread_Guard_ guard{&service, &thread};
+    DOCTEST_REQUIRE(Start_Test_Service_(&service, &thread, &run_result));
+    DOCTEST_REQUIRE(Router_Service_Bound_Discovery_Port(&service) != 0);
+    s_router_client host;
+    DOCTEST_REQUIRE(Create_Service_Session_(&host, Router_Service_Bound_Tcp_Port(&service), "host", "Local LAN"));
+
+    s_router_session_browser browser;
+    s_router_session_browser_config browser_config;
+    browser_config.mode = ROUTER_SESSION_BROWSER_LAN_DISCOVERY;
+    browser_config.discovery_port = Router_Service_Bound_Discovery_Port(&service);
+    Router_Session_Browser_Init(&browser, &browser_config);
+    DOCTEST_REQUIRE(Router_Session_Browser_Refresh(&browser));
+    DOCTEST_REQUIRE(Wait_For_Browser_Revision_(&browser, 0));
+    const auto& sessions = Router_Session_Browser_Sessions(&browser);
+    DOCTEST_REQUIRE(sessions.size() == 1);
+    DOCTEST_CHECK(std::strcmp(sessions.front().session.session_name, "Local LAN") == 0);
+    DOCTEST_CHECK(std::strcmp(sessions.front().router.host, "127.0.0.1") == 0);
+    DOCTEST_CHECK(sessions.front().router.tcp_port == Router_Service_Bound_Tcp_Port(&service));
+
+    Router_Session_Browser_Shutdown(&browser);
+    Router_Client_Disconnect(&host);
+    Router_Service_Request_Stop(&service);
+    thread.join();
+    guard.service_thread = nullptr;
+    DOCTEST_CHECK(run_result == 0);
+}
+
 DOCTEST_TEST_CASE("LAN discovery refresh without routers completes with empty results") {
     s_router_session_browser browser;
     s_router_session_browser_config browser_config;

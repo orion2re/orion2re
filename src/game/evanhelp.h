@@ -74,7 +74,7 @@ namespace EVANHELP {
     void __cdecl Set_Design_Screen_Help_List(int16_t lines_1, int16_t lines_2);
 
     /** Selects and activates the officer-screen help list for the current officer screen mode. */
-    void __cdecl Set_Officer_Screen_Help();
+    void Set_Officer_Screen_Help(const game::s_game_state& world);
 
     /**
      * Loads the application help text for the requested item into the caller buffer.

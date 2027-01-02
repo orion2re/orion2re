@@ -131,7 +131,7 @@ namespace video {
     void __cdecl Clear_Scan_List() {
     }
 
-    void __cdecl Toggle_Pages() {
+    void Toggle_Pages(game::s_game&) {
     }
 
     void __cdecl Save_Refresh() {
@@ -143,10 +143,10 @@ namespace video {
     void __cdecl Restore_Refresh() {
     }
 
-    void __cdecl Clear_Display_And_Release_Palette() {
+    void Clear_Display_And_Release_Palette(game::s_game&) {
     }
 
-    void __cdecl Toggle_Pages_On_Odd_Frame() {
+    void Toggle_Pages_On_Odd_Frame(game::s_game&) {
     }
 
     void __cdecl Allocate_Refresh_Lists(uint32_t unused, int32_t entry_count) {

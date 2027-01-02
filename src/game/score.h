@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "object_ids.h"
 
 struct s_hof;
 struct s_animation_header;
@@ -19,7 +20,7 @@ struct s_hiscore {
     int16_t exit_hotkey_handle;
     int16_t prev_input_state;
     int16_t entry_field_handles[10];
-    int8_t player_idx;
+    game::id_player player;
     int16_t score_antares;
     uint8_t is_first_draw;
     int16_t score_captured_colonists;
@@ -74,7 +75,7 @@ namespace SCORE {
     int16_t __cdecl HOF_Version_Number();
 
     /** Creates a default hall-of-fame file with shuffled placeholder entries. */
-    void __cdecl Create_Default_HOF_File();
+    void Create_Default_HOF_File(game::s_game_state& world);
 
     /** Reads and normalizes the hall-of-fame file into SCORE::hof. */
     int8_t __cdecl Read_HOF_File();
@@ -83,7 +84,7 @@ namespace SCORE {
     void __cdecl Load_Hall_Of_Fame_Screen();
 
     /** Initializes hall-of-fame fields, colors, and sorted entry state. */
-    void __cdecl Init_Hall_Of_Fame_Screen();
+    void Init_Hall_Of_Fame_Screen(game::s_game& owner);
 
     /** Compares two {score,index} pairs in descending order for qsort. */
     int __cdecl qsort_hof_scores_descending(const void* a, const void* b);
@@ -98,7 +99,7 @@ namespace SCORE {
     void __cdecl Draw_Hall_Of_Fame_Screen();
 
     /** Runs the end-of-game high-score screen and returns the final score. */
-    int16_t __cdecl Hi_Score_Screen(int16_t player_idx);
+    int16_t Hi_Score_Screen(game::s_game& owner, game::id_player player);
 
     /** Builds a sortable {score,index} list from the current hall-of-fame data. */
     void __cdecl Sort_HOF_Scores(int16_t sort_list[10][2]);
@@ -110,52 +111,53 @@ namespace SCORE {
     void __cdecl Write_HOF_File();
 
     /** Draws the time-score row. */
-    void __cdecl Draw_Time_Score();
+    void Draw_Time_Score(const game::s_game_state& world);
 
     /** Draws one labeled score row with dotted fill and a right-aligned value. */
     void __cdecl Print_Score_String(int16_t x, int16_t y, int16_t score, const char* label);
 
     /** Draws the population-score row. */
-    void __cdecl Draw_Population_Score();
+    void Draw_Population_Score(game::s_game& owner);
 
     /** Draws a generic score row and then invokes an optional detail callback. */
-    void __cdecl Draw_Generic_Score(int16_t value, const char* label, void(__cdecl* callback)(), int width);
+    void Draw_Generic_Score(game::s_game& owner, int16_t value, const char* label,
+        void(*callback)(game::s_game&), int width);
 
     /** Draws defeated-race portraits for the elimination score section. */
-    void __cdecl Draw_Eliminated_Race_Pictures();
+    void Draw_Eliminated_Race_Pictures(game::s_game& owner);
 
     /** Draws the elimination-score row. */
-    void __cdecl Draw_Elimination_Score();
+    void Draw_Elimination_Score(game::s_game& owner);
 
     /** Draws the captured-colonies score row. */
-    void __cdecl Draw_Captured_Colonies_Score();
+    void Draw_Captured_Colonies_Score(game::s_game& owner);
 
     /** Draws captured population icons for the captured-colonies section. */
-    void __cdecl Draw_Cap_Pop();
+    void Draw_Cap_Pop(game::s_game& owner);
 
     /** Draws the technology-score row. */
-    void __cdecl Draw_Technology_Score();
+    void Draw_Technology_Score(game::s_game& owner);
 
     /** Draws the Orion-score row. */
-    void __cdecl Draw_Orion_Score();
+    void Draw_Orion_Score(game::s_game& owner);
 
     /** Draws the Antares-score row. */
-    void __cdecl Draw_Antares_Score();
+    void Draw_Antares_Score(game::s_game& owner);
 
     /** Draws the council-victory score row when applicable. */
-    void __cdecl Draw_Council_Score(void);
+    void Draw_Council_Score(game::s_game& owner);
 
     /** Draws the total-score summary row. */
     void __cdecl Draw_Total_Score();
 
     /** Draws population icons for either regular or captured population. */
-    void __cdecl Draw_Pop(uint8_t is_captured, int16_t max_pop, int16_t current_pop);
+    void Draw_Pop(game::s_game& owner, uint8_t is_captured, int16_t max_pop, int16_t current_pop);
 
     /** Draws the regular-population icon section. */
-    void __cdecl Draw_Reg_Pop();
+    void Draw_Reg_Pop(game::s_game& owner);
 
     /** Draws the full high-score report screen. */
-    void __cdecl Draw_Hi_Score_Screen();
+    void Draw_Hi_Score_Screen(game::s_game& owner);
 
     /** Loads the high-score report screen assets and buffers. */
     void __cdecl Load_Hi_Score_Screen();
@@ -167,13 +169,13 @@ namespace SCORE {
     void __cdecl Add_Hi_Score_Screen_Fields();
 
     /** Initializes population/icon state for a player's high-score report. */
-    void __cdecl Init_Hi_Score(int16_t player_idx);
+    void Init_Hi_Score(game::s_game_state& world, game::id_player player);
 
     /** Returns the total colony population owned by the specified player. */
-    int16_t __cdecl Get_Total_Population(int16_t player_idx);
+    int16_t Get_Total_Population(const game::s_game_state& world, game::id_player player);
 
     /** Chooses population icon race/icon pairs for the player's score report. */
-    void __cdecl Set_Hi_Score_Pop_Icon_Ids(int16_t player_idx);
+    void Set_Hi_Score_Pop_Icon_Ids(game::s_game_state& world, game::id_player player);
 
     /**
      * Selects one matching temporary population entry for a race and returns its colony/pop indices.
@@ -183,65 +185,29 @@ namespace SCORE {
      * @param out_colony_idx Receives the selected colony index.
      * @param out_pop_idx Receives the selected population index.
      */
-    void __cdecl Get_From_Tmp_Pop(s_hiscore_tmp_pop* tmp_pop_list, uint16_t race_idx, int16_t entry_count, int16_t* out_colony_idx, int16_t* out_pop_idx);
+    void __cdecl Get_From_Tmp_Pop(s_hiscore_tmp_pop* tmp_pop_list, uint16_t race_idx, int16_t entry_count, game::id_colony* out_colony_idx, int16_t* out_pop_idx);
 
     /** Compares two uint8_t values in ascending order for qsort. */
     int __cdecl ascending_qsort_uchar(const void* a, const void* b);
 
     /** Builds the captured-colonist race list shown in the score report. */
-    void __cdecl Build_Captured_Colonists_Array(int16_t player_idx);
+    void Build_Captured_Colonists_Array(game::s_game_state& world, game::id_player player);
 
     /** Updates the hall of fame after the end-of-game score screen completes. */
-    void __cdecl End_Of_Game_Hi_Score(int16_t player_idx);
+    void End_Of_Game_Hi_Score(game::s_game& owner, game::id_player player);
 
     /** Runs the hall-of-fame screen, optionally flashing the specified entry. */
-    void __cdecl Hall_Of_Fame_Screen(int16_t entry_to_flash_idx);
+    void Hall_Of_Fame_Screen(game::s_game& owner, int16_t entry_to_flash_idx);
 
     /** Calculates a player's final score without opening the score UI. */
-    int16_t __cdecl Do_Calculate_Hi_Score(int16_t player_idx);
+    int16_t Do_Calculate_Hi_Score(const game::s_game_state& world, game::id_player player);
 
     /** Calculates and stores all high-score components for the specified player. */
-    void __cdecl Calculate_Hi_Scores(int16_t player_idx);
-
-    /** Returns the elimination score for the specified player. */
-    int16_t __cdecl Get_Elimination_Score(int16_t player_idx);
-
-    /** Returns the technology score for the specified player. */
-    int16_t __cdecl Get_Technology_Score(int16_t player_idx);
-
-    /** Counts researched technologies and hyper technologies for a player. */
-    void __cdecl Get_Technology(int16_t player_idx, int16_t* tech_count, int16_t* hyper_tech_count);
-
-    /** Returns non-zero if the player captured Antares. */
-    int8_t __cdecl Captured_Antares(int16_t player_idx);
-
-    /** Returns the Antares bonus score for the specified player. */
-    int16_t __cdecl Get_Antares_Score(int16_t player_idx);
-
-    /** Returns non-zero if the player captured Orion. */
-    int8_t __cdecl Captured_Orion(int16_t player_idx);
-
-    /** Returns the Orion bonus score for the specified player. */
-    int16_t __cdecl Get_Orion_Score(int16_t player_idx);
-
-    /** Returns the captured-colonist score for the specified player. */
-    int32_t __cdecl Get_Captured_Colonist_Score(int16_t player_idx);
-
-    /** Returns and stores the total population score for the specified player. */
-    int16_t __cdecl Get_Population_Score(int16_t player_idx);
-
-    /** Returns the time-based score component for the current game state. */
-    int16_t __cdecl Get_Time_Score();
+    void Calculate_Hi_Scores(const game::s_game_state& world, game::id_player player, s_hiscore& score);
 
     /** No-op callback used by field automation. */
     void __cdecl nullsub();
 
-    /** Returns non-zero if the player won the council vote. */
-    int8_t __cdecl Won_Council_Vote(int16_t player_idx);
-
-    /** Returns the council-victory bonus score for the specified player. */
-    int16_t __cdecl Get_Won_Council_Score(int16_t player_idx);
-
     /** Returns the fully calculated score for the specified player. */
-    int16_t __cdecl Player_Score(int16_t player_idx);
+    int16_t Player_Score(const game::s_game_state& world, game::id_player player);
 } // namespace SCORE

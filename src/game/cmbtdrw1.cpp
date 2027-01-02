@@ -12,8 +12,8 @@ namespace CMBTDRW1 {
 
     static Combat_View_Subject combat_view_subject = Combat_View_Subject::Strategic_Ship;
 
-    static Combat_View_Subject Tactical_Combat_View_Subject(int16_t combat_idx) {
-        if (MOX::combat_data[combat_idx].owner >= NONPLAYER_SHIP_TYPE_AMOEBA) {
+    static Combat_View_Subject Tactical_Combat_View_Subject(game::s_combat_context& combat_state, int16_t combat_idx) {
+        if (combat_state.combat_data[combat_idx].owner.code >= NONPLAYER_SHIP_TYPE_AMOEBA) {
             return Combat_View_Subject::Monster;
         }
 
@@ -54,8 +54,8 @@ namespace CMBTDRW1 {
         fonts::Print_Right(630, 8, text);
     }
 
-    void __cdecl Draw_Shield_Arcs() {
-        if (MOX::cur_ship <= 0) {
+    void Draw_Shield_Arcs(game::s_combat_context& combat_state, const game::s_game_state& world) {
+        if (combat_state.cur_ship <= 0) {
             return;
         }
 
@@ -81,20 +81,20 @@ namespace CMBTDRW1 {
         ship_center_and_size[6] = 33;
 
         int16_t cy;
-        COMBINIT::Ship_Center_Offsets(MOX::cur_ship, ship_center_and_size, &cy);
+        COMBINIT::Ship_Center_Offsets(world, combat_state, combat_state.cur_ship, ship_center_and_size, &cy);
 
         int16_t cx = ship_center_and_size[0];
-        cx += MOX::combat_data[MOX::cur_ship].x * 20;
-        cy += MOX::combat_data[MOX::cur_ship].y * 20;
+        cx += combat_state.combat_data[combat_state.cur_ship].x * 20;
+        cy += combat_state.combat_data[combat_state.cur_ship].y * 20;
 
-        int8_t facing = MOX::combat_data[MOX::cur_ship].facing_dir;
+        int8_t facing = combat_state.combat_data[combat_state.cur_ship].facing_dir;
 
         int16_t x2[4];
         int16_t y2[4];
         int16_t dx[4];
         int16_t dy[4];
 
-        int16_t sz = ship_center_and_size[MOX::combat_data[MOX::cur_ship].size_class + 1];
+        int16_t sz = ship_center_and_size[combat_state.combat_data[combat_state.cur_ship].size_class + 1];
 
         int16_t idx0 = (facing / 4) % 4;
         int16_t idx1 = (idx0 + 1) % 4;
@@ -221,37 +221,44 @@ namespace CMBTDRW1 {
         }
     }
 
-    void __cdecl Detailed_View_Ship(int16_t ship_idx) {
+    static void Detailed_View_Ship_Impl(game::s_game& owner, std::optional<game::id_ship> ship_id) {
         char ship_name[16];
-        bool is_editable = (ship_idx != -1);
+        const bool is_editable = ship_id.has_value();
 
         EVANHELP::Save_Help_List();
         MOX2::Get_Auto_Function(&k_save);
         video::Set_Page_Back();
         MOX::ship_frame--;
-        MOX2::Execute_Auto_Function(&k_save);
+        MOX2::Execute_Auto_Function(owner, k_save);
         fields::Draw_Visible_Fields_Back();
         video::Copy_Back_To_Off();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
+        auto& world = owner.world;
+        const auto ship = is_editable ? world.ships.find(*ship_id) : world.ships.end();
+        if (is_editable && ship == world.ships.end()) {
+            EVANHELP::Restore_Help_List();
+            MOX2::Put_Auto_Function(&k_save);
+            return;
+        }
         fields::Assign_Auto_Function(Combat_Draw_View_Ship, 1);
         allocate::Push_Block(MOX::screen_seg);
 
         if (is_editable) {
-            if (MOX::settings.strategic_combat_flag == 1) {
+            if (world.rules.strategic_combat_flag == 1) {
                 combat_view_subject = Combat_View_Subject::Strategic_Combat_Ship;
-            } else if (MOX::ship[ship_idx].d.ship_type != SHIP_TYPE_COMBAT) {
+            } else if (ship->second.d.ship_type != SHIP_TYPE_COMBAT) {
                 combat_view_subject = Combat_View_Subject::Strategic_Lander;
             } else {
                 combat_view_subject = Combat_View_Subject::Strategic_Ship;
             }
             MOX::ship_data_id = -1;
-            COMBINIT::Load_Display_Combat_Ship(ship_idx);
+            COMBINIT::Load_Display_Combat_Ship(owner.Combat(), world, ship->second);
 
             // BUG: Potential buffer overflow if name is longer than 15 characters
 
             strlcpy(ship_name, MOX::global_combat_data.name, sizeof(ship_name));
             INITSHIP::Get_Ship_Combat_Bonuses(
-                ship_idx,
+                world, world.rules.strategic_combat_flag, ship->second,
                 &MOX::global_combat_data.tac_val_defense,
                 &MOX::global_combat_data.tac_val_evade,
                 &MOX::global_combat_data.tac_val_attack);
@@ -273,15 +280,15 @@ namespace CMBTDRW1 {
             NEWGAME::color_ken.colors[7] = remap::Get_Remap_Palette_Color(0x8C);
         }
 
-        if (MOX::global_combat_data.officer_idx == -1) {
-            int16_t p_idx = (int16_t)MOX::global_combat_data.owner;
+        if (MOX::global_combat_data.officer_id == game::NO_LEADER) {
+            int16_t p_idx = (int16_t)MOX::global_combat_data.owner.code;
             if (p_idx >= MAX_PLAYERS) p_idx = 0;
 
-            uint8_t race = (uint8_t)MOX::player[p_idx].race;
+            uint8_t race = (uint8_t)world.players[p_idx].race;
             MOX::detail_fleet_icon_seg = (s_animation_header*)farload::Far_Reload_Next("flticons.lbx", race, MOX::screen_seg);
         } else {
             int16_t mode = is_editable ? 0 : 2;
-            MOX::detail_fleet_icon_seg = (s_animation_header*)OFFICER::Load_Officer_Picture(0, MOX::global_combat_data.officer_idx, MOX::screen_seg, 0, mode);
+            MOX::detail_fleet_icon_seg = (s_animation_header*)OFFICER::Load_Officer_Picture(world, 0, leader_slots::Encode(MOX::global_combat_data.officer_id), MOX::screen_seg, 0, mode);
         }
 
         fields::Mark_Fields();
@@ -295,19 +302,21 @@ namespace CMBTDRW1 {
         int16_t exit_field_id = fields::Add_Hidden_Field(0, 0, 0x27F, 0x1DF, "", 0);
         bool exit_triggered = false;
         do {
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
             if (input == exit_field_id) {
                 exit_triggered = true;
             }
             video::Set_Page_Off();
-            Combat_Draw_View_Ship();
-            RUSS::Mox_Sync_Update();
+            Combat_Draw_View_Ship(owner);
+            RUSS::Mox_Sync_Update(owner);
         } while (!exit_triggered);
 
         if (is_editable) {
             strings::Trim(ship_name);
             if (ship_name[0] != '\0') {
-                strlcpy(MOX::ship[ship_idx].d.name, ship_name, sizeof(MOX::ship[ship_idx].d.name));
+                if (const auto live = world.ships.find(*ship_id); live != world.ships.end() && live->second.status != 5) {
+                    strlcpy(live->second.d.name, ship_name, sizeof(live->second.d.name));
+                }
             }
         }
 
@@ -317,20 +326,26 @@ namespace CMBTDRW1 {
         allocate::Pop_Block(MOX::screen_seg);
     }
 
-    void __cdecl Draw_Legal_Boxes() {
-        if (MOX::cur_ship == 0) {
+    void Detailed_View_Ship(game::s_game& owner, game::id_ship ship_id) {
+        if (ship_id != game::NO_SHIP && owner.world.ships.contains(ship_id)) {
+            Detailed_View_Ship_Impl(owner, ship_id);
+        }
+    }
+
+    void __cdecl Draw_Legal_Boxes(game::s_combat_context& combat_state) {
+        if (combat_state.cur_ship == 0) {
             return;
         }
 
-        s_combat_data* ship = &MOX::combat_data[MOX::cur_ship];
+        s_combat_data* ship = &combat_state.combat_data[combat_state.cur_ship];
         bool can_move = false;
 
         if (ship->movement_left > 0) {
             can_move = true;
         } else {
-            if (COMBINIT::Does_Combat_Ship_Have_Special(MOX::cur_ship, SPECIAL_SUB_SPACE_TELEPORTER) ||
-                COMBINIT::Does_Combat_Ship_Have_Special(MOX::cur_ship, SPECIAL_PHASE_SHIFTER)) {
-                if (CMBTFIR2::Used_Teleporter(MOX::cur_ship) == 0) {
+            if (COMBINIT::Does_Combat_Ship_Have_Special(combat_state, combat_state.cur_ship, SPECIAL_SUB_SPACE_TELEPORTER) ||
+                COMBINIT::Does_Combat_Ship_Have_Special(combat_state, combat_state.cur_ship, SPECIAL_PHASE_SHIFTER)) {
+                if (CMBTFIR2::Used_Teleporter(combat_state, combat_state.cur_ship) == 0) {
                     can_move = true;
                 }
             }
@@ -359,7 +374,7 @@ namespace CMBTDRW1 {
 
             for (int16_t x = MOX::cur_combat_x; x < MOX::cur_combat_x + COMBAT_GRID_VIEW_WIDTH; ++x) {
                 for (int16_t y = MOX::cur_combat_y; y < MOX::cur_combat_y + COMBAT_GRID_VIEW_HEIGHT; ++y) {
-                    if (MOX::combat_grid[x][y] == 2000 /* 0x7D0 */) {
+                    if (combat_state.combat_grid[x][y] == 2000 /* 0x7D0 */) {
                         int16_t x1 = (x - MOX::cur_combat_x) * 20;
                         int16_t y1 = (y - MOX::cur_combat_y) * 20;
                         graphics::Fill(x1, y1, x1 + box_size, y1 + box_size, color);
@@ -369,18 +384,18 @@ namespace CMBTDRW1 {
         }
     }
 
-    void __cdecl Draw_Internals_Display(int16_t x_off, int16_t y_off) {
+    void Draw_Internals_Display(game::s_game& owner, int16_t x_off, int16_t y_off) {
         char msg_buffer[80];
         char itoa_buffer[80];
 
-        if (MOX::cur_ship < 0 || MOX::cur_ship >= MOX::combat_total_ship_count) return;
+        if (owner.Combat().cur_ship < 0 || owner.Combat().cur_ship >= owner.Combat().combat_total_ship_count) return;
 
-        if (MOX::cur_ship != 0) {
-            s_combat_data* ship = &MOX::combat_data[MOX::cur_ship];
+        if (owner.Combat().cur_ship != 0) {
+            s_combat_data* ship = &owner.Combat().combat_data[owner.Combat().cur_ship];
 
             fonts::Set_Font_Style_Shadow_Down(2, &MOX::combat_green);
             fonts::Set_Outline_Color(0, 0);
-            KEN::Ken_Get_Text_Message(36, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 36, msg_buffer, 80);
             fonts::Print_Centered(445, 362, msg_buffer);
 
             fonts::Set_Font_Style_Shadow_Down(1, &MOX::combat_green);
@@ -388,10 +403,10 @@ namespace CMBTDRW1 {
 
             int16_t current_y = y_off + 4;
             if (ship->ftl_type == 0) {
-                KEN::Ken_Get_Text_Message(37, msg_buffer, 80);
+                KEN::Ken_Get_Text_Message(owner, 37, msg_buffer, 80);
                 fonts::Print(x_off + 4, current_y, msg_buffer);
             } else {
-                KEN::Ken_Get_Text_Message(14, msg_buffer, 80);
+                KEN::Ken_Get_Text_Message(owner, 14, msg_buffer, 80);
                 fonts::Print(x_off + 4, current_y, msg_buffer);
                 snprintf(itoa_buffer, sizeof(itoa_buffer), "%i", ship->drive_current_hits);
                 fonts::Print_Right(x_off + 85, current_y, itoa_buffer);
@@ -399,70 +414,71 @@ namespace CMBTDRW1 {
 
             current_y += 10;
             if (ship->shield_type == 0) {
-                KEN::Ken_Get_Text_Message(38, msg_buffer, 80);
+                KEN::Ken_Get_Text_Message(owner, 38, msg_buffer, 80);
                 fonts::Print(x_off + 4, current_y, msg_buffer);
             } else {
-                KEN::Ken_Get_Text_Message(39, msg_buffer, 80);
+                KEN::Ken_Get_Text_Message(owner, 39, msg_buffer, 80);
                 fonts::Print(x_off + 4, current_y, msg_buffer);
                 snprintf(itoa_buffer, sizeof(itoa_buffer), "%i", ship->shield_current_hits);
                 fonts::Print_Right(x_off + 85, current_y, itoa_buffer);
             }
 
             current_y += 10;
-            KEN::Ken_Get_Text_Message(21, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 21, msg_buffer, 80);
             fonts::Print(x_off + 4, current_y, msg_buffer);
             snprintf(itoa_buffer, sizeof(itoa_buffer), "%i", ship->computer_current_hits);
             fonts::Print_Right(x_off + 85, current_y, itoa_buffer);
 
             current_y += 10;
-            KEN::Ken_Get_Text_Message(16, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 16, msg_buffer, 80);
             fonts::Print(x_off + 4, current_y, msg_buffer);
             snprintf(itoa_buffer, sizeof(itoa_buffer), "%i", ship->structure_max - ship->structure_damage);
             fonts::Print_Right(x_off + 85, current_y, itoa_buffer);
 
             current_y += 10;
-            KEN::Ken_Get_Text_Message(18, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 18, msg_buffer, 80);
             fonts::Print(x_off + 4, current_y, msg_buffer);
             snprintf(itoa_buffer, sizeof(itoa_buffer), "%i", ship->armor_remaining);
             fonts::Print_Right(x_off + 85, current_y, itoa_buffer);
 
             current_y = y_off + 64;
-            KEN::Ken_Get_Text_Message(40, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 40, msg_buffer, 80);
             fonts::Print(x_off + 4, current_y, msg_buffer);
             fonts::Print_Integer_Right(x_off + 85, current_y, ship->current_speed);
 
             current_y = y_off + 75;
-            KEN::Ken_Get_Text_Message(90, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 90, msg_buffer, 80);
             fonts::Print(x_off + 4, current_y, msg_buffer);
             fonts::Print_Integer_Right(x_off + 85, current_y, ship->movement_left);
         }
     }
 
-    void __cdecl Full_Draw_Combat_Screen() {
+    void Full_Draw_Combat_Screen(game::s_game& owner) {
+        const auto& world = owner.world;
         char local_ship_name[32];
 
         if (MOX::apply_damage_to_planet != 0 && MOX::super_fast_flag == 0) {
             if (MOX::in_nebula_flag == 0) {
                 graphics::Fill(0, 0, 639, 479, 0);
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             graphics::Interlaced_Fill(15, 362, 102, 374, 0, 199);
             graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
             graphics::Interlaced_Fill(401, 379, 488, 467, 0, 199);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
-            if (MOX::cur_ship > -1) {
-                Draw_Internals_Display(401, 379);
+            if (owner.Combat().cur_ship > -1) {
+                Draw_Internals_Display(owner, 401, 379);
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             MOX::combat_background_seg = (s_animation_header*)buffer::Buffer_Reload(s_combat_lbx, 0, MOX::global_cache_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             animate::Draw(0, 351, MOX::combat_background_seg);
 
             bool is_auto_combat = false;
-            if (MOX::PLAYER_NUM == MOX::combat_attacker_player) {
+            if (legacy_world::Encode_Player_Slot(MOX::local_player) == owner.Combat().attacking_faction.code) {
                 if (MOX::auto_combat_flag[0] != 0) is_auto_combat = true;
             } else {
                 if (MOX::auto_combat_flag[1] != 0) is_auto_combat = true;
@@ -472,72 +488,72 @@ namespace CMBTDRW1 {
                 animate::Set_Animation_Frame((s_animation_header*)MOX::auto_button_seg, 1);
                 animate::Draw(273, 364, (s_animation_header*)MOX::auto_button_seg);
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             graphics::Set_Window(0, 0, 639, 350);
             video::Clip_On();
 
             int16_t star_idx = (MOX::in_nebula_flag == 1) ? 35 : 46;
             MOX::combat_far_star = (s_animation_header*)buffer::Buffer_Reload(s_combat_lbx, star_idx, MOX::global_cache_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             animate::Draw(MOX::combat_far_x, MOX::combat_far_y, MOX::combat_far_star);
             animate::Draw(MOX::combat_far_x - 640, MOX::combat_far_y, MOX::combat_far_star);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             animate::Draw(MOX::combat_far_x - 640, MOX::combat_far_y - 480, MOX::combat_far_star);
             animate::Draw(MOX::combat_far_x, MOX::combat_far_y - 480, MOX::combat_far_star);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
-            if (MOX::draw_legal_boxes_flag == 1 && MOX::cur_ship > -1) {
-                int8_t owner = MOX::combat_data[MOX::cur_ship].owner;
-                if (owner < MAX_PLAYERS && MOX::player[owner].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                    Draw_Legal_Boxes();
+            if (MOX::draw_legal_boxes_flag == 1 && owner.Combat().cur_ship > -1) {
+                int8_t player = owner.Combat().combat_data[owner.Combat().cur_ship].owner.code;
+                if (player < MAX_PLAYERS && world.players[player].objectives == PLAYER_OBJECTIVE_HUMAN) {
+                    Draw_Legal_Boxes(owner.Combat());
                 }
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             MOX::combat_mid_star = (s_animation_header*)buffer::Buffer_Reload(s_combat_lbx, 47, MOX::global_cache_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             animate::Draw(MOX::combat_mid_x, MOX::combat_mid_y, MOX::combat_mid_star);
             animate::Draw(MOX::combat_mid_x - 640, MOX::combat_mid_y, MOX::combat_mid_star);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             animate::Draw(MOX::combat_mid_x - 640, MOX::combat_mid_y - 480, MOX::combat_mid_star);
             animate::Draw(MOX::combat_mid_x, MOX::combat_mid_y - 480, MOX::combat_mid_star);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             MOX::combat_near_star = (s_animation_header*)buffer::Buffer_Reload(s_combat_lbx, 48, MOX::global_cache_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             animate::Draw(MOX::combat_near_x, MOX::combat_near_y, MOX::combat_near_star);
             animate::Draw(MOX::combat_near_x - 640, MOX::combat_near_y, MOX::combat_near_star);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             animate::Draw(MOX::combat_near_x - 640, MOX::combat_near_y - 480, MOX::combat_near_star);
             animate::Draw(MOX::combat_near_x, MOX::combat_near_y - 480, MOX::combat_near_star);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             video::Clip_Off();
             graphics::Reset_Window();
 
-            for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-                if (MOX::combat_data[i].unit_status == 0 && i != MOX::dont_draw_ship) {
-                    int16_t cooldown = MOX::combat_data[i].special_cooldown == COMBAT_SHIP_NONE
+            for (int16_t i = 0; i < owner.Combat().combat_total_ship_count; ++i) {
+                if (owner.Combat().combat_data[i].unit_status == 0 && i != MOX::dont_draw_ship) {
+                    int16_t cooldown = owner.Combat().combat_data[i].special_cooldown == COMBAT_SHIP_NONE
                         ? int16_t{-1}
-                        : MOX::combat_data[i].special_cooldown;
+                        : owner.Combat().combat_data[i].special_cooldown;
                     if (cooldown != -1 && cooldown != MOX::dont_draw_ship) {
-                        CMBTSPEC::Draw_Continuing_Tractor(i);
+                        CMBTSPEC::Draw_Continuing_Tractor(owner.Combat(), world, i);
                     }
                 }
             }
 
-            if (MOX::cur_ship != -1) {
+            if (owner.Combat().cur_ship != -1) {
                 fonts::Set_Font_Style_Shadow_Down(2, &MOX::combat_green);
                 fonts::Set_Outline_Color(0, 0);
-                strlcpy(local_ship_name, MOX::combat_data[MOX::cur_ship].name, sizeof(local_ship_name));
+                strlcpy(local_ship_name, owner.Combat().combat_data[owner.Combat().cur_ship].name, sizeof(local_ship_name));
                 BILL::Squeeze_Print_Centered(59, 362, local_ship_name, 88);
-                Draw_Ship_Status(14, 376, MOX::cur_ship);
-                Draw_Grey_Damage_Bars(14, 376, MOX::cur_ship);
-                Draw_Crew_Level_Stars(MOX::cur_ship, 15, 379);
+                Draw_Ship_Status(owner, 14, 376, owner.Combat().cur_ship);
+                Draw_Grey_Damage_Bars(owner.Combat(), world, 14, 376, owner.Combat().cur_ship);
+                Draw_Crew_Level_Stars(owner, owner.Combat().cur_ship, 15, 379);
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             if (MOX::grid_flag == 1) {
                 for (int16_t x = 0; x < 640; x += 20) {
@@ -547,14 +563,14 @@ namespace CMBTDRW1 {
                     line::Line(0, y, 640, y, 4);
                 }
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
-            Draw_Reduced_Combat_Map();
+            Draw_Reduced_Combat_Map(owner.Combat(), world);
             MOX::last_ship_status = -2;
         }
     }
 
-    void __cdecl Draw_Special_Status_Display() {
+    void Draw_Special_Status_Display(game::s_game& owner) {
         s_colors color_active;
         s_colors color_inactive;
         s_colors color_damaged;
@@ -562,7 +578,7 @@ namespace CMBTDRW1 {
         int16_t visible_special_count = 0;
         int16_t y_pos = 0x17c;
 
-        if (MOX::cur_ship < 0 || MOX::cur_ship >= MOX::combat_total_ship_count) return;
+        if (owner.Combat().cur_ship < 0 || owner.Combat().cur_ship >= owner.Combat().combat_total_ship_count) return;
 
         color_active = {{0x50, 0x53, 0x53, 0x53, 0x53, 0x53, 0x53, 0x53}};
         color_inactive = {{0xDF, 0xDC, 0xDC, 0xDC, 0xDC, 0xDC, 0xDC, 0xDC}};
@@ -573,14 +589,14 @@ namespace CMBTDRW1 {
         const int16_t special_count =
             COMBINIT::amoeba_regeneration != 0 ? SPECIAL_COUNT : SPECIAL_REGENERATION;
         for (int16_t bit = 0; bit < special_count; ++bit) {
-            s_combat_data* ship = &MOX::combat_data[MOX::cur_ship];
+            s_combat_data* ship = &owner.Combat().combat_data[owner.Combat().cur_ship];
             if (struct_::Test_Bit_Field(ship->special_device_flags, bit)) {
                 s_colors* current_color;
 
                 if (struct_::Test_Bit_Field(ship->special_device_damage_flags, bit)) {
                     current_color = &color_damaged;
                 } else {
-                    if (CMBTFIRE::Special_Is_On(MOX::cur_ship, visible_special_count)) {
+                    if (CMBTFIRE::Special_Is_On(owner.Combat(), owner.Combat().cur_ship, visible_special_count)) {
                         current_color = &color_active;
                     } else {
                         current_color = &color_inactive;
@@ -601,12 +617,13 @@ namespace CMBTDRW1 {
         if (visible_special_count == 0) {
             fonts::Set_Font_Style_Shadow_Down(2, &MOX::combat_green);
             fonts::Set_Outline_Color(0, 0);
-            KEN::Ken_Get_Text_Message(7, msg_buffer, 0x50);
+            KEN::Ken_Get_Text_Message(owner, 7, msg_buffer, 0x50);
             fonts::Print_Centered(187 /* 0xbb */, 418 /* 0x1a2 */, msg_buffer);
         }
     }
 
-    void __cdecl Draw_Main_Combat_Screen() {
+    void Draw_Main_Combat_Screen(game::s_game& owner) {
+        const auto& world = owner.world;
         MOX::combat_clock_frame++;
         if (MOX::combat_clock_frame > 18) {
             MOX::combat_clock_frame = 15;
@@ -627,22 +644,22 @@ namespace CMBTDRW1 {
         if (input_idx > 0) {
             for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
                 if (MOX::missile_field[i] == input_idx &&
-                    MOX::missile[i].type > 0 &&
-                    CMBTMIS::On_Combat_Screen((MOX::missile[i].x - 8) / 20, (MOX::missile[i].y - 8) / 20)) {
+                    owner.Combat().missile[i].type > 0 &&
+                    CMBTMIS::On_Combat_Screen((owner.Combat().missile[i].x - 8) / 20, (owner.Combat().missile[i].y - 8) / 20)) {
                     hovered_missile = i;
                     break;
                 }
             }
         }
 
-        if (MOX::cur_ship >= 0 && MOX::cur_ship < MOX::combat_total_ship_count) {
+        if (owner.Combat().cur_ship >= 0 && owner.Combat().cur_ship < owner.Combat().combat_total_ship_count) {
             int16_t new_last_ship_status = MOX::last_ship_status;
 
             if (ptr_x / 20 < COMBAT_GRID_VIEW_WIDTH && ptr_y / 20 < COMBAT_GRID_VIEW_HEIGHT) {
                 graphics::Set_Window(0, 0, 639, 350);
                 video::Clip_On();
 
-                int16_t size_class = MOX::combat_data[MOX::cur_ship].size_class;
+                int16_t size_class = owner.Combat().combat_data[owner.Combat().cur_ship].size_class;
                 int16_t ship_draw_size;
                 if (size_class == 0) {
                     ship_draw_size = 0;
@@ -666,9 +683,9 @@ namespace CMBTDRW1 {
                     grid_y = COMBAT_GRID_VIEW_MAX_Y;
                 }
 
-                if (MOX::combat_grid[grid_x + MOX::cur_combat_x][grid_y + MOX::cur_combat_y] == 2000 &&
+                if (owner.Combat().combat_grid[grid_x + MOX::cur_combat_x][grid_y + MOX::cur_combat_y] == 2000 &&
                     MOX::skan_flag == 0 &&
-                    (MOX::game_type == 1 || MOX::combat_data[MOX::cur_ship].owner == MOX::PLAYER_NUM) &&
+                    (MOX::game_type == 1 || owner.Combat().combat_data[owner.Combat().cur_ship].owner.code == legacy_world::Encode_Player_Slot(MOX::local_player)) &&
                     MOX::order_info_flag == 1) {
                     int16_t box_size;
                     switch (size_class) {
@@ -711,39 +728,39 @@ namespace CMBTDRW1 {
                     hov_grid_y = COMBAT_GRID_VIEW_MAX_Y;
                 }
 
-                int16_t hov_ship = MOX::combat_grid[hov_grid_x + MOX::cur_combat_x][hov_grid_y + MOX::cur_combat_y];
+                int16_t hov_ship = owner.Combat().combat_grid[hov_grid_x + MOX::cur_combat_x][hov_grid_y + MOX::cur_combat_y];
 
                 if (MOX::ship_status_display != 0) {
-                    Draw_Special_Status_Display();
+                    Draw_Special_Status_Display(owner);
                 } else {
                     if (hovered_missile > -1) {
-                        Draw_Weapon_Status_Display(-1, hovered_missile);
+                        Draw_Weapon_Status_Display(owner, -1, hovered_missile);
                         graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
                         fonts::Set_Font_Style_Shadow_Down(1, &MOX::combat_green);
                         fonts::Set_Outline_Color(0, 0);
 
-                        char* weapon_name = TECHDATA::weapons[MOX::missile[hovered_missile].type].name;
+                        char* weapon_name = TECHDATA::weapons[owner.Combat().missile[hovered_missile].type].name;
                         BILL::Squeeze_Print_Centered(445, 365, weapon_name, 89);
 
-                        CMBTMIS::Draw_Missile_Status(401, 379, hovered_missile);
+                        CMBTMIS::Draw_Missile_Status(owner, 401, 379, hovered_missile);
                         new_last_ship_status = -1;
                     } else {
-                        if ((ptr_img == 12 || ptr_img == 1) && hov_ship != -1 && hov_ship < MOX::combat_total_ship_count) {
-                            Draw_Weapon_Status_Display(hov_ship, -1);
+                        if ((ptr_img == 12 || ptr_img == 1) && hov_ship != -1 && hov_ship < owner.Combat().combat_total_ship_count) {
+                            Draw_Weapon_Status_Display(owner, hov_ship, -1);
                             if (hov_ship != MOX::last_ship_status) {
-                                if (MOX::combat_data[hov_ship].unit_status == 0) {
+                                if (owner.Combat().combat_data[hov_ship].unit_status == 0) {
                                     video::Set_Page_Back();
                                     fonts::Set_Font_Style_Shadow_Down(2, &MOX::combat_green);
                                     fonts::Set_Outline_Color(0, 0);
                                     graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
 
                                     char ship_name[32];
-                                    strlcpy(ship_name, MOX::combat_data[hov_ship].name, sizeof(ship_name));
+                                    strlcpy(ship_name, owner.Combat().combat_data[hov_ship].name, sizeof(ship_name));
                                     BILL::Squeeze_Print_Centered(445, 362, ship_name, 89);
 
-                                    Draw_Ship_Status(400, 376, hov_ship);
-                                    Draw_Grey_Damage_Bars(400, 376, hov_ship);
-                                    Draw_Crew_Level_Stars(hov_ship, 401, 379);
+                                    Draw_Ship_Status(owner, 400, 376, hov_ship);
+                                    Draw_Grey_Damage_Bars(owner.Combat(), world, 400, 376, hov_ship);
+                                    Draw_Crew_Level_Stars(owner, hov_ship, 401, 379);
 
                                     if (page_flag == 1) {
                                         video::Set_Page_Off();
@@ -753,7 +770,7 @@ namespace CMBTDRW1 {
                                     video::Set_Page_Back();
                                     graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
                                     graphics::Interlaced_Fill(401, 379, 488, 467, 0, 199);
-                                    Draw_Internals_Display(401, 379);
+                                    Draw_Internals_Display(owner, 401, 379);
 
                                     if (page_flag == 1) {
                                         video::Set_Page_Off();
@@ -764,10 +781,10 @@ namespace CMBTDRW1 {
                         } else {
                             if (MOX::last_ship_status != 666 /* 0x29A */) {
                                 video::Set_Page_Back();
-                                Draw_Weapon_Status_Display(-1, -1);
+                                Draw_Weapon_Status_Display(owner, -1, -1);
                                 graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
                                 graphics::Interlaced_Fill(401, 379, 488, 467, 0, 199);
-                                Draw_Internals_Display(401, 379);
+                                Draw_Internals_Display(owner, 401, 379);
 
                                 if (page_flag == 1) {
                                     video::Set_Page_Off();
@@ -781,13 +798,13 @@ namespace CMBTDRW1 {
                 if (MOX::last_ship_status != 666 /* 0x29A */) {
                     video::Set_Page_Back();
                     if (MOX::ship_status_display == 0) {
-                        Draw_Weapon_Status_Display(-1, -1);
+                        Draw_Weapon_Status_Display(owner, -1, -1);
                     } else {
-                        Draw_Special_Status_Display();
+                        Draw_Special_Status_Display(owner);
                     }
                     graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
                     graphics::Interlaced_Fill(401, 379, 488, 467, 0, 199);
-                    Draw_Internals_Display(401, 379);
+                    Draw_Internals_Display(owner, 401, 379);
 
                     if (page_flag == 1) {
                         video::Set_Page_Off();
@@ -801,7 +818,7 @@ namespace CMBTDRW1 {
             if (MOX::shields_flag == 1) {
                 graphics::Set_Window(0, 0, 639, 350);
                 video::Clip_On();
-                Draw_Shield_Arcs();
+                Draw_Shield_Arcs(owner.Combat(), world);
                 video::Clip_Off();
                 graphics::Reset_Window();
             }
@@ -810,43 +827,43 @@ namespace CMBTDRW1 {
         graphics::Set_Window(0, 0, 639, 350);
         video::Clip_On();
 
-        if (MOX::combat_total_ship_count > 0) {
-            for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-                if (MOX::combat_data[i].unit_status == 0 && MOX::dont_draw_ship != i) {
-                    if (Ship_On_Screen(i)) {
-                        Draw_Ship(i, (MOX::combat_data[i].x - MOX::cur_combat_x) * 20, (MOX::combat_data[i].y - MOX::cur_combat_y) * 20);
+        if (owner.Combat().combat_total_ship_count > 0) {
+            for (int16_t i = 0; i < owner.Combat().combat_total_ship_count; ++i) {
+                if (owner.Combat().combat_data[i].unit_status == 0 && MOX::dont_draw_ship != i) {
+                    if (Ship_On_Screen(owner.Combat(), world, i)) {
+                        Draw_Ship(owner.Combat(), world, i, (owner.Combat().combat_data[i].x - MOX::cur_combat_x) * 20, (owner.Combat().combat_data[i].y - MOX::cur_combat_y) * 20);
                     }
                 }
             }
         }
 
-        if (MOX::cur_ship > 0 && MOX::cur_ship < MOX::combat_total_ship_count && MOX::dont_draw_ship != MOX::cur_ship) {
-            if (MOX::combat_data[MOX::cur_ship].unit_status == 0) {
-                if (COMBAT1::Ship_Controlled_By_Computer(MOX::cur_ship) == 0) {
-                    if (MOX::combat_data[MOX::cur_ship].owner == MOX::PLAYER_NUM || MOX::game_type == 1) {
+        if (owner.Combat().cur_ship > 0 && owner.Combat().cur_ship < owner.Combat().combat_total_ship_count && MOX::dont_draw_ship != owner.Combat().cur_ship) {
+            if (owner.Combat().combat_data[owner.Combat().cur_ship].unit_status == 0) {
+                if (COMBAT1::Ship_Controlled_By_Computer(owner.Combat(), world, owner.Combat().cur_ship) == 0) {
+                    if (owner.Combat().combat_data[owner.Combat().cur_ship].owner.code == legacy_world::Encode_Player_Slot(MOX::local_player) || MOX::game_type == 1) {
                         int16_t frame = (MOX::ship_frame / 2) % 4;
                         int16_t draw_x;
                         int16_t draw_y;
                         s_animation_header* cursor_anim;
 
-                        switch (MOX::combat_data[MOX::cur_ship].size_class) {
+                        switch (owner.Combat().combat_data[owner.Combat().cur_ship].size_class) {
                             case 0:
                                 cursor_anim = MOX::ship_cursor[0];
-                                draw_x = (MOX::combat_data[MOX::cur_ship].x - MOX::cur_combat_x) * 20 - 3;
-                                draw_y = (MOX::combat_data[MOX::cur_ship].y - MOX::cur_combat_y) * 20 - 3;
+                                draw_x = (owner.Combat().combat_data[owner.Combat().cur_ship].x - MOX::cur_combat_x) * 20 - 3;
+                                draw_y = (owner.Combat().combat_data[owner.Combat().cur_ship].y - MOX::cur_combat_y) * 20 - 3;
                                 break;
                             case 1:
                             case 2:
                                 cursor_anim = MOX::ship_cursor[1];
-                                draw_x = (MOX::combat_data[MOX::cur_ship].x - MOX::cur_combat_x) * 20 - 5;
-                                draw_y = (MOX::combat_data[MOX::cur_ship].y - MOX::cur_combat_y) * 20 - 4;
+                                draw_x = (owner.Combat().combat_data[owner.Combat().cur_ship].x - MOX::cur_combat_x) * 20 - 5;
+                                draw_y = (owner.Combat().combat_data[owner.Combat().cur_ship].y - MOX::cur_combat_y) * 20 - 4;
                                 break;
                             case 3:
                             case 4:
                             case 5:
                                 cursor_anim = MOX::ship_cursor[2];
-                                draw_x = (MOX::combat_data[MOX::cur_ship].x - MOX::cur_combat_x) * 20 - 8;
-                                draw_y = (MOX::combat_data[MOX::cur_ship].y - MOX::cur_combat_y) * 20 - 8;
+                                draw_x = (owner.Combat().combat_data[owner.Combat().cur_ship].x - MOX::cur_combat_x) * 20 - 8;
+                                draw_y = (owner.Combat().combat_data[owner.Combat().cur_ship].y - MOX::cur_combat_y) * 20 - 8;
                                 break;
                             default:
                                 goto skip_cursor;
@@ -861,16 +878,16 @@ namespace CMBTDRW1 {
 
     skip_cursor:
 
-        CMBTMIS::Draw_Missiles();
+        CMBTMIS::Draw_Missiles(owner.Combat(), world);
         video::Clip_Off();
         graphics::Reset_Window();
 
         fonts::Set_Font_Style_Shadow_Down(2, &MOX::combat_green);
         fonts::Set_Outline_Color(0, 0);
 
-        if (MOX::cur_ship >= 0 && MOX::cur_ship < MOX::combat_total_ship_count && MOX::missile_warning > 0 &&
-            MOX::combat_data[MOX::cur_ship].owner < MAX_PLAYERS &&
-            MOX::player[MOX::combat_data[MOX::cur_ship].owner].objectives == PLAYER_OBJECTIVE_HUMAN) {
+        if (owner.Combat().cur_ship >= 0 && owner.Combat().cur_ship < owner.Combat().combat_total_ship_count && MOX::missile_warning > 0 &&
+            owner.Combat().combat_data[owner.Combat().cur_ship].owner.code < MAX_PLAYERS &&
+            world.players.at(factions::Player(owner.Combat().combat_data[owner.Combat().cur_ship].owner).id).objectives == PLAYER_OBJECTIVE_HUMAN) {
             if (MOX::missile_warning == 1) {
                 int16_t ms_frame = animate::Get_Current_Frame((s_animation_header*)MOX::msl_warning_on_seg);
                 animate::Reset_Animation_Frame((s_animation_header*)MOX::msl_warning_on_seg);
@@ -882,12 +899,12 @@ namespace CMBTDRW1 {
                 animate::Draw(500, 363, (s_animation_header*)MOX::msl_warning_on_seg);
                 animate::Draw(529, 407, (s_animation_header*)MOX::warning_missile_seg);
             } else {
-                Draw_Reduced_Combat_Map();
-                Draw_Reduced_Map_Box();
+                Draw_Reduced_Combat_Map(owner.Combat(), world);
+                Draw_Reduced_Map_Box(owner.Combat());
             }
         } else {
-            Draw_Current_Ship_Blip();
-            Draw_Reduced_Map_Box();
+            Draw_Current_Ship_Blip(owner.Combat(), world);
+            Draw_Reduced_Map_Box(owner.Combat());
         }
 
         MOX::ship_frame++;
@@ -908,7 +925,7 @@ namespace CMBTDRW1 {
         }
     }
 
-    void __cdecl Draw_Grey_Damage_Bars(int16_t x, int16_t y, int16_t ship_idx) {
+    void Draw_Grey_Damage_Bars(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx) {
         s_animation_header* seg;
 
         seg = (s_animation_header*)buffer::Buffer_Reload("combat.lbx", 0x2B, MOX::global_cache_seg);
@@ -921,13 +938,13 @@ namespace CMBTDRW1 {
             seg = (s_animation_header*)buffer::Buffer_Reload("combat.lbx", 0x57, MOX::global_cache_seg);
             animate::Draw(x + 1, y + 0x4F, seg);
 
-            if (CMBTFIRE::Does_Combat_Planet_Have_Defenses() != 0) {
-                int16_t struct_dmg = MOX::combat_data[ship_idx].structure_damage;
+            if (CMBTFIRE::Combat_Planet_Defenses(world, combat_state) != 0) {
+                int16_t struct_dmg = combat_state.combat_data[ship_idx].structure_damage;
 
                 seg = (s_animation_header*)buffer::Buffer_Reload("combat.lbx", 0x58, MOX::global_cache_seg);
                 animate::Draw(x + 1, y + 0x55, seg);
 
-                int16_t armor_idx = INITSHIP::Best_Armor(MOX::combat_data[0].owner);
+                int16_t armor_idx = INITSHIP::Best_Armor(world, combat_state.combat_data[0].owner);
                 int32_t denom = CMBTFIRE::Ground_Defense_Structure(
                     TECHDATA::armor[armor_idx].ships_bonus);
                 int16_t bar_len = ((struct_dmg * 88) / denom) / 2;
@@ -952,28 +969,28 @@ namespace CMBTDRW1 {
             return;
         }
 
-        uint8_t previous_owner = MOX::combat_data[ship_idx].previous_owner;
+        uint8_t previous_owner = combat_state.combat_data[ship_idx].previous_owner.code;
 
         if (previous_owner <= 9) {
             int16_t hull_size;
 
-            if (COMBINIT::Is_Combat_Satellite(&MOX::combat_data[ship_idx])) {
+            if (COMBINIT::Is_Combat_Satellite(combat_state, &combat_state.combat_data[ship_idx])) {
                 hull_size = COMBINIT::Combat_Satellite_Hull_Class(
-                    &MOX::combat_data[ship_idx]);
+                    &combat_state.combat_data[ship_idx]);
             } else {
-                hull_size = MOX::combat_data[ship_idx].size_class;
+                hull_size = combat_state.combat_data[ship_idx].size_class;
             }
 
             int16_t hull_armor = TECHDATA::hull_data[hull_size].armor_hp;
-            int16_t armor_percent = TECHDATA::armor[MOX::combat_data[ship_idx].armor_type].ships_bonus;
+            int16_t armor_percent = TECHDATA::armor[combat_state.combat_data[ship_idx].armor_type].ships_bonus;
 
             int32_t armor_total = hull_armor + (armor_percent * hull_armor) / 100;
 
-            if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_HEAVY_ARMOR) != 0) {
+            if (COMBINIT::Does_Combat_Ship_Have_Special(combat_state, ship_idx, SPECIAL_HEAVY_ARMOR) != 0) {
                 armor_total *= 3;
             }
 
-            int16_t armor_rem = MOX::combat_data[ship_idx].armor_remaining;
+            int16_t armor_rem = combat_state.combat_data[ship_idx].armor_remaining;
             int32_t armor_dmg = armor_total - armor_rem;
 
             if (armor_dmg != 0) {
@@ -994,10 +1011,10 @@ namespace CMBTDRW1 {
                 graphics::Reset_Window();
             }
 
-            int16_t struct_dmg = MOX::combat_data[ship_idx].structure_damage;
+            int16_t struct_dmg = combat_state.combat_data[ship_idx].structure_damage;
 
             if (struct_dmg > 0) {
-                int16_t bar_len = (struct_dmg * 44) / MOX::combat_data[ship_idx].structure_max;
+                int16_t bar_len = (struct_dmg * 44) / combat_state.combat_data[ship_idx].structure_max;
                 if (bar_len < 2) {
                     bar_len = 2;
                 }
@@ -1012,8 +1029,8 @@ namespace CMBTDRW1 {
                 graphics::Reset_Window();
             }
 
-            int32_t max_space = CMBTFIR2::Max_Total_Internal_Space(ship_idx);
-            int32_t total_space = CMBTFIR2::Total_Internal_Space(ship_idx);
+            int32_t max_space = CMBTFIR2::Max_Total_Internal_Space(combat_state, ship_idx);
+            int32_t total_space = CMBTFIR2::Total_Internal_Space(combat_state, ship_idx);
             int32_t space_dmg = max_space - total_space;
 
             if (space_dmg != 0) {
@@ -1038,10 +1055,10 @@ namespace CMBTDRW1 {
             seg = (s_animation_header*)buffer::Buffer_Reload("combat.lbx", 0x58, MOX::global_cache_seg);
             animate::Draw(x + 1, y + 0x55, seg);
 
-            int16_t struct_dmg = MOX::combat_data[ship_idx].structure_damage;
+            int16_t struct_dmg = combat_state.combat_data[ship_idx].structure_damage;
 
             if (struct_dmg > 0) {
-                int16_t bar_len = ((struct_dmg * 88) / MOX::combat_data[ship_idx].structure_max) / 2;
+                int16_t bar_len = ((struct_dmg * 88) / combat_state.combat_data[ship_idx].structure_max) / 2;
 
                 graphics::Set_Window(0, 0, x + bar_len + 1, 0x1DF);
                 video::Clip_On();
@@ -1058,8 +1075,8 @@ namespace CMBTDRW1 {
                 graphics::Reset_Window();
             }
 
-            int32_t max_space = CMBTFIR2::Max_Total_Internal_Space(ship_idx);
-            int32_t total_space = CMBTFIR2::Total_Internal_Space(ship_idx);
+            int32_t max_space = CMBTFIR2::Max_Total_Internal_Space(combat_state, ship_idx);
+            int32_t total_space = CMBTFIR2::Total_Internal_Space(combat_state, ship_idx);
             int32_t space_dmg = max_space - total_space;
 
             if (space_dmg != 0) {
@@ -1082,34 +1099,34 @@ namespace CMBTDRW1 {
         }
     }
 
-    void __cdecl Refresh_Combat_Screen_Full() {
-        COMBAT1::Add_Tactical_Combat_Fields();
-        COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
+    void Refresh_Combat_Screen_Full(game::s_game& owner) {
+        COMBAT1::Add_Tactical_Combat_Fields(owner.Combat(), owner.world);
+        COMBAT1::Assign_Combat_Grids(owner.Combat(), owner.world, owner.Combat().cur_ship);
 
         if (MOX::super_fast_flag == 0) {
             video::Set_Page_Back();
-            CMBTDRW1::Full_Draw_Combat_Screen();
+            CMBTDRW1::Full_Draw_Combat_Screen(owner);
 
             if (MOX::ship_status_display == 0) {
-                CMBTDRW1::Draw_Weapon_Status_Display(-1, -1);
+                CMBTDRW1::Draw_Weapon_Status_Display(owner, -1, -1);
             } else {
-                CMBTDRW1::Draw_Special_Status_Display();
+                CMBTDRW1::Draw_Special_Status_Display(owner);
             }
 
             graphics::Interlaced_Fill(0x191, 0x16a, 0x1e9, 0x176, 0, 199 /* 0xc7 */);
             graphics::Interlaced_Fill(0x191, 0x17b, 0x1e8, 0x1d3, 0, 199 /* 0xc7 */);
 
-            CMBTDRW1::Draw_Internals_Display(0x191, 0x17b);
+            CMBTDRW1::Draw_Internals_Display(owner, 0x191, 0x17b);
             MOX::last_ship_status = 666 /* 0x29a */;
 
             video::Copy_Back_To_Off();
             video::Set_Page_Off();
-            CMBTDRW1::Draw_Main_Combat_Screen();
-            RUSS::Mox_Sync_Update();
+            CMBTDRW1::Draw_Main_Combat_Screen(owner);
+            RUSS::Mox_Sync_Update(owner);
         }
     }
 
-    void __cdecl Draw_Crew_Level_Stars(int16_t ship_idx, int16_t x, int16_t y) {
+    void Draw_Crew_Level_Stars(game::s_game& owner, int16_t ship_idx, int16_t x, int16_t y) {
         int16_t current_x;
         int16_t counter;
         char buffer[80];
@@ -1117,28 +1134,28 @@ namespace CMBTDRW1 {
         if (ship_idx != 0) {
             counter = 0;
             current_x = x;
-            if (MOX::combat_data[ship_idx].crew_quality > CREW_QUALITY_GREEN) {
+            if (owner.Combat().combat_data[ship_idx].crew_quality > CREW_QUALITY_GREEN) {
                 do {
                     counter++;
                     animate::Draw(current_x, y, (s_animation_header*)MOX::level_symbol_seg);
                     current_x += 11;
-                } while (counter < MOX::combat_data[ship_idx].crew_quality);
+                } while (counter < owner.Combat().combat_data[ship_idx].crew_quality);
             }
         }
 
         fonts::Set_Font_Style(2, &MOX::combat_green);
 
-        if (MOX::combat_data[ship_idx].officer_idx > -1) {
-            KEN::Ken_Get_Text_Message(86, buffer, 80);
+        if (owner.Combat().combat_data[ship_idx].officer_id != game::NO_LEADER) {
+            KEN::Ken_Get_Text_Message(owner, 86, buffer, 80);
             fonts::Print_Right(x + 87, y + 2, buffer);
         }
     }
 
-    void __cdecl Draw_Reduced_Map_Box() {
-        if (MOX::combat_grid_height != ORIGINAL_COMBAT_GRID_HEIGHT) {
+    void __cdecl Draw_Reduced_Map_Box(game::s_combat_context& combat_state) {
+        if (combat_state.combat_grid_height != ORIGINAL_COMBAT_GRID_HEIGHT) {
             const int16_t left = 499 + MOX::cur_combat_x * 3 / 2;
-            const int16_t top = 363 + MOX::cur_combat_y * 102 / MOX::combat_grid_height;
-            const int16_t bottom = 364 + (MOX::cur_combat_y + COMBAT_GRID_VIEW_HEIGHT) * 102 / MOX::combat_grid_height;
+            const int16_t top = 363 + MOX::cur_combat_y * 102 / combat_state.combat_grid_height;
+            const int16_t bottom = 364 + (MOX::cur_combat_y + COMBAT_GRID_VIEW_HEIGHT) * 102 / combat_state.combat_grid_height;
             line::Line(left, top, left + 50, top, 138);
             line::Line(left, bottom, left + 50, bottom, 138);
             line::Line(left, top, left, bottom, 138);
@@ -1221,36 +1238,36 @@ namespace CMBTDRW1 {
         animate::Draw(0x10B, 0x1C2, (s_animation_header*)MOX::cmbt_option_seg);
     }
 
-    void __cdecl Draw_Super_Fast_Screen() {
+    void Draw_Super_Fast_Screen(game::s_game& owner) {
         MOX::super_fast_flag = 0;
         video::Set_Page_Off();
-        CMBTDRW1::Full_Draw_Combat_Screen();
+        CMBTDRW1::Full_Draw_Combat_Screen(owner);
 
-        if (MOX::cur_ship >= 0 && MOX::cur_ship < MOX::combat_total_ship_count) {
+        if (owner.Combat().cur_ship >= 0 && owner.Combat().cur_ship < owner.Combat().combat_total_ship_count) {
             if (MOX::ship_status_display == 0) {
-                CMBTDRW1::Draw_Weapon_Status_Display(-1, -1);
+                CMBTDRW1::Draw_Weapon_Status_Display(owner, -1, -1);
             } else {
-                CMBTDRW1::Draw_Special_Status_Display();
+                CMBTDRW1::Draw_Special_Status_Display(owner);
             }
         }
 
         graphics::Interlaced_Fill(0x191, 0x16a, 0x1e9, 0x176, 0x0, 199 /* 0xc7 */);
         graphics::Interlaced_Fill(0x191, 0x17b, 0x1e8, 0x1d3, 0x0, 199 /* 0xc7 */);
 
-        if (MOX::cur_ship >= 0 && MOX::cur_ship < MOX::combat_total_ship_count) {
-            CMBTDRW1::Draw_Internals_Display(0x191, 0x17b);
+        if (owner.Combat().cur_ship >= 0 && owner.Combat().cur_ship < owner.Combat().combat_total_ship_count) {
+            CMBTDRW1::Draw_Internals_Display(owner, 0x191, 0x17b);
         }
         MOX::last_ship_status = 666 /* 0x29a */;
 
-        CMBTDRW1::Draw_Main_Combat_Screen();
+        CMBTDRW1::Draw_Main_Combat_Screen(owner);
         fields::Draw_Visible_Fields();
         video::Copy_Off_To_Back();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
 
         MOX::super_fast_flag = 1;
     }
 
-    void __cdecl Move_Options_Background() {
+    void Move_Options_Background(game::s_game& owner) {
         int16_t target_y;
         int16_t current_y;
         int16_t step;
@@ -1261,25 +1278,25 @@ namespace CMBTDRW1 {
             target_y = 298;
             step = -7;
             video::Set_Page_Back();
-            Full_Draw_Combat_Screen();
-            Draw_Main_Combat_Screen();
+            Full_Draw_Combat_Screen(owner);
+            Draw_Main_Combat_Screen(owner);
             Draw_Fake_Combat_Buttons();
             video::Copy_Back_To_Off();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             MOX::order_info_flag = 0;
         } else {
             current_y = 298;
             target_y = 445;
             step = 7;
             video::Set_Page_Back();
-            Full_Draw_Combat_Screen();
-            Draw_Main_Combat_Screen();
+            Full_Draw_Combat_Screen(owner);
+            Draw_Main_Combat_Screen(owner);
             Draw_Fake_Combat_Buttons();
             video::Copy_Back_To_Off();
             video::Set_Page_Off();
             MOX::combat_options_background_seg = (s_animation_header*)buffer::Buffer_Reload(s_combat_lbx, 9, MOX::global_cache_seg);
             animate::Draw(248, 298, MOX::combat_options_background_seg);
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
         }
 
         fields::Disable_Draw_All_Fields();
@@ -1325,49 +1342,47 @@ namespace CMBTDRW1 {
 
                 video::Clip_Off();
                 graphics::Reset_Window();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
 
             } while (current_y != target_y);
         }
 
-        COMBAT1::Add_Tactical_Combat_Fields();
-        COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
+        COMBAT1::Add_Tactical_Combat_Fields(owner.Combat(), owner.world);
+        COMBAT1::Assign_Combat_Grids(owner.Combat(), owner.world, owner.Combat().cur_ship);
         fields::Enable_Draw_All_Fields();
-        Refresh_Combat_Screen_Full();
+        Refresh_Combat_Screen_Full(owner);
     }
 
-    void __cdecl Display_Combat_View_Ship(int16_t ship_idx) {
-        struct_::Copy_Structure(&MOX::global_combat_data,
-            &MOX::combat_data[ship_idx],
-            sizeof(MOX::global_combat_data));
+    void Display_Combat_View_Ship(game::s_game& owner, int16_t ship_idx) {
+        MOX::global_combat_data = owner.Combat().combat_data[ship_idx];
         MOX::ship_data_id = ship_idx;
-        combat_view_subject = Tactical_Combat_View_Subject(ship_idx);
+        combat_view_subject = Tactical_Combat_View_Subject(owner.Combat(), ship_idx);
 
         video::Set_Page_Off();
         MOX::last_ship_status = 1;
-        CMBTDRW1::Full_Draw_Combat_Screen();
+        CMBTDRW1::Full_Draw_Combat_Screen(owner);
 
         if (MOX::ship_status_display == 0) {
-            CMBTDRW1::Draw_Weapon_Status_Display(-1, -1);
+            CMBTDRW1::Draw_Weapon_Status_Display(owner, -1, -1);
         } else {
-            CMBTDRW1::Draw_Special_Status_Display();
+            CMBTDRW1::Draw_Special_Status_Display(owner);
         }
 
-        CMBTDRW1::Draw_Main_Combat_Screen();
+        CMBTDRW1::Draw_Main_Combat_Screen(owner);
         video::Copy_Off_To_Back();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
-        memset(MOX::combat_grid, 0xff, sizeof(MOX::combat_grid));
+        memset(owner.Combat().combat_grid, 0xff, sizeof(owner.Combat().combat_grid));
 
-        CMBTDRW1::Detailed_View_Ship(-1);
-        COMBAT1::Add_Tactical_Combat_Fields();
-        COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
-        CMBTDRW1::Refresh_Combat_Screen_Full();
+        Detailed_View_Ship_Impl(owner, std::nullopt);
+        COMBAT1::Add_Tactical_Combat_Fields(owner.Combat(), owner.world);
+        COMBAT1::Assign_Combat_Grids(owner.Combat(), owner.world, owner.Combat().cur_ship);
+        CMBTDRW1::Refresh_Combat_Screen_Full(owner);
         fields::Assign_Auto_Function(CMBTDRW1::Draw_Main_Combat_Screen, 1);
     }
 
-    int16_t __cdecl Board_Popup(int16_t min_val, int16_t max_val, char* msg, int16_t* out_val) {
+    int16_t Board_Popup(game::s_game& owner, int16_t min_val, int16_t max_val, char* msg, int16_t* out_val) {
         int16_t result = 1;
         int16_t done = 0;
 
@@ -1384,11 +1399,11 @@ namespace CMBTDRW1 {
         board_capture_button_seg = (s_animation_header*)farload::Far_Reload_Next("combat.LBX", 41, MOX::screen_seg);
 
         video::Set_Page_Back();
-        Full_Draw_Combat_Screen();
-        Draw_Main_Combat_Screen();
+        Full_Draw_Combat_Screen(owner);
+        Draw_Main_Combat_Screen(owner);
         fields::Draw_Visible_Fields_Back();
         video::Copy_Back_To_Off();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         fields::Deactivate_Auto_Function();
         fields::Assign_Auto_Function(Draw_Board_Popup, 1);
         fields::Clear_Fields();
@@ -1403,11 +1418,11 @@ namespace CMBTDRW1 {
 
         video::Set_Page_Off();
         Draw_Board_Popup();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
         while (!done) {
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
             fields::Scan_Input();
 
             if (input == btn_capture) {
@@ -1436,25 +1451,25 @@ namespace CMBTDRW1 {
             if (!done) {
                 video::Set_Page_Off();
                 Draw_Board_Popup();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
         }
 
         allocate::Pop_Block(MOX::screen_seg);
         fields::Clear_Fields();
         fields::Assign_Auto_Function(Draw_Main_Combat_Screen, 1);
-        Refresh_Combat_Screen_Full();
-        COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
+        Refresh_Combat_Screen_Full(owner);
+        COMBAT1::Assign_Combat_Grids(owner.Combat(), owner.world, owner.Combat().cur_ship);
 
         *out_val = g_var;
 
         return result;
     }
 
-    int16_t __cdecl Ship_Completely_On_Screen(int16_t ship_idx) {
+    int16_t Ship_Completely_On_Screen(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx) {
         int16_t idx = ship_idx;
-        int16_t x = (int16_t)MOX::combat_data[idx].x;
-        int16_t y = (int16_t)MOX::combat_data[idx].y;
+        int16_t x = (int16_t)combat_state.combat_data[idx].x;
+        int16_t y = (int16_t)combat_state.combat_data[idx].y;
 
         int16_t result = (int16_t)(CMBTMIS::On_Combat_Screen(x, y) & 0x00FF);
 
@@ -1464,12 +1479,12 @@ namespace CMBTDRW1 {
 
         if (ship_idx == 0) {
             int16_t planet_size;
-            if (MOX::combat_defender_player == 8) {
+            if (combat_state.defending_faction.code == 8) {
                 planet_size = 2;
             } else {
-                int16_t colony_idx = MOX::cmbt_colony_id;
-                int16_t planet_idx = MOX::colony[colony_idx].planet;
-                planet_size = (int16_t)MOX::planet[planet_idx].size;
+                game::id_colony colony_idx = combat_state.cmbt_colony_id;
+                const auto planet_idx = world.colonies.at(colony_idx).planet_id;
+                planet_size = (int16_t)world.planets.at(planet_idx).size;
             }
 
             int16_t dx = 0, dy = 0;
@@ -1506,7 +1521,7 @@ namespace CMBTDRW1 {
             }
         }
 
-        int8_t size_class = MOX::combat_data[idx].size_class;
+        int8_t size_class = combat_state.combat_data[idx].size_class;
         switch (size_class) {
             case 1:
             case 2:
@@ -1524,8 +1539,8 @@ namespace CMBTDRW1 {
         return result;
     }
 
-    int16_t __cdecl Ship_On_Screen(int16_t ship_idx) {
-        s_combat_data* ship = &MOX::combat_data[ship_idx];
+    int16_t Ship_On_Screen(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx) {
+        s_combat_data* ship = &combat_state.combat_data[ship_idx];
         int16_t x = ship->x;
         int16_t y = ship->y;
 
@@ -1534,10 +1549,10 @@ namespace CMBTDRW1 {
         if (ship_idx == 0) {
             int16_t planet_size = 2;
 
-            if (MOX::combat_defender_player != 8) {
-                int16_t colony_id = MOX::cmbt_colony_id;
-                int16_t planet_idx = MOX::colony[colony_id].planet;
-                planet_size = MOX::planet[planet_idx].size;
+            if (combat_state.defending_faction.code != 8) {
+                game::id_colony colony_id = combat_state.cmbt_colony_id;
+                const auto planet_idx = world.colonies.at(colony_id).planet_id;
+                planet_size = world.planets.at(planet_idx).size;
             }
 
             switch (planet_size) {
@@ -1580,7 +1595,8 @@ namespace CMBTDRW1 {
         return combined_result;
     }
 
-    void __cdecl Scroll_Draw_Combat_Screen() {
+    void Scroll_Draw_Combat_Screen(game::s_game& owner) {
+        const auto& world = owner.world;
         graphics::Set_Window(0, 0, 639, 350);
         video::Clip_On();
 
@@ -1620,14 +1636,14 @@ namespace CMBTDRW1 {
             }
         }
 
-        for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-            if (MOX::combat_data[i].unit_status == 0) {
+        for (int16_t i = 0; i < owner.Combat().combat_total_ship_count; ++i) {
+            if (owner.Combat().combat_data[i].unit_status == 0) {
                 if (MOX::dont_draw_ship != i) {
-                    int16_t cooldown = MOX::combat_data[i].special_cooldown == COMBAT_SHIP_NONE
+                    int16_t cooldown = owner.Combat().combat_data[i].special_cooldown == COMBAT_SHIP_NONE
                         ? int16_t{-1}
-                        : MOX::combat_data[i].special_cooldown;
+                        : owner.Combat().combat_data[i].special_cooldown;
                     if (cooldown != -1 && cooldown != MOX::dont_draw_ship) {
-                        CMBTSPEC::Draw_Continuing_Tractor(i);
+                        CMBTSPEC::Draw_Continuing_Tractor(owner.Combat(), world, i);
                     }
                 }
             }
@@ -1636,15 +1652,15 @@ namespace CMBTDRW1 {
         graphics::Set_Window(0, 0, 639, 350);
         video::Clip_On();
 
-        for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-            if (MOX::combat_data[i].unit_status == 0) {
-                int16_t sx = (MOX::combat_data[i].x - MOX::cur_combat_x) * 20;
-                int16_t sy = (MOX::combat_data[i].y - MOX::cur_combat_y) * 20;
-                Draw_Ship(i, sx, sy);
+        for (int16_t i = 0; i < owner.Combat().combat_total_ship_count; ++i) {
+            if (owner.Combat().combat_data[i].unit_status == 0) {
+                int16_t sx = (owner.Combat().combat_data[i].x - MOX::cur_combat_x) * 20;
+                int16_t sy = (owner.Combat().combat_data[i].y - MOX::cur_combat_y) * 20;
+                Draw_Ship(owner.Combat(), world, i, sx, sy);
             }
         }
 
-        CMBTMIS::Draw_Missiles();
+        CMBTMIS::Draw_Missiles(owner.Combat(), world);
         video::Clip_Off();
         graphics::Reset_Window();
 
@@ -1658,19 +1674,19 @@ namespace CMBTDRW1 {
             animate::Draw(500, 363, MOX::msl_warning_on_seg);
             animate::Draw(529, 407, MOX::warning_missile_seg);
         } else {
-            Draw_Reduced_Combat_Map();
-            Draw_Reduced_Map_Box();
+            Draw_Reduced_Combat_Map(owner.Combat(), world);
+            Draw_Reduced_Map_Box(owner.Combat());
         }
 
         if (MOX::last_ship_status != 666 /* 0x29a */) {
             if (MOX::ship_status_display == 0) {
-                Draw_Weapon_Status_Display(-1, -1);
+                Draw_Weapon_Status_Display(owner, -1, -1);
             } else {
-                Draw_Special_Status_Display();
+                Draw_Special_Status_Display(owner);
             }
             graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
             graphics::Interlaced_Fill(401, 379, 488, 467, 0, 199);
-            Draw_Internals_Display(401, 379);
+            Draw_Internals_Display(owner, 401, 379);
         }
 
         if (MOX::order_info_flag == 0) {
@@ -1681,12 +1697,12 @@ namespace CMBTDRW1 {
         }
     }
 
-    void __cdecl Draw_Ship_To_Bitmap(int16_t ship_idx, int16_t layer, int16_t plasma_mode, int16_t plasma_progress) {
-        int16_t facing_dir = MOX::combat_data[ship_idx].facing_dir;
-        s_animation_header* anim = MOX::combat_data[ship_idx].ship_image_seg;
-        uint8_t previous_owner = MOX::combat_data[ship_idx].previous_owner;
+    void Draw_Ship_To_Bitmap(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t layer, int16_t plasma_mode, int16_t plasma_progress) {
+        int16_t facing_dir = combat_state.combat_data[ship_idx].facing_dir;
+        s_animation_header* anim = combat_state.combat_data[ship_idx].ship_image_seg;
+        uint8_t previous_owner = combat_state.combat_data[ship_idx].previous_owner.code;
 
-        if (anim == nullptr || MOX::combat_data[ship_idx].owner != previous_owner) {
+        if (anim == nullptr || combat_state.combat_data[ship_idx].owner.code != previous_owner) {
             uint8_t attacker_palette_remap[32];
             uint8_t defender_palette_remap[32];
 
@@ -1698,22 +1714,22 @@ namespace CMBTDRW1 {
             char lbx_name[12];
             int32_t picture_num;
 
-            if (previous_owner < MAX_PLAYERS && MOX::combat_data[ship_idx].picture_num != 0x2C) {
+            if (previous_owner < MAX_PLAYERS && combat_state.combat_data[ship_idx].picture_num != 0x2C) {
                 strlcpy(lbx_name, "cmbtshp.lbx", sizeof(lbx_name));
-                uint8_t color = MOX::player[previous_owner].color;
-                picture_num = color * 45 + MOX::combat_data[ship_idx].picture_num;
+                uint8_t color = world.players[previous_owner].color;
+                picture_num = color * 45 + combat_state.combat_data[ship_idx].picture_num;
             } else {
                 strlcpy(lbx_name, "monster.lbx", sizeof(lbx_name));
-                if (MOX::combat_data[ship_idx].picture_num == 0x2C) {
+                if (combat_state.combat_data[ship_idx].picture_num == 0x2C) {
                     picture_num = 25;
                 } else {
-                    picture_num = MOX::combat_data[ship_idx].picture_num;
+                    picture_num = combat_state.combat_data[ship_idx].picture_num;
                 }
             }
 
             anim = (s_animation_header*)buffer::Buffer_Reload(lbx_name, picture_num, MOX::global_cache_seg);
 
-            if (MOX::combat_data[ship_idx].owner == MOX::combat_attacker_player) {
+            if (combat_state.combat_data[ship_idx].owner == combat_state.attacking_faction) {
                 replace::Replace_Color_Range(anim, attacker_palette_remap, 0x60, 0x20);
             } else {
                 replace::Replace_Color_Range(anim, defender_palette_remap, 0x20, 0x20);
@@ -1760,7 +1776,8 @@ namespace CMBTDRW1 {
      * It combines the world-to-screen coordinate transformation (multiplied by 20)
      * with local ship-specific centering offsets.
      */
-    void __cdecl Draw_Ship_Status(int16_t x, int16_t y, int16_t ship_idx) {
+    void Draw_Ship_Status(game::s_game& owner, int16_t x, int16_t y, int16_t ship_idx) {
+        const auto& world = owner.world;
         if (x < 0x14) {
             graphics::Fill(0xf, 0x17b, 0x66, 0x1c5, 0);
             s_animation_header* anim = (s_animation_header*)buffer::Buffer_Reload("combat.lbx", 0x2d, MOX::global_cache_seg);
@@ -1773,37 +1790,37 @@ namespace CMBTDRW1 {
 
         if (ship_idx == 0) {
             animate::Draw(x + 0x10, y + 0xf, MOX::combat_planet_seg2);
-            s_combat_data* planet_combat = &MOX::combat_data[0];
+            s_combat_data* planet_combat = &owner.Combat().combat_data[0];
 
-            if (planet_combat->owner != 8) {
+            if (planet_combat->owner.code != 8) {
                 char combat_text_segment[80];
                 char colony_status_text[80];
                 char value_text[12];
 
                 fonts::Set_Font_Style(0, &MOX::combat_green);
-                KEN::Ken_Get_Text_Message(0, combat_text_segment, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0, combat_text_segment, 0x50);
                 strlcpy(colony_status_text, combat_text_segment, sizeof(colony_status_text));
 
-                if (MOX::cmbt_colony_id == -1) {
+                if (owner.Combat().cmbt_colony_id == game::NO_COLONY) {
                     snprintf(value_text, sizeof(value_text), "%i", 0x23);
                 } else {
-                    snprintf(value_text, sizeof(value_text), "%i", MOX::colony[MOX::cmbt_colony_id].n_pops);
+                    snprintf(value_text, sizeof(value_text), "%i", world.colonies.at(owner.Combat().cmbt_colony_id).n_pops);
                 }
 
                 strlcat(colony_status_text, value_text, sizeof(colony_status_text));
                 strlcat(colony_status_text, "  ", sizeof(colony_status_text));
-                if (MOX::cmbt_colony_id != -1) {
-                    if (MOX::colony[MOX::cmbt_colony_id].military[1] > 0) {
-                        KEN::Ken_Get_Text_Message(1, combat_text_segment, 0x50);
+                if (owner.Combat().cmbt_colony_id != game::NO_COLONY) {
+                    if (world.colonies.at(owner.Combat().cmbt_colony_id).military[1] > 0) {
+                        KEN::Ken_Get_Text_Message(owner, 1, combat_text_segment, 0x50);
                         strlcat(colony_status_text, combat_text_segment, sizeof(colony_status_text));
-                        snprintf(value_text, sizeof(value_text), "%i", MOX::colony[MOX::cmbt_colony_id].military[1]);
+                        snprintf(value_text, sizeof(value_text), "%i", world.colonies.at(owner.Combat().cmbt_colony_id).military[1]);
                         strlcat(colony_status_text, value_text, sizeof(colony_status_text));
                         strlcat(colony_status_text, "  ", sizeof(colony_status_text));
                     }
-                    if (MOX::colony[MOX::cmbt_colony_id].military[0] > 0) {
-                        KEN::Ken_Get_Text_Message(2, combat_text_segment, 0x50);
+                    if (world.colonies.at(owner.Combat().cmbt_colony_id).military[0] > 0) {
+                        KEN::Ken_Get_Text_Message(owner, 2, combat_text_segment, 0x50);
                         strlcat(colony_status_text, combat_text_segment, sizeof(colony_status_text));
-                        snprintf(value_text, sizeof(value_text), "%i", MOX::colony[MOX::cmbt_colony_id].military[0]);
+                        snprintf(value_text, sizeof(value_text), "%i", world.colonies.at(owner.Combat().cmbt_colony_id).military[0]);
                         strlcat(colony_status_text, value_text, sizeof(colony_status_text));
                         strlcat(colony_status_text, "  ", sizeof(colony_status_text));
                     }
@@ -1812,35 +1829,35 @@ namespace CMBTDRW1 {
                 fonts::Print(x + 2, y + 0x48, colony_status_text);
                 colony_status_text[0] = '\0';
 
-                if (MOX::cmbt_colony_id != -1) {
+                if (owner.Combat().cmbt_colony_id != game::NO_COLONY) {
                     int16_t current_y = y + 4;
-                    if (MOX::colony[MOX::cmbt_colony_id].buildings[BUILDING_MISSILE_BASE] != 0) {
+                    if (world.colonies.at(owner.Combat().cmbt_colony_id).buildings[BUILDING_MISSILE_BASE] != 0) {
                         fonts::Print(x + 2, current_y, TECHDATA::buildings[BUILDING_MISSILE_BASE].name);
                         current_y += 7;
                     }
-                    if (MOX::colony[MOX::cmbt_colony_id].buildings[BUILDING_GROUND_BATTERIES] != 0) {
+                    if (world.colonies.at(owner.Combat().cmbt_colony_id).buildings[BUILDING_GROUND_BATTERIES] != 0) {
                         fonts::Print(x + 2, current_y, TECHDATA::buildings[BUILDING_GROUND_BATTERIES].name);
                         current_y += 7;
                     }
-                    if (MOX::colony[MOX::cmbt_colony_id].buildings[BUILDING_FIGHTER_GARRISON] != 0) {
+                    if (world.colonies.at(owner.Combat().cmbt_colony_id).buildings[BUILDING_FIGHTER_GARRISON] != 0) {
                         fonts::Print(x + 2, current_y, TECHDATA::buildings[BUILDING_FIGHTER_GARRISON].name);
                         current_y += 7;
                     }
-                    if (MOX::colony[MOX::cmbt_colony_id].buildings[BUILDING_STELLAR_CONVERTER] != 0) {
+                    if (world.colonies.at(owner.Combat().cmbt_colony_id).buildings[BUILDING_STELLAR_CONVERTER] != 0) {
                         fonts::Print(x + 2, current_y, TECHDATA::buildings[BUILDING_STELLAR_CONVERTER].name);
                     }
                 }
             }
         } else {
-            Draw_Ship_To_Bitmap(ship_idx, 0, 0, 0);
+            Draw_Ship_To_Bitmap(owner.Combat(), world, ship_idx, 0, 0, 0);
             bitmap::Create_Blank_Bitmap(0x62, 0x62, MOX::combat_bitmap);
 
             int16_t idx = ship_idx;
-            s_combat_data* ship = &MOX::combat_data[idx];
-            int8_t facing = MOX::combat_data[idx].facing_dir;
-            int8_t shield_type = MOX::combat_data[idx].shield_type;
-            uint16_t shield_current_hits = MOX::combat_data[idx].shield_current_hits;
-            int16_t current_speed = MOX::combat_data[idx].current_speed;
+            s_combat_data* ship = &owner.Combat().combat_data[idx];
+            int8_t facing = owner.Combat().combat_data[idx].facing_dir;
+            int8_t shield_type = owner.Combat().combat_data[idx].shield_type;
+            uint16_t shield_current_hits = owner.Combat().combat_data[idx].shield_current_hits;
+            int16_t current_speed = owner.Combat().combat_data[idx].current_speed;
             int32_t shield_quadrant = (int32_t)facing / 4;
             // Sprite placement groups exact cardinal facings with the preceding quadrant.
             int32_t facing_quadrant = ((int32_t)facing - 1) / 4;
@@ -2032,7 +2049,7 @@ namespace CMBTDRW1 {
                 }
 
                 bitmap::Mask_Out_Bitmap_With_Bitmap(0, 0, MOX::combat_bitmap, (s_animation_header*)MOX::shield_div_bitmap[facing_mod], 0);
-                Draw_Ship_To_Bitmap(ship_idx, 1, 0, 0);
+                Draw_Ship_To_Bitmap(owner.Combat(), world, ship_idx, 1, 0, 0);
 
                 int32_t dir2 = ((int32_t)facing - 1) / 4;
                 if (dir2 < 0) {
@@ -2056,51 +2073,51 @@ namespace CMBTDRW1 {
                 fonts::Set_Font_Style_Shadow_Down(1, &shadow_color);
 
                 char disabled_ship_text[80];
-                KEN::Ken_Get_Text_Message(0x47, disabled_ship_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x47, disabled_ship_text, 0x50);
                 fonts::Print_Centered(x + 45, y + 70, disabled_ship_text);
             }
         }
     }
 
-    void __cdecl Get_Ship_Center_Draw_XY(int16_t combat_idx, int16_t* x_out, int16_t* y_out) {
+    void Get_Ship_Center_Draw_XY(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t combat_idx, int16_t* x_out, int16_t* y_out) {
         int16_t offset_x;
         int16_t offset_y;
 
         // Retrieve ship-specific centering offsets based on ship image dimensions
-        COMBINIT::Ship_Center_Offsets(combat_idx, &offset_x, &offset_y);
+        COMBINIT::Ship_Center_Offsets(world, combat_state, combat_idx, &offset_x, &offset_y);
 
         // Calculate screen X coordinate: (world_x - viewport_x) * grid_size + local_offset
         // 0x14 is the grid cell size (20 pixels)
-        *x_out = (int16_t)(MOX::combat_data[combat_idx].x - MOX::cur_combat_x) * 20 + offset_x;
+        *x_out = (int16_t)(combat_state.combat_data[combat_idx].x - MOX::cur_combat_x) * 20 + offset_x;
 
         // Calculate screen Y coordinate: (world_y - viewport_y) * grid_size + local_offset
-        *y_out = (int16_t)(MOX::combat_data[combat_idx].y - MOX::cur_combat_y) * 20 + offset_y;
+        *y_out = (int16_t)(combat_state.combat_data[combat_idx].y - MOX::cur_combat_y) * 20 + offset_y;
     }
 
-    void __cdecl Draw_Retreating_Ship(int16_t ship_idx) {
-        int8_t owner = MOX::combat_data[ship_idx].owner;
-        int16_t facing = (MOX::combat_attacker_player == owner) ? 8 : 0;
-        int16_t x_offset = (MOX::combat_attacker_player == owner) ? 28 : 31;
+    void Draw_Retreating_Ship(game::s_game& game_owner, int16_t ship_idx) {
+        int8_t owner = game_owner.Combat().combat_data[ship_idx].owner.code;
+        int16_t facing = (game_owner.Combat().attacking_faction.code == owner) ? 8 : 0;
+        int16_t x_offset = (game_owner.Combat().attacking_faction.code == owner) ? 28 : 31;
 
         int16_t move_step_fast = x_offset / 3;
         int16_t move_step_slow = x_offset / 4 + 1;
         int16_t retreat_offset_x = 0;
         int16_t frame_step = 1;
 
-        COMBINIT::Snap_Center_Combat_Screen(MOX::combat_data[ship_idx].x, MOX::combat_data[ship_idx].y);
+        COMBINIT::Snap_Center_Combat_Screen(game_owner, game_owner.Combat().combat_data[ship_idx].x, game_owner.Combat().combat_data[ship_idx].y);
 
         int16_t ship_center_x;
         int16_t ship_center_y;
-        Get_Ship_Center_Draw_XY(ship_idx, &ship_center_x, &ship_center_y);
+        Get_Ship_Center_Draw_XY(game_owner.Combat(), game_owner.world, ship_idx, &ship_center_x, &ship_center_y);
 
-        int16_t base_x = MOX::combat_data[ship_idx].x * 20;
-        int16_t base_y = MOX::combat_data[ship_idx].y * 20;
+        int16_t base_x = game_owner.Combat().combat_data[ship_idx].x * 20;
+        int16_t base_y = game_owner.Combat().combat_data[ship_idx].y * 20;
 
-        if (MOX::combat_data[ship_idx].facing_dir != facing) {
-            CMBTMOV1::Rotate_Ship(ship_idx, facing, MOX::cur_combat_x * -20 + base_x, MOX::cur_combat_y * -20 + base_y);
+        if (game_owner.Combat().combat_data[ship_idx].facing_dir != facing) {
+            CMBTMOV1::Rotate_Ship(game_owner, ship_idx, facing, MOX::cur_combat_x * -20 + base_x, MOX::cur_combat_y * -20 + base_y);
         }
 
-        if (!COMBAT1::Validate_Retreating_Ship(ship_idx)) {
+        if (!COMBAT1::Validate_Retreating_Ship(game_owner.Combat(), game_owner.world, ship_idx)) {
             return;
         }
 
@@ -2111,16 +2128,16 @@ namespace CMBTDRW1 {
 
         int16_t ship_actual_width;
         int16_t ship_actual_height;
-        Get_Ship_Actual_Size(ship_idx, &ship_actual_width, &ship_actual_height);
+        Get_Ship_Actual_Size(game_owner.Combat(), game_owner.world, ship_idx, &ship_actual_width, &ship_actual_height);
 
         MOX::dont_draw_ship = ship_idx;
 
-        Get_Ship_Center_Draw_XY(ship_idx, &ship_center_x, &ship_center_y);
+            Get_Ship_Center_Draw_XY(game_owner.Combat(), game_owner.world, ship_idx, &ship_center_x, &ship_center_y);
 
         video::Set_Page_Off();
 
         int16_t draw_x;
-        if (MOX::combat_attacker_player == owner) {
+        if (game_owner.Combat().attacking_faction.code == owner) {
             draw_x = ship_center_x - (ship_actual_width / 2) - x_offset - effect_width;
         } else {
             draw_x = ship_center_x + (ship_actual_width / 2) + x_offset;
@@ -2146,7 +2163,7 @@ namespace CMBTDRW1 {
         MISC::Save_Window_Status(&window_status);
 
         int16_t x1, y1, x2, y2;
-        if (MOX::combat_attacker_player == owner) {
+        if (game_owner.Combat().attacking_faction.code == owner) {
             x1 = draw_x + 0x21;
             y1 = draw_y + 0x35;
             x2 = ship_center_x + ship_actual_width;
@@ -2159,7 +2176,7 @@ namespace CMBTDRW1 {
         }
 
         int32_t sound_id = ERICNET::Mox_Play_Sound(52 /* 0x34 */);
-        sound::Pitch_Bend_Sound(sound_id, (2 - MOX::combat_data[ship_idx].size_class) * 2500);
+        sound::Pitch_Bend_Sound(sound_id, (2 - game_owner.Combat().combat_data[ship_idx].size_class) * 2500);
 
         if (MOX::speedx2_flag == 1 || MOX::net_flag != 0) {
             frame_step = 3;
@@ -2171,7 +2188,7 @@ namespace CMBTDRW1 {
                 step *= frame_step;
 
                 timer::Mark_Time();
-                Draw_Main_Combat_Screen();
+                Draw_Main_Combat_Screen(game_owner);
                 video::Clip_On();
                 graphics::Set_Window(0, 0, 0x27F, 0x15E);
 
@@ -2180,12 +2197,12 @@ namespace CMBTDRW1 {
                 animate::Draw(draw_x, draw_y, effect_seg);
 
                 graphics::Set_Window(x1, y1, x2, y2);
-                Draw_Ship(ship_idx, MOX::cur_combat_x * -20 + retreat_offset_x + base_x, MOX::cur_combat_y * -20 + base_y);
+                Draw_Ship(game_owner.Combat(), game_owner.world, ship_idx, MOX::cur_combat_x * -20 + retreat_offset_x + base_x, MOX::cur_combat_y * -20 + base_y);
 
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(game_owner);
                 timer::Release_Time(1);
 
-                if (MOX::combat_attacker_player == owner) {
+                if (game_owner.Combat().attacking_faction.code == owner) {
                     retreat_offset_x -= step;
                 } else {
                     retreat_offset_x += step;
@@ -2196,11 +2213,11 @@ namespace CMBTDRW1 {
         MISC::Restore_Window_Status(window_status);
     }
 
-    void __cdecl Draw_Ship(int16_t ship_idx, int16_t draw_x, int16_t draw_y) {
+    void Draw_Ship(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t draw_x, int16_t draw_y) {
         int16_t frame_lookup[4] = {1, 2, 3, 2};
         const int16_t ship_frame_stride = 4;
         int16_t frame_idx;
-        uint8_t previous_owner = MOX::combat_data[ship_idx].previous_owner;
+        uint8_t previous_owner = combat_state.combat_data[ship_idx].previous_owner.code;
 
         if (previous_owner <= 9) {
             frame_idx = frame_lookup[((MOX::ship_frame / 2) + ship_idx) % 4];
@@ -2209,19 +2226,19 @@ namespace CMBTDRW1 {
         }
 
         int16_t x_offset, y_offset;
-        Get_Draw_Ship_Offsets(ship_idx, &x_offset, &y_offset);
+        Get_Draw_Ship_Offsets(combat_state, world, ship_idx, &x_offset, &y_offset);
 
         if (ship_idx == 0) {
-            animate::Draw((MOX::combat_data[0].x - MOX::cur_combat_x) * 20 + x_offset,
-                (MOX::combat_data[0].y - MOX::cur_combat_y) * 20 + y_offset,
+            animate::Draw((combat_state.combat_data[0].x - MOX::cur_combat_x) * 20 + x_offset,
+                (combat_state.combat_data[0].y - MOX::cur_combat_y) * 20 + y_offset,
                 MOX::combat_planet_seg);
-            COMBINIT::Ship_Center_Offsets(0, &draw_x, &draw_y);
+            COMBINIT::Ship_Center_Offsets(world, combat_state, 0, &draw_x, &draw_y);
             return;
         }
 
-        int8_t facing_dir = MOX::combat_data[ship_idx].facing_dir;
-        s_animation_header* anim = MOX::combat_data[ship_idx].ship_image_seg;
-        int8_t owner = MOX::combat_data[ship_idx].owner;
+        int8_t facing_dir = combat_state.combat_data[ship_idx].facing_dir;
+        s_animation_header* anim = combat_state.combat_data[ship_idx].ship_image_seg;
+        int8_t owner = combat_state.combat_data[ship_idx].owner.code;
 
         if (anim == nullptr || previous_owner != owner) {
             uint8_t attacker_palette_remap[32];
@@ -2233,22 +2250,22 @@ namespace CMBTDRW1 {
 
             char lbx_name[12];
             int16_t picture_num;
-            if (previous_owner < MAX_PLAYERS && MOX::combat_data[ship_idx].picture_num != 44 /* 0x2c */) {
+            if (previous_owner < MAX_PLAYERS && combat_state.combat_data[ship_idx].picture_num != 44 /* 0x2c */) {
                 strlcpy(lbx_name, "cmbtshp.lbx", sizeof(lbx_name));
-                int16_t color = MOX::player[previous_owner].color;
-                picture_num = color * 45 + MOX::combat_data[ship_idx].picture_num;
+                int16_t color = world.players[previous_owner].color;
+                picture_num = color * 45 + combat_state.combat_data[ship_idx].picture_num;
             } else {
                 strlcpy(lbx_name, "monster.lbx", sizeof(lbx_name));
-                if (MOX::combat_data[ship_idx].picture_num == 44 /* 0x2c */) {
+                if (combat_state.combat_data[ship_idx].picture_num == 44 /* 0x2c */) {
                     picture_num = 25; /* 0x19 */
                 } else {
-                    picture_num = MOX::combat_data[ship_idx].picture_num;
+                    picture_num = combat_state.combat_data[ship_idx].picture_num;
                 }
             }
 
             anim = (s_animation_header*)buffer::Buffer_Reload(lbx_name, picture_num, MOX::global_cache_seg);
 
-            if (owner == MOX::combat_attacker_player) {
+            if (owner == combat_state.attacking_faction.code) {
                 replace::Replace_Color_Range(anim, attacker_palette_remap, 96 /* 0x60 */, 32 /* 0x20 */);
             } else {
                 replace::Replace_Color_Range(anim, defender_palette_remap, 32 /* 0x20 */, 32 /* 0x20 */);
@@ -2262,9 +2279,9 @@ namespace CMBTDRW1 {
 
         switch (quadrant) {
             case 0: {
-                int16_t done = CMBTFIR2::Combat_Ship_Done(ship_idx);
+                int16_t done = CMBTFIR2::Combat_Ship_Done(combat_state, ship_idx);
                 int16_t draw_frame;
-                if (done == 0 && MOX::combat_data[ship_idx].is_captured == 0) {
+                if (done == 0 && combat_state.combat_data[ship_idx].is_captured == 0) {
                     draw_frame = ship_frame_stride * facing_dir + frame_idx;
                 } else {
                     draw_frame = ship_frame_stride * facing_dir;
@@ -2274,9 +2291,9 @@ namespace CMBTDRW1 {
                 break;
             }
             case 1: {
-                int16_t done = CMBTFIR2::Combat_Ship_Done(ship_idx);
+                int16_t done = CMBTFIR2::Combat_Ship_Done(combat_state, ship_idx);
                 int16_t draw_frame;
-                if (done == 0 && MOX::combat_data[ship_idx].is_captured == 0) {
+                if (done == 0 && combat_state.combat_data[ship_idx].is_captured == 0) {
                     draw_frame = ship_frame_stride * (8 - facing_dir) + frame_idx;
                 } else {
                     draw_frame = ship_frame_stride * (8 - facing_dir);
@@ -2287,9 +2304,9 @@ namespace CMBTDRW1 {
                 break;
             }
             case 2: {
-                int16_t done = CMBTFIR2::Combat_Ship_Done(ship_idx);
+                int16_t done = CMBTFIR2::Combat_Ship_Done(combat_state, ship_idx);
                 int16_t draw_frame;
-                if (done == 0 && MOX::combat_data[ship_idx].is_captured == 0) {
+                if (done == 0 && combat_state.combat_data[ship_idx].is_captured == 0) {
                     draw_frame = ship_frame_stride * (facing_dir - 8) + frame_idx;
                 } else {
                     draw_frame = ship_frame_stride * (facing_dir - 8);
@@ -2301,9 +2318,9 @@ namespace CMBTDRW1 {
                 break;
             }
             case 3: {
-                int16_t done = CMBTFIR2::Combat_Ship_Done(ship_idx);
+                int16_t done = CMBTFIR2::Combat_Ship_Done(combat_state, ship_idx);
                 int16_t draw_frame;
-                if (done == 0 && MOX::combat_data[ship_idx].is_captured == 0) {
+                if (done == 0 && combat_state.combat_data[ship_idx].is_captured == 0) {
                     draw_frame = ship_frame_stride * (16 - facing_dir) + frame_idx;
                 } else {
                     draw_frame = ship_frame_stride * (16 - facing_dir);
@@ -2315,11 +2332,11 @@ namespace CMBTDRW1 {
             }
         }
 
-        uint8_t status_flag = MOX::combat_data[ship_idx].special_status_flag;
+        uint8_t status_flag = combat_state.combat_data[ship_idx].special_status_flag;
         if (status_flag == 4) {
             if (MOX::game_type == 1 ||
-                (MOX::cur_ship >= 0 && MOX::cur_ship < MOX::combat_total_ship_count &&
-                    MOX::combat_data[MOX::cur_ship].owner == MOX::PLAYER_NUM)) {
+                (combat_state.cur_ship >= 0 && combat_state.cur_ship < combat_state.combat_total_ship_count &&
+                    combat_state.combat_data[combat_state.cur_ship].owner.code == legacy_world::Encode_Player_Slot(MOX::local_player))) {
                 bitmap::Outline_Bitmap(MOX::ship_bitmap, MOX::draw_ship_bitmap, 5, 0);
                 bitmap::Mask_Out_Bitmap_With_Bitmap(0, 0, MOX::ship_bitmap, MOX::draw_ship_bitmap, 0);
                 animate::Draw(x_offset + draw_x, y_offset + draw_y, MOX::ship_bitmap);
@@ -2332,35 +2349,35 @@ namespace CMBTDRW1 {
             Plasma_Darken(MOX::draw_ship_bitmap, val, 3);
         }
 
-        if (MOX::combat_data[ship_idx].reflected_damage_pool > 0 &&
-            !CMBTMOV1::Ship_Is_In_Stasis(ship_idx) &&
-            !CMBTMOV1::Ship_In_Black_Hole(ship_idx) &&
-            MOX::combat_data[ship_idx].plasma_web_damage == 0) {
-            CMBTFIRE::Draw_Energy_Absorber(ship_idx, draw_x, draw_y);
+        if (combat_state.combat_data[ship_idx].reflected_damage_pool > 0 &&
+            !CMBTMOV1::Ship_Is_In_Stasis(combat_state, ship_idx) &&
+            !CMBTMOV1::Ship_In_Black_Hole(combat_state, ship_idx) &&
+            combat_state.combat_data[ship_idx].plasma_web_damage == 0) {
+            CMBTFIRE::Draw_Energy_Absorber(combat_state, world, ship_idx, draw_x, draw_y);
         }
 
         animate::Draw(x_offset + draw_x, y_offset + draw_y, MOX::draw_ship_bitmap);
 
-        if (CMBTMOV1::Ship_Is_In_Stasis(ship_idx)) {
-            CMBTSPEC::Draw_Stasis_Ball(ship_idx, 100, 0, 0);
+        if (CMBTMOV1::Ship_Is_In_Stasis(combat_state, ship_idx)) {
+            CMBTSPEC::Draw_Stasis_Ball(combat_state, world, ship_idx, 100, 0, 0);
             return;
         }
 
-        if (MOX::combat_data[ship_idx].plasma_web_damage > 0) {
-            CMBTSPEC::Draw_Plasma_Web(ship_idx, draw_x, draw_y);
+        if (combat_state.combat_data[ship_idx].plasma_web_damage > 0) {
+            CMBTSPEC::Draw_Plasma_Web(combat_state, world, ship_idx, draw_x, draw_y);
             return;
         }
 
-        if (CMBTMOV1::Ship_In_Black_Hole(ship_idx)) {
-            CMBTFIRE::Draw_BHG(ship_idx, 0, 0);
+        if (CMBTMOV1::Ship_In_Black_Hole(combat_state, ship_idx)) {
+            CMBTFIRE::Draw_BHG(combat_state, world, ship_idx, 0, 0);
         }
     }
 
-    void __cdecl Get_Ship_Actual_Size(int16_t ship_id, int16_t* width, int16_t* height) {
+    void Get_Ship_Actual_Size(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_id, int16_t* width, int16_t* height) {
         int16_t x_offset;
         int16_t y_offset;
 
-        CMBTDRW1::Draw_Ship_To_Bitmap(ship_id, 0, 0, 0);
+        CMBTDRW1::Draw_Ship_To_Bitmap(combat_state, world, ship_id, 0, 0, 0);
 
         bitmap::Get_Bitmap_Actual_Size(
             MOX::draw_ship_bitmap,
@@ -2538,23 +2555,23 @@ namespace CMBTDRW1 {
         }
     }
 
-    void __cdecl Draw_Bombs(int16_t attacker_idx, int16_t target_idx, int16_t weapon_id, int16_t damage) {
+    void Draw_Bombs(game::s_game& owner, int16_t attacker_idx, int16_t target_idx, int16_t weapon_id, int16_t damage) {
         bool is_bio = (TECHDATA::weapons[weapon_id].natural_mods & WEAPON_NATURAL_FLAG_BIOLOGICAL) != 0;
-        bool has_transporter = COMBINIT::Does_Combat_Ship_Have_Special(attacker_idx, SPECIAL_TRANSPORTERS) != 0;
+        bool has_transporter = COMBINIT::Does_Combat_Ship_Have_Special(owner.Combat(), attacker_idx, SPECIAL_TRANSPORTERS) != 0;
         int16_t speed = (MOX::speedx2_flag != 0 || MOX::net_flag != 0) ? 12 : 6;
 
-        if (Ship_Completely_On_Screen(attacker_idx) == 0) {
-            COMBINIT::Snap_Center_Combat_Screen(MOX::combat_data[attacker_idx].x, MOX::combat_data[attacker_idx].y);
+        if (Ship_Completely_On_Screen(owner.Combat(), owner.world, attacker_idx) == 0) {
+            COMBINIT::Snap_Center_Combat_Screen(owner, owner.Combat().combat_data[attacker_idx].x, owner.Combat().combat_data[attacker_idx].y);
         }
 
         int16_t target_x, target_y;
-        Get_Ship_Center_Draw_XY(target_idx, &target_x, &target_y);
+        Get_Ship_Center_Draw_XY(owner.Combat(), owner.world, target_idx, &target_x, &target_y);
 
         int16_t start_x, start_y;
         if (has_transporter) {
             int16_t mid_x = animate::Get_Width(MOX::combat_planet_seg) / 2;
             int16_t mid_y = animate::Get_Height(MOX::combat_planet_seg) / 2;
-            Get_Ship_Center_Draw_XY(attacker_idx, &start_x, &start_y);
+            Get_Ship_Center_Draw_XY(owner.Combat(), owner.world, attacker_idx, &start_x, &start_y);
 
             int16_t range = special::Range(start_x, start_y, target_x, target_y);
             int32_t limit_sq = (int32_t)mid_x * mid_x + (int32_t)mid_y * mid_y + 3600;
@@ -2565,23 +2582,23 @@ namespace CMBTDRW1 {
                     range = special::Range(start_x, start_y, target_x, target_y);
                 } while ((int32_t)range * range > limit_sq);
             }
-            CMBTSPEC::Draw_Transporter_Bomb_Beam(attacker_idx, start_x, start_y);
+            CMBTSPEC::Draw_Transporter_Bomb_Beam(owner, attacker_idx, start_x, start_y);
         } else {
-            Get_Ship_Center_Draw_XY(attacker_idx, &start_x, &start_y);
+            Get_Ship_Center_Draw_XY(owner.Combat(), owner.world, attacker_idx, &start_x, &start_y);
         }
 
         int16_t facing = CMBTMOV1::Get_Facing(start_x, start_y, target_x, target_y);
         int32_t projectile_entry = facing + (is_bio ? 160 /* 0xA0 */ : 144 /* 0x90 */);
 
         video::Set_Page_Back();
-        Full_Draw_Combat_Screen();
+        Full_Draw_Combat_Screen(owner);
 
         int16_t curr_x = start_x;
         int16_t curr_y = start_y;
         while (curr_x != target_x || curr_y != target_y) {
             timer::Mark_Time();
             video::Set_Page_Off();
-            Draw_Main_Combat_Screen();
+            Draw_Main_Combat_Screen(owner);
             graphics::Set_Window(0, 0, 639 /* 0x27F */, 350 /* 0x15E */);
             video::Clip_On();
 
@@ -2590,7 +2607,7 @@ namespace CMBTDRW1 {
             s_animation_header* projectile_anim = (s_animation_header*)buffer::Buffer_Reload("cmbtmisl.lbx", projectile_entry, MOX::global_cache_seg);
             animate::Draw(curr_x - 17, curr_y - 17, projectile_anim);
 
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             timer::Release_Time(1);
         }
 
@@ -2607,7 +2624,7 @@ namespace CMBTDRW1 {
         for (int16_t i = 0; i < frame_count; ++i) {
             timer::Mark_Time();
             video::Set_Page_Off();
-            Draw_Main_Combat_Screen();
+            Draw_Main_Combat_Screen(owner);
             graphics::Set_Window(0, 0, 639 /* 0x27F */, 350 /* 0x15E */);
             video::Clip_On();
 
@@ -2616,11 +2633,11 @@ namespace CMBTDRW1 {
             animate::Draw(target_x - 12, target_y - 12, explosion_anim);
 
             BEAMS::Draw_Damage_Message_Queue();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             timer::Release_Time(1);
         }
 
-        BEAMS::Draw_Damage_Message_Queue_Until_Done();
+        BEAMS::Draw_Damage_Message_Queue_Until_Done(owner);
         sound::Fadeout_Sound(sound_handle, 10);
     }
 
@@ -2632,8 +2649,8 @@ namespace CMBTDRW1 {
         }
     }
 
-    static void Copy_Crew_Quality_Without_Parenthetical(char* out_text, size_t out_text_size, int32_t crew_quality) {
-        strlcpy(out_text, CMBTDRW1::Crew_Quality_String(crew_quality), out_text_size);
+    static void Copy_Crew_Quality_Without_Parenthetical(game::s_game& owner, char* out_text, size_t out_text_size, int32_t crew_quality) {
+        strlcpy(out_text, CMBTDRW1::Crew_Quality_String(owner, crew_quality), out_text_size);
         char* paren = strchr(out_text, '(');
         if (paren != nullptr) {
             *paren = '\0';
@@ -2673,16 +2690,17 @@ namespace CMBTDRW1 {
             placeholder + 2);
     }
 
-    int32_t Ship_View_FTL_Speed(s_combat_data& ship) {
-        if (ship.ship_idx < 0) {
+    int32_t Ship_View_FTL_Speed(const game::s_game_state& world, s_combat_data& ship) {
+        if (ship.ship_id == game::NO_SHIP) {
             return 0;
         }
-        return SHIPMOVE::Effective_FTL_Speed(
+        return SHIPMOVE::Effective_FTL_Speed(world,
             ship.owner, ship.ftl_type,
             struct_::Test_Bit_Field(ship.special_device_flags, SPECIAL_PHASE_SHIFTER) != 0);
     }
 
-    void __cdecl Combat_Draw_View_Ship(void) {
+    void __cdecl Combat_Draw_View_Ship(game::s_game& owner) {
+        const auto& world = owner.world;
         char message_text[0x50];
         char line_text[0x100];
         char quantity_text[0x100];
@@ -2723,7 +2741,7 @@ namespace CMBTDRW1 {
         const bool show_drive_hits =
             (subject == Combat_View_Subject::Strategic_Ship ||
                 subject == Combat_View_Subject::Tactical_Ship) &&
-            MOX::global_combat_data.ship_idx >= 0 &&
+            world.ships.contains(MOX::global_combat_data.ship_id) &&
             MOX::global_combat_data.ftl_type > DRIVE_NO_DRIVE;
         const bool show_subsystem_hits =
             subject == Combat_View_Subject::Strategic_Ship ||
@@ -2758,7 +2776,7 @@ namespace CMBTDRW1 {
                 0,
                 panel_color);
 
-            if (MOX::global_combat_data.owner < MAX_PLAYERS) {
+            if (MOX::global_combat_data.owner.code < MAX_PLAYERS) {
                 graphics::Interlaced_Fill(
                     view_x + 0xEC,
                     view_y + 0x1A,
@@ -2786,11 +2804,11 @@ namespace CMBTDRW1 {
             text_colors.colors[6] = CMBTDRW1::green[4];
             text_colors.colors[7] = CMBTDRW1::green[4];
 
-            CMBTDRW1::Draw_Ship_Status((int16_t)(view_x + 0x0A), (int16_t)(view_y + 0x18), MOX::ship_data_id);
+            CMBTDRW1::Draw_Ship_Status(owner, (int16_t)(view_x + 0x0A), (int16_t)(view_y + 0x18), MOX::ship_data_id);
 
-            player_idx = MOX::global_combat_data.owner;
+            player_idx = MOX::global_combat_data.owner.code;
             if (player_idx < 9) {
-                if (MOX::global_combat_data.officer_idx == -1) {
+                if (MOX::global_combat_data.officer_id == game::NO_LEADER) {
                     if (player_idx < MAX_PLAYERS) {
                         animate::Draw(view_x + 0xF6, view_y + 0x27, (s_animation_header*)MOX::detail_fleet_icon_seg);
                     }
@@ -2835,7 +2853,7 @@ namespace CMBTDRW1 {
                 0,
                 panel_color);
 
-            if (MOX::global_combat_data.owner < MAX_PLAYERS) {
+            if (MOX::global_combat_data.owner.code < MAX_PLAYERS) {
                 graphics::Interlaced_Fill(
                     view_x + 0xEC,
                     view_y + 0x1A,
@@ -2863,10 +2881,10 @@ namespace CMBTDRW1 {
             text_colors.colors[6] = CMBTDRW1::green[4];
             text_colors.colors[7] = CMBTDRW1::green[4];
 
-            CMBTDRW1::Remap_Draw_Ship_Status(static_cast<int16_t>(view_x + 0x0A), static_cast<int16_t>(view_y + 0x18));
+            CMBTDRW1::Remap_Draw_Ship_Status(world, static_cast<int16_t>(view_x + 0x0A), static_cast<int16_t>(view_y + 0x18));
 
-            if (MOX::global_combat_data.owner < MAX_PLAYERS) {
-                if (MOX::global_combat_data.officer_idx == -1) {
+            if (MOX::global_combat_data.owner.code < MAX_PLAYERS) {
+                if (MOX::global_combat_data.officer_id == game::NO_LEADER) {
                     animate::Remap_Draw(view_x + 0xF6, view_y + 0x27, (s_animation_header*)MOX::detail_fleet_icon_seg);
                 } else {
                     animate::Draw(view_x + 0xEC, view_y + 0x16, (s_animation_header*)MOX::detail_fleet_icon_seg);
@@ -2876,7 +2894,7 @@ namespace CMBTDRW1 {
 
         fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
 
-        KEN::Ken_Get_Text_Message(8, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 8, message_text, 0x50);
         row_y = static_cast<int16_t>(view_y + 0x1A);
         fonts::Print_Centered(view_x + 0xA7, row_y, message_text);
 
@@ -2893,29 +2911,29 @@ namespace CMBTDRW1 {
         fonts::Set_Font_Style_Shadow_Down(1, &text_colors);
 
         row_y = static_cast<int16_t>(row_y + 0x0F);
-        KEN::Ken_Get_Text_Message(9, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 9, message_text, 0x50);
         fonts::Print(view_x + 0x6F, row_y, message_text);
 
         Build_Signed_Bonus_String(line_text, sizeof(line_text), MOX::global_combat_data.tac_val_attack);
         fonts::Print_Right(view_x + 0xD6, row_y, line_text);
 
         row_y = static_cast<int16_t>(row_y + 0x0C);
-        KEN::Ken_Get_Text_Message(10, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 10, message_text, 0x50);
         fonts::Print(view_x + 0x6F, row_y, message_text);
 
         Build_Signed_Bonus_String(line_text, sizeof(line_text), MOX::global_combat_data.tac_val_defense);
         fonts::Print_Right(view_x + 0xD6, row_y, line_text);
 
         row_y = static_cast<int16_t>(row_y + 0x0C);
-        KEN::Ken_Get_Text_Message(11, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 11, message_text, 0x50);
         fonts::Print(view_x + 0x6F, row_y, message_text);
 
         snprintf(line_text, sizeof(line_text), "%d%s", static_cast<int32_t>(MOX::global_combat_data.tac_val_evade), "%");
         fonts::Print_Right(view_x + 0xD6, row_y, line_text);
 
-        if (static_cast<uint8_t>(MOX::global_combat_data.owner) < NONPLAYER_SHIP_TYPE_GUARDIAN) {
+        if (static_cast<uint8_t>(MOX::global_combat_data.owner.code) < NONPLAYER_SHIP_TYPE_GUARDIAN) {
             fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
-            Copy_Crew_Quality_Without_Parenthetical(
+            Copy_Crew_Quality_Without_Parenthetical(owner,
                 line_text,
                 sizeof(line_text),
                 static_cast<int32_t>(MOX::global_combat_data.crew_quality));
@@ -2924,7 +2942,7 @@ namespace CMBTDRW1 {
 
         row_y = static_cast<int16_t>(row_y + 0x20);
         if (!is_planet && MOX::global_combat_data.marine_count != 0xFF) {
-            KEN::Ken_Get_Text_Message(12, message_text, 0x50);
+            KEN::Ken_Get_Text_Message(owner, 12, message_text, 0x50);
             fonts::Print(view_x + 0x6F, row_y, message_text);
             fonts::Print_Integer_Right(
                 view_x + 0xD6,
@@ -2945,7 +2963,7 @@ namespace CMBTDRW1 {
             fonts::Set_Font_Style_Shadow_Down(4, &damaged_colors);
             fonts::Set_Outline_Color(0, 1);
 
-            KEN::Ken_Get_Text_Message(13, message_text, 0x50);
+            KEN::Ken_Get_Text_Message(owner, 13, message_text, 0x50);
             fonts::Print(left_panel_x, view_y + 0x03, message_text);
             fonts::Print_Right(view_x + 0x143, view_y + 0x03, message_text);
         }
@@ -2960,7 +2978,7 @@ namespace CMBTDRW1 {
 
         fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
 
-        KEN::Ken_Get_Text_Message(
+        KEN::Ken_Get_Text_Message(owner,
             uses_standard_layout ? 14 : 0x57,
             message_text,
             0x50);
@@ -2985,7 +3003,7 @@ namespace CMBTDRW1 {
         if (uses_standard_layout) {
             fonts::Print(right_panel_x, row_y, TECHDATA::armor[MOX::global_combat_data.armor_type].name);
         } else {
-            KEN::Ken_Get_Text_Message(0x58, message_text, 0x50);
+            KEN::Ken_Get_Text_Message(owner, 0x58, message_text, 0x50);
             fonts::Print(right_panel_x, row_y, message_text);
         }
 
@@ -3010,8 +3028,8 @@ namespace CMBTDRW1 {
         fonts::Set_Font_Style_Shadow_Down(1, &text_colors);
 
         if (uses_standard_layout) {
-            KEN::Ken_Get_Text_Message(15, message_text, 0x50);
-            const int32_t ftl_speed = is_planet ? 0 : Ship_View_FTL_Speed(MOX::global_combat_data);
+            KEN::Ken_Get_Text_Message(owner, 15, message_text, 0x50);
+            const int32_t ftl_speed = is_planet ? 0 : Ship_View_FTL_Speed(world, MOX::global_combat_data);
             snprintf(
                 line_text,
                 sizeof(line_text),
@@ -3023,7 +3041,7 @@ namespace CMBTDRW1 {
         }
 
         if (!is_planet) {
-            KEN::Ken_Get_Text_Message(0x59, message_text, 0x50);
+            KEN::Ken_Get_Text_Message(owner, 0x59, message_text, 0x50);
             snprintf(
                 line_text,
                 sizeof(line_text),
@@ -3032,7 +3050,7 @@ namespace CMBTDRW1 {
                     static_cast<int32_t>(MOX::global_combat_data.structure_damage),
                 static_cast<int32_t>(MOX::global_combat_data.structure_max));
         } else {
-            const int16_t best_armor = INITSHIP::Best_Armor(MOX::combat_data->owner);
+            const int16_t best_armor = INITSHIP::Best_Armor(world, owner.Combat().combat_data->owner);
             snprintf(
                 line_text,
                 sizeof(line_text),
@@ -3042,7 +3060,7 @@ namespace CMBTDRW1 {
                     TECHDATA::armor[best_armor].ships_bonus)),
                 " ",
                 [&]() -> const char* {
-                    KEN::Ken_Get_Text_Message(16, message_text, 0x50);
+                    KEN::Ken_Get_Text_Message(owner, 16, message_text, 0x50);
                     return message_text;
                 }());
         }
@@ -3053,7 +3071,7 @@ namespace CMBTDRW1 {
             row_y = static_cast<int16_t>(row_y + 0x0C);
         }
 
-        KEN::Ken_Get_Text_Message(17, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 17, message_text, 0x50);
         snprintf(
             line_text,
             sizeof(line_text),
@@ -3065,7 +3083,7 @@ namespace CMBTDRW1 {
 
         if (uses_standard_layout) {
             if (is_planet) {
-                KEN::Ken_Get_Text_Message(0x14, line_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x14, line_text, 0x50);
                 fonts::Print(
                     right_value_x + fonts::Get_String_Width("^ "),
                     row_y,
@@ -3075,7 +3093,7 @@ namespace CMBTDRW1 {
                 if (subject != Combat_View_Subject::Strategic_Combat_Ship) {
                     s_combat_data* ship = &MOX::global_combat_data;
                     const int16_t hull_index =
-                        COMBINIT::Is_Combat_Satellite(ship)
+                        COMBINIT::Is_Combat_Satellite(owner.Combat(), ship)
                         ? COMBINIT::Combat_Satellite_Hull_Class(ship)
                         : ship->size_class;
                     armor_total = TECHDATA::hull_data[hull_index].armor_hp;
@@ -3092,7 +3110,7 @@ namespace CMBTDRW1 {
                     }
                 }
 
-                KEN::Ken_Get_Text_Message(0x5B, message_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x5B, message_text, 0x50);
                 snprintf(
                     line_text,
                     sizeof(line_text),
@@ -3109,7 +3127,7 @@ namespace CMBTDRW1 {
 
         if (uses_standard_layout) {
             fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
-            KEN::Ken_Get_Text_Message(0x15, message_text, 0x50);
+            KEN::Ken_Get_Text_Message(owner, 0x15, message_text, 0x50);
             fonts::Print(left_panel_x, row_y, message_text);
 
             fonts::Set_Font_Style_Shadow_Down(1, &text_colors);
@@ -3176,7 +3194,7 @@ namespace CMBTDRW1 {
 
             fonts::Set_Font_Style_Shadow_Down(1, &text_colors);
             if (MOX::global_combat_data.computer_current_hits > 0) {
-                KEN::Ken_Get_Text_Message(0x16, message_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x16, message_text, 0x50);
                 snprintf(
                     line_text,
                     sizeof(line_text),
@@ -3185,7 +3203,7 @@ namespace CMBTDRW1 {
                         TECHDATA::computers[MOX::global_combat_data.computer_type].bonus));
                 fonts::Print(left_value_x, row_y, line_text);
             } else {
-                KEN::Ken_Get_Text_Message(0x17, message_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x17, message_text, 0x50);
                 fonts::Print(left_value_x, row_y, message_text);
             }
 
@@ -3211,16 +3229,16 @@ namespace CMBTDRW1 {
                     Weakest_Shield_Arc(),
                     maximum);
             } else {
-                KEN::Ken_Get_Text_Message(0x18, message_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x18, message_text, 0x50);
                 int32_t shield_strength = MOX::global_combat_data.shield_arc_max;
                 if (is_planet) {
-                    if (MOX::global_combat_data.owner == NONPLAYER_SHIP_TYPE_ANTARAN) {
+                    if (MOX::global_combat_data.owner.code == NONPLAYER_SHIP_TYPE_ANTARAN) {
                         shield_strength = 0;
-                    } else if (CMBTFIRE::Does_Combat_Planet_Have_Defenses() != 0 &&
-                        COMBINIT::Does_Combat_Ship_Have_Special(
+                    } else if (CMBTFIRE::Combat_Planet_Defenses(world, owner.Combat()) != 0 &&
+                        COMBINIT::Does_Combat_Ship_Have_Special(owner.Combat(),
                             0, SPECIAL_DAMPER_FIELD) == 0) {
                         const int16_t shield_type =
-                            INITSHIP::Best_Ship_Shield(MOX::global_combat_data.owner);
+                            INITSHIP::Best_Ship_Shield(world, MOX::global_combat_data.owner);
                         shield_strength += TECHDATA::shields[shield_type].shield_class;
                     }
                 }
@@ -3236,13 +3254,13 @@ namespace CMBTDRW1 {
         }
 
         fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
-        KEN::Ken_Get_Text_Message(0x19, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 0x19, message_text, 0x50);
         fonts::Print(left_panel_x, row_y, message_text);
 
-        KEN::Ken_Get_Text_Message(0x1A, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 0x1A, message_text, 0x50);
         fonts::Print(left_panel_x + 0x96, row_y, message_text);
 
-        KEN::Ken_Get_Text_Message(0x1B, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 0x1B, message_text, 0x50);
         fonts::Print(left_panel_x + 0xC8, row_y, message_text);
 
         graphics::Interlaced_Fill(
@@ -3275,19 +3293,19 @@ namespace CMBTDRW1 {
                 strlcpy(arc_text, " (", sizeof(arc_text));
                 switch (weapon_arc) {
                     case WEAPON_FIRING_ARC_FORWARD:
-                        KEN::Ken_Get_Text_Message(3, message_text, 0x50);
+                        KEN::Ken_Get_Text_Message(owner, 3, message_text, 0x50);
                         strlcat(arc_text, message_text, sizeof(arc_text));
                         break;
                     case WEAPON_FIRING_ARC_FORWARD_EXTENDED:
-                        KEN::Ken_Get_Text_Message(4, message_text, 0x50);
+                        KEN::Ken_Get_Text_Message(owner, 4, message_text, 0x50);
                         strlcat(arc_text, message_text, sizeof(arc_text));
                         break;
                     case WEAPON_FIRING_ARC_BACK_EXTENDED:
-                        KEN::Ken_Get_Text_Message(6, message_text, 0x50);
+                        KEN::Ken_Get_Text_Message(owner, 6, message_text, 0x50);
                         strlcat(arc_text, message_text, sizeof(arc_text));
                         break;
                     case WEAPON_FIRING_ARC_REAR:
-                        KEN::Ken_Get_Text_Message(5, message_text, 0x50);
+                        KEN::Ken_Get_Text_Message(owner, 5, message_text, 0x50);
                         strlcat(arc_text, message_text, sizeof(arc_text));
                         break;
                     case WEAPON_FIRING_ARC_ALL_SECTORS:
@@ -3320,7 +3338,7 @@ namespace CMBTDRW1 {
                             const int16_t ammo_box_x = static_cast<int16_t>(left_panel_x + 0x99);
 
                             if (slot.ammo == 0) {
-                                KEN::Ken_Get_Text_Message(0x1C, message_text, 0x50);
+                                KEN::Ken_Get_Text_Message(owner, 0x1C, message_text, 0x50);
                                 fonts::Print(ammo_box_x, row_y, message_text);
                             } else {
                                 int16_t box_x = ammo_box_x;
@@ -3348,7 +3366,7 @@ namespace CMBTDRW1 {
                 }
 
                 if (slot.specials == 0) {
-                    KEN::Ken_Get_Text_Message(0x1D, message_text, 0x50);
+                    KEN::Ken_Get_Text_Message(owner, 0x1D, message_text, 0x50);
                     fonts::Print(left_panel_x + 0xCB, row_y, message_text);
                 } else {
                     uint16_t mod_bits = slot.specials;
@@ -3374,7 +3392,7 @@ namespace CMBTDRW1 {
         fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
         row_y = static_cast<int16_t>(row_y + 0x07);
 
-        KEN::Ken_Get_Text_Message(0x1E, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 0x1E, message_text, 0x50);
         fonts::Print(left_panel_x, row_y, message_text);
 
         row_y = static_cast<int16_t>(row_y + 0x10);
@@ -3422,34 +3440,34 @@ namespace CMBTDRW1 {
         animate::Draw(view_x - 0x09, view_y - 0x09, (s_animation_header*)MOX::scan_ship_seg);
     }
 
-    char* __cdecl Crew_Quality_String(int16_t crew_quality) {
+    char* Crew_Quality_String(game::s_game& owner, int16_t crew_quality) {
         char format_text[80];
 
         MOX::temp_string[0] = '\0';
 
         switch (crew_quality) {
             case CREW_QUALITY_GREEN:
-                KEN::Ken_Get_Text_Message(0x1f, format_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x1f, format_text, 0x50);
                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), format_text, 0);
                 return MOX::temp_string;
 
             case CREW_QUALITY_REGULAR:
-                KEN::Ken_Get_Text_Message(0x20, format_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x20, format_text, 0x50);
                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), format_text, 100);
                 return MOX::temp_string;
 
             case CREW_QUALITY_VETERAN:
-                KEN::Ken_Get_Text_Message(0x21, format_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x21, format_text, 0x50);
                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), format_text, 200);
                 return MOX::temp_string;
 
             case CREW_QUALITY_ELITE:
-                KEN::Ken_Get_Text_Message(0x22, format_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x22, format_text, 0x50);
                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), format_text, 300);
                 return MOX::temp_string;
 
             case CREW_QUALITY_ULTRA_ELITE:
-                KEN::Ken_Get_Text_Message(0x23, format_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x23, format_text, 0x50);
                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), format_text, 300);
                 break;
 
@@ -3460,8 +3478,10 @@ namespace CMBTDRW1 {
         return MOX::temp_string;
     }
 
-    void __cdecl Remap_Draw_Ship_Status(int16_t x, int16_t y) {
-        s_animation_header* ship_picture = KEN::Get_Ship_Id_Picture_Seg(MOX::global_combat_data.ship_idx);
+    void Remap_Draw_Ship_Status(const game::s_game_state& world, int16_t x, int16_t y) {
+        const auto ship = world.ships.find(MOX::global_combat_data.ship_id);
+        if (ship == world.ships.end()) return;
+        s_animation_header* ship_picture = KEN::Get_Ship_Picture_Seg(world, ship->second);
 
         bitmap::Draw_Picture_To_Bitmap(MOX::draw_ship_bitmap, ship_picture);
         bitmap::Create_Blank_Bitmap(0x62, 0x62, MOX::combat_bitmap);

@@ -1,15 +1,15 @@
 #include "pch.h"
 
 namespace {
-    s_player players[MAX_PLAYERS];
     bool player_may_get_tech;
     int32_t tech_values[TECH_APP_COUNT];
 }
 
 namespace TEST_NPCDIPLO {
-    void Reset_() {
-        memset(players, 0, sizeof(players));
-        MOX::NUM_PLAYERS = 2;
+    void Reset_(game::s_game_state& world) {
+        world.stardate = 35000;
+        world.players = ::player_roster::Make_Roster();
+        world.player_count = 2;
         player_may_get_tech = true;
         memset(tech_values, 0, sizeof(tech_values));
     }
@@ -28,33 +28,42 @@ namespace TEST_NPCDIPLO {
 }
 
 namespace MOX {
-    s_player* player = players;
-    int16_t NUM_PLAYERS = 2;
-    int32_t stardate = 35000;
+
     s_settings settings = {};
 }
 
 namespace COLCALC {
-    bool __cdecl Player_May_Get_Tech_App(s_player*, int) {
+    bool Player_May_Get_Tech_App(const s_player*, int, bool, bool) {
         return player_may_get_tech;
     }
 
-    bool __cdecl May_Surrender_Empire(int16_t, int16_t) {
+    bool May_Surrender_Empire(const game::s_game_state&, game::id_player, game::id_player) {
         return true;
     }
 }
 
 namespace game_random {
-    uint32_t __cdecl Random(uint32_t) {
+    uint32_t Random(game::s_game_state&, uint32_t) {
         return 1;
     }
 }
 
 namespace newtech {
-    void __cdecl Set_Competition_Tech_Values(int16_t) {
+    s_competition_scores Competition_Tech_Scores(game::id_player player) {
+        s_competition_scores scores;
+        scores.categories[0] = static_cast<int16_t>(player.id + 1);
+        return scores;
     }
 
-    int32_t __cdecl Calc_Tech_Value(int16_t, int16_t app) {
+    s_competition_scores Competition_Tech_Scores(const game::s_game_state&, game::id_player player) {
+        return Competition_Tech_Scores(player);
+    }
+
+    int32_t Calc_Tech_Value(game::id_player, int16_t app, const s_competition_scores&) {
         return tech_values[app];
+    }
+
+    int32_t Calc_Tech_Value(const game::s_game_state&, game::id_player player, int16_t app, const s_competition_scores& scores) {
+        return Calc_Tech_Value(player, app, scores);
     }
 }

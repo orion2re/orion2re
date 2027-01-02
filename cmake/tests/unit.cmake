@@ -63,9 +63,13 @@ target_include_directories(orion2re_test_config_defaults PRIVATE
 target_link_libraries(orion2re_test_config_defaults PRIVATE SDL3::Headers)
 orion2re_enable_sanitizers(orion2re_test_config_defaults)
 
-orion2re_test_shared_sources(ORION2RE_AI_STATE_OBJECTS src/game/aidata_state.cpp src/game/world_view.cpp src/game/legacy_location.cpp src/game/legacy_identity.cpp)
+orion2re_test_shared_sources(ORION2RE_AI_STATE_OBJECTS src/game/aidata_state.cpp)
 add_library(orion2re_test_ai_state STATIC ${ORION2RE_AI_STATE_OBJECTS})
 orion2re_enable_sanitizers(orion2re_test_ai_state)
+
+orion2re_test_shared_sources(ORION2RE_WORLD_RANDOM_OBJECTS src/game/random_world.cpp)
+add_library(orion2re_test_world_random STATIC ${ORION2RE_WORLD_RANDOM_OBJECTS})
+orion2re_enable_sanitizers(orion2re_test_world_random)
 
 function(orion2re_add_unit_test TARGET_NAME)
     cmake_parse_arguments(ORION2RE_TEST "LINK_SDL" "" "SOURCES;PRODUCTION_SOURCES;FAKE_SOURCES;LIBRARIES" ${ARGN})
@@ -118,6 +122,7 @@ function(orion2re_add_unit_test TARGET_NAME)
     target_link_libraries(${TARGET_NAME} PRIVATE
         orion2re_test_config_defaults
         orion2re_test_ai_state
+        orion2re_test_world_random
         ${ORION2RE_TEST_LIBRARIES}
     )
     orion2re_enable_sanitizers(${TARGET_NAME})
@@ -210,8 +215,10 @@ orion2re_add_unit_test(test_netstart_pick_position
         tests/unit/netstart_test.cpp
     PRODUCTION_SOURCES
         src/game/netstart_position.cpp
+        src/game/serialization.cpp
     FAKE_SOURCES
         tests/fakes/fake_netstart_runtime.cpp
+        tests/fakes/fake_serializer_exit.cpp
     LINK_SDL
 )
 
@@ -243,6 +250,11 @@ orion2re_add_unit_test(test_allocate
         src/game/allocate.cpp
 )
 
+orion2re_add_unit_test(test_entity_allocation
+    SOURCES tests/unit/entity_allocation_test.cpp tests/fakes/fake_exitm.cpp tests/fakes/fake_fields_helpers_runtime.cpp
+    PRODUCTION_SOURCES src/game/ship_reservations.cpp src/game/serialization.cpp
+)
+
 orion2re_add_unit_test(test_score
     SOURCES tests/unit/score_test.cpp
     PRODUCTION_SOURCES
@@ -254,6 +266,13 @@ orion2re_add_unit_test(test_score
 orion2re_add_game_test(test_resource_reload
     tests/unit/resource_reload_test.cpp
 )
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # Leave room for nested loaders and sanitizer instrumentation on a 1 MiB stack.
+    target_compile_options(test_resource_reload PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:-Wframe-larger-than=262144>
+        $<$<COMPILE_LANGUAGE:CXX>:-Werror=frame-larger-than>
+    )
+endif()
 
 orion2re_add_game_test(test_original_game_assets
     tests/unit/original_game_assets_test.cpp
@@ -286,9 +305,7 @@ orion2re_add_unit_test(test_ai_inputs
     SOURCES
         tests/unit/ai_inputs_test.cpp
     PRODUCTION_SOURCES
-        src/game/ai_compat.cpp
         src/game/aimove_fleet.cpp
-        src/game/fleet_movement.cpp
         src/game/random.cpp
 )
 
@@ -522,8 +539,8 @@ orion2re_add_unit_test(test_startup_options
 )
 
 orion2re_add_unit_test(test_turn_oracle_history
-    SOURCES tests/unit/turn_oracle_history_test.cpp
-    PRODUCTION_SOURCES src/game/turn_oracle_history.cpp
+    SOURCES tests/unit/turn_oracle_history_test.cpp tests/fakes/fake_exitm.cpp tests/fakes/fake_fields_helpers_runtime.cpp
+    PRODUCTION_SOURCES src/game/turn_oracle_history.cpp src/game/serialization.cpp src/game/save_sections.cpp src/game/game_origin.cpp
 )
 
 # Exercise the debug-only switches against the actual game's compilation.
@@ -643,6 +660,11 @@ orion2re_add_unit_test(test_config_snapshot
 orion2re_add_unit_test(test_pop_helpers
     SOURCES
         tests/unit/pop_test.cpp
+    PRODUCTION_SOURCES
+        src/game/serialization.cpp
+    FAKE_SOURCES
+        tests/fakes/fake_exitm.cpp
+        tests/fakes/fake_fields_helpers_runtime.cpp
 )
 
 orion2re_add_unit_test(test_racecust
@@ -681,8 +703,13 @@ orion2re_add_unit_test(test_spy
     PRODUCTION_SOURCES
         src/game/spy_actions.cpp
         src/game/spy_bonus.cpp
+        src/game/msg_queue.cpp
     FAKE_SOURCES
         tests/fakes/fake_spy_runtime.cpp
+)
+
+orion2re_add_game_test(test_espionage_turn
+    tests/unit/espionage_turn_test.cpp
 )
 
 orion2re_add_unit_test(test_aidudes
@@ -691,6 +718,7 @@ orion2re_add_unit_test(test_aidudes
     PRODUCTION_SOURCES
         src/game/ai_population.cpp
         src/game/fleet_maintenance.cpp
+        src/game/msg_queue.cpp
         src/game/aileader_reassignment.cpp
         src/game/aidudes_ship_upgrades.cpp
         src/game/legacy_sort.cpp
@@ -703,6 +731,7 @@ orion2re_add_unit_test(test_orbital_defense
         tests/unit/orbital_defense_test.cpp
     PRODUCTION_SOURCES
         src/game/ai_empire_production.cpp
+        src/game/refit_order.cpp
         src/game/colcalc_config.cpp
         src/game/legacy_sort.cpp
         src/game/ericnet.cpp
@@ -740,6 +769,7 @@ orion2re_add_unit_test(test_newtech_choose
         tests/unit/newtech_test.cpp
     PRODUCTION_SOURCES
         src/game/newtech.cpp
+        src/game/tech_selection.cpp
     FAKE_SOURCES
         tests/fakes/fake_newtech_choose_runtime.cpp
 )
@@ -772,6 +802,7 @@ orion2re_add_unit_test(test_settler
     SOURCES
         tests/unit/settler_test.cpp
     PRODUCTION_SOURCES
+        src/game/msg_queue.cpp
         src/game/settler.cpp
     FAKE_SOURCES
         tests/fakes/fake_settler_runtime.cpp
@@ -807,6 +838,7 @@ orion2re_add_unit_test(test_plntsum_filters
         tests/unit/plntsum_test.cpp
     PRODUCTION_SOURCES
         src/game/colony_lifecycle.cpp
+        src/game/msg_queue.cpp
         src/game/planet_environment.cpp
         src/game/plntsum_environment.cpp
         src/game/colcalc_config.cpp
@@ -853,6 +885,7 @@ orion2re_add_unit_test(test_colony_pop_growth
         src/game/plntsum_environment.cpp
         src/game/colcalc_config.cpp
         src/game/raceopt_config.cpp
+        src/game/msg_queue.cpp
         src/game/settler.cpp
         src/game/legacy_sort.cpp
         src/game/strbuild.cpp
@@ -906,7 +939,11 @@ orion2re_add_unit_test(test_events
     SOURCES
         tests/unit/events_test.cpp
     PRODUCTION_SOURCES
+        src/game/bomb.cpp
+        src/game/bomb_config.cpp
         src/game/events.cpp
+        src/game/serialization.cpp
+        src/game/ship_retirement.cpp
         src/game/struct.cpp
     FAKE_SOURCES
         tests/fakes/fake_events_runtime.cpp
@@ -919,6 +956,7 @@ orion2re_add_unit_test(test_combfind_rules
         tests/unit/combfind_rules_test.cpp
     PRODUCTION_SOURCES
         src/game/combfind_rules.cpp
+        src/game/legacy_sort.cpp
 )
 
 orion2re_add_game_test(test_mainpups_leader_technology
@@ -945,6 +983,8 @@ orion2re_add_unit_test(test_shipmove
         tests/unit/shipmove_test.cpp
     PRODUCTION_SOURCES
         src/game/shipmove.cpp
+        src/game/ship_reservations.cpp
+        src/game/lostship.cpp
         src/lua/lua_game_ship_identity.cpp
     FAKE_SOURCES
         tests/fakes/fake_shipmove_runtime.cpp
@@ -958,8 +998,6 @@ orion2re_add_unit_test(test_aimove
         src/game/legacy_sort.cpp
         src/game/special.cpp
         src/game/angle.cpp
-        src/game/ai_compat.cpp
-        src/game/fleet_movement.cpp
     FAKE_SOURCES
         tests/fakes/fake_aimove_runtime.cpp
 )
@@ -974,6 +1012,7 @@ orion2re_add_unit_test(test_fleet_summary
         tests/unit/flt1_test.cpp
     PRODUCTION_SOURCES
         src/game/fleet_summary.cpp
+        src/game/ship_scrap.cpp
     FAKE_SOURCES
         tests/fakes/fake_fleet_summary_runtime.cpp
         tests/fakes/fake_sdl_string.cpp
@@ -982,6 +1021,10 @@ orion2re_add_unit_test(test_fleet_summary
 orion2re_add_game_test(test_geo
     tests/unit/geo_test.cpp
     tests/fakes/fake_geo_runtime.cpp
+)
+
+orion2re_add_game_test(test_harold_star_queries
+    tests/unit/harold_star_queries_test.cpp
 )
 
 orion2re_add_unit_test(test_homegen
@@ -1075,9 +1118,18 @@ orion2re_add_game_test(test_diplomac
     tests/fakes/fake_diplomac_runtime.cpp
 )
 
+orion2re_add_game_test(test_trade
+    tests/unit/trade_test.cpp
+)
+
+orion2re_add_game_test(test_contact
+    tests/unit/contact_test.cpp
+)
+
 orion2re_add_unit_test(test_dip_scrn_network
     SOURCES tests/unit/dip_scrn_network_test.cpp
-    PRODUCTION_SOURCES src/game/dip_scrn_network.cpp
+    PRODUCTION_SOURCES src/game/dip_scrn_network.cpp src/game/serialization.cpp
+    FAKE_SOURCES tests/fakes/fake_serializer_exit.cpp
 )
 
 orion2re_add_unit_test(test_npcdiplo
@@ -1102,12 +1154,14 @@ orion2re_add_unit_test(test_combat_stats
         src/game/combat1_turn_order.cpp
         src/game/combat_ship_queries.cpp
         src/game/combat_network.cpp
+        src/game/serialization.cpp
         src/game/cmbtdrw1_hud.cpp
         src/game/cmbtdrw1_geometry.cpp
         src/game/cmbtmov1_simulation.cpp
         src/game/cmbtmov1_network.cpp
         src/game/cmbtmov1_cost.cpp
     FAKE_SOURCES
+        tests/fakes/fake_serializer_exit.cpp
         tests/fakes/fake_sdl_string.cpp
 )
 
@@ -1174,8 +1228,11 @@ orion2re_add_unit_test(test_aidesign
         src/game/aidesign_config.cpp
         src/game/design_specials.cpp
         src/game/aidesign_specials.cpp
+        src/game/serialization.cpp
     FAKE_SOURCES
         tests/fakes/fake_sdl_string.cpp
+        tests/fakes/fake_exitm.cpp
+        tests/fakes/fake_fields_helpers_runtime.cpp
 )
 
 orion2re_add_unit_test(test_initship
@@ -1238,10 +1295,12 @@ orion2re_add_unit_test(test_boarding
         src/game/combat_ship_state.cpp
         src/game/combat_ship_queries.cpp
         src/game/combat_network.cpp
+        src/game/serialization.cpp
         src/game/strbuild.cpp
         src/game/struct.cpp
     FAKE_SOURCES
         tests/fakes/fake_boarding_runtime.cpp
+        tests/fakes/fake_serializer_exit.cpp
     LINK_SDL
 )
 
@@ -1339,6 +1398,10 @@ orion2re_add_unit_test(test_msg_queue
         src/game/msg_queue.cpp
 )
 
+orion2re_add_game_test(test_event_notices
+    tests/unit/event_notices_test.cpp
+)
+
 orion2re_add_unit_test(test_savegame
     SOURCES
         tests/unit/savegame_test.cpp
@@ -1347,6 +1410,8 @@ orion2re_add_unit_test(test_savegame
         src/config/config_runtime.cpp
         src/config/generated/config.cpp
         src/game/savegame.cpp
+        src/game/ship_reservations.cpp
+        src/game/production_rules.cpp
         src/game/save_sections.cpp
         src/game/game_origin.cpp
         src/lua/lua_game_ship_identity.cpp
@@ -1404,7 +1469,6 @@ orion2re_add_unit_test(test_netturn_host_selection
     PRODUCTION_SOURCES
         src/game/build_queue_validation.cpp
         src/game/combfind_results.cpp
-        src/game/legacy_world.cpp
         src/game/mainscr_network.cpp
         src/game/netturn.cpp
         src/game/net_host_selection.cpp
@@ -1431,7 +1495,6 @@ orion2re_add_unit_test(test_netmox_packet_limits
         tests/unit/netmox_test.cpp
     PRODUCTION_SOURCES
         src/game/build_queue_validation.cpp
-        src/game/legacy_world.cpp
         src/game/netmox.cpp
         src/game/net_host_selection.cpp
         src/game/game_origin.cpp
@@ -1448,6 +1511,7 @@ orion2re_add_unit_test(test_netmox_packet_limits
         tests/fakes/fake_video.cpp
     LINK_SDL
 )
+target_compile_definitions(test_netmox_packet_limits PRIVATE TEST_THROW_FATAL_EXIT=1)
 
 orion2re_add_unit_test(test_video_scan_bounds
     SOURCES

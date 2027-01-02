@@ -7,6 +7,7 @@
 #include "game/eric.h"
 #include "game/ericnet.h"
 #include "game/fields.h"
+#include "game/game_origin.h"
 #include "game/mainscr.h"
 #include "game/mox.h"
 #include "game/multplay.h"
@@ -18,8 +19,8 @@
 #include "game/russ.h"
 
 namespace TEST_CONFIG_NETTURN {
-    void (*chat_box_input_loop_hook)();
-    void (*next_turn_hook)();
+    void (*chat_box_input_loop_hook)(game::s_game&);
+    void (*next_turn_hook)(game::s_game&);
     int next_turn_calls;
 
     void Reset_() {
@@ -38,65 +39,60 @@ namespace MOX {
     int8_t previous_screen;
     int16_t current_screen;
     s_animation_header* screen_seg;
-    int8_t game_type;
     char temp_string[512];
-    int16_t PLAYER_NUM;
-    s_player* player;
-    int16_t NUM_PLAYERS;
-    int32_t stardate;
+
     uint16_t FULL_DRAW_SCREEN_FLAG;
     s_save_game_description save_game_description[10];
 } // namespace MOX
 
 namespace NETMOX {
-    s_network net;
 
     void __cdecl Net_Debug_Log(const char*, ...) {}
     void __cdecl Clear_Leader_Deassignments() {}
-    int32_t __cdecl Mox_Send_Message(
+    int32_t Mox_Send_Message(game::s_game&,
         int16_t, uint16_t, void*, uint32_t) {
         return 1;
     }
-    void __cdecl Decode_Game_Orders(void*, uint32_t) {}
-    void __cdecl Broadcast_Game_Data_Differential(uint8_t) {}
-    int8_t __cdecl Decode_Broadcast_Game_Data_Differential(
+    bool Decode_Game_Orders(game::s_game&, const void*, uint32_t, game::id_player) { return true; }
+    void Broadcast_Game_Data_Differential(game::s_game&, uint8_t) {}
+    int8_t Decode_Broadcast_Game_Data_Differential(game::s_game&,
         void*, size_t, uint8_t) {
         return 1;
     }
-    void __cdecl Send_Game_Orders() {}
-    void __cdecl Human_Surrenders(int32_t) {}
+    void Send_Game_Orders(game::s_game&) {}
+    void Human_Surrenders(game::s_game&, game::id_player) {}
 } // namespace NETMOX
 
 namespace FILEDEF {
     bool Write_Autosave(const void*, size_t) { return true; }
 }
 
+namespace game_origin {
+    s_origin state;
+}
+
 namespace SAVEGAME {
-    bool Write_Game(SERIAL::Writer_* writer, const char*, uint32_t, std::string*) {
+    bool Write_Game(const game::s_game&, const game::s_session_state&, const s_settings&,
+        const game_origin::s_origin&, SERIAL::Writer_* writer, const char*, uint32_t, std::string*) {
         writer->Write_Uint8(0);
         return true;
     }
 }
 
 namespace game_random {
-    uint32_t __cdecl Get_Random_Seed() { return 0; }
 }
 
 namespace GENDRAW {
-    int16_t __cdecl Confirmation_Box(const char*) { return 1; }
+    int16_t Do_Confirmation_Box(game::s_game&, const char*) { return 1; }
 }
 
-namespace CMBTFIR2 {
-    void __cdecl Save_Artemis_Random_Seed() {}
-} // namespace CMBTFIR2
-
 namespace MULTPLAY {
-    void __cdecl Load_Net_Next_Turn_Screen(int8_t) {}
-    void __cdecl Draw_Net_Next_Turn_Screen() {}
-    void __cdecl Add_Net_Next_Turn_Fields() {}
-    void __cdecl Chat_Box_Input_Loop() {
+    void Load_Net_Next_Turn_Screen(game::s_game&, int8_t) {}
+    void __cdecl Draw_Net_Next_Turn_Screen(game::s_game&) {}
+    void Add_Net_Next_Turn_Fields(const game::s_game_state&) {}
+    void Chat_Box_Input_Loop(game::s_game& owner) {
         if (TEST_CONFIG_NETTURN::chat_box_input_loop_hook != nullptr) {
-            TEST_CONFIG_NETTURN::chat_box_input_loop_hook();
+            TEST_CONFIG_NETTURN::chat_box_input_loop_hook(owner);
         }
     }
 } // namespace MULTPLAY
@@ -107,20 +103,20 @@ namespace fields {
 } // namespace fields
 
 namespace NEXTTURN {
-    void __cdecl Next_Turn() {
+    void Next_Turn(game::s_game& owner) {
         ++TEST_CONFIG_NETTURN::next_turn_calls;
         if (TEST_CONFIG_NETTURN::next_turn_hook != nullptr) {
-            TEST_CONFIG_NETTURN::next_turn_hook();
+            TEST_CONFIG_NETTURN::next_turn_hook(owner);
         }
     }
 } // namespace NEXTTURN
 
 namespace NETSTART {
-    void __cdecl Mox_Net_Uninit() {}
+    void Mox_Net_Uninit(game::s_game_state&) {}
 } // namespace NETSTART
 
 namespace MAINSCR {
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {}
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {}
 } // namespace MAINSCR
 
 namespace COLCALC {
@@ -128,10 +124,8 @@ namespace COLCALC {
 } // namespace COLCALC
 
 namespace COMBFIND {
-    s_combfind_star_has_player* current_star_has_player;
-    uint8_t* current_star_has_nonplayer;
 
-    void __cdecl Client_Combat_Loop() {}
+    void Client_Combat_Loop(game::s_game&, s_combfind_target&, s_star_presence*, s_battle_search*) {}
 } // namespace COMBFIND
 
 namespace ERICNET {
@@ -141,15 +135,14 @@ namespace ERICNET {
 } // namespace ERICNET
 
 namespace ERIC {
-    void __cdecl Play_Loose_Flic() {}
+    void Play_Loose_Flic(game::s_game&) {}
 } // namespace ERIC
 
 namespace RUSS {
-    void __cdecl Mox_Update() {}
+    void __cdecl Mox_Update(game::s_game&) {}
 } // namespace RUSS
 
 namespace REPORT {
-    uint8_t something_interesting_happened[MAX_PLAYERS];
 } // namespace REPORT
 
 namespace allocate {
@@ -157,7 +150,7 @@ namespace allocate {
 } // namespace allocate
 
 namespace netcode {
-    void Net_End_Game_After_Save(int) {}
+    void Net_End_Game_After_Save(const game::s_game_state&, game::id_player) {}
     int32_t __cdecl Net_Is_Sending() {
         return 0;
     }

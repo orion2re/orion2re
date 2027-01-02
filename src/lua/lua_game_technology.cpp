@@ -159,15 +159,16 @@ namespace orion2re::lua::game::internal {
             return Valid_Field_(*field_id);
         }
 
-        bool Record_Native_Config_Write_(const char* collection,
+        bool Record_Native_Config_Write_(lua_State* lua_state, const char* collection,
             std::int16_t index,
             const char* field) {
             const std::string path = "design." + std::string(collection) +
                 "." + std::to_string(index) + "." + field;
             config::t_variable_id variable_id = config::CONFIG_NO_VARIABLE;
-            return config::Find_Variable(
+            auto* ruleset = Runtime_Ruleset(lua_state);
+            return ruleset && config::Find_Variable(
                        path.data(), path.size(), &variable_id) &&
-                config::Record_Active_Native_Config_Write(variable_id);
+                config::Record_Active_Native_Config_Write(*ruleset, variable_id);
         }
 
         bool Push_Application_(lua_State* lua_state,
@@ -237,7 +238,7 @@ namespace orion2re::lua::game::internal {
                 TECHDATA::technology_applications[proxy->application_id]
                     .tech_field_id = Check_Field_(lua_state, 3)->field_id;
             }
-            if (!Record_Native_Config_Write_(
+            if (!Record_Native_Config_Write_(lua_state,
                     "tech", proxy->application_id, "tech_field_id")) {
                 return luaL_error(lua_state,
                     "unable to record technology application configuration write");
@@ -245,35 +246,35 @@ namespace orion2re::lua::game::internal {
             return 0;
         }
 
-        bool Unlink_Previous_(std::int16_t field_id) {
+        bool Unlink_Previous_(lua_State* lua_state, std::int16_t field_id) {
             s_tech_field_data* fields = TECHDATA::technology_fields;
             const std::int16_t previous = fields[field_id].prev_field_id;
             if (previous >= 0 && previous < TECH_FIELD_COUNT &&
                 fields[previous].next_field_id == field_id) {
                 fields[previous].next_field_id = TECH_FIELD_STARTING_TECH;
-                if (!Record_Native_Config_Write_(
+                if (!Record_Native_Config_Write_(lua_state,
                         "tech_field", previous, "next_field_id")) {
                     return false;
                 }
             }
             fields[field_id].prev_field_id = TECH_FIELD_STARTING_TECH;
-            return Record_Native_Config_Write_(
+            return Record_Native_Config_Write_(lua_state,
                 "tech_field", field_id, "prev_field_id");
         }
 
-        bool Unlink_Next_(std::int16_t field_id) {
+        bool Unlink_Next_(lua_State* lua_state, std::int16_t field_id) {
             s_tech_field_data* fields = TECHDATA::technology_fields;
             const std::int16_t next = fields[field_id].next_field_id;
             if (next > TECH_FIELD_STARTING_TECH && next < TECH_FIELD_COUNT &&
                 fields[next].prev_field_id == field_id) {
                 fields[next].prev_field_id = TECH_FIELD_STARTING_TECH;
-                if (!Record_Native_Config_Write_(
+                if (!Record_Native_Config_Write_(lua_state,
                         "tech_field", next, "prev_field_id")) {
                     return false;
                 }
             }
             fields[field_id].next_field_id = TECH_FIELD_STARTING_TECH;
-            return Record_Native_Config_Write_(
+            return Record_Native_Config_Write_(lua_state,
                 "tech_field", field_id, "next_field_id");
         }
 
@@ -301,20 +302,20 @@ namespace orion2re::lua::game::internal {
             }
             s_tech_field_data* fields = TECHDATA::technology_fields;
             if (set_previous) {
-                if (!Unlink_Previous_(field_id)) {
+                if (!Unlink_Previous_(lua_state, field_id)) {
                     return luaL_error(lua_state,
                         "unable to record technology field configuration write");
                 }
                 if (linked_field_id != TECH_FIELD_STARTING_TECH) {
-                    if (!Unlink_Next_(linked_field_id)) {
+                    if (!Unlink_Next_(lua_state, linked_field_id)) {
                         return luaL_error(lua_state,
                             "unable to record technology field configuration write");
                     }
                     fields[field_id].prev_field_id = linked_field_id;
                     fields[linked_field_id].next_field_id = field_id;
-                    if (!Record_Native_Config_Write_(
+                    if (!Record_Native_Config_Write_(lua_state,
                             "tech_field", field_id, "prev_field_id") ||
-                        !Record_Native_Config_Write_("tech_field",
+                        !Record_Native_Config_Write_(lua_state, "tech_field",
                             linked_field_id,
                             "next_field_id")) {
                         return luaL_error(lua_state,
@@ -322,20 +323,20 @@ namespace orion2re::lua::game::internal {
                     }
                 }
             } else {
-                if (!Unlink_Next_(field_id)) {
+                if (!Unlink_Next_(lua_state, field_id)) {
                     return luaL_error(lua_state,
                         "unable to record technology field configuration write");
                 }
                 if (linked_field_id != TECH_FIELD_STARTING_TECH) {
-                    if (!Unlink_Previous_(linked_field_id)) {
+                    if (!Unlink_Previous_(lua_state, linked_field_id)) {
                         return luaL_error(lua_state,
                             "unable to record technology field configuration write");
                     }
                     fields[field_id].next_field_id = linked_field_id;
                     fields[linked_field_id].prev_field_id = field_id;
-                    if (!Record_Native_Config_Write_(
+                    if (!Record_Native_Config_Write_(lua_state,
                             "tech_field", field_id, "next_field_id") ||
-                        !Record_Native_Config_Write_("tech_field",
+                        !Record_Native_Config_Write_(lua_state, "tech_field",
                             linked_field_id,
                             "prev_field_id")) {
                         return luaL_error(lua_state,

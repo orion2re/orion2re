@@ -49,17 +49,17 @@ namespace {
         {21, 77, 21, 129, 21, 103, 21, 50, 21, 154},
     };
 
-    void __cdecl Draw_Tech_Review_App(int16_t x, int16_t y, uint8_t tech_app_id) {
-        char* name = TECH::Technology_Applications_Name(tech_app_id, MOX::PLAYER_NUM);
+    void Draw_Tech_Review_App(game::s_game& owner, int16_t x, int16_t y, uint8_t tech_app_id) {
+        char* name = TECH::Technology_Applications_Name(owner.world, tech_app_id, MOX::local_player);
         FMTPARA::Print_Formatted_Paragraph(x, y, 197, name, 0);
     }
 
-    void __cdecl Draw_Turn_Summary_App(int16_t x, int16_t y, uint8_t msg_idx) {
+    void Draw_Turn_Summary_App(game::s_game& owner, int16_t x, int16_t y, uint8_t msg_idx) {
         if (msg_idx <= 0xFA) {
             char buffer[256];
 
             fonts::Set_Font_LF(10);
-            MSG_::sprintf_msg(buffer, sizeof(buffer), &MSG_::msgs[msg_idx]);
+            MSG_::sprintf_msg(owner, buffer, sizeof(buffer), &owner.world.messages[msg_idx]);
             fonts::Print(x, y, "^");
             FMTPARA::Print_Formatted_Paragraph(x + 13, y, 345, buffer, 0);
         }
@@ -170,7 +170,7 @@ namespace INFO {
         1,
         3,
         2,
-        reinterpret_cast<void*>(Draw_Tech_Review_App),
+        Draw_Tech_Review_App,
         10,
         0xBF,
         &info_high_color,
@@ -244,7 +244,7 @@ namespace INFO {
         0,
         4,
         4,
-        reinterpret_cast<void*>(Draw_Turn_Summary_App),
+        Draw_Turn_Summary_App,
         13,
         0,
         &info_high_color,
@@ -363,13 +363,13 @@ namespace INFO {
         return (int)(uint8_t)*lhs - (int)(uint8_t)*rhs;
     }
 
-    void __cdecl Print_Player_Specials_To_Bitmap(int16_t x, int16_t y, int16_t player_idx, s_animation_header* bitmap) {
-        uint16_t idx = (uint16_t)player_idx;
-        if (idx >= (uint16_t)MOX::NUM_PLAYERS) {
+    void Print_Player_Specials_To_Bitmap(const game::s_game_state& world, int16_t x, int16_t y, game::id_player player, s_animation_header* bitmap) {
+        const auto idx = player.id;
+        if (idx >= (uint16_t)world.player_count) {
             return;
         }
 
-        int8_t* traits = MOX::player[idx].traits;
+        const int8_t* traits = world.players[idx].traits;
         const raceopt::s_race_stat_layout layout =
             raceopt::Race_Stat_Layout(traits);
 
@@ -417,8 +417,8 @@ namespace INFO {
         }
     }
 
-    void __cdecl Race_Statistics_Specials_Help(int16_t x, int16_t y, uint8_t player_idx) {
-        s_player* player = &MOX::player[player_idx];
+    void Race_Statistics_Specials_Help(const game::s_game_state& world, int16_t x, int16_t y, game::id_player player_id) {
+        const auto* player = &world.players.at(player_id.id);
         const raceopt::s_race_stat_layout layout =
             raceopt::Race_Stat_Layout(player->traits);
 
@@ -475,15 +475,15 @@ namespace INFO {
         }
     }
 
-    int16_t __cdecl Initialize_Maintenance_Values(int32_t* result_buffer) {
+    int16_t Initialize_Maintenance_Values(const game::s_game_state& world, int32_t* result_buffer) {
         int32_t sources[7];
         int32_t max_val = 0;
         int16_t non_zero_count = 0;
 
         // Populate source data from current player
-        sources[0] = static_cast<int32_t>(MOX::cur_plyr_ptr->bc_produced);
+        sources[0] = static_cast<int32_t>(world.players.at(MOX::local_player.id).bc_produced);
         for (int i = 0; i < 6; ++i) {
-            sources[i + 1] = static_cast<int32_t>(MOX::cur_plyr_ptr->maintenance[i]);
+            sources[i + 1] = static_cast<int32_t>(world.players.at(MOX::local_player.id).maintenance[i]);
         }
 
         // Find the maximum value among the sources
@@ -513,17 +513,17 @@ namespace INFO {
         return non_zero_count;
     }
 
-    int16_t __cdecl Get_Plyr_Info_Btns() {
-        return (int16_t)((MOX::player[MOX::PLAYER_NUM].history_btns & 0x70) >> 4);
+    int16_t Get_Plyr_Info_Btns(const game::s_game_state& world) {
+        return (int16_t)((world.players.at(MOX::local_player.id).history_btns & 0x70) >> 4);
     }
 
-    void __cdecl Get_Plyr_Hist_Btns(int16_t* btns) {
+    void Get_Plyr_Hist_Btns(const game::s_game_state& world, int16_t* btns) {
         for (int16_t i = 0; i < 4; ++i) {
-            btns[i] = MOX::player[MOX::PLAYER_NUM].history_btns & (1 << i);
+            btns[i] = world.players.at(MOX::local_player.id).history_btns & (1 << i);
         }
     }
 
-    void Info_Screen() {
+    void Info_Screen(game::s_game& owner) {
         MOX2::action_func_t auto_func_var;
         int16_t current_tab;
         char stardate_str[16];
@@ -532,12 +532,11 @@ namespace INFO {
         s_animation_header* maint_chart_bars[7];
         int32_t maint_values[7];
 
-        MOX::cur_plyr_ptr = &MOX::player[MOX::PLAYER_NUM];
         MOX2::Get_Auto_Function(&auto_func_var);
 
         palette::Save_Palette();
         fields::Clear_Fields();
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         video::Set_Page_Off();
         video::Set_Refresh_Stencil();
 
@@ -546,8 +545,8 @@ namespace INFO {
             g_turn_message_ix = 0;
         }
 
-        *MOX::active_player = static_cast<uint8_t>(MOX::PLAYER_NUM);
-        BILL::Get_Active_Players(1, 0);
+        MOX::active_player[0] = MOX::local_player;
+        BILL::Get_Active_Players(owner.world, 1, 0);
 
         info_lbx[0] = static_cast<s_animation_header*>(farload::Far_Reload("INFO.LBX", 0, MOX::screen_seg));
         for (int i = 1; i < 26; ++i) {
@@ -564,15 +563,15 @@ namespace INFO {
             maint_chart_labels[i] = static_cast<s_animation_header*>(allocate::Allocate_Next_Block(MOX::screen_seg, size));
         }
 
-        int16_t maint_values_count = Initialize_Maintenance_Values(maint_values);
-        Build_Maint_Chart_Bitmaps(info_lbx, maint_chart_bars, maint_chart_labels, maint_values);
+        int16_t maint_values_count = Initialize_Maintenance_Values(owner.world, maint_values);
+        Build_Maint_Chart_Bitmaps(owner, info_lbx, maint_chart_bars, maint_chart_labels, maint_values);
 
         palette::Set_Palette_Changes(0, 255);
         animate::Draw_Palette(info_lbx[1]);
         BILL::Turn_Off_Palettes(0, 255);
         JIM::Bill_Picture_To_Mouse(info_lbx[1]);
 
-        current_tab = Get_Plyr_Info_Btns();
+        current_tab = Get_Plyr_Info_Btns(owner.world);
 
         g_exit_field = fields::Add_Button_Field(0x217, 0x1B2, "", info_lbx[2], "\x1B", '(');
 
@@ -592,15 +591,15 @@ namespace INFO {
         int16_t field_counter = fields::Get_Field_Counter();
 
         const char* format = (MOX::settings.language == 0) ? "%i.%i" : "%i,%i";
-        snprintf(stardate_str, sizeof(stardate_str), format, (int)(MOX::stardate / 10), (int)(MOX::stardate % 10));
+        snprintf(stardate_str, sizeof(stardate_str), format, (int)(owner.world.stardate / 10), (int)(owner.world.stardate % 10));
 
         race_statistics_page = 1;
         int16_t input_field = 0;
 
         do {
-            *MOX::active_player = static_cast<uint8_t>(MOX::PLAYER_NUM);
+            MOX::active_player[0] = MOX::local_player;
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
-            BILL::Get_Active_Players(1, 0);
+            BILL::Get_Active_Players(owner.world, 1, 0);
 
             graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
             fonts::Set_Outline_Color(0xB0, 0xB0);
@@ -611,7 +610,7 @@ namespace INFO {
             fonts::Set_Font_Style(4, &info_normal_color);
             fonts::Print_Centered(0x97, 0x1B, stardate_str);
 
-            Draw_Maint_Income_Chart(maint_chart_bars, maint_chart_labels, maint_values_count - 1);
+            Draw_Maint_Income_Chart(owner, maint_chart_bars, maint_chart_labels, maint_values_count - 1);
 
             allocate::Push_Block(MOX::screen_seg);
 
@@ -622,23 +621,23 @@ namespace INFO {
             switch (current_tab) {
                 case 0:
                     BILLHELP::History_Graph_Help();
-                    input_field = History_Subscreen(info_lbx, field_counter);
+                    input_field = History_Subscreen(owner, info_lbx, field_counter);
                     break;
                 case 1:
                     BILLHELP::Tech_Review_Help();
-                    input_field = Tech_Review_Subscreen(info_lbx, field_counter);
+                    input_field = Tech_Review_Subscreen(owner, info_lbx, field_counter);
                     RACERPRT::race_report_jim_hack = 0;
                     break;
                 case 2:
                     BILLHELP::Race_Statistics_Help();
-                    input_field = Race_Stats_Subscreen(info_lbx, field_counter);
+                    input_field = Race_Stats_Subscreen(owner, info_lbx, field_counter);
                     break;
                 case 3:
                     BILLHELP::Turn_Summary_Help();
-                    input_field = Turn_Summary_Subscreen(info_lbx, field_counter);
+                    input_field = Turn_Summary_Subscreen(owner, info_lbx, field_counter);
                     break;
                 case 4:
-                    input_field = Reference_Subscreen(info_lbx, field_counter);
+                    input_field = Reference_Subscreen(owner, info_lbx, field_counter);
                     break;
                 default:
                     break;
@@ -649,7 +648,7 @@ namespace INFO {
 
         } while (g_exit_field != input_field);
 
-        BILL::Set_Plyr_Info_Btns(current_tab);
+        BILL::Set_Plyr_Info_Btns(owner.world, current_tab);
 
         fields::Clear_Fields();
         fields::Deactivate_Auto_Function();
@@ -657,7 +656,8 @@ namespace INFO {
         MOX::current_screen = SCREEN_MAIN;
     }
 
-    void __cdecl Build_Maint_Chart_Bitmaps(s_animation_header** sprites, s_animation_header** bars, s_animation_header** labels, int32_t* values) {
+    void Build_Maint_Chart_Bitmaps(game::s_game& owner, s_animation_header** sprites, s_animation_header** bars, s_animation_header** labels, int32_t* values) {
+        const auto& world = owner.world;
         s_animation_header* mask_sprite;
         s_animation_header* bottom_sprite;
         s_animation_header* tall_bg_sprite;
@@ -705,8 +705,8 @@ namespace INFO {
             fonts::Set_Font_Style(2, INFO::PTR__orange_text_colors[i]);
 
             if (i == 0) {
-                snprintf(buffer, sizeof(buffer), "%i", (int)MOX::cur_plyr_ptr->bc_produced);
-                JIM::Get_Text_Message("billtext.lbx", 19, lbx_msg, 40);
+                snprintf(buffer, sizeof(buffer), "%i", (int)world.players.at(MOX::local_player.id).bc_produced);
+                JIM::Get_Text_Message(owner, "billtext.lbx", 19, lbx_msg, 40);
                 strlcat(buffer, lbx_msg, sizeof(buffer));
 
                 if (fonts::Get_String_Width(buffer) > 126) {
@@ -736,7 +736,7 @@ namespace INFO {
 
                 text_colors.colors[0] = base_color;
                 fonts::Set_Font_Style(2, &text_colors);
-                JIM::Get_Text_Message("billtext.lbx", (int16_t)(i + 19), lbx_msg, 40);
+                JIM::Get_Text_Message(owner, "billtext.lbx", (int16_t)(i + 19), lbx_msg, 40);
                 fonts::Print_Centered_To_Bitmap(108, 3, lbx_msg, label);
             }
         }
@@ -745,7 +745,8 @@ namespace INFO {
         INFO::info_dark_color.colors[0] = 0xB0;
     }
 
-    void __cdecl Draw_Maint_Income_Chart(s_animation_header** chart_bars, s_animation_header** chart_labels, int16_t visible_bar_count) {
+    void Draw_Maint_Income_Chart(game::s_game& owner, s_animation_header** chart_bars, s_animation_header** chart_labels, int16_t visible_bar_count) {
+        const auto& world = owner.world;
         char msg_top[40];
         char msg_bottom[40];
         char msg_stat[64];
@@ -770,13 +771,13 @@ namespace INFO {
 
         fonts::Set_Font_Style(1, &INFO::info_normal_color);
 
-        JIM::Get_Text_Message("billtext.lbx", 17, msg_top, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 17, msg_top, 40);
         fonts::Print_Centered(42, 324, msg_top);
 
-        JIM::Get_Text_Message("billtext.lbx", 18, msg_bottom, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 18, msg_bottom, 40);
         fonts::Print_Centered(120, 324, msg_bottom);
 
-        int32_t net_income = (int32_t)MOX::cur_plyr_ptr->bc_produced - MOX::cur_plyr_ptr->total_maintenance;
+        int32_t net_income = (int32_t)world.players.at(MOX::local_player.id).bc_produced - world.players.at(MOX::local_player.id).total_maintenance;
 
         s_colors* stat_color;
         if (net_income < 0) {
@@ -787,12 +788,12 @@ namespace INFO {
 
         fonts::Set_Font_Style(2, stat_color);
 
-        JIM::Get_Text_Message("billtext.lbx", 27, msg_stat, 64);
-        JIM::Decode_Text_Stat(msg_stat, net_income, 64);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 27, msg_stat, 64);
+        JIM::Decode_Text_Stat(world, msg_stat, net_income, 64);
         fonts::Print_Centered(105, 196, msg_stat);
     }
 
-    int16_t __cdecl _Tech_Review_Subscreen(s_animation_header** anims, int16_t exit_threshold, int16_t player_idx) {
+    int16_t _Tech_Review_Subscreen(game::s_game& owner, s_animation_header** anims, int16_t exit_threshold, game::id_player player) {
         s_list_state list_headers[4];
         char billtext[40];
         char help_lbx_name[20];
@@ -806,7 +807,7 @@ namespace INFO {
             memcpy(g_header_p, &tech_review_list_header, sizeof(*g_header_p));
             g_header_p->items = reinterpret_cast<s_list_item*>(
                 allocate::Allocate_Next_Block(MOX::screen_seg, list_sizes[i]));
-            Init_Tech_Review_List(g_header_p, i);
+            Init_Tech_Review_List(owner, g_header_p, i, owner.world.players.at(player.id));
             g_header_p->items[0].is_selectable = 1;
             g_header_p->items[0].current_app_index = 0;
         }
@@ -836,7 +837,7 @@ namespace INFO {
         field_up = fields::Add_Button_Field(410, 65, "", anims[2], "\x1B", 40);
         field_down = fields::Add_Button_Field(410, 395, "", anims[3], "\x1B", 40);
 
-        JIM::Get_Text_Message("billtext.lbx", 6, billtext, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 6, billtext, 40);
         fonts::Print_Centered(416, 31, billtext);
 
         Draw_Multiple_Drop_Areas(tech_review_drops, 4);
@@ -851,11 +852,11 @@ namespace INFO {
                 g_header_p = &list_headers[tech_review_tab_index];
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             Draw_Drop_Area(tech_review_drops);
             animate::Draw(410, 65, anims[0]);
             animate::Draw(410, 395, anims[1]);
-            LIST::Display_List_Page(g_header_p);
+            LIST::Display_List_Page(owner, g_header_p);
             video::Copy_Off_To_Back();
 
             fields::Clear_Fields_Above(field_down);
@@ -871,7 +872,7 @@ namespace INFO {
             g_list_update_needed = 1;
             g_prior_choice = 0;
 
-            Introduce_Subscreen();
+            Introduce_Subscreen(owner);
 
             bool inner_break = false;
             while (!inner_break) {
@@ -892,10 +893,10 @@ namespace INFO {
                     g_selected_app_id = tech_app_id;
                     fonts::Set_Font_Style(4, &info_normal_color);
 
-                    char* name_str = TECH::Technology_Applications_Name(g_selected_app_id, player_idx);
+                    char* name_str = TECH::Technology_Applications_Name(owner.world, g_selected_app_id, player);
                     FMTPARA::Print_Formatted_Paragraph_To_Bitmap(0, 12, 176 /*0xb0*/, name_str, 2, g_bitmap2_p);
 
-                    RUSS::Mox_Update();
+                    RUSS::Mox_Update(owner);
 
                     if (is_tech_image_loaded) {
                         allocate::Pop_Block(MOX::screen_seg);
@@ -909,10 +910,10 @@ namespace INFO {
                     palette::Refresh_Palette();
                 }
 
-                int16_t input = fields::Get_Input();
+                int16_t input = fields::Get_Input(owner);
 
                 if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-                    RUSS::Mox_Update();
+                    RUSS::Mox_Update(owner);
                     if (is_tech_image_loaded) {
                         allocate::Pop_Block(MOX::screen_seg);
                     }
@@ -921,8 +922,8 @@ namespace INFO {
 
                 if (input <= field_multi_last) {
                     if (input == 0) {
-                        Draw_Tech_Review_Subscreen();
-                        RUSS::Mox_Sync_Update();
+                        Draw_Tech_Review_Subscreen(owner);
+                        RUSS::Mox_Sync_Update(owner);
                         timer::Release_Time(2);
                     }
                 } else {
@@ -955,8 +956,8 @@ namespace INFO {
                 } else {
                     animate::Draw(434, 264, reinterpret_cast<s_animation_header*>(g_bitmap1_p));
                     animate::Draw(434, 60, reinterpret_cast<s_animation_header*>(g_bitmap2_p));
-                    platform::Toggle_Pages_Stub();
-                    RUSS::Mox_Update();
+                    platform::Toggle_Pages_Stub(owner);
+                    RUSS::Mox_Update(owner);
                     if (is_tech_image_loaded) {
                         allocate::Pop_Block(MOX::screen_seg);
                     }
@@ -966,12 +967,12 @@ namespace INFO {
         }
     }
 
-    void __cdecl Set_Up_Player_Colors(s_animation_header** anim_ptrs) {
+    void Set_Up_Player_Colors(const game::s_game_state& world, s_animation_header** anim_ptrs) {
         palette::Set_Palette_Changes(0xC0, 0xFF);
         animate::Draw_Palette(anim_ptrs[1]);
 
-        for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
-            uint8_t color_idx = static_cast<uint8_t>(MOX::player[i].color);
+        for (int16_t i = 0; i < world.player_count; ++i) {
+            uint8_t color_idx = static_cast<uint8_t>(world.players[i].color);
             INFO::hist_graph_palettes[i] = &INFO::hist_palettes[color_idx];
         }
     }
@@ -989,7 +990,7 @@ namespace INFO {
         return;
     }
 
-    void __cdecl Draw_Turn_Summary_Subscreen() {
+    void __cdecl Draw_Turn_Summary_Subscreen(game::s_game& owner) {
         g_turn_header.group_colors[0] = &info_high_color;
 
         int16_t field_idx = fields::Scan_Input();
@@ -999,14 +1000,14 @@ namespace INFO {
         }
 
         g_selected_msg_p = LIST::Get_Selected_List_Entry(&g_turn_header);
-        LIST::Display_List_Text(&g_turn_header, g_selected_msg_p);
+        LIST::Display_List_Text(owner, &g_turn_header, g_selected_msg_p);
 
         g_turn_header.group_colors[0] = &info_normal_color;
 
         palette::Cycle_Palette_Color(0xbf, 8, 0x20, 0, 0x28, 0x3f, 8, 8);
     }
 
-    int16_t __cdecl Reference_Category_Subscreen(s_animation_header** anims, int16_t unused_exit_code) {
+    int16_t Reference_Category_Subscreen(game::s_game& owner, s_animation_header** anims, int16_t unused_exit_code) {
         char header_text[80];
         char lbx_name[20];
         uint32_t record_offsets[60];
@@ -1017,7 +1018,7 @@ namespace INFO {
         (void)unused_exit_code;
 
         Draw_Drop_Area(INFO::category_drops);
-        JIM::Get_Text_Message("billtext.lbx", 12 /* BILL_MSG_CATEGORY_HEADER */, header_text, 80);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 12 /* BILL_MSG_CATEGORY_HEADER */, header_text, 80);
         strlcat(header_text, MOX::help_category_labels[INFO::g_reference_ix], sizeof(header_text));
         fonts::Print_Centered(416, 67, header_text);
 
@@ -1072,7 +1073,7 @@ namespace INFO {
             INFO::Draw_Multiple_Drop_Areas(&INFO::category_drops[1], 2);
             animate::Draw(398, 96, anims[12]);
             animate::Draw(398, 396, anims[13]);
-            LIST::Display_List_Page(&INFO::g_category_header);
+            LIST::Display_List_Page(owner, &INFO::g_category_header);
             video::Copy_Off_To_Back();
 
             fields::Clear_Fields_Above(down_btn_id);
@@ -1089,7 +1090,7 @@ namespace INFO {
             INFO::g_selected_list_p = LIST::Get_Selected_List_Entry(&INFO::g_category_header);
             INFO::g_list_update_needed = 1;
 
-            INFO::Introduce_Subscreen();
+            INFO::Introduce_Subscreen(owner);
 
             while (true) {
                 timer::Mark_Time();
@@ -1104,7 +1105,7 @@ namespace INFO {
                     FMTPARA::Print_Formatted_Paragraph_To_Bitmap(0, 64, 186, data->body, 3, INFO::g_bitmap1_p);
                 }
 
-                int16_t input = fields::Get_Input();
+                int16_t input = fields::Get_Input(owner);
                 if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
                     return 0;
                 }
@@ -1114,8 +1115,8 @@ namespace INFO {
                 } else if (input == up_btn_id) {
                     if (LIST::Previous_List_Page(&INFO::g_category_header) != 0) break;
                 } else if (input == 0) {
-                    INFO::Draw_Reference_Category_Subscreen();
-                    RUSS::Mox_Sync_Update();
+                    INFO::Draw_Reference_Category_Subscreen(owner);
+                    RUSS::Mox_Sync_Update(owner);
                     timer::Release_Time(2);
                 } else if (input <= close_btn_id) {
                     return input;
@@ -1124,7 +1125,7 @@ namespace INFO {
         }
     }
 
-    void __cdecl Draw_Reference_Category_Subscreen() {
+    void __cdecl Draw_Reference_Category_Subscreen(game::s_game& owner) {
         int16_t field_id = fields::Scan_Input();
         int16_t mouse_button = mouse::Mouse_Button();
 
@@ -1140,23 +1141,24 @@ namespace INFO {
             animate::Draw(422, 96, (s_animation_header*)INFO::g_bitmap1_p);
         }
 
-        LIST::Display_Selected_List_Text(&INFO::g_category_header, INFO::g_selected_list_p);
+        LIST::Display_Selected_List_Text(owner, &INFO::g_category_header, INFO::g_selected_list_p);
         palette::Cycle_Palette_Color(191, 8, 32, 0, 40, 63, 8, 8);
     }
 
-    int16_t __cdecl History_Subscreen(s_animation_header** lbx_images, int16_t exit_threshold) {
+    int16_t History_Subscreen(game::s_game& owner, s_animation_header** lbx_images, int16_t exit_threshold) {
+        auto& world = owner.world;
         char msg_buffer[40];
         int16_t player_hist_buttons[4];
         int16_t input;
 
-        JIM::Get_Text_Message("billtext.lbx", 5, msg_buffer, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 5, msg_buffer, 40);
         fonts::Print_Centered(416 /* 0x1a0 */, 31 /* 0x1f */, msg_buffer);
 
-        INFO::Set_Up_Player_Colors(lbx_images);
-        *MOX::active_player = static_cast<int8_t>(MOX::PLAYER_NUM);
+        INFO::Set_Up_Player_Colors(world, lbx_images);
+        MOX::active_player[0] = MOX::local_player;
 
-        BILL::Get_Players_Dead_Or_Alive_Or_Omniscient(1, 0);
-        INFO::Get_Plyr_Hist_Btns(player_hist_buttons);
+        BILL::Get_Players_Dead_Or_Alive_Or_Omniscient(owner.world, 1, 0);
+        INFO::Get_Plyr_Hist_Btns(world, player_hist_buttons);
 
         // Ensure at least one graph is active
         if ((player_hist_buttons[0] + player_hist_buttons[1] + player_hist_buttons[2] + player_hist_buttons[3]) == 0) {
@@ -1164,7 +1166,7 @@ namespace INFO {
             player_hist_buttons[1] = 1;
             player_hist_buttons[2] = 1;
             player_hist_buttons[3] = 1;
-            INFO::Set_Plyr_Hist_Btns(player_hist_buttons);
+            INFO::Set_Plyr_Hist_Btns(world, player_hist_buttons);
         }
 
         for (int i = 0; i < 4; ++i) {
@@ -1183,15 +1185,15 @@ namespace INFO {
 
         while (true) {
             INFO::Draw_Multiple_Drop_Areas(INFO::history_graph_drops, 2);
-            INFO::Display_Graphed_Players_Names();
-            int16_t graph_data = INFO::Draw_The_History_Graph();
-            INFO::Draw_Histories(graph_data);
+            INFO::Display_Graphed_Players_Names(world);
+            int16_t graph_data = INFO::Draw_The_History_Graph(world);
+            INFO::Draw_Histories(world, graph_data);
             video::Copy_Off_To_Back();
-            INFO::Introduce_Subscreen();
+            INFO::Introduce_Subscreen(owner);
 
             while (true) {
                 timer::Mark_Time();
-                input = fields::Get_Input();
+                input = fields::Get_Input(owner);
 
                 if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
                     return 0;
@@ -1200,7 +1202,7 @@ namespace INFO {
                 if (input < exit_threshold) {
                     if (input == 0) {
                         INFO::Draw_History_Subscreen();
-                        RUSS::Mox_Sync_Update();
+                        RUSS::Mox_Sync_Update(owner);
                         timer::Release_Time(2);
                         // Continue input waiting
                     } else {
@@ -1208,34 +1210,34 @@ namespace INFO {
                     }
                 } else {
                     // Update state and refresh entire screen
-                    INFO::Set_Plyr_Hist_Btns(player_hist_buttons);
+                    INFO::Set_Plyr_Hist_Btns(world, player_hist_buttons);
                     break;
                 }
             }
         }
     }
 
-    void __cdecl Set_Plyr_Hist_Btns(int16_t* btns_state) {
+    void Set_Plyr_Hist_Btns(game::s_game_state& world, int16_t* btns_state) {
         for (int16_t i = 0; i < 4; ++i) {
             // Re-fetch current player index and state on each iteration as per assembly
-            int16_t player_idx = MOX::PLAYER_NUM;
+            int16_t player_idx = legacy_world::Encode_Player_Slot(MOX::local_player);
             uint8_t mask = 1 << i;
 
             if (btns_state[i] != 0) {
-                MOX::player[player_idx].history_btns |= mask;
+                world.players[player_idx].history_btns |= mask;
             } else {
-                MOX::player[player_idx].history_btns &= ~mask;
+                world.players[player_idx].history_btns &= ~mask;
             }
         }
     }
 
-    void __cdecl Draw_Histories(int16_t offset_x) {
+    void Draw_Histories(const game::s_game_state& world, int16_t offset_x) {
         int16_t btns[4];
-        int32_t history_data[MAX_PLAYERS][350];
+        int32_t history_data[MAX_PLAYERS][game::HISTORY_SAMPLE_CAPACITY];
         int16_t n_points;
         char buffer[32];
 
-        Get_Plyr_Hist_Btns(btns);
+        Get_Plyr_Hist_Btns(world, btns);
 
         int16_t active_btns = 0;
         for (int i = 0; i < 4; ++i) {
@@ -1254,31 +1256,32 @@ namespace INFO {
         int16_t use_tech = btns[3];
 
         for (int16_t p = MOX::active_count - 1; p >= 0; --p) {
-            uint8_t player_idx = MOX::active_player[p];
-            s_player* plr = &MOX::player[player_idx];
+            const auto player_idx = MOX::active_player[p].id;
+            const s_player* plr = &world.players[player_idx];
 
-            int16_t hist_idx = BILL::Get_History_Params(&n_points);
+            const auto& history = world.history_metadata;
+            int16_t hist_idx = BILL::Get_History_Params(world, world.stardate, &n_points);
             if (n_points > 0) {
                 for (int16_t t = 0; t < n_points; ++t) {
                     int32_t val = 0;
 
                     if (use_pop != 0) {
-                        val += static_cast<uint8_t>(plr->population_history[hist_idx]) * MOX::bill_savegame[2];
+                        val += static_cast<uint8_t>(plr->population_history[hist_idx]) * history.population_scale;
                     }
                     if (use_tech != 0) {
-                        val += static_cast<uint8_t>(plr->tech_history[hist_idx]) * MOX::bill_savegame[5];
+                        val += static_cast<uint8_t>(plr->tech_history[hist_idx]) * history.technology_scale;
                     }
                     if (use_fleet != 0) {
-                        val += static_cast<uint8_t>(plr->fleet_history[hist_idx]) * MOX::bill_savegame[4];
+                        val += static_cast<uint8_t>(plr->fleet_history[hist_idx]) * history.fleet_scale;
                     }
                     if (use_prod != 0) {
-                        val += static_cast<uint8_t>(plr->production_history[hist_idx]) * MOX::bill_savegame[3];
+                        val += static_cast<uint8_t>(plr->production_history[hist_idx]) * history.production_scale;
                     }
 
                     history_data[player_idx][t] = val;
 
                     hist_idx++;
-                    if (hist_idx >= 350) {
+                    if (hist_idx >= game::HISTORY_SAMPLE_CAPACITY) {
                         hist_idx = 0;
                     }
                 }
@@ -1287,7 +1290,7 @@ namespace INFO {
 
         if (history_graph_smoothing) {
             for (int16_t p = MOX::active_count - 1; p >= 0; --p) {
-                uint8_t player_idx = MOX::active_player[p];
+                const auto player_idx = MOX::active_player[p].id;
                 for (int i = 0; i < 10; ++i) {
                     if (n_points > 0) {
                         for (int16_t t = 0; t < n_points; ++t) {
@@ -1300,7 +1303,7 @@ namespace INFO {
 
         int32_t max_val = 0;
         for (int16_t p = MOX::active_count - 1; p >= 0; --p) {
-            uint8_t player_idx = MOX::active_player[p];
+            const auto player_idx = MOX::active_player[p].id;
             if (n_points > 0) {
                 for (int16_t t = 0; t < n_points; ++t) {
                     if (history_data[player_idx][t] > max_val) {
@@ -1335,7 +1338,7 @@ namespace INFO {
 
         int32_t divisor = (max_scale * 100) / 250;
         for (int16_t p = MOX::active_count - 1; p >= 0; --p) {
-            uint8_t player_idx = MOX::active_player[p];
+            const auto player_idx = MOX::active_player[p].id;
             if (n_points > 0) {
                 for (int16_t t = 0; t < n_points; ++t) {
                     history_data[player_idx][t] = (history_data[player_idx][t] * 100) / divisor;
@@ -1349,7 +1352,7 @@ namespace INFO {
 
         int16_t draw_count = n_points - 1;
         for (int16_t p = MOX::active_count - 1; p >= 0; --p) {
-            uint8_t player_idx = MOX::active_player[p];
+            const auto player_idx = MOX::active_player[p].id;
             uint8_t color = INFO::hist_graph_palettes[player_idx]->colors[7];
 
             if (draw_count > 0) {
@@ -1366,7 +1369,7 @@ namespace INFO {
         }
     }
 
-    void __cdecl Display_Graphed_Players_Names() {
+    void Display_Graphed_Players_Names(const game::s_game_state& world) {
         int16_t x_pos = 351;
         int16_t y_pos = 64;
         int16_t spacing = 0;
@@ -1386,11 +1389,11 @@ namespace INFO {
             int16_t i = 0;
 
             do {
-                uint8_t player_idx = MOX::active_player[i];
+                const auto player_idx = MOX::active_player[i].id;
 
                 fonts::Set_Font_Style(4, INFO::hist_graph_palettes[player_idx]);
 
-                fonts::Print(x_pos, y_pos, MOX::player[player_idx].race_name);
+                fonts::Print(x_pos, y_pos, world.players[player_idx].race_name);
 
                 y_pos += 19;
 
@@ -1474,20 +1477,20 @@ namespace INFO {
         return result;
     }
 
-    void __cdecl Introduce_Subscreen() {
+    void Introduce_Subscreen(game::s_game& owner) {
         if (ERIC::Get_Fade_Percent() != 0) {
             palette::Clear_Palette_Changes(0, 0xFF);
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             BILL::Turn_Off_Palettes(0, 0xFF);
-            ERIC::Fast_Fade_In();
+            ERIC::Fast_Fade_In(owner);
         } else {
-            fade::Blinds_Fade(0, 0, 639, 479, 3);
+            fade::Blinds_Fade(owner, 0, 0, 639, 479, 3);
         }
     }
 
-    int16_t __cdecl Tech_Review_Subscreen(s_animation_header** headers, int16_t exit_threshold) {
+    int16_t Tech_Review_Subscreen(game::s_game& owner, s_animation_header** headers, int16_t exit_threshold) {
         RACERPRT::race_report_jim_hack = 1;
-        return _Tech_Review_Subscreen(&headers[12], exit_threshold, MOX::PLAYER_NUM);
+        return _Tech_Review_Subscreen(owner, &headers[12], exit_threshold, MOX::local_player);
     }
 
     /**
@@ -1496,7 +1499,7 @@ namespace INFO {
      * @param state The list state structure to populate.
      * @param review_idx Index into the achievement list pointers.
      */
-    void __cdecl Init_Tech_Review_List(s_list_state* state, int16_t review_idx) {
+    void Init_Tech_Review_List(game::s_game& owner, s_list_state* state, int16_t review_idx, const s_player& subject) {
         s_tech_review_achievement* ach = INFO::review_list[review_idx];
         s_list_item* item = state->items;
         uint16_t review_count = INFO::list_sizes[review_idx] / sizeof(s_list_item);
@@ -1517,16 +1520,16 @@ namespace INFO {
                     item++;
                 }
 
-                JIM::Get_Text_Message("billtex2.lbx", static_cast<int16_t>(ach->group), item->group_name, 0x40);
+                JIM::Get_Text_Message(owner, "billtex2.lbx", static_cast<int16_t>(ach->group), item->group_name, 0x40);
                 item->group_id = ach->group;
                 item->group_color_index = 0;
                 item->app_count = 0;
                 app_idx = 0;
                 has_group = true;
             } else if (ach->application < TECH_APP_COUNT && has_group && app_idx < 16) {
-                if (MOX::cur_plyr_ptr->tech_applications[ach->application] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (subject.tech_applications[ach->application] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     item->tech_app_ids[app_idx] = static_cast<uint8_t>(ach->application);
-                    item->tech_app_status[app_idx] = MOX::cur_plyr_ptr->tech_applications[ach->application];
+                    item->tech_app_status[app_idx] = subject.tech_applications[ach->application];
                     app_idx++;
                     item->app_count++;
                 }
@@ -1540,7 +1543,7 @@ namespace INFO {
         LIST::Init_List_Data(state);
     }
 
-    void __cdecl Draw_Tech_Review_Subscreen() {
+    void __cdecl Draw_Tech_Review_Subscreen(game::s_game& owner) {
         int16_t input_field = fields::Scan_Input();
         int16_t mouse_btn = mouse::Mouse_Button();
 
@@ -1558,11 +1561,11 @@ namespace INFO {
             animate::Draw(0x1B2, 0x3C, reinterpret_cast<s_animation_header*>(INFO::g_bitmap2_p));
         }
 
-        LIST::Display_Selected_List_Text(INFO::g_header_p, INFO::g_selected_list_p);
+        LIST::Display_Selected_List_Text(owner, INFO::g_header_p, INFO::g_selected_list_p);
         palette::Cycle_Palette_Color(0xBF, 8, 0x20, 0, 0x28, 0x3F, 8, 8);
     }
 
-    int16_t __cdecl Draw_The_History_Graph() {
+    int16_t Draw_The_History_Graph(const game::s_game_state& world) {
         uint16_t offset_idx = 0;
         uint16_t x = 0xed; /* 237 */
 
@@ -1600,7 +1603,7 @@ namespace INFO {
         int32_t current_val = 0x88b8; /* 35000 */
         int16_t return_val;
         int16_t step;
-        int32_t stardate = MOX::stardate;
+        int32_t stardate = world.stardate;
 
         uint16_t check_date = (uint16_t)(stardate + 0x7748 /* 30536 */);
 
@@ -1616,7 +1619,7 @@ namespace INFO {
         } else {
             return_val = 1;
             step = 50 /* 0x32 */;
-            if (check_date > 0x15e /* 350 */) {
+            if (check_date > game::HISTORY_SAMPLE_CAPACITY) {
                 current_val = ((stardate - 0x159 /* 345 */) / 10) * 10;
             }
         }
@@ -1645,7 +1648,8 @@ namespace INFO {
         return return_val;
     }
 
-    int16_t __cdecl Race_Stats_Subscreen(s_animation_header** anims, int16_t exit_threshold) {
+    int16_t Race_Stats_Subscreen(game::s_game& owner, s_animation_header** anims, int16_t exit_threshold) {
+        const auto& world = owner.world;
         char race_name[32];
         char title_msg[40];
         char dead_msg[40];
@@ -1655,16 +1659,16 @@ namespace INFO {
         s_animation_header* player_panels[MAX_PLAYERS];
         s_animation_header* eliminated_banner;
 
-        JIM::Get_Text_Message("billtext.lbx", 14, dead_msg, 40);
-        JIM::Get_Text_Message("billtext.lbx", 15, none_msg, 40);
-        JIM::Get_Text_Message("billtext.lbx", 16, unused_msg, 40);
-        JIM::Get_Text_Message("billtext.lbx", 7, title_msg, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 14, dead_msg, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 15, none_msg, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 16, unused_msg, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 7, title_msg, 40);
 
         fonts::Print_Centered(416, 31, title_msg);
-        INFO::Set_Up_Player_Colors(anims);
+        INFO::Set_Up_Player_Colors(world, anims);
 
-        MOX::active_player[0] = static_cast<char>(MOX::PLAYER_NUM);
-        BILL::Get_Players_Dead_Or_Alive_Or_Omniscient(1, 1);
+        MOX::active_player[0] = MOX::local_player;
+        BILL::Get_Players_Dead_Or_Alive_Or_Omniscient(owner.world, 1, 1);
 
         uint32_t size = bitmap::Get_Bitmap_Size(183, 20);
         eliminated_banner = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, size);
@@ -1679,20 +1683,21 @@ namespace INFO {
             bitmap::Create_Blank_Bitmap(183, 164, player_panels[i]);
 
             if (i < MOX::active_count) {
-                uint8_t active_idx = MOX::active_player[i];
+                const auto player = MOX::active_player[i];
+                const auto active_idx = player.id;
                 fonts::Set_Font_Style(4, INFO::hist_graph_palettes[active_idx]);
 
-                strlcpy(race_name, MOX::player[active_idx].race_name, sizeof(race_name));
+                strlcpy(race_name, world.players[active_idx].race_name, sizeof(race_name));
                 strupr(race_name);
 
                 fonts::Print_Centered_To_Bitmap(91, 0, race_name, player_panels[i]);
 
                 const raceopt::s_race_stat_layout layout =
-                    raceopt::Race_Stat_Layout(MOX::player[active_idx].traits);
+                    raceopt::Race_Stat_Layout(world.players[active_idx].traits);
                 fonts::Set_Font_Style(
                     layout.font_style,
                     INFO::hist_graph_palettes[active_idx]);
-                INFO::Print_Player_Specials_To_Bitmap(0, 22, active_idx, player_panels[i]);
+                INFO::Print_Player_Specials_To_Bitmap(world, 0, 22, player, player_panels[i]);
             } else {
                 fonts::Set_Font_Style(4, &INFO::info_normal_color);
                 fonts::Print_Centered_To_Bitmap(91, 0, none_msg, player_panels[i]);
@@ -1720,11 +1725,13 @@ namespace INFO {
 
                 animate::Draw(x, y, player_panels[offset]);
 
-                uint8_t active_idx = MOX::active_player[offset];
-                if (MOX::player[active_idx].eliminated != 0) {
-                    animate::Draw(x, y + 11, eliminated_banner);
-                } else if (offset < MOX::active_count) {
-                    INFO::Race_Statistics_Specials_Help(x, y + 22, active_idx);
+                if (offset < MOX::active_count) {
+                    const auto player = MOX::active_player[offset];
+                    if (world.players[player.id].eliminated != 0) {
+                        animate::Draw(x, y + 11, eliminated_banner);
+                    } else {
+                        INFO::Race_Statistics_Specials_Help(world, x, y + 22, player);
+                    }
                 }
 
                 offset++;
@@ -1755,10 +1762,10 @@ namespace INFO {
             fields::Set_Help_List(INFO::race_statistics_specials_help, INFO::race_statistics_specials_help_count);
 
             video::Copy_Off_To_Back();
-            INFO::Introduce_Subscreen();
+            INFO::Introduce_Subscreen(owner);
 
             do {
-                input = fields::Get_Input();
+                input = fields::Get_Input(owner);
 
                 if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
                     return 0;
@@ -1769,7 +1776,7 @@ namespace INFO {
                     break;
                 } else if (input == 0) {
                     timer::Mark_Time();
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                     timer::Release_Time(2);
                 }
             } while (input == 0);
@@ -1780,7 +1787,7 @@ namespace INFO {
         }
     }
 
-    int16_t __cdecl Reference_Main_Subscreen(s_animation_header** unused_anims, int16_t exit_code) {
+    int16_t Reference_Main_Subscreen(game::s_game& owner, s_animation_header** unused_anims, int16_t exit_code) {
         char header_text[40];
         char lbx_name[20];
         char category_strs[16][48];
@@ -1800,10 +1807,10 @@ namespace INFO {
 
         INFO::Draw_Multiple_Drop_Areas(INFO::reference_drops, 4);
 
-        JIM::Get_Text_Message("billtext.lbx", 10, header_text, 0x28);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 10, header_text, 0x28);
         fonts::Print(0xe0, 0x43, header_text);
 
-        JIM::Get_Text_Message("billtext.lbx", 11, header_text, 0x28);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 11, header_text, 0x28);
         fonts::Print(0x1a8, 0x43, header_text);
 
         if (MOX::settings.language == 1 || MOX::settings.language == 2) {
@@ -1847,7 +1854,7 @@ namespace INFO {
 
         video::Copy_Off_To_Back();
         fields::Assign_Auto_Function(INFO::Draw_Reference_Main_Subscreen, 2);
-        INFO::Introduce_Subscreen();
+        INFO::Introduce_Subscreen(owner);
 
         if (MOX::settings.language == 1 || MOX::settings.language == 2) {
             fonts::Set_Font_Style(3, &INFO::info_high_color);
@@ -1856,7 +1863,7 @@ namespace INFO {
         }
 
         while (true) {
-            input = fields::Get_Input();
+            input = fields::Get_Input(owner);
             if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
                 return 0;
             }
@@ -1866,7 +1873,7 @@ namespace INFO {
             if (input == 0) {
                 timer::Mark_Time();
                 INFO::Draw_Reference_Main_Subscreen();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(2);
                 continue;
             }
@@ -1886,7 +1893,7 @@ namespace INFO {
         return 0;
     }
 
-    int16_t __cdecl Reference_How_To_Subscreen(s_animation_header** anims, int16_t exit_code) {
+    int16_t Reference_How_To_Subscreen(game::s_game& owner, s_animation_header** anims, int16_t exit_code) {
         char help_lbx_name[20];
         char title_combined[80];
         s_help_record* loaded_help_text;
@@ -1900,7 +1907,7 @@ namespace INFO {
         loaded_help_text = static_cast<s_help_record*>(farload::Far_Reload_Next_Data(
             help_lbx_name, 0, MOX::screen_seg, (int32_t)INFO::g_reference_ix, 1, sizeof(s_help_record)));
 
-        JIM::Get_Text_Message("billtext.lbx", 13, title_combined, 80);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 13, title_combined, 80);
         strlcat(title_combined, loaded_help_text->title, sizeof(title_combined));
 
         fonts::Print_Centered(414, 67, title_combined);
@@ -1918,53 +1925,55 @@ namespace INFO {
         fields::Assign_Auto_Function(INFO::Draw_Dummy_Turn_Summary_Subscreen, 2);
 
         INFO::g_reference_screen_type = 0;
-        INFO::Introduce_Subscreen();
+        INFO::Introduce_Subscreen(owner);
 
         do {
-            input_code = fields::Get_Input();
+            input_code = fields::Get_Input(owner);
             if (input_code != 0 || MOX::FULL_DRAW_SCREEN_FLAG != 0) {
                 break;
             }
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
         } while (true);
 
         return input_code;
     }
 
-    int16_t __cdecl Reference_Subscreen(s_animation_header** anims, int16_t exit_threshold) {
+    int16_t Reference_Subscreen(game::s_game& owner, s_animation_header** anims, int16_t exit_threshold) {
         char text_buffer[40];
 
-        JIM::Get_Text_Message("billtext.lbx", 9, text_buffer, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 9, text_buffer, 40);
         fonts::Print_Centered(416, 31, text_buffer);
         fonts::Set_Font_Style(4, &info_normal_color);
 
         if (g_reference_screen_type == 0) {
             BILLHELP::Reference_Help();
-            return Reference_Main_Subscreen(anims, exit_threshold);
+            return Reference_Main_Subscreen(owner, anims, exit_threshold);
         }
 
         if (g_reference_screen_type == 1) {
             BILLHELP::Ref_How_To_Help();
-            return Reference_Category_Subscreen(anims, exit_threshold);
+            return Reference_Category_Subscreen(owner, anims, exit_threshold);
         }
 
         if (g_reference_screen_type == 2) {
             BILLHELP::Ref_Category_Help();
-            return Reference_How_To_Subscreen(anims, exit_threshold);
+            return Reference_How_To_Subscreen(owner, anims, exit_threshold);
         }
 
         return 0;
     }
 
-    void __cdecl _Init_Turn_Summary_List(s_list_state* state, int16_t num_items, int16_t font_style, int16_t font_lf) {
+    void Init_Turn_Summary_List(game::s_game& owner, s_list_state* state, int16_t num_items) {
+        const auto& world = owner.world;
+        constexpr int16_t font_lf = 10;
         if (num_items != 0) {
             state->num_items = (uint8_t)num_items;
 
-            int16_t msg_idx = MSG_::First_Msg_For_Player(MOX::PLAYER_NUM);
+            int16_t msg_idx = MSG_::First_Msg_For_Player(world, MOX::local_player);
             uint8_t message_order[MAX_MESSAGES];
-            REPORT::Order_Turn_Summary_Messages(message_order, msg_idx, num_items, REPORT::sort_serious_turn_summary_first);
+            REPORT::Order_Turn_Summary_Messages(world, message_order, msg_idx, num_items, REPORT::sort_serious_turn_summary_first);
 
-            fonts::Set_Font_Style(font_style, &INFO::info_normal_color);
+            fonts::Set_Font_Style(4, &INFO::info_normal_color);
             fonts::Set_Font_LF(font_lf);
 
             s_list_item* item = state->items;
@@ -1977,7 +1986,7 @@ namespace INFO {
                 item->group_color_index = 0;
                 item->tech_app_ids[0] = (uint8_t)msg_idx;
 
-                MSG_::sprintf_msg(buffer, sizeof(buffer), &MSG_::msgs[msg_idx]);
+                MSG_::sprintf_msg(owner, buffer, sizeof(buffer), &world.messages[msg_idx]);
 
                 int16_t height = FMTPARA::Get_Formatted_Paragraph_Max_Height(state->item_width, buffer);
                 item->app_count = (uint8_t)(height / font_lf);
@@ -1997,10 +2006,6 @@ namespace INFO {
         }
     }
 
-    void __cdecl Init_Turn_Summary_List(s_list_state* state, int16_t val) {
-        INFO::_Init_Turn_Summary_List(state, val, 4, 10);
-    }
-
     void __cdecl Draw_Reference_Main_Subscreen() {
         int16_t field_idx = fields::Scan_Input();
 
@@ -2015,19 +2020,20 @@ namespace INFO {
         palette::Cycle_Palette_Color(0xbf, 8, 0x20, 0, 0x28, 0x3f, 8, 8);
     }
 
-    int16_t __cdecl Turn_Summary_Subscreen(s_animation_header** anim_data, int16_t min_field) {
+    int16_t Turn_Summary_Subscreen(game::s_game& owner, s_animation_header** anim_data, int16_t min_field) {
         char str_turn_summary[40];
         char str_year[40];
         char str_date[64];
         s_list_item list_items[100];
 
-        JIM::Get_Text_Message("billtext.lbx", 0x10, str_turn_summary, 40);
-        JIM::Get_Text_Message("billtext.lbx", 8, str_year, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x10, str_turn_summary, 40);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 8, str_year, 40);
         fonts::Print_Centered(0x1a0, 0x1f, str_year);
-        JIM::Get_Text_Message("billtext.lbx", 0x1a, str_date, 60);
-        JIM::Decode_Text_Year(str_date, 60);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x1a, str_date, 60);
+        JIM::Decode_Text_Year(owner.world, str_date, 60);
 
-        int16_t msg_count = MSG_::N_Msgs_For_Player(MOX::PLAYER_NUM);
+        const auto& world = owner.world;
+        int16_t msg_count = MSG_::N_Msgs_For_Player(world, MOX::local_player);
         int16_t up_button;
         int16_t down_button = 0;
 
@@ -2036,7 +2042,7 @@ namespace INFO {
             down_button = fields::Add_Button_Field(0x250, 0x18b, "", anim_data[0xf], "\x1B", '(');
 
             g_turn_header.items = list_items;
-            Init_Turn_Summary_List(&g_turn_header, msg_count);
+            Init_Turn_Summary_List(owner, &g_turn_header, msg_count);
             if (MOX::return_screen == SCREEN_MAIN &&
                 REPORT::sort_serious_turn_summary_first) {
                 g_turn_message_ix = list_items[0].group_id;
@@ -2061,15 +2067,15 @@ namespace INFO {
                 fonts::Print_Centered(0x19e, 0xd8, str_turn_summary);
                 fields::Assign_Auto_Function(Draw_Dummy_Turn_Summary_Subscreen, 2);
                 video::Copy_Off_To_Back();
-                Introduce_Subscreen();
+                Introduce_Subscreen(owner);
 
                 while (true) {
-                    input_field = fields::Get_Input();
+                    input_field = fields::Get_Input(owner);
                     if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
                         return 0;
                     }
                     timer::Mark_Time();
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                     timer::Release_Time(2);
                     if (input_field != 0) {
                         return input_field;
@@ -2080,22 +2086,22 @@ namespace INFO {
             fields::Clear_Fields_Above(down_button);
             g_first_list_field = fields::Get_Field_Counter();
             g_last_list_field = LIST::Add_Fields_To_List_Page(&g_turn_header);
-            LIST::Display_List_Page(&g_turn_header);
+            LIST::Display_List_Page(owner, &g_turn_header);
             LIST::Set_List_Up_Down_Field_Drawing(&g_turn_header, up_button, down_button);
             fields::Assign_Auto_Function(Draw_Turn_Summary_Subscreen, 2);
             video::Copy_Off_To_Back();
-            Introduce_Subscreen();
+            Introduce_Subscreen(owner);
 
             bool refresh_outer = false;
 
             while (true) {
-                input_field = fields::Get_Input();
+                input_field = fields::Get_Input(owner);
                 if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
                     return 0;
                 }
 
                 if (input_field >= g_first_list_field && input_field <= g_last_list_field) {
-                    if (MSG_::Goto_Msg_Colony(&MSG_::msgs[g_selected_msg_p->group_id])) {
+                    if (MSG_::Goto_Msg_Colony(world, &world.messages[g_selected_msg_p->group_id])) {
                         g_turn_message_ix = g_selected_msg_p->group_id;
                         MOX::current_screen = SCREEN_COLONY;
                         MOX::return_screen = SCREEN_INFO;
@@ -2105,8 +2111,8 @@ namespace INFO {
                     if (input_field < min_field || msg_count <= 0) {
                         if (input_field == 0) {
                             timer::Mark_Time();
-                            Draw_Turn_Summary_Subscreen();
-                            RUSS::Mox_Sync_Update();
+                            Draw_Turn_Summary_Subscreen(owner);
+                            RUSS::Mox_Sync_Update(owner);
                             timer::Release_Time(2);
                         }
                     } else {

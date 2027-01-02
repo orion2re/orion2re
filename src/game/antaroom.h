@@ -19,12 +19,12 @@ namespace ANTAROOM {
 
     /// Loads one localized Antaran room message into the active text buffer.
     /// @param message_index Selects which message set to load from the LBX file.
-    void __cdecl Get_Antaran_Room_Message(int16_t message_index);
+    void Get_Antaran_Room_Message(game::s_game_state& world, int16_t message_index);
 
     /// Draws the Antaran room screen and its current message.
     void __cdecl Draw_Main_Antaran_Room_Screen();
 
     /// Runs the Antaran room screen until dismissed by input.
     /// @param message_set_index Selects which message variant group to display.
-    void __cdecl Main_Antaran_Room_Screen(int16_t message_set_index);
+    void Main_Antaran_Room_Screen(game::s_game& owner, int16_t message_set_index);
 } // namespace ANTAROOM

@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "lua/lua_game_internal.h"
+#include "game/player_roster.h"
 
 #include <cstring>
 
@@ -10,6 +11,9 @@ extern "C" {
 #include <lauxlib.h>
 #include <lua.h>
 }
+
+using game::Leader_Assignment_Row;
+using game::Star_Key_At_Slot;
 
 namespace orion2re::lua::game::internal {
     namespace {
@@ -37,35 +41,26 @@ namespace orion2re::lua::game::internal {
             bool valid = true;
         };
 
-        std::uint64_t leader_generations_[MAX_LEADERS] = {};
-        std::uint64_t nebula_generations_[MAX_NEBULAS] = {};
-
-        std::uint64_t Leader_Generation_(std::int16_t leader_id) {
-            if (leader_generations_[leader_id] == 0) {
-                leader_generations_[leader_id] = 1;
-            }
-            return leader_generations_[leader_id];
+        std::uint64_t Leader_Generation_(lua_State* lua_state, std::int16_t leader_id) {
+            auto& generation = Invocation_Topology(lua_state).leaders[leader_id];
+            if (generation == 0) generation = 1;
+            return generation;
         }
 
-        void Advance_Leader_Generation_(std::int16_t leader_id) {
-            ++leader_generations_[leader_id];
-            if (leader_generations_[leader_id] == 0) {
-                leader_generations_[leader_id] = 1;
-            }
+        void Advance_Leader_Generation_(lua_State* lua_state, std::int16_t leader_id) {
+            auto& generation = Invocation_Topology(lua_state).leaders[leader_id];
+            if (++generation == 0) generation = 1;
         }
 
-        std::uint64_t Nebula_Generation_(std::int16_t nebula_id) {
-            if (nebula_generations_[nebula_id] == 0) {
-                nebula_generations_[nebula_id] = 1;
-            }
-            return nebula_generations_[nebula_id];
+        std::uint64_t Nebula_Generation_(lua_State* lua_state, std::int16_t nebula_id) {
+            auto& generation = Invocation_Topology(lua_state).nebulas[nebula_id];
+            if (generation == 0) generation = 1;
+            return generation;
         }
 
-        void Advance_Nebula_Generation_(std::int16_t nebula_id) {
-            ++nebula_generations_[nebula_id];
-            if (nebula_generations_[nebula_id] == 0) {
-                nebula_generations_[nebula_id] = 1;
-            }
+        void Advance_Nebula_Generation_(lua_State* lua_state, std::int16_t nebula_id) {
+            auto& generation = Invocation_Topology(lua_state).nebulas[nebula_id];
+            if (++generation == 0) generation = 1;
         }
 
         int Immutable_New_Index_(lua_State* lua_state) {
@@ -76,24 +71,24 @@ namespace orion2re::lua::game::internal {
             auto* proxy = static_cast<s_leader_proxy*>(
                 luaL_checkudata(lua_state, index, LEADER_METATABLE_));
             if (proxy->leader_id < 0 || proxy->leader_id >= MAX_LEADERS ||
-                proxy->generation != Leader_Generation_(proxy->leader_id) ||
-                proxy->topology_generation != Topology_Generation() ||
-                MOX::leaders == nullptr || !Game_State_Access_Allowed()) {
+                proxy->generation != Leader_Generation_(lua_state, proxy->leader_id) ||
+                proxy->topology_generation != Invocation_Topology(lua_state).epoch ||
+                !Game_State_Access_Allowed()) {
                 luaL_error(lua_state, "expired leader reference");
             }
             return proxy;
         }
 
         s_nebula_proxy* Check_Nebula_(lua_State* lua_state, int index) {
+            const auto& geometry = Map_Invocation_World(lua_state).geometry;
             auto* proxy = static_cast<s_nebula_proxy*>(
                 luaL_checkudata(lua_state, index, NEBULA_METATABLE_));
             if (proxy->nebula_id < 0 ||
-                proxy->nebula_id >= MOX::NUM_NEBULAS ||
-                proxy->topology_generation != Topology_Generation() ||
+                proxy->nebula_id >= geometry.nebula_count ||
+                proxy->topology_generation != Invocation_Topology(lua_state).epoch ||
                 proxy->slot_generation !=
-                    Nebula_Generation_(proxy->nebula_id) ||
-                MOX::nebula == nullptr ||
-                MOX::nebula[proxy->nebula_id].type < 0 ||
+                    Nebula_Generation_(lua_state, proxy->nebula_id) ||
+                geometry.nebulas[proxy->nebula_id].type < 0 ||
                 !Game_State_Access_Allowed()) {
                 luaL_error(lua_state, "expired nebula reference");
             }
@@ -101,7 +96,7 @@ namespace orion2re::lua::game::internal {
         }
 
         void Push_Leader_(lua_State* lua_state, std::int16_t leader_id) {
-            if (MOX::leaders == nullptr || leader_id < 0 ||
+            if (leader_id < 0 ||
                 leader_id >= MAX_LEADERS) {
                 lua_pushnil(lua_state);
                 return;
@@ -110,36 +105,33 @@ namespace orion2re::lua::game::internal {
                 lua_newuserdatauv(lua_state, sizeof(s_leader_proxy), 0));
             *proxy = {
                 leader_id,
-                Leader_Generation_(leader_id),
-                Topology_Generation(),
+                Leader_Generation_(lua_state, leader_id),
+                Invocation_Topology(lua_state).epoch,
             };
             luaL_setmetatable(lua_state, LEADER_METATABLE_);
         }
 
         void Push_Nebula_(lua_State* lua_state, std::int16_t nebula_id) {
-            if (MOX::nebula == nullptr || nebula_id < 0 ||
-                nebula_id >= MOX::NUM_NEBULAS ||
-                MOX::nebula[nebula_id].type < 0) {
+            const auto& geometry = Map_Invocation_World(lua_state).geometry;
+            if (nebula_id < 0 || nebula_id >= MAX_NEBULAS ||
+                nebula_id >= geometry.nebula_count ||
+                geometry.nebulas[nebula_id].type < 0) {
                 lua_pushnil(lua_state);
                 return;
             }
             auto* proxy = static_cast<s_nebula_proxy*>(
                 lua_newuserdatauv(lua_state, sizeof(s_nebula_proxy), 0));
             *proxy = {nebula_id,
-                Topology_Generation(),
-                Nebula_Generation_(nebula_id)};
+                Invocation_Topology(lua_state).epoch,
+                Nebula_Generation_(lua_state, nebula_id)};
             luaL_setmetatable(lua_state, NEBULA_METATABLE_);
         }
 
-        bool Assigned_Ship_Leader_(std::int16_t ship_id, std::int16_t leader_id) {
-            if (!MOX::ship || !MOX::leaders || ship_id < 0 || ship_id >= MOX::NUM_SHIPS ||
-                ship_id >= MAX_SHIPS || leader_id < 0 || leader_id >= MAX_LEADERS) return false;
-            const auto& leader = MOX::leaders[leader_id];
-            const auto& ship = MOX::ship[ship_id];
+        bool Assigned_Ship_Leader_(const s_game_state& world, const s_ship_data& ship, const s_leader_data& leader) {
             return leader.type == LEADER_TYPE_SHIP && leader.status == 1 &&
-                leader.location == ship_id && ship.officer_index == leader_id &&
-                leader.player_index >= 0 && leader.player_index < MOX::NUM_PLAYERS &&
-                leader.player_index == ship.owner;
+                leader.ship_location == ship.id && ship.officer_id == leader.id &&
+                player_roster::Find(world, leader.employer) != nullptr &&
+                leader.employer == factions::Player(ship.owner);
         }
 
         int Leader_Index_(lua_State* lua_state) {
@@ -151,14 +143,13 @@ namespace orion2re::lua::game::internal {
                     proxy->leader_id >= 0 &&
                         proxy->leader_id < MAX_LEADERS &&
                         proxy->generation ==
-                            Leader_Generation_(proxy->leader_id) &&
-                        proxy->topology_generation ==
-                            Topology_Generation() &&
-                        MOX::leaders != nullptr);
+                            Leader_Generation_(lua_state, proxy->leader_id) &&
+                        proxy->topology_generation == Invocation_Topology(lua_state).epoch);
                 return 1;
             }
             Check_Leader_(lua_state, 1);
-            const s_leader_data& leader = MOX::leaders[proxy->leader_id];
+            const auto& world = Map_Invocation_World(lua_state);
+            const auto& leader = world.leaders.at(proxy->leader_id);
             if (strcmp(key, "kind") == 0) {
                 lua_pushliteral(lua_state, "leader");
             } else if (strcmp(key, "id") == 0) {
@@ -178,20 +169,23 @@ namespace orion2re::lua::game::internal {
             } else if (strcmp(key, "picture") == 0) {
                 lua_pushinteger(lua_state, leader.pict_num);
             } else if (strcmp(key, "owner") == 0 && leader.status >= 0 && leader.status <= 2) {
-                Push_Player(lua_state, leader.player_index);
-            } else if (strcmp(key, "ship") == 0 && Assigned_Ship_Leader_(leader.location, proxy->leader_id)) {
-                Push_Ship(lua_state, leader.location);
+                Push_Player(lua_state, leader.employer);
+            } else if (strcmp(key, "ship") == 0) {
+                const auto* ship = ::game::Find_Leader_Ship(world, leader);
+                if (ship && Assigned_Ship_Leader_(world, *ship, leader))
+                    Push_Ship(lua_state, ::ship_slots::Slot(world, ship->id));
+                else
+                    lua_pushnil(lua_state);
             } else if (strcmp(key, "status") == 0) {
                 lua_pushinteger(lua_state, leader.status);
             } else if (strcmp(key, "system") == 0) {
-                const auto owner = leader.player_index;
-                const auto id = leader.location;
+                const auto owner = leader.employer;
+                const auto star = world.stars.find(leader.star_location);
                 const bool assigned = leader.status == 1 && leader.type == LEADER_TYPE_COLONY &&
-                    owner >= 0 && owner < MOX::NUM_PLAYERS && owner < MAX_PLAYERS &&
-                    MOX::star != nullptr && id >= 0 && id < MOX::NUM_STARS && id < MAX_STARS &&
-                    MOX::star[id].officer_index[owner] == proxy->leader_id;
+                    player_roster::Find(world, owner) != nullptr &&
+                    star != world.stars.end() && star->second.officer_id[owner.id] == leader.id;
                 if (leader.status == 5 || assigned) {
-                    Push_System(lua_state, id);
+                    Push_System(lua_state, leader.star_location);
                 } else {
                     lua_pushnil(lua_state);
                 }
@@ -228,7 +222,7 @@ namespace orion2re::lua::game::internal {
 
         int Leader_Collection_All_(lua_State* lua_state) {
             luaL_checkudata(lua_state, 1, LEADER_COLLECTION_METATABLE_);
-            if (!Game_State_Access_Allowed() || MOX::leaders == nullptr) {
+            if (!Game_State_Access_Allowed()) {
                 return luaL_error(lua_state,
                     "native leader collection is unavailable");
             }
@@ -249,18 +243,21 @@ namespace orion2re::lua::game::internal {
             }
             const s_leader_proxy* source = Check_Leader_(lua_state, 2);
             const s_leader_proxy* target = Check_Leader_(lua_state, 3);
+            auto& world = Map_Invocation_World(lua_state);
+            const auto& source_leader = world.leaders.at(source->leader_id);
+            auto& target_leader = world.leaders.at(target->leader_id);
             std::int16_t system_id = -1;
             if (!Read_System(lua_state, 4, &system_id) ||
-                MOX::leaders[source->leader_id].status != 5 ||
-                MOX::leaders[target->leader_id].status != -1) {
+                source_leader.status != 5 || target_leader.status != -1) {
                 return luaL_error(lua_state,
                     "leader copy requires a marooned source, unused target, and valid system");
             }
-            Advance_Leader_Generation_(target->leader_id);
-            MOX::leaders[target->leader_id] =
-                MOX::leaders[source->leader_id];
-            MOX::leaders[target->leader_id].location = system_id;
-            MOX::leaders[target->leader_id].player_index = -1;
+            Advance_Leader_Generation_(lua_state, target->leader_id);
+            const auto target_id = target_leader.id;
+            target_leader = source_leader;
+            target_leader.id = target_id;
+            target_leader.Set_Star_Location(Star_Key_At_Slot(world, system_id));
+            target_leader.employer = ::game::NO_PLAYER;
             Push_Leader_(lua_state, target->leader_id);
             return 1;
         }
@@ -281,23 +278,23 @@ namespace orion2re::lua::game::internal {
         }
 
         int Nebula_Index_(lua_State* lua_state) {
+            const auto& geometry = Map_Invocation_World(lua_state).geometry;
             const auto* proxy = static_cast<s_nebula_proxy*>(
                 luaL_checkudata(lua_state, 1, NEBULA_METATABLE_));
             const char* key = luaL_checkstring(lua_state, 2);
             if (strcmp(key, "valid") == 0) {
                 lua_pushboolean(lua_state,
                     proxy->nebula_id >= 0 &&
-                        proxy->nebula_id < MOX::NUM_NEBULAS &&
+                        proxy->nebula_id < geometry.nebula_count &&
                         proxy->topology_generation ==
-                            Topology_Generation() &&
+                            Invocation_Topology(lua_state).epoch &&
                         proxy->slot_generation ==
-                            Nebula_Generation_(proxy->nebula_id) &&
-                        MOX::nebula != nullptr &&
-                        MOX::nebula[proxy->nebula_id].type >= 0);
+                            Nebula_Generation_(lua_state, proxy->nebula_id) &&
+                        geometry.nebulas[proxy->nebula_id].type >= 0);
                 return 1;
             }
             Check_Nebula_(lua_state, 1);
-            const s_nebula& nebula = MOX::nebula[proxy->nebula_id];
+            const s_nebula& nebula = geometry.nebulas[proxy->nebula_id];
             if (strcmp(key, "kind") == 0) {
                 lua_pushliteral(lua_state, "nebula");
             } else if (strcmp(key, "id") == 0) {
@@ -316,8 +313,8 @@ namespace orion2re::lua::game::internal {
                             "nebula deletion is available only during galaxy generation");
                     }
                     const std::int16_t id = selected->nebula_id;
-                    MOX::nebula[id].type = -1;
-                    Advance_Nebula_Generation_(id);
+                    Map_Invocation_World(state).geometry.nebulas[id].type = -1;
+                    Advance_Nebula_Generation_(state, id);
                     return 0;
                 });
             } else {
@@ -348,11 +345,12 @@ namespace orion2re::lua::game::internal {
             }
             const char* key = luaL_checkstring(lua_state, 2);
             const lua_Integer value = luaL_checkinteger(lua_state, 3);
-            s_nebula& nebula = MOX::nebula[proxy->nebula_id];
+            auto& geometry = Map_Invocation_World(lua_state).geometry;
+            s_nebula& nebula = geometry.nebulas[proxy->nebula_id];
             if (strcmp(key, "x") == 0 || strcmp(key, "y") == 0) {
                 const std::int16_t maximum = strcmp(key, "x") == 0
-                    ? MOX::MAP_MAX_X
-                    : MOX::MAP_MAX_Y;
+                    ? geometry.max_x
+                    : geometry.max_y;
                 if (value < 0 || value >= maximum) {
                     return luaL_error(lua_state,
                         "nebula coordinate is outside the map");
@@ -389,15 +387,15 @@ namespace orion2re::lua::game::internal {
 
         int Nebula_Collection_All_(lua_State* lua_state) {
             luaL_checkudata(lua_state, 1, NEBULA_COLLECTION_METATABLE_);
-            if (!Game_State_Access_Allowed() || MOX::nebula == nullptr ||
-                MOX::NUM_NEBULAS > MAX_NEBULAS) {
+            const auto count = Map_Invocation_World(lua_state).geometry.nebula_count;
+            if (!Game_State_Access_Allowed() || count > MAX_NEBULAS) {
                 return luaL_error(lua_state,
                     "native nebula collection is unavailable");
             }
-            lua_createtable(lua_state, MOX::NUM_NEBULAS, 0);
+            lua_createtable(lua_state, count, 0);
             lua_Integer sequence_index = 1;
             for (std::int16_t nebula_id = 0;
-                 nebula_id < MOX::NUM_NEBULAS;
+                 nebula_id < count;
                  ++nebula_id) {
                 Push_Nebula_(lua_state, nebula_id);
                 if (!lua_isnil(lua_state, -1)) {
@@ -418,28 +416,29 @@ namespace orion2re::lua::game::internal {
             const lua_Integer x = luaL_checkinteger(lua_state, 2);
             const lua_Integer y = luaL_checkinteger(lua_state, 3);
             const lua_Integer type = luaL_checkinteger(lua_state, 4);
-            if (x < 0 || x >= MOX::MAP_MAX_X || y < 0 ||
-                y >= MOX::MAP_MAX_Y ||
+            auto& geometry = Map_Invocation_World(lua_state).geometry;
+            if (x < 0 || x >= geometry.max_x || y < 0 ||
+                y >= geometry.max_y ||
                 type < 0 || type >= 12) {
                 return luaL_error(lua_state,
                     "invalid nebula or nebula capacity exceeded");
             }
             std::int16_t nebula_id = -1;
             for (std::int16_t candidate = 0;
-                 candidate < MOX::NUM_NEBULAS;
+                 candidate < geometry.nebula_count;
                  ++candidate) {
-                if (MOX::nebula[candidate].type < 0) {
+                if (geometry.nebulas[candidate].type < 0) {
                     nebula_id = candidate;
                     break;
                 }
             }
             if (nebula_id < 0) {
-                if (MOX::NUM_NEBULAS >= MAX_NEBULAS) {
+                if (geometry.nebula_count >= MAX_NEBULAS) {
                     return luaL_error(lua_state, "nebula capacity exceeded");
                 }
-                nebula_id = MOX::NUM_NEBULAS++;
+                nebula_id = geometry.nebula_count++;
             }
-            MOX::nebula[nebula_id] = {
+            geometry.nebulas[nebula_id] = {
                 static_cast<std::int16_t>(x),
                 static_cast<std::int16_t>(y),
                 static_cast<std::int8_t>(type),
@@ -485,12 +484,17 @@ namespace orion2re::lua::game::internal {
 
     } // namespace
 
-    void Push_Ship_Leader(lua_State* lua_state, std::int16_t ship_id) {
-        const auto leader_id = MOX::ship[ship_id].officer_index;
-        if (Assigned_Ship_Leader_(ship_id, leader_id))
-            Push_Leader_(lua_state, leader_id);
-        else
-            lua_pushnil(lua_state);
+    void Push_Ship_Leader(lua_State* lua_state, ::game::id_ship ship_id) {
+        const auto& world = Map_Invocation_World(lua_state);
+        const auto it = world.ships.find(ship_id);
+        if (it != world.ships.end() && it->second.officer_id.id < world.leaders.size()) {
+            const auto& leader = world.leaders[it->second.officer_id.id];
+            if (Assigned_Ship_Leader_(world, it->second, leader)) {
+                Push_Leader_(lua_state, leader_slots::Encode(leader.id));
+                return;
+            }
+        }
+        lua_pushnil(lua_state);
     }
 
     void Create_Leader_Nebula_Metatables(lua_State* lua_state) {
@@ -510,11 +514,6 @@ namespace orion2re::lua::game::internal {
         Create_Metatable_(lua_state,
             NEBULA_COLLECTION_METATABLE_,
             Nebula_Collection_Index_);
-    }
-
-    void Reset_Leader_Nebula_Generations() {
-        memset(leader_generations_, 0, sizeof(leader_generations_));
-        memset(nebula_generations_, 0, sizeof(nebula_generations_));
     }
 
     void Push_Leader_Collection(lua_State* lua_state) {

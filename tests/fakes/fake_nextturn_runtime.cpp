@@ -1,15 +1,15 @@
 #include "pch.h"
+#include "game/game_runtime.h"
 
-#include "game/legacy_world.h"
+#include "game/legacy_ids.h"
+#include "game/ship_ids.h"
 
 namespace legacy_world {
-    game::s_view World() { return {}; }
 }
 
 #include "lua/lua_game.h"
 
 namespace {
-    s_player players[MAX_PLAYERS];
     int colony_calculation_count;
     bool population_growth_scope_active;
 }
@@ -18,6 +18,7 @@ namespace TEST_NEXTTURN {
     bool invalid_inputs;
     int32_t turn_side_effects;
     std::vector<std::string> ai_service_order;
+    std::vector<std::string> bookkeeping_order;
     int32_t observed_event_bc;
     int32_t observed_event_research;
     bool colony_changes_saw_current_economy;
@@ -28,18 +29,19 @@ namespace TEST_NEXTTURN {
     int16_t officer_offer_player;
     bool colony_calculation_population_growth_scope[2];
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         invalid_inputs = false;
         turn_side_effects = 0;
         ai_service_order.clear();
-        memset(players, 0, sizeof(players));
+        bookkeeping_order.clear();
+        world.players = ::player_roster::Make_Roster();
         MOX::settings = {};
-        MOX::antarans = {};
+        world.antarans = {};
         MOX::game_type = 2;
-        MOX::NUM_PLAYERS = 1;
-        MOX::stardate = 35000;
-        MOX::player[0].bc = 90;
-        MOX::player[0].research_accumulated = 5;
+        world.player_count = 1;
+        world.stardate = 35000;
+        world.players[0].bc = 90;
+        world.players[0].research_accumulated = 5;
         RUSS::all_ai_game = 1;
         MAINSCR::in_auto_next_turn_mode = 1;
         colony_calculation_count = 0;
@@ -59,17 +61,14 @@ namespace TEST_NEXTTURN {
 }
 
 namespace MOX {
-    int8_t game_type;
-    int16_t NUM_PLAYERS;
-    int32_t stardate;
-    s_antaran antarans;
+
+    int16_t cur_combat_x;
     s_settings settings;
     s_mouse_list mouse_list_arrow;
-    s_player* player = players;
+
 }
 
 namespace NETMOX {
-    s_network net;
 }
 
 namespace orion2re::lua::game {
@@ -88,7 +87,7 @@ namespace orion2re::lua::game {
 namespace RUSS {
     int8_t all_ai_game;
     void __cdecl Shuffle_Sint(int16_t*, int16_t) {}
-    void __cdecl Mox_Update() {
+    void __cdecl Mox_Update(game::s_game&) {
         ++TEST_NEXTTURN::turn_side_effects;
         TEST_NEXTTURN::ai_service_order.emplace_back("service");
     }
@@ -96,44 +95,50 @@ namespace RUSS {
 
 namespace MAINSCR {
     uint8_t in_auto_next_turn_mode;
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {}
 }
 
 namespace COLCALC {
-    void __cdecl All_Colony_Calculations() {
+    void Refresh_Colony_Economy(game::s_game& owner) {
+        auto& state = owner.world;
         TEST_NEXTTURN::colony_calculation_population_growth_scope[colony_calculation_count] = population_growth_scope_active;
         if (colony_calculation_count++ == 0) {
-            MOX::player[0].surplus_bc = 20;
-            MOX::player[0].research_produced = 7;
+            state.players[0].surplus_bc = 20;
+            state.players[0].research_produced = 7;
         }
     }
 
-    void __cdecl Apply_All_Player_Changes() {
-        s_player& player = MOX::player[0];
+    void Apply_All_Player_Changes(game::s_game& owner, const game::s_tech_grant_context*) {
+        s_player& player = owner.world.players[0];
         player.bc += player.surplus_bc;
         player.research_accumulated += player.research_produced;
     }
 
-    void __cdecl Apply_All_Colony_Changes() {
+    void Apply_All_Colony_Changes(game::s_game& owner, std::optional<game::id_player>) {
+        const auto& state = owner.world;
         TEST_NEXTTURN::colony_changes_saw_current_economy =
-            MOX::player[0].bc == 110 &&
-            MOX::player[0].research_accumulated == 12;
+            state.players[0].bc == 110 &&
+            state.players[0].research_accumulated == 12;
     }
 
-    void __cdecl Do_Surrenders() {}
-    void __cdecl Compute_Blockades() {}
+    void Do_Surrenders(game::s_game&, const game::s_tech_grant_context&, bool) {}
+    void Compute_Blockades(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("blockades"); }
 }
 
 namespace EVENTS {
-    void __cdecl Clear_Deferred_Monster_Event_Target() { ++TEST_NEXTTURN::turn_side_effects; }
+    uint8_t force_event_type = 0;
+    void Clear_Deferred_Monster_Event_Target(game::s_game_state&) { ++TEST_NEXTTURN::turn_side_effects; }
 
-    void __cdecl Determine_Event() {
-        TEST_NEXTTURN::observed_event_bc = MOX::player[0].bc;
-        TEST_NEXTTURN::observed_event_research = MOX::player[0].research_accumulated;
-        TEST_NEXTTURN::pirate_raid_was_eligible = MOX::player[0].bc >= 100;
-        TEST_NEXTTURN::computer_virus_was_eligible = MOX::player[0].research_accumulated >= 10;
+    void Determine_Event(game::s_game_state& state, uint8_t) {
+        TEST_NEXTTURN::observed_event_bc = state.players[0].bc;
+        TEST_NEXTTURN::observed_event_research = state.players[0].research_accumulated;
+        TEST_NEXTTURN::pirate_raid_was_eligible = state.players[0].bc >= 100;
+        TEST_NEXTTURN::computer_virus_was_eligible = state.players[0].research_accumulated >= 10;
     }
 
-    void __cdecl Event_Twiddle() {}
+    void Event_Twiddle(game::s_game&, const game::s_tech_grant_context&, const SHIPS::s_nonplayer_placement&) {
+        TEST_NEXTTURN::bookkeeping_order.emplace_back("events");
+    }
 }
 
 namespace fields {
@@ -145,138 +150,157 @@ namespace SCORE {
 }
 
 namespace MSG_ {
-    void __cdecl Allocate_Msg_Slots() { ++TEST_NEXTTURN::turn_side_effects; }
-    void __cdecl Add_Ongoing_Event_Msgs() {}
+    void Allocate_Msg_Slots(game::s_game_state&) {
+        ++TEST_NEXTTURN::turn_side_effects;
+        TEST_NEXTTURN::bookkeeping_order.emplace_back("messages");
+    }
+    void __cdecl Add_Ongoing_Event_Msgs() { TEST_NEXTTURN::bookkeeping_order.emplace_back("ongoing notices"); }
+    void Add_Ongoing_Event_Msgs(game::s_game_state&, bool) { TEST_NEXTTURN::bookkeeping_order.emplace_back("ongoing notices"); }
 }
 
 namespace antarans {
-    void __cdecl Antaran_Invasion_Check() {}
+    void Antaran_Invasion_Check(game::s_game_state&, const SHIPS::s_nonplayer_placement&) {}
+}
+
+namespace SHIPS {
+    s_nonplayer_placement Live_Nonplayer_Placement() { return {}; }
 }
 
 namespace AIDATA {
-    s_state state;
-    const char* Validate_Inputs(const game::s_view*) { return TEST_NEXTTURN::invalid_inputs ? "test invalid input" : nullptr; }
-    void Reset(s_state* ai) { *ai = {}; }
-    bool Compute_AI_Data(s_state*, const game::s_view*) {
+    const char* Validate_Inputs(const game::s_game_state&) { return TEST_NEXTTURN::invalid_inputs ? "test invalid input" : nullptr; }
+    bool Compute_AI_Data(game::s_game& owner) {
         TEST_NEXTTURN::ai_service_order.emplace_back("ai_data");
+        auto& ai = game::Ensure_Game_Runtime(owner).ai;
+        ai.initialized = true;
+        ai.stardate = owner.world.stardate;
         return true;
     }
-    void Complete_Turn(s_state*) {}
+    void Complete_Turn(s_state& ai) { ai.complete = ai.initialized; }
 }
 
 namespace DIP_SCRN {
-    void Resolve_Delayed_Diplomacy_Orders() {}
-    void __cdecl Set_Opportunity_Attacks() {}
 }
 
 namespace diplomac {
-    void Clear_Diplomacy_Messages() {}
-    void __cdecl Diplomacy_Growth() {}
-    void Determine_First_Contacts() {}
-    void Determine_Diplomacy_Messages() {}
-    void __cdecl End_Of_Turn_Diplomacy_Adjustments() {}
+    void Prepare_Turn_Diplomacy(game::s_game&) {}
+    void Diplomacy_Growth(game::s_game&) {}
+    void Determine_First_Contacts(game::s_game_state&) {}
+    void Determine_Diplomacy_Messages(game::s_game_state&) {}
+    void End_Of_Turn_Diplomacy_Adjustments(game::s_game_state&, game::id_player) {
+        TEST_NEXTTURN::bookkeeping_order.emplace_back("diplomacy");
+    }
 }
 
 namespace npcdiplo {
-    void __cdecl NPC_Diplomacy() {}
+    void NPC_Diplomacy(game::s_game&) {}
 }
 
 namespace aileader {
-    void __cdecl Do_AI_Leaders(AIDATA::s_state*, const game::s_view*) {}
+    void Do_AI_Leaders(game::s_game&, const game::s_tech_grant_context&, bool) {}
 }
 
 namespace AIBUILD {
-    void __cdecl Compute_Empire_Building_Needs(AIDATA::s_state*, const game::s_view*) {}
 }
 
 namespace aidudes {
-    void __cdecl All_Colony_AI(AIDATA::s_state*, const game::s_view*) {}
+    void Run_Colony_AI(game::s_game&, int16_t, std::optional<game::id_player>) {}
 }
 
 namespace AIMOVE {
-    void __cdecl Move_All_AI(AIDATA::s_state*, const game::s_view*) {}
+    void Move_All_AI(game::s_game&, std::optional<game::id_player>) {}
 }
 
 namespace COLONIZE {
-    void __cdecl All_AI_Colonize() {}
-    void Allocate_New_Colony_Slots() {}
+    void All_AI_Colonize(game::s_game&) {}
+    void Allocate_New_Colony_Slots(game::s_game_state&) {}
 }
 
 namespace aitech {
-    void __cdecl All_AI_Tech_Select(AIDATA::s_state*, const game::s_view*) {
+    void All_AI_Tech_Select(game::s_game&, const newtech::s_research_context&) {
         TEST_NEXTTURN::ai_service_order.emplace_back("ai_tech");
     }
-    void __cdecl Apply_Evolutionary_Upgrades(const game::s_view*) {}
+    void __cdecl Apply_Evolutionary_Upgrades(game::s_game_state&) {}
+}
+
+namespace newtech {
+    s_research_context Installed_Research_Context() { return {}; }
 }
 
 namespace maintain {
-    void __cdecl Make_Scrap_Ships_Dead() {}
+    void Make_Scrap_Ships_Dead(game::s_game_state&) {}
 }
 
 namespace REPORT {
-    void __cdecl Initialize_Reports() {}
+    void Initialize_Reports(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("reports"); }
 }
 
 namespace TRADE {
-    void __cdecl Process_Trade_And_Research_Agreements() {}
+    void Process_Trade_And_Research_Agreements(game::s_game_state&) {}
 }
 
 namespace SHIPMOVE {
-    void __cdecl Move_All_Ships_Toward_Stars() {}
-    void __cdecl Unmark_Just_Built_AI_Ships() {}
-    void __cdecl Allocate_New_Ship_Slots() {}
-    void __cdecl Reset_Needless_Ignore_Combat_Ships_Flags() {}
+    void Move_All_Ships_Toward_Stars(game::s_game_state&, bool) {}
+    void Unmark_Just_Built_AI_Ships(game::s_game_state&) {}
+    void Reset_Needless_Ignore_Combat_Ships_Flags(game::s_game_state&) {}
+}
+
+namespace ship_slots {
+    void Allocate_Reservations(game::s_game_state&, game::id_player, int, uint32_t, size_t) {
+        TEST_NEXTTURN::bookkeeping_order.emplace_back("reservations");
+    }
 }
 
 namespace spy {
-    void __cdecl Resolve_Spies(const AIDATA::s_player_assessment*) {}
+    void Resolve_Spies(game::s_game&, const game::s_tech_grant_context&) {}
 }
 
 namespace COMBFIND {
-    void __cdecl Search_For_Battles() {}
+    void Search_For_Battles(game::s_game&) {}
 }
 
 namespace ERICNET {
-    void __cdecl Do_All_Ships_XP_Check() {}
+    void Do_All_Ships_XP_Check(game::s_game_state&) {}
 }
 
 namespace lostship {
-    void __cdecl Lose_Out_Of_Range_Ships() {}
+    void Lose_Out_Of_Range_Ships(game::s_game&) {}
 }
 
 namespace SETTLER {
-    void __cdecl Move_Settlers() {}
-    void Add_Enroute_Msgs() {}
+    void Move_Settlers(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("settlers"); }
+    void Add_Enroute_Msgs(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("transit notices"); }
 }
 
 namespace OFFICER {
-    void __cdecl Check_For_Officer_Level() {}
-    void __cdecl Decrement_Officer_ETA() {}
-    void __cdecl Random_Officer_Check(int16_t player_idx) {
+    void Check_For_Officer_Level(game::s_game&) {}
+    void Decrement_Officer_ETA(game::s_game&) {}
+    void Random_Officer_Check(game::s_game_state& state, game::id_player player_key) {
+        TEST_NEXTTURN::bookkeeping_order.emplace_back("recruitment");
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
         TEST_NEXTTURN::officer_check_order[
             TEST_NEXTTURN::officer_check_count++] = player_idx;
 
-        if ((int32_t)game_random::Random(100) - 1 < 10) {
+        if ((int32_t)game_random::Random(state, 100) - 1 < 10) {
             TEST_NEXTTURN::officer_offer_player = player_idx;
         }
     }
-    void __cdecl Assert_Marooned_Leaders() {}
+    void Assert_Marooned_Leaders(const game::s_game_state&) {}
 }
 
 namespace invasion {
-    void __cdecl Check_All_Rebellions() {}
+    void Check_All_Rebellions(game::s_game&, game::s_satellite_capture_state*) {}
 }
 
 namespace INITSHIP {
-    void __cdecl Repair_Ships_At_Colonies() {}
+    void Repair_Ships_At_Colonies(game::s_game_state&) {}
 }
 
 namespace CONTACT {
-    void __cdecl Compute_Contacts() {}
+    void Compute_Contacts(game::s_game_state&) {}
 }
 
 namespace council {
-    void Check_For_Council_Meeting() {}
+    void Check_For_Council_Meeting(game::s_game&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("council"); }
 }
 
 namespace capture {
@@ -286,7 +310,7 @@ namespace capture {
 }
 
 namespace BILL {
-    void __cdecl Record_History() {}
+    void Record_History(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("history"); }
 }
 
 namespace mouse {

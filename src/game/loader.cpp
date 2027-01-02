@@ -101,13 +101,13 @@ namespace LOADER {
         COLONY::mouse_bitm = (s_animation_header*)allocate::Allocate_Next_Block(picture_pool, 0x3A4);
     }
 
-    void __cdecl Load_Pictures() {
+    void Load_Pictures(game::s_game& owner) {
         MOX::screen_seg = (s_animation_header*)MOX::global_screen_seg;
         memset(Animation_Frame_Table_((s_animation_header*)MOX::screen_seg), 0, sizeof(uint32_t) * 5);
         Load_Main_Screen_Pictures();
-        RUSS::Mox_Update();
-        TECHINIT::Init_Tech();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
+        TECHINIT::Init_Tech(owner);
+        RUSS::Mox_Update(owner);
     }
 
     void __cdecl Load_Player_Special_Names() {

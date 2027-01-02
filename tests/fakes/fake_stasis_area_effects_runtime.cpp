@@ -3,9 +3,6 @@
 namespace {
     s_combat_data combat_data[2];
     s_missile missile_data[MAX_COMBAT_FLYERS];
-    s_qship qcombat_data[2];
-    s_leader_data leaders[1];
-    s_player players[MAX_PLAYERS];
     int final_fire_count;
     int retarget_count;
     int cloak_draw_count;
@@ -14,12 +11,11 @@ namespace {
 } // namespace
 
 namespace TEST_STASIS_AREA_EFFECTS {
-    void Reset_() {
+    void Reset_(game::s_combat_context& combat_state) {
+        combat_state.combat_data = ::combat_data;
+        combat_state.missile = missile_data;
         memset(combat_data, 0, sizeof(combat_data));
         memset(missile_data, 0, sizeof(missile_data));
-        memset(qcombat_data, 0, sizeof(qcombat_data));
-        memset(leaders, 0, sizeof(leaders));
-        memset(players, 0, sizeof(players));
         memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
         final_fire_count = 0;
         retarget_count = 0;
@@ -32,17 +28,17 @@ namespace TEST_STASIS_AREA_EFFECTS {
         TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
 
         for (s_combat_data& ship : combat_data) {
-            ship.owner = 1;
-            ship.officer_idx = -1;
+            ship.owner = game::owner_slot{1};
+            ship.officer_id = game::NO_LEADER;
             ship.stasis_source_idx = COMBAT_SHIP_NONE;
             ship.black_hole_source_idx = COMBAT_SHIP_NONE;
             ship.special_cooldown = COMBAT_SHIP_NONE;
         }
 
-        MOX::combat_total_ship_count = 2;
-        MOX::combat_attacker_count = 1;
-        MOX::combat_attacker_player = 0;
-        MOX::combat_defender_player = 1;
+        combat_state.combat_total_ship_count = 2;
+        combat_state.combat_attacker_count = 1;
+        combat_state.attacking_faction = game::owner_slot{0};
+        combat_state.defending_faction = game::owner_slot{1};
         COMBAT1::continuous_bhg = 0;
         COMBINIT::satellite_size_class_plus_one = 0;
         CMBTFIR2::combat_bonus = {
@@ -77,13 +73,13 @@ namespace TEST_STASIS_AREA_EFFECTS {
         };
     }
 
-    void Set_Special_(int16_t ship_idx, int16_t special_id) {
-        MOX::combat_data[ship_idx].special_device_flags[special_id / 8] |=
+    void Set_Special_(game::s_combat_context& combat_state, int16_t ship_idx, int16_t special_id) {
+        combat_state.combat_data[ship_idx].special_device_flags[special_id / 8] |=
             (uint8_t)(1u << (special_id % 8));
     }
 
-    void Set_In_Stasis_(int16_t ship_idx, bool in_stasis) {
-        MOX::combat_data[ship_idx].stasis_source_idx = in_stasis ? 0 : COMBAT_SHIP_NONE;
+    void Set_In_Stasis_(game::s_combat_context& combat_state, int16_t ship_idx, bool in_stasis) {
+        combat_state.combat_data[ship_idx].stasis_source_idx = in_stasis ? 0 : COMBAT_SHIP_NONE;
     }
 
     int Final_Fire_Count_() {
@@ -100,53 +96,56 @@ namespace TEST_STASIS_AREA_EFFECTS {
 } // namespace TEST_STASIS_AREA_EFFECTS
 
 namespace TEST_COMBAT1 {
-    void Reset_() {
-        TEST_STASIS_AREA_EFFECTS::Reset_();
+    std::vector<std::array<int16_t, 3>> cloak_draws;
+
+    void Reset_(game::s_combat_context& combat_state) {
+        TEST_STASIS_AREA_EFFECTS::Reset_(combat_state);
+        cloak_draws.clear();
     }
 
     int Retarget_Count_() {
         return retarget_count;
     }
 
-    void Set_Time_Warp_Facilitator_() {
-        TEST_STASIS_AREA_EFFECTS::Set_Special_(
+    void Set_Time_Warp_Facilitator_(game::s_combat_context& combat_state) {
+        TEST_STASIS_AREA_EFFECTS::Set_Special_(combat_state,
             0, SPECIAL_TIME_WARP_FACILITATOR);
     }
 
-    void Set_In_Stasis_() {
-        TEST_STASIS_AREA_EFFECTS::Set_In_Stasis_(0, true);
+    void Set_In_Stasis_(game::s_combat_context& combat_state) {
+        TEST_STASIS_AREA_EFFECTS::Set_In_Stasis_(combat_state, 0, true);
     }
 
-    void Set_Phasing_Cloak_(int16_t ship_idx, bool time_warp) {
-        TEST_STASIS_AREA_EFFECTS::Set_Special_(ship_idx, SPECIAL_PHASING_CLOAK);
+    void Set_Phasing_Cloak_(game::s_combat_context& combat_state, int16_t ship_idx, bool time_warp) {
+        TEST_STASIS_AREA_EFFECTS::Set_Special_(combat_state, ship_idx, SPECIAL_PHASING_CLOAK);
         if (time_warp) {
-            TEST_STASIS_AREA_EFFECTS::Set_Special_(
+            TEST_STASIS_AREA_EFFECTS::Set_Special_(combat_state,
                 ship_idx, SPECIAL_TIME_WARP_FACILITATOR);
         }
-        MOX::combat_data[ship_idx].special_status_flag = 4;
-        MOX::combat_data[ship_idx].special_status_timer = 2;
+        combat_state.combat_data[ship_idx].special_status_flag = 4;
+        combat_state.combat_data[ship_idx].special_status_timer = 2;
     }
 
-    uint8_t Phasing_Timer_(int16_t ship_idx) {
-        return MOX::combat_data[ship_idx].special_status_timer;
+    uint8_t Phasing_Timer_(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return combat_state.combat_data[ship_idx].special_status_timer;
     }
 
     void Set_Ordinary_Cloak_(
-        int16_t ship_idx,
+        game::s_combat_context& combat_state, int16_t ship_idx,
         int16_t special_id,
         int8_t cloak_state,
         bool damaged) {
-        TEST_STASIS_AREA_EFFECTS::Set_Special_(ship_idx, special_id);
+        TEST_STASIS_AREA_EFFECTS::Set_Special_(combat_state, ship_idx, special_id);
         if (damaged) {
-            MOX::combat_data[ship_idx]
+            combat_state.combat_data[ship_idx]
                 .special_device_damage_flags[special_id / 8] |=
                 (uint8_t)(1u << (special_id % 8));
         }
-        MOX::combat_data[ship_idx].special_status_flag = cloak_state;
+        combat_state.combat_data[ship_idx].special_status_flag = cloak_state;
     }
 
-    int8_t Cloak_State_(int16_t ship_idx) {
-        return MOX::combat_data[ship_idx].special_status_flag;
+    int8_t Cloak_State_(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return combat_state.combat_data[ship_idx].special_status_flag;
     }
 
     int Cloak_Draw_Count_() {
@@ -155,53 +154,42 @@ namespace TEST_COMBAT1 {
 } // namespace TEST_COMBAT1
 
 namespace MOX {
-    s_combat_data* combat_data = ::combat_data;
-    s_missile* missile = missile_data;
-    s_qship* qcombat_data = ::qcombat_data;
     int16_t in_nebula_flag;
-    uint16_t ken_trace;
-    int8_t game_type;
-    int16_t combat_total_ship_count;
-    int16_t combat_attacker_count;
-    int16_t combat_attacker_player;
-    int16_t combat_defender_player;
     uint16_t combat_init;
-    int16_t cur_ship;
     int16_t ordnance_bonus[15];
-    s_leader_data* leaders = ::leaders;
-    s_player* player = players;
+
     s_crew_data crew_data[CREW_QUALITY_COUNT];
 } // namespace MOX
 
 namespace CMBTMIS {
     int8_t missile_initiative;
 
-    void Reconsider_Fighter_Target(int16_t missile_idx) {
-        Retarget_Missile(missile_idx);
-    }
-
-    void __cdecl Retarget_Missile(int16_t) {
+    void Retarget_Missile(const game::s_game_state&, game::s_combat_context&, int16_t) {
         ++retarget_count;
     }
 
-    char __cdecl Move_Missile(int16_t missile_idx, int16_t, int16_t, int16_t) {
+    void Reconsider_Fighter_Target(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx) {
+        Retarget_Missile(world, combat, missile_idx);
+    }
+
+    char Move_Missile(game::s_combat_context& combat_state, game::s_game&, int16_t missile_idx, int16_t, int16_t, int16_t) {
         missile_data[missile_idx].travel_dist = 0;
         return 1;
     }
 
-    int8_t __cdecl Missile_On_Combat_Screen(int16_t) {
+    int8_t __cdecl Missile_On_Combat_Screen(game::s_combat_context& combat_state, int16_t) {
         return 0;
     }
 
-    int16_t __cdecl Resolve_Missile(int16_t, int16_t, int16_t, bool) {
+    int16_t Resolve_Missile(game::s_game&, int16_t, int16_t, int16_t, bool) {
         return 0;
     }
 
-    int16_t __cdecl Missile_Owner(int16_t missile_idx) {
-        return missile_data[missile_idx].owner;
+    game::owner_slot __cdecl Missile_Owner(game::s_combat_context& combat_state, int16_t missile_idx) {
+        return missile_data[missile_idx].owner.get();
     }
 
-    void __cdecl Kill_Missile(int16_t) {
+    void Kill_Missile(const game::s_game_state&, game::s_combat_context&, int16_t) {
     }
 } // namespace CMBTMIS
 
@@ -211,12 +199,12 @@ namespace video {
 } // namespace video
 
 namespace CMBTDRW1 {
-    void __cdecl Draw_Main_Combat_Screen() {
+    void Draw_Main_Combat_Screen(game::s_game&) {
     }
 } // namespace CMBTDRW1
 
 namespace RUSS {
-    void __cdecl Mox_Sync_Update() {
+    void Mox_Sync_Update(game::s_game&) {
     }
 } // namespace RUSS
 
@@ -226,72 +214,88 @@ namespace COMBINIT {
         *out_y = 0;
     }
 
-    int16_t __cdecl Calc_Combat_Shield_Max(int16_t) {
+    void Ship_Center_Offsets(const game::s_game_state&, const game::s_combat_context&, int16_t ship_idx, int16_t* out_x, int16_t* out_y) {
+        Ship_Center_Offsets(ship_idx, out_x, out_y);
+    }
+
+    int16_t __cdecl Calc_Combat_Shield_Max(game::s_combat_context& combat_state, int16_t) {
         return 0;
     }
 
-    int16_t __cdecl Does_Combat_Ship_Have_Special(int16_t ship_idx, int16_t special_id) {
+    int16_t Calc_Combat_Shield_Max(const s_combat_data&, int16_t, bool) { return 0; }
+
+    int16_t __cdecl Does_Combat_Ship_Have_Special(game::s_combat_context& combat_state, int16_t ship_idx, int16_t special_id) {
+        return Has_Operational_Combat_Special(combat_state.combat_data[ship_idx], special_id);
+    }
+
+    bool Has_Operational_Combat_Special(const s_combat_data& ship, int16_t special_id) {
         const uint8_t mask = (uint8_t)(1u << (special_id % 8));
-        const s_combat_data& ship = MOX::combat_data[ship_idx];
         return (ship.special_device_flags[special_id / 8] & mask) != 0 &&
             (ship.special_device_damage_flags[special_id / 8] & mask) == 0;
     }
 } // namespace COMBINIT
 
 namespace CMBTFIRE {
-    int16_t __cdecl Fire_Ship(
+    void Retarget_Missiles_Aimed_At(const game::s_game_state&, game::s_combat_context&, int16_t) {}
+
+    int16_t Fire_Ship(game::s_game&,
         int16_t, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t) {
         final_fire_count++;
         return 0;
     }
 
-    int16_t __cdecl Is_Combat_Ship_Dead(int16_t) {
+    int16_t __cdecl Is_Combat_Ship_Dead(game::s_combat_context& combat_state, int16_t) {
         return 0;
     }
 
-    uint16_t __cdecl Apply_Ship_Damage(
+    uint16_t Apply_Ship_Damage(game::s_game&,
         int16_t, int16_t*, int16_t*, int16_t, uint16_t, uint16_t inherent_modifications, int16_t, int16_t, int16_t) {
         artemis_damage_count++;
         artemis_inherent_modifications = inherent_modifications;
         return 0;
     }
 
-    void __cdecl Remove_Stasis_Beam(int16_t ship_idx) {
-        MOX::combat_data[ship_idx].stasis_source_idx = COMBAT_SHIP_NONE;
+    void __cdecl Remove_Stasis_Beam(game::s_combat_context& combat_state, int16_t ship_idx) {
+        combat_state.combat_data[ship_idx].stasis_source_idx = COMBAT_SHIP_NONE;
     }
 } // namespace CMBTFIRE
 
 namespace CMBTAI {
-    int16_t __cdecl Will_Missile_Do_Damage(int16_t, int16_t) {
+    int16_t Will_Missile_Do_Damage(game::s_combat_context& combat_state, const game::s_game_state&, int16_t, int16_t) {
         return 1;
     }
 
-    bool __cdecl Safe_To_Fire_Sphere_Weapon(int16_t) {
+    bool Safe_To_Fire_Sphere_Weapon(game::s_combat_context& combat_state, const game::s_game_state&, int16_t) {
         return false;
     }
 } // namespace CMBTAI
 
 namespace CMBTSPEC {
-    void __cdecl Draw_Cloak(int16_t, int16_t) {
+    void Draw_Cloak(game::s_combat_context& combat_state, game::s_game&, int16_t ship, int16_t mode) {
         cloak_draw_count++;
+        TEST_COMBAT1::cloak_draws.push_back({ship, mode, combat_state.combat_data[ship].special_status_flag});
     }
 } // namespace CMBTSPEC
 
 namespace COMBAT {
-    void __cdecl Apply_Damage_To_Qship(int16_t, int16_t) {}
+    void Apply_Damage_To_Qship(s_qship&, int16_t) {}
 } // namespace COMBAT
 
 namespace CMBTMOV1 {
-    int16_t __cdecl Move_Cost(int16_t, int16_t, int16_t) {
+    int16_t __cdecl Move_Cost(game::s_combat_context& combat_state, int16_t, int16_t, int16_t) {
         return 6;
     }
 
-    int8_t __cdecl Ship_Is_In_Stasis(int16_t ship_idx) {
-        return MOX::combat_data[ship_idx].stasis_source_idx != COMBAT_SHIP_NONE;
+    int16_t Move_Cost(const game::s_combat_context&, int16_t, int16_t, int16_t) {
+        return 6;
     }
 
-    bool __cdecl Ship_In_Black_Hole(int16_t ship_idx) {
-        return MOX::combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
+    int8_t __cdecl Ship_Is_In_Stasis(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return combat_state.combat_data[ship_idx].stasis_source_idx != COMBAT_SHIP_NONE;
+    }
+
+    bool __cdecl Ship_In_Black_Hole(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return combat_state.combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
     }
 } // namespace CMBTMOV1
 
@@ -308,7 +312,7 @@ namespace struct_ {
 } // namespace struct_
 
 namespace OFFICER {
-    int16_t __cdecl Owned_Officer_Level(int16_t) {
+    int16_t Owned_Officer_Level(const game::s_game_state&, game::id_leader) {
         return 0;
     }
 } // namespace OFFICER

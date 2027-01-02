@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "player_orders.h"
 #include "string_overrides.h"
 
 namespace raceopt {
@@ -148,21 +149,19 @@ namespace raceopt {
         }
     }
 
-    void __cdecl Setup_Evolutionary_Upgrade(int16_t player_idx) {
-        s_player& plr = MOX::player[player_idx];
+    void Setup_Evolutionary_Upgrade(game::s_game& owner, s_player& plr) {
         int8_t original_traits0 = plr.traits[TRAIT_CURRENT_GOVERNMENT];
 
         if (plr.objectives == PLAYER_OBJECTIVE_HUMAN) {
-            struct_::Copy_Structure(
-                &plr.evolutionary_upgrade_traits[1],
-                &plr.traits[1],
-                sizeof(plr.traits) - sizeof(plr.traits[TRAIT_CURRENT_GOVERNMENT]));
-
-            plr.evolutionary_upgrade_traits[TRAIT_CURRENT_GOVERNMENT] = original_traits0 & 0x0E;
-
-            Evolutionary_Mutation_Screen(plr.evolutionary_upgrade_traits);
-
-            plr.traits[TRAIT_CURRENT_GOVERNMENT] = original_traits0;
+            auto& world = owner.world;
+            const auto player = plr.id;
+            const auto date = world.stardate;
+            const auto expected = std::to_array(plr.traits);
+            auto choices = expected;
+            choices[TRAIT_CURRENT_GOVERNMENT] = original_traits0 & 0x0E;
+            Evolutionary_Mutation_Screen(owner, choices.data());
+            player_orders::Select_Evolution(world, player, date, expected, choices);
+            return;
         } else {
             struct_::Copy_Structure(
                 &plr.traits[1],
@@ -173,7 +172,7 @@ namespace raceopt {
         plr.picked_evolutionary_upgrade = 1;
     }
 
-    void __cdecl Evolutionary_Mutation_Screen(int8_t* traits) {
+    void Evolutionary_Mutation_Screen(game::s_game& owner, int8_t* traits) {
         MOX2::action_func_t previous_auto_function;
         int16_t previous_button_values[10];
         int8_t baseline_flags[TRAIT_COUNT];
@@ -181,7 +180,7 @@ namespace raceopt {
         char message_line[100];
 
         MOX2::Get_Auto_Function(&previous_auto_function);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         fonts::Load_Palette(9, 0, 255);
         Convert_Player_To_Flags_EM(traits);
         struct_::Copy_Structure(baseline_flags, traits, sizeof(baseline_flags));
@@ -197,7 +196,7 @@ namespace raceopt {
         Set_Race_Option_Help_List();
         fields::Clear_Fields();
         Reload_Option_Strings();
-        Reload_Racial_Option_Screen();
+        Reload_Racial_Option_Screen(owner);
         Calculate_EM_Picks();
 
         int16_t orig_picks = picks;
@@ -226,26 +225,26 @@ namespace raceopt {
         Draw_Racial_Option_Screen();
         palstore::Darken_Palette(100);
         palette::Clear_Palette_Changes(0, 255);
-        RUSS::Mox_Sync_Update();
-        ERIC::Fast_Fade_In();
+        RUSS::Mox_Sync_Update(owner);
+        ERIC::Fast_Fade_In(owner);
 
-        KEN::Ken_Get_Text_Message(77, message_line, sizeof(message_line));
+        KEN::Ken_Get_Text_Message(owner, 77, message_line, sizeof(message_line));
         strlcpy(message_text, message_line, sizeof(message_text));
-        KEN::Ken_Get_Text_Message(78, message_line, sizeof(message_line));
+        KEN::Ken_Get_Text_Message(owner, 78, message_line, sizeof(message_line));
         strlcat(message_text, message_line, sizeof(message_text));
-        GENDRAW::Message_Box(message_text);
+        GENDRAW::Message_Box(owner, message_text);
 
         video::Set_Page_Back();
         Draw_Race_Option_Background();
         video::Copy_Back_To_Off();
         video::Set_Page_Off();
         Draw_Racial_Option_Screen();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
 
         bool done = false;
         while (!done) {
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
 
             for (int i = 0; i < 36; ++i) {
                 if (group_button[i] == input) {
@@ -253,14 +252,14 @@ namespace raceopt {
                     int choice = i % 4;
 
                     if (group == 1 && option_toggle[9] == 1) {
-                        KEN::Ken_Get_Text_Message(73, message_text, 120);
-                        GENDRAW::Warning_Box(message_text);
+                        KEN::Ken_Get_Text_Message(owner, 73, message_text, 120);
+                        GENDRAW::Warning_Box(owner, message_text);
                         video::Set_Page_Back();
                         Draw_Race_Option_Background();
                         video::Copy_Back_To_Off();
                         video::Set_Page_Off();
                         Draw_Racial_Option_Screen();
-                        RUSS::Mox_Sync_Update();
+                        RUSS::Mox_Sync_Update(owner);
                         button_variable[1] = 0;
                     } else {
                         if (previous_button_values[group] == choice) {
@@ -270,14 +269,14 @@ namespace raceopt {
                             int cost_idx = i + (-3 - i) / 4;
                             if (Pick_Cost_From_Ui_Index(cost_idx) + negative_picks <
                                 pick_rules.negative_limit) {
-                                KEN::Ken_Get_Text_Message(74, message_text, 80);
-                                GENDRAW::Warning_Box(message_text);
+                                KEN::Ken_Get_Text_Message(owner, 74, message_text, 80);
+                                GENDRAW::Warning_Box(owner, message_text);
                                 video::Set_Page_Back();
                                 Draw_Race_Option_Background();
                                 video::Copy_Back_To_Off();
                                 video::Set_Page_Off();
                                 Draw_Racial_Option_Screen();
-                                RUSS::Mox_Sync_Update();
+                                RUSS::Mox_Sync_Update(owner);
                                 button_variable[group] = previous_button_values[group];
                             } else {
                                 button_variable[group] = choice;
@@ -305,14 +304,14 @@ namespace raceopt {
                     } else {
                         Calculate_EM_Picks();
                         if (negative_picks < pick_rules.negative_limit) {
-                            KEN::Ken_Get_Text_Message(74, message_text, 80);
-                            GENDRAW::Warning_Box(message_text);
+                            KEN::Ken_Get_Text_Message(owner, 74, message_text, 80);
+                            GENDRAW::Warning_Box(owner, message_text);
                             video::Set_Page_Back();
                             Draw_Race_Option_Background();
                             video::Copy_Back_To_Off();
                             video::Set_Page_Off();
                             Draw_Racial_Option_Screen();
-                            RUSS::Mox_Sync_Update();
+                            RUSS::Mox_Sync_Update(owner);
                             option_toggle[i] = 0;
                         }
 
@@ -340,14 +339,14 @@ namespace raceopt {
 
             if (accept == input) {
                 if (picks < 0) {
-                    KEN::Ken_Get_Text_Message(75, message_text, 80);
-                    GENDRAW::Warning_Box(message_text);
+                    KEN::Ken_Get_Text_Message(owner, 75, message_text, 80);
+                    GENDRAW::Warning_Box(owner, message_text);
                     video::Set_Page_Back();
                     Draw_Race_Option_Background();
                     video::Copy_Back_To_Off();
                     video::Set_Page_Off();
                     Draw_Racial_Option_Screen();
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                 } else {
                     done = true;
                 }
@@ -365,7 +364,7 @@ namespace raceopt {
                 Add_Race_Options_Fields_EM(baseline_flags, orig_picks);
                 video::Set_Page_Off();
                 Draw_Racial_Option_Screen();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
 
                 for (int i = 0; i < 10; ++i) {
                     previous_button_values[i] = button_variable[i];
@@ -379,16 +378,16 @@ namespace raceopt {
         MOX2::Put_Auto_Function(&previous_auto_function);
         fields::Clear_Fields();
         allocate::Pop_Block(MOX::screen_seg);
-        MISC::Fade_Into_Screen(MAINSCR::Draw_Mini_Main_Screen, &MOX::draw_main_screen_to_back, 0);
+        MISC::Fade_Into_Screen(owner, static_cast<MOX2::owned_action_func_t>(MAINSCR::Draw_Mini_Main_Screen), &MOX::draw_main_screen_to_back, 0);
     }
 
-    int16_t __cdecl Player_Score_Modifier(int16_t player_idx) {
+    int16_t Player_Score_Modifier(const s_player& record) {
         int16_t score_modifier = 100;
 
-        Convert_Player_To_Flags_EM(MOX::player[player_idx].traits);
+        Convert_Player_To_Flags_EM(record.traits);
         Calculate_Picks();
 
-        if (MOX::player[player_idx].tech_applications[TECH_APP_EVOLUTIONARY_MUTATION] == TECH_RESEARCH_STATUS_RESEARCHED) {
+        if (record.tech_applications[TECH_APP_EVOLUTIONARY_MUTATION] == TECH_RESEARCH_STATUS_RESEARCHED) {
             picks += pick_rules.mutation_bonus;
         }
 
@@ -620,22 +619,22 @@ namespace raceopt {
         }
     }
 
-    void __cdecl Reload_Racial_Option_Screen() {
+    void Reload_Racial_Option_Screen(game::s_game& owner) {
         allocate::Push_Block(MOX::screen_seg);
 
         special_button_seg = (s_animation_header*)
             farload::Far_Reload_Next("RACEOPT.LBX", 1, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         default_button_seg = (uint8_t*)farload::Far_Reload_Next("RACEOPT.LBX", 2, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         accept_button_seg = (uint8_t*)farload::Far_Reload_Next("RACEOPT.LBX", 3, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         off_button_seg = (s_animation_header*)
             farload::Far_Reload_Next("RACEOPT.LBX", 5, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         Reload_Option_Strings();
     }
@@ -896,7 +895,7 @@ namespace raceopt {
         fonts::Set_Font_Style_Shadow_Down(4, &color_opt);
     }
 
-    void __cdecl Convert_Player_To_Flags_EM(int8_t* player_flags) {
+    void __cdecl Convert_Player_To_Flags_EM(const int8_t* player_flags) {
         button_variable[9] = Government_Pick_From_Value(player_flags[0]);
 
         for (int16_t i = 0; i < 9; ++i) {

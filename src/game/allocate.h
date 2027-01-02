@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <cstddef>
 
+namespace game { struct s_game_state; }
+
 namespace allocate {
     uint32_t Global_Screen_Space();
 
@@ -25,7 +27,7 @@ namespace allocate {
     void* __cdecl Allocate_Space(uint32_t size);
 
     /// Allocates and clears the main global data buffers used during startup.
-    void Allocate_Data_Space();
+    void Allocate_Data_Space(game::s_game_state& world);
 
     /// Returns the unused payload space remaining in a block.
     /// @param block Pointer previously returned by this allocator.
@@ -111,6 +113,7 @@ namespace allocate {
     /// @param size Requested payload size in bytes.
     /// @return Pointer to the first sub-block payload after its header.
     void* __cdecl Allocate_First_Block(void* block, uint32_t size);
+    void* Allocate_First_Block_Aligned(void* block, uint32_t size, size_t alignment);
 
     /// Returns the payload size needed when a header-backed sub-block will later be reused
     /// as a no-header pool for allocation mode 1 reloads.

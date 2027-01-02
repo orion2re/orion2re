@@ -1,4 +1,10 @@
 #include "pch.h"
+#include "../fixtures/ship_rows.h"
+
+#include <memory>
+#include "../fixtures/star_roster.h"
+#include "../fixtures/colony_roster.h"
+#include "../fixtures/planet_roster.h"
 
 #include <stdexcept>
 
@@ -9,21 +15,15 @@
 
 namespace {
     alignas(std::max_align_t) uint8_t allocation_pool[512 * 1024];
-    s_planet_data planets[MAX_PLANETS];
-    s_star_data stars[MAX_STARS];
-    s_player players[MAX_PLAYERS];
-    s_colony colonies[MAX_COLONIES];
-    s_ship_data ships[MAX_SHIPS];
-    s_leader_data leaders[MAX_LEADERS];
-    s_nebula nebulas[MAX_NEBULAS];
+
     uint32_t allocation_offset;
-    int16_t food_star;
     int16_t weighted_choices[8];
     int16_t weighted_choice_count;
     int16_t weighted_choice_index;
     uint16_t last_short_weights[SYSTEM_SPECIAL_COUNT];
     uint32_t random_result;
     int random_calls;
+    bool use_seeded_random;
     bool deposit_rules_enabled;
     bool home_system_edits_enabled;
     int fail_generated_planet;
@@ -37,10 +37,12 @@ namespace {
     bool galaxy_provider_active;
     bool postprocess_active;
     bool postprocess_observed_finalization;
+    bool home_system_observed_staged_hero_removal;
     bool galaxy_provider_fails;
     bool galaxy_provider_invalid;
+    bool throw_in_galaxy_provider;
+    bool throw_in_galaxy_refresh;
     int galaxy_provider_calls;
-    bool galaxy_provider_isolated;
     uint64_t galaxy_provider_topology_generation;
     uint64_t galaxy_provider_ship_generation;
 
@@ -56,56 +58,42 @@ namespace {
 }
 
 namespace TEST_MAPGEN {
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         memset(allocation_pool, 0, sizeof(allocation_pool));
-        memset(planets, 0, sizeof(planets));
-        memset(stars, 0, sizeof(stars));
-        memset(players, 0, sizeof(players));
-        memset(colonies, 0, sizeof(colonies));
-        memset(ships, 0, sizeof(ships));
-        memset(leaders, 0, sizeof(leaders));
-        memset(nebulas, 0, sizeof(nebulas));
+        world = std::move(*std::make_unique<game::s_game_state>());
         memset(MOX::food_per_farmer_table, 0, sizeof(MOX::food_per_farmer_table));
         memset(MOX::planet_size_table, 0, sizeof(MOX::planet_size_table));
         memset(MOX::climate_modifier_table, 0, sizeof(MOX::climate_modifier_table));
         memset(MOX::class_to_num_satellites, 0, sizeof(MOX::class_to_num_satellites));
         memset(MOX::orbit_to_satellite_type, MAPGEN_SATELLITE_ASTEROID, sizeof(MOX::orbit_to_satellite_type));
-        MAPGEN::companion_star = 0;
         COLCALC::food_farmer_bonus.soil_enrichment = 2;
         memset(MOX::normal_gal_climate_roll_table, 0,
                sizeof(MOX::normal_gal_climate_roll_table));
         memset(MOX::old_gal_climate_roll_table, 0,
                sizeof(MOX::old_gal_climate_roll_table));
 
-        for (int16_t star_idx = 0; star_idx < MAX_STARS; ++star_idx) {
-            for (int16_t orbit = 0; orbit < 5; ++orbit) {
-                stars[star_idx].planet_index[orbit] = -1;
-            }
-        }
         for (int16_t planet_idx = 0; planet_idx < MAX_PLANETS; ++planet_idx) {
-            planets[planet_idx].colony_index = -1;
+            test_planets::Record(planet_idx, world).colony_id = game::NO_COLONY;
         }
 
-        MOX::NUM_STARS = 0;
-        MOX::NUM_PLAYERS = 0;
-        MOX::planet_count = 0;
-        MOX::NUM_COLONIES = 0;
-        MOX::NUM_SHIPS = 0;
-        MOX::NUM_NEBULAS = 0;
+        test_stars::Resize(0, world);
+        world.player_count = 0;
+        test_planets::Resize_Dense(0, world);
+        ship_slots::Resize(world, 0);
         MOX::game_type = 0;
-        MOX::MAP_MAX_X = 506;
-        MOX::MAP_MAX_Y = 400;
+        world.geometry.max_x = 506;
+        world.geometry.max_y = 400;
         const uint64_t empty_ship_generations[MAX_SHIPS] = {};
         orion2re::lua::game::Restore_Ship_Generation_State(
-            empty_ship_generations, MAX_SHIPS);
+            world, empty_ship_generations, MAX_SHIPS);
         allocation_offset = 0;
-        food_star = -1;
         memset(weighted_choices, 0, sizeof(weighted_choices));
         weighted_choice_count = 0;
         weighted_choice_index = 0;
         memset(last_short_weights, 0, sizeof(last_short_weights));
         random_result = 1;
         random_calls = 0;
+        use_seeded_random = false;
         deposit_rules_enabled = false;
         home_system_edits_enabled = false;
         fail_generated_planet = -1;
@@ -121,27 +109,27 @@ namespace TEST_MAPGEN {
         galaxy_provider_active = false;
         postprocess_active = false;
         postprocess_observed_finalization = false;
+        home_system_observed_staged_hero_removal = false;
         galaxy_provider_fails = false;
         galaxy_provider_invalid = false;
+        throw_in_galaxy_provider = false;
+        throw_in_galaxy_refresh = false;
         galaxy_provider_calls = 0;
-        galaxy_provider_isolated = false;
         galaxy_provider_topology_generation = 0;
         galaxy_provider_ship_generation = 0;
         orion2re::lua::game::internal::Restore_Topology_Generation(1);
     }
 
-    void Set_Planet_(int16_t planet_idx, int16_t star_idx, int8_t orbit,
-                     int8_t planet_type, int16_t colony_idx) {
-        planets[planet_idx].star_index = star_idx;
-        planets[planet_idx].orbit = orbit;
-        planets[planet_idx].planet_type = planet_type;
-        planets[planet_idx].colony_index = colony_idx;
-        stars[star_idx].planet_index[(uint8_t)orbit] = planet_idx;
+    void Set_Planet_(game::s_game_state& world, int16_t planet_idx, int16_t star_idx, int8_t orbit,
+                     int8_t planet_type, game::id_colony colony_idx) {
+        auto& planet = test_planets::Record(planet_idx, world);
+        planet.star_id = game::id_star{static_cast<uint32_t>(star_idx)};
+        planet.orbit = orbit;
+        planet.planet_type = planet_type;
+        planet.colony_id = colony_idx;
+        test_stars::Record(star_idx, world).orbit_planet_ids[(uint8_t)orbit] = game::id_planet{static_cast<uint32_t>(planet_idx)};
     }
 
-    void Set_Food_Star_(int16_t star_idx) {
-        food_star = star_idx;
-    }
 
     void Set_Weighted_Choices_(const int16_t* choices, int16_t count) {
         memcpy(weighted_choices, choices, (size_t)count * sizeof(*choices));
@@ -164,6 +152,8 @@ namespace TEST_MAPGEN {
     int Random_Calls_() {
         return random_calls;
     }
+
+    void Use_Seeded_Random_() { use_seeded_random = true; }
 
     void Enable_Deposit_Rules_() {
         deposit_rules_enabled = true;
@@ -213,17 +203,23 @@ namespace TEST_MAPGEN {
         postprocess_active = true;
     }
 
+    void Set_Galaxy_Exceptions_(bool provider, bool refresh) {
+        throw_in_galaxy_provider = provider;
+        throw_in_galaxy_refresh = refresh;
+    }
+
     bool Postprocess_Observed_Finalization_() {
         return postprocess_observed_finalization;
+    }
+
+    bool Home_System_Observed_Staged_Hero_Removal_() {
+        return home_system_observed_staged_hero_removal;
     }
 
     int Galaxy_Provider_Calls_() {
         return galaxy_provider_calls;
     }
 
-    bool Galaxy_Provider_Isolated_() {
-        return galaxy_provider_isolated;
-    }
 
     uint64_t Galaxy_Provider_Topology_Generation_() {
         return galaxy_provider_topology_generation;
@@ -235,44 +231,45 @@ namespace TEST_MAPGEN {
 }
 
 namespace orion2re::lua {
-    bool Has_Active_New_Game_Postprocess() {
+    bool Has_Active_New_Game_Postprocess(const ::game::s_game&) {
         return postprocess_active;
     }
 
-    bool Dispatch_Active_New_Game_Postprocess(
-        bool* invoked, std::string* diagnostic) {
+    bool Dispatch_Active_New_Game_Postprocess(::game::s_game& owner,
+        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation,
+        ::game::s_game_state* world, game::internal::s_topology_identity* topology) {
         postprocess_observed_finalization =
-            MOX::leaders[0].status == -1 &&
-            MOX::leaders[0].location == -1 &&
-            MOX::star[0].system_special == SYSTEM_SPECIAL_PIRATE_CACHE &&
-            home_system_event_calls == MOX::NUM_PLAYERS &&
-            generated_planet_event_calls == MOX::planet_count;
+            world->leaders[0].status == -1 &&
+            world->leaders[0].star_location == ::game::NO_STAR &&
+            world->stars.at(::game::id_star{0}).system_special == SYSTEM_SPECIAL_PIRATE_CACHE &&
+            home_system_event_calls == world->player_count &&
+            generated_planet_event_calls == world->planets.size();
         galaxy_provider_active = postprocess_active;
         const bool succeeded =
-            Dispatch_Active_Galaxy_Generator(invoked, diagnostic);
+            Dispatch_Active_Galaxy_Generator(owner, invoked, diagnostic, generation, world, topology);
         galaxy_provider_active = false;
         return succeeded;
     }
 
-    bool Has_Active_Galaxy_Generator() {
+    bool Has_Active_Galaxy_Generator(const ::game::s_game&) {
         return galaxy_provider_active;
     }
 
-    bool Dispatch_Active_Galaxy_Generator(
-        bool* invoked, std::string* diagnostic) {
+    bool Dispatch_Active_Galaxy_Generator(::game::s_game&,
+        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation*,
+        ::game::s_game_state* world, game::internal::s_topology_identity* topology) {
         ++galaxy_provider_calls;
         *invoked = galaxy_provider_active;
         if (!galaxy_provider_active) return true;
-        galaxy_provider_isolated = MOX::star != stars &&
-            MOX::planet != planets && MOX::player != players &&
-            MOX::colony != colonies && MOX::ship != ships &&
-            MOX::leaders != leaders && MOX::nebula != nebulas;
-        galaxy_provider_topology_generation =
-            game::internal::Topology_Generation();
-        galaxy_provider_ship_generation = game::Ship_Generation(0);
-        MOX::star[0].x = galaxy_provider_invalid ? MOX::MAP_MAX_X : 77;
-        MOX::planet[0].climate = PLANET_CLIMATE_GAIA;
-        game_random::Random(100);
+        galaxy_provider_topology_generation = topology->epoch;
+        galaxy_provider_ship_generation = world->ship_generations[0];
+        world->stars.at(::game::id_star{0}).x = galaxy_provider_invalid ? world->geometry.max_x : 77;
+        world->geometry.nebulas[0] = {31, 42, 1};
+        world->geometry.nebula_count = 1;
+        world->planets.at(orion2re::id_planet{0}).climate = PLANET_CLIMATE_GAIA;
+        ++world->leaders[0].xp;
+        ++random_calls;
+        if (throw_in_galaxy_provider) throw std::out_of_range("galaxy provider missing key");
         if (galaxy_provider_fails) {
             *diagnostic = "provider failed";
             return false;
@@ -284,10 +281,13 @@ namespace orion2re::lua {
 namespace orion2re::lua::game::internal {
     namespace {
         uint64_t topology_generation = 1;
+        uint64_t last_topology_generation = 1;
     }
 
+    uint64_t Reserve_Topology_Generation() { return ++last_topology_generation; }
+
     void Advance_Topology_Generation() {
-        ++topology_generation;
+        topology_generation = Reserve_Topology_Generation();
     }
 
     uint64_t Topology_Generation() {
@@ -296,70 +296,60 @@ namespace orion2re::lua::game::internal {
 
     void Restore_Topology_Generation(uint64_t generation) {
         topology_generation = generation;
+        last_topology_generation = generation;
     }
 
-    void Reset_Leader_Nebula_Generations() {}
 } // namespace orion2re::lua::game::internal
 
 namespace orion2re::lua::game {
-    namespace {
-        uint64_t ship_generations[MAX_SHIPS];
-        uint64_t* active_ship_generations = ship_generations;
-    } // namespace
+    void Advance_Ship_World() {}
 
-    s_ship_generation_scope::s_ship_generation_scope(uint64_t* generations)
-        : previous_(active_ship_generations) {
-        active_ship_generations = generations;
-    }
-
-    s_ship_generation_scope::~s_ship_generation_scope() {
-        active_ship_generations = previous_;
-    }
-
-    bool Capture_Ship_Generation_State(uint64_t* generations, size_t count) {
+    bool Capture_Ship_Generation_State(const ::game::s_game_state& world, uint64_t* generations, size_t count) {
         if (generations == nullptr || count != MAX_SHIPS) return false;
-        memcpy(generations, active_ship_generations, sizeof(ship_generations));
+        std::ranges::copy(world.ship_generations, generations);
         return true;
     }
 
-    bool Restore_Ship_Generation_State(
+    bool Restore_Ship_Generation_State(::game::s_game_state& world,
         const uint64_t* generations, size_t count) {
         if (generations == nullptr || count != MAX_SHIPS) return false;
-        memcpy(active_ship_generations, generations, sizeof(ship_generations));
+        std::copy_n(generations, count, world.ship_generations.begin());
         return true;
     }
 
-    uint64_t Ship_Generation(int16_t ship_id) {
+    uint64_t Ship_Generation(const ::game::s_game_state& world, int16_t ship_id) {
         return ship_id < 0 || ship_id >= MAX_SHIPS
             ? 0
-            : active_ship_generations[ship_id];
+            : world.ship_generations[ship_id];
     }
 } // namespace orion2re::lua::game
 
 namespace orion2re::lua::game {
-    void Home_System_Generated(const s_home_system_generated_event* event) {
-        home_system_player_order[home_system_event_calls++] = event->player_id;
+    void Home_System_Generated(const ::game::s_game& owner, ::game::s_game_state& world, const s_home_system_generated_event* event) {
+        home_system_player_order[home_system_event_calls++] = static_cast<int16_t>(event->player_id.id);
+        home_system_observed_staged_hero_removal |= world.leaders[0].status == -1 &&
+            owner.world.leaders[0].status == 5;
         if (!home_system_edits_enabled) return;
-        s_planet_data& homeworld =
-            MOX::planet[MOX::player[event->player_id].home_planet_id];
+        auto& homeworld = world.planets.at(world.players.at(event->player_id.id).home_planet_id);
         homeworld.size = PLANET_SIZE_HUGE;
         homeworld.climate = PLANET_CLIMATE_GAIA;
         homeworld.planet_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
-        MOX::star[event->system_id].system_special =
+        world.stars.at(::game::Star_Key_At_Slot(world, event->system_id)).system_special =
             SYSTEM_SPECIAL_GOLD_DEPOSITS;
     }
 
-    void Planet_Generated(const s_planet_generated_event* event) {
+    void Planet_Generated(const ::game::s_game&, ::game::s_game_state& world, const s_planet_generated_event* event) {
+        const auto planet_idx = event->planet_id.id;
         if (first_generated_planet_event_order == 0) {
             first_generated_planet_event_order = ++generated_event_sequence;
         }
         generated_planet_order[generated_planet_event_calls++] =
-            event->planet_id;
-        if (event->planet_id == fail_generated_planet) {
+            planet_idx;
+        if (planet_idx == fail_generated_planet) {
             throw std::runtime_error("generated planet event failed");
         }
-        s_planet_data& planet = MOX::planet[event->planet_id];
-        if (event->planet_id == 0 &&
+        auto& planet = world.planets.at(event->planet_id);
+        if (planet_idx == 0 &&
             planet.size == PLANET_SIZE_HUGE &&
             planet.climate == PLANET_CLIMATE_GAIA &&
             planet.planet_special == SYSTEM_SPECIAL_GOLD_DEPOSITS) {
@@ -383,22 +373,8 @@ namespace orion2re::lua::game {
 } // namespace orion2re::lua::game
 
 namespace MOX {
-    int16_t NUM_PLAYERS;
-    int16_t NUM_STARS;
-    int16_t NUM_SHIPS;
-    int16_t NUM_COLONIES;
-    int16_t planet_count;
-    s_planet_data* planet = planets;
-    s_star_data* star = stars;
-    s_player* player = players;
-    s_colony* colony = colonies;
-    s_ship_data* ship = ships;
-    s_leader_data* leaders = ::leaders;
-    s_nebula* nebula = nebulas;
-    uint8_t NUM_NEBULAS;
-    int8_t game_type;
-    int16_t MAP_MAX_X;
-    int16_t MAP_MAX_Y;
+
+
     s_animation_header* screen_seg = nullptr;
     uint8_t g_galaxy_age;
     int16_t zoom_count;
@@ -435,27 +411,29 @@ namespace capture {
 }
 
 namespace game_random {
-    uint32_t __cdecl Random(uint32_t) {
+    uint32_t Random(game::s_game_state& world, uint32_t max_val) {
+        if (use_seeded_random) return Random_From_Seed(world.random_seed, max_val);
         ++random_calls;
         return random_result;
     }
 }
 
 namespace GEO {
-    void __cdecl Initialize_Black_Hole_Blocks(int16_t) {}
+    void Initialize_Black_Hole_Blocks(game::s_game_state&, int16_t) {}
 
-    void __cdecl Initialize_Star_In_Nebula_Info() {}
+    void Initialize_Star_In_Nebula_Info(game::s_game_state&) {
+        if (throw_in_galaxy_refresh) throw std::out_of_range("galaxy refresh missing key");
+    }
 
     bool __cdecl Map_Is_Connected() {
         return true;
     }
 
-    int32_t __cdecl Parsecs_Between_Stars(
-        int16_t star_idx_1, int16_t star_idx_2) {
-        const int32_t dx = MOX::star[star_idx_1].x -
-            MOX::star[star_idx_2].x;
-        const int32_t dy = MOX::star[star_idx_1].y -
-            MOX::star[star_idx_2].y;
+    int32_t Parsecs_Between_Stars(const game::s_game_state& world, int16_t star_idx_1, int16_t star_idx_2) {
+        const auto& first = world.stars.at(game::Star_Key_At_Slot(world, star_idx_1));
+        const auto& second = world.stars.at(game::Star_Key_At_Slot(world, star_idx_2));
+        const int32_t dx = first.x - second.x;
+        const int32_t dy = first.y - second.y;
         return dx * dx + dy * dy <= 8 * 8 * 30 * 30 ? 8 : 9;
     }
 } // namespace GEO
@@ -467,17 +445,29 @@ namespace struct_ {
 } // namespace struct_
 
 namespace RUSS {
+    void Mox_Update(game::s_game&) {}
+
     int16_t __cdecl Get_Weighted_Choice_Char(uint8_t*, int16_t) {
         if (weighted_choice_index >= weighted_choice_count) return -1;
         return weighted_choices[weighted_choice_index++];
     }
 
-    int16_t __cdecl Get_Weighted_Choice_Short(const uint16_t* weights, int16_t count) {
+    int16_t Get_Weighted_Choice_Char(game::s_game_state&, const uint8_t*, int16_t count) {
+        return Get_Weighted_Choice_Char(nullptr, count);
+    }
+
+    int16_t Get_Weighted_Choice_Short(game::s_game_state&, const uint16_t* weights, int16_t count) {
         if (count == SYSTEM_SPECIAL_COUNT) {
             memcpy(last_short_weights, weights, sizeof(last_short_weights));
         }
         if (weighted_choice_index >= weighted_choice_count) return -1;
         return weighted_choices[weighted_choice_index++];
+    }
+
+    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state& world, const uint16_t* weights, uint32_t count) {
+        const auto choice = Get_Weighted_Choice_Short(world, weights, static_cast<int16_t>(count));
+        if (choice < 0) return std::nullopt;
+        return static_cast<uint32_t>(choice);
     }
 }
 
@@ -487,23 +477,6 @@ namespace COLCALC {
 
 namespace MOX2 {
     uint8_t user_wants_n_space_monsters;
-}
-
-namespace HAROLD {
-    bool __cdecl Habitable_Spectral_Class(int16_t) {
-        return true;
-    }
-
-    int16_t __cdecl Planet_Type(int16_t star_idx, int16_t orbit) {
-        int16_t planet_idx = MOX::star[star_idx].planet_index[orbit];
-        return planet_idx >= 0 ? MOX::planet[planet_idx].planet_type : -1;
-    }
-}
-
-namespace HOMEGEN {
-    bool __cdecl Is_Added_Food_World(int16_t star_idx) {
-        return star_idx == food_star;
-    }
 }
 
 namespace key {

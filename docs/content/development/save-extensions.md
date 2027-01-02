@@ -29,3 +29,5 @@ Using `XTRA` does not require a save-version bump. Existing readers that support
 ## Engine-owned ship slot reservations
 
 Version 8 saves can contain one optional `SSRV` section (`0x56525353`, section version `1`, flags `0`). Its payload contains one signed owner byte per slot from `NUM_SHIPS` up to the 10,000-slot capacity; earlier slots already have owners in the normal ship records. Valid owners are player indices, `8` for Antaran reservations, and `-1` for unassigned slots. Readers that support the section restore these reservations instead of rebuilding them. Older saves without the section still use the rebuild path.
+
+Version 9 writes the owners in the native ship-slot block, not in an `SSRV` section. Bit `0x8000` of the ship-slot count marks a tail immediately after the keyed ship records, with one signed owner byte per slot from the saved extent to capacity. Tail entries do not create ships or extend the live roster. Readers still import v8 `SSRV` and rebuild reservations for unflagged v9 saves. Network creation allowances remain separate.

@@ -23,7 +23,7 @@ namespace ERIC {
     extern uint8_t mind_control_ship_class;
 
     /* Initializes Eric-related state and dependent colony/event systems. */
-    void __cdecl Eric_Init();
+    void Eric_Init(game::s_game_state& world);
 
     /* Resets Eric-local defaults. */
     void __cdecl Eric_Defaults();
@@ -38,10 +38,10 @@ namespace ERIC {
     uint16_t __cdecl Get_Fade_Percent();
 
     /* Quickly fades the current palette in to full brightness. */
-    void __cdecl Fast_Fade_In();
+    void Fast_Fade_In(game::s_game& owner);
 
     /* Quickly fades the current palette out to black. */
-    void __cdecl Fast_Fade_Out();
+    void Fast_Fade_Out(game::s_game& owner);
 
     /* Returns whether the next screen transition should fade to the colony palette. */
     bool __cdecl Fast_Fade_Out_Needed_For_Colony_Palette();
@@ -95,65 +95,63 @@ namespace ERIC {
     void __cdecl Pulsing_Box(int16_t x1, int16_t y1, int16_t x2, int16_t y2, int16_t box_color, int32_t reserved_arg, int16_t cycle_delay);
 
     /* Plays the defeat cinematic. */
-    void __cdecl Play_Loose_Flic();
+    void Play_Loose_Flic(game::s_game& owner);
 
     /* Plays the standard victory cinematic. */
-    void __cdecl Play_Normal_Win_Flic();
+    void Play_Normal_Win_Flic(game::s_game& owner);
 
     /* Plays the all-victories cinematic sequence. */
-    void __cdecl Play_All_Flics();
+    void Play_All_Flics(game::s_game& owner);
 
     /* Plays the Orion capture cinematic. */
-    void __cdecl Play_Take_Orion_Flic();
+    void Play_Take_Orion_Flic(game::s_game& owner);
 
     /* Draws the cinematic popup background into the offscreen page. */
-    void __cdecl Cinematic_Autofunction();
+    void __cdecl Cinematic_Autofunction(game::s_game& owner);
 
     /* Saves state and prepares the cinematic popup environment. */
-    void __cdecl Do_Cinematic_Popup_Setup();
+    void Do_Cinematic_Popup_Setup(game::s_game& owner);
 
     /* Restores state after a cinematic popup finishes. */
-    void __cdecl Do_Cinematic_Popup_Cleanup();
+    void Do_Cinematic_Popup_Cleanup(game::s_game& owner);
 
     /* Switches the active screen refresh mode. */
     void __cdecl Set_Refresh_Mode(int16_t mode);
 
     /* Plays the dimensional portal cinematic. */
-    void __cdecl Play_Dimensional_Portal_Flic();
+    void Play_Dimensional_Portal_Flic(game::s_game& owner);
 
     /* Plays the planetary destruction cinematic. */
-    void __cdecl Play_Planetary_Destruction_Flic();
+    void Play_Planetary_Destruction_Flic(game::s_game& owner);
 
     /* Plays the Antarans attack cinematic. */
-    void __cdecl Play_Antarans_Attack_Flic();
+    void Play_Antarans_Attack_Flic(game::s_game& owner);
 
     /* Returns whether value appears in list. */
     bool __cdecl Sint_Is_In_List(int16_t value, int16_t* list, uint16_t count);
 
     /* Plays the diplomatic victory cinematic sequence. */
-    void __cdecl Play_Diplomatic_Win_Flic();
+    void Play_Diplomatic_Win_Flic(game::s_game& owner);
 
     /* Plays the space amoeba cinematic. */
-    void __cdecl Play_Amoeba_Flic();
+    void Play_Amoeba_Flic(game::s_game& owner);
 
     /* Returns whether the player has a ship of at least the requested size at the star. */
-    int8_t __cdecl Player_Has_Ship_Size_Or_Larger_At_Star(int16_t player_idx, int16_t minimum_size, int16_t star_idx);
 
     /* Returns whether the player has a leader with the given general skill at the star. */
-    int8_t __cdecl Player_Has_Leader_With_General_Skill_At_Star(int16_t player_idx, int16_t skill_idx, int16_t star_idx);
 
     /* Returns whether the player can mind-control the target colony. */
-    int8_t __cdecl Player_Can_Mind_Control_Colony(int16_t player_idx, int16_t colony_idx);
+    int8_t Player_Can_Mind_Control_Colony(const game::s_game_state& state, game::id_player player, game::id_colony colony);
 
     /* Returns whether the player can mind-control the colony, showing help text on failure. */
-    int8_t __cdecl Player_Can_Mind_Control_Colony_With_Help(int16_t player_idx, int16_t colony_idx);
+    int8_t Player_Can_Mind_Control_Colony_With_Help(game::s_game& owner, game::id_player player_idx, game::id_colony colony_idx);
 
     /* Forces colony-palette fade handling on the next transition. */
     void __cdecl Force_Fade_To_Colony_Palette(uint8_t flag);
 
     /* Returns the player's capitol colony, or a random owned colony if none is flagged. */
-    int16_t __cdecl Player_Capitol_World(int16_t player_idx);
+    game::id_colony Player_Capitol_World(game::s_game_state& world, game::id_player player_idx);
 
     /* Returns a random colony owned by the requested player. */
-    int16_t __cdecl Pick_Random_Colony(int16_t owner_idx);
+    game::id_colony Pick_Random_Colony(game::s_game_state& world, game::id_player owner_idx);
 } // namespace ERIC

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "savegame.h"
 
 namespace LOADSAVE {
     char months[12][6];
@@ -56,49 +57,49 @@ namespace LOADSAVE {
         copy_message(0xC9, months[11]); // December
     }
 
-    void __cdecl Restore_Main_Screen() {
+    void Restore_Main_Screen(game::s_game& owner) {
         video::Set_Page_Off();
-        MAINSCR::Draw_Mini_Main_Screen();
+        MAINSCR::Draw_Mini_Main_Screen(owner);
         video::Copy_Off_To_Back();
         video::Set_Refresh_Stencil();
         MOX::FULL_DRAW_SCREEN_FLAG = 0;
     }
 
-    void __cdecl Restore_Game_Popup() {
+    void Restore_Game_Popup(game::s_game& owner) {
         if (MOX::current_screen == SCREEN_MAIN_MENU) {
             video::Set_Page_Back();
             graphics::Fill(0, 0, 639, 479, 0);
             animate::Draw(0, 0, reinterpret_cast<s_animation_header*>(MAINMENU::mainmenu_first_seg));
         } else {
-            LOADSAVE::Restore_Main_Screen();
+            LOADSAVE::Restore_Main_Screen(owner);
         }
 
         video::Set_Page_Off();
-        fields::Invoke_Auto_Function();
-        RUSS::Mox_Sync_Update();
+        fields::Invoke_Auto_Function(owner);
+        RUSS::Mox_Sync_Update(owner);
     }
 
-    int16_t __cdecl Game_Popup_User_Box(const char* message, int16_t type) {
+    int16_t Game_Popup_User_Box(game::s_game& owner, const char* message, int16_t type) {
         int16_t result = 0;
 
         if (type == 0) {
             video::Set_Refresh_Full();
             draw_game_popup_to_back = 1;
-            GENDRAW::Message_Box(message);
+            GENDRAW::Message_Box(owner, message);
             fields::Clear_Fields();
-            Restore_Game_Popup();
+            Restore_Game_Popup(owner);
         } else if (type == 1) {
             video::Set_Refresh_Full();
             draw_game_popup_to_back = 1;
-            result = GENDRAW::Do_Confirmation_Box(message);
+            result = GENDRAW::Do_Confirmation_Box(owner, message);
             fields::Clear_Fields();
-            Restore_Game_Popup();
+            Restore_Game_Popup(owner);
         } else if (type == 3) {
             video::Set_Refresh_Full();
             draw_game_popup_to_back = 1;
-            GENDRAW::Warning_Box(message);
+            GENDRAW::Warning_Box(owner, message);
             fields::Clear_Fields();
-            Restore_Game_Popup();
+            Restore_Game_Popup(owner);
         }
 
         return result;
@@ -271,7 +272,7 @@ namespace LOADSAVE {
         game_popup_fields->screen_cancel_field_id = fields::Add_Hidden_Field(0, 0, 0x27f, 0x1df, "\x1B", ')');
     }
 
-    int8_t __cdecl Do_Load_Game_Popup(int16_t* exit_flag) {
+    int8_t Do_Load_Game_Popup(game::s_game& owner, int16_t* exit_flag) {
         int16_t exit_loop = 0;
         int8_t load_success = 0;
         int16_t unused1, unused2;
@@ -302,7 +303,7 @@ namespace LOADSAVE {
 
         do {
             timer::Mark_Time();
-            int16_t input_id = fields::Get_Input();
+            int16_t input_id = fields::Get_Input(owner);
             int16_t selected_slot = -1;
 
             for (int16_t i = 0; i < 10; ++i) {
@@ -327,17 +328,17 @@ namespace LOADSAVE {
                         fields::Clear_Fields();
                         game_anims->animating = 1;
                         video::Set_Page_Off();
-                        Animate_Game_Popup_Pic_Height(game_anims->pictures[11], 1);
+                        Animate_Game_Popup_Pic_Height(owner, game_anims->pictures[11], 1);
                     }
 
-                    load_success = static_cast<int8_t>(FILEDEF::Load_Game(selected_slot));
+                    load_success = static_cast<int8_t>(FILEDEF::Load_Game(owner, selected_slot));
                     MOX::settings.active_save_slot = static_cast<int8_t>(selected_slot);
                     Save_Session_Related_Settings();
 
                     if (load_success == 0) {
                         const char* msg = HAROLD::H_Message(184); // 0xb8
                         snprintf(msg_buffer, sizeof(msg_buffer), msg, static_cast<int>(selected_slot + 1));
-                        Game_Popup_User_Box(msg_buffer, 3);
+                        Game_Popup_User_Box(owner, msg_buffer, 3);
                         MOX::return_screen = MOX::previous_screen;
                     } else {
                         loaded_new_game = 1;
@@ -345,12 +346,12 @@ namespace LOADSAVE {
                     }
 
                     if (!from_menu && MOX::stardate_at_beg_of_turn != 0) {
-                        MISC::Fade_Into_Screen(MAINSCR::Draw_Mini_Main_Screen, &MOX::draw_main_screen_to_back, 0);
+                        MISC::Fade_Into_Screen(owner, static_cast<MOX2::owned_action_func_t>(MAINSCR::Draw_Mini_Main_Screen), &MOX::draw_main_screen_to_back, 0);
                     }
                     exit_loop = 1;
                     *exit_flag = 1;
                 } else {
-                    Bad_Game_File_Message(static_cast<uint16_t>(static_cast<uint8_t>(game_popup_fields->slot_status[selected_slot])), selected_slot);
+                    Bad_Game_File_Message(owner, static_cast<uint16_t>(static_cast<uint8_t>(game_popup_fields->slot_status[selected_slot])), selected_slot);
                     exit_loop = 2;
                 }
             }
@@ -369,8 +370,8 @@ namespace LOADSAVE {
 
             if (exit_loop == 0) {
                 video::Set_Page_Off();
-                fields::Invoke_Auto_Function();
-                RUSS::Mox_Sync_Update();
+                fields::Invoke_Auto_Function(owner);
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(1);
             }
         } while (exit_loop == 0);
@@ -382,7 +383,7 @@ namespace LOADSAVE {
         return load_success;
     }
 
-    void __cdecl Do_Options_Game_Popup(int16_t* exit_code) {
+    void Do_Options_Game_Popup(game::s_game& owner, int16_t* exit_code) {
         uint8_t initial_language = MOX::settings.language;
         bool exit_loop = false;
         int16_t dummy_x;
@@ -401,7 +402,7 @@ namespace LOADSAVE {
 
         while (true) {
             timer::Mark_Time();
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
 
             for (int16_t i = 0; i < 13; ++i) {
                 if (game_popup_fields->option_names[i] == input || game_popup_fields->option_toggles[i] == input) {
@@ -424,20 +425,20 @@ namespace LOADSAVE {
                     if (MOX::settings.language > 4) {
                         MOX::settings.language = 0;
                     }
-                    LOADSAVE::Reload_Language_Strings();
+                    LOADSAVE::Reload_Language_Strings(owner);
                     HAROLD::Write_Language_Setting_File();
                 }
                 return;
             }
 
             video::Set_Page_Off();
-            _Draw_Options_Game_Popup();
-            RUSS::Mox_Sync_Update();
+            _Draw_Options_Game_Popup(owner);
+            RUSS::Mox_Sync_Update(owner);
             timer::Release_Time(1);
         }
     }
 
-    void __cdecl Do_Save_Game_Popup(int16_t* out_should_close) {
+    void Do_Save_Game_Popup(game::s_game& owner, int16_t* out_should_close) {
         char temp_buffer[64];
         int16_t popup_accept_field, popup_cancel_field;
         int16_t exit_popup = 0;
@@ -460,7 +461,7 @@ namespace LOADSAVE {
             timer::Mark_Time();
             bool copy_saved_field_text = false;
             bool trigger_save = false;
-            int16_t input_id = fields::Get_Input();
+            int16_t input_id = fields::Get_Input(owner);
 
             if (input_id != 0) {
                 for (int16_t i = 0; i < 10; ++i) {
@@ -510,8 +511,8 @@ namespace LOADSAVE {
                 char* target_desc = MOX::save_game_description[active_slot_idx].description;
 
                 if (target_desc[0] == '\0' || strcmp(target_desc, empty_save_slot_message) == 0) {
-                    int16_t colonies = COLXPORT::N_Colonies(MOX::PLAYER_NUM);
-                    s_player* plr = &MOX::player[MOX::PLAYER_NUM];
+                    int16_t colonies = COLXPORT::N_Colonies(owner.world, MOX::local_player);
+                    const auto* plr = &owner.world.players.at(MOX::local_player.id);
                     const char* colony_str = HAROLD::H_Message(colonies == 1 ? 0xbc : 0xbd);
 
                     snprintf(temp_buffer, sizeof(temp_buffer), "%.19s, %.14s, %d %.11s", plr->name, plr->race_name, (int)colonies, colony_str);
@@ -520,7 +521,7 @@ namespace LOADSAVE {
                     strlcpy(MOX::save_game_description[active_slot_idx].description, fields::continuous_string, sizeof(MOX::save_game_description[active_slot_idx].description));
                 }
 
-                FILEDEF::Save_Game(active_slot_idx);
+                FILEDEF::Save_Game(owner, active_slot_idx);
                 Save_Session_Related_Settings();
                 saved_successfully = true;
                 Get_Save_Game_Date_Strings(MOX::save_game_dates);
@@ -546,8 +547,8 @@ namespace LOADSAVE {
 
             if (exit_popup == 0) {
                 video::Set_Page_Off();
-                _Draw_Load_Save_Game_Popup();
-                RUSS::Mox_Sync_Update();
+                _Draw_Load_Save_Game_Popup(owner);
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(1);
             }
         } while (exit_popup == 0);
@@ -558,7 +559,7 @@ namespace LOADSAVE {
 
         if (saved_successfully && MOX::settings.animations_on != '\0') {
             fields::Clear_Fields();
-            Animate_Game_Popup_Pic_Height(game_anims->pictures[0xe], 1);
+            Animate_Game_Popup_Pic_Height(owner, game_anims->pictures[0xe], 1);
             game_anims->animating = 1;
         }
     }
@@ -694,7 +695,7 @@ namespace LOADSAVE {
         return magic_number;
     }
 
-    void __cdecl _Draw_Main_Game_Popup_To_Bitmap(s_animation_header* bitmap_ptr) {
+    void _Draw_Main_Game_Popup_To_Bitmap(game::s_game& owner, s_animation_header* bitmap_ptr) {
         int16_t saved_x = MOX::popup_base_x;
         int16_t saved_y = MOX::popup_base_y;
 
@@ -703,24 +704,24 @@ namespace LOADSAVE {
         MOX::popup_base_x = 0;
         MOX::popup_base_y = 0;
 
-        _Draw_Main_Game_Popup();
+        _Draw_Main_Game_Popup(owner);
 
         print_data_to_bitmap = 0;
         MOX::popup_base_x = saved_x;
         MOX::popup_base_y = saved_y;
     }
 
-    void __cdecl _Draw_Load_Save_Game_Popup_To_Bitmap(s_animation_header* bitmap) {
+    void _Draw_Load_Save_Game_Popup_To_Bitmap(game::s_game& owner, s_animation_header* bitmap) {
         print_data_to_bitmap = 1;
         LOADSAVE::bitmap = bitmap;
-        _Draw_Load_Save_Game_Popup();
+        _Draw_Load_Save_Game_Popup(owner);
         print_data_to_bitmap = 0;
     }
 
-    void __cdecl _Draw_Options_Game_Popup_To_Bitmap(s_animation_header* bitmap) {
+    void _Draw_Options_Game_Popup_To_Bitmap(game::s_game& owner, s_animation_header* bitmap) {
         print_data_to_bitmap = 1;
         LOADSAVE::bitmap = bitmap;
-        _Draw_Options_Game_Popup();
+        _Draw_Options_Game_Popup(owner);
         print_data_to_bitmap = 0;
     }
 
@@ -741,7 +742,7 @@ namespace LOADSAVE {
         return is_valid;
     }
 
-    void __cdecl _Draw_Load_Save_Game_Popup() {
+    void __cdecl _Draw_Load_Save_Game_Popup(game::s_game& owner) {
         s_animation_header* popup_frame;
         if (MOX::screen_data == 2) {
             popup_frame = game_anims->pictures[0xB];
@@ -755,7 +756,7 @@ namespace LOADSAVE {
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
         } else if (print_data_to_bitmap == 0) {
             if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-                Restore_Main_Screen();
+                Restore_Main_Screen(owner);
                 MOX::FULL_DRAW_SCREEN_FLAG = 0;
                 animate::Draw(MOX::popup_base_x, MOX::popup_base_y, popup_frame);
             } else if (print_data_to_bitmap == 0) {
@@ -870,7 +871,7 @@ namespace LOADSAVE {
         }
     }
 
-    void __cdecl Bad_Game_File_Message(uint8_t type, int16_t file_index) {
+    void Bad_Game_File_Message(game::s_game& owner, uint8_t type, int16_t file_index) {
         char buffer[256];
         buffer[0] = '\0';
         int16_t message_id = 0;
@@ -888,19 +889,19 @@ namespace LOADSAVE {
             snprintf(buffer, sizeof(buffer), format, (int)(int16_t)(file_index + 1));
         }
 
-        Game_Popup_User_Box(buffer, 3);
+        Game_Popup_User_Box(owner, buffer, 3);
     }
 
     bool __cdecl Is_Valid_Game_Type(uint32_t game_type) {
         return game_type == 0xe0 || game_type == 0xe1;
     }
 
-    void __cdecl Animate_Game_Popup_Pic_Height(s_animation_header* animation, uint16_t type) {
+    void Animate_Game_Popup_Pic_Height(game::s_game& owner, s_animation_header* animation, uint16_t type) {
         int16_t height = animate::Get_Height(animation);
-        LOADSAVE::Animate_Game_Popup(animation, height, -1, type);
+        LOADSAVE::Animate_Game_Popup(owner, animation, height, -1, type);
     }
 
-    void __cdecl Animate_Game_Popup(s_animation_header* header, int16_t y_offset, int16_t direction, uint16_t type) {
+    void Animate_Game_Popup(game::s_game& owner, s_animation_header* header, int16_t y_offset, int16_t direction, uint16_t type) {
         uint16_t w = animate::Get_Width(header);
         uint16_t h = animate::Get_Height(header);
 
@@ -913,20 +914,20 @@ namespace LOADSAVE {
 
         switch (type) {
             case 0:
-                LOADSAVE::_Draw_Main_Game_Popup_To_Bitmap(temp_bitmap);
+                LOADSAVE::_Draw_Main_Game_Popup_To_Bitmap(owner, temp_bitmap);
                 break;
             case 1:
             case 2:
-                LOADSAVE::_Draw_Load_Save_Game_Popup_To_Bitmap(temp_bitmap);
+                LOADSAVE::_Draw_Load_Save_Game_Popup_To_Bitmap(owner, temp_bitmap);
                 break;
             case 3:
-                LOADSAVE::_Draw_Options_Game_Popup_To_Bitmap(temp_bitmap);
+                LOADSAVE::_Draw_Options_Game_Popup_To_Bitmap(owner, temp_bitmap);
                 break;
             default:
                 break;
         }
 
-        MAINSCR::Draw_Main_Main_Screen();
+        MAINSCR::Draw_Main_Main_Screen(owner);
         video::Copy_Off_To_Back();
         video::Set_Refresh_Stencil();
 
@@ -965,7 +966,7 @@ namespace LOADSAVE {
                 finished = (window_bottom - 0x19) > h;
             }
 
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             frame_index++;
         } while (!finished);
 
@@ -974,26 +975,24 @@ namespace LOADSAVE {
     }
 
     void __cdecl Save_Session_Related_Settings() {
-        uint8_t file_buffer[sizeof(MOX::settings)];
+        SAVEGAME::t_settings_bytes file_buffer;
 
         FILE* file = fopen_case(GAME_SETTINGS_FILENAME, "rb");
         if (file != nullptr) {
-            const bool loaded = fread(file_buffer, sizeof(file_buffer), 1, file) == 1;
+            const bool loaded = fread(file_buffer.data(), file_buffer.size(), 1, file) == 1;
             fclose(file);
 
             if (loaded) {
                 RUSS::Assert_Settings();
 
-                // Update the session-related portion of the settings (211 bytes)
-                for (int i = 0; i < 211; ++i) {
-                    file_buffer[i] = ((uint8_t*)&MOX::settings)[i];
-                }
+                const auto bytes = SAVEGAME::Encode_Settings(MOX::settings);
+                std::copy_n(bytes.begin(), SAVEGAME::SESSION_SETTINGS_PREFIX_BYTES, file_buffer.begin());
 
                 RUSS::Assert_Settings();
 
                 file = fopen_case(GAME_SETTINGS_FILENAME, "wb");
                 if (file != nullptr) {
-                    const bool written = fwrite(file_buffer, sizeof(file_buffer), 1, file) == 1;
+                    const bool written = fwrite(file_buffer.data(), file_buffer.size(), 1, file) == 1;
                     const bool closed = fclose(file) == 0;
                     if (written && closed) return;
                 }
@@ -1019,8 +1018,8 @@ namespace LOADSAVE {
             game_anims->pictures[24]);
     }
 
-    void __cdecl Animate_Game_Popup_Pic(s_animation_header* animation_header) {
-        LOADSAVE::Animate_Game_Popup(animation_header, 0, 1, 0);
+    void Animate_Game_Popup_Pic(game::s_game& owner, s_animation_header* animation_header) {
+        LOADSAVE::Animate_Game_Popup(owner, animation_header, 0, 1, 0);
     }
 
     void __cdecl Update_Game_Settings() {
@@ -1083,8 +1082,8 @@ namespace LOADSAVE {
         }
     }
 
-    void __cdecl Load_Game_Popup_Pictures() {
-        RUSS::Mox_Update();
+    void Load_Game_Popup_Pictures(game::s_game& owner) {
+        RUSS::Mox_Update(owner);
 
         game_anims->pictures[0] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 0, MOX::screen_seg);
         game_anims->pictures[1] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 1, MOX::screen_seg);
@@ -1093,7 +1092,7 @@ namespace LOADSAVE {
         game_anims->pictures[4] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 4, MOX::screen_seg);
         game_anims->pictures[5] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 5, MOX::screen_seg);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         game_anims->pictures[6] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 6, MOX::screen_seg);
         game_anims->pictures[7] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 7, MOX::screen_seg);
@@ -1101,7 +1100,7 @@ namespace LOADSAVE {
         game_anims->pictures[9] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 9, MOX::screen_seg);
         game_anims->pictures[10] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 10, MOX::screen_seg);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         game_anims->pictures[11] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 11, MOX::screen_seg);
         game_anims->pictures[12] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 12, MOX::screen_seg);
@@ -1110,7 +1109,7 @@ namespace LOADSAVE {
         game_anims->pictures[15] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 15, MOX::screen_seg);
         game_anims->pictures[16] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 16, MOX::screen_seg);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         game_anims->pictures[17] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 17, MOX::screen_seg);
         game_anims->pictures[18] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 18, MOX::screen_seg);
@@ -1118,7 +1117,7 @@ namespace LOADSAVE {
         game_anims->pictures[23] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 27, MOX::screen_seg);
         game_anims->pictures[24] = (s_animation_header*)farload::Far_Reload_Next("GAME.LBX", 28, MOX::screen_seg);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         s_animation_header* first_pic = game_anims->pictures[0];
         int16_t h = animate::Get_Height(first_pic) + 1;
@@ -1128,7 +1127,7 @@ namespace LOADSAVE {
         MAINSCR::temp_bitmap = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, size);
     }
 
-    void __cdecl Do_Main_Game_Popup(int16_t* out_finished) {
+    void Do_Main_Game_Popup(game::s_game& owner, int16_t* out_finished) {
         bool closed_with_exit = false;
         bool event_processed = false;
         char text_buffer[200];
@@ -1138,7 +1137,7 @@ namespace LOADSAVE {
 
         while (true) {
             timer::Mark_Time();
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
 
             if (input == game_popup_fields->btn_main_close_id) {
                 draw_game_popup_to_back = 1;
@@ -1150,7 +1149,7 @@ namespace LOADSAVE {
                 const char* msg = HAROLD::H_Message(0xBA); // "QUIT TO MAIN MENU?"
                 strlcpy(text_buffer, msg, sizeof(text_buffer));
 
-                if (Game_Popup_User_Box(text_buffer, 1)) {
+                if (Game_Popup_User_Box(owner, text_buffer, 1)) {
                     MOX::game_type = 0;
                     MOX::return_screen = SCREEN_NEW_GAME;
                     event_processed = true;
@@ -1159,21 +1158,21 @@ namespace LOADSAVE {
                     event_processed = true;
                     video::Set_Page_Back();
                     graphics::Fill(0, 0, 639, 479, 0);
-                    MAINSCR::Draw_Mini_Main_Screen();
-                    MAINSCR::Draw_Main_Main_Screen();
+                    MAINSCR::Draw_Mini_Main_Screen(owner);
+                    MAINSCR::Draw_Main_Main_Screen(owner);
                     video::Copy_Back_To_Off();
                 }
             } else if (input == game_popup_fields->btn_main_quit_id) {
                 const char* msg = HAROLD::H_Message(0xBB); // "QUIT TO WINDOWS?"
                 strlcpy(text_buffer, msg, sizeof(text_buffer));
 
-                if (Game_Popup_User_Box(text_buffer, 1)) {
-                    FILEDEF::Save_Game(9);
+                if (Game_Popup_User_Box(owner, text_buffer, 1)) {
+                    FILEDEF::Save_Game(owner, 9);
                     MOX::settings.active_save_slot = 9;
                     Save_Session_Related_Settings();
 
                     if (MOX::game_type == 2 || MOX::game_type == 3) {
-                        NETMOX::Human_Abdicates(static_cast<int32_t>(MOX::PLAYER_NUM));
+                        NETMOX::Human_Abdicates(owner, MOX::local_player);
                         netcode::Net_Uninit();
                     }
 
@@ -1184,8 +1183,8 @@ namespace LOADSAVE {
                     event_processed = true;
                     video::Set_Page_Back();
                     graphics::Fill(0, 0, 639, 479, 0);
-                    MAINSCR::Draw_Mini_Main_Screen();
-                    MAINSCR::Draw_Main_Main_Screen();
+                    MAINSCR::Draw_Mini_Main_Screen(owner);
+                    MAINSCR::Draw_Main_Main_Screen(owner);
                     video::Copy_Back_To_Off();
                 }
             } else if (input == game_popup_fields->btn_main_options_id) {
@@ -1198,7 +1197,7 @@ namespace LOADSAVE {
                 draw_game_popup_to_back = 1;
                 MOX::screen_data = 2;
             } else if (input == game_popup_fields->btn_main_save_id) {
-                if (MOX::disallow_saves_code == 0) {
+                if (!game::current_session.Save_Load_UI_Locked()) {
                     draw_game_popup_to_back = 1;
                     MOX::screen_data = 3;
                     event_processed = true;
@@ -1206,11 +1205,11 @@ namespace LOADSAVE {
                     const char* msg = HAROLD::H_Message(0xB9); // "CAN'T SAVE NOW"
                     strlcpy(text_buffer, msg, sizeof(text_buffer));
                     event_processed = true;
-                    Game_Popup_User_Box(text_buffer, 0);
+                    Game_Popup_User_Box(owner, text_buffer, 0);
                     *out_finished = 1;
                 }
             } else if (input == music_level_field) {
-                Set_Music_For_Game_Popup();
+                Set_Music_For_Game_Popup(owner);
             } else if (input == sfx_level_field) {
                 Set_Sound_For_Game_Popup(1);
             }
@@ -1224,20 +1223,20 @@ namespace LOADSAVE {
             if (event_processed) {
                 if (closed_with_exit && MOX::settings.animations_on != 0) {
                     fields::Clear_Fields();
-                    Animate_Game_Popup_Pic_Height(game_anims->pictures[0], 0);
+                    Animate_Game_Popup_Pic_Height(owner, game_anims->pictures[0], 0);
                     game_anims->animating = 1;
                 }
                 return;
             }
 
             video::Set_Page_Off();
-            LOADSAVE::_Draw_Main_Game_Popup();
-            RUSS::Mox_Sync_Update();
+            LOADSAVE::_Draw_Main_Game_Popup(owner);
+            RUSS::Mox_Sync_Update(owner);
             timer::Release_Time(1);
         }
     }
 
-    void __cdecl _Draw_Main_Game_Popup() {
+    void __cdecl _Draw_Main_Game_Popup(game::s_game& owner) {
         int16_t input_result = fields::Auto_Input();
 
         int16_t x1 = MOX::popup_base_x + 62;      // 0x3e
@@ -1257,7 +1256,7 @@ namespace LOADSAVE {
         }
 
         if (print_data_to_bitmap == 0) {
-            MAINSCR::Draw_Mini_Main_Screen();
+            MAINSCR::Draw_Mini_Main_Screen(owner);
             animate::Draw(MOX::popup_base_x, MOX::popup_base_y, game_anims->pictures[0]);
 
             if (dont_draw_darkened_buttons == 0) {
@@ -1315,7 +1314,7 @@ namespace LOADSAVE {
         }
 
         if (music_level_field == input_result) {
-            Set_Music_For_Game_Popup();
+            Set_Music_For_Game_Popup(owner);
             return;
         }
 
@@ -1324,7 +1323,7 @@ namespace LOADSAVE {
         }
     }
 
-    void __cdecl _Draw_Options_Game_Popup() {
+    void __cdecl _Draw_Options_Game_Popup(game::s_game& owner) {
         s_colors outline_colors;
         MOX::mox_font_colors_offset = 0x55;                    // 'U'
         s_colors* palette = MISC::Font_Colors2(2, 0x55, 0x7E); // 'U', '~'
@@ -1334,7 +1333,7 @@ namespace LOADSAVE {
 
         if (print_data_to_bitmap == 0) {
             if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-                Restore_Main_Screen();
+                Restore_Main_Screen(owner);
             }
             if (print_data_to_bitmap == 0) {
                 animate::Draw(MOX::popup_base_x, MOX::popup_base_y, game_anims->pictures[8]);
@@ -1427,7 +1426,7 @@ namespace LOADSAVE {
         }
     }
 
-    void __cdecl _Game_Popup() {
+    void _Game_Popup(game::s_game& owner) {
         int16_t exit_condition = 0;
         bool first_loop_drawn = true;
         int16_t dummy_p1;
@@ -1446,8 +1445,8 @@ namespace LOADSAVE {
         }
 
         Allocate_Data_Space_For_Game_Popup();
-        Restore_Main_Screen();
-        Load_Game_Popup_Pictures();
+        Restore_Main_Screen(owner);
+        Load_Game_Popup_Pictures(owner);
         allocate::Get_Remaining_Block_Space(MOX::screen_seg);
 
         memset(game_popup_fields, 0xFF, sizeof(*game_popup_fields));
@@ -1461,14 +1460,14 @@ namespace LOADSAVE {
             if (first_loop_drawn) {
                 if (MOX::settings.animations_on == 0) {
                     first_loop_drawn = false;
-                    Restore_Main_Screen();
+                    Restore_Main_Screen(owner);
                 } else {
                     first_loop_drawn = false;
                     video::Set_Page_Off();
-                    Animate_Game_Popup_Pic(LOADSAVE::game_anims->pictures[0]);
+                    Animate_Game_Popup_Pic(owner, LOADSAVE::game_anims->pictures[0]);
                 }
             } else {
-                Restore_Main_Screen();
+                Restore_Main_Screen(owner);
             }
 
             if (MOX::screen_data == 2 || MOX::screen_data == 3) {
@@ -1481,10 +1480,10 @@ namespace LOADSAVE {
             Add_Game_Popup_Fields(&dummy_p1, &dummy_p2);
 
             switch (MOX::screen_data) {
-                case 0: Do_Main_Game_Popup(&exit_condition); break;
-                case 1: Do_Options_Game_Popup(&exit_condition); break;
-                case 2: Do_Load_Game_Popup(&exit_condition); break;
-                case 3: Do_Save_Game_Popup(&exit_condition); break;
+                case 0: Do_Main_Game_Popup(owner, &exit_condition); break;
+                case 1: Do_Options_Game_Popup(owner, &exit_condition); break;
+                case 2: Do_Load_Game_Popup(owner, &exit_condition); break;
+                case 3: Do_Save_Game_Popup(owner, &exit_condition); break;
             }
         } while (exit_condition == 0);
 
@@ -1500,29 +1499,29 @@ namespace LOADSAVE {
         if (MOX::settings.animations_on != 0 && game_anims->animating == 0 && loaded_debug_save == 0) {
             dont_draw_darkened_buttons = 1;
             video::Set_Page_Off();
-            _Draw_Main_Game_Popup();
-            RUSS::Mox_Sync_Update();
+            _Draw_Main_Game_Popup(owner);
+            RUSS::Mox_Sync_Update(owner);
             timer::Mark_Time();
             timer::Release_Time(7);
             video::Set_Page_Off();
-            Animate_Game_Popup_Pic_Height(game_anims->pictures[0], 0);
+            Animate_Game_Popup_Pic_Height(owner, game_anims->pictures[0], 0);
         }
 
         if (MOX::current_screen == SCREEN_NEW_GAME) {
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
         } else if (loaded_new_game == 0) {
             fields::Clear_Fields();
             fields::Disable_Draw_All_Fields();
             MOX::draw_main_screen_to_back = 1;
             MAINSCR::Allocate_First_Screen_Seg(5);
             video::Set_Page_Off();
-            MAINSCR::Draw_Mini_Main_Screen();
-            RUSS::Mox_Sync_Update();
+            MAINSCR::Draw_Mini_Main_Screen(owner);
+            RUSS::Mox_Sync_Update(owner);
             fields::Enable_Draw_All_Fields();
         }
     }
 
-    void __cdecl Auto_Save_Last_Saved_Game(int16_t* result_flag) {
+    void Auto_Save_Last_Saved_Game(game::s_game& owner, int16_t* result_flag) {
         int32_t save_slots[10];
         char message_buffer[0xC8];
 
@@ -1534,9 +1533,9 @@ namespace LOADSAVE {
 
         snprintf(message_buffer, sizeof(message_buffer), message_format, save_slot + 1, save_description->description);
 
-        int16_t choice = HAROLD::User_Box(&MOX::draw_main_screen_to_back, message_buffer, 1);
+        int16_t choice = HAROLD::User_Box(owner, &MOX::draw_main_screen_to_back, message_buffer, 1);
         if (choice != 0) {
-            FILEDEF::Load_Game((int8_t)MOX::settings.active_save_slot);
+            FILEDEF::Load_Game(owner, (int8_t)MOX::settings.active_save_slot);
             MOX::return_screen = SCREEN_HOTSEAT_SELECT_PLAYER;
             if (MOX::game_type != 1) {
                 MOX::return_screen = SCREEN_REPORTS;
@@ -1573,7 +1572,7 @@ namespace LOADSAVE {
         }
     }
 
-    void __cdecl Set_Music_For_Game_Popup() {
+    void Set_Music_For_Game_Popup(game::s_game& owner) {
         short music_volume = static_cast<short>((static_cast<int32_t>(game_popup_fields->music_level) * 100) / 0x9B);
 
         if (music_volume <= 5) {
@@ -1587,7 +1586,7 @@ namespace LOADSAVE {
             if (MOX::settings.music_on == 0) {
                 sound::Stream_On();
                 MOX::settings.music_on = 1;
-                JIM::Play_Background_Music();
+                JIM::Play_Background_Music(owner);
             }
         }
 
@@ -1668,18 +1667,19 @@ namespace LOADSAVE {
         }
     }
 
-    void __cdecl Reload_Language_Strings() {
+    void Reload_Language_Strings(game::s_game& owner) {
+        auto& world = owner.world;
         HAROLD::Load_H_Strings();
         RUSS::Load_Russ_Strings();
         ESTRINGS::Load_E_Strings();
         HAROLD::Load_Language_Fonts();
-        HAROLD::Load_Leader_Titles();
-        HAROLD::Set_Language_Race_Names();
-        TECHINIT::Load_Tech_Names();
-        INITSHIP::Update_Ship_Names_To_New_Language();
+        HAROLD::Load_Leader_Titles(world);
+        HAROLD::Set_Language_Race_Names(world);
+        TECHINIT::Load_Tech_Names(owner);
+        INITSHIP::Update_Ship_Names_To_New_Language(world);
     }
 
-    void __cdecl Auto_Load_Last_Saved_Game(int16_t* out_flag) {
+    void Auto_Load_Last_Saved_Game(game::s_game& owner, int16_t* out_flag) {
         int32_t save_descriptions_buffer[10];
         char text_buffer[200];
 
@@ -1690,10 +1690,10 @@ namespace LOADSAVE {
 
         snprintf(text_buffer, sizeof(text_buffer), format_str, slot + 1, MOX::save_game_description[slot].description);
 
-        int16_t box_res = HAROLD::User_Box(&MOX::draw_main_screen_to_back, text_buffer, 1);
+        int16_t box_res = HAROLD::User_Box(owner, &MOX::draw_main_screen_to_back, text_buffer, 1);
 
         if (box_res != 0) {
-            FILEDEF::Save_Game(static_cast<int16_t>(MOX::settings.active_save_slot));
+            FILEDEF::Save_Game(owner, static_cast<int16_t>(MOX::settings.active_save_slot));
             MOX::return_screen = MOX::current_screen;
             MAINSCR2::force_main_screen_fade = 1;
             *out_flag = 1;

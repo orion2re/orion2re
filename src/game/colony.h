@@ -1,4 +1,6 @@
 #pragma once
+
+#include "colony_product.h"
 #include <cstdint>
 
 struct s_animation_header;
@@ -62,21 +64,21 @@ namespace COLONY {
     /**
      * Shows the colony screen for the star/orbit currently stored in the screen globals.
      */
-    void __cdecl Colony_Screen();
+    void Colony_Screen(game::s_game& owner);
 
-    bool __cdecl Colonize_Planet(int16_t planet_idx);
+    bool Colonize_Planet(game::s_game_state& world, game::id_planet planet_idx);
 
     extern int16_t colony_satellite_fields[10];
 
     extern int16_t colony_saved_screen;
     extern int16_t g_scanned_star;
-    extern int16_t g_scanned_planet;
-    extern int16_t planet_display_handle;
+    extern game::id_planet g_scanned_planet;
+    extern game::id_planet planet_display_handle;
 
     extern uint16_t colonists_count;
 
-    extern int16_t orbit_temp;
-    extern int16_t temp_colony_idx;
+    extern game::id_colony screen_colony_id;
+    bool Resolve_Colony_Screen_Target(const game::s_game_state& state);
 
     extern int16_t ship_bitm_n;
     extern int16_t bldg_bitm_n;
@@ -100,7 +102,7 @@ namespace COLONY {
      * Caches the active colony, planet, star, and orbit handles for colony-screen helpers.
      * @param colony_idx Index of the colony to expose through the colony globals.
      */
-    void __cdecl Set_Colony_Globals(int16_t colony_idx);
+    void Set_Colony_Globals(const game::s_game_state& world, game::id_colony colony_idx);
 
     extern uint8_t debug_flag;
     extern uint8_t using_colony_screen_palette;
@@ -114,7 +116,7 @@ namespace COLONY {
     extern int16_t scanned_bldg_C;
     extern int16_t scanned_bldg_R;
     extern uint8_t full_draw;
-    extern int16_t colony_handle;
+    extern game::id_colony colony_handle;
     extern int16_t building_cr_xy[7][7][4];
 
     extern int16_t colony_bldg_fields[36];
@@ -123,19 +125,18 @@ namespace COLONY {
 
     extern int16_t pop_fields_ref[3][42];
 
-    extern int16_t planet_handle;
-    extern int16_t star_handle;
+    extern game::id_planet planet_handle;
+    extern game::id_star star_handle;
     extern int32_t orbit_n;
     extern uint8_t cheats;
-    extern int16_t sys_disp_star_handle;
-    extern int16_t sys_disp_scanned_star_handle;
+    extern game::id_star sys_disp_star_handle;
 
     void __cdecl Load_Colony_Anims();
     /** Loads the colony-screen animation and bitmap resources into the screen segment. */
-    void __cdecl Load_Colony_Screen_Seg();
+    void Load_Colony_Screen_Seg(game::s_game& owner);
     void __cdecl Load_Planet_Screen();
-    s_animation_header* __cdecl Cache_Load_Planet(int16_t planet_id);
-    s_animation_header* __cdecl C_Anims(int16_t anim_id);
+    s_animation_header* __cdecl Cache_Load_Planet(int16_t art_entry);
+    s_animation_header* C_Anims(game::s_game& owner, int16_t anim_id);
 
     /**
      * Loads the requested government animation frame from COLONY2.LBX.
@@ -145,27 +146,27 @@ namespace COLONY {
 
     s_animation_header* __cdecl Govt_Anim(int16_t govt_anim_id);
 
-    s_animation_header* __cdecl Colony_Pop_Anim(int16_t colony_idx, int16_t pop_idx);
+    s_animation_header* Colony_Pop_Anim(const game::s_game_state& world, const s_colony& colony, int16_t pop_idx);
 
-    int16_t __cdecl Get_Effective_Pop_Player(int16_t colony_idx, int16_t pop_idx);
+    game::id_player __cdecl Get_Effective_Pop_Player(const s_colony& colony, int16_t pop_idx);
 
     s_animation_header* __cdecl Colony_Pop_Icon(int16_t race_index);
 
     s_animation_header* __cdecl Military_Anims(int16_t animation_variant, int16_t frame);
-    s_animation_header* __cdecl Military_Anim(int16_t animation_type, int16_t frame);
+    s_animation_header* Military_Anim(const game::s_game_state& world, int16_t animation_type, int16_t frame);
 
     /**
      * Maps a colony pop record to the colony-screen portrait state.
      * @param colony_idx Colony that owns the pop record.
      * @param pop_idx Index of the pop entry within the colony.
      */
-    int16_t __cdecl Pop_To_Pop_State(int16_t colony_idx, int16_t pop_idx);
+    int16_t __cdecl Pop_To_Pop_State(const s_colony_pop& pop_value);
 
     char* __cdecl Pop_State_String(int16_t state);
 
     char* __cdecl Conquered_String(bool is_conquered);
 
-    char* __cdecl Pop_Race_String(int16_t colony_idx, int16_t pop_idx);
+    const char* Pop_Race_String(const game::s_game_state& world, game::id_colony colony_idx, int16_t pop_idx);
 
     char* __cdecl Job_String(int16_t job_id);
 
@@ -173,10 +174,10 @@ namespace COLONY {
 
     bool __cdecl XY_In_Bldg_Poly(int16_t x, int16_t y, int16_t bldg_type, int32_t bldg_id);
 
-    void __cdecl Update_Colony_Palette();
-    void __cdecl Make_Bldg_Array_For_Colony(int16_t colony_handle, uint8_t flag);
+    void Update_Colony_Palette(game::s_game& owner);
+    void Make_Bldg_Array_For_Colony(game::s_game_state& world, game::id_colony colony_handle, uint8_t flag);
     void __cdecl Reset_Mouse_Picture();
-    void __cdecl Clear_Mouse_Picture();
+    void Clear_Mouse_Picture(const game::s_game_state& world);
     void __cdecl Picture_To_Mouse(s_animation_header* anim_header);
 
     void __cdecl Load_Ship_Bitm();
@@ -184,7 +185,7 @@ namespace COLONY {
     void __cdecl Load_Bldg_Bitm();
 
     /** Loads the stationed officer portrait for the active colony star, if any. */
-    void __cdecl Load_Officer_Anim();
+    void Load_Officer_Anim(const game::s_game_state& world);
 
     void __cdecl Load_Galaxy_Map_Anims();
 
@@ -194,11 +195,11 @@ namespace COLONY {
 
     char* __cdecl Real_Building_Name2(int16_t building_id);
 
-    s_animation_header* __cdecl Player_Troop_Anim(int16_t player_idx, int16_t anim_type, int16_t frame);
+    s_animation_header* Player_Troop_Anim(const game::s_game_state& world, game::owner_slot owner, int16_t anim_type, int16_t frame);
 
-    char* __cdecl Player_Troop_Name(int16_t player_idx, int16_t troop_type, int16_t race);
+    char* Player_Troop_Name(const game::s_game_state& world, game::owner_slot owner, int16_t troop_type);
 
-    void __cdecl Remap_Draw_Ship_Seg_N_Centered(int16_t x, int16_t y, int16_t ship_picture_num);
+    void Remap_Draw_Ship_Seg_N_Centered(const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_picture_num);
 
     void __cdecl Do_Load_Colony_Anims();
 
@@ -220,29 +221,28 @@ namespace COLONY {
 
     int16_t __cdecl Satellite_Anim_Pic(int16_t id);
 
-    s_animation_header* __cdecl Satellite_Anim(int16_t colony_id);
+    s_animation_header* __cdecl Satellite_Anim(int16_t satellite_id);
 
     void __cdecl Draw_Satellite_Dark(int16_t x, int16_t y, int16_t satellite_id);
 
     s_animation_header* __cdecl Buffer_Reload_Planets(int16_t entry_num);
     s_animation_header* __cdecl Buffer_Reload_Colony(int16_t index);
-    bool __cdecl Sat_Should_Be_Replaced(int16_t building_id);
-    void __cdecl Insert_Satellite_Into_Array(int16_t satellite_id, int16_t* count);
+    void Insert_Satellite_Into_Array(const game::s_game_state& world, int16_t satellite_id, int16_t* count);
 
-    void __cdecl Remap_Draw_Ship_D_Centered(int16_t x, int16_t y, int16_t design_index);
+    void Remap_Draw_Ship_D_Centered(const game::s_game_state& world, int16_t x, int16_t y, int16_t design_index);
 
     void __cdecl Draw_Building_With_Bottom_Centered(int16_t x, int16_t y, int16_t type, int16_t col, int16_t row);
 
-    void __cdecl Remap_Draw_Ship_Centered(int16_t x, int16_t y, int16_t ship_index);
+    void Remap_Draw_Ship_Centered(const game::s_game_state& world, int16_t x, int16_t y, const s_ship_data& ship);
 
-    int16_t __cdecl Calculate_Colony_Turn_Count_From_Scrap_For_Prod(int16_t colony_idx, int16_t product_id);
+    int16_t Calculate_Colony_Turn_Count_From_Scrap_For_Prod(const game::s_game_state& world, game::id_colony colony_idx, game::colony_product product_id);
 
-    int16_t __cdecl Calculate_Current_Production_Turn_Count(int16_t colony_idx);
+    int16_t Calculate_Current_Production_Turn_Count(game::s_game_state& world, game::id_colony colony_idx);
 
     void __cdecl Clear_Colony_Buidlings();
     void __cdecl Clear_Satellite_Array();
 
-    void __cdecl Remove_Satellite_From_Array(int16_t building_id);
+    void Remove_Satellite_From_Array(game::s_game_state& world, int16_t building_id);
 
     int16_t __cdecl N_Houses_In_Bldg_Array();
 
@@ -250,13 +250,13 @@ namespace COLONY {
 
     int16_t __cdecl CR_To_XY(int16_t col, int16_t row, int16_t axis);
 
-    void __cdecl Insert_Bldg_Into_Array(int16_t num_houses_delta, int16_t bldg_id, int16_t bldg_type, int8_t use_back_to_front);
+    void Insert_Bldg_Into_Array(game::s_game_state& world, game::id_colony colony, int16_t bldg_id, int16_t bldg_type, int8_t use_back_to_front);
 
     void __cdecl Sort_Bldg_Array_Columns();
 
-    bool __cdecl Get_Bldg_CR(int16_t building_id, int16_t* row_out, int16_t* col_out);
+    bool Get_Bldg_CR(game::s_game_state& world, int16_t building_id, int16_t* row_out, int16_t* col_out);
 
-    void __cdecl Turn_To_Rubble_CR_Bldg(int16_t building_id);
+    void Turn_To_Rubble_CR_Bldg(game::s_game_state& world, int16_t building_id);
 
     void __cdecl Bldg_Back_To_Front(int16_t building_type, int16_t* out_val1, int16_t* out_val2);
 
@@ -266,75 +266,74 @@ namespace COLONY {
 
     void __cdecl Draw_Colony_Satellites();
 
-    void __cdecl Draw_Colony_Info_Background();
+    void Draw_Colony_Info_Background(game::s_game& owner);
 
-    void __cdecl Box_Galaxy_Map_Star(int16_t star_idx, int16_t pulse_style);
+    void Box_Galaxy_Map_Star(const game::s_game_state& world, int16_t star_idx, int16_t pulse_style);
 
-    void __cdecl Print_Sys_Disp_Scanned_String(char* text);
+    void __cdecl Print_Sys_Disp_Scanned_String(const char* text);
 
     void __cdecl Print_Scanned_String(char* text);
 
     void __cdecl Print_Building_Name(int16_t row, int16_t col);
 
-    void __cdecl Print_Scanned_Military();
+    void Print_Scanned_Military(const game::s_game_state& world);
 
     void __cdecl Print_Scanned_Satellite();
 
-    void __cdecl Draw_Colony_Info();
+    void Draw_Colony_Info(game::s_game& owner);
 
-    void __cdecl Draw_Colony_Info_Military();
+    void Draw_Colony_Info_Military(const game::s_game_state& world);
 
-    int32_t __cdecl Draw_Colony_Info_Military_For(int32_t military_index, int32_t start_x, int32_t drawn_count);
+    int32_t Draw_Colony_Info_Military_For(const game::s_game_state& world, int32_t military_index, int32_t start_x, int32_t drawn_count);
 
-    void __cdecl Draw_Colony_Info_Production_For(int32_t selection);
+    void Draw_Colony_Info_Production_For(const s_colony& colony, int32_t selection);
 
-    int32_t __cdecl Do_Colony_Info_Military_Stuff_For(int32_t military_index, int32_t start_x, int32_t drawn_count, int32_t mode);
+    int32_t Do_Colony_Info_Military_Stuff_For(const game::s_game_state& world, int32_t military_index, int32_t start_x, int32_t drawn_count, int32_t mode);
 
     void __cdecl Set_Colony_Font_To(int32_t style);
 
-    void __cdecl Draw_Colony_Info_Officer();
+    void Draw_Colony_Info_Officer(game::s_game& owner);
 
-    void __cdecl Draw_Colony_Info_Production();
+    void Draw_Colony_Info_Production(const game::s_game_state& world);
 
-    void __cdecl Draw_Colony_Info_Pop_For(int32_t type);
+    void Draw_Colony_Info_Pop_For(const game::s_game_state& world, int32_t type);
 
-    void __cdecl Draw_Colony_Info_Pop_Scanned();
+    void Draw_Colony_Info_Pop_Scanned(const game::s_game_state& world);
 
-    void __cdecl Draw_Colony_Info_Pop();
+    void Draw_Colony_Info_Pop(const game::s_game_state& world);
 
-    void __cdecl Draw_Colony_Info_Morale();
+    void Draw_Colony_Info_Morale(game::s_game& owner);
 
-    void __cdecl Draw_Info_Name_And_Pop();
+    void Draw_Info_Name_And_Pop(const game::s_game_state& world);
 
-    void __cdecl Draw_Info_Build();
+    void Draw_Info_Build(game::s_game& owner);
 
-    void __cdecl Draw_Current_Production_Graph();
+    void Draw_Current_Production_Graph(game::s_game& owner);
 
-    void __cdecl Draw_Turn_Count();
+    void Draw_Turn_Count(game::s_game_state& world);
 
-    void __cdecl Draw_Sys_Disp_Scanned();
+    void Draw_Sys_Disp_Scanned(const game::s_game_state& world);
 
-    void __cdecl Draw_Colony_Info_Scanned();
+    void Draw_Colony_Info_Scanned(const game::s_game_state& world);
 
     void __cdecl No_Op1();
 
     void __cdecl Allocate_Mini_Planet_Cache();
 
-    void __cdecl Draw_Colony_Screen();
+    void __cdecl Draw_Colony_Screen(game::s_game& owner);
 
-    void __cdecl Add_Job_Field_For(int16_t index);
+    void Add_Job_Field_For(const game::s_game_state& world, int16_t index);
 
     void __cdecl Add_Move_Colonist_Job_Field_For(int16_t index);
 
-    int32_t __cdecl Do_Colony_Info_Military_Stuff_For_Aux(int32_t military_index, int32_t prev_ret, int32_t drawn_count);
 
-    void __cdecl Add_Job_Fields();
+    void Add_Job_Fields(const game::s_game_state& world);
 
-    void __cdecl Add_Military_Fields();
+    void Add_Military_Fields(const game::s_game_state& world);
 
-    void __cdecl Add_Screen_Fields();
+    void Add_Screen_Fields(game::s_game& owner);
 
-    void __cdecl Add_Stacking_Fields();
+    void Add_Stacking_Fields(game::s_game& owner);
 
     void __cdecl Add_Satellite_Fields();
 
@@ -342,69 +341,67 @@ namespace COLONY {
 
     int32_t __cdecl Bldg_Coords_To_Centered_Screen_Coord(int32_t grid_y, int32_t grid_x, int32_t axis);
 
-    void __cdecl Update_Fields();
+    void Update_Fields(game::s_game& owner);
 
-    bool __cdecl Prompt_For_Autobuild_Queue(int16_t colony_idx);
+    bool Prompt_For_Autobuild_Queue(game::s_game& owner, game::id_colony colony_idx);
 
-    void __cdecl Do_Informational_And_Decision_Popups();
+    void Do_Informational_And_Decision_Popups(game::s_game& owner);
 
-    bool __cdecl Colony_Has_Natives(int16_t colony_idx);
+    bool Colony_Has_Natives(const s_colony& colony);
 
     /** Returns whether a pending occupation policy has eligible populations. */
-    bool __cdecl Colony_Needs_Occupation_Policy(int16_t colony_idx);
+    bool Colony_Needs_Occupation_Policy(const s_colony& colony);
 
     /** Returns whether an occupation policy may annihilate a population unit. */
-    bool __cdecl Colony_Pop_Is_Annihilation_Target(const s_colony* colony, uint32_t pop);
+    bool __cdecl Colony_Pop_Is_Annihilation_Target(const s_colony* colony, const s_colony_pop& pop);
 
-    int8_t __cdecl Evaluate_Input(int16_t* input_field, int16_t* scan_field);
+    int8_t Evaluate_Input(game::s_game& owner, int16_t* input_field, int16_t* scan_field);
 
-    uint32_t __cdecl Check_System_Display_Fields(int16_t* input_field, int16_t* scan_field);
+    uint32_t Check_System_Display_Fields(game::s_game& owner, int16_t* input_field, int16_t* scan_field);
 
-    void __cdecl Do_Cheats();
+    void Do_Cheats(game::s_game& owner);
 
-    void __cdecl Show_Morale(int16_t colony_idx);
+    void Show_Morale(game::s_game& owner, game::id_colony colony_idx);
 
-    void __cdecl Show_BC_Production(int16_t colony_idx);
+    void Show_BC_Production(game::s_game& owner, game::id_colony colony_idx);
 
-    void __cdecl Show_Food_Production(int16_t colony_idx);
+    void Show_Food_Production(game::s_game& owner, game::id_colony colony_idx);
 
-    void __cdecl Set_Colony_Screen_To_New_Colony(int16_t colony_idx);
+    void Set_Colony_Screen_To_New_Colony(game::s_game& owner, game::id_colony colony_idx);
 
-    int8_t __cdecl Evaluate_Screen_Input(int16_t* input_field);
+    int8_t Evaluate_Screen_Input(game::s_game& owner, int16_t* input_field);
 
-    void __cdecl Check_Job_Fields(int16_t* p_clicked_id, int16_t* p_target_id);
+    void Check_Job_Fields(game::s_game& owner, int16_t* p_clicked_id, int16_t* p_target_id);
 
-    void __cdecl Pickup_Colonists(int16_t colonists);
+    void Pickup_Colonists(game::s_game& owner, int16_t colonists);
 
-    int16_t __cdecl Get_Scanned_Pop(int16_t field_idx);
+    int16_t Get_Scanned_Pop(const game::s_game_state& world, int16_t field_idx);
 
-    int16_t __cdecl Get_Selected_Pop(int16_t job_type);
+    int16_t Get_Selected_Pop(const game::s_game_state& world, int16_t job_type);
 
-    void __cdecl Check_Military_Fields(int16_t* input_field, int16_t* scan_field);
+    void Check_Military_Fields(game::s_game& owner, int16_t* input_field, int16_t* scan_field);
 
-    void __cdecl Check_Satellite_Fields(int16_t* input_field, int16_t* scan_field);
+    void Check_Satellite_Fields(game::s_game& owner, int16_t* input_field, int16_t* scan_field);
 
-    void __cdecl Check_Bldg_Fields(int16_t* input_field, int16_t* scan_field);
+    void Check_Bldg_Fields(game::s_game& owner, int16_t* input_field, int16_t* scan_field);
 
-    void __cdecl Fix_Colony_Queue(int16_t colony_idx);
+    void Fix_Colony_Queue(s_colony& colony);
 
-    void __cdecl Squish_Out_Colony_Queue_Slot(int16_t colony_idx, int16_t slot_idx);
 
-    void __cdecl Defragment_Colony_Queue(int16_t colony_idx);
 
-    void __cdecl Cleanup_Colony_Queue(int16_t colony_idx);
+    void Cleanup_Colony_Queue(game::s_game_state& world, game::id_colony colony_idx);
 
-    void __cdecl Col_Calc_Wrapper(int16_t colony_idx);
+    void Col_Calc_Wrapper(game::s_game& owner, game::id_colony colony_idx);
 
     void __cdecl Reset_Field_Arrays();
 
     void __cdecl Clear_Sys_Disp_Fields();
 
-    int16_t __cdecl Sum_Colonists(int16_t colony_idx, int16_t job, int16_t state, int16_t race, int16_t moved_flag, int16_t conquered_flag);
+    int16_t Sum_Colonists(const game::s_game_state& world, game::id_colony colony_idx, int16_t job, int16_t state, int16_t race, int16_t moved_flag, int16_t conquered_flag);
 
-    void __cdecl Reset_Field_Mode();
+    void Reset_Field_Mode(game::s_game& owner);
 
-    void __cdecl Drop_Military();
+    void Drop_Military(game::s_game& owner);
 
     void __cdecl Clear_Move_Military();
 
@@ -414,9 +411,9 @@ namespace COLONY {
 
     void __cdecl Draw_Current_Building2(int16_t x, int16_t y, int16_t building_id);
     void __cdecl Draw_Current_Building(int16_t building_id);
-    void __cdecl Draw_Current_Ship(int16_t ship_id);
+    void Draw_Current_Ship(const game::s_game_state& world, const s_ship_data& ship);
 
-    extern int16_t g_colony_n;
+    extern game::id_colony g_colony_n;
     extern s_colors bright_blue_font_color_array;
     extern s_colors font_color_array;
     extern s_colors font_dim_color_array;
@@ -435,17 +432,17 @@ namespace COLONY {
 
     extern int16_t g_count;
 
-    void __cdecl Draw_Planet_Summary(int16_t x, int16_t y, int16_t planet_index);
+    void Draw_Planet_Summary(game::s_game& owner, int16_t x, int16_t y, game::id_planet planet_id);
 
-    bool __cdecl Colony_Can_Buy_Product_0(int16_t colony_idx);
+    bool Colony_Can_Buy_Product_0(const game::s_game_state& world, game::id_colony colony_idx);
 
-    void __cdecl Tested_Colony_Buys_Outright(int16_t colony_idx);
+    void Tested_Colony_Buys_Outright(game::s_game& owner, game::id_colony colony_idx);
 
-    s_animation_header* __cdecl Mini_Planet_Anim(int16_t planet_idx);
+    s_animation_header* Mini_Planet_Anim(const game::s_game_state& world, game::id_planet planet_id);
 
     int16_t __cdecl Bldg_Coords_To_Effective_Frame(int16_t x, int32_t y);
 
-    char* __cdecl Colony_Type(int16_t colony_idx);
+    char* Colony_Type(const game::s_game_state& world, game::id_colony colony_idx);
 
     void __cdecl Set_Colony_Font_To_Red(uint8_t style, uint8_t color_idx);
 
@@ -454,21 +451,21 @@ namespace COLONY {
      * @param current_idx Current colony index.
      * @param direction 0 searches forward, 1 searches backward.
      */
-    int16_t __cdecl Get_Next_Colony(int16_t current_idx, int16_t direction);
+    game::id_colony Get_Next_Colony(const game::s_game_state& world, game::id_colony current_idx, int16_t direction);
 
-    void __cdecl Set_Last_Colony_Selected(int16_t colony_idx, int16_t player_idx);
+    void Set_Last_Colony_Selected(game::s_game_state& world, game::id_colony colony_idx, game::id_player player_idx);
 
     void __cdecl Reset_Step_Squish();
 
-    int16_t __cdecl N_Bldgs(int16_t colony_idx);
+    int16_t N_Bldgs(const game::s_game_state& world, game::id_colony colony_idx);
 
-    void __cdecl Draw_Pop_Dark(int16_t x, int16_t y, int16_t colony_idx, int16_t pop_idx);
+    void Draw_Pop_Dark(const game::s_game_state& world, int16_t x, int16_t y, const s_colony& colony, int16_t pop_idx);
 
-    void __cdecl Create_Shadow_Farmer(int16_t unused);
+    void Create_Shadow_Farmer(const game::s_game_state& world, int16_t unused);
 
     s_animation_header* __cdecl Shadow_Farmer_Bitm();
 
-    void __cdecl Set_Colony_Font_To_Player(uint8_t font_style, uint8_t player_idx);
+    void Set_Colony_Font_To_Player(const game::s_game_state& world, uint8_t font_style, game::id_player player_idx);
 
     extern s_colors player_font_color_array[MAX_PLAYERS];
 } // namespace COLONY

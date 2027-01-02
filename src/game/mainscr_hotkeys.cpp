@@ -17,11 +17,11 @@ namespace MAINSCR {
     int16_t dump_config_command = -1000;
     int16_t last_field;
 
-    bool __cdecl Check_Config_Hot_Key(int16_t key) {
+    bool Check_Config_Reload_Hot_Key(game::s_game& owner, int16_t key) {
         if (key == dump_config_command) {
             std::string message;
-            config::Save_Active_Config_Dump(&message);
-            HAROLD::User_Box(&MOX::draw_main_screen_to_back, message.c_str(), 0);
+            config::Save_Active_Config_Dump(owner, &message);
+            HAROLD::User_Box(owner, &MOX::draw_main_screen_to_back, message.c_str(), 0);
             return true;
         }
         const bool reload_all = key == reload_config_command;
@@ -32,21 +32,21 @@ namespace MAINSCR {
         config::s_cfg_diagnostic diagnostic;
         const bool network_game = MOX::game_type == 2 || MOX::game_type == 3;
         if (reload_all && network_game) {
-            HAROLD::User_Box(
+            HAROLD::User_Box(owner,
                 &MOX::draw_main_screen_to_back,
                 "You may not reload config in a multiplayer game.",
                 0);
         } else if (!(reload_all
-                           ? config::Reload_All_Active_Config_Groups(&diagnostic)
-                           : config::Reload_Active_Config_Groups(
+                           ? config::Reload_All_Active_Config_Groups(owner, &diagnostic)
+                           : config::Reload_Active_Config_Groups(owner,
                                  network_game, &diagnostic))) {
-            HAROLD::User_Box(
+            HAROLD::User_Box(owner,
                 &MOX::draw_main_screen_to_back,
                 diagnostic.message.c_str(),
                 0);
         } else {
             if (reload_all) {
-                HAROLD::User_Box(
+                HAROLD::User_Box(owner,
                     &MOX::draw_main_screen_to_back, "config reloaded", 0);
             }
             MOX::draw_main_screen_to_back = 1;

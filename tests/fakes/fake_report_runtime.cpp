@@ -1,14 +1,16 @@
 #include "pch.h"
+#include "game/officer_orders.h"
+#include "../fixtures/ship_rows.h"
+#include "game/fleet_movement.h"
+#include "game/legacy_ship_location_codec.h"
+#include "../fixtures/star_roster.h"
+#include "../fixtures/colony_roster.h"
+#include "../fixtures/planet_roster.h"
 
 namespace {
-    s_colony colonies[MAX_COLONIES];
-    s_planet_data planets[MAX_PLANETS];
-    s_player players[MAX_PLAYERS];
-    s_ship_data ships[MAX_SHIPS];
-    s_star_data stars[MAX_STARS];
-    s_leader_data leaders[MAX_LEADERS];
     char planet_name[] = "Planet";
     char trash_colony_base_fmt[] = "Trash colony base for %d BC?";
+    char colonize_preselected_planet_fmt[] = "Colonize %s?";
     char spy_steals_fmt[] = "%s from %s";
     char spy_destroys_fmt[] = "%s %s %s";
     char framed_fmt[] = " Framed %s";
@@ -41,29 +43,30 @@ namespace TEST_REPORT {
     int16_t moved_ship, moved_destination;
     int16_t colonizable_planet_count;
     int16_t confirmation_result;
-    int16_t selected_planet;
+    game::id_planet selected_planet;
     int scrapped_bases;
+    void (*on_confirmation)(game::s_game&);
     bool accept_officer_offer;
-    s_ship_data* cleared_auto_colonization_ship;
+    game::id_ship cleared_auto_colonization_ship;
+    game::id_planet colonized_planet;
+    bool founding_succeeds;
+    int founding_attempts;
+    int colony_assets_consumed;
 
-    void Reset_() {
-        memset(colonies, 0, sizeof(colonies));
-        memset(planets, 0, sizeof(planets));
-        memset(players, 0, sizeof(players));
-        memset(ships, 0, sizeof(ships));
-        memset(stars, 0xff, sizeof(stars));
-        memset(leaders, 0, sizeof(leaders));
-        memset(REPORT::done_colonize_check, 0, sizeof(REPORT::done_colonize_check));
+    void Reset_(game::s_game_state& world) {
+        founding_succeeds = true;
+        founding_attempts = 0;
+        colony_assets_consumed = 0;
+        world = std::move(*std::make_unique<game::s_game_state>());
+        std::ranges::fill(world.report_progress.done_colonize_check, 0);
         memset(&MOX::settings, 0, sizeof(MOX::settings));
-        memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
+        std::ranges::fill(world.messages, s_message{});
         memset(TECHDATA::technology_applications, 0, sizeof(TECHDATA::technology_applications));
-        MOX::antarans = {};
-        MOX::NUM_PLAYERS = 0;
-        MOX::NUM_COLONIES = 0;
-        MOX::PLAYER_NUM = 0;
-        MOX::stardate = 35000;
+        world.player_count = 0;
+        MOX::local_player = game::id_player{0};
+        world.stardate = 35000;
         MOX::game_type = 0;
-        REPORT::Initialize_Reports();
+        REPORT::Initialize_Reports(world);
         REPORT::your_spy_steals_fmt = spy_steals_fmt;
         REPORT::your_spy_destroys_fmt = spy_destroys_fmt;
         REPORT::you_framed_fmt = framed_fmt;
@@ -89,132 +92,150 @@ namespace TEST_REPORT {
         move_attempts = move_calls = recalculation_calls = autosave_calls = 0;
         moved_ship = moved_destination = -1;
 
-        MOX::NUM_STARS = 1;
-        MOX::NUM_SHIPS = 1;
-        MOX::star[0].colonize_player = 0;
-        MOX::star[0].ignore_colony_ships = 0;
-        MOX::ship[0].owner = 0;
-        MOX::ship[0].location = 0;
-        MOX::ship[0].d.ship_type = SHIP_TYPE_OUTPOST;
+        test_stars::Resize(1, world);
+        ship_slots::Resize(world, 1);
+        world.next_ship_id = 91001;
+        auto ships = test_ships::Rows(world);
+        ships.Set_Key_At_Row(0, game::id_ship{91000});
+        auto& star = test_stars::Record(0, world);
+        star.colonize_player = game::owner_slot{0};
+        star.ignore_colony_ships.reset();
+        ships[0].owner = game::owner_slot{0};
+        ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars));
+        ships[0].d.ship_type = SHIP_TYPE_OUTPOST;
         REPORT::no_outpost_prompt = 0;
         COLONY::allow_native_annihilation = 0;
         OFFICER::rejected_offer_keeps_timer = 0;
         accept_officer_offer = false;
         REPORT::really_trash_colony_base_fmt = trash_colony_base_fmt;
+        REPORT::colonize_preselected_planet_fmt = colonize_preselected_planet_fmt;
         colonizable_planet_count = 0;
         confirmation_result = 0;
-        selected_planet = PLANET_INDEX_NONE;
+        selected_planet = game::NO_PLANET;
         scrapped_bases = 0;
-        cleared_auto_colonization_ship = nullptr;
+        on_confirmation = nullptr;
+        cleared_auto_colonization_ship = game::NO_SHIP;
+        colonized_planet = game::NO_PLANET;
     }
 
-    void Add_Colony_Ship_() {
-        MOX::ship[1].owner = 0;
-        MOX::ship[1].location = 0;
-        MOX::ship[1].d.ship_type = SHIP_TYPE_COLONY;
-        MOX::NUM_SHIPS = 2;
+    void Add_Colony_Ship_(game::s_game_state& world) {
+        const auto key = game::Allocate_Ship_Id(world);
+        auto ships = test_ships::Rows(world);
+        ships.Set_Key_At_Row(1, key);
+        ships[1].owner = game::owner_slot{0};
+        ships[1].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars));
+        ships[1].d.ship_type = SHIP_TYPE_COLONY;
+        ship_slots::Resize(world, 2);
     }
 
-    void Add_Colony_Base_() {
-        MOX::star[0].planet_index[0] = 0;
-        MOX::planet[0].colony_index = 0;
-        MOX::colony[0].owner = 0;
-        MOX::colony[0].buildings[BUILDING_COLONY_BASE] = 1;
+    void Add_Colony_Base_(game::s_game_state& world) {
+        test_stars::Record(0, world).orbit_planet_ids[0] = game::id_planet{0};
+        auto& planet = test_planets::Record(0, world);
+        planet.star_id = game::id_star{0};
+        planet.colony_id = game::id_colony{0};
+        auto& colony = test_colonies::Record(0, world);
+        colony.planet_id = game::id_planet{0};
+        colony.owner = legacy_world::Decode_Player_Slot(0);
+        colony.buildings[BUILDING_COLONY_BASE] = 1;
     }
 }
 
 namespace MSG_ {
-    s_MSG msgs[MAX_MESSAGES];
-    uint8_t first_msg[MAX_PLAYERS];
-    uint8_t n_msgs[MAX_PLAYERS];
 
-    int16_t __cdecl N_Msgs_For_Player(int16_t player_idx) {
-        return n_msgs[player_idx];
+    int16_t N_Msgs_For_Player(const game::s_game_state& world, game::id_player player) {
+        return player.id < MAX_PLAYERS ? world.message_count[player.id] : 0;
     }
 
-    int16_t __cdecl First_Msg_For_Player(int16_t player_idx) {
-        return first_msg[player_idx];
+    int16_t First_Msg_For_Player(const game::s_game_state& world, game::id_player player) {
+        return player.id < MAX_PLAYERS ? world.first_message[player.id] : -1;
     }
 }
 
 namespace MOX {
-    int16_t NUM_PLAYERS;
-    int8_t game_type;
-    s_antaran antarans;
-    int16_t NUM_COLONIES;
-    int16_t NUM_STARS;
-    int16_t NUM_SHIPS;
-    int16_t PLAYER_NUM;
-    int32_t stardate;
+
+
     int16_t current_screen;
     int16_t return_screen;
     int16_t screen_data;
+    int16_t cur_combat_x;
     uint16_t global_esc;
-    s_colony* colony = colonies;
-    s_planet_data* planet = planets;
-    s_player* player = players;
-    s_ship_data* ship = ships;
-    s_star_data* star = stars;
-    s_leader_data* leaders = ::leaders;
+
     s_settings settings;
 }
 
 namespace OFFICER {
-    int8_t __cdecl Officer_Made_Level_Report(int16_t player, int8_t show) {
+    int8_t Officer_Made_Level_Report(game::s_game&, game::id_player player_key, int8_t show) {
+        int player = legacy_world::Encode_Player_Slot(player_key);
         ++TEST_REPORT::level_report_calls;
         TEST_REPORT::level_report_player = player;
         TEST_REPORT::level_report_show = show;
         return TEST_REPORT::level_report_result;
     }
-    int32_t __cdecl Calculate_Officer_Cost(int16_t, int16_t) {
+    int32_t __cdecl Calculate_Officer_Cost(game::id_player, game::id_leader) {
         return 0;
     }
 
-    void __cdecl Set_Officer_To_Player(int16_t officer_idx, int16_t player_idx, uint8_t is_instant) {
-        MOX::leaders[officer_idx].player_index = (int8_t)player_idx;
-        MOX::leaders[officer_idx].status = is_instant == 0 ? 4 : 0;
+    std::optional<s_hire_plan> Plan_Hire(const game::s_game_state& world, game::id_player player, game::id_leader officer, bool offer) {
+        if (world.players.at(player.id).officer_for_hire != officer) return std::nullopt;
+        return s_hire_plan{player, officer, world.leaders.at(officer.id), world.stardate, 0, offer};
+    }
+
+    bool Apply_Hire(game::s_game& owner, const s_hire_plan& plan, bool accept, const game::s_tech_grant_context&, bool) {
+        auto& world = owner.world;
+        if (Plan_Hire(world, plan.player, plan.officer, plan.offer) != plan) return false;
+        auto& leader = world.leaders.at(plan.officer.id);
+        leader.status = accept ? 0 : 4;
+        leader.employer = plan.player;
+        leader.eta = 0;
+        auto& player = world.players.at(plan.player.id);
+        if (accept) {
+            ++TEST_REPORT::recalculation_calls;
+            if (rejected_offer_keeps_timer) player.stardate_last_offered_hero = static_cast<uint16_t>(world.stardate - 1);
+        }
+        player.officer_for_hire = game::NO_LEADER;
+        return true;
     }
 }
 
 namespace COLCALC {
-    void __cdecl Do_Player_Colony_Calculations(int16_t) {
+    void Do_Player_Colony_Calculations(game::s_game&, game::id_player) {
         ++TEST_REPORT::recalculation_calls;
     }
 
     void __cdecl Update_Player_Stats(s_player*) {
     }
+    void Update_Player_Stats(game::s_game_state&, s_player*, int16_t) {}
 }
 
 namespace COLONIZE {
-    void __cdecl Make_New_Colony(int16_t, int16_t) {
+    void Scrap_Colony_Base(game::s_game_state&, s_colony& colony) {
+        colony.buildings[BUILDING_COLONY_BASE] = 0;
+        ++TEST_REPORT::scrapped_bases;
     }
-
-    void __cdecl Make_New_Outpost(int16_t, int16_t) {
-    }
-
-    int16_t Star_N_Colonizable_Planets_For_Player(s_star_data*, int16_t) {
+    int16_t Star_N_Colonizable_Planets_For_Player(const game::s_game_state&, const s_star_data&, game::id_player) {
         return TEST_REPORT::colonizable_planet_count;
     }
-
-    void Scrap_Colony_Base(s_colony* colony) {
-        colony->buildings[BUILDING_COLONY_BASE] = 0;
-        ++TEST_REPORT::scrapped_bases;
+    bool Found_Settlement(game::s_game&, game::id_planet site, game::id_player, bool outpost) {
+        ++TEST_REPORT::founding_attempts;
+        if (!TEST_REPORT::founding_succeeds) return false;
+        if (!outpost) TEST_REPORT::colonized_planet = site;
+        return true;
     }
 }
 
 namespace COLONY {
-    int16_t orbit_temp;
+    game::id_colony screen_colony_id = game::NO_COLONY;
 
-    void __cdecl Colony_Screen() {
+    void Colony_Screen(game::s_game&) {
     }
 
-    bool __cdecl Colony_Needs_Occupation_Policy(int16_t colony_idx) {
-        const s_colony* colony = &MOX::colony[colony_idx];
+    bool Colony_Needs_Occupation_Policy(const s_colony& record) {
+        const auto* colony = &record;
         if (colony->occupation_policy != 4) {
             return false;
         }
         for (int16_t i = 0; i < colony->n_pops; ++i) {
-            if (POP::Is_Conquered(colony->pop[i]) ||
+            if (colony->pop[i].conquered ||
                 (allow_native_annihilation != 0 && POP::Is_Native(colony->pop[i]))) {
                 return true;
             }
@@ -224,53 +245,55 @@ namespace COLONY {
 }
 
 namespace ERICNET {
-    void __cdecl Remove_Building(int16_t colony_idx, int16_t building_id) {
-        MOX::colony[colony_idx].buildings[building_id] = 0;
+    void Remove_Building(game::s_game& owner, game::id_colony colony, int16_t building_id) {
+        auto& state = owner.world;
+        state.colonies.at(colony).buildings[building_id] = 0;
     }
 }
 
 namespace GENDRAW {
-    void __cdecl Message_Box(const char* text) {
+    void Message_Box(game::s_game&, const char* text) {
         TEST_REPORT::message = text;
     }
-    int16_t __cdecl Do_Confirmation_Box(const char*) {
+    int16_t Do_Confirmation_Box(game::s_game& owner, const char*) {
+        if (TEST_REPORT::on_confirmation) TEST_REPORT::on_confirmation(owner);
         return TEST_REPORT::confirmation_result;
     }
 }
 
 namespace HACCESS {
-    bool __cdecl Star_Has_Relocation(int16_t, int16_t) {
-        return TEST_REPORT::relocation_destination >= 0;
-    }
-    int16_t __cdecl Relocation(int16_t, int16_t) {
-        return TEST_REPORT::relocation_destination;
+    game::id_star Relocation(const game::s_game_state& state, game::id_star, game::id_player) {
+        return game::Star_Key_At_Slot(state, TEST_REPORT::relocation_destination);
     }
     char* __cdecl Get_Planet_Name(int16_t) {
+        return planet_name;
+    }
+    char* Get_Planet_Name(const game::s_game_state&, game::id_planet) {
         return planet_name;
     }
 }
 
 namespace MAINPUPS {
-    void __cdecl New_System_Discovery_Popup(int16_t star, uint8_t special) {
+    void New_System_Discovery_Popup(game::s_game&, int16_t star, uint8_t special) {
         ++TEST_REPORT::discovery_calls;
         TEST_REPORT::discovery_star = star;
         TEST_REPORT::discovery_special = special;
     }
-    bool __cdecl Random_New_Officer_Popup(int16_t) {
+    bool Random_New_Officer_Popup(game::s_game&, game::id_player) {
         return TEST_REPORT::accept_officer_offer;
     }
 
-    int16_t __cdecl New_Colony_Selection_Popup(int16_t, uint8_t) {
+    game::id_planet New_Colony_Selection_Popup(game::s_game&, int16_t, uint8_t) {
         return TEST_REPORT::selected_planet;
     }
 
-    int16_t __cdecl New_Outpost_Selection_Popup(int16_t) {
-        return PLANET_INDEX_NONE;
+    game::id_planet New_Outpost_Selection_Popup(game::s_game&, int16_t) {
+        return game::NO_PLANET;
     }
 }
 
 namespace MAINSCR {
-    void __cdecl Update_Ship_Icons_In_Between_Turns() {
+    void Update_Ship_Icons_In_Between_Turns(game::s_game_state&) {
     }
 }
 
@@ -280,18 +303,21 @@ namespace MOVEBOX {
 }
 
 namespace PLNTSUM {
-    int16_t __cdecl Colony_Ship_Auto_Colonization(s_ship_data*) {
-        return PLANET_INDEX_NONE;
+    game::id_planet Colony_Ship_Auto_Colonization(const s_ship_data* ship) {
+        return ship ? ship->colonization_target : game::NO_PLANET;
     }
 }
 
 namespace SHIPS {
     void __cdecl Clear_Auto_Colonization_Flag(s_ship_data* ship) {
-        TEST_REPORT::cleared_auto_colonization_ship = ship;
+        TEST_REPORT::cleared_auto_colonization_ship = ship->id;
+        ship->colonization_target = game::NO_PLANET;
     }
 
-    void __cdecl Kill_Ship(int16_t) {
+    void Kill_Ship(s_ship_data&) {
+        ++TEST_REPORT::colony_assets_consumed;
     }
+    void Kill_Ship(game::s_game_state&, s_ship_data& ship) { Kill_Ship(ship); }
 }
 
 namespace TECHDATA {
@@ -300,16 +326,16 @@ namespace TECHDATA {
 }
 
 namespace TECH {
-    void __cdecl Tech_Select() {
+    void Tech_Select(game::s_game&) {
     }
 }
 
 namespace namestar {
-    int8_t __cdecl Can_Change_Star_Name(int16_t) {
+    int8_t Can_Change_Star_Name(const game::s_game_state&, int16_t) {
         return 0;
     }
 
-    void __cdecl Change_Star_Name_Popup(int16_t, int16_t, int16_t, int8_t) {
+    void Change_Star_Name_Popup(game::s_game&, int16_t, int16_t, int16_t, int8_t) {
     }
 
     int16_t __cdecl Star_Name_Popup_Screen_Center_X() {
@@ -334,82 +360,91 @@ namespace struct_ {
 }
 
 namespace EVENTS {
-    bool __cdecl Check_For_Event_Message() { return TEST_REPORT::gnn_ready; }
-    void __cdecl Check_For_Event() { ++TEST_REPORT::gnn_calls; }
+    bool Check_For_Event_Message(const game::s_game_state&) { return TEST_REPORT::gnn_ready; }
+    void Check_For_Event(game::s_game&) { ++TEST_REPORT::gnn_calls; }
 }
 
 namespace RUSS {
-    void __cdecl Mox_Update() {
+    void __cdecl Mox_Update(game::s_game&) {
         ++TEST_REPORT::update_count;
         TEST_REPORT::diplomacy_ready = true;
     }
 }
 
 namespace NETMOX {
-    void __cdecl Net_Request_AI_Diplomacy(uint8_t player) {
-        TEST_REPORT::requested_player = player;
+    void Net_Request_AI_Diplomacy(game::s_game&, game::id_player player) {
+        TEST_REPORT::requested_player = player.id;
         TEST_REPORT::request_order = ++TEST_REPORT::service_order;
         TEST_REPORT::diplomacy_ready = false;
     }
     int8_t __cdecl Net_May_Begin_AI_Diplomacy() { return TEST_REPORT::diplomacy_ready; }
-    void __cdecl Net_End_AI_Diplomacy() { TEST_REPORT::end_order = ++TEST_REPORT::service_order; }
+    void Net_End_AI_Diplomacy(game::s_game&) { TEST_REPORT::end_order = ++TEST_REPORT::service_order; }
 }
 
 namespace DIP_SCRN {
     int8_t __cdecl Diplomacy_Message_Is_Interactive(int16_t) { return TEST_REPORT::interactive_diplomacy; }
-    void __cdecl Npc_Diplomacy_Screen(int16_t player, int8_t) {
-        TEST_REPORT::dialog_player = player;
+    void Npc_Diplomacy_Screen(game::s_game&, game::id_player player, int8_t) {
+        TEST_REPORT::dialog_player = legacy_world::Encode_Player_Slot(player);
         TEST_REPORT::dialog_order = ++TEST_REPORT::service_order;
     }
 }
 
 namespace ERIC {
-    void __cdecl Play_Antarans_Attack_Flic() { ++TEST_REPORT::movie_calls; }
+    void Play_Antarans_Attack_Flic(game::s_game&) { ++TEST_REPORT::movie_calls; }
 }
 
 namespace ANTAROOM {
-    void __cdecl Main_Antaran_Room_Screen(int16_t message) {
+    void Main_Antaran_Room_Screen(game::s_game&, int16_t message) {
         ++TEST_REPORT::room_calls;
         TEST_REPORT::room_message = message;
     }
 }
 
 namespace raceopt {
-    void __cdecl Setup_Evolutionary_Upgrade(int16_t player) {
+    void Setup_Evolutionary_Upgrade(game::s_game&, s_player& player) {
         ++TEST_REPORT::evolutionary_calls;
-        TEST_REPORT::evolutionary_player = player;
-        MOX::player[player].picked_evolutionary_upgrade = 1;
+        TEST_REPORT::evolutionary_player = legacy_world::Encode_Player_Slot(player.id);
+        player.picked_evolutionary_upgrade = 1;
     }
 }
 
 namespace SCIENCE {
-    void __cdecl Show_Off_Stolen_Tech(uint16_t tech, int16_t player) {
+    void Show_Off_Stolen_Tech(game::s_game&, uint16_t tech, game::id_player player) {
         ++TEST_REPORT::science_calls;
         TEST_REPORT::science_kind = 1;
         TEST_REPORT::science_tech = tech;
-        TEST_REPORT::science_source = player;
+        TEST_REPORT::science_source = legacy_world::Encode_Player_Slot(player);
     }
-    void __cdecl Show_Off_Artifact_Tech(uint16_t tech, int16_t planet) {
+    void Show_Off_Artifact_Tech(game::s_game&, uint16_t tech, game::id_planet planet) {
         ++TEST_REPORT::science_calls;
         TEST_REPORT::science_kind = 3;
         TEST_REPORT::science_tech = tech;
-        TEST_REPORT::science_source = planet;
+        TEST_REPORT::science_source = planet.id;
     }
 }
 
 namespace SHIPMOVE {
-    void __cdecl Ships_Try_To_Move_To(int16_t*, int16_t, s_ship_move_info* result) {
+    e_fleet_evaluation Evaluate_Fleet_Move(game::s_game_state& world, std::span<const game::id_ship> keys, game::s_star_destination destination,
+        s_ship_move_info* result, std::optional<game::id_star>) {
+        if (keys.size() != 1 || !world.ships.contains(keys.front()) ||
+            game::Destination_Row(world, destination) < 0) return e_fleet_evaluation::invalid_input;
         ++TEST_REPORT::move_attempts;
         *result = {};
         result->moving = TEST_REPORT::relocation_allowed;
+        return result->moving ? e_fleet_evaluation::can_move : e_fleet_evaluation::blocked;
     }
-    void __cdecl Make_Ships_Move_To(int16_t* ships, int16_t destination, s_ship_move_info*) {
+    bool Order_Fleet_Move(game::s_game_state& world, std::span<const game::id_ship> keys, game::s_star_destination destination, const s_ship_move_info*) {
+        if (keys.size() != 1) return false;
+        const auto row = ::ship_slots::Slot(world, keys.front());
+        const auto star = game::Destination_Row(world, destination);
+        if (row < 0 || star < 0) return false;
         ++TEST_REPORT::move_calls;
-        TEST_REPORT::moved_ship = ships[0];
-        TEST_REPORT::moved_destination = destination;
+        TEST_REPORT::moved_ship = row;
+        TEST_REPORT::moved_destination = star;
+        return true;
     }
 }
 
 namespace NEXTTURN {
-    void Do_Autosave() { ++TEST_REPORT::autosave_calls; }
+    void Do_Autosave(game::s_game&) { ++TEST_REPORT::autosave_calls; }
 }

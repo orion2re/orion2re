@@ -56,7 +56,7 @@ namespace fields {
         }
     } // namespace
 
-    MOX2::action_func_t update_function;
+    update_function_t update_function;
     uint16_t auto_active_flag;
     uint16_t list_field_on;
     int16_t mouse_wheel_list_selection_held = 0;
@@ -117,7 +117,7 @@ namespace fields {
     int16_t mouse_auto_exit;
     uint32_t draw_override_flag;
 
-    void __cdecl Assign_Update_Function(MOX2::action_func_t fn) {
+    void __cdecl Assign_Update_Function(update_function_t fn) {
         update_function = fn;
     }
 
@@ -168,16 +168,16 @@ namespace fields {
         help_list_count = 0;
     }
 
-    void __cdecl Invoke_Auto_Function() {
+    void Invoke_Auto_Function(game::s_game& owner) {
         platform::Check_Exit();
 
         if (auto_active_flag != 0) {
-            function();
+            MOX2::Execute_Auto_Function(owner, function);
         }
     }
 
-    void __cdecl Invoke_Saved_Auto_Function() {
-        function2();
+    void Invoke_Saved_Auto_Function(game::s_game& owner) {
+        MOX2::Execute_Auto_Function(owner, function2);
     }
 
     void __cdecl Save_Auto_Function() {
@@ -205,7 +205,7 @@ namespace fields {
         Reset_Mouse_Wheel_Input();
     }
 
-    int16_t __cdecl Get_Input() {
+    int16_t Get_Input(game::s_game& owner) {
         platform::Check_Exit();
 
         if (input_delay > 0) {
@@ -221,7 +221,7 @@ namespace fields {
             return 0;
         }
 
-        int16_t input_result = Interpret_Mouse_Input();
+        int16_t input_result = Interpret_Mouse_Input(owner);
         video::Set_Page_Off();
 
         if (input_result != 0) {
@@ -290,38 +290,38 @@ namespace fields {
         return result_index;
     }
 
-    void __cdecl Quick_Call_Auto_Function() {
+    void Quick_Call_Auto_Function(game::s_game& owner) {
         platform::Check_Exit();
 
         timer::Mark_Time();
         if (auto_active_flag != 0) {
             video::Set_Page_Off();
-            Invoke_Auto_Function();
+            Invoke_Auto_Function(owner);
         }
-        platform::Toggle_Pages_Stub();
+        platform::Toggle_Pages_Stub(owner);
         timer::Release_Time(1);
 
         if (update_function != nullptr) {
-            update_function();
+            update_function(owner);
         }
     }
 
-    void __cdecl Call_Auto_Function() {
+    void Call_Auto_Function(game::s_game& owner) {
         platform::Check_Exit();
 
         if (auto_active_flag == 0) {
-            platform::Toggle_Pages_Stub();
+            platform::Toggle_Pages_Stub(owner);
             return;
         }
 
         timer::Mark_Time();
         video::Set_Page_Off();
-        Invoke_Auto_Function();
-        platform::Toggle_Pages_Stub();
+        Invoke_Auto_Function(owner);
+        platform::Toggle_Pages_Stub(owner);
         timer::Release_Time(auto_function_delay);
 
         if (update_function != nullptr) {
-            update_function();
+            update_function(owner);
         }
     }
 
@@ -799,7 +799,7 @@ namespace fields {
         mouse_auto_exit = 1;
     }
 
-    void __cdecl Timed_Wait_For_Input(uint32_t timeout) {
+    void Timed_Wait_For_Input(game::s_game& owner, uint32_t timeout) {
         bool has_input = false;
 
         if (timeout == 0) {
@@ -811,7 +811,7 @@ namespace fields {
                 if (mouse::Mouse_Buffer() == 1) {
                     has_input = true;
                 }
-                Quick_Call_Auto_Function();
+                Quick_Call_Auto_Function(owner);
             } while (!has_input);
         } else {
             uint32_t ticks = 0;
@@ -824,7 +824,7 @@ namespace fields {
                     has_input = true;
                 }
 
-                Quick_Call_Auto_Function();
+                Quick_Call_Auto_Function(owner);
 
                 if (++ticks == timeout) {
                     has_input = true;
@@ -921,7 +921,9 @@ namespace fields {
         return result;
     }
 
-    int16_t __cdecl Interpret_Mouse_Input() {
+    static void Push_Field_Down(game::s_game& owner, int16_t field_idx, int16_t x, int16_t y);
+
+    int16_t Interpret_Mouse_Input(game::s_game& owner) {
         platform::Check_Exit();
 
         int16_t field_idx = 0;
@@ -949,7 +951,7 @@ namespace fields {
 
             if (key_code == (int16_t)0x8500) {
                 if (capture::Check_Release_Version() != 1) {
-                    F11_Key();
+                    F11_Key(owner);
                 }
             }
 
@@ -994,7 +996,7 @@ namespace fields {
                     return 0;
                 }
 
-                Push_Field_Down(field_idx, ptr_x, ptr_y);
+                Push_Field_Down(owner, field_idx, ptr_x, ptr_y);
                 int16_t field_type = fields[field_idx].field_type;
 
                 if (field_type == FIELD_TYPE_RADIO) {
@@ -1015,7 +1017,7 @@ namespace fields {
                 }
 
                 if (field_type != FIELD_TYPE_HIDDEN && field_type != FIELD_TYPE_MULTI_HOTKEY) {
-                    Quick_Call_Auto_Function();
+                    Quick_Call_Auto_Function(owner);
                 }
                 down_mouse_button = -1;
                 return field_idx;
@@ -1026,7 +1028,7 @@ namespace fields {
                     int16_t ret = active_input_field_number;
                     Copy_Continuous_String();
                     if (mouse_auto_exit == 0) {
-                        Quick_Call_Auto_Function();
+                        Quick_Call_Auto_Function(owner);
                     }
                     input_field_active = 0;
                     down_mouse_button = -1;
@@ -1064,7 +1066,7 @@ namespace fields {
                         cursor_on = 0;
                         active_input_field_number = scanned_field;
                     } else if (fields[scanned_field].field_type != FIELD_TYPE_SCROLL) {
-                        Push_Field_Down(scanned_field, ptr_x, ptr_y);
+                        Push_Field_Down(owner, scanned_field, ptr_x, ptr_y);
                     }
 
                     int16_t field_type = fields[scanned_field].field_type;
@@ -1086,7 +1088,7 @@ namespace fields {
                     }
 
                     if (mouse_auto_exit == 0) {
-                        Quick_Call_Auto_Function();
+                        Quick_Call_Auto_Function(owner);
                     }
                     down_mouse_button = -1;
                     return scanned_field;
@@ -1192,7 +1194,7 @@ namespace fields {
 
             int16_t buf_btn = mouse::Mouse_Buffer_Button();
             if (buf_btn == 2) {
-                if (help_list_active != 0 && Check_Help_List() == 0) {
+                if (help_list_active != 0 && Check_Help_List(owner) == 0) {
                     mouse::Mouse_Buffer();
                     mouse::Mouse_Buffer2();
                     return 0;
@@ -1239,8 +1241,8 @@ namespace fields {
             if (field_idx != 0) {
                 if (fields[field_idx].field_type != FIELD_TYPE_CONTINUOUS_INPUT) {
                     auto_input_variable = field_idx;
-                    Push_Field_Down(field_idx, buf_x, buf_y);
-                    Quick_Call_Auto_Function();
+                    Push_Field_Down(owner, field_idx, buf_x, buf_y);
+                    Quick_Call_Auto_Function(owner);
                 }
 
                 switch (fields[field_idx].field_type) {
@@ -1257,7 +1259,7 @@ namespace fields {
                         }
                         break;
                     case FIELD_TYPE_LEGACY_INPUT:
-                        Push_Field_Down(field_idx, buf_x, buf_y);
+                        Push_Field_Down(owner, field_idx, buf_x, buf_y);
                         break;
                     case FIELD_TYPE_SCROLL_RETURN:
                         down_mouse_button = -1;
@@ -1315,14 +1317,14 @@ namespace fields {
             }
         } else {
             if (mouse_btn == 2) {
-                if (help_list_active != 0 && Check_Help_List() == 0) {
+                if (help_list_active != 0 && Check_Help_List(owner) == 0) {
                     mouse::Mouse_Buffer();
                     mouse::Mouse_Buffer2();
                     return 0;
                 }
                 if (mouse_cancel_disabled == 0) {
                     while (mouse::Mouse_Button() == 2) {
-                        Quick_Call_Auto_Function();
+                        Quick_Call_Auto_Function(owner);
                     }
                     mouse::Mouse_Buffer();
                     mouse::Mouse_Buffer2();
@@ -1352,7 +1354,7 @@ namespace fields {
                 if (field_idx == 0) {
                     if (down_mouse_button != -1) {
                         if (fields[down_mouse_button].field_type == FIELD_TYPE_SCROLL) {
-                            Invoke_Auto_Function();
+                            Invoke_Auto_Function(owner);
                         }
                         int16_t down_type = fields[down_mouse_button].field_type;
                         if (down_type != FIELD_TYPE_MULTI_BUTTON && down_type != FIELD_TYPE_STRING_LIST && down_type != FIELD_TYPE_CONTINUOUS_INPUT) {
@@ -1372,11 +1374,11 @@ namespace fields {
                         if (fields[field_idx].field_type == FIELD_TYPE_GRID && fields[down_mouse_button].field_type == FIELD_TYPE_GRID) {
                             skip_push = true;
                         } else if (fields[down_mouse_button].field_type == FIELD_TYPE_SCROLL) {
-                            Invoke_Auto_Function();
+                            Invoke_Auto_Function(owner);
                         }
                     }
                     if (!skip_push) {
-                        Push_Field_Down(field_idx, ptr_x, ptr_y);
+                        Push_Field_Down(owner, field_idx, ptr_x, ptr_y);
                     }
                 }
 
@@ -1411,14 +1413,14 @@ namespace fields {
                 if (mouse_auto_exit != 0) break;
 
                 if (mouse::Mouse_Button() != 0) {
-                    Call_Auto_Function();
+                    Call_Auto_Function(owner);
                 }
                 mouse::Mouse_Buffer();
                 mouse::Mouse_Buffer2();
             }
 
             if (fields[auto_input_variable].field_type == FIELD_TYPE_SCROLL) {
-                Invoke_Auto_Function();
+                Invoke_Auto_Function(owner);
             }
             auto_input_variable = 0;
 
@@ -1443,7 +1445,7 @@ namespace fields {
                         }
                         break;
                     case FIELD_TYPE_LEGACY_INPUT:
-                        Push_Field_Down(field_idx, ptr_x, ptr_y);
+                        Push_Field_Down(owner, field_idx, ptr_x, ptr_y);
                         break;
                     case FIELD_TYPE_SCROLL_RETURN:
                         down_mouse_button = -1;
@@ -1506,7 +1508,7 @@ namespace fields {
         }
     }
 
-    int16_t __cdecl Get_List_Field(
+    int16_t Get_List_Field(game::s_game& owner,
         int16_t x, int16_t y, int16_t width, const char* help, const char* list_ptr, int32_t item_size, int8_t* selected_index, uint8_t* item_flags, int16_t gradient_mode, uint8_t* gradient_palette, int32_t gradient_extra, s_animation_header* gradient_pic, int32_t unused_param_13, const char* unused_param_14) {
         Reset_Mouse_Wheel_Input();
         list_field_on = 1;
@@ -1580,7 +1582,7 @@ namespace fields {
         do {
             platform::Check_Exit();
             timer::Mark_Time();
-            input = Get_Input();
+            input = Get_Input(owner);
 
             exit_flag = false;
             if (input != 0) {
@@ -1602,7 +1604,7 @@ namespace fields {
             }
 
             video::Set_Page_Off();
-            Invoke_Auto_Function();
+            Invoke_Auto_Function(owner);
 
             if (list_field_scan_flag != 0) {
                 int16_t scan_idx = Scan_Input();
@@ -1615,7 +1617,7 @@ namespace fields {
             }
 
             palette::Refresh_Palette();
-            platform::Toggle_Pages_Stub();
+            platform::Toggle_Pages_Stub(owner);
             timer::Release_Time(auto_function_delay);
         } while (!exit_flag);
 
@@ -1632,7 +1634,7 @@ namespace fields {
         return input - 1;
     }
 
-    void __cdecl F11_Key() {
+    void F11_Key(game::s_game& owner) {
         s_memorystatus memory_status;
         char buffer[80];
 
@@ -1642,7 +1644,7 @@ namespace fields {
 
         snprintf(buffer, sizeof(buffer), "Avail Mem = %dk   Total Mem = %dk", (uint32_t)(memory_status.dwAvailPhys >> 10), (uint32_t)(memory_status.dwTotalPhys >> 10));
 
-        video::Clear_Display_And_Release_Palette();
+        video::Clear_Display_And_Release_Palette(owner);
 
         Show_Message_Box(platform::g_main_window, buffer, "Orion2re", true);
 
@@ -2044,14 +2046,23 @@ namespace fields {
         graphics::Set_Window(x1, y1, x2, y2);
     }
 
-    void __cdecl Push_Field_Down(int16_t field_idx, int16_t x, int16_t y) {
+    static void Activate_Pressed_Field(game::s_game& owner, int16_t field_idx) {
+        if (draw_fields_flag == 0) return;
+        if (fields[field_idx].field_type == FIELD_TYPE_LEGACY_INPUT) {
+            Input_String(owner, field_idx);
+        } else {
+            Draw_Field(field_idx, 1);
+        }
+    }
+
+    static void Push_Field_Down(game::s_game& owner, int16_t field_idx, int16_t x, int16_t y) {
         if (x >= 0 && x < 640 && y >= 0 && y < 480) {
             mouse::Save_Mouse_State();
 
             if (down_mouse_button != field_idx) {
                 if (down_mouse_button == -1) {
                     down_mouse_button = field_idx;
-                    Draw_Field(field_idx, 1);
+                    Activate_Pressed_Field(owner, field_idx);
 
                     if (fields[field_idx].field_type == FIELD_TYPE_LEGACY_INPUT) {
                         x = mouse::Pointer_X();
@@ -2072,7 +2083,7 @@ namespace fields {
                 }
 
                 down_mouse_button = field_idx;
-                Draw_Field(field_idx, 1);
+                Activate_Pressed_Field(owner, field_idx);
 
                 if (fields[field_idx].field_type == FIELD_TYPE_LEGACY_INPUT) {
                     x = mouse::Pointer_X();
@@ -2949,12 +2960,6 @@ namespace fields {
                 }
                 break;
             }
-            case FIELD_TYPE_LEGACY_INPUT: {
-                if (action == 1) {
-                    Input_String(field_idx);
-                }
-                break;
-            }
             case FIELD_TYPE_SCROLL: {
                 if (action == 1) {
                     Find_Bar_Position(field_idx);
@@ -3034,7 +3039,7 @@ namespace fields {
         }
     }
 
-    int16_t __cdecl Check_Help_List() {
+    int16_t Check_Help_List(game::s_game& owner) {
         int16_t mouse_x = static_cast<int16_t>(mouse::Pointer_X());
         int16_t mouse_y = static_cast<int16_t>(mouse::Pointer_Y());
 
@@ -3048,7 +3053,7 @@ namespace fields {
             if (entry.help_id != -1 &&
                 entry.x1 <= mouse_x && mouse_x <= entry.x2 &&
                 entry.y1 <= mouse_y && mouse_y <= entry.y2) {
-                TEXTBOX::Draw_Help_Entry(entry.help_id);
+                TEXTBOX::Draw_Help_Entry(owner, entry.help_id);
                 return 0;
             }
         }
@@ -3056,7 +3061,7 @@ namespace fields {
         return 1;
     }
 
-    void __cdecl Input_String(int16_t field_idx) {
+    void Input_String(game::s_game& owner, int16_t field_idx) {
         platform::Check_Exit();
 
         int16_t len = 0;
@@ -3090,7 +3095,7 @@ namespace fields {
 
         strlcpy(legacy_input->buffer, buffer, (size_t)legacy_input->max_length + 1);
         int16_t font_height = fonts::Get_Font_Height();
-        Display_Input_Field(field_idx, buffer);
+        Display_Input_Field(owner, field_idx, buffer);
 
         int16_t done = 0;
         while (done == 0) {
@@ -3109,7 +3114,7 @@ namespace fields {
                     cursor_position = 0;
                 }
 
-                Display_Input_Field(field_idx, buffer);
+                Display_Input_Field(owner, field_idx, buffer);
                 if (key_code != 0) {
                     break;
                 }
@@ -3224,7 +3229,7 @@ namespace fields {
                 }
             }
 
-            Display_Input_Field(field_idx, buffer);
+            Display_Input_Field(owner, field_idx, buffer);
             if (key_code == 0x1C0D) {
                 break;
             }
@@ -3245,7 +3250,7 @@ namespace fields {
         down_mouse_button = -1;
     }
 
-    void __cdecl Display_Input_Field(int16_t field_idx, char* input_buffer) {
+    void Display_Input_Field(game::s_game& owner, int16_t field_idx, char* input_buffer) {
         platform::Check_Exit();
 
         char cursor_color_ramp[16];
@@ -3258,7 +3263,7 @@ namespace fields {
         strlcpy(cursor_color_ramp, legacy_input->cursor_color_ramp, sizeof(cursor_color_ramp));
         strlcpy(display_buffer, input_buffer, sizeof(display_buffer));
 
-        Invoke_Auto_Function();
+        Invoke_Auto_Function(owner);
 
         fonts::Set_Font_Style(fields[field_idx].font_style, fields[field_idx].font_color);
         short font_height = fonts::Get_Font_Height() - 1;
@@ -3342,7 +3347,7 @@ namespace fields {
         fonts::Set_Font_Style(fields[field_idx].font_style, fields[field_idx].font_color);
         fonts::Print(fields[field_idx].x, fields[field_idx].y, display_buffer);
         palette::Refresh_Palette();
-        platform::Toggle_Pages_Stub();
+        platform::Toggle_Pages_Stub(owner);
         timer::Release_Time(auto_function_delay);
     }
 } // namespace fields

@@ -8,5 +8,5 @@ namespace OCPOLPUP {
     /**
      * Prompts for the current colony occupation policy and stores the selected value.
      */
-    void __cdecl Occupation_Policy_Popup();
+    void Occupation_Policy_Popup(game::s_game& owner, game::id_colony colony);
 } // namespace OCPOLPUP

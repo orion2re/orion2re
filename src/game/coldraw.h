@@ -27,7 +27,7 @@ namespace COLDRAW {
     void __cdecl Load_Road_List_Anims();
 
     // Builds road connections from the current colony building layout.
-    void __cdecl Build_Road_List_Based_On_Bldg_List();
+    void Build_Road_List_Based_On_Bldg_List(game::s_game_state& world);
 
     extern uint8_t DAT_5a7760;
     extern uint8_t DAT_5a778a;
@@ -42,19 +42,19 @@ namespace COLDRAW {
     int16_t __cdecl N_Roads_Around_CR(int16_t row, int16_t col);
 
     // Chooses a random matching road connection from a cell and its immediate neighbors.
-    int16_t __cdecl Pick_Random_Road_At_And_Around_CR(int16_t* row, int16_t* col, int16_t* connection_idx, int16_t search_count);
+    int16_t Pick_Random_Road_At_And_Around_CR(game::s_game_state& world, int16_t* row, int16_t* col, int16_t* connection_idx, int16_t search_count);
 
     // Runs the four-cell road-connection search used by the road builder.
-    uint8_t __cdecl Do_Pick_Random_Road_At_And_Around_CR(int16_t* row, int16_t* col, int16_t* connection_idx);
+    uint8_t Do_Pick_Random_Road_At_And_Around_CR(game::s_game_state& world, int16_t* row, int16_t* col, int16_t* connection_idx);
 
     // Populates decorative vegetation sprites for empty colony cells.
-    void __cdecl Build_Veggie_List_Based_On_Bldg_List();
+    void Build_Veggie_List_Based_On_Bldg_List(game::s_game_state& world);
 
     // Picks the vegetation tileset family for a colony's planet climate.
-    int16_t __cdecl Veggie_Type_For_Colony(int16_t colony_idx);
+    int16_t Veggie_Type_For_Colony(game::s_game_state& world, game::id_colony colony_idx);
 
     // Chooses a vegetation animation entry for one empty colony cell.
-    int16_t __cdecl Pick_Random_Veggie_Anim_Entry_For_Colony_CR(int16_t colony_idx, int16_t row, int16_t col);
+    int16_t Pick_Random_Veggie_Anim_Entry_For_Colony_CR(game::s_game_state& world, game::id_colony colony_idx, int16_t row, int16_t col);
 
     // Clears all vegetation draw flags before rebuilding the list.
     void __cdecl Clear_Veggie_Draw_Flags();
@@ -63,26 +63,26 @@ namespace COLDRAW {
     void __cdecl Draw_Veggie_CR(int16_t row_idx, int16_t col_idx, uint8_t draw_pass_count);
 
     // Scans, lays out, or draws colony population icons depending on mode.
-    int16_t __cdecl Do_Colony_Info_Pop_Stuff_For_Pop(int16_t colony_idx, int16_t job_filter, int16_t mode, int16_t left_x, int16_t top_y, int16_t right_x, uint8_t show_farm_shadows, int16_t* pop_index_by_slot, int16_t* last_slot_idx_ptr, int16_t* scroll_value_ptr, int16_t* scroll_field_id_ptr);
+    int16_t Do_Colony_Info_Pop_Stuff_For_Pop(const game::s_game_state& world, game::id_colony colony_idx, int16_t job_filter, int16_t mode, int16_t left_x, int16_t top_y, int16_t right_x, uint8_t show_farm_shadows, int16_t* pop_index_by_slot, int16_t* last_slot_idx_ptr, int16_t* scroll_value_ptr, int16_t* scroll_field_id_ptr);
 
     // Draws production, import, and shortage icons for one colony resource row.
-    void __cdecl Draw_Colony_Prod_Both(int16_t colony_idx, int16_t prod_type, int16_t x, int16_t y, int16_t width, int16_t spacing, int8_t frame);
+    void Draw_Colony_Prod_Both(const s_colony& colony, int16_t prod_type, int16_t x, int16_t y, int16_t width, int16_t spacing, int8_t frame);
 
     // Draws the standard colony production row.
-    void __cdecl Draw_Colony_Prod(int16_t colony_idx, int16_t prod_type, int16_t x, int16_t y, int16_t width, int16_t spacing);
+    void Draw_Colony_Prod(const s_colony& colony, int16_t prod_type, int16_t x, int16_t y, int16_t width, int16_t spacing);
 
     // Draws colony morale icons, optionally in the compact mini layout.
-    void __cdecl Draw_Info_Morale_Both(int16_t colony_idx, int16_t x, int16_t y, int32_t width, uint8_t is_mini);
+    void Draw_Info_Morale_Both(game::s_game& owner, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width, uint8_t is_mini);
 
     // Draws the standard colony morale row.
-    void __cdecl Draw_Info_Morale(int16_t colony_idx, int16_t x, int16_t y, int32_t width);
+    void Draw_Info_Morale(game::s_game& owner, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width);
 
     // Draws the current-versus-total production-capacity bar.
-    void __cdecl Draw_Colony_PC_Bar(int16_t x, int16_t y, int16_t total, int16_t current);
+    void Draw_Colony_PC_Bar(game::s_game& owner, int16_t x, int16_t y, int16_t total, int16_t current);
 
     // Draws the compact production row used by smaller colony panels.
-    void __cdecl Draw_Colony_Wee_Prod(int16_t colony_idx, int16_t prod_idx, int16_t x, int16_t y, int16_t width, int16_t height);
+    void Draw_Colony_Wee_Prod(const s_colony& colony, int16_t prod_idx, int16_t x, int16_t y, int16_t width, int16_t height);
 
     // Draws the compact morale row used by smaller colony panels.
-    void __cdecl Draw_Info_Wee_Morale(int16_t colony_idx, int16_t x, int16_t y, int32_t width);
+    void Draw_Info_Wee_Morale(game::s_game& owner, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width);
 } // namespace COLDRAW

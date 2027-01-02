@@ -23,9 +23,9 @@ struct s_load_net_screen_packet {
 #pragma pack(pop)
 
 namespace NETSTART {
-    uint8_t __cdecl Start_Net_Screen();
-    uint8_t __cdecl Join_Net_Screen();
-    uint8_t __cdecl Load_Net_Screen();
+    uint8_t Start_Net_Screen(game::s_game& owner);
+    uint8_t Join_Net_Screen(game::s_game& owner);
+    uint8_t Load_Net_Screen(game::s_game& owner);
 
     extern char* dialing_failed_error;
     extern char* really_begin_game_with_unused_slots_msg;
@@ -37,18 +37,18 @@ namespace NETSTART {
 
     extern char s_myname_005597dc[7];
 
-    int32_t __cdecl Russ_Net_Create_Game(const char* game_name, int32_t max_players, const char* str1, const char* str2);
+    int32_t Russ_Net_Create_Game(game::s_game& owner, const char* game_name, int32_t max_players, const char* str1, const char* str2);
 
     char* __cdecl Load_Netstart_Strings(char* buffer);
-    int8_t __cdecl Request_Race(uint8_t race_idx);
-    int8_t __cdecl Request_Banner_Color(uint8_t requested_color);
+    int8_t Request_Race(game::s_game& owner, uint8_t race_idx);
+    int8_t Request_Banner_Color(game::s_game& owner, uint8_t requested_color);
 
-    void __cdecl Mox_Net_Uninit();
+    void Mox_Net_Uninit(game::s_game_state& world);
 
-    int __cdecl Dump_Users();
+    int Dump_Users(game::s_game& owner);
 
-    int8_t __cdecl Net_Select_Race();
+    int8_t Net_Select_Race(game::s_game& owner);
 
-    int8_t __cdecl Net_Pick_Position();
+    int8_t Net_Pick_Position(game::s_game& owner);
 
 } // namespace NETSTART

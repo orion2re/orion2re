@@ -143,13 +143,13 @@ namespace INFO {
     extern s_help_box race_statistics_specials_help[50];
 
     /** Returns the currently selected player-info tab index. */
-    int16_t __cdecl Get_Plyr_Info_Btns();
+    int16_t Get_Plyr_Info_Btns(const game::s_game_state& world);
 
     /** Fills the output array with normalized maintenance percentages for the active player. */
-    int16_t __cdecl Initialize_Maintenance_Values(int32_t* values);
+    int16_t Initialize_Maintenance_Values(const game::s_game_state& world, int32_t* values);
 
     /** Builds the maintenance chart bar and label bitmaps from the supplied values. */
-    void __cdecl Build_Maint_Chart_Bitmaps(s_animation_header** sprites, s_animation_header** bars, s_animation_header** labels, int32_t* values);
+    void Build_Maint_Chart_Bitmaps(game::s_game& owner, s_animation_header** sprites, s_animation_header** bars, s_animation_header** labels, int32_t* values);
 
     extern s_colors info_dark_color;
 
@@ -171,18 +171,18 @@ namespace INFO {
     extern bool history_graph_smoothing;
 
     /** Draws the maintenance income chart and summary text for the active player. */
-    void __cdecl Draw_Maint_Income_Chart(s_animation_header** chart_bars, s_animation_header** chart_labels, int16_t visible_bar_count);
+    void Draw_Maint_Income_Chart(game::s_game& owner, s_animation_header** chart_bars, s_animation_header** chart_labels, int16_t visible_bar_count);
 
     /** Runs the history-graph tab until the caller's exit threshold is reached. */
-    int16_t __cdecl History_Subscreen(s_animation_header** lbx_images, int16_t exit_threshold);
+    int16_t History_Subscreen(game::s_game& owner, s_animation_header** lbx_images, int16_t exit_threshold);
 
-    void __cdecl Set_Up_Player_Colors(s_animation_header** anim_ptrs);
+    void Set_Up_Player_Colors(const game::s_game_state& world, s_animation_header** anim_ptrs);
 
     int32_t __cdecl Smooth_History_Data(int32_t* data, int16_t start_idx, int16_t end_idx);
 
-    void __cdecl Get_Plyr_Hist_Btns(int16_t* btns);
+    void Get_Plyr_Hist_Btns(const game::s_game_state& world, int16_t* btns);
 
-    void __cdecl Set_Plyr_Hist_Btns(int16_t* btns_state);
+    void Set_Plyr_Hist_Btns(game::s_game_state& world, int16_t* btns_state);
 
     void __cdecl Draw_History_Subscreen();
 
@@ -190,55 +190,53 @@ namespace INFO {
 
     void __cdecl Draw_Multiple_Drop_Areas(s_drop_area* areas, uint16_t count);
 
-    void __cdecl Display_Graphed_Players_Names();
+    void Display_Graphed_Players_Names(const game::s_game_state& world);
 
-    int16_t __cdecl Draw_The_History_Graph();
+    int16_t Draw_The_History_Graph(const game::s_game_state& world);
 
-    void __cdecl Draw_Histories(int16_t offset_x);
+    void Draw_Histories(const game::s_game_state& world, int16_t offset_x);
 
-    void __cdecl Introduce_Subscreen();
+    void Introduce_Subscreen(game::s_game& owner);
 
-    void __cdecl Draw_Tech_Review_Subscreen();
+    void __cdecl Draw_Tech_Review_Subscreen(game::s_game& owner);
 
-    void __cdecl Init_Tech_Review_List(s_list_state* state, int16_t review_idx);
+    void Init_Tech_Review_List(game::s_game& owner, s_list_state* state, int16_t review_idx, const s_player& subject);
 
     /** Runs the tech-review tab for the supplied player until the exit threshold is reached. */
-    int16_t __cdecl _Tech_Review_Subscreen(s_animation_header** anims, int16_t exit_threshold, int16_t player_idx);
+    int16_t _Tech_Review_Subscreen(game::s_game& owner, s_animation_header** anims, int16_t exit_threshold, game::id_player player);
 
-    int16_t __cdecl Tech_Review_Subscreen(s_animation_header** headers, int16_t exit_threshold);
+    int16_t Tech_Review_Subscreen(game::s_game& owner, s_animation_header** headers, int16_t exit_threshold);
 
     /** Runs the race-statistics tab until the caller's exit threshold is reached. */
-    int16_t __cdecl Race_Stats_Subscreen(s_animation_header** anims, int16_t exit_threshold);
+    int16_t Race_Stats_Subscreen(game::s_game& owner, s_animation_header** anims, int16_t exit_threshold);
 
-    void __cdecl Print_Player_Specials_To_Bitmap(int16_t x, int16_t y, int16_t player_idx, s_animation_header* bitmap);
+    void Print_Player_Specials_To_Bitmap(const game::s_game_state& world, int16_t x, int16_t y, game::id_player player, s_animation_header* bitmap);
 
-    void __cdecl Race_Statistics_Specials_Help(int16_t x, int16_t y, uint8_t player_idx);
+    void Race_Statistics_Specials_Help(const game::s_game_state& world, int16_t x, int16_t y, game::id_player player);
 
     void __cdecl Draw_Race_Stats_Subscreen();
 
     void __cdecl Draw_Dummy_Turn_Summary_Subscreen();
 
-    void __cdecl Draw_Turn_Summary_Subscreen();
+    void __cdecl Draw_Turn_Summary_Subscreen(game::s_game& owner);
 
-    void __cdecl _Init_Turn_Summary_List(s_list_state* state, int16_t num_items, int16_t font_style, int16_t font_lf);
+    void Init_Turn_Summary_List(game::s_game& owner, s_list_state* state, int16_t num_items);
 
-    void __cdecl Init_Turn_Summary_List(s_list_state* state, int16_t val);
-
-    int16_t __cdecl Turn_Summary_Subscreen(s_animation_header** anim_data, int16_t min_field);
+    int16_t Turn_Summary_Subscreen(game::s_game& owner, s_animation_header** anim_data, int16_t min_field);
 
     /** Displays the reference index view and records which sub-view should open next. */
-    int16_t __cdecl Reference_Main_Subscreen(s_animation_header** unused_anims, int16_t exit_code);
+    int16_t Reference_Main_Subscreen(game::s_game& owner, s_animation_header** unused_anims, int16_t exit_code);
 
     void __cdecl Draw_Reference_Main_Subscreen();
 
-    int16_t __cdecl Reference_How_To_Subscreen(s_animation_header** anims, int16_t exit_code);
+    int16_t Reference_How_To_Subscreen(game::s_game& owner, s_animation_header** anims, int16_t exit_code);
 
-    void __cdecl Draw_Reference_Category_Subscreen();
+    void __cdecl Draw_Reference_Category_Subscreen(game::s_game& owner);
 
-    int16_t __cdecl Reference_Category_Subscreen(s_animation_header** anims, int16_t unused_exit_code);
+    int16_t Reference_Category_Subscreen(game::s_game& owner, s_animation_header** anims, int16_t unused_exit_code);
 
     /** Dispatches to the active reference sub-view. */
-    int16_t __cdecl Reference_Subscreen(s_animation_header** anims, int16_t exit_threshold);
+    int16_t Reference_Subscreen(game::s_game& owner, s_animation_header** anims, int16_t exit_threshold);
 
-    void __cdecl Info_Screen();
+    void Info_Screen(game::s_game& owner);
 } // namespace INFO

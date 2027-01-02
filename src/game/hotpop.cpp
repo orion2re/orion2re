@@ -1,12 +1,13 @@
 #include "pch.h"
+#include "player_roster.h"
 
 namespace HOTPOP {
     int16_t hotseat_human_players;
     s_animation_header* hot_pop_background_seg;
     s_animation_header* grid_background[4];
 
-    void __cdecl Fade_Into_Hotseat_Screen() {
-        ERIC::Fast_Fade_Out();
+    void Fade_Into_Hotseat_Screen(game::s_game& owner) {
+        ERIC::Fast_Fade_Out(owner);
 
         fonts::Load_Palette(11, 0, 255);
         palette::Set_Palette_Changes(0, 255);
@@ -19,9 +20,9 @@ namespace HOTPOP {
         animate::Draw(0, 0, HOTPOP::grid_background[0]);
 
         palette::Clear_Palette_Changes(0, 255);
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
 
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
 
         video::Set_Page_Back();
         animate::Draw(0, 0, HOTPOP::grid_background[0]);
@@ -37,7 +38,7 @@ namespace HOTPOP {
         grid_background[3] = (s_animation_header*)farload::Far_Reload_Next(MULTPLAY::s_MULTIGM_LBX, 0x0E, MOX::screen_seg);
     }
 
-    void __cdecl Init_Hotseat_Screen(int16_t* out_join_button_field, int16_t* out_accept_button_field, int16_t* out_cancel_button_field) {
+    void Init_Hotseat_Screen(game::s_game& owner, int16_t* out_join_button_field, int16_t* out_accept_button_field, int16_t* out_cancel_button_field) {
         int16_t base_x;
         int16_t base_y;
         int16_t anim_w;
@@ -46,7 +47,7 @@ namespace HOTPOP {
         HOTPOP::Reload_Hotseat_Screen();
 
         if (HOTPOP::hotseat_human_players > 0) {
-            HOTPOP::Fade_Into_Hotseat_Screen();
+            HOTPOP::Fade_Into_Hotseat_Screen(owner);
         }
 
         fields::Clear_Fields();
@@ -71,7 +72,7 @@ namespace HOTPOP {
         fields::Assign_Auto_Function(HOTPOP::Draw_Hotseat_Screen, 2);
     }
 
-    void __cdecl Hotseat_Screen(void) {
+    void Hotseat_Screen(game::s_game& owner) {
         int16_t btn_join;
         int16_t btn_accept;
         int16_t btn_cancel;
@@ -86,7 +87,7 @@ namespace HOTPOP {
         char warning_buf[200];
 
         MOX::hot_seat_flag = 3;
-        Init_Hotseat_Screen(&btn_join, &btn_accept, &btn_cancel);
+        Init_Hotseat_Screen(owner, &btn_join, &btn_accept, &btn_cancel);
 
         center_x = (640 - animate::Get_Width(HOTPOP::hot_pop_background_seg)) / 2;
         center_y = (480 - animate::Get_Height(HOTPOP::hot_pop_background_seg)) / 2;
@@ -94,13 +95,14 @@ namespace HOTPOP {
         HOTPOP::hotseat_human_players = 0;
         player_idx = 0;
         allocate::Push_Block(MOX::global_data_seg);
-        temp_player = (s_player*)allocate::Allocate_Next_Block(MOX::global_data_seg, sizeof(s_player));
+        temp_player = static_cast<s_player*>(allocate::Allocate_Next_Block_Aligned(
+            MOX::global_data_seg, sizeof(s_player), alignof(s_player)));
         exit_code = 0;
 
         struct_::Clear_Structure(temp_player, sizeof(s_player));
 
         do {
-            input = fields::Get_Input();
+            input = fields::Get_Input(owner);
 
             if (HOTPOP::hotseat_human_players == 0) {
                 input = btn_join;
@@ -113,7 +115,7 @@ namespace HOTPOP {
 
             if (input == btn_accept) {
                 if (HOTPOP::hotseat_human_players == 1) {
-                    if (GENDRAW::Confirmation_Box((char*)HAROLD::H_Message(162)) == 0) {
+                    if (GENDRAW::Do_Confirmation_Box(owner, HAROLD::H_Message(162)) == 0) {
                         video::Set_Page_Back();
                         animate::Draw(0, 0, grid_background[0]);
                         video::Copy_Back_To_Off();
@@ -132,7 +134,7 @@ namespace HOTPOP {
 
                     snprintf(warning_buf, sizeof(warning_buf), HAROLD::H_Message(163), HOTPOP::hotseat_human_players, msg_players_plural, (MOX::settings.number_of_players - HOTPOP::hotseat_human_players), remaining_player_label);
 
-                    if (GENDRAW::Confirmation_Box(warning_buf) == 0) {
+                    if (GENDRAW::Do_Confirmation_Box(owner, warning_buf) == 0) {
                         video::Set_Page_Back();
                         animate::Draw(0, 0, grid_background[0]);
                         video::Copy_Back_To_Off();
@@ -143,8 +145,8 @@ namespace HOTPOP {
             }
 
             if (input == btn_join) {
-                MOX::PLAYER_NUM = player_idx;
-                if (RACESEL::Race_Selection_Screen(temp_player) == 0) {
+                MOX::local_player = legacy_world::Decode_Player_Slot(player_idx);
+                if (RACESEL::Race_Selection_Screen(owner, temp_player) == 0) {
                     EVANHELP::Set_Hotseat_Setup_Screen_Help_List(center_x, center_y);
                     if (HOTPOP::hotseat_human_players == 0) {
                         MOX::current_screen = SCREEN_MULTI_PLAYER;
@@ -152,13 +154,13 @@ namespace HOTPOP {
                     }
                 } else {
                     EVANHELP::Set_Hotseat_Setup_Screen_Help_List(center_x, center_y);
-                    struct_::Copy_Structure(&MOX::player[player_idx], temp_player, sizeof(s_player));
-                    MOX::player[player_idx].objectives = 100;
+                    player_roster::Install(owner.world, player_idx, *temp_player);
+                    owner.world.players[player_idx].objectives = 100;
                     player_idx++;
                     HOTPOP::hotseat_human_players++;
                 }
 
-                Init_Hotseat_Screen(&btn_join, &btn_accept, &btn_cancel);
+                Init_Hotseat_Screen(owner, &btn_join, &btn_accept, &btn_cancel);
                 if (MOX::settings.number_of_players == HOTPOP::hotseat_human_players) {
                     exit_code = 2;
                 }
@@ -170,7 +172,7 @@ namespace HOTPOP {
                 fields::Deactivate_Auto_Function();
 
                 if (exit_code == 2) {
-                    if (INITGAME::Init_New_Game(
+                    if (INITGAME::Init_New_Game(owner,
                         MOX::settings.game_difficulty,
                         MOX::settings.galaxy_size,
                         MOX::settings.galaxy_age,
@@ -187,7 +189,7 @@ namespace HOTPOP {
 
             video::Set_Page_Off();
             HOTPOP::Draw_Hotseat_Screen();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
 
         } while (true);
     }

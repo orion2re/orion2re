@@ -8,13 +8,13 @@ namespace LOADSAVE {
 
     void __cdecl Allocate_Data_Space_For_Game_Popup();
 
-    void __cdecl Restore_Main_Screen();
+    void Restore_Main_Screen(game::s_game& owner);
 
-    void __cdecl Restore_Game_Popup();
+    void Restore_Game_Popup(game::s_game& owner);
 
-    int16_t __cdecl Game_Popup_User_Box(const char* message, int16_t type);
+    int16_t Game_Popup_User_Box(game::s_game& owner, const char* message, int16_t type);
 
-    void __cdecl Reload_Language_Strings();
+    void Reload_Language_Strings(game::s_game& owner);
 
     extern uint8_t draw_game_popup_to_back;
     extern uint8_t dont_draw_darkened_buttons;
@@ -50,42 +50,42 @@ namespace LOADSAVE {
 
     void __cdecl Set_Up_Load_Save_Popup();
 
-    int8_t __cdecl Do_Load_Game_Popup(int16_t* exit_flag);
+    int8_t Do_Load_Game_Popup(game::s_game& owner, int16_t* exit_flag);
 
-    void __cdecl Do_Main_Game_Popup(int16_t* out_val);
+    void Do_Main_Game_Popup(game::s_game& owner, int16_t* out_val);
 
-    void __cdecl Do_Options_Game_Popup(int16_t* out_val);
+    void Do_Options_Game_Popup(game::s_game& owner, int16_t* out_val);
 
-    void __cdecl Do_Save_Game_Popup(int16_t* out_val);
+    void Do_Save_Game_Popup(game::s_game& owner, int16_t* out_val);
 
-    void __cdecl _Draw_Load_Save_Game_Popup();
+    void __cdecl _Draw_Load_Save_Game_Popup(game::s_game& owner);
 
-    void __cdecl _Draw_Main_Game_Popup();
+    void __cdecl _Draw_Main_Game_Popup(game::s_game& owner);
 
-    void __cdecl _Draw_Main_Game_Popup_To_Bitmap(struct s_animation_header* bitmap);
+    void _Draw_Main_Game_Popup_To_Bitmap(game::s_game& owner, struct s_animation_header* bitmap);
 
-    void __cdecl _Draw_Load_Save_Game_Popup_To_Bitmap(struct s_animation_header* bitmap);
+    void _Draw_Load_Save_Game_Popup_To_Bitmap(game::s_game& owner, struct s_animation_header* bitmap);
 
-    void __cdecl _Draw_Options_Game_Popup_To_Bitmap(s_animation_header* bitmap);
+    void _Draw_Options_Game_Popup_To_Bitmap(game::s_game& owner, s_animation_header* bitmap);
 
-    void __cdecl Animate_Game_Popup(s_animation_header* header, int16_t y_offset, int16_t direction, uint16_t type);
+    void Animate_Game_Popup(game::s_game& owner, s_animation_header* header, int16_t y_offset, int16_t direction, uint16_t type);
 
-    void __cdecl Animate_Game_Popup_Pic_Height(s_animation_header* animation, uint16_t type);
+    void Animate_Game_Popup_Pic_Height(game::s_game& owner, s_animation_header* animation, uint16_t type);
 
     void __cdecl Save_Session_Related_Settings();
 
-    void __cdecl Bad_Game_File_Message(uint8_t type, int16_t file_index);
+    void Bad_Game_File_Message(game::s_game& owner, uint8_t type, int16_t file_index);
 
-    void __cdecl _Draw_Options_Game_Popup();
+    void __cdecl _Draw_Options_Game_Popup(game::s_game& owner);
 
-    void __cdecl _Game_Popup();
+    void _Game_Popup(game::s_game& owner);
 
     /** Formats the per-slot stardate strings into 25-byte popup records. */
     void __cdecl Get_Star_Date_Strings(int32_t* star_dates, char* output_buf);
 
-    void __cdecl Auto_Save_Last_Saved_Game(int16_t* flag);
+    void Auto_Save_Last_Saved_Game(game::s_game& owner, int16_t* flag);
 
-    void __cdecl Auto_Load_Last_Saved_Game(int16_t* flag);
+    void Auto_Load_Last_Saved_Game(game::s_game& owner, int16_t* flag);
 
     /** Populates each 25-byte save-slot date record from the save-file timestamps. */
     void __cdecl Get_Save_Game_Date_Strings(char* output_buffer);
@@ -102,15 +102,15 @@ namespace LOADSAVE {
     void __cdecl Draw_Popup_Pic1();
     void __cdecl Draw_Popup_Pic2();
 
-    void __cdecl Set_Music_For_Game_Popup();
+    void Set_Music_For_Game_Popup(game::s_game& owner);
 
     void __cdecl Set_Sound_For_Game_Popup(char play_sound_effect);
 
-    void __cdecl Load_Game_Popup_Pictures();
+    void Load_Game_Popup_Pictures(game::s_game& owner);
 
     void __cdecl Set_Current_Game_Option_Flags();
 
-    void __cdecl Animate_Game_Popup_Pic(s_animation_header* animation_header);
+    void Animate_Game_Popup_Pic(game::s_game& owner, s_animation_header* animation_header);
 
     void __cdecl Update_Game_Settings();
 } // namespace LOADSAVE

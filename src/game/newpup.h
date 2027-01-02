@@ -27,21 +27,21 @@ namespace NEWPUP {
      * side_info: invasion-side combat data to summarize.
      * row: in/out summary row index.
      */
-    void __cdecl Print_Race_Summary(s_invasion_side_info* side_info, int16_t* row);
+    void Print_Race_Summary(const game::s_game_state& world, s_invasion_side_info* side_info, int16_t* row);
 
     /* Prints the troop columns for one invasion side.
      * x_base: left edge used to place the troop columns.
      * unused_y_base: unused retained vertical-placement parameter.
      * invasion_side: invasion-side combat data to summarize.
      */
-    void __cdecl Print_Troop_Totals(int16_t x_base, int16_t unused_y_base, s_invasion_side_info* invasion_side);
+    void Print_Troop_Totals(const game::s_game_state& world, int16_t x_base, int16_t unused_y_base, s_invasion_side_info* invasion_side);
 
     /* Redraws the troop popup when a full refresh is pending. */
-    void __cdecl Draw_Troop_Popup();
+    void __cdecl Draw_Troop_Popup(game::s_game& owner);
 
     /* Rebuilds the popup input fields after a frame update. */
-    void __cdecl Reset_Fields();
+    void Reset_Fields(const game::s_game_state& world);
 
     /* Opens the troop popup, runs its input loop, and restores UI state on exit. */
-    void __cdecl Troop_Popup();
+    void Troop_Popup(game::s_game& owner);
 } // namespace NEWPUP

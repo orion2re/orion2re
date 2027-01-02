@@ -18,22 +18,22 @@ namespace MOX2 {
     const char s_language_ini[13] = "language.ini";
     const char s_language_ini_write_mode[3] = "wt";
 
-    void __cdecl Init_Map_Pictures_Default_() {
-        MAPGEN::Load_Nebula_Pictures();
-        Init_Map_Defaults();
+    void Init_Map_Pictures_Default_(game::s_game& owner) {
+        MAPGEN::Load_Nebula_Pictures(owner);
+        Init_Map_Defaults(owner.world);
     }
 
-    void __cdecl Set_Game_Random_Seed() {
+    void Set_Game_Random_Seed(game::s_game_state& world) {
         capture::Check_Release_Version();
 
         if (MOX::cmd_line_seed != 0) {
-            game_random::Set_Random_Seed(MOX::cmd_line_seed);
+            world.random_seed = MOX::cmd_line_seed;
         } else {
-            game_random::Randomize();
+            game_random::Randomize(world);
         }
     }
 
-    static void Run_Screens() {
+    static void Run_Screens(game::s_game& owner) {
         while (true) {
             fields::Reset_Mouse_Wheel_Input();
             MOX::global_esc = 0;
@@ -41,67 +41,67 @@ namespace MOX2 {
 
             if (current_screen == SCREEN_MAIN_MENU) {
                 config::s_cfg_diagnostic diagnostic;
-                if (!config::Restore_Launch_Config(&diagnostic)) {
+                if (!config::Restore_Launch_Config(owner, &diagnostic)) {
                     exitm::Exit_With_Message(diagnostic.message.c_str());
                 }
                 CONFIG_REFRESH::Request_Resource_Reload();
             }
             if (current_screen != SCREEN_EXIT) {
-                CONFIG_REFRESH::Reload_Resources_Between_Screens();
+                CONFIG_REFRESH::Reload_Resources_Between_Screens(owner);
             }
 
             switch (current_screen) {
                 case SCREEN_MAIN:
-                    MAINSCR::Main_Screen();
+                    MAINSCR::Main_Screen(owner);
                     if (MOX::current_screen != SCREEN_MAIN_MENU) {
                         MOX::previous_screen = SCREEN_MAIN;
                     }
                     break;
                 case SCREEN_COLONY:
-                    COLONY::Colony_Screen();
+                    COLONY::Colony_Screen(owner);
                     MOX::previous_screen = SCREEN_COLONY;
                     break;
                 case SCREEN_DESIGN:
-                    DESIGN::Design_Screen();
+                    DESIGN::Design_Screen(owner);
                     MOX::previous_screen = SCREEN_DESIGN;
                     break;
                 case SCREEN_FLEET:
-                    FLT1::Fleet_Screen();
+                    FLT1::Fleet_Screen(owner);
                     MOX::previous_screen = SCREEN_FLEET;
                     break;
                 case SCREEN_RACE:
-                    RACESCRN::Race_Screen();
+                    RACESCRN::Race_Screen(owner);
                     MOX::previous_screen = SCREEN_RACE;
                     break;
                 case SCREEN_EXIT:
                     return;
                 case SCREEN_GAME:
-                    LOADSAVE::_Game_Popup();
+                    LOADSAVE::_Game_Popup(owner);
                     MOX::previous_screen = SCREEN_GAME;
                     break;
                 case SCREEN_INFO:
-                    INFO::Info_Screen();
+                    INFO::Info_Screen(owner);
                     MOX::previous_screen = SCREEN_INFO;
                     break;
                 case SCREEN_MAIN_MENU:
-                    MAINMENU::Main_Menu_Screen();
+                    MAINMENU::Main_Menu_Screen(owner);
                     MOX::previous_screen = SCREEN_MAIN_MENU;
                     break;
                 case SCREEN_CREDITS:
-                    MAINMENU::Credits_Screen();
+                    MAINMENU::Credits_Screen(owner);
                     MOX::previous_screen = SCREEN_CREDITS;
                     break;
                 case SCREEN_MAIN_NEXT_TURN:
-                    NEXTTURN::Next_Turn();
+                    NEXTTURN::Next_Turn(owner);
                     MOX::previous_screen = SCREEN_MAIN_NEXT_TURN;
                     break;
                 case SCREEN_NEW_GAME:
                     if (MOX::game_type == 0) {
-                        const int16_t newgame_result = NEWGAME::Newgame_Screen();
+                        const int16_t newgame_result = NEWGAME::Newgame_Screen(owner);
                         if (newgame_result == 0) {
                             MOX::current_screen = SCREEN_MAIN_MENU;
                         } else {
-                            if (!INITGAME::Init_New_Game(
+                            if (!INITGAME::Init_New_Game(owner,
                                     MOX::settings.game_difficulty,
                                     MOX::settings.galaxy_size,
                                     MOX::settings.galaxy_age,
@@ -113,25 +113,25 @@ namespace MOX2 {
                         }
                     } else {
                         MOX::return_screen = SCREEN_MULTI_PLAYER;
-                        NEWGAME::Newgame_Screen();
+                        NEWGAME::Newgame_Screen(owner);
                     }
                     MOX::previous_screen = SCREEN_NEW_GAME;
                     break;
                 case SCREEN_HALL_OF_FAME:
-                    SCORE::Hall_Of_Fame_Screen(-1);
+                    SCORE::Hall_Of_Fame_Screen(owner, -1);
                     MOX::previous_screen = SCREEN_HALL_OF_FAME;
                     MOX::current_screen = SCREEN_MAIN_MENU;
                     break;
                 case SCREEN_MULTI_PLAYER:
-                    MULTPLAY::Multi_Player_Screen();
+                    MULTPLAY::Multi_Player_Screen(owner);
                     MOX::previous_screen = SCREEN_MULTI_PLAYER;
                     break;
                 case SCREEN_HOTSEAT:
-                    HOTPOP::Hotseat_Screen();
+                    HOTPOP::Hotseat_Screen(owner);
                     MOX::previous_screen = SCREEN_HOTSEAT;
                     break;
                 case SCREEN_HOTSEAT_SELECT_PLAYER:
-                    MULTPLAY::Hotseat_Select_Player();
+                    MULTPLAY::Hotseat_Select_Player(owner);
                     MOX::previous_screen = SCREEN_HOTSEAT_SELECT_PLAYER;
                     break;
                 case SCREEN_PLANET_DATA:
@@ -139,81 +139,81 @@ namespace MOX2 {
                     MOX::previous_screen = SCREEN_PLANET_DATA;
                     break;
                 case SCREEN_COLONY_SUMMARY:
-                    COLSUM::Colony_Summary_Screen();
+                    COLSUM::Colony_Summary_Screen(owner);
                     MOX::previous_screen = SCREEN_COLONY_SUMMARY;
                     break;
                 case SCREEN_START_NET:
-                    if (NETSTART::Start_Net_Screen()) {
+                    if (NETSTART::Start_Net_Screen(owner)) {
                         MOX::current_screen = SCREEN_REPORTS;
                     }
                     MOX::previous_screen = SCREEN_START_NET;
                     break;
                 case SCREEN_JOIN_NET:
-                    if (NETSTART::Join_Net_Screen()) {
+                    if (NETSTART::Join_Net_Screen(owner)) {
                         MOX::current_screen = SCREEN_REPORTS;
                     }
                     MOX::previous_screen = SCREEN_JOIN_NET;
                     break;
                 case SCREEN_QUEUE_POPUP:
-                    COLBLDG::Build_Queue_Popup();
+                    COLBLDG::Build_Queue_Popup(owner);
                     MOX::previous_screen = SCREEN_QUEUE_POPUP;
                     break;
                 case SCREEN_DISTANCE_BETWEEN_STARS:
-                    MAINSCR2::Distance_Between_Stars_Screen();
+                    MAINSCR2::Distance_Between_Stars_Screen(owner);
                     MOX::previous_screen = SCREEN_DISTANCE_BETWEEN_STARS;
                     MOX::current_screen = MOX::return_screen;
                     break;
                 case SCREEN_OFFICERS:
-                    OFFICER::Officers_Screen();
+                    OFFICER::Officers_Screen(owner);
                     MOX::previous_screen = SCREEN_OFFICERS;
                     break;
                 case SCREEN_COLONIZATION_IN_MAIN:
-                    MAINSCR2::Planet_Colonization_In_Main_Screen();
+                    MAINSCR2::Planet_Colonization_In_Main_Screen(owner);
                     MOX::previous_screen = SCREEN_COLONIZATION_IN_MAIN;
                     break;
                 case SCREEN_BUILDING_OUTPOSTS_IN_MAIN:
-                    MAINSCR2::Building_Outposts_In_Main_Screen();
+                    MAINSCR2::Building_Outposts_In_Main_Screen(owner);
                     MOX::previous_screen = SCREEN_BUILDING_OUTPOSTS_IN_MAIN;
                     break;
                 case SCREEN_PLANET_SUMMARY:
-                    PLNTSUM::Planet_Summary_Screen();
+                    PLNTSUM::Planet_Summary_Screen(owner);
                     MOX::previous_screen = SCREEN_PLANET_SUMMARY;
                     break;
                 case SCREEN_COLONY_LANDING:
-                    COLLAND::Colony_Landing_Screen();
+                    COLLAND::Colony_Landing_Screen(owner);
                     MOX::previous_screen = SCREEN_COLONY_LANDING;
                     break;
                 case SCREEN_UNLOADING_TRANSPORTS_IN_MAIN:
-                    MAINSCR2::Unloading_Transports_In_Main_Screen();
+                    MAINSCR2::Unloading_Transports_In_Main_Screen(owner);
                     MOX::previous_screen = SCREEN_UNLOADING_TRANSPORTS_IN_MAIN;
                     break;
                 case SCREEN_SCRAP_FREIGHTERS:
-                    MAINSCR2::Scrap_Freighters();
+                    MAINSCR2::Scrap_Freighters(owner);
                     MOX::previous_screen = SCREEN_SCRAP_FREIGHTERS;
                     break;
                 case SCREEN_TECH_CHANGE:
-                    TECH::Tech_Change();
+                    TECH::Tech_Change(owner);
                     MOX::previous_screen = SCREEN_TECH_CHANGE;
                     break;
                 case SCREEN_NET_NEXT_TURN:
-                    NETTURN::Net_Next_Turn();
+                    NETTURN::Net_Next_Turn(owner);
                     break;
                 case SCREEN_REPORTS:
-                    MAINSCR2::Reports_Screen();
+                    MAINSCR2::Reports_Screen(owner);
                     MOX::previous_screen = SCREEN_REPORTS;
                     break;
                 case SCREEN_TURN_SUMMARY:
-                    TURNSUM::Turn_Summary_Popup();
+                    TURNSUM::Turn_Summary_Popup(owner);
                     MOX::previous_screen = SCREEN_TURN_SUMMARY;
                     break;
                 case SCREEN_LOAD_NET:
-                    if (NETSTART::Load_Net_Screen()) {
+                    if (NETSTART::Load_Net_Screen(owner)) {
                         MOX::current_screen = SCREEN_REPORTS;
                     }
                     MOX::previous_screen = SCREEN_JOIN_NET;
                     break;
                 case SCREEN_SHOW_COMMAND_POINTS:
-                    MAINSCR2::Show_Command_Points_Screen();
+                    MAINSCR2::Show_Command_Points_Screen(owner);
                     MOX::previous_screen = SCREEN_SHOW_COMMAND_POINTS;
                     break;
                 default:
@@ -233,21 +233,22 @@ namespace MOX2 {
         }
     }
 
-    void __cdecl Screen_Control() {
+    void Screen_Control(game::s_game& owner) {
         const int32_t initial_block_stack_depth = allocate::mark_stack_pos[0];
         while (true) {
             try {
-                Run_Screens();
+                Run_Screens(owner);
                 return;
             } catch (const netcode::session_lost& ended) {
-                NETSTART::Mox_Net_Uninit();
+                NETSTART::Mox_Net_Uninit(owner.world);
+                NETMOX::network_session.combat_search.reset();
+                NETMOX::network_session.combat_targets.reset();
+                NETMOX::network_session.received_combat_presence.reset();
                 NETMOX::net = {};
                 NETMOX::in_receive_message = 0;
                 NETMOX::is_updating = 0;
                 NETMOX::sending_msg = 0;
                 CHAT::chat_info = nullptr;
-                COMBFIND::current_star_has_player = nullptr;
-                COMBFIND::current_star_has_nonplayer = nullptr;
 
                 fields::Deactivate_Auto_Function();
                 fields::function = nullptr;
@@ -284,14 +285,13 @@ namespace MOX2 {
         }
     }
 
-    void __cdecl Init_Map_Defaults() {
+    void Init_Map_Defaults(game::s_game_state& world) {
         MOX::cur_map_x = 0;
         MOX::cur_map_y = 0;
         MOX::current_screen = SCREEN_REPORTS;
-        diplodef::council_winner = -1;
 
         KEN::Ken_Init2();
-        HAROLD::Harold_Defaults();
+        HAROLD::Harold_Defaults(world);
         ERIC::Eric_Defaults();
         BILL::Bill_Default();
 
@@ -322,7 +322,7 @@ namespace MOX2 {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: Set_Mox_Language complete language=%d", (int)MOX::settings.language);
     }
 
-    void __cdecl main2() {
+    void main2(game::s_game& owner) {
         char font_file[16];
         char loading_buffer[66];
         char mox_set_dir[32];
@@ -363,7 +363,7 @@ namespace MOX2 {
         sound::Set_Audio_Buffer(MOX::sound_buffer);
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: font selected '%s'", font_file);
 
-        if (init::Init_Drivers(4, font_file) == 0) {
+        if (init::Init_Drivers(owner, 4, font_file) == 0) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "mox2: Init_Drivers returned failure");
             return;
         }
@@ -379,22 +379,22 @@ namespace MOX2 {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: basic ui init complete");
 
         HAROLD::Set_Sound_Volume_To_Settings();
-        ALLOC::Allocate_Data_Space();
+        ALLOC::Allocate_Data_Space(owner.world);
         MOX2::pan_main_menu_panel = 1;
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: data space allocated");
 
         if (MOX2::skip_intro == 0) {
-            JIM::Draw_Logos();
+            JIM::Draw_Logos(owner);
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: logos drawn");
         }
         fields::Assign_Update_Function(RUSS::Mox_Update);
         fonts::Load_Palette(5, 0, 0xFF);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
-        JIM::Play_Background_Music();
+        JIM::Play_Background_Music(owner);
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: background music requested");
-        RUSS::Mox_Update();
-        MOX2::Set_Game_Random_Seed();
+        RUSS::Mox_Update(owner);
+        MOX2::Set_Game_Random_Seed(owner.world);
         MOX::refresh_mode = 0;
         video::Set_Refresh_Full();
         MOX::mox_font_colors_offset = 0x75;
@@ -432,29 +432,29 @@ namespace MOX2 {
         memcpy(loading_buffer, loading_src, loading_size);
 
         fonts::Print(5, 10, loading_buffer);
-        RUSS::Mox_Sync_Update();
-        LOADER::Load_Pictures();
+        RUSS::Mox_Sync_Update(owner);
+        LOADER::Load_Pictures(owner);
         strings::Load_Strings();
         CONFIG_REFRESH::Resources_Loaded();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         MOX::temp_string[0] = 0;
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: assets and strings loaded");
 
 #if defined(ORION2RE_DEBUG_BUILD)
         if (save_load_smoke::Is_Enabled()) {
-            save_load_smoke::Run();
+            save_load_smoke::Run(owner);
             return;
         }
         if (turn_oracle::Is_Enabled()) {
-            turn_oracle::Run();
+            turn_oracle::Run(owner);
             return;
         }
 #endif
 
         if (MOX2::quick_start != 0) {
-            s_player* player = &MOX::player[MOX::PLAYER_NUM];
+            s_player* player = &owner.world.players.at(MOX::local_player.id);
             if (FILEDEF::Read_Moo_Custom_Player_Data(player)) {
-                if (INITGAME::Init_New_Game(
+                if (INITGAME::Init_New_Game(owner,
                         MOX::settings.game_difficulty,
                         MOX::settings.galaxy_size,
                         MOX::settings.galaxy_age,
@@ -475,7 +475,7 @@ namespace MOX2 {
 
         KEN::Ken_Init();
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: Ken_Init complete, entering screen control");
-        MOX2::Screen_Control();
+        MOX2::Screen_Control(owner);
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: Screen_Control returned");
 
         // Copy leave message
@@ -509,10 +509,9 @@ namespace MOX2 {
         exitm::Exit_Normally(MOX2::show_exit_message ? MOX2::leave_game_message : "");
     }
 
-    int SDLCALL thunk_main2(void* unused) {
-        (void)unused;
+    int SDLCALL thunk_main2(void* data) {
         try {
-            main2();
+            main2(*static_cast<game::s_game*>(data));
         } catch (const platform::process_exit_requested&) {
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: game thread exit requested message='%s'", platform::Exit_Message());
         } catch (const std::exception& ex) {
@@ -542,12 +541,6 @@ namespace MOX2 {
 
     void __cdecl Put_Auto_Function(MOX2::action_func_t* function_slot) {
         fields::function = *function_slot;
-    }
-
-    void __cdecl Execute_Auto_Function(MOX2::action_func_t* function_entry) {
-        if (*function_entry != nullptr) {
-            (*function_entry)();
-        }
     }
 
     static void Append_Missing_Data_File_Hint_(std::string* message, const char* missing_file) {

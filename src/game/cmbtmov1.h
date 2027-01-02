@@ -2,6 +2,8 @@
 #include <cstdint>
 
 struct s_net_tactical_combat_message;
+struct s_combat_data;
+namespace game { struct s_combat_context; }
 
 namespace CMBTMOV1 {
     extern uint8_t round_teleporter;
@@ -9,13 +11,13 @@ namespace CMBTMOV1 {
 
     /** Returns whether a destination is within configured teleporter reach. */
     bool __cdecl Teleporter_Destination_In_Range(
-        int16_t ship_idx, int16_t target_x_px, int16_t target_y_px);
+        game::s_combat_context& combat_state, int16_t ship_idx, int16_t target_x_px, int16_t target_y_px);
 
     /**
      * @brief Returns whether the combat ship is currently held in stasis.
      * @param ship_idx Combat ship index to inspect.
      */
-    int8_t __cdecl Ship_Is_In_Stasis(int16_t ship_idx);
+    int8_t __cdecl Ship_Is_In_Stasis(game::s_combat_context& combat_state, int16_t ship_idx);
 
     /**
      * @brief Rotates a ship toward the requested facing while updating incoming missiles.
@@ -24,13 +26,13 @@ namespace CMBTMOV1 {
      * @param screen_x Current on-screen X position for drawing.
      * @param screen_y Current on-screen Y position for drawing.
      */
-    void __cdecl Rotate_Ship(int16_t ship_idx, int16_t target_facing, int16_t screen_x, int16_t screen_y);
+    void Rotate_Ship(game::s_game& owner, int16_t ship_idx, int16_t target_facing, int16_t screen_x, int16_t screen_y);
 
     /**
      * @brief Waits for the remote tactical-combat participant to finish their action.
      * @param show_wait_message Nonzero to draw the waiting prompt while polling.
      */
-    void __cdecl Wait_Until_Net_Opponent_Finished(int16_t show_wait_message);
+    void Wait_Until_Net_Opponent_Finished(game::s_game& owner, int16_t show_wait_message);
 
     /**
      * @brief Returns the movement cost to reach a destination grid square.
@@ -38,13 +40,15 @@ namespace CMBTMOV1 {
      * @param target_x Destination grid X coordinate.
      * @param target_y Destination grid Y coordinate.
      */
-    int16_t __cdecl Move_Cost(int16_t ship_idx, int16_t target_x, int16_t target_y);
+    int16_t __cdecl Move_Cost(game::s_combat_context& combat_state, int16_t ship_idx, int16_t target_x, int16_t target_y);
+    int16_t Move_Cost(const game::s_combat_context& combat, int16_t ship_idx, int16_t target_x, int16_t target_y);
 
     /**
      * @brief Returns the per-step turning cost for a combat ship.
      * @param ship_idx Combat ship index to inspect.
      */
-    int16_t __cdecl Turn_Cost(int16_t ship_idx);
+    int16_t __cdecl Turn_Cost(game::s_combat_context& combat_state, int16_t ship_idx);
+    int16_t Turn_Cost(const s_combat_data& ship);
 
     /**
      * @brief Moves a ship toward a destination and resolves movement-side combat effects.
@@ -53,7 +57,7 @@ namespace CMBTMOV1 {
      * @param dest_y Destination grid Y coordinate.
      * @param move_cost_unused Preserved unused caller-supplied move-cost slot.
      */
-    int16_t __cdecl Move_Ship(int16_t ship_idx, int16_t dest_x, int16_t dest_y, int16_t move_cost_unused);
+    int16_t Move_Ship(game::s_game& owner, int16_t ship_idx, int16_t dest_x, int16_t dest_y, int16_t move_cost_unused);
 
     /**
      * @brief Turns a ship toward a target square while consuming available movement.
@@ -61,13 +65,13 @@ namespace CMBTMOV1 {
      * @param target_x Target grid X coordinate.
      * @param target_y Target grid Y coordinate.
      */
-    void __cdecl Turn_To_Face(int16_t ship_idx, int16_t target_x, int16_t target_y);
+    void Turn_To_Face(game::s_game& owner, int16_t ship_idx, int16_t target_x, int16_t target_y);
 
     /**
      * @brief Returns whether the combat ship is currently trapped in a black hole effect.
      * @param ship_idx Combat ship index to inspect.
      */
-    bool __cdecl Ship_In_Black_Hole(int16_t ship_idx);
+    bool __cdecl Ship_In_Black_Hole(game::s_combat_context& combat_state, int16_t ship_idx);
 
     /**
      * @brief Computes the discrete combat facing from one point to another.
@@ -84,14 +88,14 @@ namespace CMBTMOV1 {
      * @param target_x Destination grid X coordinate.
      * @param target_y Destination grid Y coordinate.
      */
-    void __cdecl Draw_Teleporting_Ship(int16_t ship_idx, int16_t target_x, int16_t target_y);
+    void Draw_Teleporting_Ship(game::s_game& owner, int16_t ship_idx, int16_t target_x, int16_t target_y);
 
     /**
      * @brief Tests whether rotating toward a facing would trigger a damaging missile impact.
      * @param ship_idx Combat ship index to simulate.
      * @param target_facing In/out facing updated to the last safe value.
      */
-    int16_t __cdecl Rotate_Ship_Until_Impact(int16_t ship_idx, int16_t* target_facing);
+    int16_t Rotate_Ship_Until_Impact(game::s_game& owner, int16_t ship_idx, int16_t* target_facing);
 
     /**
      * @brief Returns whether the current interpolated position maps to a legal destination square.
@@ -101,7 +105,8 @@ namespace CMBTMOV1 {
      * @param target_x Destination X position in pixels.
      * @param target_y Destination Y position in pixels.
      */
-    int16_t __cdecl Ship_In_Legal_Square(int16_t ship_idx, int16_t x, int16_t y, int16_t target_x, int16_t target_y);
+    int16_t Ship_In_Legal_Square(const game::s_combat_context& combat, int16_t ship_idx,
+        int16_t x, int16_t y, int16_t target_x, int16_t target_y);
 
     /**
      * @brief Simulates movement until impact to clamp a path to the last legal safe position.
@@ -110,7 +115,7 @@ namespace CMBTMOV1 {
      * @param dest_y In/out destination Y position in pixels.
      * @param dest_facing Out facing reached by the simulated move.
      */
-    int16_t __cdecl Test_Move_Until_Impact(int16_t ship_idx, int16_t* dest_x, int16_t* dest_y, int16_t* dest_facing);
+    int16_t Test_Move_Until_Impact(game::s_game& owner, int16_t ship_idx, int16_t* dest_x, int16_t* dest_y, int16_t* dest_facing);
 
     /**
      * @brief Handles incoming tactical-combat network packets for the current client.
@@ -119,5 +124,5 @@ namespace CMBTMOV1 {
      * @param message_size Size of the packet payload in bytes.
      * @param message Decoded tactical-combat packet payload.
      */
-    void __cdecl Tactical_Combat_Receive_Message(int32_t sender_net_id, uint16_t message_id, int32_t message_size, s_net_tactical_combat_message* message);
+    void __cdecl Tactical_Combat_Receive_Message(game::s_combat_context& combat_state, int32_t sender_net_id, uint16_t message_id, int32_t message_size, s_net_tactical_combat_message* message);
 } // namespace CMBTMOV1

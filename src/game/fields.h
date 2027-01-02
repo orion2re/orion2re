@@ -167,7 +167,8 @@ namespace fields {
     static_assert(MAX_FIELDS_COUNT <= INT16_MAX, "field indices do not fit in int16_t");
     static_assert(MAX_FIELDS_COUNT < -INPUT_HOME, "navigation commands overlap right-click field IDs");
 
-    extern MOX2::action_func_t update_function;
+    using update_function_t = void(__cdecl*)(game::s_game&);
+    extern update_function_t update_function;
     extern uint16_t auto_active_flag;
     extern uint16_t list_field_on;
     extern int16_t auto_function_delay;
@@ -380,7 +381,7 @@ namespace fields {
         return Field_Data_Multi_Hot_Key(const_cast<s_field*>(field));
     }
 
-    void __cdecl Assign_Update_Function(MOX2::action_func_t fn);
+    void __cdecl Assign_Update_Function(update_function_t fn);
     void __cdecl Save_Auto_Function();
     void __cdecl Deactivate_Auto_Function();
     void __cdecl Activate_Auto_Function();
@@ -391,12 +392,12 @@ namespace fields {
 
     void __cdecl Assign_Auto_Function(MOX2::action_func_t fn, int16_t delay);
 
-    int16_t __cdecl Get_Input();
+    int16_t Get_Input(game::s_game& owner);
 
     void __cdecl Enable_Mouse_Wait();
     void __cdecl Disable_Mouse_Wait();
 
-    int16_t __cdecl Interpret_Mouse_Input();
+    int16_t Interpret_Mouse_Input(game::s_game& owner);
 
     int16_t __cdecl Scan_Input();
 
@@ -473,12 +474,11 @@ namespace fields {
      */
     void __cdecl Set_Help_List(s_help_box* help_data, int16_t count);
 
-    void __cdecl Invoke_Auto_Function();
-    void __cdecl Invoke_Saved_Auto_Function();
+    void Invoke_Auto_Function(game::s_game& owner);
+    void Invoke_Saved_Auto_Function(game::s_game& owner);
 
-    void __cdecl F11_Key();
+    void F11_Key(game::s_game& owner);
 
-    void __cdecl Push_Field_Down(int16_t field_idx, int16_t x, int16_t y);
 
     void __cdecl Copy_Continuous_String();
 
@@ -501,16 +501,16 @@ namespace fields {
 
     // Type 4 is the older inline input field renderer/editor.
     // It uses detail.input, including input_mode and a cursor color ramp.
-    void __cdecl Display_Input_Field(int16_t field_idx, char* input_buffer);
+    void Display_Input_Field(game::s_game& owner, int16_t field_idx, char* input_buffer);
 
-    void __cdecl Input_String(int16_t field_idx);
+    void Input_String(game::s_game& owner, int16_t field_idx);
 
     void __cdecl Find_Bar_Position(int16_t field_idx);
 
     /* Checks whether the mouse is inside any registered help box and draws that help entry.
      * Returns 0 when a help entry was shown, or 1 when no help box matched.
      */
-    int16_t __cdecl Check_Help_List();
+    int16_t Check_Help_List(game::s_game& owner);
 
     void __cdecl Clear_Multi_Hot_Key_Offsets();
 
@@ -518,15 +518,15 @@ namespace fields {
 
     void __cdecl Draw_Field(int16_t field_idx, int16_t action);
 
-    void __cdecl Call_Auto_Function();
+    void Call_Auto_Function(game::s_game& owner);
 
     int16_t __cdecl Scan_Field();
 
     void __cdecl Clear_Mouse_Buffer();
 
-    void __cdecl Quick_Call_Auto_Function();
+    void Quick_Call_Auto_Function(game::s_game& owner);
 
-    void __cdecl Timed_Wait_For_Input(uint32_t timeout);
+    void Timed_Wait_For_Input(game::s_game& owner, uint32_t timeout);
 
     void __cdecl Draw_Visible_Fields();
 
@@ -554,5 +554,5 @@ namespace fields {
      * item_size: Byte stride between records.
      * selected_index: In/out selected row index.
      */
-    int16_t __cdecl Get_List_Field(int16_t x, int16_t y, int16_t width, const char* help, const char* list_ptr, int32_t item_size, int8_t* selected_index, uint8_t* item_flags, int16_t gradient_mode, uint8_t* gradient_palette, int32_t gradient_extra, s_animation_header* gradient_pic, int32_t unused_param_13, const char* unused_param_14);
+    int16_t Get_List_Field(game::s_game& owner, int16_t x, int16_t y, int16_t width, const char* help, const char* list_ptr, int32_t item_size, int8_t* selected_index, uint8_t* item_flags, int16_t gradient_mode, uint8_t* gradient_palette, int32_t gradient_extra, s_animation_header* gradient_pic, int32_t unused_param_13, const char* unused_param_14);
 } // namespace fields

@@ -1,34 +1,25 @@
 #include "pch.h"
 
 namespace CMBTAI {
-    namespace {
-        int16_t Range_To_XY_With_Offset(
-            int16_t ship_idx,
-            int16_t target_x_px,
-            int16_t target_y_px,
-            int16_t offset_x_px,
-            int16_t offset_y_px) {
-            const int16_t ship_x_px =
-                (int16_t)(MOX::combat_data[ship_idx].x * 20 + offset_x_px);
-            const int16_t ship_y_px =
-                (int16_t)(MOX::combat_data[ship_idx].y * 20 + offset_y_px);
-            const int16_t distance_squares = special::Range(
-                                                 ship_x_px, ship_y_px, target_x_px, target_y_px) /
-                20;
-            return (distance_squares + 2) / 3;
-        }
-    } // namespace
+    int16_t Range_To_XY_With_Offset(const s_combat_data& ship, int16_t target_x_px, int16_t target_y_px,
+        int16_t offset_x_px, int16_t offset_y_px) {
+        const int16_t ship_x_px = ship.x * 20 + offset_x_px;
+        const int16_t ship_y_px = ship.y * 20 + offset_y_px;
+        const int16_t distance_squares = special::Range(ship_x_px, ship_y_px, target_x_px, target_y_px) / 20;
+        return (distance_squares + 2) / 3;
+    }
 
-    int16_t __cdecl Range_To_Ship_Squares(int16_t ship1_idx, int16_t ship2_idx) {
+    int16_t Range_To_Ship_Squares(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t ship1_idx, int16_t ship2_idx) {
         int16_t w1, h1, w2, h2;
         int32_t is_large1 = 0;
         int32_t is_huge1 = 0;
         int32_t is_large2 = 0;
         int32_t is_huge2 = 0;
 
-        COMBINIT::Ship_Center_Offsets(ship1_idx, &w1, &h1);
-        int16_t x1 = MOX::combat_data[ship1_idx].x;
-        int16_t y1 = MOX::combat_data[ship1_idx].y;
+        COMBINIT::Ship_Center_Offsets(world, combat, ship1_idx, &w1, &h1);
+        int16_t x1 = combat.combat_data[ship1_idx].x;
+        int16_t y1 = combat.combat_data[ship1_idx].y;
 
         if (w1 > 10) {
             is_large1 = 1;
@@ -39,9 +30,9 @@ namespace CMBTAI {
             y1++;
         }
 
-        COMBINIT::Ship_Center_Offsets(ship2_idx, &w2, &h2);
-        int16_t x2 = MOX::combat_data[ship2_idx].x;
-        int16_t y2 = MOX::combat_data[ship2_idx].y;
+        COMBINIT::Ship_Center_Offsets(world, combat, ship2_idx, &w2, &h2);
+        int16_t x2 = combat.combat_data[ship2_idx].x;
+        int16_t y2 = combat.combat_data[ship2_idx].y;
 
         if (w2 > 10) {
             is_large2 = 1;
@@ -105,22 +96,25 @@ namespace CMBTAI {
         return special::Range(x1_adj, y1_adj, x2_adj, y2_adj);
     }
 
-    int16_t __cdecl Range_To_Ship(int16_t ship1_idx, int16_t ship2_idx) {
-        return (Range_To_Ship_Squares(ship1_idx, ship2_idx) + 2) / 3;
+    int16_t Range_To_Ship(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship1_idx, int16_t ship2_idx) {
+        return (Range_To_Ship_Squares(world, combat, ship1_idx, ship2_idx) + 2) / 3;
     }
 
-    int16_t __cdecl Range_To_Missile(int16_t unit_idx, int16_t missile_idx) {
-        s_missile* missile = &MOX::missile[missile_idx];
-        return CMBTAI::Range_To_XY(unit_idx, missile->x, missile->y);
+    int16_t Range_To_Missile(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t unit_idx, int16_t missile_idx) {
+        int16_t x, y;
+        COMBINIT::Ship_Center_Offsets(world, combat, unit_idx, &x, &y);
+        const auto& flyer = combat.missile[missile_idx];
+        return Range_To_XY_With_Offset(combat.combat_data[unit_idx], flyer.x, flyer.y, x, y);
     }
 
-    int16_t __cdecl Range_To_XY(int16_t ship_idx, int16_t target_x_px, int16_t target_y_px) {
+    int16_t Range_To_XY(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship_idx, int16_t target_x_px, int16_t target_y_px) {
         int16_t center_x_offset;
         int16_t center_y_offset;
         COMBINIT::Ship_Center_Offsets(
-            ship_idx, &center_x_offset, &center_y_offset);
+            world, combat_state, ship_idx, &center_x_offset, &center_y_offset);
         return Range_To_XY_With_Offset(
-            ship_idx,
+            combat_state.combat_data[ship_idx],
             target_x_px,
             target_y_px,
             center_x_offset,
@@ -128,8 +122,8 @@ namespace CMBTAI {
     }
 
     int16_t __cdecl Range_To_XY_From_Corner(
-        int16_t ship_idx, int16_t target_x_px, int16_t target_y_px) {
+        game::s_combat_context& combat_state, int16_t ship_idx, int16_t target_x_px, int16_t target_y_px) {
         return Range_To_XY_With_Offset(
-            ship_idx, target_x_px, target_y_px, 0, 0);
+            combat_state.combat_data[ship_idx], target_x_px, target_y_px, 0, 0);
     }
 } // namespace CMBTAI

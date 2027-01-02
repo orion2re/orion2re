@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../fixtures/ship_rows.h"
 
 namespace {
     s_combat_data combat_data[2];
@@ -8,8 +9,14 @@ namespace {
 }
 
 namespace TEST_ABSORBER_CLEANUP {
-    void Reset_() {
+    void Reset_(game::s_combat_context& combat_state, game::s_game_state& world) {
+        combat_state.combat_data = ::combat_data;
         memset(combat_data, 0, sizeof(combat_data));
+        test_ships::Rows(world).assign(1, s_ship_data{.id = game::id_ship{90000}});
+        ship_slots::Resize(world, 1);
+        world.next_ship_id = 90001;
+        combat_data[0].ship_id = game::NO_SHIP;
+        combat_data[1].ship_id = game::id_ship{90000};
         memset(TECHDATA::hull_data, 0, sizeof(TECHDATA::hull_data));
         memset(TECHDATA::armor, 0, sizeof(TECHDATA::armor));
         memset(TECHDATA::specials, 0, sizeof(TECHDATA::specials));
@@ -47,7 +54,7 @@ namespace TEST_ABSORBER_CLEANUP {
 }
 
 namespace MOX {
-    s_combat_data* combat_data = ::combat_data;
+    int16_t in_nebula_flag;
     uint16_t apply_damage_to_planet;
 }
 
@@ -79,20 +86,23 @@ namespace struct_ {
 
 namespace COMBINIT {
     int16_t __cdecl Does_Combat_Ship_Have_Special(
-        int16_t ship_idx, int16_t special_id) {
-        uint8_t mask = (uint8_t)(1u << (special_id % 8));
-        s_combat_data* ship = &combat_data[ship_idx];
-        return (ship->special_device_flags[special_id / 8] & mask) != 0 &&
-               (ship->special_device_damage_flags[special_id / 8] & mask) == 0;
+        game::s_combat_context& combat_state, int16_t ship_idx, int16_t special_id) {
+        return Has_Operational_Combat_Special(combat_data[ship_idx], special_id);
     }
 
-    int16_t __cdecl Calc_Combat_Shield_Max(int16_t) {
+    bool Has_Operational_Combat_Special(const s_combat_data& ship, int16_t special_id) {
+        uint8_t mask = (uint8_t)(1u << (special_id % 8));
+        return (ship.special_device_flags[special_id / 8] & mask) != 0 &&
+               (ship.special_device_damage_flags[special_id / 8] & mask) == 0;
+    }
+
+    int16_t Calc_Combat_Shield_Max(const s_combat_data&, int16_t, bool) {
         return 0;
     }
 }
 
 namespace INITSHIP {
-    int16_t __cdecl Get_Ship_Armor_Hits(int16_t) {
+    int16_t Get_Ship_Armor_Hits(const s_ship_data&) {
         return 0;
     }
 }
@@ -103,14 +113,14 @@ namespace palette {
 }
 
 namespace GENDRAW {
-    void __cdecl Warning_Box(const char* message) {
+    void Warning_Box(game::s_game&, const char* message) {
         warning_count++;
         last_warning = message;
     }
 }
 
 namespace CMBTDRW1 {
-    void __cdecl Refresh_Combat_Screen_Full() {
+    void Refresh_Combat_Screen_Full(game::s_game&) {
         combat_refresh_count++;
     }
 }

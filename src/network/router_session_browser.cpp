@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -173,6 +174,32 @@ namespace network::router {
         return true;
     }
 
+    void Send_Discovery_Probes(s_router_session_browser_state* state) {
+        // Limited broadcast can follow only the default interface. Probe each
+        // IPv4 subnet as well, and allow discovery of an embedded local host.
+        Send_Discovery_Probe(state, "127.0.0.1");
+        Send_Discovery_Probe(state, "255.255.255.255");
+
+        uv_interface_address_t* interfaces = nullptr;
+        int count = 0;
+        if (uv_interface_addresses(&interfaces, &count) != 0) return;
+        std::set<uint32_t> sent{INADDR_BROADCAST};
+        for (int i = 0; i < count; ++i) {
+            const auto& interface_address = interfaces[i];
+            if (interface_address.is_internal || interface_address.address.address4.sin_family != AF_INET ||
+                interface_address.netmask.netmask4.sin_family != AF_INET) continue;
+            const auto mask = ntohl(interface_address.netmask.netmask4.sin_addr.s_addr);
+            if (mask == 0 || ~mask <= 1u) continue;
+            auto broadcast = interface_address.address.address4;
+            broadcast.sin_addr.s_addr |= ~interface_address.netmask.netmask4.sin_addr.s_addr;
+            char host[ROUTER_ADDRESS_SIZE];
+            if (sent.insert(broadcast.sin_addr.s_addr).second && uv_ip4_name(&broadcast, host, sizeof(host)) == 0) {
+                Send_Discovery_Probe(state, host);
+            }
+        }
+        uv_free_interface_addresses(interfaces, count);
+    }
+
     void Finish_Discovery(s_router_session_browser_state* state) {
         if (state->discovery_udp_initialized) {
             uv_udp_recv_stop(&state->discovery_udp);
@@ -340,7 +367,7 @@ namespace network::router {
         }
 
         uv_udp_set_broadcast(&state->discovery_udp, 1);
-        Send_Discovery_Probe(state, "255.255.255.255");
+        Send_Discovery_Probes(state);
 
         result = uv_timer_init(&state->discovery_loop, &state->discovery_timer);
         if (result != 0) {

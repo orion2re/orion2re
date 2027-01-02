@@ -32,28 +32,29 @@ namespace TECHINIT {
         }
     } // namespace
 
-    void __cdecl Grant_Postwarp_Technologies() {
+    void Grant_Postwarp_Technologies(game::s_game& owner) {
+        auto& state = owner.world;
         const int16_t first_tech_idx =
-            MOX::settings.strategic_combat_flag == 1
+            state.rules.strategic_combat_flag == 1
             ? POSTWARP_TACTICAL_ONLY_TECH_COUNT
             : 0;
 
-        for (int16_t player_idx = 0; player_idx < MOX::NUM_PLAYERS; ++player_idx) {
+        for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
             for (int16_t tech_idx = first_tech_idx;
                  tech_idx < POSTWARP_TECH_COUNT;
                  ++tech_idx) {
                 const int16_t tech_app_id = postwarp_tech[tech_idx];
                 if (tech_app_id >= 0 && tech_app_id < TECH_APP_COUNT) {
-                    COLCALC::Player_Gets_Tech_App(
-                        &MOX::player[player_idx], tech_app_id);
+                    auto& player = state.players[player_idx];
+                    COLCALC::Player_Gets_Tech_App(owner, &player, tech_app_id, MOX::Tech_Grant_Context());
                 }
             }
         }
     }
 
-    void __cdecl Load_Tech_Names() {
+    void Load_Tech_Names(game::s_game& owner) {
         LOADER::Load_Player_Special_Names();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         uint32_t string_offset = 0;
         const size_t name_count = size_t(TECH_FIELD_COUNT) + TECH_APP_COUNT + BUILDING_COUNT + SPECIAL_COUNT +
@@ -64,7 +65,7 @@ namespace TECHINIT {
             (uint32_t)MOX::settings.language,
             &MOX::techname_seg, name_count, 1, true);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         Apply_Tech_Name(&TECHDATA::technology_fields[TECH_FIELD_STARTING_TECH].name,
             tech_name_block);
@@ -73,49 +74,49 @@ namespace TECHINIT {
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < TECH_APP_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::technology_applications[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < BUILDING_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::buildings[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < SPECIAL_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::specials[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < ARMOR_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::armor[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < SHIELD_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::shields[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < WEAPON_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::weapons[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < COMPUTER_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::computers[i].name,
@@ -132,7 +133,7 @@ namespace TECHINIT {
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < FUEL_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::fuel[i].name,
@@ -144,28 +145,28 @@ namespace TECHINIT {
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < WEAPON_MOD_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::weapon_modifications[i].name_plural,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < WEAPON_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::weapons[i].name_plural,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < HULL_CLASS_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::hull_data[i].name,
                 Advance_To_Next_String(tech_name_block, string_offset));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (uint32_t i = 0; i < HULL_CLASS_COUNT; ++i) {
             Apply_Tech_Name(&TECHDATA::hull_data[i].size_name,
@@ -174,16 +175,17 @@ namespace TECHINIT {
         CONFIG_REFRESH::Tech_Names_Loaded();
     }
 
-    int16_t __cdecl Tech_Is_Legal_For_Player(int16_t player_idx, int16_t tech_id) {
+    int16_t Tech_Is_Legal_For_Player(const game::s_game_state& state, game::id_player player_key, int16_t tech_id) {
+        const auto& traits = state.players[player_key.id].traits;
         int16_t is_legal = 1;
 
-        if (MOX::player[player_idx].traits[TRAIT_CYBERNETIC] != 0) {
+        if (traits[TRAIT_CYBERNETIC] != 0) {
             if (tech_id == TECH_APP_ADVANCED_DAMAGE_CONTROL) {
                 is_legal = 0;
             }
         }
 
-        if (MOX::player[player_idx].traits[TRAIT_CURRENT_GOVERNMENT] == GOVERNMENT_UNIFICATION) {
+        if (traits[TRAIT_CURRENT_GOVERNMENT] == GOVERNMENT_UNIFICATION) {
             if (tech_id == TECH_APP_HOLO_SIMULATOR ||
                 tech_id == TECH_APP_VIRTUAL_REALITY_NETWORK ||
                 tech_id == TECH_APP_PLEASURE_DOME) {
@@ -191,7 +193,7 @@ namespace TECHINIT {
             }
         }
 
-        if (MOX::player[player_idx].traits[TRAIT_ENVIRONMENT_IMMUNE] != 0) {
+        if (traits[TRAIT_ENVIRONMENT_IMMUNE] != 0) {
             if (tech_id == TECH_APP_POLLUTION_PROCESSOR ||
                 tech_id == TECH_APP_ATMOSPHERIC_RENEWER ||
                 tech_id == TECH_APP_CORE_WASTE_DUMPS ||
@@ -200,7 +202,7 @@ namespace TECHINIT {
             }
         }
 
-        if (MOX::player[player_idx].traits[TRAIT_EATS_MINERALS] != 0) {
+        if (traits[TRAIT_EATS_MINERALS] != 0) {
             if (tech_id == TECH_APP_ANDROID_FARMERS ||
                 tech_id == TECH_APP_FOOD_REPLICATORS ||
                 tech_id == TECH_APP_HYDROPONIC_FARM ||
@@ -214,14 +216,14 @@ namespace TECHINIT {
             }
         }
 
-        if (MOX::settings.strategic_combat_flag == 1) {
+        if (state.rules.strategic_combat_flag == 1) {
             if (TECHDATA::technology_applications[tech_id].in_strategic == 0) {
                 is_legal = 0;
             }
         }
 
         if (tech_id == 0x34) {
-            if (MOX::settings.xenons_exist == 0) {
+            if (state.rules.xenons_exist == 0) {
                 is_legal = 0;
             }
         }
@@ -229,8 +231,8 @@ namespace TECHINIT {
         return is_legal;
     }
 
-    void __cdecl Init_Player_Tech(int16_t player_idx) {
-        s_player* player = &MOX::player[player_idx];
+    void Init_Player_Tech(game::s_game_state& state, game::id_player player_key) {
+        s_player* player = &state.players[player_key.id];
         int16_t starting_tech_count = 0;
 
         player->tech_fields[TECH_FIELD_ASTRO_BIOLOGY] = 2;
@@ -243,7 +245,7 @@ namespace TECHINIT {
         player->tech_fields[TECH_FIELD_MILITARY_TACTICS] = 2;
 
         switch (Starting_Civilization_Level_For_Classic_Rules_(
-            MOX::settings.starting_civilization_level)) {
+            state.rules.starting_civilization_level)) {
             case STARTING_CIVILIZATION_LEVEL_PRE_WARP:
                 starting_tech_count = 1;
                 break;
@@ -270,13 +272,13 @@ namespace TECHINIT {
                                tech_field_id == TECH_FIELD_INVALID ||
                                TECHDATA::technology_fields[tech_field_id].cost == 0x32 ||
                                tech_field_id == 0x17) &&
-                    TECHINIT::Tech_Is_Legal_For_Player(player_idx, tech_app_id)) {
+                    TECHINIT::Tech_Is_Legal_For_Player(state, player_key, tech_app_id)) {
                     player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_AVAILABLE;
                 } else {
                     player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_UNAVAILABLE;
                 }
 
-                if (tech_app_id == 0x34 && MOX::settings.xenons_exist == 0) {
+                if (tech_app_id == 0x34 && state.rules.xenons_exist == 0) {
                     player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_UNAVAILABLE;
                 }
             }
@@ -331,7 +333,7 @@ namespace TECHINIT {
 
                 ++configured_count;
                 if (player->tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_UNAVAILABLE) {
-                    if (TECHINIT::Tech_Is_Legal_For_Player(player_idx, tech_app_id)) {
+                    if (TECHINIT::Tech_Is_Legal_For_Player(state, player_key, tech_app_id)) {
                         legal_tech_ids[legal_count++] = tech_app_id;
                     }
                 } else {
@@ -343,10 +345,10 @@ namespace TECHINIT {
                 int16_t selected_tech_app_id = 0;
                 if (legal_count > 0) {
                     selected_tech_app_id =
-                        legal_tech_ids[game_random::Random(legal_count) - 1];
+                        legal_tech_ids[game_random::Random(state, legal_count) - 1];
                 } else if (configured_count > 0) {
                     selected_tech_app_id =
-                        field_tech_ids[game_random::Random(configured_count) - 1];
+                        field_tech_ids[game_random::Random(state, configured_count) - 1];
                 }
 
                 if (selected_tech_app_id != 0) {
@@ -383,12 +385,12 @@ namespace TECHINIT {
                         break;
                     }
 
-                    if (TECHINIT::Tech_Is_Legal_For_Player(player_idx, tech_app_id)) {
+                    if (TECHINIT::Tech_Is_Legal_For_Player(state, player_key, tech_app_id)) {
                         player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
                     }
                 }
             } else {
-                int16_t selected_tech_app_id = newtech::Choose_Tech_Application(player_idx);
+                int16_t selected_tech_app_id = newtech::Choose_Tech_Application(state, player_key, newtech::Installed_Research_Context());
                 int16_t field_id = TECHDATA::technology_applications[selected_tech_app_id].tech_field_id;
                 const int16_t* field_tech_ids = TECHDATA::technology_fields[field_id].tech;
 
@@ -404,7 +406,7 @@ namespace TECHINIT {
                             break;
                         }
 
-                        if (TECHINIT::Tech_Is_Legal_For_Player(player_idx, tech_app_id)) {
+                        if (TECHINIT::Tech_Is_Legal_For_Player(state, player_key, tech_app_id)) {
                             player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
                         }
                     }
@@ -420,15 +422,15 @@ namespace TECHINIT {
             player->objectives = PLAYER_OBJECTIVE_HUMAN;
         }
 
-        player->best_ftl_drive = (char)INITSHIP::Best_Warp_Drive(player_idx);
-        player->ship_speed = (uint8_t)INITSHIP::Calc_Player_FTL_Speed(player_idx);
+        player->best_ftl_drive = (char)INITSHIP::Best_Warp_Drive(state, factions::From_Player(player_key));
+        player->ship_speed = (uint8_t)INITSHIP::Calc_Player_FTL_Speed(state, player->id);
     }
 
-    void __cdecl Rebuild_Derived_Tech_Data() {
+    void Rebuild_Derived_Tech_Data(game::s_game& owner) {
         char error_message[40];
 
-        RUSS::Mox_Update();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
+        RUSS::Mox_Update(owner);
 
         for (int16_t tech_app_index = 0; tech_app_index < TECH_APP_COUNT; ++tech_app_index) {
             TECHDATA::technology_applications[tech_app_index].type =
@@ -443,31 +445,31 @@ namespace TECHINIT {
             TECHDATA::technology_applications[TECHDATA::buildings[building_index].tech_app].type = TECH_APPLICATION_TYPE_BUILDING;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int16_t special_index = 1; special_index < SPECIAL_COUNT; ++special_index) {
             TECHDATA::technology_applications[TECHDATA::specials[special_index].tech_app_id].type = TECH_APPLICATION_TYPE_SPECIAL;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int16_t armor_index = 1; armor_index < ARMOR_COUNT; ++armor_index) {
             TECHDATA::technology_applications[TECHDATA::armor[armor_index].tech_app_id].type = TECH_APPLICATION_TYPE_ARMOR;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int16_t shield_index = 1; shield_index < SHIELD_COUNT; ++shield_index) {
             TECHDATA::technology_applications[TECHDATA::shields[shield_index].tech_app_id].type = TECH_APPLICATION_TYPE_SHIELD;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int16_t weapon_index = 1; weapon_index < WEAPON_COUNT; ++weapon_index) {
             TECHDATA::technology_applications[TECHDATA::weapons[weapon_index].tech_app_id].type = TECH_APPLICATION_TYPE_WEAPON;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int16_t computer_index = 1; computer_index < COMPUTER_COUNT; ++computer_index) {
             TECHDATA::technology_applications[TECHDATA::computers[computer_index].tech_app_id].type = TECH_APPLICATION_TYPE_COMPUTER;
@@ -481,7 +483,7 @@ namespace TECHINIT {
             TECHDATA::technology_applications[TECHDATA::fuel[fuel_index].tech_app_id].type = TECH_APPLICATION_TYPE_FUEL;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int16_t tech_app_index = 0; tech_app_index < TECH_APP_COUNT; ++tech_app_index) {
             int16_t tech_field_id = TECHDATA::technology_applications[tech_app_index].tech_field_id;
@@ -513,10 +515,10 @@ namespace TECHINIT {
                 }
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
     }
 
     bool Validate_And_Rebuild_Technology(s_tech_app_data* applications,
@@ -644,13 +646,13 @@ namespace TECHINIT {
         return true;
     }
 
-    bool Finalize_Configured_New_Game_Technology(
+    bool Finalize_Configured_New_Game_Technology(game::s_game& owner,
         std::string* diagnostic) {
         if (diagnostic == nullptr) {
             return false;
         }
         const orion2re::lua::game::s_technology_setup_event event = {1};
-        if (!orion2re::lua::game::Technology_Setup(&event, diagnostic)) {
+        if (!orion2re::lua::game::Technology_Setup(owner, &event, diagnostic)) {
             return false;
         }
         return Validate_And_Rebuild_Technology(
@@ -660,10 +662,10 @@ namespace TECHINIT {
             diagnostic);
     }
 
-    void __cdecl Init_Tech() {
-        Rebuild_Derived_Tech_Data();
-        TECHINIT::Load_Tech_Names();
-        RUSS::Mox_Update();
+    void Init_Tech(game::s_game& owner) {
+        Rebuild_Derived_Tech_Data(owner);
+        TECHINIT::Load_Tech_Names(owner);
+        RUSS::Mox_Update(owner);
     }
 
 } // namespace TECHINIT

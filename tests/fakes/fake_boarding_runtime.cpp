@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../fixtures/ship_rows.h"
 
 #include "game/boarding.h"
 #include "game/techdata.h"
@@ -6,9 +7,6 @@
 namespace {
     s_combat_data combat_data[2];
     s_missile missiles[1];
-    s_ship_data ships[2];
-    s_player players[2];
-    s_leader_data leaders[1];
     int16_t killed_officer;
     int16_t pooled_officer;
     int16_t raid_choice_idx;
@@ -65,38 +63,43 @@ namespace {
 }
 
 namespace TEST_BOARDING {
-    void Reset_() {
+    void Reset_(game::s_combat_context& combat_state, game::s_game_state& world) {
+        combat_state.combat_data = ::combat_data;
+        combat_state.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
         MOX::combat_init = 0;
-        memset(ships, 0, sizeof(ships));
-        memset(players, 0, sizeof(players));
-        memset(leaders, 0, sizeof(leaders));
+        world = std::move(*std::make_unique<game::s_game_state>());
+        auto ships = test_ships::Rows(world);
+        ships.resize(2);
+        ship_slots::Resize(world, 2);
+        world.next_ship_id = 90002;
         memset(MOX::crew_data, 0, sizeof(MOX::crew_data));
         memset(TECHDATA::hull_data, 0, sizeof(TECHDATA::hull_data));
         memset(TECHDATA::specials, 0, sizeof(TECHDATA::specials));
         memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
         for (s_combat_data& ship : combat_data) {
-            ship.officer_idx = -1;
-            ship.ship_idx = -1;
+            ship.officer_id = game::NO_LEADER;
+            ship.ship_id = game::NO_SHIP;
             ship.stasis_source_idx = COMBAT_SHIP_NONE;
             ship.black_hole_source_idx = COMBAT_SHIP_NONE;
         }
-        for (s_ship_data& ship : ships) {
-            ship.officer_index = -1;
+        for (size_t row = 0; row < ships.size(); ++row) {
+            ships.Set_Key_At_Row(row, game::id_ship{90000u + static_cast<uint32_t>(row)});
+            auto& ship = ships[row];
+            ship.officer_id = game::NO_LEADER;
         }
-        memset(MOX::ship_turn_order, -1, sizeof(MOX::ship_turn_order));
-        MOX::ship_turn_order[0] = -10;
-        MOX::combat_attacker_player = 0;
-        MOX::combat_defender_player = 1;
-        MOX::combat_total_ship_count = 2;
+        memset(combat_state.ship_turn_order, -1, sizeof(combat_state.ship_turn_order));
+        combat_state.ship_turn_order[0] = -10;
+        combat_state.attacking_faction = game::owner_slot{0};
+        combat_state.defending_faction = game::owner_slot{1};
+        combat_state.combat_total_ship_count = 2;
         MOX::auto_combat = 0;
         MOX::auto_combat_flag[0] = 0;
         MOX::auto_combat_flag[1] = 0;
         MOX::net_flag = 0;
         MOX::super_fast_flag = 0;
         MOX::in_nebula_flag = 0;
-        MOX::ken_trace = 0;
         killed_officer = -1;
         pooled_officer = -1;
         raid_choice_idx = 0;
@@ -172,7 +175,7 @@ namespace TEST_BOARDING {
         return capture_roll_caps;
     }
 
-    void Prepare_Long_Raid_() {
+    void Prepare_Long_Raid_(game::s_game_state& world) {
         static const char* item_names[8] = {
             "zero", "one", "two", "three", "four", "five", "six", "seven",
         };
@@ -180,15 +183,15 @@ namespace TEST_BOARDING {
             "zeroes", "ones", "twos", "threes", "fours", "fives", "sixes", "sevens",
         };
 
-        combat_data[0].owner = 0;
-        combat_data[1].owner = 1;
+        combat_data[0].owner = game::owner_slot{0};
+        combat_data[1].owner = game::owner_slot{1};
         strlcpy(combat_data[1].name, "Target", sizeof(combat_data[1].name));
         combat_data[1].drive_current_hits = 100;
         combat_data[1].computer_current_hits = 100;
         combat_data[1].shield_current_hits = 100;
 
-        players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
-        players[1].objectives = PLAYER_OBJECTIVE_HUMAN;
+        world.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
+        world.players[1].objectives = PLAYER_OBJECTIVE_HUMAN;
 
         for (int i = 0; i < 8; ++i) {
             snprintf(
@@ -223,8 +226,8 @@ namespace TEST_BOARDING {
         }
     }
 
-    void Prepare_Oversized_Raid_() {
-        Prepare_Long_Raid_();
+    void Prepare_Oversized_Raid_(game::s_game_state& world) {
+        Prepare_Long_Raid_(world);
 
         for (int i = 0; i < 8; ++i) {
             memset(weapon_names[i], 'a' + i, sizeof(weapon_names[i]) - 1);
@@ -295,80 +298,81 @@ namespace TEST_BOARDING {
 }
 
 namespace MOX {
-    s_missile* missile = missiles;
     uint16_t combat_init;
-    s_combat_data* combat_data = ::combat_data;
-    s_ship_data* ship = ships;
-    s_player* player = players;
-    s_leader_data* leaders = ::leaders;
-    int16_t ship_turn_order[MAX_COMBAT_SHIPS];
-    int16_t combat_attacker_player;
-    int16_t combat_defender_player;
-    int16_t combat_total_ship_count;
-    int16_t cur_ship;
+
     int16_t cur_ptr;
-    int16_t combat_turn;
     int16_t cur_combat_x;
     int16_t cur_combat_y;
     int16_t board_flag;
     int16_t net_flag;
-    int16_t net_destination;
-    int16_t PLAYER_NUM;
-    int16_t NUM_PLAYERS;
+    game::id_player net_destination = game::NO_PLAYER;
+
     int16_t auto_combat;
     int16_t auto_combat_flag[2];
     int16_t super_fast_flag;
     int16_t in_nebula_flag;
     int16_t ordnance_bonus[15];
     uint16_t apply_damage_to_planet;
-    uint16_t ken_trace;
     s_crew_data crew_data[CREW_QUALITY_COUNT];
 } // namespace MOX
 
 namespace OFFICER {
-    void __cdecl Kill_Officer(int16_t officer_idx) {
-        killed_officer = officer_idx;
-    }
-
-    void __cdecl Move_Officer_To_Pool(int16_t officer_idx) {
-        pooled_officer = officer_idx;
-    }
-
-    int16_t __cdecl Owned_Officer_Level(int16_t) {
+    int16_t Owned_Officer_Level(const game::s_game_state&, game::id_leader) {
         return 0;
     }
+    void __cdecl Kill_Officer(game::id_leader officer) {
+        killed_officer = leader_slots::Encode(officer);
+    }
+    void Kill_Officer(game::s_game&, game::id_leader officer) { Kill_Officer(officer); }
+
+    void __cdecl Move_Officer_To_Pool(game::id_leader officer) {
+        pooled_officer = leader_slots::Encode(officer);
+    }
+    void Move_Officer_To_Pool(game::s_game&, game::id_leader officer) { Move_Officer_To_Pool(officer); }
+
 }
 
 namespace COMBINIT {
-    int16_t __cdecl Does_Combat_Ship_Have_Special(int16_t ship_idx, int16_t special_id) {
+    int16_t __cdecl Does_Combat_Ship_Have_Special(game::s_combat_context& combat_state, int16_t ship_idx, int16_t special_id) {
+        return Has_Operational_Combat_Special(combat_state.combat_data[ship_idx], special_id);
+    }
+
+    bool Has_Operational_Combat_Special(const s_combat_data& ship, int16_t special_id) {
         const uint8_t mask = (uint8_t)(1u << (special_id % 8));
-        const s_combat_data& ship = MOX::combat_data[ship_idx];
         return (ship.special_device_flags[special_id / 8] & mask) != 0 &&
                (ship.special_device_damage_flags[special_id / 8] & mask) == 0;
     }
 
-    int16_t __cdecl Calc_Combat_Shield_Max(int16_t) {
+    int16_t __cdecl Calc_Combat_Shield_Max(game::s_combat_context& combat_state, int16_t) {
         return combat_shield_max;
     }
+
+    int16_t Calc_Combat_Shield_Max(const s_combat_data&, int16_t, bool) { return combat_shield_max; }
 
     void __cdecl Ship_Center_Offsets(int16_t, int16_t* x, int16_t* y) {
         *x = 0;
         *y = 0;
     }
+
+    void Ship_Center_Offsets(const game::s_game_state&, const game::s_combat_context&, int16_t i, int16_t* x, int16_t* y) {
+        Ship_Center_Offsets(i, x, y);
+    }
 }
 
 namespace CMBTFIRE {
-    void __cdecl Destroy_Ship(int16_t, int16_t, int16_t, int16_t) {
+    void Retarget_Missiles_Aimed_At(const game::s_game_state&, game::s_combat_context&, int16_t) {}
+
+    void Destroy_Ship(game::s_combat_context& combat_state, game::s_game&, int16_t, int16_t, int16_t, int16_t) {
     }
 
     void __cdecl Retarget_Missiles_Aimed_At(int16_t) {
     }
 
-    int16_t __cdecl Is_Combat_Ship_Dead(int16_t) {
+    int16_t __cdecl Is_Combat_Ship_Dead(game::s_combat_context& combat_state, int16_t) {
         return 0;
     }
 
-    void __cdecl Remove_Stasis_Beam(int16_t) {
+    void __cdecl Remove_Stasis_Beam(game::s_combat_context& combat_state, int16_t) {
     }
 
     int16_t __cdecl Facing_Shield(int16_t) {
@@ -381,22 +385,19 @@ namespace CMBTFIRE {
 }
 
 namespace game_random {
-    uint32_t __cdecl Random(uint32_t bound) {
+    uint32_t Random(game::s_game_state&, uint32_t bound) {
         random_bounds.push_back(bound);
         return std::min(capture_random_value, bound);
     }
 
-    uint32_t __cdecl Get_Random_Seed() {
-        return 0;
-    }
 }
 
 namespace invasion {
-    void __cdecl Get_Boarding_Info(
-        int16_t,
+    void Get_Boarding_Info(const game::s_game_state&,
+        game::owner_slot,
         int16_t,
         int16_t attacker_bonus,
-        int16_t,
+        game::owner_slot,
         int16_t,
         int16_t defender_bonus,
         s_invasion_side_info* side_a,
@@ -411,7 +412,8 @@ namespace invasion {
         side_b->combat_modifiers.difficulty_bonus = 2;
     }
 
-    void __cdecl Ground_Combat_Round(
+    void Ground_Combat_Round(
+        game::s_game_state&,
         s_invasion_side_info* attacker,
         s_invasion_side_info* defender,
         s_ground_combat_roll_caps roll_caps) {
@@ -428,7 +430,10 @@ namespace FMTPARA {
 }
 
 namespace RUSS {
-    int16_t __cdecl Get_Weighted_Choice_Short(const uint16_t*, int16_t) {
+    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state& world, const uint16_t* weights, uint32_t count) {
+        return static_cast<uint32_t>(Get_Weighted_Choice_Short(world, weights, static_cast<int16_t>(count)));
+    }
+    int16_t Get_Weighted_Choice_Short(game::s_game_state&, const uint16_t*, int16_t) {
         static const int16_t choices[20] = {
             2, 3, 4, 5, 6, 7, 8, 9,
             10, 11, 12, 13, 14, 15, 16, 17,
@@ -443,7 +448,7 @@ namespace RUSS {
 }
 
 namespace KEN {
-    void __cdecl Ken_Get_Text_Message(int32_t msg_index, char* buffer, int16_t message_arg) {
+    void Ken_Get_Text_Message(game::s_game&, int32_t msg_index, char* buffer, int16_t message_arg) {
         const char* message = "";
         switch (msg_index) {
         case 21: message = "Computer "; break;
@@ -476,14 +481,18 @@ namespace sound {
 }
 
 namespace CMBTDRW1 {
-    void __cdecl Refresh_Combat_Screen_Full() {
+    void Refresh_Combat_Screen_Full(game::s_game&) {
     }
 
     int16_t __cdecl Relative_Bearing(int16_t, int16_t) {
         return 0;
     }
 
-    int16_t __cdecl Board_Popup(int16_t, int16_t, char*, int16_t* marines) {
+    int16_t Relative_Bearing(const game::s_game_state&, const game::s_combat_context&, int16_t, int16_t) {
+        return 0;
+    }
+
+    int16_t Board_Popup(game::s_game&, int16_t, int16_t, char*, int16_t* marines) {
         boarding_init_count++;
         *marines = boarding_popup_marines;
         return boarding_popup_action;
@@ -491,26 +500,26 @@ namespace CMBTDRW1 {
 }
 
 namespace CMBTMOV1 {
-    bool __cdecl Ship_In_Black_Hole(int16_t ship_idx) {
-        return MOX::combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
+    bool __cdecl Ship_In_Black_Hole(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return combat_state.combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
     }
 
-    int8_t __cdecl Ship_Is_In_Stasis(int16_t ship_idx) {
-        return MOX::combat_data[ship_idx].stasis_source_idx != COMBAT_SHIP_NONE;
+    int8_t __cdecl Ship_Is_In_Stasis(game::s_combat_context& combat_state, int16_t ship_idx) {
+        return combat_state.combat_data[ship_idx].stasis_source_idx != COMBAT_SHIP_NONE;
     }
 
-    void __cdecl Wait_Until_Net_Opponent_Finished(int16_t) {
+    void Wait_Until_Net_Opponent_Finished(game::s_game&, int16_t) {
         network_wait_count++;
     }
 }
 
 namespace CMBTSPEC {
-    void __cdecl Draw_Cloak(int16_t, int16_t) {
+    void Draw_Cloak(game::s_combat_context& combat_state, game::s_game&, int16_t, int16_t) {
     }
 }
 
 namespace GENDRAW {
-    void __cdecl Warning_Box(const char* message) {
+    void Warning_Box(game::s_game&, const char* message) {
         warning_count++;
         snprintf(last_warning, sizeof(last_warning), "%s", message);
     }
@@ -525,7 +534,8 @@ namespace NETMOX {
     void __cdecl Net_Debug_Log(const char*, ...) {
     }
 
-    int32_t __cdecl Mox_Send_Message(
+    int32_t Mox_Send_Message(
+        game::s_game&,
         int16_t,
         uint16_t message_type,
         void* message,
@@ -551,12 +561,12 @@ namespace special {
 }
 
 namespace TEXTBOX {
-    void __cdecl Text_Box(const char*, const char* message) {
+    void Text_Box(game::s_game&, const char*, const char* message) {
         last_result_was_timed = false;
         last_raid_message = message;
     }
 
-    void __cdecl Timed_Text_Box(const char*, const char* message, uint16_t) {
+    void Timed_Text_Box(game::s_game&, const char*, const char* message, uint16_t) {
         last_result_was_timed = true;
         last_raid_message = message;
     }

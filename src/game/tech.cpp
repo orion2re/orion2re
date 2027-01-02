@@ -1,12 +1,13 @@
 #include "pch.h"
+#include "player_orders.h"
 
 namespace {
     /** Draws one application name inside the grouped technology list popup. */
-    void __cdecl Draw_Tech_List_App(int16_t x, int16_t y, uint8_t tech_app_id) {
+    void Draw_Tech_List_App(game::s_game& owner, int16_t x, int16_t y, uint8_t tech_app_id) {
         char buffer[80];
 
         buffer[0] = '^';
-        strlcpy(buffer + 1, TECH::Technology_Applications_Name(tech_app_id, MOX::PLAYER_NUM), sizeof(buffer) - 1);
+        strlcpy(buffer + 1, TECH::Technology_Applications_Name(owner.world, tech_app_id, MOX::local_player), sizeof(buffer) - 1);
         BILL::Squeeze_Print(x, y, buffer, 0xD5);
     }
 } // namespace
@@ -113,7 +114,7 @@ namespace TECH {
         0,
         4,
         3,
-        (void*)Draw_Tech_List_App,
+        Draw_Tech_List_App,
         10,
         0xFF,
         &tech_color[1],
@@ -121,21 +122,22 @@ namespace TECH {
         &tech_color[2],
     };
 
-    void __cdecl Tech_Select() {
+    void Tech_Select(game::s_game& owner) {
         void* animation_buffer;
 
         palette::Save_Palette();
         animation_buffer = allocate::Allocate_First_Block(MOX::screen_seg, 0x7C830);
         file_ani::Set_File_Animation_Buffer(animation_buffer);
-        SCIENCE::Show_Off_Researched_Tech(MOX::PLAYER_NUM);
-        MOX::player[MOX::PLAYER_NUM].current_research_field = 0;
-        MOX::player[MOX::PLAYER_NUM].research_breakthrough = 0;
-        TECH::_Tech_Select(0);
-        ERIC::Fast_Fade_Out();
-        TECH::Reset_Screen();
+        SCIENCE::Show_Off_Researched_Tech(owner, MOX::local_player);
+        owner.world.players.at(MOX::local_player.id).current_research_field = 0;
+        owner.world.players.at(MOX::local_player.id).research_breakthrough = 0;
+        TECH::_Tech_Select(owner, 0);
+        ERIC::Fast_Fade_Out(owner);
+        TECH::Reset_Screen(owner);
     }
 
-    void __cdecl _Tech_Select(uint8_t changing_tech) {
+    void _Tech_Select(game::s_game& owner, uint8_t changing_tech) {
+        auto& world = owner.world;
         int16_t extra_fields_cnt;
         int16_t first_btn_field;
         int16_t last_btn_field;
@@ -150,22 +152,21 @@ namespace TECH {
         uint8_t saved_current_field;
         int16_t input_val;
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         fields::Clear_Fields();
         video::Set_Refresh_Stencil();
         MOX2::Get_Auto_Function(&auto_func);
         allocate::Push_Block(MOX::screen_seg);
         fields::Disable_Cancel();
 
-        MOX::cur_plyr_ptr = &MOX::player[MOX::PLAYER_NUM];
         g_changing_tech = changing_tech;
 
-        saved_current_field = MOX::cur_plyr_ptr->current_research_field;
+        saved_current_field = world.players.at(MOX::local_player.id).current_research_field;
 
         s_list_item_research* entries = research_entries;
         MOX::tech_desc_seg = allocate::Allocate_Next_Block(MOX::screen_seg, 0x57C);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         if (changing_tech == 1) {
             g_scrn_x = 0x50;
@@ -176,16 +177,16 @@ namespace TECH {
             g_cursor_box_color = 0xEF;
 
             tech_select_lbx_images[0] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0xE, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             entry_buttons[0] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0xF, MOX::screen_seg);
             entry_buttons[1] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x10, MOX::screen_seg);
             entry_buttons[2] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x11, MOX::screen_seg);
             entry_buttons[3] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x12, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             entry_buttons[4] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x13, MOX::screen_seg);
             entry_buttons[5] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x14, MOX::screen_seg);
             entry_buttons[6] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x15, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             entry_buttons[7] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x16, MOX::screen_seg);
 
             tech_select_lbx_images[8] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x1B, MOX::screen_seg);
@@ -198,39 +199,39 @@ namespace TECH {
             g_cursor_box_color = 0xFF;
 
             tech_select_lbx_images[0] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             entry_buttons[0] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 1, MOX::screen_seg);
             entry_buttons[1] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 2, MOX::screen_seg);
             entry_buttons[2] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 3, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             entry_buttons[3] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 4, MOX::screen_seg);
             entry_buttons[4] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 5, MOX::screen_seg);
             entry_buttons[5] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 6, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             entry_buttons[6] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 7, MOX::screen_seg);
             entry_buttons[7] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 8, MOX::screen_seg);
 
             tech_select_lbx_images[8] = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0xD, MOX::screen_seg);
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         g_tech_list_header.marker_color = g_cursor_box_color;
 
         if (changing_tech == 1) {
             accept_btn_id = fields::Add_Button_Field(
                 g_scrn_x + 0xBD, g_scrn_y + 0x1C4, "", tech_select_lbx_images[8], "\x1B", '(');
-            MOX::cur_plyr_ptr->current_research_field = 0;
+            world.players.at(MOX::local_player.id).current_research_field = 0;
             Init_Entry_Positions(entries);
-            extra_fields_cnt = Init_Entry_Data(entries, MOX::cur_plyr_ptr->research_accumulated);
-            MOX::cur_plyr_ptr->current_research_field = static_cast<char>(saved_current_field);
+            extra_fields_cnt = Init_Entry_Data(owner, entries, world.players.at(MOX::local_player.id).research_accumulated);
+            world.players.at(MOX::local_player.id).current_research_field = static_cast<char>(saved_current_field);
         } else {
             accept_btn_id = -1;
             Init_Entry_Positions(entries);
-            if (static_cast<uint8_t>(MOX::cur_plyr_ptr->current_research_field) >= TECH_FIELD_BIOLOGY) {
-                MOX::cur_plyr_ptr->current_research_field = 0;
+            if (static_cast<uint8_t>(world.players.at(MOX::local_player.id).current_research_field) >= TECH_FIELD_BIOLOGY) {
+                world.players.at(MOX::local_player.id).current_research_field = 0;
             }
-            extra_fields_cnt = Init_Entry_Data(entries, 0);
+            extra_fields_cnt = Init_Entry_Data(owner, entries, 0);
         }
 
         g_first_tech_field = fields::Get_Field_Counter();
@@ -240,7 +241,7 @@ namespace TECH {
                 entries[i].x - 2, entries[i].y + 18, entries[i].x + 215, entries[i].y + 99, "", 0);
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         if (extra_fields_cnt == 0) {
             allocate::Pop_Block(MOX::screen_seg);
@@ -261,10 +262,10 @@ namespace TECH {
 
         g_entries_p = entries;
 
-        player_race = MOX::player[MOX::PLAYER_NUM].race;
+        player_race = world.players.at(MOX::local_player.id).race;
         snprintf(science_race_lbx_name, sizeof(science_race_lbx_name), "SR_R%x_SC.LBX", player_race);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         if (changing_tech == 0) {
             file_ani::Open_File_Animation(science_race_lbx_name, 0);
@@ -272,13 +273,13 @@ namespace TECH {
         }
 
         while (true) {
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             if (changing_tech == 0) {
                 video::Set_Page_Off();
                 graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
 
-                if (MOX::player[MOX::PLAYER_NUM].race == 7) {
+                if (world.players.at(MOX::local_player.id).race == 7) {
                     file_ani::Set_File_Animation_Frame(0x11);
                 } else {
                     file_ani::Set_File_Animation_Frame(0);
@@ -300,7 +301,7 @@ namespace TECH {
                 BILLHELP::Technology_Select_Help();
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
 
             fields::Assign_Auto_Function(Draw_Tech_Select, 4);
@@ -308,21 +309,21 @@ namespace TECH {
             graphics::Fill(g_scrn_x + 4, g_scrn_y + 4, g_scrn_x + 0x1D7, g_scrn_y + 0x1D8, 0);
             animate::Draw(g_scrn_x, g_scrn_y, tech_select_lbx_images[0]);
             palette::Refresh_Palette();
-            Display_All_Entry_Text(g_entries_p);
+            Display_All_Entry_Text(world, g_entries_p);
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             video::Copy_Off_To_Back();
-            Draw_Tech_Select();
+            Draw_Tech_Select(owner);
 
             if (changing_tech == 0) {
                 JIM::Bill_Picture_To_Mouse(tech_select_lbx_images[8]);
             }
 
-            ERIC::Fast_Fade_In();
+            ERIC::Fast_Fade_In(owner);
             palette::Reset_Cycle_Palette_Color();
             fields::Clear_Mouse_Buffer();
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             bool redraw = false;
 
@@ -331,7 +332,7 @@ namespace TECH {
                     JIM::Play_Streaming_Music(0x75, -2, 1);
                 }
 
-                input_val = fields::Get_Input();
+                input_val = fields::Get_Input(owner);
 
                 if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
                     redraw = true;
@@ -346,7 +347,7 @@ namespace TECH {
                             int16_t app_id = g_selected_entry_p->app_ids[g_selected_entry_p->selected_app_index];
                             if (app_id != 0) {
                                 Display_Selected_Entry_Text(g_selected_entry_p);
-                                Draw_Application_Description(0x119, app_id);
+                                Draw_Application_Description(owner, 0x119, app_id);
                                 redraw = true;
                                 break;
                             }
@@ -357,9 +358,9 @@ namespace TECH {
 
                 if (input_val <= 0) {
                     timer::Mark_Time();
-                    Draw_Tech_Select();
+                    Draw_Tech_Select(owner);
                     timer::Release_Time(2);
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                 } else {
                     if (input_val == accept_btn_id) {
                         allocate::Pop_Block(MOX::screen_seg);
@@ -380,12 +381,13 @@ namespace TECH {
                                 Display_Selected_Entry_Text(g_selected_entry_p);
                             }
                             --blink_cnt;
-                            RUSS::Mox_Sync_Update();
+                            RUSS::Mox_Sync_Update(owner);
                             timer::Release_Time(4);
                         } while (blink_cnt != 0);
 
-                        if (!Commit_Selected_Entry(
-                                MOX::cur_plyr_ptr, g_selected_entry_p)) {
+                        const auto app_index = g_selected_entry_p->selected_app_index;
+                        if (app_index < 0 || app_index >= 4 || !player_orders::Select_Research(world, MOX::local_player,
+                                g_selected_entry_p->tech_field_id, static_cast<uint8_t>(g_selected_entry_p->app_ids[app_index]))) {
                             input_val = 0;
                             continue;
                         }
@@ -404,7 +406,7 @@ namespace TECH {
                             clicked_entry->button_image);
                         video::Copy_Off_To_Back();
                         clicked_entry->button_value = 0;
-                        _Tech_List(clicked_entry, changing_tech);
+                        _Tech_List(owner, clicked_entry, changing_tech);
                         redraw = true;
                         break;
                     }
@@ -462,7 +464,7 @@ namespace TECH {
         }
     }
 
-    void __cdecl Draw_Tech_Select() {
+    void __cdecl Draw_Tech_Select(game::s_game& owner) {
         int16_t input_field = fields::Scan_Input();
 
         if (input_field >= g_first_tech_field && input_field <= g_last_tech_field) {
@@ -477,17 +479,17 @@ namespace TECH {
 
         g_selected_entry_p = Get_Selected_Entry(g_entries_p);
         Display_Selected_Entry_Text(g_selected_entry_p);
-        Draw_Little_Arrow(g_selected_entry_p);
+        Draw_Little_Arrow(owner.world, g_selected_entry_p);
 
         palette::Cycle_Palette_Color(g_cursor_box_color, 8, 32, 0, 40, 63, 8, 8);
     }
 
-    void __cdecl Display_All_Entry_Text(s_list_item_research* items) {
+    void Display_All_Entry_Text(const game::s_game_state& world, s_list_item_research* items) {
         s_list_item_research* current_item = items;
         s_list_item_research* end_item = items + 8;
 
         do {
-            TECH::Display_Entry_Text(current_item);
+            TECH::Display_Entry_Text(world, current_item);
             current_item++;
         } while (current_item != end_item);
     }
@@ -513,9 +515,10 @@ namespace TECH {
         return result;
     }
 
-    int16_t __cdecl Init_Entry_Data(s_list_item_research* entries, int32_t research_cost_offset) {
+    int16_t Init_Entry_Data(game::s_game& owner, s_list_item_research* entries, int32_t research_cost_offset) {
+        const auto& world = owner.world;
         char no_available_app_text[80];
-        JIM::Get_Text_Message("billtext.lbx", 62, no_available_app_text, sizeof(no_available_app_text));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 62, no_available_app_text, sizeof(no_available_app_text));
         int16_t valid_count = 0;
 
         s_list_item_research* item = entries;
@@ -524,8 +527,8 @@ namespace TECH {
 
             if (tech_field_id != 0) {
                 while (true) {
-                    if (MOX::cur_plyr_ptr->tech_fields[tech_field_id] == 2 &&
-                        MOX::cur_plyr_ptr->current_research_field != tech_field_id) {
+                    if (world.players.at(MOX::local_player.id).tech_fields[tech_field_id] == 2 &&
+                        world.players.at(MOX::local_player.id).current_research_field != tech_field_id) {
                         break;
                     }
                     tech_field_id = TECHDATA::technology_fields[tech_field_id].next_field_id;
@@ -542,8 +545,8 @@ namespace TECH {
                 int16_t* techs = TECHDATA::technology_fields[tech_field_id].tech;
                 for (int app_index = 0; app_index < 4; ++app_index) {
                     int16_t app_id = techs[app_index];
-                    if (MOX::cur_plyr_ptr->tech_applications[app_id] == TECH_RESEARCH_STATUS_AVAILABLE) {
-                        strlcpy(item->app_names[visible_app_count], Technology_Applications_Name(app_id, MOX::PLAYER_NUM), sizeof(item->app_names[visible_app_count]));
+                    if (world.players.at(MOX::local_player.id).tech_applications[app_id] == TECH_RESEARCH_STATUS_AVAILABLE) {
+                        strlcpy(item->app_names[visible_app_count], Technology_Applications_Name(world, app_id, MOX::local_player), sizeof(item->app_names[visible_app_count]));
                         item->app_ids[visible_app_count] = app_id;
                         item->app_click_field_ids[visible_app_count] = fields::Add_Hidden_Field(
                             item->x,
@@ -572,7 +575,7 @@ namespace TECH {
                 item->visible_app_count = visible_app_count;
             } else {
                 uint16_t app_id = Get_Hyper_Tech_App_ID(tech_field_id);
-                strlcpy(item->app_names[0], Technology_Applications_Name(app_id, MOX::PLAYER_NUM), sizeof(item->app_names[0]));
+                strlcpy(item->app_names[0], Technology_Applications_Name(world, app_id, MOX::local_player), sizeof(item->app_names[0]));
                 item->app_ids[0] = Get_Hyper_Tech_App_ID(tech_field_id);
                 item->app_click_field_ids[0] = fields::Add_Hidden_Field(
                     item->x,
@@ -586,7 +589,7 @@ namespace TECH {
 
             item->tech_field_id = tech_field_id;
 
-            int32_t cost = COLCALC::Player_Research_Cost(MOX::cur_plyr_ptr, tech_field_id) - research_cost_offset;
+            int32_t cost = COLCALC::Player_Research_Cost(&world.players.at(MOX::local_player.id), tech_field_id) - research_cost_offset;
             if (cost < 0) {
                 cost = 0;
             }
@@ -612,12 +615,12 @@ namespace TECH {
         return valid_count;
     }
 
-    void __cdecl Display_Entry_Text(s_list_item_research* item) {
+    void Display_Entry_Text(const game::s_game_state& world, s_list_item_research* item) {
         if (item == nullptr || item->tech_field_id == 0) {
             return;
         }
 
-        bool is_current_field = (static_cast<uint8_t>(MOX::cur_plyr_ptr->current_research_field) == item->tech_field_id);
+        bool is_current_field = (static_cast<uint8_t>(world.players.at(MOX::local_player.id).current_research_field) == item->tech_field_id);
 
         s_colors* color;
         if (is_current_field) {
@@ -634,7 +637,7 @@ namespace TECH {
 
         bool is_creative = false;
         if (is_current_field) {
-            if (MOX::cur_plyr_ptr->traits[TRAIT_CREATIVE] == 1) {
+            if (world.players.at(MOX::local_player.id).traits[TRAIT_CREATIVE] == 1) {
                 is_creative = true;
             } else {
                 int16_t tid = item->tech_field_id;
@@ -652,7 +655,7 @@ namespace TECH {
                 if (is_creative) {
                     app_color = &TECH::tech_color[2];
                 } else {
-                    uint8_t cur_app = static_cast<uint8_t>(MOX::cur_plyr_ptr->current_research_application);
+                    uint8_t cur_app = static_cast<uint8_t>(world.players.at(MOX::local_player.id).current_research_application);
                     if (strcasecmp(item->app_names[i], TECHDATA::technology_applications[cur_app].name) == 0) {
                         app_color = &TECH::tech_color[2];
                     }
@@ -666,7 +669,7 @@ namespace TECH {
         } while (i < item->visible_app_count);
     }
 
-    void __cdecl Draw_Little_Arrow(s_list_item_research* entry) {
+    void Draw_Little_Arrow(const game::s_game_state& world, s_list_item_research* entry) {
         if (entry == nullptr) {
             return;
         }
@@ -683,7 +686,7 @@ namespace TECH {
         int16_t i = entry->selected_app_index;
         int16_t upper_bound = i + 1;
 
-        if (MOX::player[MOX::PLAYER_NUM].traits[TRAIT_CREATIVE] == 1 ||
+        if (world.players.at(MOX::local_player.id).traits[TRAIT_CREATIVE] == 1 ||
             tech_id == 0x37 ||
             tech_id == 0x39 ||
             tech_id == 0x1D ||
@@ -710,7 +713,7 @@ namespace TECH {
         }
     }
 
-    void __cdecl Draw_Application_Description(int32_t unused_x, uint16_t app_idx) {
+    void Draw_Application_Description(game::s_game& owner, int32_t unused_x, uint16_t app_idx) {
         char text_buffer[80];
         char lbx_name[20];
         char cost_str[20];
@@ -727,8 +730,8 @@ namespace TECH {
         TEXTBOX::Get_Help_Lbx_Name(lbx_name, sizeof(lbx_name));
         s_help_record* loaded_data = (s_help_record*)farload::Far_Reload_Data(lbx_name, 0, out_buffer, app_idx, 1, sizeof(s_help_record));
 
-        int32_t cost = New_Get_Tech_Cost(app_idx, 1, MOX::PLAYER_NUM);
-        JIM::Get_Text_Message("billtext.lbx", 0x3D, text_buffer, sizeof(text_buffer));
+        int32_t cost = New_Get_Tech_Cost(owner.world, app_idx, 1, MOX::local_player);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x3D, text_buffer, sizeof(text_buffer));
 
         snprintf(cost_str, sizeof(cost_str), "%i", cost);
         strlcat(text_buffer, cost_str, sizeof(text_buffer));
@@ -766,7 +769,7 @@ namespace TECH {
             "2%s",
             loaded_data->body,
             text_buffer);
-        TEXTBOX::Text_Box(loaded_data->title, desc_buffer);
+        TEXTBOX::Text_Box(owner, loaded_data->title, desc_buffer);
 
         allocate::Pop_Block(MOX::screen_seg);
         fields::Activate_Auto_Function();
@@ -774,7 +777,7 @@ namespace TECH {
         fields::Enable_Draw_All_Fields();
     }
 
-    int16_t __cdecl _Tech_List(s_list_item_research* entry, uint8_t is_change_mode) {
+    int16_t _Tech_List(game::s_game& owner, s_list_item_research* entry, uint8_t is_change_mode) {
         char msg_buf[80];
         char title_buf[32];
         s_animation_header* win_bg_1;
@@ -794,23 +797,23 @@ namespace TECH {
         s_animation_header* pic_00;
         int16_t input;
 
-        RUSS::Mox_Update();
-        JIM::Get_Text_Message("billtext.lbx", 0x3F, msg_buf, sizeof(msg_buf));
-        JIM::Get_Text_Message("billtext.lbx", 0x40, tech_group_names[0], sizeof(tech_group_names[0]));
-        JIM::Get_Text_Message("billtext.lbx", 0x41, tech_group_names[1], sizeof(tech_group_names[0]));
-        RUSS::Mox_Update();
-        JIM::Get_Text_Message("billtext.lbx", 0x42, tech_group_names[2], sizeof(tech_group_names[0]));
-        JIM::Get_Text_Message("billtext.lbx", 0x43, tech_group_names[3], sizeof(tech_group_names[0]));
-        RUSS::Mox_Update();
-        JIM::Get_Text_Message("billtext.lbx", 0x44, tech_group_names[4], sizeof(tech_group_names[0]));
-        JIM::Get_Text_Message("billtext.lbx", 0x45, tech_group_names[5], sizeof(tech_group_names[0]));
-        RUSS::Mox_Update();
-        JIM::Get_Text_Message("billtext.lbx", 0x46, tech_group_names[6], sizeof(tech_group_names[0]));
-        JIM::Get_Text_Message("billtext.lbx", 0x47, tech_group_names[7], sizeof(tech_group_names[0]));
-        RUSS::Mox_Update();
-        JIM::Get_Text_Message("billtext.lbx", 0x48, tech_group_names[8], sizeof(tech_group_names[0]));
-        JIM::Get_Text_Message("billtext.lbx", 0x49, tech_group_names[9], sizeof(tech_group_names[0]));
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x3F, msg_buf, sizeof(msg_buf));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x40, tech_group_names[0], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x41, tech_group_names[1], sizeof(tech_group_names[0]));
+        RUSS::Mox_Update(owner);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x42, tech_group_names[2], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x43, tech_group_names[3], sizeof(tech_group_names[0]));
+        RUSS::Mox_Update(owner);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x44, tech_group_names[4], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x45, tech_group_names[5], sizeof(tech_group_names[0]));
+        RUSS::Mox_Update(owner);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x46, tech_group_names[6], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x47, tech_group_names[7], sizeof(tech_group_names[0]));
+        RUSS::Mox_Update(owner);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x48, tech_group_names[8], sizeof(tech_group_names[0]));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x49, tech_group_names[9], sizeof(tech_group_names[0]));
+        RUSS::Mox_Update(owner);
 
         MOX2::Get_Auto_Function(auto_funcs);
         allocate::Push_Block(MOX::screen_seg);
@@ -820,17 +823,17 @@ namespace TECH {
         if (is_change_mode == 1) {
             win_bg_1 = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x17, MOX::screen_seg);
             win_bg_2 = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x18, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             pic = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x19, MOX::screen_seg);
             pic_00 = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x1A, MOX::screen_seg);
         } else {
             win_bg_1 = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x09, MOX::screen_seg);
             win_bg_2 = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x0A, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             pic = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x0B, MOX::screen_seg);
             pic_00 = (s_animation_header*)farload::Far_Reload_Next("TECHSEL.LBX", 0x0C, MOX::screen_seg);
         }
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         g_tech_list_header.items = (s_list_item*)allocate::Allocate_Next_Block(MOX::screen_seg, 0x33E0);
         win_x = entry->list_win_x;
@@ -855,7 +858,7 @@ namespace TECH {
             }
         }
 
-        Get_Group_List(&g_tech_list_header, entry->id);
+        Get_Group_List(owner.world, &g_tech_list_header, entry->id);
         LIST::Init_List_Data(&g_tech_list_header);
 
         button_1_id = fields::Add_Button_Field(win_x + 0xF7, 0x4D, "", pic, "", 0);
@@ -880,11 +883,11 @@ namespace TECH {
             fonts::Set_Font_Style(4, tech_color);
             fonts::Print_Centered(text_x, 0x2F, title_buf);
 
-            LIST::Display_List_Page(&g_tech_list_header);
+            LIST::Display_List_Page(owner, &g_tech_list_header);
             video::Copy_Off_To_Back();
             LIST::Set_List_Up_Down_Field_Drawing(&g_tech_list_header, button_1_id, button_2_id);
 
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             timer::Mark_Time();
 
             fields::Clear_Fields_Above(clear_field);
@@ -896,7 +899,7 @@ namespace TECH {
             timer::Release_Time(4);
 
             while (true) {
-                input = fields::Get_Input();
+                input = fields::Get_Input(owner);
                 if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
                     break;
                 }
@@ -916,8 +919,8 @@ namespace TECH {
                     }
                 } else if (input == 0 || input == -hidden_field_1) {
                     timer::Mark_Time();
-                    Draw_Tech_List();
-                    RUSS::Mox_Sync_Update();
+                    Draw_Tech_List(owner);
+                    RUSS::Mox_Sync_Update(owner);
                     timer::Release_Time(4);
                     continue;
                 } else {
@@ -927,8 +930,8 @@ namespace TECH {
                         if (g_selected_list_entry_p != nullptr) {
                             uint8_t app_id = g_selected_list_entry_p->tech_app_ids[g_selected_list_entry_p->current_app_index];
                             if (app_id != 0) {
-                                LIST::Display_Selected_List_Text(&g_tech_list_header, g_selected_list_entry_p);
-                                Draw_Application_Description(0x119, app_id);
+                                LIST::Display_Selected_List_Text(owner, &g_tech_list_header, g_selected_list_entry_p);
+                                Draw_Application_Description(owner, 0x119, app_id);
                                 break;
                             }
                         }
@@ -940,7 +943,7 @@ namespace TECH {
                 if (match_val == hidden_field_1) {
                     animate::Draw(win_x + 0xBB, 0x1B2, win_bg_2);
                     timer::Mark_Time();
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                     timer::Release_Time(4);
                     MOX2::Put_Auto_Function(auto_funcs);
                     FIELDSAV::Restore_Field_Stats(&tech_field_save);
@@ -950,36 +953,6 @@ namespace TECH {
                 }
             }
         }
-    }
-
-    /** Builds a star-and-roman-numeral planet name for technology text. */
-    void __cdecl Do_Get_Planet_Name(int16_t planet_idx, char* out_str, uint8_t localized_flag) {
-        char buffer[200];
-
-        strlcpy(buffer, " ", sizeof(buffer));
-
-        int16_t star_idx = MOX::planet[planet_idx].star_index;
-        char planet_num = HAROLD::Planet_Number(planet_idx);
-
-        const char* numeral_str;
-        if (localized_flag == 0) {
-            numeral_str = MOX::roman_literals[planet_num + 1];
-        } else {
-            numeral_str = MOX::roman_literals[planet_num + 1];
-            if (strcmp(numeral_str, "I") == 0) {
-                numeral_str = HAROLD::H_Message(0xa0);
-            }
-        }
-
-        s_star_data* star = &MOX::star[star_idx];
-
-        snprintf(buffer, sizeof(buffer), "%s %s", star->name, numeral_str);
-
-        if (strlen(buffer) > 30) {
-            buffer[30] = '\0';
-        }
-
-        strlcpy(out_str, buffer, 31);
     }
 
     int16_t __cdecl Get_Hyper_Tech_App_ID(int16_t tech_id) {
@@ -1014,32 +987,32 @@ namespace TECH {
         return hyper_field_name_buffer;
     }
 
-    int32_t __cdecl New_Get_Tech_Cost(int16_t id, uint8_t is_tech_app, int16_t player_idx) {
+    int32_t New_Get_Tech_Cost(const game::s_game_state& world, int16_t id, uint8_t is_tech_app, game::id_player player) {
         int16_t tech_field_id;
         if (is_tech_app != 0) {
             tech_field_id = TECHDATA::technology_applications[id].tech_field_id;
         } else {
             tech_field_id = id;
         }
-        return COLCALC::Player_Research_Cost(&MOX::player[player_idx], tech_field_id);
+        return COLCALC::Player_Research_Cost(&world.players.at(player.id), tech_field_id);
     }
 
-    void __cdecl Get_Group_List(s_list_state* state, int16_t group_idx) {
+    void Get_Group_List(const game::s_game_state& world, s_list_state* state, int16_t group_idx) {
         uint8_t num_items = 0;
         s_list_item* item = state->items;
         uint16_t u_group_idx = static_cast<uint16_t>(group_idx);
         int16_t field_id = static_cast<int8_t>(MOX::first_field_in_group[u_group_idx]);
 
         while (field_id != 0) {
-            uint8_t status = MOX::cur_plyr_ptr->tech_fields[field_id];
+            uint8_t status = world.players.at(MOX::local_player.id).tech_fields[field_id];
             item->group_id = static_cast<uint8_t>(field_id);
 
             strlcpy(item->group_name, Technology_Fields_Name(static_cast<uint16_t>(field_id)), sizeof(item->group_name));
 
-            if (MOX::cur_plyr_ptr->current_research_field == field_id) {
+            if (world.players.at(MOX::local_player.id).current_research_field == field_id) {
                 status = 4;
             } else if (field_id >= TECH_FIELD_BIOLOGY &&
-                MOX::cur_plyr_ptr->hyper_advanced_tech[field_id - TECH_FIELD_BIOLOGY] > 20) {
+                world.players.at(MOX::local_player.id).hyper_advanced_tech[field_id - TECH_FIELD_BIOLOGY] > 20) {
                 status = 3;
             }
 
@@ -1048,7 +1021,7 @@ namespace TECH {
                     for (int i = 0; i < 4; ++i) {
                         int16_t tech_id = TECHDATA::technology_fields[field_id].tech[i];
 
-                        if (MOX::cur_plyr_ptr->tech_applications[tech_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                        if (world.players.at(MOX::local_player.id).tech_applications[tech_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                             status = 1;
                             break;
                         }
@@ -1065,7 +1038,7 @@ namespace TECH {
                         const int16_t tech_id = selectable_hyper_field ? Get_Hyper_Tech_App_ID(field_id) :
                             TECHDATA::technology_fields[field_id].tech[i];
 
-                        uint8_t app_status = MOX::cur_plyr_ptr->tech_applications[tech_id];
+                        uint8_t app_status = world.players.at(MOX::local_player.id).tech_applications[tech_id];
                         if (selectable_hyper_field && app_status == TECH_RESEARCH_STATUS_UNAVAILABLE) {
                             app_status = TECH_RESEARCH_STATUS_AVAILABLE;
                         }
@@ -1098,7 +1071,7 @@ namespace TECH {
         state->num_items = num_items;
     }
 
-    void __cdecl Draw_Tech_List() {
+    void __cdecl Draw_Tech_List(game::s_game& owner) {
         int16_t input = fields::Scan_Input();
         if (input > 0) {
             LIST::Set_Selected_List_Entry(&g_tech_list_header, input);
@@ -1106,18 +1079,19 @@ namespace TECH {
 
         g_selected_list_entry_p = LIST::Get_Selected_List_Entry(&g_tech_list_header);
 
-        LIST::Display_Selected_List_Text_For_Tech_List(&g_tech_list_header, g_selected_list_entry_p);
+        LIST::Display_Selected_List_Text_For_Tech_List(owner, &g_tech_list_header, g_selected_list_entry_p);
 
         palette::Cycle_Palette_Color(g_cursor_box_color, 8, 32, 0, 40, 63, 8, 8);
     }
 
-    char* __cdecl Technology_Applications_Name(int16_t tech_app_id, int16_t player_idx) {
+    char* Technology_Applications_Name(const game::s_game_state& world, int16_t tech_app_id, game::id_player player) {
         if (tech_app_id < TECH_APP_BIOLOGY) {
             return TECHDATA::technology_applications[tech_app_id].name;
         }
 
+        if (player.id >= MAX_PLAYERS) return TECHDATA::technology_applications[tech_app_id].name;
         uint16_t hyper_tech =
-            static_cast<uint16_t>(MOX::player[player_idx].hyper_advanced_tech[tech_app_id - TECH_APP_BIOLOGY]) + 1;
+            static_cast<uint16_t>(world.players[player.id].hyper_advanced_tech[tech_app_id - TECH_APP_BIOLOGY]) + 1;
 
         strlcpy(MOX::temp_string_buf, TECHDATA::technology_applications[tech_app_id].name, sizeof(MOX::temp_string_buf));
         strlcat(MOX::temp_string_buf, " ", sizeof(MOX::temp_string_buf));
@@ -1151,26 +1125,26 @@ namespace TECH {
         }
     }
 
-    void __cdecl Tech_Change() {
+    void Tech_Change(game::s_game& owner) {
         allocate::Allocate_First_Block(MOX::screen_seg, 4);
         video::Set_Page_Off();
         fields::Draw_Visible_Fields();
         video::Copy_Off_To_Back();
-        int8_t previous_field = MOX::player[MOX::PLAYER_NUM].current_research_field;
-        _Tech_Select(1);
-        if (MOX::player[MOX::PLAYER_NUM].current_research_field != previous_field) {
-            MOX::player[MOX::PLAYER_NUM].research_breakthrough = 0;
+        int8_t previous_field = owner.world.players.at(MOX::local_player.id).current_research_field;
+        _Tech_Select(owner, 1);
+        if (owner.world.players.at(MOX::local_player.id).current_research_field != previous_field) {
+            owner.world.players.at(MOX::local_player.id).research_breakthrough = 0;
         }
         MOX::current_screen = MOX::return_screen;
     }
 
-    void __cdecl Reset_Screen() {
+    void Reset_Screen(game::s_game& owner) {
         palette::Restore_Palette();
         BILL::Turn_Off_Palettes(0, 0xff);
         palette::Clear_Palette_Changes(0, 0xff);
         fields::Deactivate_Help_List();
         COLONY::Reset_Mouse_Picture();
         file_ani::Reset_File_Animation_Buffer();
-        JIM::Play_Background_Music();
+        JIM::Play_Background_Music(owner);
     }
 } // namespace TECH

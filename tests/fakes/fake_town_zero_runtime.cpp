@@ -1,32 +1,29 @@
 #include "pch.h"
-
-namespace {
-    s_colony colonies[1];
-    s_player players[1];
-}
+#include "../fixtures/colony_roster.h"
 
 namespace TEST_TOWN_ZERO {
-    void Reset_() {
-        memset(colonies, 0, sizeof(colonies));
-        memset(players, 0, sizeof(players));
-        colonies[0].owner = 0;
-        colonies[0].planet = 0;
+    void Reset_(game::s_game_state& world) {
+        test_colonies::Reset(world, 1);
+        world.players = ::player_roster::Make_Roster();
+        auto& colony = test_colonies::Record(0, world);
+        colony.owner = legacy_world::Decode_Player_Slot(0);
+        colony.planet_id = game::id_planet{0};
     }
 }
 
 namespace MOX {
-    s_colony* colony = colonies;
-    s_player* player = players;
+
 }
 
 namespace ERICNET {
-    void __cdecl Remove_Building(int16_t colony_idx, int16_t building_idx) {
-        MOX::colony[colony_idx].buildings[building_idx] = 0;
+    void Remove_Building(game::s_game& owner, game::id_colony id, int16_t building_idx) {
+        auto& state = owner.world;
+        state.colonies.at(id).buildings[building_idx] = 0;
     }
 }
 
 namespace game_random {
-    uint32_t __cdecl Random(uint32_t) {
+    uint32_t Random(game::s_game_state&, uint32_t) {
         return 1;
     }
 }

@@ -2,6 +2,7 @@
 
 struct s_animation_header;
 struct s_colors;
+namespace game { struct s_game; }
 
 typedef struct s_list_item s_list_item, *Ps_list_item;
 
@@ -41,7 +42,7 @@ struct s_list_state {
     uint8_t cur_page;
     uint8_t group_font;
     uint8_t item_font;
-    void* draw_app_cb;
+    void (*draw_app_cb)(game::s_game&, int16_t, int16_t, uint8_t);
     uint8_t app_x_offset;
     uint8_t marker_color;
     struct s_colors* active_color;
@@ -50,13 +51,11 @@ struct s_list_state {
 };
 
 namespace LIST {
-    using draw_app_fn = void (*)(int16_t, int16_t, uint8_t);
-
     /**
      * Draws every item on the current page.
      * @param state List pagination and drawing state.
      */
-    void __cdecl Display_List_Page(s_list_state* state);
+    void Display_List_Page(game::s_game& owner, s_list_state* state);
 
     /**
      * Positions selected_item at the first entry on the current page.
@@ -69,7 +68,7 @@ namespace LIST {
      * @param state List drawing state.
      * @param item Item to render.
      */
-    void __cdecl Display_List_Text(s_list_state* state, s_list_item* item);
+    void Display_List_Text(game::s_game& owner, s_list_state* state, s_list_item* item);
 
     /**
      * Creates hidden fields for the items on the current page.
@@ -121,7 +120,7 @@ namespace LIST {
      * @param state List drawing state.
      * @param item Selected item to render.
      */
-    void __cdecl Display_Selected_List_Text(s_list_state* state, s_list_item* item);
+    void Display_Selected_List_Text(game::s_game& owner, s_list_state* state, s_list_item* item);
 
     /**
      * Moves the current page so the target item becomes visible.
@@ -142,5 +141,5 @@ namespace LIST {
      * @param list_state Tech-list drawing state.
      * @param item Selected item to render.
      */
-    void __cdecl Display_Selected_List_Text_For_Tech_List(s_list_state* list_state, s_list_item* item);
+    void Display_Selected_List_Text_For_Tech_List(game::s_game& owner, s_list_state* list_state, s_list_item* item);
 } // namespace LIST

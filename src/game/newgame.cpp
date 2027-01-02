@@ -43,20 +43,18 @@ namespace NEWGAME {
 
     } // namespace
 
-    int16_t __cdecl Newgame_Screen(void) {
+    int16_t Newgame_Screen(game::s_game& owner) {
+        auto& world = owner.world;
         memcpy(NEWGAME::color_ken.colors, "y{z|||||", sizeof(NEWGAME::color_ken.colors));
 
-        struct_::Clear_Structure(MOX::star, MAX_STARS * sizeof(*MOX::star));
-        struct_::Clear_Structure(MOX::planet, MAX_PLANETS * sizeof(*MOX::planet));
-        struct_::Clear_Structure(MOX::colony, MAX_COLONIES * sizeof(*MOX::colony));
-        struct_::Clear_Structure(MOX::ship, MAX_SHIPS * sizeof(*MOX::ship));
-        struct_::Clear_Structure(MOX::player, MAX_PLAYERS * sizeof(*MOX::player));
-        struct_::Clear_Structure(MOX::leaders, MAX_LEADERS * sizeof(*MOX::leaders));
+        auto draft = std::make_unique<game::s_game_state>();
+        draft->random_seed = world.random_seed;
+        world = std::move(*draft);
 
         int16_t result = 0;
 
         mouse::Set_Mouse_List(&COLGCBT::mouse_list_blank, 1);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         fonts::Load_Palette(9, 0, 0xff);
 
         if (MOX::game_type == 0 || MOX::game_type == 1) {
@@ -64,7 +62,7 @@ namespace NEWGAME {
             memset(RACESEL::race_flag, 0, sizeof(RACESEL::race_flag));
         }
 
-        NEWGAME::Reload_Newgame_Screen();
+        NEWGAME::Reload_Newgame_Screen(owner);
         NEWGAME::Globals_To_Temps();
         NEWGAME::Update_Fields();
 
@@ -78,11 +76,11 @@ namespace NEWGAME {
         palette::Clear_Palette_Changes(0, 0xff);
 
         bool exit_screen = false;
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
         while (!exit_screen) {
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
             FAKEBUTS::Evaluate_Click_Thru_Fields(input);
 
             if (input == NEWGAME::fields[6] || input == NEWGAME::fields[7]) {
@@ -101,12 +99,12 @@ namespace NEWGAME {
                     result = 1;
                     exit_screen = true;
                 } else {
-                    result = RACESEL::Race_Selection_Screen(MOX::player);
+                    result = RACESEL::Race_Selection_Screen(owner, world.players.data());
                     if (result == 1) {
-                        MOX::player->objectives = 100 /* 0x64 */;
+                        world.players.data()->objectives = 100 /* 0x64 */;
                         exit_screen = true;
                     } else {
-                        NEWGAME::Reload_Newgame_Screen();
+                        NEWGAME::Reload_Newgame_Screen(owner);
                         video::Set_Refresh_Stencil();
                         COLONY::full_draw = 1;
                         NEWGAME::Globals_To_Temps();
@@ -121,7 +119,7 @@ namespace NEWGAME {
                 fonts::Set_Font_Style(3, &NEWGAME::color_ken);
                 NEWGAME::Draw_Newgame_Screen();
                 fonts::Set_Font_Style(3, &NEWGAME::color_ken);
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
         }
 
@@ -145,9 +143,9 @@ namespace NEWGAME {
         return result;
     }
 
-    void __cdecl Reload_Newgame_Screen() {
+    void Reload_Newgame_Screen(game::s_game& owner) {
         background_seg = (s_animation_header*)farload::Far_Reload("RACEOPT.LBX", 0, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         int16_t index = 0;
         for (int i = 0; i < GALAXY_AGE_COUNT; ++i) {
@@ -156,19 +154,19 @@ namespace NEWGAME {
         }
 
         index++;
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int i = 0; i < GAME_DIFFICULTY_COUNT; ++i) {
             difficulty_anims[i] = (s_animation_header*)farload::Far_Reload_Next(COLONY::NEWGAME_LBX, index + i, MOX::screen_seg);
         }
         index += GAME_DIFFICULTY_COUNT;
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int i = 0; i < GALAXY_SIZE_MAXIMUM; ++i) {
             gal_size_anims[i] = (s_animation_header*)farload::Far_Reload_Next(COLONY::NEWGAME_LBX, index + i, MOX::screen_seg);
         }
         index += GALAXY_SIZE_MAXIMUM;
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int i = 0; i < MAX_PLAYERS - 1; ++i) {
             num_players_anims[i] = (s_animation_header*)farload::Far_Reload_Next(COLONY::NEWGAME_LBX, index + i, MOX::screen_seg);
@@ -176,7 +174,7 @@ namespace NEWGAME {
         index += MAX_PLAYERS - 1;
         num_players_anims[NEW_GAME_PLAYER_COUNT_RANDOM] =
             (s_animation_header*)farload::Far_Reload_Next(COLONY::NEWGAME_LBX, NEW_GAME_RANDOM_PICTURE_ENTRY, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int i = 0; i < 3; ++i) {
             tech_level_anims[i] = (s_animation_header*)farload::Far_Reload_Next(COLONY::NEWGAME_LBX, index + i, MOX::screen_seg);
@@ -186,7 +184,7 @@ namespace NEWGAME {
             tech_level_anims[STARTING_CIVILIZATION_LEVEL_ADVANCED];
         tech_level_anims[NEW_GAME_CIVILIZATION_POST_WARP] =
             (s_animation_header*)farload::Far_Reload_Next(COLONY::NEWGAME_LBX, NEW_GAME_POST_WARP_PICTURE_ENTRY, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         anims[1] = (s_animation_header*)farload::Far_Reload_Next(COLONY::NEWGAME_LBX, (int32_t)index, MOX::screen_seg);
         anims[0] = (s_animation_header*)farload::Far_Reload_Next(COLONY::NEWGAME_LBX, (int32_t)index + 1, MOX::screen_seg);
@@ -196,7 +194,7 @@ namespace NEWGAME {
         anims[6] = (s_animation_header*)farload::Far_Reload_Next(COLONY::NEWGAME_LBX, (int32_t)index + 5, MOX::screen_seg);
         anims[5] = (s_animation_header*)farload::Far_Reload_Next(COLONY::NEWGAME_LBX, (int32_t)index + 6, MOX::screen_seg);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         Load_New_Game_Strings();
     }
 

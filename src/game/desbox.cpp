@@ -52,7 +52,7 @@ namespace DESBOX {
     const char s_space[] = "\x1b";     // fmtpara color-attribute control byte; not a printable space.
     const char s__00551120[] = "\x1b"; // fmtpara color-attribute control byte reused as a non-printing field label.
 
-    int16_t __cdecl Special_System_Choices() {
+    int16_t Special_System_Choices(const game::s_game_state& world) {
         memset(MOX::design->replacement_item_unlocked, 0, sizeof(MOX::design->replacement_item_unlocked));
 
         const int16_t replacement_slot = MOX::design_screen_replacement_slot;
@@ -71,7 +71,7 @@ namespace DESBOX {
             }
 
             uint16_t tech_app_id = TECHDATA::specials[i].tech_app_id;
-            if (MOX::player[MOX::PLAYER_NUM].tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+            if (world.players.at(MOX::local_player.id).tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                 MOX::design_choice_items[MOX::scroll_bar->total_rows] = (short)i;
                 MOX::scroll_bar->total_rows++;
             }
@@ -97,7 +97,7 @@ namespace DESBOX {
                 uint16_t tech_app_id = TECHDATA::specials[choice_special_idx].tech_app_id;
 
                 int category = DESIGN::Miniaturization_Category(tech_app_id);
-                int16_t tech_level = DESIGN::Tech_Level(MOX::PLAYER_NUM, tech_app_id);
+                int16_t tech_level = DESIGN::Tech_Level(world, MOX::local_player, tech_app_id);
 
                 int16_t base_space = TECHDATA::specials[choice_special_idx].space_per_ship_type[MOX::design->ship_size];
                 int space_required = DESIGN::Space_Given_M_Level(base_space, tech_level, category);
@@ -117,7 +117,7 @@ namespace DESBOX {
         return valid_choice_count;
     }
 
-    void __cdecl Special_Systems_Box() {
+    void Special_Systems_Box(game::s_game& owner) {
         char msg42[120];
         char msg41[200];
         char msg42_base[200];
@@ -150,9 +150,9 @@ namespace DESBOX {
         MOX::scroll_bar->type = 2;
         MOX::scroll_bar->row_step = 1;
 
-        Draw_Darkened_Design_Screen();
+        Draw_Darkened_Design_Screen(owner);
         redraw_warning = 1;
-        Special_System_Choices();
+        Special_System_Choices(owner.world);
 
         MOX::scroll_bar->thumb_height_px = SCROLL::Get_Vertical_Scroll_Bar_Height(MOX::scroll_bar);
         Set_Up_Special_System_Scroll_Bar();
@@ -166,7 +166,7 @@ namespace DESBOX {
         done = 0;
 
         while (done == 0) {
-            input_field = fields::Get_Input();
+            input_field = fields::Get_Input(owner);
             scanned_field = fields::Scan_Input();
             field_item_scanned = -1;
 
@@ -200,7 +200,7 @@ namespace DESBOX {
 
                             if (MOX::design_choice_items[item_idx] != 4) {
                                 int16_t m_cat = DESIGN::Miniaturization_Category(TECHDATA::specials[MOX::design_choice_items[item_idx]].tech_app_id);
-                                int16_t t_level = DESIGN::Tech_Level(MOX::PLAYER_NUM, TECHDATA::specials[MOX::design_choice_items[item_idx]].tech_app_id);
+                                int16_t t_level = DESIGN::Tech_Level(owner.world, MOX::local_player, TECHDATA::specials[MOX::design_choice_items[item_idx]].tech_app_id);
                                 DESIGN::Space_Given_M_Level(TECHDATA::specials[MOX::design_choice_items[item_idx]].space_per_ship_type[MOX::design->ship_size], t_level, (int8_t)m_cat);
                             }
 
@@ -225,23 +225,23 @@ namespace DESBOX {
                                         const char* article_excl = MISC::Is_Vowel(name_excl[0]) ? "an" : "a";
                                         snprintf(msg42, sizeof(msg42), msg43_base, article_excl, name_excl, article_item, name_item);
                                     }
-                                    GENDRAW::Warning_Box(msg42);
+                                    GENDRAW::Warning_Box(owner, msg42);
                                     redraw_warning = 1;
                                 }
                             } else {
                                 MISC::Get_LBX_Message(0x41, msg41);
                                 snprintf(msg42, sizeof(msg42), msg41, TECHDATA::specials[MOX::design_choice_items[item_idx]].name);
-                                GENDRAW::Warning_Box(msg42);
+                                GENDRAW::Warning_Box(owner, msg42);
                                 redraw_warning = 1;
                             }
                         }
                     } else if (input_field == -field) {
                         int16_t item_id = MOX::design_choice_items[item_idx];
                         if (item_id <= 0) {
-                            TEXTBOX::Draw_Help_Entry(691);
+                            TEXTBOX::Draw_Help_Entry(owner, 691);
                         } else {
                             EVANHELP::Get_Application_Description(desc, sizeof(desc), TECHDATA::specials[item_id].tech_app_id);
-                            TEXTBOX::Text_Box(TECHDATA::specials[item_id].name, desc);
+                            TEXTBOX::Text_Box(owner, TECHDATA::specials[item_id].name, desc);
                         }
                     }
 
@@ -264,9 +264,9 @@ namespace DESBOX {
             if (btn1 == input_field || btn2 == input_field) {
                 done = 1;
             } else if (input_field == -btn1) {
-                TEXTBOX::Draw_Help_Entry(689);
+                TEXTBOX::Draw_Help_Entry(owner, 689);
             } else if (input_field == -btn2) {
-                TEXTBOX::Draw_Help_Entry(687);
+                TEXTBOX::Draw_Help_Entry(owner, 687);
             }
 
             fields::Clear_Fields();
@@ -274,18 +274,18 @@ namespace DESBOX {
 
             if (done == 0) {
                 if (redraw_warning == 0 && redraw_bg != 0) {
-                    Redraw_Main_Design_Screen_To_Background();
+                    Redraw_Main_Design_Screen_To_Background(owner);
                     redraw_bg = 0;
                 }
 
                 if (done == 0) {
                     video::Set_Page_Off();
-                    Draw_Special_Systems_Replacement_Box();
+                    Draw_Special_Systems_Replacement_Box(owner);
 
                     if (redraw_warning != 0) {
                         redraw_warning = 0;
                     } else {
-                        RUSS::Mox_Sync_Update();
+                        RUSS::Mox_Sync_Update(owner);
                     }
                 }
             }
@@ -298,10 +298,10 @@ namespace DESBOX {
         allocate::Pop_Block(MOX::global_data_seg);
         MOX::current_screen = SCREEN_DESIGN;
 
-        DESIGN::Update_Calculated_Design_Data(MOX::PLAYER_NUM);
+        DESIGN::Update_Calculated_Design_Data(owner.world, MOX::local_player);
         fields::Clear_Fields();
     }
-    void __cdecl Add_Replacement_Weapon_Fields(int16_t* cancel_btn_field, int16_t* screen_field) {
+    void Add_Replacement_Weapon_Fields(const game::s_game_state& world, int16_t* cancel_btn_field, int16_t* screen_field) {
         int16_t mod_fields[WEAPON_MOD_COUNT] = {0};
         int16_t mod_xs[WEAPON_MOD_COUNT] = {0};
         int16_t mod_ys[WEAPON_MOD_COUNT] = {0};
@@ -439,7 +439,7 @@ namespace DESBOX {
                 int16_t needs_racks = DESIGN::Weapon_Needs_Racks(weapon_idx);
 
                 if (needs_racks) {
-                    DESIGN::Weapon_Space(MOX::PLAYER_NUM, weapon_idx, 1, weapon_replacement_arcs, DESIGN::Missile_Rack_Quantity(i), weapon_replacement_mods);
+                    DESIGN::Weapon_Space(world, factions::From_Player(MOX::local_player), weapon_idx, 1, weapon_replacement_arcs, DESIGN::Missile_Rack_Quantity(i), weapon_replacement_mods);
                     int16_t rx = replacement_box_base_x + 0x77;
                     int16_t ry = replacement_box_base_y + rack_y_offset + 0x54;
                     MOX::weapon_rack_field[i] = fields::Add_Hidden_Field(
@@ -454,7 +454,7 @@ namespace DESBOX {
                     if (field_item_chosen > -1 && type == 0) {
                         int16_t rx = replacement_box_base_x + 0x77;
                         int16_t ry = replacement_box_base_y + arc_y_offset + 0x54;
-                        New_Arc_Space((uint8_t)i);
+                        New_Arc_Space(world, (uint8_t)i);
                         MOX::weapon_arc_field[i] = fields::Add_Hidden_Field(
                             rx,
                             ry,
@@ -481,7 +481,7 @@ namespace DESBOX {
             s__00551100,
             0x29);
 
-        Valid_Modifications(valid_mods);
+        Valid_Modifications(world, valid_mods);
         Get_Weapon_Mod_Field_XYs(mod_fields, mod_xs, mod_ys);
 
         int16_t mods_base_y = replacement_box_base_y + total_top_mid_h;
@@ -597,13 +597,14 @@ namespace DESBOX {
         return result;
     }
 
-    void __cdecl Update_Weapon_Replacement(int16_t* exit_flag, int16_t weapon_choice, int16_t slot_idx) {
+    void Update_Weapon_Replacement(game::s_game& owner, int16_t* exit_flag, int16_t weapon_choice, int16_t slot_idx) {
+        const auto& world = owner.world;
         char msg_buffer[80];
 
         if (weapon_choice == 0) {
             if (MOX::design->weapon_type[slot_idx] > 0) {
                 DESIGN::Clear_Weapon_Slot(slot_idx);
-                DESIGN::Update_Calculated_Design_Data(MOX::PLAYER_NUM);
+                DESIGN::Update_Calculated_Design_Data(world, MOX::local_player);
             }
             MOX::current_screen = SCREEN_DESIGN;
             *exit_flag = 1;
@@ -611,7 +612,7 @@ namespace DESBOX {
         }
 
         if (DESBOX::Weapon_Choice_Valid(msg_buffer, sizeof(msg_buffer)) == 0) {
-            GENDRAW::Message_Box(msg_buffer);
+            GENDRAW::Message_Box(owner, msg_buffer);
             return;
         }
 
@@ -636,15 +637,15 @@ namespace DESBOX {
                 MOX::design->weapon_ammo[slot_idx] = 0;
             }
 
-            MOX::design->weapon_space[slot_idx] = DESIGN::Weapon_Space(
-                MOX::PLAYER_NUM,
+            MOX::design->weapon_space[slot_idx] = DESIGN::Weapon_Space(world,
+                factions::From_Player(MOX::local_player),
                 MOX::design->weapon_type[slot_idx],
                 MOX::design->weapon_count[slot_idx],
                 (uint16_t)MOX::design->weapon_firing_arc[slot_idx],
                 (uint16_t)MOX::design->weapon_ammo[slot_idx],
                 (uint16_t)MOX::design->weapon_specials[slot_idx]);
 
-            MOX::design->weapon_cost[slot_idx] = DESIGN::Weapon_Cost(
+            MOX::design->weapon_cost[slot_idx] = DESIGN::Weapon_Cost(world,
                 MOX::design->weapon_type[slot_idx],
                 MOX::design->weapon_count[slot_idx],
                 (int16_t)MOX::design->weapon_firing_arc[slot_idx],
@@ -665,13 +666,14 @@ namespace DESBOX {
                 }
             }
 
-            DESIGN::Update_Calculated_Design_Data(MOX::PLAYER_NUM);
+            DESIGN::Update_Calculated_Design_Data(world, MOX::local_player);
             MOX::current_screen = SCREEN_DESIGN;
             *exit_flag = 1;
         }
     }
 
-    void __cdecl Print_Weapon_Modification_Message(int16_t mod_idx) {
+    void Print_Weapon_Modification_Message(game::s_game& owner, int16_t mod_idx) {
+        const auto& world = owner.world;
         char message[200];
         char format[200];
 
@@ -682,7 +684,7 @@ namespace DESBOX {
         switch (mod_code) {
             case 0xF9: {
                 Weapon_Index(field_item_chosen);
-                int16_t space = static_cast<int16_t>(New_Mod_Space(static_cast<uint8_t>(mod_idx)));
+                int16_t space = static_cast<int16_t>(New_Mod_Space(world, static_cast<uint8_t>(mod_idx)));
                 MISC::Get_LBX_Message(0x3A, format);
                 snprintf(message, sizeof(message), format, TECHDATA::weapon_modifications[mod_idx].name, (MOX::design->space_used - MOX::design->hull_space) + space);
                 break;
@@ -690,7 +692,7 @@ namespace DESBOX {
             case 0xFA: {
                 int16_t wpn_idx = Weapon_Index(field_item_chosen);
                 uint16_t app_id = TECHDATA::weapons[wpn_idx].tech_app_id;
-                int16_t min_level = DESIGN::Miniaturization_Level(MOX::PLAYER_NUM, app_id);
+                int16_t min_level = DESIGN::Miniaturization_Level(world.players.at(MOX::local_player.id), app_id);
                 int16_t level_diff =
                     (int16_t)TECHDATA::weapon_modifications[mod_idx].level -
                     min_level;
@@ -726,7 +728,7 @@ namespace DESBOX {
         }
 
         if (message[0] != '\0') {
-            GENDRAW::Message_Box(message);
+            GENDRAW::Message_Box(owner, message);
         }
     }
 
@@ -751,7 +753,7 @@ namespace DESBOX {
         return result;
     }
 
-    void __cdecl Generic_Replacement_Box_Choices() {
+    void Generic_Replacement_Box_Choices(const game::s_game_state& world) {
         MOX::scroll_bar->total_rows = 1;
 
         memset(MOX::design_choice_items, 0, sizeof(MOX::design_choice_items));
@@ -762,7 +764,7 @@ namespace DESBOX {
             MOX::scroll_bar->total_rows = SHIELD_COUNT;
             for (int16_t idx = 0; idx < MOX::scroll_bar->total_rows; ++idx) {
                 // If it is the first item (basic shield) or it has been researched (tech status 3)
-                if (idx == 0 || MOX::player[MOX::PLAYER_NUM].tech_applications[TECHDATA::shields[idx].tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (idx == 0 || world.players.at(MOX::local_player.id).tech_applications[TECHDATA::shields[idx].tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     MOX::design_choice_items[idx] = idx;
                     MOX::design->replacement_item_unlocked[idx] = 1;
                 } else {
@@ -773,7 +775,7 @@ namespace DESBOX {
             MOX::scroll_bar->total_rows = COMPUTER_COUNT;
             for (int16_t idx = 0; idx < MOX::scroll_bar->total_rows; ++idx) {
                 // If it is the first item (basic computer) or it has been researched (tech status 3)
-                if (idx == 0 || MOX::player[MOX::PLAYER_NUM].tech_applications[TECHDATA::computers[idx].tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (idx == 0 || world.players.at(MOX::local_player.id).tech_applications[TECHDATA::computers[idx].tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     MOX::design_choice_items[idx] = idx;
                     MOX::design->replacement_item_unlocked[idx] = 1;
                 } else {
@@ -865,7 +867,7 @@ namespace DESBOX {
         *bg_field = fields::Add_Hidden_Field(0, 0, 639 /* 0x27f */, 479 /* 0x1df */, s__00551120, 41 /* 0x29 */);
     }
 
-    void __cdecl Draw_Generic_Replacement_Box_Help(int16_t input_field, int16_t clear_btn_field, int16_t ok_btn_field, int16_t box_field) {
+    void Draw_Generic_Replacement_Box_Help(game::s_game& owner, int16_t input_field, int16_t clear_btn_field, int16_t ok_btn_field, int16_t box_field) {
         int16_t help_id = -1;
 
         if (input_field + clear_btn_field == 0) {
@@ -889,7 +891,7 @@ namespace DESBOX {
         }
 
         if (help_id != -1) {
-            TEXTBOX::Draw_Help_Entry(help_id);
+            TEXTBOX::Draw_Help_Entry(owner, help_id);
             return;
         }
 
@@ -916,7 +918,7 @@ namespace DESBOX {
                 entry_id = 0x2b5;
             }
             if (entry_id != -1) {
-                TEXTBOX::Draw_Help_Entry(entry_id);
+                TEXTBOX::Draw_Help_Entry(owner, entry_id);
             }
             return;
         }
@@ -938,15 +940,15 @@ namespace DESBOX {
             strlcpy(title, name_ptr, sizeof(title));
 
             if (description[0] != '\0') {
-                TEXTBOX::Text_Box(title, description);
+                TEXTBOX::Text_Box(owner, title, description);
             }
         }
     }
 
-    void __cdecl Redraw_Main_Design_Screen_To_Background() {
+    void Redraw_Main_Design_Screen_To_Background(game::s_game& owner) {
         video::Set_Page_Off();
         graphics::Fill(0, 0, 639, 479, 0);
-        DESIGN::Draw_Design_Screen();
+        DESIGN::Draw_Design_Screen(owner);
         graphics::Reset_Window();
         video::Clip_Off();
         remap::Update_Glass_Remap_Colors();
@@ -978,7 +980,7 @@ namespace DESBOX {
         replacement_box_base_y = static_cast<int16_t>(base_y);
     }
 
-    int32_t __cdecl New_Mod_Space(uint8_t mod_bit_index) {
+    int32_t New_Mod_Space(const game::s_game_state& world, uint8_t mod_bit_index) {
         if (DESBOX::field_item_chosen <= -1) {
             return 0;
         }
@@ -995,8 +997,8 @@ namespace DESBOX {
         // Add the additional modification specified by the bit index
         mods_mask |= (1 << mod_bit_index);
 
-        return DESIGN::Weapon_Space(
-            MOX::PLAYER_NUM,
+        return DESIGN::Weapon_Space(world,
+            factions::From_Player(MOX::local_player),
             weapon_idx,
             1,
             DESBOX::weapon_replacement_arcs,
@@ -1004,7 +1006,7 @@ namespace DESBOX {
             mods_mask);
     }
 
-    void __cdecl Draw_Weapons_Replacement_Box() {
+    void Draw_Weapons_Replacement_Box(game::s_game& owner) {
         int16_t mid_box_height = animate::Get_Height(MOX::weapons_mid_box_seg);
 
         int16_t total_rows = MOX::scroll_bar->total_rows;
@@ -1029,7 +1031,7 @@ namespace DESBOX {
         graphics::Set_Window(replacement_box_base_x, current_y, 0x256, current_y + mid_box_height);
         video::Clip_On();
 
-        Print_Main_Weapon_Box(replacement_box_base_x + 0x16, current_y);
+        Print_Main_Weapon_Box(owner.world, replacement_box_base_x + 0x16, current_y);
 
         graphics::Reset_Window();
         video::Clip_Off();
@@ -1167,13 +1169,13 @@ namespace DESBOX {
         }
     }
 
-    int32_t __cdecl New_Arc_Space(uint8_t arc_index) {
+    int32_t New_Arc_Space(const game::s_game_state& world, uint8_t arc_index) {
         if (DESBOX::field_item_chosen > -1) {
             int16_t weapon_idx = DESBOX::Weapon_Index(DESBOX::field_item_chosen);
             uint16_t arc_mask = (uint16_t)(WEAPON_FIRING_ARC_FORWARD << arc_index);
 
-            return DESIGN::Weapon_Space(
-                MOX::PLAYER_NUM,
+            return DESIGN::Weapon_Space(world,
+                factions::From_Player(MOX::local_player),
                 weapon_idx,
                 1,
                 arc_mask,
@@ -1184,7 +1186,7 @@ namespace DESBOX {
         return 0;
     }
 
-    int16_t __cdecl Valid_Modifications(uint8_t* mod_status_list) {
+    int16_t Valid_Modifications(const game::s_game_state& world, uint8_t* mod_status_list) {
         int16_t valid_count = 0;
 
         memset(mod_status_list, 0, WEAPON_MOD_COUNT * sizeof(*mod_status_list));
@@ -1196,8 +1198,8 @@ namespace DESBOX {
             for (int16_t mod_idx = 1; mod_idx < WEAPON_MOD_COUNT; mod_idx++) {
                 if (mod_idx == WEAPON_MOD_EMISSIONS_GUIDANCE) {
                     if (TECHDATA::weapons[weapon_idx].type == WEAPON_TYPE_MISSILE &&
-                        MOX::player[MOX::PLAYER_NUM].tech_applications[TECH_APP_EMISSIONS_GUIDANCE_SYSTEM] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                        New_Mod_Space(static_cast<uint8_t>(mod_idx));
+                        world.players.at(MOX::local_player.id).tech_applications[TECH_APP_EMISSIONS_GUIDANCE_SYSTEM] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                        New_Mod_Space(world, static_cast<uint8_t>(mod_idx));
                         valid_count++;
                         mod_status_list[mod_idx] = 1;
                     } else {
@@ -1207,12 +1209,12 @@ namespace DESBOX {
                     if (((TECHDATA::weapons[weapon_idx].available_mods >> mod_idx) & 1) == 0) {
                         mod_status_list[mod_idx] = -2;
                     } else {
-                        int16_t miniat_level = DESIGN::Miniaturization_Level(MOX::PLAYER_NUM, tech_app_id);
+                        int16_t miniat_level = DESIGN::Miniaturization_Level(world.players.at(MOX::local_player.id), tech_app_id);
                         if (TECHDATA::weapon_modifications[mod_idx].level >
                             miniat_level) {
                             mod_status_list[mod_idx] = -6;
                         } else {
-                            New_Mod_Space(static_cast<uint8_t>(mod_idx));
+                            New_Mod_Space(world, static_cast<uint8_t>(mod_idx));
                             valid_count++;
                             mod_status_list[mod_idx] = 1;
                         }
@@ -1223,7 +1225,7 @@ namespace DESBOX {
         return valid_count;
     }
 
-    void __cdecl Generic_Replacement_Box() {
+    void Generic_Replacement_Box(game::s_game& owner) {
         uint8_t redraw_flag = 1;
         bool first_time = true;
         bool done = false;
@@ -1235,11 +1237,11 @@ namespace DESBOX {
         MOX::scroll_bar = (s_scroll_bar*)allocate::Allocate_Next_Block(MOX::global_data_seg, sizeof(*MOX::scroll_bar));
         memset(MOX::scroll_bar, 0, sizeof(*MOX::scroll_bar));
 
-        Draw_Darkened_Design_Screen();
+        Draw_Darkened_Design_Screen(owner);
         fields::Clear_Fields();
         fields::Deactivate_Help_List();
         fields::Assign_Auto_Function(Draw_Generic_Replacement_Box, 1);
-        Generic_Replacement_Box_Choices();
+        Generic_Replacement_Box_Choices(owner.world);
         Generic_Replacement_Box_Dimensions();
 
         int16_t clear_btn_field;
@@ -1258,11 +1260,11 @@ namespace DESBOX {
         }
 
         while (true) {
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
             field_item_scanned = (uint16_t)fields::Scan_Input();
 
             if (input < 0) {
-                Draw_Generic_Replacement_Box_Help(input, clear_btn_field, ok_btn_field, box_field);
+                Draw_Generic_Replacement_Box_Help(owner, input, clear_btn_field, ok_btn_field, box_field);
             }
 
             if (input == clear_btn_field) {
@@ -1283,7 +1285,7 @@ namespace DESBOX {
             }
 
             if ((!done && !first_time && redraw_flag != 0) || MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-                Redraw_Main_Design_Screen_To_Background();
+                Redraw_Main_Design_Screen_To_Background(owner);
                 redraw_flag = 0;
                 MOX::FULL_DRAW_SCREEN_FLAG = 0;
             }
@@ -1293,12 +1295,12 @@ namespace DESBOX {
             }
 
             video::Set_Page_Off();
-            Draw_Generic_Replacement_Box();
+            Draw_Generic_Replacement_Box(owner);
 
             if (first_time) {
                 first_time = false;
             } else {
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
         }
 
@@ -1313,7 +1315,7 @@ namespace DESBOX {
         allocate::Pop_Block(MOX::global_data_seg);
     }
 
-    void __cdecl Weapons_Replacement_Box() {
+    void Weapons_Replacement_Box(game::s_game& owner) {
         char front_arc_text[30];
         char rear_arc_text[30];
         char beam_arc_text[30];
@@ -1350,21 +1352,21 @@ namespace DESBOX {
         MOX::multi_colored_line_start = 0;
 
         video::Set_Page_Off();
-        DESIGN::Draw_Design_Screen();
-        RUSS::Mox_Sync_Update();
+        DESIGN::Draw_Design_Screen(owner);
+        RUSS::Mox_Sync_Update(owner);
         video::Copy_Off_To_Back();
 
         memset(MOX::design_choice_items, 0, sizeof(MOX::design_choice_items));
 
         int16_t done_flag = 0;
 
-        Weapon_Choices(MOX::PLAYER_NUM);
+        Weapon_Choices(owner.world, MOX::local_player);
 
         if (MOX::scroll_bar->total_rows > 1) {
             qsort(MOX::weapon_filter, MOX::scroll_bar->total_rows, sizeof(MOX::weapon_filter[0]), qsort_by_research_cost);
         }
 
-        Space_With_Weapons();
+        Space_With_Weapons(owner.world);
 
         MOX::scroll_bar->visible_rows = 10;
         MOX::scroll_bar->track_len_px = 0x78;
@@ -1387,7 +1389,7 @@ namespace DESBOX {
 
         int16_t cancel_btn_field;
         int16_t background_field;
-        Add_Replacement_Weapon_Fields(&cancel_btn_field, &background_field);
+        Add_Replacement_Weapon_Fields(owner.world, &cancel_btn_field, &background_field);
         fields::Assign_Auto_Function(Draw_Weapons_Replacement_Box, 1);
         Get_Weapons_Box_Base_Dimensions();
         Set_Up_Weapon_Display(replacement_slot);
@@ -1398,13 +1400,13 @@ namespace DESBOX {
         while (true) {
             if (done_flag != 0) break;
 
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
             int16_t scan_input_val = fields::Scan_Input();
 
             if (input == background_field || input == cancel_btn_field) {
                 done_flag = 1;
             } else if (input + cancel_btn_field == 0) {
-                TEXTBOX::Draw_Help_Entry(0x2B0);
+                TEXTBOX::Draw_Help_Entry(owner, 0x2B0);
             }
 
             if (field_item_chosen > -1) {
@@ -1416,7 +1418,7 @@ namespace DESBOX {
                         if (valid_arcs_racks[i] == 0) {
                             MISC::Get_LBX_Message(0x4B, invalid_arc_format);
                             snprintf(message_box_text, sizeof(message_box_text), invalid_arc_format, arc_strings[i]);
-                            GENDRAW::Message_Box(message_box_text);
+                            GENDRAW::Message_Box(owner, message_box_text);
                         } else {
                             weapon_replacement_arcs = WEAPON_FIRING_ARC_FORWARD << i;
                         }
@@ -1425,7 +1427,7 @@ namespace DESBOX {
                         if (valid_arcs_racks[i] == 0) {
                             MISC::Get_LBX_Message(0x4C, invalid_rack_format);
                             snprintf(message_box_text, sizeof(message_box_text), invalid_rack_format, DESIGN::Missile_Rack_Quantity(i));
-                            GENDRAW::Message_Box(message_box_text);
+                            GENDRAW::Message_Box(owner, message_box_text);
                         } else {
                             weapon_replacement_arcs = WEAPON_FIRING_ARC_360;
                             weapon_replacement_rack = i;
@@ -1447,7 +1449,7 @@ namespace DESBOX {
 
             for (int16_t i = 1; i < WEAPON_MOD_COUNT; ++i) {
                 if (-MOX::weapon_mod_fields[i] == input) {
-                    Print_Weapon_Mod_Help_Description(i);
+                    Print_Weapon_Mod_Help_Description(owner, i);
                 } else if (MOX::weapon_mod_fields[i] == input && valid_mods[i] == 1) {
                     MOX::weapon_mod_field_status[i] = MOX::weapon_mod_field_status[i] == 1 ? 0 : 1;
                     if (i == 1 && MOX::weapon_mod_field_status[i] != 0) {
@@ -1472,7 +1474,7 @@ namespace DESBOX {
                 }
 
                 if (scanned_idx < 0 || field_item_chosen == scanned_idx) {
-                    Update_Weapon_Replacement(&done_flag, field_item_chosen, replacement_slot);
+                    Update_Weapon_Replacement(owner, &done_flag, field_item_chosen, replacement_slot);
                 } else {
                     field_item_chosen = scanned_idx;
                     int16_t weap_idx = Weapon_Index(scanned_idx);
@@ -1496,29 +1498,29 @@ namespace DESBOX {
             } else if (scan_result == 1) {
                 int16_t weap_idx = Weapon_Index(scanned_idx);
                 if (weap_idx <= 0) {
-                    TEXTBOX::Draw_Help_Entry(0x2B2);
+                    TEXTBOX::Draw_Help_Entry(owner, 0x2B2);
                 } else {
                     EVANHELP::Get_Application_Description(tech_application_description, sizeof(tech_application_description), TECHDATA::weapons[weap_idx].tech_app_id);
-                    TEXTBOX::Text_Box(TECHDATA::weapons[weap_idx].name, tech_application_description);
+                    TEXTBOX::Text_Box(owner, TECHDATA::weapons[weap_idx].name, tech_application_description);
                 }
             }
 
             for (int16_t i = 0; i < WEAPON_MOD_COUNT; ++i) {
                 if (MOX::weapon_mod_fields[i] == input && valid_mods[i] > 0xF8) {
-                    Print_Weapon_Modification_Message(i);
+                    Print_Weapon_Modification_Message(owner, i);
                 }
             }
 
             if (input == weapon_arc_rack_box_field) {
                 if (field_item_chosen == -1) {
-                    GENDRAW::Message_Box((char*)HAROLD::H_Message(0x4E));
+                    GENDRAW::Message_Box(owner, (char*)HAROLD::H_Message(0x4E));
                 } else {
                     int16_t weap_idx = Weapon_Index(field_item_chosen);
                     int16_t wtype = DESIGN::Weapon_Type(weap_idx);
                     if (wtype == 3 || wtype == 4 || wtype == 5) {
                         MISC::Get_LBX_Message(0x4F, incompatible_weapon_format);
                         snprintf(message_box_text, sizeof(message_box_text), incompatible_weapon_format, TECHDATA::weapons[weap_idx].name);
-                        GENDRAW::Message_Box(message_box_text);
+                        GENDRAW::Message_Box(owner, message_box_text);
                     }
                 }
             }
@@ -1532,7 +1534,7 @@ namespace DESBOX {
                     prev_weap_idx = MOX::weapon_filter[field_item_chosen].weapon_idx;
                 }
 
-                Weapon_Choices(MOX::PLAYER_NUM);
+                Weapon_Choices(owner.world, MOX::local_player);
 
                 if (MOX::scroll_bar->total_rows > 0) {
                     qsort(MOX::weapon_filter, MOX::scroll_bar->total_rows, sizeof(MOX::weapon_filter[0]), qsort_by_research_cost);
@@ -1554,7 +1556,7 @@ namespace DESBOX {
                 }
 
                 Weapon_Replacement_Help(field_item_chosen);
-                Space_With_Weapons();
+                Space_With_Weapons(owner.world);
             }
 
             if (input == replacement_scroll_up_button) {
@@ -1572,27 +1574,27 @@ namespace DESBOX {
             }
 
             if (input == MOX::replacement_box_accept_button) {
-                Update_Weapon_Replacement(&done_flag, field_item_chosen, replacement_slot);
+                Update_Weapon_Replacement(owner, &done_flag, field_item_chosen, replacement_slot);
             }
 
             if (done_flag != 0) break;
 
             Update_Weapon_Modification_Data();
             fields::Clear_Fields();
-            Add_Replacement_Weapon_Fields(&cancel_btn_field, &background_field);
+            Add_Replacement_Weapon_Fields(owner.world, &cancel_btn_field, &background_field);
 
             if (first_time_flag == 0 && redraw_flag != 0) {
-                Redraw_Main_Design_Screen_To_Background();
+                Redraw_Main_Design_Screen_To_Background(owner);
                 redraw_flag = 0;
             }
 
             if (done_flag == 0) {
                 video::Set_Page_Off();
-                Draw_Weapons_Replacement_Box();
+                Draw_Weapons_Replacement_Box(owner);
                 if (first_time_flag != 0) {
                     first_time_flag = 0;
                 } else {
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                 }
             }
         }
@@ -1645,7 +1647,8 @@ namespace DESBOX {
         MOX::scroll_bar->last_thumb_center_y = -1;
     }
 
-    int16_t __cdecl Weapon_Choices(int16_t player_idx) {
+    int16_t Weapon_Choices(const game::s_game_state& world, game::id_player player) {
+        const auto& record = world.players.at(player.id);
         memset(MOX::design->replacement_item_unlocked, 0, sizeof(MOX::design->replacement_item_unlocked));
         memset(MOX::weapon_filter, 0xFF, 40 * sizeof(s_weapon_filter_item));
 
@@ -1658,7 +1661,7 @@ namespace DESBOX {
             MOX::design->replacement_item_unlocked[w_idx] = 0;
             uint16_t tech_app_id = TECHDATA::weapons[w_idx].tech_app_id;
 
-            if (MOX::player[player_idx].tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+            if (record.tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                 if (w_idx > -1 && w_idx < 40) {
                     int16_t w_type = DESIGN::Weapon_Type(w_idx);
                     bool add_weapon = false;
@@ -1732,15 +1735,15 @@ namespace DESBOX {
 
                 if (needs_rack != 0) {
                     int8_t m_cat = DESIGN::Miniaturization_Category(tech_app_id);
-                    int16_t tech_level = DESIGN::Tech_Level(MOX::PLAYER_NUM, tech_app_id);
+                    int16_t tech_level = DESIGN::Tech_Level(world, MOX::local_player, tech_app_id);
                     size1 = static_cast<int16_t>(DESIGN::Space_Given_M_Level(TECHDATA::weapons[w_idx].size, tech_level, m_cat));
 
-                    int16_t tech_level2 = DESIGN::Tech_Level(MOX::PLAYER_NUM, tech_app_id);
+                    int16_t tech_level2 = DESIGN::Tech_Level(world, MOX::local_player, tech_app_id);
                     int16_t rack_size = DESIGN::Weapon_Rack_Size(2);
                     size2 = static_cast<int16_t>(DESIGN::Space_Given_M_Level(rack_size, tech_level2, m_cat));
                 } else {
                     int8_t m_cat = DESIGN::Miniaturization_Category(tech_app_id);
-                    int16_t tech_level = DESIGN::Tech_Level(MOX::PLAYER_NUM, tech_app_id);
+                    int16_t tech_level = DESIGN::Tech_Level(world, MOX::local_player, tech_app_id);
                     size1 = static_cast<int16_t>(DESIGN::Space_Given_M_Level(TECHDATA::weapons[w_idx].size, tech_level, m_cat));
                     size2 = 0;
                 }
@@ -1816,7 +1819,7 @@ namespace DESBOX {
         return has_tractor_beam;
     }
 
-    void __cdecl Space_With_Weapons() {
+    void Space_With_Weapons(const game::s_game_state& world) {
         MOX::design->replacement_item_unlocked[0] = 1;
 
         for (int16_t i = 1; i < 40; ++i) {
@@ -1824,8 +1827,8 @@ namespace DESBOX {
             MOX::design->replacement_item_unlocked[i] = 0;
 
             if (weapon_idx > -1) {
-                if (MOX::player[MOX::PLAYER_NUM].tech_applications[TECHDATA::weapons[weapon_idx].tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                    int16_t space = Space_With_Weapon(weapon_idx);
+                if (world.players.at(MOX::local_player.id).tech_applications[TECHDATA::weapons[weapon_idx].tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                    int16_t space = Space_With_Weapon(world, weapon_idx);
                     if (space <= MOX::design->hull_space) {
                         MOX::design->replacement_item_unlocked[i] = 1;
                     }
@@ -1834,7 +1837,7 @@ namespace DESBOX {
         }
     }
 
-    int16_t __cdecl Space_With_Weapon(int16_t weapon_idx) {
+    int16_t Space_With_Weapon(const game::s_game_state& world, int16_t weapon_idx) {
         int16_t zero_space = 0;
         int16_t rack_space;
         int16_t weapon_space;
@@ -1843,18 +1846,18 @@ namespace DESBOX {
             if (DESIGN::Weapon_Needs_Racks(weapon_idx)) {
                 uint16_t tech_app_id = TECHDATA::weapons[weapon_idx].tech_app_id;
                 int8_t category = DESIGN::Miniaturization_Category(tech_app_id);
-                int16_t tech_level = DESIGN::Tech_Level(MOX::PLAYER_NUM, tech_app_id);
+                int16_t tech_level = DESIGN::Tech_Level(world, MOX::local_player, tech_app_id);
                 weapon_space = (int16_t)DESIGN::Space_Given_M_Level(TECHDATA::weapons[weapon_idx].size, tech_level, category);
 
                 tech_app_id = TECHDATA::weapons[weapon_idx].tech_app_id;
                 category = DESIGN::Miniaturization_Category(tech_app_id);
-                tech_level = DESIGN::Tech_Level(MOX::PLAYER_NUM, tech_app_id);
+                tech_level = DESIGN::Tech_Level(world, MOX::local_player, tech_app_id);
                 int16_t rack_base_size = DESIGN::Weapon_Rack_Size(2);
                 rack_space = (int16_t)DESIGN::Space_Given_M_Level(rack_base_size, tech_level, category);
             } else {
                 uint16_t tech_app_id = TECHDATA::weapons[weapon_idx].tech_app_id;
                 int8_t category = DESIGN::Miniaturization_Category(tech_app_id);
-                int16_t tech_level = DESIGN::Tech_Level(MOX::PLAYER_NUM, tech_app_id);
+                int16_t tech_level = DESIGN::Tech_Level(world, MOX::local_player, tech_app_id);
                 weapon_space = (int16_t)DESIGN::Space_Given_M_Level(TECHDATA::weapons[weapon_idx].size, tech_level, category);
                 rack_space = 0;
             }
@@ -1924,7 +1927,7 @@ namespace DESBOX {
         Update_Weapon_Modification_Data();
     }
 
-    void __cdecl Print_Weapon_Mod_Help_Description(int16_t mod_id) {
+    void Print_Weapon_Mod_Help_Description(game::s_game& owner, int16_t mod_id) {
         char help_lbx_name[20];
         char desc_text[2664];
         char mod_text[1332];
@@ -1945,7 +1948,7 @@ namespace DESBOX {
         strlcpy(mod_text, mod_desc->body, sizeof(mod_text));
         strlcat(desc_text, mod_text, sizeof(desc_text));
 
-        TEXTBOX::Text_Box(mod_desc->title, desc_text);
+        TEXTBOX::Text_Box(owner, mod_desc->title, desc_text);
 
         allocate::Pop_Block(MOX::screen_seg);
     }
@@ -1969,7 +1972,7 @@ namespace DESBOX {
             needs_racks);
     }
 
-    void __cdecl Draw_Generic_Replacement_Box() {
+    void Draw_Generic_Replacement_Box(game::s_game& owner) {
         int16_t type = MOX::design_screen_replacement_type;
         int16_t current_x = DESBOX::replacement_box_base_x;
         int16_t current_y = DESBOX::replacement_box_base_y;
@@ -1990,18 +1993,18 @@ namespace DESBOX {
         animate::Draw(current_x, current_y, MOX::system_repl_box_btm_seg);
 
         if (type == TECH_APPLICATION_TYPE_SHIELD) {
-            DESBOX::Print_Shield_Data(DESBOX::replacement_box_base_x, DESBOX::replacement_box_base_y);
+            DESBOX::Print_Shield_Data(owner.world, DESBOX::replacement_box_base_x, DESBOX::replacement_box_base_y);
         } else if (type == TECH_APPLICATION_TYPE_COMPUTER) {
-            DESBOX::Print_Computer_Data(DESBOX::replacement_box_base_x, DESBOX::replacement_box_base_y);
+            DESBOX::Print_Computer_Data(owner.world, DESBOX::replacement_box_base_x, DESBOX::replacement_box_base_y);
         }
 
         JIM::Play_Streaming_Music(8, -1, 1);
     }
 
-    void __cdecl Draw_Darkened_Design_Screen() {
+    void Draw_Darkened_Design_Screen(game::s_game& owner) {
         video::Set_Page_Off();
-        DESIGN::Draw_Design_Screen();
-        RUSS::Mox_Sync_Update();
+        DESIGN::Draw_Design_Screen(owner);
+        RUSS::Mox_Sync_Update(owner);
         video::Copy_Off_To_Back();
         graphics::Reset_Window();
         video::Clip_Off();
@@ -2183,7 +2186,7 @@ namespace DESBOX {
         }
     }
 
-    void __cdecl Print_Main_Weapon_Box(int16_t x, int16_t y) {
+    void Print_Main_Weapon_Box(const game::s_game_state& world, int16_t x, int16_t y) {
         s_colors base_colors = *MISC::Font_Colors2(3, 0x55, 0x5B);
         fonts::Set_Font_Style(3, &base_colors);
 
@@ -2210,16 +2213,16 @@ namespace DESBOX {
                         int16_t rack_ammo = (DESIGN::Weapon_Needs_Racks(weapon_idx) != 0)
                             ? DESIGN::Missile_Rack_Quantity(DESIGN::missile_default_x2_rack ? 0 : 1)
                             : 0;
-                        weapon_cost = DESIGN::Weapon_Cost(weapon_idx, 1, WEAPON_FIRING_ARC_FORWARD, rack_ammo, 0);
-                        weapon_space = DESIGN::Weapon_Space(MOX::PLAYER_NUM, weapon_idx, 1, WEAPON_FIRING_ARC_FORWARD, rack_ammo, 0);
+                        weapon_cost = DESIGN::Weapon_Cost(world, weapon_idx, 1, WEAPON_FIRING_ARC_FORWARD, rack_ammo, 0);
+                        weapon_space = DESIGN::Weapon_Space(world, factions::From_Player(MOX::local_player), weapon_idx, 1, WEAPON_FIRING_ARC_FORWARD, rack_ammo, 0);
                     }
                 } else if (weapon_idx > 0 && field_item_chosen == row_idx) {
                     int16_t rack_ammo = 0;
                     if (DESIGN::Weapon_Needs_Racks(weapon_idx) != 0) {
                         rack_ammo = DESIGN::Missile_Rack_Quantity(weapon_replacement_rack);
                     }
-                    weapon_cost = DESIGN::Weapon_Cost(weapon_idx, 1, weapon_replacement_arcs, rack_ammo, weapon_replacement_mods);
-                    weapon_space = DESIGN::Weapon_Space(MOX::PLAYER_NUM, weapon_idx, 1, weapon_replacement_arcs, rack_ammo, weapon_replacement_mods);
+                    weapon_cost = DESIGN::Weapon_Cost(world, weapon_idx, 1, weapon_replacement_arcs, rack_ammo, weapon_replacement_mods);
+                    weapon_space = DESIGN::Weapon_Space(world, factions::From_Player(MOX::local_player), weapon_idx, 1, weapon_replacement_arcs, rack_ammo, weapon_replacement_mods);
                 }
             }
 
@@ -2278,7 +2281,7 @@ namespace DESBOX {
             fonts::Print(x + 0x0C, cur_y, name_str);
             MISC::Set_Font_Default_Spacing();
 
-            DESIGN::Design_Weapon_Damage_String(weapon_idx, name_str, sizeof(name_str), field_item_chosen, row_idx);
+            DESIGN::Design_Weapon_Damage_String(world, weapon_idx, name_str, sizeof(name_str), field_item_chosen, row_idx);
 
             if (strcmp(name_str, HAROLD::H_Message(0x65)) == 0) {
                 MISC::Change_Font_Style(1);
@@ -2292,7 +2295,7 @@ namespace DESBOX {
             fonts::Print_Right(x + 0x11F, cur_y, space_str);
 
             if (weapon_idx > 0) {
-                DESIGN::Tech_Level(MOX::PLAYER_NUM, TECHDATA::weapons[weapon_idx].tech_app_id);
+                DESIGN::Tech_Level(world, MOX::local_player, TECHDATA::weapons[weapon_idx].tech_app_id);
                 if (DESIGN::Weapon_Needs_Racks(weapon_idx) > 0) {
                     DESIGN::Weapon_Rack_Size(2);
                 }
@@ -2332,7 +2335,7 @@ namespace DESBOX {
         }
     }
 
-    void __cdecl Print_Shield_Data(int16_t x, int16_t y) {
+    void Print_Shield_Data(const game::s_game_state& world, int16_t x, int16_t y) {
         s_colors title_colors = *MISC::Font_Colors2(4, 'U', '[');
 
         graphics::Set_Window(x, y, x + DESBOX::replacement_box_width, y + DESBOX::replacement_box_height);
@@ -2394,13 +2397,13 @@ namespace DESBOX {
             } else if (item > 0) {
                 fonts::Print(text_x + 3, text_y, TECHDATA::shields[item].name);
 
-                int16_t tech_level = DESIGN::Tech_Level(MOX::PLAYER_NUM, TECHDATA::shields[item].tech_app_id);
+                int16_t tech_level = DESIGN::Tech_Level(world, MOX::local_player, TECHDATA::shields[item].tech_app_id);
                 int16_t cost = DESIGN::Cost_Given_M_Level(TECHDATA::shields[item].cost_per_ship_type[MOX::design->ship_size], tech_level);
 
                 // Potential bug: original code swaps msg_34_width and msg_35_width centering calculations here
                 fonts::Print_Integer_Centered(text_x + 0xdc + msg_35_width / 2, text_y, cost);
 
-                tech_level = DESIGN::Tech_Level(MOX::PLAYER_NUM, TECHDATA::shields[item].tech_app_id);
+                tech_level = DESIGN::Tech_Level(world, MOX::local_player, TECHDATA::shields[item].tech_app_id);
                 int16_t space = static_cast<int16_t>(DESIGN::Space_Given_M_Level(TECHDATA::shields[item].space_per_ship_type[MOX::design->ship_size], tech_level, 0));
 
                 fonts::Print_Integer_Centered(text_x + 0x15e + msg_34_width / 2, text_y, space);
@@ -2427,7 +2430,7 @@ namespace DESBOX {
         }
     }
 
-    void __cdecl Print_Computer_Data(int16_t x, int16_t y) {
+    void Print_Computer_Data(const game::s_game_state& world, int16_t x, int16_t y) {
         s_colors colors_0;
         s_colors colors_1;
         s_colors colors_2;
@@ -2500,8 +2503,8 @@ namespace DESBOX {
                 fonts::Print(x1, current_y, HAROLD::H_Message(0x2D));
                 fonts::Print_Integer_Centered(current_x + 0xE1 + w1 / 2, current_y, 0);
             } else if (item > 0) {
-                int16_t tech_lvl = DESIGN::Tech_Level(MOX::PLAYER_NUM, TECHDATA::computers[item].tech_app_id);
-                int16_t comp_cost = DESIGN::Computer_Cost(item);
+                int16_t tech_lvl = DESIGN::Tech_Level(world, MOX::local_player, TECHDATA::computers[item].tech_app_id);
+                int16_t comp_cost = DESIGN::Computer_Cost(item, MOX::design->ship_size);
                 final_cost = DESIGN::Cost_Given_M_Level(comp_cost, tech_lvl);
 
                 fonts::Print(x1, current_y, TECHDATA::computers[item].name);
@@ -2561,7 +2564,7 @@ namespace DESBOX {
         MOX::scroll_bar->thumb_center_y_copy = center_y;
     }
 
-    void __cdecl Draw_Special_Systems_Replacement_Box() {
+    void Draw_Special_Systems_Replacement_Box(game::s_game& owner) {
         int16_t x = replacement_box_base_x;
         int16_t y = replacement_box_base_y;
 
@@ -2577,7 +2580,7 @@ namespace DESBOX {
 
         animate::Draw(x, y + replacement_box_middle_height, MOX::system_repl_box_btm_seg);
 
-        Print_Special_System_Data(replacement_box_base_x, replacement_box_base_y);
+        Print_Special_System_Data(owner.world, replacement_box_base_x, replacement_box_base_y);
 
         if (MOX::scroll_bar->total_rows > 10 && replacement_scroll_field != -1000) {
             SCROLL::Draw_Generic_Vertical_Scroll_Bar(MOX::scroll_bar, Draw_Special_Systems_Scroll_Bar);
@@ -2728,7 +2731,7 @@ namespace DESBOX {
         MOX::scroll_bar->dn_btn = MOX::special_scroll_dn_button;
     }
 
-    void __cdecl Print_Special_System_Data(int16_t base_x, int16_t base_y) {
+    void Print_Special_System_Data(const game::s_game_state& world, int16_t base_x, int16_t base_y) {
         int16_t cost;
         int16_t space;
         int16_t item_idx;
@@ -2784,7 +2787,7 @@ namespace DESBOX {
                 item_idx = j + MOX::scroll_bar->first_visible_row;
                 int16_t special_id = MOX::design_choice_items[item_idx];
                 if (special_id > -1) {
-                    System_Added_Cost_And_Space(item_idx, &cost, &space);
+                    System_Added_Cost_And_Space(world, item_idx, &cost, &space);
 
                     strlcpy(special_desc, MOX::special_desc_string[special_id], sizeof(special_desc));
                     strlcpy(special_name, TECHDATA::specials[special_id].name, sizeof(special_name));
@@ -2922,7 +2925,7 @@ namespace DESBOX {
         MISC::Restore_Window_Status(saved_window_status);
     }
 
-    void __cdecl System_Added_Cost_And_Space(int16_t item_slot_idx, int16_t* out_cost, int16_t* out_space) {
+    void System_Added_Cost_And_Space(const game::s_game_state& world, int16_t item_slot_idx, int16_t* out_cost, int16_t* out_space) {
         int16_t choice_idx = MOX::design_choice_items[item_slot_idx];
         s_tech_specials_data* p_special = &TECHDATA::specials[choice_idx];
         int16_t ship_size = MOX::design->ship_size;
@@ -2937,11 +2940,11 @@ namespace DESBOX {
         }
 
         uint16_t tech_app_id = p_special->tech_app_id;
-        int16_t tech_level_cost = DESIGN::Tech_Level(MOX::PLAYER_NUM, tech_app_id);
+        int16_t tech_level_cost = DESIGN::Tech_Level(world, MOX::local_player, tech_app_id);
         *out_cost = DESIGN::Cost_Given_M_Level(base_cost, tech_level_cost);
 
         int8_t miniaturization_category = DESIGN::Miniaturization_Category(tech_app_id);
-        int16_t tech_level_space = DESIGN::Tech_Level(MOX::PLAYER_NUM, tech_app_id);
+        int16_t tech_level_space = DESIGN::Tech_Level(world, MOX::local_player, tech_app_id);
         *out_space = (int16_t)DESIGN::Space_Given_M_Level(base_space, tech_level_space, miniaturization_category);
     }
 } // namespace DESBOX

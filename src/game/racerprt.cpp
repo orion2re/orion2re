@@ -6,7 +6,8 @@ namespace RACERPRT {
     uint8_t race_report_jim_hack;
     s_racescrn_icon_layout spy_group_data = {24, 216, 187, 239, 24, nullptr};
 
-    void __cdecl Race_Report_Screen(int16_t player_idx) {
+    void Race_Report_Screen(game::s_game& owner, game::id_player player) {
+        auto& world = owner.world;
         int32_t paragraph_integer;
         char spy_status_text[40];
         s_animation_header* screen_anims[10];
@@ -17,31 +18,31 @@ namespace RACERPRT {
         char personality_objective_text[128];
         char treaty_summary_text[256];
 
-        MOX::cur_plyr_ptr = &MOX::player[player_idx];
+        auto& subject = world.players.at(player.id);
 
-        if (MOX::cur_plyr_ptr->objectives == PLAYER_OBJECTIVE_HUMAN) {
-            strlcpy(personality_objective_text, MOX::personality_labels[(uint8_t)MOX::cur_plyr_ptr->personality], sizeof(personality_objective_text));
+        if (subject.objectives == PLAYER_OBJECTIVE_HUMAN) {
+            strlcpy(personality_objective_text, MOX::personality_labels[(uint8_t)subject.personality], sizeof(personality_objective_text));
         } else {
             /* fmtpara: '\r' starts a new paragraph between the personality and objective lines. */
-            snprintf(personality_objective_text, sizeof(personality_objective_text), "%s\r%s", MOX::personality_labels[(uint8_t)MOX::cur_plyr_ptr->personality], MOX::objective_labels[MOX::cur_plyr_ptr->objectives]);
+            snprintf(personality_objective_text, sizeof(personality_objective_text), "%s\r%s", MOX::personality_labels[(uint8_t)subject.personality], MOX::objective_labels[subject.objectives]);
         }
 
         FMTPARA::Set_Paragraph_Integer_Pointer(0, &paragraph_integer);
         fields::Clear_Fields();
         BILLHELP::Report_Help();
         fields::Enable_Draw_All_Fields();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
-        s_animation_header* race_portrait_anim = (s_animation_header*)farload::Far_Reload("races.lbx", MOX::cur_plyr_ptr->race + 0x20, (void*)MOX::screen_seg);
-        s_animation_header* spy_icon_sprite = (s_animation_header*)farload::Far_Reload_Next("races.lbx", MOX::player[player_idx].race + 0x2E, (void*)MOX::screen_seg);
-        RUSS::Mox_Update();
+        s_animation_header* race_portrait_anim = (s_animation_header*)farload::Far_Reload("races.lbx", subject.race + 0x20, (void*)MOX::screen_seg);
+        s_animation_header* spy_icon_sprite = (s_animation_header*)farload::Far_Reload_Next("races.lbx", subject.race + 0x2E, (void*)MOX::screen_seg);
+        RUSS::Mox_Update(owner);
 
         for (uint16_t i = 0; i < 10; ++i) {
             screen_anims[i] = (s_animation_header*)farload::Far_Reload_Next("racerprt.lbx", i, (void*)MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
 
-        int16_t spy_count = BILL::Get_Their_Spy_Number(player_idx, MOX::PLAYER_NUM);
+        int16_t spy_count = BILL::Get_Their_Spy_Number(world, player, MOX::local_player);
         RACESCRN::Setup_Icon_Group_Data(&spy_icon_group, &RACERPRT::spy_group_data, spy_count, spy_icon_sprite, nullptr);
 
         int16_t num_wars = 0;
@@ -49,15 +50,15 @@ namespace RACERPRT {
         int16_t num_alliances = 0;
         war_race_list[0] = '\0';
 
-        if (MOX::NUM_PLAYERS > 0) {
-            for (int16_t other_player_idx = 0; other_player_idx < MOX::NUM_PLAYERS; ++other_player_idx) {
-                if (other_player_idx != player_idx) {
-                    if (MOX::cur_plyr_ptr->treaty[other_player_idx] == 2) {
-                        strlcat(alliance_race_list, MOX::player[other_player_idx].race_name, sizeof(alliance_race_list));
+        if (world.player_count > 0) {
+            for (int16_t other_player_idx = 0; other_player_idx < world.player_count; ++other_player_idx) {
+                if (world.players[other_player_idx].id != player) {
+                    if (subject.treaty[other_player_idx] == 2) {
+                        strlcat(alliance_race_list, world.players[other_player_idx].race_name, sizeof(alliance_race_list));
                         strlcat(alliance_race_list, string::s_Newline, sizeof(alliance_race_list));
                         num_alliances++;
-                    } else if (MOX::cur_plyr_ptr->treaty[other_player_idx] >= 4) {
-                        strlcat(war_race_list, MOX::player[other_player_idx].race_name, sizeof(war_race_list));
+                    } else if (subject.treaty[other_player_idx] >= 4) {
+                        strlcat(war_race_list, world.players[other_player_idx].race_name, sizeof(war_race_list));
                         strlcat(war_race_list, string::s_Newline, sizeof(war_race_list));
                         num_wars++;
                     }
@@ -66,18 +67,18 @@ namespace RACERPRT {
         }
 
         if (num_alliances == 0) {
-            JIM::Get_Text_Message("billtext.lbx", 0x1D, alliance_race_list, 0x28);
+            JIM::Get_Text_Message(owner, "billtext.lbx", 0x1D, alliance_race_list, 0x28);
             strlcat(alliance_race_list, string::s_Newline, sizeof(alliance_race_list));
         }
         if (num_wars == 0) {
-            JIM::Get_Text_Message("billtext.lbx", 0x1E, war_race_list, 0x28);
+            JIM::Get_Text_Message(owner, "billtext.lbx", 0x1E, war_race_list, 0x28);
             strlcat(war_race_list, string::s_Newline, sizeof(war_race_list));
         }
 
-        RUSS::Mox_Update();
-        JIM::Get_Text_Message("billtext.lbx", 0x1F, spy_status_text, 0x28);
-        JIM::Get_Text_Message("billtext.lbx", 0x20, war_heading_text, 0x28);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x1F, spy_status_text, 0x28);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x20, war_heading_text, 0x28);
+        RUSS::Mox_Update(owner);
 
         /* fmtpara: '\n' inserts paragraph breaks between the treaty headings and their race-name lists. */
         snprintf(treaty_summary_text, sizeof(treaty_summary_text), "%s\n%s\n%s\n%s", spy_status_text, alliance_race_list, war_heading_text, war_race_list);
@@ -102,51 +103,50 @@ namespace RACERPRT {
             }
 
             animate::Draw(0x46, 0x1C, race_portrait_anim);
-            graphics::Box(0x46, 0x1C, 0x4C, 0x58, 1, RACESCRN::banner_color_high.colors[(uint8_t)MOX::player[player_idx].color]);
-            RUSS::Mox_Update();
-            graphics::Box(0x47, 0x1D, 0x4A, 0x56, 1, RACESCRN::banner_color_low.colors[(uint8_t)MOX::player[player_idx].color]);
+            graphics::Box(0x46, 0x1C, 0x4C, 0x58, 1, RACESCRN::banner_color_high.colors[(uint8_t)subject.color]);
+            RUSS::Mox_Update(owner);
+            graphics::Box(0x47, 0x1D, 0x4A, 0x56, 1, RACESCRN::banner_color_low.colors[(uint8_t)subject.color]);
 
             fonts::Set_Font_Style(3, &RACERPRT::report_normal_color);
-            BILL::Squeeze_Paragraph_Centered(0x2A, 0x87, 0x80, 0x1A, MOX::cur_plyr_ptr->name, 2);
+            BILL::Squeeze_Paragraph_Centered(0x2A, 0x87, 0x80, 0x1A, subject.name, 2);
 
             fonts::Set_Font_Style(4, &RACERPRT::report_normal_color);
             BILL::Squeeze_Paragraph_Centered(0x18, 0xA7, 0xA4, 0x2A, personality_objective_text, 2);
 
             if (spy_count == 0) {
                 fonts::Set_Font_Style(3, &RACERPRT::report_normal_color);
-                JIM::Get_Text_Message("billtext.lbx", 0x1C, spy_status_text, 0x28);
+                JIM::Get_Text_Message(owner, "billtext.lbx", 0x1C, spy_status_text, 0x28);
             } else {
                 RACESCRN::Draw_Icon_Group(&spy_icon_group);
                 fonts::Set_Font_Style(2, &RACERPRT::report_normal_color);
                 if (spy_count <= 1) {
-                    JIM::Get_Text_Message("billtext.lbx", 0x4B, spy_status_text, 0x28);
+                    JIM::Get_Text_Message(owner, "billtext.lbx", 0x4B, spy_status_text, 0x28);
                 } else {
-                    JIM::Get_Text_Message("billtext.lbx", 0x4A, spy_status_text, 0x28);
-                    JIM::Decode_Text_Stat(spy_status_text, spy_count, 0x28);
+                    JIM::Get_Text_Message(owner, "billtext.lbx", 0x4A, spy_status_text, 0x28);
+                    JIM::Decode_Text_Stat(owner.world, spy_status_text, spy_count, 0x28);
                 }
             }
 
             BILL::Squeeze_Centered_Print(0x18, 0xDE, spy_status_text, 0xA4);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             fonts::Set_Font_Style(4, &RACERPRT::report_normal_color);
             BILL::Squeeze_Formatted_Paragraph_Centered(0x18, 0x123, 0xA4, 0xAA, treaty_summary_text, 2);
 
             video::Copy_Off_To_Back();
-            ERIC::Fast_Fade_In();
+            ERIC::Fast_Fade_In(owner);
             MOX::first_time = 0;
             RACERPRT::race_report_jim_hack = 1;
 
             allocate::Mark_Block((void*)MOX::screen_seg);
-            int16_t action = INFO::_Tech_Review_Subscreen(screen_anims + 2, INFO::g_exit_field + 1, player_idx);
+            int16_t action = INFO::_Tech_Review_Subscreen(owner, screen_anims + 2, INFO::g_exit_field + 1, player);
             allocate::Release_Block((void*)MOX::screen_seg);
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             RACERPRT::race_report_jim_hack = 0;
 
             if (action == INFO::g_exit_field) {
-                ERIC::Fast_Fade_Out();
-                MOX::cur_plyr_ptr = &MOX::player[MOX::PLAYER_NUM];
+                ERIC::Fast_Fade_Out(owner);
                 return;
             }
         }

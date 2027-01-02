@@ -6,12 +6,13 @@ namespace COLSUM {
     int16_t x_fields[14];
     s_animation_header* anims[21];
     uint8_t draw_planet_sum;
+    static game::id_planet preview_planet = game::NO_PLANET;
 
     int16_t first;
     int16_t slider_bar_position;
 
     int16_t list_col_prod_fields[10];
-    int16_t list_col[10];
+    game::id_colony list_col[10];
     s_colsum_col_pop_ref list_col_pop_ref[30];
     int16_t list_col_coord_vars[32];
     int16_t list_col_pop_count[32];
@@ -77,53 +78,64 @@ namespace COLSUM {
     const char s_f_005510f8[2] = "f";
     const char s_p_005510fc[2] = "p";
 
-    void __cdecl Check_Galaxy_Map_Fields(int16_t* clicked_field, int16_t* hovered_field) {
-        for (int16_t star_idx = 0; star_idx < MOX::NUM_STARS; ++star_idx) {
-            int16_t best_planet = Pick_Best_Planet_To_Goto_At_Star(star_idx);
+    void Check_Galaxy_Map_Fields(const game::s_game_state& world, int16_t* clicked_field, int16_t* hovered_field) {
+        for (int16_t star_idx = 0; star_idx < std::ssize(world.star_order); ++star_idx) {
+            const auto star_id = world.star_order[star_idx];
+            auto best_planet = Pick_Best_Planet_To_Goto_At_Star(world, star_idx);
 
-            if (*clicked_field == MOX::galaxy_map_star_field[star_idx] && best_planet != -1) {
-                for (int16_t colony_list_idx = 0; colony_list_idx < MOX::NUM_COLONIES; ++colony_list_idx) {
-                    int16_t col_idx = COLXPORT::g_colony_list_ptr[colony_list_idx];
+            if (*clicked_field == MOX::galaxy_map_star_field[star_idx] && best_planet != game::NO_PLANET) {
+                for (int16_t colony_list_idx = 0; colony_list_idx < COLXPORT::N_Colonies(world, MOX::local_player); ++colony_list_idx) {
+                    game::id_colony col_idx = COLXPORT::g_colony_list_ptr[colony_list_idx];
 
-                    if (col_idx != -1 && MOX::colony[col_idx].planet == best_planet) {
+                    if (col_idx != game::NO_COLONY && world.colonies.at(col_idx).planet_id == best_planet) {
                         constexpr int16_t visible_rows = std::size(list_col);
-                        int16_t n_colonies = COLXPORT::N_Colonies(MOX::PLAYER_NUM);
+                        int16_t n_colonies = COLXPORT::N_Colonies(world, MOX::local_player);
                         first = std::clamp<int16_t>(colony_list_idx, 0, std::max<int16_t>(0, n_colonies - visible_rows));
                         slider_bar_position = n_colonies - first - visible_rows;
 
-                        Update_First(visible_rows, &first, &slider_bar_position);
-                        Update_Col_List();
+                        Update_First(world, visible_rows, &first, &slider_bar_position);
+                        Update_Col_List(world);
                         COLONY::full_draw = 1;
                     }
                 }
             }
 
             if (*hovered_field == MOX::galaxy_map_star_field[star_idx]) {
-                best_planet = Pick_Best_Planet_To_Goto_At_Star(star_idx);
-                MOX::galaxy_map_scanned_star = star_idx;
+                best_planet = Pick_Best_Planet_To_Goto_At_Star(world, star_idx);
+                MOX::galaxy_map_scanned_star = star_id;
 
-                if (best_planet != -1) {
-                    COLONY::g_colony_n = MOX::planet[best_planet].colony_index;
+                if (best_planet != game::NO_PLANET) {
+                    COLONY::g_colony_n = world.planets.at(best_planet).colony_id;
                 }
             }
         }
     }
 
-    void __cdecl Draw_Scan_Info() {
-        Draw_Colony_Scan_Info();
+    void Draw_Scan_Info(game::s_game& owner) {
+        auto& world = owner.world;
+        Draw_Colony_Scan_Info(owner);
         COLONY::Set_Colony_Font_To(1);
 
-        if (MOX::galaxy_map_scanned_star != -1) {
-            const char* star_name = reinterpret_cast<const char*>(&MOX::star[MOX::galaxy_map_scanned_star]);
+        if (const auto star = world.stars.find(MOX::galaxy_map_scanned_star); star != world.stars.end()) {
+            const char* star_name = star->second.name;
             fonts::Print_Centered(444, 431, star_name);
         }
     }
 
-    void __cdecl Colony_Summary_Screen() {
+    void Colony_Summary_Screen(game::s_game& owner) {
+        auto& world = owner.world;
+        if (COLXPORT::N_Colonies(world, MOX::local_player) == 0) {
+            Clear_List_Col_Array();
+            COLONY::g_colony_n = game::NO_COLONY;
+            MOX::galaxy_map_scanned_star = game::NO_STAR;
+            MOX::current_screen = MOX::return_screen == SCREEN_COLONY_SUMMARY ? SCREEN_MAIN : MOX::return_screen;
+            return;
+        }
+
         MOX2::action_func_t saved_auto_fn = nullptr;
         int16_t input_val = 0;
         int16_t scan_val = 0;
-        int16_t colony_list_buffer[MAX_COLONIES];
+        game::id_colony colony_list_buffer[MAX_COLONIES];
 
         COLSUM::draw_planet_sum = 0;
         COLXPORT::g_colony_list_ptr = colony_list_buffer;
@@ -137,10 +149,10 @@ namespace COLSUM {
         COLSUM::Load_Col_Sum_Anims();
         COLSUM::Load_Colsum_Strings();
         COLONY::Allocate_Mini_Planet_Cache();
-        COLXPORT::Build_Global_Colony_List();
-        COLSUM::Sort_Col_List();
-        COLSUM::Restore_List_Scroll();
-        COLSUM::Update_Col_List();
+        COLXPORT::Build_Global_Colony_List(world);
+        COLSUM::Sort_Col_List(world, {COLXPORT::g_colony_list_ptr, MAX_COLONIES}, g_sort_index, COLONY::colony_handle);
+        COLSUM::Restore_List_Scroll(world);
+        COLSUM::Update_Col_List(world);
 
         fonts::Set_Font_Style_Shadow_Down(1, &COLONY::font_color_array);
         MOX2::Get_Auto_Function(&saved_auto_fn);
@@ -148,7 +160,7 @@ namespace COLSUM {
         fields::Deactivate_Auto_Function();
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
             graphics::Fill(0, 0, 639, 479, 0);
         }
 
@@ -165,28 +177,28 @@ namespace COLSUM {
 
         COLONY::g_colony_n = COLSUM::list_col[0];
         COLONY::using_colony_screen_palette = 1;
-        MOX::galaxy_map_scanned_star = MOX::planet[MOX::colony[COLONY::g_colony_n].planet].star_index;
+        MOX::galaxy_map_scanned_star = world.planets.at(world.colonies.at(COLONY::g_colony_n).planet_id).star_id;
         COLONY::full_draw = 1;
 
         ERICHELP::Set_Colony_Summary_Screen_Help_List();
         fields::Assign_Auto_Function(COLSUM::Draw_Colony_Summary_Screen, 1);
-        COLSUM::Draw_Colony_Summary_Screen();
+        COLSUM::Draw_Colony_Summary_Screen(owner);
         palette::Clear_Palette_Changes(0, 255);
         video::Set_Refresh_Stencil();
         fields::Draw_Visible_Fields();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         COLONY::full_draw = 0;
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         video::Set_Refresh_Stencil();
-        COLSUM::Update_Col_List();
+        COLSUM::Update_Col_List(world);
 
         while (true) {
             timer::Mark_Time();
-            input_val = fields::Get_Input();
+            input_val = fields::Get_Input(owner);
             scan_val = fields::Scan_Input();
 
-            if (!COLSUM::Evaluate_Input(&input_val, &scan_val)) {
+            if (!COLSUM::Evaluate_Input(owner, &input_val, &scan_val)) {
                 FAKEBUTS::Clear_Fake_Buttons();
                 COLONY::Clear_Galaxy_Map_Fields();
                 fields::Clear_Fields();
@@ -195,12 +207,12 @@ namespace COLSUM {
                 return;
             }
 
-            COLSUM::Draw_Colony_Summary_Screen();
+            COLSUM::Draw_Colony_Summary_Screen(owner);
             if (COLONY::full_draw != 0) {
-                COLSUM::Update_Col_List();
+                COLSUM::Update_Col_List(world);
                 COLONY::full_draw = 0;
             }
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             timer::Release_Time(1);
 
             if (input_val == COLSUM::x_fields[3]) {
@@ -217,29 +229,29 @@ namespace COLSUM {
         COLONY::using_colony_screen_palette = 0;
     }
 
-    void __cdecl Restore_List_Scroll() {
-        const int16_t num_colonies = COLXPORT::N_Colonies(MOX::PLAYER_NUM);
+    void Restore_List_Scroll(const game::s_game_state& world) {
+        const int16_t num_colonies = COLXPORT::N_Colonies(world, MOX::local_player);
         first = std::clamp<int16_t>(first, 0, std::max<int16_t>(0, num_colonies - 10));
         // Keep the inverted scrollbar in sync with the retained row, not vice versa.
         slider_bar_position = (num_colonies >= 10) ? (num_colonies - first - 10) : -1;
     }
 
-    void __cdecl Update_First(int16_t visible_rows, int16_t* first_visible_index, int16_t* slider_position) {
-        if (COLXPORT::N_Colonies(MOX::PLAYER_NUM) < visible_rows) {
+    void Update_First(const game::s_game_state& world, int16_t visible_rows, int16_t* first_visible_index, int16_t* slider_position) {
+        if (COLXPORT::N_Colonies(world, MOX::local_player) < visible_rows) {
             *slider_position = -1;
             *first_visible_index = 0;
             return;
         }
 
-        if ((int32_t)COLXPORT::N_Colonies(MOX::PLAYER_NUM) - *slider_position - *first_visible_index != visible_rows) {
+        if ((int32_t)COLXPORT::N_Colonies(world, MOX::local_player) - *slider_position - *first_visible_index != visible_rows) {
             COLONY::full_draw = 1;
-            *first_visible_index = COLXPORT::N_Colonies(MOX::PLAYER_NUM) - *slider_position - visible_rows;
+            *first_visible_index = COLXPORT::N_Colonies(world, MOX::local_player) - *slider_position - visible_rows;
             COLONY::scanned_pop = -1;
         }
     }
 
-    void __cdecl Decrement_First(int16_t num_items) {
-        int16_t colonies_count = COLXPORT::N_Colonies(MOX::PLAYER_NUM);
+    void Decrement_First(const game::s_game_state& world, int16_t num_items) {
+        int16_t colonies_count = COLXPORT::N_Colonies(world, MOX::local_player);
 
         if (colonies_count >= num_items) {
             int32_t first_val = static_cast<int32_t>(first) - 1;
@@ -248,18 +260,18 @@ namespace COLSUM {
             }
             first = static_cast<int16_t>(first_val);
 
-            int16_t updated_colonies_count = COLXPORT::N_Colonies(MOX::PLAYER_NUM);
+            int16_t updated_colonies_count = COLXPORT::N_Colonies(world, MOX::local_player);
             slider_bar_position = (updated_colonies_count - first) - num_items;
             COLONY::full_draw = 1;
         }
     }
 
-    void __cdecl Increment_First(int16_t count) {
-        int16_t num_colonies = COLXPORT::N_Colonies(MOX::PLAYER_NUM);
+    void Increment_First(const game::s_game_state& world, int16_t count) {
+        int16_t num_colonies = COLXPORT::N_Colonies(world, MOX::local_player);
 
         if (num_colonies >= count) {
             first++;
-            num_colonies = COLXPORT::N_Colonies(MOX::PLAYER_NUM);
+            num_colonies = COLXPORT::N_Colonies(world, MOX::local_player);
             slider_bar_position = num_colonies - first - count;
             COLONY::full_draw = 1;
         }
@@ -269,21 +281,21 @@ namespace COLSUM {
         memset(COLSUM::list_col, 0xff, sizeof(COLSUM::list_col));
     }
 
-    void __cdecl Reset_List_Col_Array() {
+    void Reset_List_Col_Array(const game::s_game_state& world) {
         first = 0;
         Clear_List_Col_Array();
-        Update_Col_List();
+        Update_Col_List(world);
     }
 
-    void __cdecl Init_Fields() {
+    void Init_Fields(const game::s_game_state& world) {
         fields::Clear_Fields();
         FAKEBUTS::Clear_Fake_Buttons();
         COLONY::Clear_Galaxy_Map_Fields();
-        Add_Fields();
+        Add_Fields(world);
     }
 
-    void __cdecl Add_Fields() {
-        int16_t num_colonies = COLXPORT::N_Colonies(MOX::PLAYER_NUM);
+    void Add_Fields(const game::s_game_state& world) {
+        int16_t num_colonies = COLXPORT::N_Colonies(world, MOX::local_player);
 
         static const int16_t buy_btn_y_coords[] = {35, 65, 96, 128, 159, 190, 221, 251, 283, 314};
 
@@ -326,7 +338,7 @@ namespace COLSUM {
 
         int16_t y_row_end = 65;
         for (int16_t i = 0; i < 10; ++i) {
-            if (list_col[i] == -1) {
+            if (list_col[i] == game::NO_COLONY) {
                 list_fields[i] = -1000;
                 list_col_prod_fields[i] = -1000;
                 list_buy_fields[i] = -1000;
@@ -335,8 +347,8 @@ namespace COLSUM {
                 list_fields[i] = fields::Add_Hidden_Field(12, y1, 101, y_row_end, ESTRINGS::E_Strings(12), 0);
                 list_col_prod_fields[i] = fields::Add_Hidden_Field(512, y1, 597, y_row_end, ESTRINGS::E_Strings(12), 0);
 
-                int16_t col_idx = list_col[i];
-                if (COLONY::Colony_Can_Buy_Product_0(col_idx) == 0 && MOX::colony[col_idx].bought_outright == 0) {
+                game::id_colony col_idx = list_col[i];
+                if (COLONY::Colony_Can_Buy_Product_0(world, col_idx) == 0 && world.colonies.at(col_idx).bought_outright == 0) {
                     short bx1 = 599;
                     short by1 = buy_btn_y_coords[i];
                     short w = animate::Get_Width(anims[i + 11]);
@@ -347,17 +359,17 @@ namespace COLSUM {
                 }
             }
             y_row_end += 31;
-            Add_Fields_Pop_For(i);
+            Add_Fields_Pop_For(world, i);
         }
 
         x_fields[0] = fields::Add_Hidden_Field(0, 0, 639, 479, s__005510f0, 0);
     }
 
-    void __cdecl Add_Fields_Pop_For(int16_t colony_idx) {
-        int16_t col_id = list_col[colony_idx];
+    void Add_Fields_Pop_For(const game::s_game_state& world, int16_t row_idx) {
+        game::id_colony col_id = list_col[row_idx];
         for (int16_t i = 0; i < 3; ++i) {
-            int32_t idx = colony_idx * 3 + i;
-            if (col_id == -1) {
+            int32_t idx = row_idx * 3 + i;
+            if (col_id == game::NO_COLONY) {
                 list_col_job_fields[idx] = -1000;
             } else {
                 int16_t val1, val2;
@@ -372,12 +384,12 @@ namespace COLSUM {
                     val1 = 512;
                 }
 
-                COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(
+                COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(world,
                     col_id,
                     i,
                     1,
                     val2,
-                    (int16_t)(colony_idx * 31 + 34),
+                    (int16_t)(row_idx * 31 + 34),
                     (int16_t)(val1 - 10),
                     0,
                     list_col_pop_ref[idx].refs,
@@ -388,19 +400,19 @@ namespace COLSUM {
         }
     }
 
-    void __cdecl Update_Col_List() {
+    void Update_Col_List(const game::s_game_state& world) {
         for (int i = 0; i < 10; ++i) {
-            int16_t colony_idx = COLXPORT::g_colony_list_ptr[COLSUM::first + i];
+            game::id_colony colony_idx = COLXPORT::g_colony_list_ptr[COLSUM::first + i];
             COLSUM::list_col[i] = colony_idx;
 
-            if (colony_idx == -1) {
+            if (colony_idx == game::NO_COLONY) {
                 COLSUM::list_buy_data[i] = 0;
             } else {
-                COLSUM::list_buy_data[i] = MOX::colony[colony_idx].bought_outright;
+                COLSUM::list_buy_data[i] = world.colonies.at(colony_idx).bought_outright;
             }
         }
 
-        COLSUM::Init_Fields();
+        COLSUM::Init_Fields(world);
     }
 
     void __cdecl Load_Col_Sum_Anims() {
@@ -413,30 +425,31 @@ namespace COLSUM {
         COLONY::Load_Galaxy_Map_Anims();
     }
 
-    void __cdecl Draw_Galaxy_Map() {
-        MOVEBOX::Draw_Galaxy_Map_Box(nullptr, 0, 0x17c, 0x15d, 0x80, 0x5b, 0, 0, 0, 0, 3, 0);
+    void Draw_Galaxy_Map(const game::s_game_state& world) {
+        MOVEBOX::Draw_Galaxy_Map_Box(world, nullptr, 0, 0x17c, 0x15d, 0x80, 0x5b, 0, 0, 0, 0, 3, 0);
     }
 
-    void __cdecl Draw_Colony_Summary_Screen() {
+    static void Draw_Colony_Summary_In_World(game::s_game& owner) {
+        auto& world = owner.world;
         COLONY::g_count++;
         video::Set_Page_Off();
         graphics::Set_Window(0, 0, 639, 479);
         video::Clip_On();
-        Update_First(10, &first, &slider_bar_position);
+        Update_First(world, 10, &first, &slider_bar_position);
 
         if (COLONY::full_draw != 0) {
             fonts::Set_Font_Style_Shadow_Down(1, &COLONY::font_color_array);
             graphics::Fill(0, 0, 639, 479, 0);
             animate::Draw(0, 0, anims[0]);
             Clear_List_Col_Array();
-            Update_Col_List();
-            Draw_Empire_Info();
+            Update_Col_List(world);
+            Draw_Empire_Info(world);
         }
 
-        Draw_Galaxy_Map();
+        Draw_Galaxy_Map(world);
         for (int16_t i = 0; i < 10; ++i) {
-            if (list_col[i] != -1) {
-                Draw_Colony_Summary_For_Colony(i);
+            if (list_col[i] != game::NO_COLONY) {
+                Draw_Colony_Summary_For_Colony(world, i);
             }
         }
 
@@ -451,9 +464,9 @@ namespace COLSUM {
             video::Copy_Off_To_Back();
         }
 
-        Draw_Scan_Info();
+        Draw_Scan_Info(owner);
 
-        if (COLMOVE::cluster_colony_n != -1 && COLONY::g_colony_n != -1) {
+        if (COLMOVE::cluster_colony_n != game::NO_COLONY && COLONY::g_colony_n != game::NO_COLONY) {
             s_colors colors = {};
             colors.colors[0] = 0xE8;
             colors.colors[1] = 0xE9;
@@ -461,28 +474,31 @@ namespace COLSUM {
             colors.colors[3] = 0xEB;
             colors.colors[4] = 0xEA;
             colors.colors[5] = 0xE9;
-            int16_t star1 = MOX::planet[MOX::colony[COLMOVE::cluster_colony_n].planet].star_index;
-            int16_t star2 = MOX::planet[MOX::colony[COLONY::g_colony_n].planet].star_index;
-            Colsum_Connect_Galaxy_Map_Stars(star1, star2, &colors);
+            int16_t star1 = game::Star_Slot(world, world.planets.at(world.colonies.at(COLMOVE::cluster_colony_n).planet_id).star_id);
+            int16_t star2 = game::Star_Slot(world, world.planets.at(world.colonies.at(COLONY::g_colony_n).planet_id).star_id);
+            Colsum_Connect_Galaxy_Map_Stars(world, star1, star2, &colors);
         }
 
-        if (draw_planet_sum == 1) {
-            int16_t index = HAROLD::Planet_Index(MOX::screen_data, COLONY::orbit_temp);
-            COLONY::Draw_Planet_Summary(229, 135, index);
+        if (draw_planet_sum == 1 && world.planets.contains(preview_planet)) {
+            COLONY::Draw_Planet_Summary(owner, 229, 135, preview_planet);
         }
 
-        Draw_Bar_Indicator();
+        Draw_Bar_Indicator(world);
         FAKEBUTS::Draw_Fake_Buttons();
         fields::Draw_Visible_Fields();
 
         int16_t pointer_y = mouse::Pointer_Y();
         int16_t pointer_x = mouse::Pointer_X();
-        COLMOVE::Draw_Cluster(pointer_x, pointer_y);
+        COLMOVE::Draw_Cluster(owner, pointer_x, pointer_y);
 
         video::Clip_Off();
     }
 
-    void __cdecl Draw_Colony_Summary() {
+    void __cdecl Draw_Colony_Summary_Screen(game::s_game& owner) {
+        Draw_Colony_Summary_In_World(owner);
+    }
+
+    void Draw_Colony_Summary(game::s_game& owner) {
         fields::Deactivate_Auto_Function();
 
         // Sets up the auto-redraw function for the colony summary screen
@@ -491,7 +507,7 @@ namespace COLSUM {
         COLONY::full_draw = 1;
         video::Set_Page_Off();
 
-        Draw_Colony_Summary_Screen();
+        Draw_Colony_Summary_In_World(owner);
 
         video::Copy_Off_To_Back();
         video::Set_Refresh_Stencil();
@@ -504,31 +520,30 @@ namespace COLSUM {
         return static_cast<bool>(event_good_lookup[event_id]);
     }
 
-    void __cdecl Draw_Colony_Summary_For_Colony(int16_t list_idx) {
+    void Draw_Colony_Summary_For_Colony(game::s_game_state& world, int16_t list_idx) {
         char buffer[500];
         char sub_buffer1[500];
         char sub_buffer2[500];
 
-        int16_t colony_idx = list_col[list_idx];
-        s_colony* colony = &MOX::colony[colony_idx];
-        int16_t planet_idx = colony->planet;
+        game::id_colony colony_idx = list_col[list_idx];
+        s_colony* colony = &world.colonies.at(colony_idx);
+        const auto planet_idx = colony->planet_id;
 
         fonts::Set_Outline_Color(0x50, 0x50);
 
         if (colony_idx == COLONY::g_colony_n) {
-            Draw_Info_Pop_For(list_idx);
+            Draw_Info_Pop_For(world, list_idx);
         }
 
-        int16_t event_id = EVENTS::Colony_Has_Event(colony_idx);
+        int16_t event_id = EVENTS::Colony_Has_Event(world, colony_idx);
         COLONY::Set_Colony_Font_To_Blue(2, colony_idx == COLONY::g_colony_n);
 
         uint16_t paragraph_type;
         if (event_id == -1) {
-            s_planet_data* planet = &MOX::planet[planet_idx];
-            int16_t star_idx = planet->star_index;
-            s_star_data* star = &MOX::star[star_idx];
+            const auto* planet = &world.planets.at(planet_idx);
+            const auto* star = &world.stars.at(planet->star_id);
 
-            if ((star->blockaded >> (MOX::PLAYER_NUM & 0x1F) & 1) == 0) {
+            if ((star->blockaded.test_slot(legacy_world::Encode_Player_Slot(MOX::local_player) & 0x1F)) == 0) {
                 strlcpy(sub_buffer1, ESTRINGS::E_Strings(0x0C), sizeof(sub_buffer1));
                 strlcpy(sub_buffer2, ESTRINGS::E_Strings(0x0C), sizeof(sub_buffer2));
             } else {
@@ -538,7 +553,7 @@ namespace COLSUM {
                 strlcpy(sub_buffer2, ESTRINGS::E_Strings(0x86), sizeof(sub_buffer2));
             }
 
-            snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x51), sub_buffer1, HACCESS::Get_Planet_Name_No_Prime(planet_idx), sub_buffer2);
+            snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x51), sub_buffer1, HACCESS::Get_Planet_Name_No_Prime(world, planet_idx), sub_buffer2);
             paragraph_type = 0x59;
         } else {
             /* Fmtpara: "\x1B1" and "\x1B2" switch the event label to specific inline color attributes. */
@@ -547,7 +562,7 @@ namespace COLSUM {
                                                              : "\x1B"
                                                                "2";
             snprintf(sub_buffer1, sizeof(sub_buffer1), ESTRINGS::E_Strings(0x46), event_prefix);
-            snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x55), HACCESS::Get_Planet_Name_No_Prime(planet_idx), sub_buffer1, wee_event_strings[event_id]);
+            snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x55), HACCESS::Get_Planet_Name_No_Prime(world, planet_idx), sub_buffer1, wee_event_strings[event_id]);
             paragraph_type = 0x57;
         }
 
@@ -556,12 +571,12 @@ namespace COLSUM {
 
         if (COLONY::full_draw != 0) {
             fonts::Set_Font_Style_Shadow_Down(0, &COLONY::font_color_array);
-            Draw_Info_Pop_For(list_idx);
+            Draw_Info_Pop_For(world, list_idx);
 
-            int16_t turn_count = COLONY::Calculate_Current_Production_Turn_Count(colony_idx);
+            int16_t turn_count = COLONY::Calculate_Current_Production_Turn_Count(world, colony_idx);
             COLONY::Set_Colony_Font_To(1);
 
-            int16_t item_producing = colony->producing[0];
+            game::colony_product item_producing = colony->producing[0];
             const char autobuild_key = BUILD_QUEUE::autobuild_settings.enabled != 0
                 ? BUILD_QUEUE::Hotkey_For_Preset(BUILD_QUEUE::Decode_Autobuild_Preset(colony->auto_building))
                 : '\0';
@@ -572,23 +587,23 @@ namespace COLSUM {
                 /* Fmtpara: these inline "\x1B?" sequences apply specific color attributes to the auto-build text. */
                 if (turn_count < 1 || turn_count > 9999) {
                     if (!autobuild_active) {
-                        snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x46), COLBLDG::Selection_Name(item_producing));
+                        snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x46), COLBLDG::Selection_Name(world, COLONY::colony_handle, item_producing));
                     } else {
                         snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x5D), "\x1B"
                                                                                      "1",
                             "\x1B"
                             "0",
-                            COLBLDG::Selection_Name(item_producing));
+                            COLBLDG::Selection_Name(world, COLONY::colony_handle, item_producing));
                     }
                 } else {
                     if (!autobuild_active) {
-                        snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x27), COLBLDG::Selection_Name(item_producing), (int)turn_count);
+                        snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x27), COLBLDG::Selection_Name(world, COLONY::colony_handle, item_producing), (int)turn_count);
                     } else {
                         snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x5C), "\x1B"
                                                                                      "1",
                             "\x1B"
                             "0",
-                            COLBLDG::Selection_Name(item_producing),
+                            COLBLDG::Selection_Name(world, COLONY::colony_handle, item_producing),
                             (int)turn_count);
                     }
                 }
@@ -611,7 +626,7 @@ namespace COLSUM {
                                                                                  "1",
                         "\x1B"
                         "0",
-                        COLBLDG::Selection_Name(COLONY_PRODUCTION_NONE));
+                        COLBLDG::Selection_Name(world, COLONY::colony_handle, COLONY_PRODUCTION_NONE));
                 }
                 BILL::Squeeze_Print_Formatted_Paragraph(0x200, y_pos, 0x55, 0x16, buffer, 0);
                 fonts::Set_Font_Style_Shadow_Down(1, &COLONY::font_color_array);
@@ -664,10 +679,10 @@ namespace COLSUM {
         wee_event_strings[35] = ESTRINGS::E_Strings(0x186);
     }
 
-    void __cdecl Draw_Info_Pop_For(int16_t colony_idx) {
-        const int16_t list_col_value = COLSUM::list_col[colony_idx];
-        const int32_t colony_pop_base = static_cast<int32_t>(colony_idx) * 3;
-        const int16_t row_coord = static_cast<int16_t>(static_cast<int32_t>(colony_idx) * 0x1f + 0x26);
+    void Draw_Info_Pop_For(const game::s_game_state& world, int16_t row_idx) {
+        const game::id_colony list_col_value = COLSUM::list_col[row_idx];
+        const int32_t colony_pop_base = static_cast<int32_t>(row_idx) * 3;
+        const int16_t row_coord = static_cast<int16_t>(static_cast<int32_t>(row_idx) * 0x1f + 0x26);
 
         for (int16_t pop_slot = 0; pop_slot < 3; ++pop_slot) {
             int16_t coord_c;
@@ -696,7 +711,7 @@ namespace COLSUM {
 
             const int32_t pop_ref_index = colony_pop_base + pop_slot;
 
-            COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(
+            COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(world,
                 list_col_value,
                 pop_slot,
                 0,
@@ -711,11 +726,11 @@ namespace COLSUM {
         }
     }
 
-    void __cdecl Colsum_Connect_Galaxy_Map_Stars(int16_t star_idx1, int16_t star_idx2, s_colors* pattern) {
+    void Colsum_Connect_Galaxy_Map_Stars(const game::s_game_state& world, int16_t star_idx1, int16_t star_idx2, s_colors* pattern) {
         int16_t x1, y1, x2, y2;
 
-        MOVEBOX::Get_Galaxy_Map_Star_XY(star_idx1, 380, 349, 128, 91, 0, 0, 0, &x1, &y1);
-        MOVEBOX::Get_Galaxy_Map_Star_XY(star_idx2, 380, 349, 128, 91, 0, 0, 0, &x2, &y2);
+        MOVEBOX::Get_Galaxy_Map_Star_XY(world, star_idx1, 380, 349, 128, 91, 0, 0, 0, &x1, &y1);
+        MOVEBOX::Get_Galaxy_Map_Star_XY(world, star_idx2, 380, 349, 128, 91, 0, 0, 0, &x2, &y2);
 
         SHIPS::Draw_Directional_Multi_Colored_Line(
             x1 + 2,
@@ -726,9 +741,9 @@ namespace COLSUM {
             COLONY::g_count % 6);
     }
 
-    void __cdecl Draw_Bar_Indicator() {
-        int16_t num_colonies = COLXPORT::N_Colonies(MOX::PLAYER_NUM);
-        COLSUM::Update_First(10, &COLSUM::first, &COLSUM::slider_bar_position);
+    void Draw_Bar_Indicator(const game::s_game_state& world) {
+        int16_t num_colonies = COLXPORT::N_Colonies(world, MOX::local_player);
+        COLSUM::Update_First(world, 10, &COLSUM::first, &COLSUM::slider_bar_position);
 
         if (num_colonies >= 10) {
             int32_t y1 = (271 * (int32_t)COLSUM::first) / (int32_t)num_colonies + 40;
@@ -756,11 +771,12 @@ namespace COLSUM {
         video::Clip_Off();
     }
 
-    bool __cdecl Evaluate_Input(int16_t* field_ptr, int16_t* scan_val) {
+    bool Evaluate_Input(game::s_game& owner, int16_t* field_ptr, int16_t* scan_val) {
+        auto& world = owner.world;
         int16_t field = *field_ptr;
 
         if (field == fields::INPUT_HOME || field == fields::INPUT_END) {
-            int16_t last_page = std::max(0, COLXPORT::N_Colonies(MOX::PLAYER_NUM) - 10);
+            int16_t last_page = std::max(0, COLXPORT::N_Colonies(world, MOX::local_player) - 10);
             first = field == fields::INPUT_HOME ? 0 : last_page;
             slider_bar_position = last_page - first;
             COLONY::scanned_pop = -1;
@@ -770,16 +786,18 @@ namespace COLSUM {
 
         for (int preset = 0; preset < BUILD_QUEUE::PRESET_COUNT; ++preset) {
             if (field == colony_build_queue_hotkeys[preset] &&
-                COLONY::g_colony_n != -1) {
-                BUILD_QUEUE::Apply_Preset_To_Colony(COLONY::g_colony_n, preset);
-                Update_Col_List();
+                COLONY::g_colony_n != game::NO_COLONY) {
+                BUILD_QUEUE::Apply_Preset_To_Colony(owner, COLONY::g_colony_n, preset,
+                    ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
+                Update_Col_List(world);
                 COLONY::full_draw = 1;
                 *field_ptr = 0;
                 return true;
             }
             if (field == empire_build_queue_hotkeys[preset]) {
-                BUILD_QUEUE::Apply_Preset_To_Empire(MOX::PLAYER_NUM, preset);
-                Update_Col_List();
+                BUILD_QUEUE::Apply_Preset_To_Empire(owner, MOX::local_player, preset,
+                    ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
+                Update_Col_List(world);
                 COLONY::full_draw = 1;
                 *field_ptr = 0;
                 return true;
@@ -787,21 +805,21 @@ namespace COLSUM {
         }
 
         if (field == x_fields[1]) {
-            Decrement_First(10);
+            Decrement_First(world, 10);
             return true;
         }
 
         if (field == x_fields[2]) {
-            if (COLXPORT::g_colony_list_ptr[first + 10] != -1) {
-                Increment_First(10);
+            if (COLXPORT::g_colony_list_ptr[first + 10] != game::NO_COLONY) {
+                Increment_First(world, 10);
                 return true;
             }
         }
 
         if (field == x_fields[3] || field == x_fields[4] ||
             field == return_hotkey) {
-            if (COLMOVE::cluster_colony_n != -1) {
-                COLMOVE::Clear_Cluster();
+            if (COLMOVE::cluster_colony_n != game::NO_COLONY) {
+                COLMOVE::Clear_Cluster(world);
                 COLONY::Reset_Mouse_Picture();
             }
 
@@ -818,10 +836,10 @@ namespace COLSUM {
             return true;
         }
 
-        if (field == open_colony_hotkey && COLONY::g_colony_n != -1) {
-            const int16_t planet_idx = MOX::colony[COLONY::g_colony_n].planet;
-            MOX::screen_data = MOX::planet[planet_idx].star_index;
-            COLONY::orbit_temp = static_cast<int16_t>(MOX::planet[planet_idx].orbit);
+        if (field == open_colony_hotkey && COLONY::g_colony_n != game::NO_COLONY) {
+            const auto planet_idx = world.colonies.at(COLONY::g_colony_n).planet_id;
+            MOX::screen_star_id = world.planets.at(planet_idx).star_id;
+            COLONY::screen_colony_id = COLONY::g_colony_n;
             MOX::return_screen = MOX::current_screen;
             MOX::current_screen = SCREEN_COLONY;
             *field_ptr = x_fields[3];
@@ -840,29 +858,30 @@ namespace COLSUM {
             if (field == stored_production_hotkey) {
                 g_sort_index = 7;
             }
-            Sort_Col_List();
+            Sort_Col_List(world, {COLXPORT::g_colony_list_ptr, MAX_COLONIES}, g_sort_index, COLONY::colony_handle);
             Clear_List_Col_Array();
             first = 0;
-            Decrement_First(10);
-            Update_First(10, &first, &slider_bar_position);
-            Update_Col_List();
+            Decrement_First(world, 10);
+            Update_First(world, 10, &first, &slider_bar_position);
+            Update_Col_List(world);
             COLONY::full_draw = 1;
             return true;
         }
 
         if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-            Draw_Colony_Summary();
+            Draw_Colony_Summary(owner);
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
             return true;
         }
 
-        bool result = Evaluate_Col_List_Input(field_ptr, scan_val);
-        Check_Galaxy_Map_Fields(field_ptr, scan_val);
+        bool result = Evaluate_Col_List_Input(owner, field_ptr, scan_val);
+        Check_Galaxy_Map_Fields(world, field_ptr, scan_val);
 
         return result;
     }
 
-    void __cdecl Evaluate_Colony_Pop_Input(int16_t* input_field_1, int16_t* input_field_2, int16_t colony_idx_in_list) {
+    void Evaluate_Colony_Pop_Input(game::s_game& owner, int16_t* input_field_1, int16_t* input_field_2, int16_t colony_idx_in_list) {
+        auto& world = owner.world;
         if (colony_idx_in_list == 0) {
             COLONY::scanned_pop = -1;
         }
@@ -872,20 +891,20 @@ namespace COLSUM {
             int16_t job_field_id = list_col_job_fields[field_idx];
 
             if (*input_field_1 == job_field_id) {
-                if (COLMOVE::cluster_colony_n == -1) {
-                    int16_t selected_pop = Get_Selected_Pop(colony_idx_in_list, job_idx);
+                if (COLMOVE::cluster_colony_n == game::NO_COLONY) {
+                    int16_t selected_pop = Get_Selected_Pop(world, colony_idx_in_list, job_idx);
                     if (selected_pop != -1) {
-                        COLMOVE::Get_Cluster(list_col[colony_idx_in_list], selected_pop);
+                        COLMOVE::Get_Cluster(owner, list_col[colony_idx_in_list], selected_pop);
                     }
                     COLONY::full_draw = 1;
                 } else {
-                    COLMOVE::Send_Cluster(list_col[colony_idx_in_list], job_idx);
-                    Draw_Colony_Summary();
+                    COLMOVE::Send_Cluster(owner, list_col[colony_idx_in_list], job_idx);
+                    Draw_Colony_Summary(owner);
                 }
             }
 
             if (*input_field_2 == job_field_id) {
-                COLONY::scanned_pop = Get_Scanned_Pop(colony_idx_in_list, job_idx);
+                COLONY::scanned_pop = Get_Scanned_Pop(world, colony_idx_in_list, job_idx);
             }
         }
 
@@ -893,16 +912,17 @@ namespace COLSUM {
         if (list_fields[colony_idx_in_list] == active_field_2 ||
             list_col_prod_fields[colony_idx_in_list] == active_field_2 ||
             list_buy_fields[colony_idx_in_list] == active_field_2) {
-            int16_t colony_id = list_col[colony_idx_in_list];
+            game::id_colony colony_id = list_col[colony_idx_in_list];
             COLONY::g_colony_n = colony_id;
 
             // Accessing planet index from colony structure (size 361) and star index from planet structure (size 17)
-            int16_t planet_idx = MOX::colony[colony_id].planet;
-            MOX::galaxy_map_scanned_star = MOX::planet[planet_idx].star_index;
+            const auto planet_idx = world.colonies.at(colony_id).planet_id;
+            MOX::galaxy_map_scanned_star = world.planets.at(planet_idx).star_id;
         }
     }
 
-    bool __cdecl Evaluate_Col_List_Input(int16_t* p_input_field, int16_t* p_input_field_2) {
+    bool Evaluate_Col_List_Input(game::s_game& owner, int16_t* p_input_field, int16_t* p_input_field_2) {
+        auto& world = owner.world;
         if (COLSUM::draw_planet_sum == 1) {
             if (*p_input_field == 0) {
                 return true;
@@ -917,15 +937,15 @@ namespace COLSUM {
             int16_t current_input = *p_input_field;
 
             if (COLSUM::list_fields[i] == current_input) {
-                if (COLMOVE::cluster_colony_n != -1) {
-                    COLMOVE::Send_Cluster(COLSUM::list_col[i], -1);
-                    COLSUM::Draw_Colony_Summary();
+                if (COLMOVE::cluster_colony_n != game::NO_COLONY) {
+                    COLMOVE::Send_Cluster(owner, COLSUM::list_col[i], -1);
+                    COLSUM::Draw_Colony_Summary(owner);
                 } else {
-                    int16_t colony_idx = COLSUM::list_col[i];
-                    int16_t planet_idx = MOX::colony[colony_idx].planet;
+                    game::id_colony colony_idx = COLSUM::list_col[i];
+                    const auto planet_idx = world.colonies.at(colony_idx).planet_id;
 
-                    MOX::screen_data = MOX::planet[planet_idx].star_index;
-                    COLONY::orbit_temp = (int16_t)MOX::planet[planet_idx].orbit;
+                    MOX::screen_star_id = world.planets.at(planet_idx).star_id;
+                    COLONY::screen_colony_id = colony_idx;
 
                     MOX::return_screen = MOX::current_screen;
                     MOX::current_screen = SCREEN_COLONY;
@@ -937,17 +957,14 @@ namespace COLSUM {
                 COLONY::Clear_Galaxy_Map_Fields();
                 fields::Clear_Fields();
 
-                int16_t colony_idx = COLSUM::list_col[i];
-                int16_t planet_idx = MOX::colony[colony_idx].planet;
+                game::id_colony colony_idx = COLSUM::list_col[i];
+                const auto planet_idx = world.colonies.at(colony_idx).planet_id;
 
-                MOX::screen_data = MOX::planet[planet_idx].star_index;
-                COLONY::orbit_temp = (int16_t)MOX::planet[planet_idx].orbit;
+                MOX::screen_star_id = world.planets.at(planet_idx).star_id;
+                COLONY::screen_colony_id = colony_idx;
 
-                int16_t target_planet = HAROLD::Planet_Index(MOX::screen_data, COLONY::orbit_temp);
-                MOX::planet[target_planet].colony_index = colony_idx;
-
-                if (COLMOVE::cluster_colony_n != -1) {
-                    COLMOVE::Clear_Cluster();
+                if (COLMOVE::cluster_colony_n != game::NO_COLONY) {
+                    COLMOVE::Clear_Cluster(world);
                     COLONY::Reset_Mouse_Picture();
                 }
 
@@ -955,25 +972,25 @@ namespace COLSUM {
                 MOX::current_screen = SCREEN_QUEUE_POPUP;
                 return false;
             } else if (COLSUM::list_fields[i] + current_input == 0) {
-                int16_t colony_idx = COLSUM::list_col[i];
-                int16_t planet_idx = MOX::colony[colony_idx].planet;
+                game::id_colony colony_idx = COLSUM::list_col[i];
+                const auto planet_idx = world.colonies.at(colony_idx).planet_id;
 
-                MOX::screen_data = MOX::planet[planet_idx].star_index;
-                COLONY::orbit_temp = (int16_t)MOX::planet[planet_idx].orbit;
+                MOX::screen_star_id = world.planets.at(planet_idx).star_id;
+                preview_planet = planet_idx;
                 COLSUM::draw_planet_sum = 1;
             } else if (list_buy_fields[i] == current_input) {
-                COLONY::Tested_Colony_Buys_Outright(COLSUM::list_col[i]);
-                COLSUM::Draw_Colony_Summary();
+                COLONY::Tested_Colony_Buys_Outright(owner, COLSUM::list_col[i]);
+                COLSUM::Draw_Colony_Summary(owner);
             }
 
-            COLSUM::Evaluate_Colony_Pop_Input(p_input_field, p_input_field_2, i);
+            COLSUM::Evaluate_Colony_Pop_Input(owner, p_input_field, p_input_field_2, i);
         }
 
         return true;
     }
 
-    int16_t __cdecl Get_Scanned_Pop(int16_t colony_list_row, int16_t job_type) {
-        int16_t colony_idx = list_col[colony_list_row];
+    int16_t Get_Scanned_Pop(const game::s_game_state& world, int16_t colony_list_row, int16_t job_type) {
+        game::id_colony colony_idx = list_col[colony_list_row];
         int16_t val_ebx;
         int16_t val_ebp;
 
@@ -995,7 +1012,7 @@ namespace COLSUM {
 
         int32_t list_idx = (int32_t)colony_list_row * 3 + (int32_t)job_type;
 
-        int16_t result = COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(
+        int16_t result = COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(world,
             colony_idx,
             job_type,
             4,
@@ -1009,12 +1026,12 @@ namespace COLSUM {
             &list_col_job_fields[list_idx]);
 
         COLONY::g_colony_n = colony_idx;
-        MOX::galaxy_map_scanned_star = MOX::planet[MOX::colony[colony_idx].planet].star_index;
+        MOX::galaxy_map_scanned_star = world.planets.at(world.colonies.at(colony_idx).planet_id).star_id;
 
         return result;
     }
 
-    int16_t __cdecl Get_Selected_Pop(int16_t colony_idx, int16_t job_idx) {
+    int16_t Get_Selected_Pop(const game::s_game_state& world, int16_t row_idx, int16_t job_idx) {
         int32_t ebx_val;
         if (job_idx == -1) {
             ebx_val = 101;
@@ -1033,14 +1050,14 @@ namespace COLSUM {
             ebp_val = (job_idx == 2) ? 378 : 512;
         }
 
-        int32_t index = (int32_t)colony_idx * 3 + (int32_t)job_idx;
+        int32_t index = (int32_t)row_idx * 3 + (int32_t)job_idx;
 
-        return COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(
-            list_col[colony_idx],
+        return COLDRAW::Do_Colony_Info_Pop_Stuff_For_Pop(world,
+            list_col[row_idx],
             job_idx,
             3,
             (int16_t)ebp_val,
-            (int16_t)(colony_idx * 31 + 38),
+            (int16_t)(row_idx * 31 + 38),
             (int16_t)(ebx_val - 10),
             0,
             list_col_pop_ref[index].refs,
@@ -1049,18 +1066,20 @@ namespace COLSUM {
             &list_col_job_fields[index]);
     }
 
-    int16_t __cdecl Pick_Best_Planet_To_Goto_At_Star(int16_t star_idx) {
-        int16_t planet_idx = MOX::star[star_idx].last_planet_selected[MOX::PLAYER_NUM];
+    game::id_planet Pick_Best_Planet_To_Goto_At_Star(const game::s_game_state& world, int16_t star_idx) {
+        const auto& star = world.stars.at(game::Star_Key_At_Slot(world, star_idx));
+        const auto orbit = star.last_planet_selected[legacy_world::Encode_Player_Slot(MOX::local_player)];
+        auto planet_idx = orbit >= 0 && orbit < 5 ? star.orbit_planet_ids[orbit] : game::NO_PLANET;
 
         bool needs_search = false;
-        if (planet_idx == -1) {
+        if (planet_idx == game::NO_PLANET) {
             needs_search = true;
         } else {
-            int16_t colony_idx = MOX::planet[planet_idx].colony_index;
-            if (colony_idx == -1) {
+            game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
+            if (colony_idx == game::NO_COLONY) {
                 needs_search = true;
             } else {
-                if (MOX::colony[colony_idx].owner != 0) {
+                if (legacy_world::Encode_Player_Slot(world.colonies.at(colony_idx).owner) != 0) {
                     needs_search = true;
                 }
             }
@@ -1068,11 +1087,11 @@ namespace COLSUM {
 
         if (needs_search) {
             for (int16_t i = 0; i < 5; ++i) {
-                int16_t p_idx = MOX::star[star_idx].planet_index[i];
-                if (p_idx != -1) {
-                    int16_t c_idx = MOX::planet[p_idx].colony_index;
-                    if (c_idx != -1) {
-                        if (MOX::colony[c_idx].owner == MOX::PLAYER_NUM) {
+                const auto p_idx = star.orbit_planet_ids[i];
+                if (p_idx != game::NO_PLANET) {
+                    game::id_colony c_idx = world.planets.at(p_idx).colony_id;
+                    if (c_idx != game::NO_COLONY) {
+                        if (legacy_world::Encode_Player_Slot(world.colonies.at(c_idx).owner) == legacy_world::Encode_Player_Slot(MOX::local_player)) {
                             planet_idx = p_idx;
                         }
                     }

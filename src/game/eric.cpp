@@ -15,9 +15,9 @@ namespace ERIC {
     void __cdecl Eric_Defaults() {
     }
 
-    void __cdecl Eric_Init() {
+    void Eric_Init(game::s_game_state& world) {
         COLONY::Init_Colonies();
-        EVENTS::Init_Events();
+        EVENTS::Init_Events(world, world.stardate);
     }
 
     void __cdecl Set_Fade_Percent(int16_t percent) {
@@ -46,7 +46,7 @@ namespace ERIC {
         return -1;
     }
 
-    void __cdecl Fast_Fade_In() {
+    void Fast_Fade_In(game::s_game& owner) {
         if (fade_percent != 0) {
             video::Set_Refresh_Full();
 
@@ -56,7 +56,7 @@ namespace ERIC {
                 palstore::Darken_Palette((int32_t)fade_level);
                 fade_percent = (uint8_t)fade_level;
                 video::Submit_Palette();
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
                 fade_level -= fade_speed.fade_in;
             }
         }
@@ -64,7 +64,7 @@ namespace ERIC {
         video::Set_Refresh_Stencil();
     }
 
-    void Fast_Fade_Out() {
+    void Fast_Fade_Out(game::s_game& owner) {
         bool faded = false;
         capture::Check_Release_Version();
 
@@ -78,7 +78,7 @@ namespace ERIC {
                     palstore::Darken_Palette(current_fade);
                     fade_percent = (uint8_t)current_fade;
                     video::Submit_Palette();
-                    RUSS::Mox_Update();
+                    RUSS::Mox_Update(owner);
                     current_fade += fade_speed.fade_out;
                 } while (current_fade < 101);
             }
@@ -88,7 +88,7 @@ namespace ERIC {
                 graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
                 video::Copy_Back_To_Off();
                 palette::Clear_Palette_Changes(0, 0xFF);
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
 
             video::Set_Refresh_Stencil();
@@ -180,19 +180,19 @@ namespace ERIC {
         return "\0332";
     }
 
-    void __cdecl Play_Dimensional_Portal_Flic() {
-        Do_Cinematic_Popup_Setup();
-        SMACK::Play_Cinematic(COLONY::DIMTVFIN_LBX, 0, 0);
-        Do_Cinematic_Popup_Cleanup();
+    void Play_Dimensional_Portal_Flic(game::s_game& owner) {
+        Do_Cinematic_Popup_Setup(owner);
+        SMACK::Play_Cinematic(owner, COLONY::DIMTVFIN_LBX, 0, 0);
+        Do_Cinematic_Popup_Cleanup(owner);
     }
 
-    void __cdecl Play_Planetary_Destruction_Flic() {
-        Do_Cinematic_Popup_Setup();
-        SMACK::Play_Cinematic(COLONY::PLNTDFIN_LBX, 0, 0);
-        Do_Cinematic_Popup_Cleanup();
+    void Play_Planetary_Destruction_Flic(game::s_game& owner) {
+        Do_Cinematic_Popup_Setup(owner);
+        SMACK::Play_Cinematic(owner, COLONY::PLNTDFIN_LBX, 0, 0);
+        Do_Cinematic_Popup_Cleanup(owner);
     }
 
-    void __cdecl Do_Cinematic_Popup_Cleanup() {
+    void Do_Cinematic_Popup_Cleanup(game::s_game& owner) {
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         fields::Deactivate_Auto_Function();
         allocate::Pop_Block(MOX::screen_seg);
@@ -207,7 +207,7 @@ namespace ERIC {
         video::Set_Page_Off();
         MOX::FULL_DRAW_SCREEN_FLAG = 1;
         MOX::dont_draw_main_screen_to_back = 0;
-        MAINSCR::Draw_Mini_Main_Screen();
+        MAINSCR::Draw_Mini_Main_Screen(owner);
         palette::Refresh_Palette();
         video::Publish_Off_Page();
         MOX2::Put_Auto_Function(&ERIC::cinematic_saved_autofunction);
@@ -233,30 +233,30 @@ namespace ERIC {
         palette::Cycle_Palette_Color(0xff, 0x13, 0x10, 0x09, 0x20, 0x28, 0x15, cycle_delay);
     }
 
-    void __cdecl Play_Loose_Flic() {
+    void Play_Loose_Flic(game::s_game& owner) {
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0x16B), 0, 1);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0x16B), 0, 1);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
     }
 
-    void __cdecl Play_Normal_Win_Flic() {
+    void Play_Normal_Win_Flic(game::s_game& owner) {
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0x136), 0x400, 1);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0x136), 0x400, 1);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
     }
 
-    void __cdecl Play_All_Flics() {
+    void Play_All_Flics(game::s_game& owner) {
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0xb7), 0x400, 1);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0xb7), 0x400, 1);
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0x136), 0, 1);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0x136), 0, 1);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
     }
 
-    void __cdecl Play_Take_Orion_Flic() {
-        Do_Cinematic_Popup_Setup();
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0x194), 0, 0);
-        Do_Cinematic_Popup_Cleanup();
+    void Play_Take_Orion_Flic(game::s_game& owner) {
+        Do_Cinematic_Popup_Setup(owner);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0x194), 0, 0);
+        Do_Cinematic_Popup_Cleanup(owner);
     }
 
     void __cdecl Set_Refresh_Mode(int16_t mode) {
@@ -269,7 +269,7 @@ namespace ERIC {
         }
     }
 
-    void __cdecl Do_Cinematic_Popup_Setup() {
+    void Do_Cinematic_Popup_Setup(game::s_game& owner) {
         MOX2::Get_Auto_Function(&cinematic_saved_autofunction);
         fields::Deactivate_Auto_Function();
 
@@ -285,85 +285,83 @@ namespace ERIC {
         }
 
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        Cinematic_Autofunction();
+        Cinematic_Autofunction(owner);
         fields::Assign_Auto_Function(Cinematic_Autofunction, 1);
         allocate::Push_Block(MOX::screen_seg);
         video::Copy_Off_To_Back();
     }
 
-    void __cdecl Play_Antarans_Attack_Flic() {
-        Do_Cinematic_Popup_Setup();
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0xAE), 0, 0);
-        Do_Cinematic_Popup_Cleanup();
+    void Play_Antarans_Attack_Flic(game::s_game& owner) {
+        Do_Cinematic_Popup_Setup(owner);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0xAE), 0, 0);
+        Do_Cinematic_Popup_Cleanup(owner);
     }
 
-    void __cdecl Play_Diplomatic_Win_Flic() {
+    void Play_Diplomatic_Win_Flic(game::s_game& owner) {
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0x22C), 0, 1);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0x22C), 0, 1);
 
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        SMACK::Play_Cinematic(ESTRINGS::E_Strings(0x136), 0, 1);
+        SMACK::Play_Cinematic(owner, ESTRINGS::E_Strings(0x136), 0, 1);
 
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
     }
 
-    void __cdecl Play_Amoeba_Flic() {
-        Do_Cinematic_Popup_Setup();
-        SMACK::Play_Cinematic(COLONY::AMEBAFIN_LBX, 0, 0);
-        Do_Cinematic_Popup_Cleanup();
+    void Play_Amoeba_Flic(game::s_game& owner) {
+        Do_Cinematic_Popup_Setup(owner);
+        SMACK::Play_Cinematic(owner, COLONY::AMEBAFIN_LBX, 0, 0);
+        Do_Cinematic_Popup_Cleanup(owner);
     }
 
-    int8_t __cdecl Player_Has_Ship_Size_Or_Larger_At_Star(int16_t player_idx, int16_t minimum_size, int16_t star_idx) {
-        for (int16_t i = 0; i < MAX_SHIPS; ++i) {
-            if (MOX::ship[i].location == star_idx &&
-                MOX::ship[i].status == 0 &&
-                MOX::ship[i].owner == player_idx &&
-                MOX::ship[i].d.size >= minimum_size) {
-                return 1;
-            }
-        }
-        return 0;
+    static int8_t Player_Has_Ship_Size_Or_Larger_At_Star(const game::s_game_state& state, game::id_player player_key,
+        int16_t minimum_size, int16_t star_idx) {
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        return game::Any_Ship(state, [&](const s_ship_data& ship) {
+            return ship.status == 0 && ship.owner.code == player_idx && ship.d.size >= minimum_size &&
+                game::Ship_Orbit_Row(state, ship.position, -1) == star_idx;
+        });
     }
 
-    int8_t __cdecl Player_Can_Mind_Control_Colony(int16_t player_idx, int16_t colony_idx) {
-        if (MOX::player[player_idx].traits[TRAIT_TELEPATHIC] != 0) {
-            if (Player_Has_Ship_Size_Or_Larger_At_Star(player_idx, mind_control_ship_class, MOX::planet[MOX::colony[colony_idx].planet].star_index)) {
-                if (!Player_Has_Leader_With_General_Skill_At_Star(MOX::colony[colony_idx].owner, 48, MOX::planet[MOX::colony[colony_idx].planet].star_index)) {
-                    if (!Player_Has_Leader_With_General_Skill_At_Star(MOX::colony[colony_idx].owner, 49, MOX::planet[MOX::colony[colony_idx].planet].star_index)) {
-                        if (MOX::player[MOX::colony[colony_idx].owner].traits[TRAIT_TELEPATHIC] == 0) {
-                            return 1;
-                        }
-                    }
-                }
-            }
-        }
-        return 0;
+    static int8_t Player_Has_Leader_With_General_Skill_At_Star(const game::s_game_state& state,
+        game::id_player player, int16_t skill, int16_t star_idx);
+
+    int8_t Player_Can_Mind_Control_Colony(const game::s_game_state& state, game::id_player player_key, game::id_colony colony_idx) {
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        if (state.players[player_idx].traits[TRAIT_TELEPATHIC] == 0) return 0;
+        const auto& colony = state.colonies.at(colony_idx);
+        const auto star = game::Star_Slot(state, state.planets.at(colony.planet_id).star_id);
+        return Player_Has_Ship_Size_Or_Larger_At_Star(state, player_key, mind_control_ship_class, star) &&
+            !Player_Has_Leader_With_General_Skill_At_Star(state, colony.owner, 48, star) &&
+            !Player_Has_Leader_With_General_Skill_At_Star(state, colony.owner, 49, star) &&
+            state.players[colony.owner.id].traits[TRAIT_TELEPATHIC] == 0;
     }
 
-    int8_t __cdecl Player_Can_Mind_Control_Colony_With_Help(int16_t player_idx, int16_t colony_idx) {
-        if (MOX::player[player_idx].traits[TRAIT_TELEPATHIC] == 0) {
-            GENDRAW::Help(ESTRINGS::E_Strings(0x233));
+    int8_t Player_Can_Mind_Control_Colony_With_Help(game::s_game& game_owner, game::id_player player_key, game::id_colony colony_idx) {
+        const auto& world = game_owner.world;
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        if (world.players[player_idx].traits[TRAIT_TELEPATHIC] == 0) {
+            GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x233));
             return 0;
         }
 
-        int16_t planet_idx = MOX::colony[colony_idx].planet;
-        int16_t star_idx = MOX::planet[planet_idx].star_index;
+        const auto planet_idx = world.colonies.at(colony_idx).planet_id;
+        int16_t star_idx = game::Star_Slot(world, world.planets.at(planet_idx).star_id);
 
-        if (Player_Has_Ship_Size_Or_Larger_At_Star(player_idx, mind_control_ship_class, star_idx) == 0) {
-            GENDRAW::Help(ESTRINGS::E_Strings(0x24C));
+        if (Player_Has_Ship_Size_Or_Larger_At_Star(world, player_key, mind_control_ship_class, star_idx) == 0) {
+            GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x24C));
             return 0;
         }
 
-        int16_t owner_idx = MOX::colony[colony_idx].owner;
+        const auto owner = world.colonies.at(colony_idx).owner;
 
-        if (Player_Has_Leader_With_General_Skill_At_Star(owner_idx, 48, star_idx) != 0 ||
-            Player_Has_Leader_With_General_Skill_At_Star(owner_idx, 49, star_idx) != 0) {
-            GENDRAW::Help(ESTRINGS::E_Strings(0x200));
+        if (Player_Has_Leader_With_General_Skill_At_Star(world, owner, 48, star_idx) != 0 ||
+            Player_Has_Leader_With_General_Skill_At_Star(world, owner, 49, star_idx) != 0) {
+            GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x200));
             return 0;
         }
 
-        if (MOX::player[owner_idx].traits[TRAIT_TELEPATHIC] != 0) {
-            GENDRAW::Help(ESTRINGS::E_Strings(0x201));
+        if (owner.id < MAX_PLAYERS && world.players[owner.id].traits[TRAIT_TELEPATHIC] != 0) {
+            GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x201));
             return 0;
         }
 
@@ -374,24 +372,26 @@ namespace ERIC {
         hacky_need_to_fade_to_colony_palette_flag = flag;
     }
 
-    int16_t __cdecl Player_Capitol_World(int16_t player_idx) {
-        for (int16_t i = 0; i < MOX::NUM_COLONIES; ++i) {
-            if (MOX::colony[i].buildings[BUILDING_CAPITOL] != 0 && MOX::colony[i].owner == player_idx) {
-                return i;
+    game::id_colony Player_Capitol_World(game::s_game_state& world, game::id_player player_key) {
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
+            if (roster_colony.buildings[BUILDING_CAPITOL] != 0 && legacy_world::Encode_Player_Slot(roster_colony.owner) == player_idx) {
+                return roster_id;
             }
         }
-        return Pick_Random_Colony(player_idx);
+        return Pick_Random_Colony(world, player_key);
     }
 
-    int16_t __cdecl Pick_Random_Colony(int16_t owner_idx) {
+    game::id_colony Pick_Random_Colony(game::s_game_state& world, game::id_player owner_key) {
+        int owner_idx = legacy_world::Encode_Player_Slot(owner_key);
         int16_t count = 0;
-        int16_t chosen_colony = -1;
+        game::id_colony chosen_colony = game::NO_COLONY;
 
-        for (int16_t i = 0; i < MOX::NUM_COLONIES; ++i) {
-            if (MOX::colony[i].owner == owner_idx) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
+            if (legacy_world::Encode_Player_Slot(roster_colony.owner) == owner_idx) {
                 count++;
-                if (game_random::Random(count) == 1) {
-                    chosen_colony = i;
+                if (game_random::Random(world, count) == 1) {
+                    chosen_colony = roster_id;
                 }
             }
         }
@@ -399,7 +399,7 @@ namespace ERIC {
         return chosen_colony;
     }
 
-    void __cdecl Cinematic_Autofunction() {
+    void __cdecl Cinematic_Autofunction(game::s_game& owner) {
         video::Set_Page_Off();
 
         s_animation_header* anim = (s_animation_header*)farload::Far_Reload_Next(
@@ -415,7 +415,7 @@ namespace ERIC {
         MOX::FULL_DRAW_SCREEN_FLAG = 1;
         MOX::dont_draw_main_screen_to_back = 1;
 
-        MAINSCR::Draw_Mini_Main_Screen();
+        MAINSCR::Draw_Mini_Main_Screen(owner);
 
         anim = (s_animation_header*)farload::Far_Reload_Next(
             COLONY::MAINPUPS_LBX, 0x53, MOX::screen_seg);
@@ -456,14 +456,15 @@ namespace ERIC {
         }
     }
 
-    int8_t __cdecl Player_Has_Leader_With_General_Skill_At_Star(int16_t player_idx, int16_t skill_idx, int16_t star_idx) {
+    static int8_t Player_Has_Leader_With_General_Skill_At_Star(const game::s_game_state& state,
+        game::id_player player_key, int16_t skill_idx, int16_t star_idx) {
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
-            if (MOX::leaders[i].player_index == player_idx &&
-                MOX::leaders[i].status == 1 &&
-                MOX::leaders[i].eta == 0) {
-                if ((MOX::leaders[i].type == LEADER_TYPE_SHIP && MOX::ship[MOX::leaders[i].location].location == star_idx) ||
-                    (MOX::leaders[i].type == LEADER_TYPE_COLONY && MOX::leaders[i].location == star_idx)) {
-                    if (OFFICER::Officer_Has_General_Skill(player_idx, i, skill_idx)) {
+            const auto& leader = state.leaders.at(i);
+            if (leader.employer == player_key && player_key != game::NO_PLAYER && leader.status == 1 && leader.eta == 0) {
+                const auto* ship = leader.type == LEADER_TYPE_SHIP ? game::Find_Leader_Ship(state, leader) : nullptr;
+                if ((ship && game::Ship_Orbit_Row(state, ship->position, -1) == star_idx) ||
+                    (leader.type == LEADER_TYPE_COLONY && game::Leader_Assignment_Row(state, leader) == star_idx)) {
+                    if (OFFICER::Officer_Has_General_Skill(state, leader.id, skill_idx)) {
                         return 1;
                     }
                 }

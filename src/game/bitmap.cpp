@@ -977,8 +977,8 @@ namespace bitmap {
         }
     }
 
-    void __cdecl Jumble_Bitmap(s_animation_header* dest, s_animation_header* src, int16_t noise_threshold, int16_t jumble_mask) {
-        uint32_t seed = game_random::Get_Random_Seed();
+    void Jumble_Bitmap(game::s_game_state& world, s_animation_header* dest, s_animation_header* src, int16_t noise_threshold, int16_t jumble_mask) {
+        uint32_t seed = world.random_seed;
 
         animate::animation_header = src;
 
@@ -996,9 +996,9 @@ namespace bitmap {
             dest_pixels = (uint8_t*)dest + kBitmapFrameDataOffset;
         }
 
-        shear::Jumble_Bitmap_Pixels(src_pixels, jumble_mask, noise_threshold, dest_pixels, width, height);
+        shear::Jumble_Bitmap_Pixels(world, src_pixels, jumble_mask, noise_threshold, dest_pixels, width, height);
 
-        game_random::Set_Random_Seed(seed);
+        world.random_seed = seed;
     }
 
     void __cdecl Gray_Scale_Bitmap(

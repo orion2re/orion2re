@@ -1,4 +1,6 @@
 #include "pch.h"
+#include "game/game_wire_version.h"
+#include "game/game_runtime.h"
 
 #include "lua/lua_network.h"
 
@@ -32,7 +34,6 @@ namespace orion2re::lua {
         constexpr uint32_t LUA_NETWORK_OFFER_HEADER_BYTES = 24;
         constexpr uint32_t LUA_NETWORK_COMMIT_MAGIC = 0x434E554C;
         constexpr uint32_t LUA_NETWORK_COMMIT_BYTES = 12;
-        constexpr uint32_t LUA_NETWORK_PAYLOAD_SAVED_STATE = 1;
         constexpr uint32_t LUNS_MAGIC = 0x534E554C;
         constexpr uint16_t LUNS_VERSION = 1;
         constexpr uint16_t LUNS_HEADER_BYTES = 16;
@@ -153,7 +154,7 @@ namespace orion2re::lua {
                 Append_U32(bytes, LUID_MAGIC);
                 Append_U16(bytes, LUID_VERSION);
                 Append_U16(bytes, 8);
-                if (!Append_String(bytes, GAME_BUILD_DATE) ||
+                if (!Append_String(bytes, NETPROTO::GAME_WIRE_VERSION) ||
                     !Append_String(bytes, registry->lua_version)) {
                     *diagnostic = "Lua network identity string limit exceeded";
                     return false;
@@ -354,7 +355,7 @@ namespace orion2re::lua {
         bool Assignment_Less(
             const s_lua_player_race_trait_assignment& left,
             const s_lua_player_race_trait_assignment& right) {
-            return left.player_id < right.player_id ||
+            return left.player_id.id < right.player_id.id ||
                 (left.player_id == right.player_id &&
                     left.trait_id < right.trait_id);
         }
@@ -375,15 +376,15 @@ namespace orion2re::lua {
         uint64_t ship_generations[MAX_SHIPS] = {};
     };
 
-    bool Network_Lua_Enabled() {
-        const s_lua_registry* registry = Get_Active_Registry();
+    bool Network_Lua_Enabled(const ::game::s_game& owner) {
+        const s_lua_registry* registry = Get_Active_Registry(owner);
         if (registry == nullptr) {
             return false;
         }
         return !registry->runtime_packages.empty();
     }
 
-    bool Write_Lua_Network_Setup_Offer(
+    bool Write_Lua_Network_Setup_Offer(const ::game::s_game& owner,
         void* buffer,
         uint32_t capacity,
         e_lua_network_setup_kind kind,
@@ -402,7 +403,7 @@ namespace orion2re::lua {
         }
         std::vector<uint8_t> identity;
         if (!Build_Compatibility_Record(
-                Get_Active_Registry(), &identity, digest, diagnostic)) {
+                Get_Active_Registry(owner), &identity, digest, diagnostic)) {
             return false;
         }
         const uint64_t total = LUA_NETWORK_OFFER_HEADER_BYTES +
@@ -425,7 +426,7 @@ namespace orion2re::lua {
         return true;
     }
 
-    bool Begin_Lua_Network_Setup_Offer(
+    bool Begin_Lua_Network_Setup_Offer(const ::game::s_game& owner,
         void* buffer,
         uint32_t capacity,
         e_lua_network_setup_kind kind,
@@ -434,14 +435,13 @@ namespace orion2re::lua {
         if (buffer == nullptr || size == nullptr || diagnostic == nullptr) {
             return false;
         }
-        const config::s_active_config* active = config::Get_Active_Config();
-        if (active == nullptr) {
+        if (!owner.runtime || !owner.runtime->ruleset.ready) {
             *diagnostic = "unable to capture Lua multiplayer configuration";
             return false;
         }
         const config::s_prepared_config_snapshot* configuration = nullptr;
         config::s_cfg_diagnostic config_diagnostic;
-        if (!config::Get_Prepared_Active_Config_Snapshot(
+        if (!config::Get_Prepared_Config_Snapshot(owner.runtime->ruleset,
                 &config::synchronized_config_snapshot,
                 &configuration,
                 &config_diagnostic)) {
@@ -451,7 +451,7 @@ namespace orion2re::lua {
         uint64_t offer_id = current_offer_id_ + 1;
         if (offer_id == 0) offer_id = 1;
         s_lua_network_digest digest;
-        if (!Write_Lua_Network_Setup_Offer(buffer,
+        if (!Write_Lua_Network_Setup_Offer(owner, buffer,
                 capacity,
                 kind,
                 offer_id,
@@ -681,7 +681,7 @@ namespace orion2re::lua {
             buffer, capacity, &result, size);
     }
 
-    bool Process_Lua_Network_Setup_Offer(
+    bool Process_Lua_Network_Setup_Offer(::game::s_game& owner,
         const void* payload,
         uint32_t payload_size,
         e_lua_network_setup_kind expected_kind,
@@ -709,7 +709,7 @@ namespace orion2re::lua {
             diagnostic = "another Lua setup offer is already pending";
         } else {
             config::s_cfg_diagnostic config_diagnostic;
-            if (!config::Stage_Network_Config_Snapshot(offer.configuration,
+            if (!config::Stage_Network_Config_Snapshot(owner, offer.configuration,
                     offer.configuration_size,
                     &pending_config_,
                     &config_diagnostic)) {
@@ -783,6 +783,7 @@ namespace orion2re::lua {
     }
 
     bool Prepare_Lua_Gameplay_Host_Authority(
+        ::game::s_game& owner,
         int32_t elected_network_id,
         int32_t local_network_id,
         std::string* diagnostic) {
@@ -794,16 +795,16 @@ namespace orion2re::lua {
         if (gameplay_host_authority_id_ == elected_network_id) {
             return true;
         }
-        if (Network_Lua_Enabled() &&
+        if (Network_Lua_Enabled(owner) &&
             elected_network_id == local_network_id &&
-            !config::Reconstruct_Active_Lua_Runtimes(diagnostic)) {
+            !config::Reconstruct_Active_Lua_Runtimes(owner, diagnostic)) {
             return false;
         }
         gameplay_host_authority_id_ = elected_network_id;
         return true;
     }
 
-    bool Commit_Lua_Network_Setup(
+    bool Commit_Lua_Network_Setup(::game::s_game& owner,
         e_lua_network_setup_kind expected_kind,
         const void* payload,
         uint32_t payload_size,
@@ -836,7 +837,7 @@ namespace orion2re::lua {
         if (expected_kind == LUA_NETWORK_SETUP_NEW_GAME ||
             !candidate_has_lua) {
             config::s_cfg_diagnostic config_diagnostic;
-            if (!config::Commit_Network_Config_Snapshot(
+            if (!config::Commit_Network_Config_Snapshot(owner,
                     &pending_config_, &config_diagnostic)) {
                 Clear_Pending_Setup();
                 *diagnostic = config_diagnostic.message;
@@ -872,18 +873,18 @@ namespace orion2re::lua {
         Clear_Pending_Setup();
     }
 
-    bool Finalize_Pending_Lua_Network_Setup(
+    static bool Finalize_Pending_Lua_Network_Setup(::game::s_game& owner,
         const void* lua_snapshot,
         uint32_t lua_snapshot_size,
-        std::string* diagnostic) {
+        std::string* diagnostic, ::game::s_game_state& candidate) {
         if (pending_config_ == nullptr) {
             return false;
         }
-        const bool finalized = config::Finalize_Network_Config_Snapshot(
+        const bool finalized = config::Finalize_Network_Config_Snapshot(owner,
             &pending_config_,
             lua_snapshot,
             lua_snapshot_size,
-            diagnostic);
+            diagnostic, &candidate);
         if (finalized) {
             pending_configuration_.clear();
         }
@@ -925,6 +926,7 @@ namespace orion2re::lua {
     }
 
     bool Capture_Lua_Network_Payload(
+        const ::game::s_game& owner,
         void* buffer,
         uint32_t capacity,
         uint32_t* size,
@@ -946,15 +948,14 @@ namespace orion2re::lua {
             queued_load_state_.clear();
             return true;
         }
-        return Capture_Lua_Network_State(
-            buffer, capacity, size, diagnostic);
+        return Capture_Lua_Network_State(owner, buffer, capacity, size, diagnostic);
     }
 
-    bool Prepare_Lua_Network_Payload(
+    bool Prepare_Lua_Network_Payload(::game::s_game& owner,
         const void* buffer,
         uint32_t size,
         uint32_t flags,
-        uint32_t native_ship_count,
+        ::game::s_game_state& candidate,
         s_lua_network_state_transaction** transaction,
         bool* committed,
         std::string* diagnostic) {
@@ -966,31 +967,32 @@ namespace orion2re::lua {
         *transaction = nullptr;
         *committed = false;
         if ((flags & LUA_NETWORK_PAYLOAD_SAVED_STATE) != 0) {
-            if (!Finalize_Pending_Lua_Network_Setup(
-                    buffer, size, diagnostic)) {
+            if (!Finalize_Pending_Lua_Network_Setup(owner,
+                    buffer, size, diagnostic, candidate)) {
                 Discard_Pending_Lua_Network_Setup();
                 return false;
             }
             *committed = true;
             return true;
         }
-        return Prepare_Lua_Network_State(buffer,
+        return Prepare_Lua_Network_State(owner, buffer,
             size,
-            native_ship_count,
+            static_cast<uint32_t>(candidate.ship_slots.size()),
             transaction,
             diagnostic);
     }
 
-    bool Capture_Lua_Network_State(
-        void* buffer,
-        uint32_t capacity,
-        uint32_t* size,
-        std::string* diagnostic) {
+    bool Capture_Lua_Network_State(const ::game::s_game& owner,
+        void* buffer, uint32_t capacity, uint32_t* size, std::string* diagnostic) {
         if (buffer == nullptr || size == nullptr || diagnostic == nullptr) {
             return false;
         }
         diagnostic->clear();
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+        if (!owner.runtime || !owner.runtime->lua.mods) {
+            *diagnostic = "world has no bound Lua runtime";
+            return false;
+        }
+        auto* runtimes = owner.runtime->lua.mods.get();
         const size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count > LUA_SAVE_MAX_PACKAGE_COUNT) {
             *diagnostic = "Lua network storage package limit exceeded";
@@ -1015,7 +1017,7 @@ namespace orion2re::lua {
                 }
                 storage.push_back(std::move(saved));
             }
-            const s_lua_game_traits* traits = Get_Active_Game_Traits();
+            const s_lua_game_traits* traits = Get_Game_Traits(runtimes);
             const size_t assignment_count =
                 Get_Player_Race_Trait_Assignment_Count(traits);
             if (assignment_count > LUA_SAVE_MAX_RECORD_COUNT) {
@@ -1037,11 +1039,12 @@ namespace orion2re::lua {
             *diagnostic = "unable to allocate Lua network state";
             return false;
         }
-        if (!game::Capture_Ship_Generations(
-                generations, MAX_SHIPS, &generation_count)) {
+        generation_count = owner.world.ship_slots.size();
+        if (generation_count > MAX_SHIPS) {
             *diagnostic = "unable to capture Lua network ship generations";
             return false;
         }
+        std::copy_n(owner.world.ship_generations.begin(), generation_count, generations);
         uint64_t required = LUNS_HEADER_BYTES + sizeof(uint32_t);
         for (const s_lua_saved_storage& saved : storage) {
             required += sizeof(uint32_t) + saved.package_id.size() +
@@ -1075,7 +1078,7 @@ namespace orion2re::lua {
         writer.Write_Uint32(static_cast<uint32_t>(assignments.size()));
         for (const s_lua_player_race_trait_assignment& assignment :
             assignments) {
-            writer.Write_Int16(assignment.player_id);
+            writer.Write_Int16(static_cast<int16_t>(assignment.player_id.id));
             writer.Write_Uint32(static_cast<uint32_t>(
                 assignment.trait_id.size()));
             writer.Write_Bytes(
@@ -1089,7 +1092,7 @@ namespace orion2re::lua {
         return true;
     }
 
-    bool Prepare_Lua_Network_State(
+    bool Prepare_Lua_Network_State(::game::s_game& owner,
         const void* buffer,
         uint32_t size,
         uint32_t native_ship_count,
@@ -1111,7 +1114,7 @@ namespace orion2re::lua {
         const uint16_t header_size = reader.Read_Uint16();
         const uint32_t package_count = reader.Read_Uint32();
         const uint32_t rng_count = reader.Read_Uint32();
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes(owner);
         if (magic != LUNS_MAGIC || version != LUNS_VERSION ||
             header_size != LUNS_HEADER_BYTES || rng_count != 0 ||
             package_count > LUA_SAVE_MAX_PACKAGE_COUNT ||
@@ -1157,7 +1160,7 @@ namespace orion2re::lua {
                     return false;
                 }
                 s_lua_storage_restore_transaction* storage = nullptr;
-                if (!Prepare_Active_Mod_Storage_Restore(runtime,
+                if (!Prepare_Active_Mod_Storage_Restore(owner, runtime,
                         storage_version,
                         reader.Ptr(),
                         storage_size,
@@ -1185,8 +1188,8 @@ namespace orion2re::lua {
                     return false;
                 }
                 s_lua_player_race_trait_assignment assignment;
-                assignment.player_id = reader.Read_Int16();
-                if (!Read_String(&reader, &assignment.trait_id) ||
+                assignment.player_id = ::game::id_player{static_cast<uint32_t>(reader.Read_Int16())};
+                if (assignment.player_id.id >= MAX_PLAYERS || !Read_String(&reader, &assignment.trait_id) ||
                     (index != 0 &&
                         !Assignment_Less(assignments.back(), assignment))) {
                     *diagnostic =
@@ -1197,7 +1200,7 @@ namespace orion2re::lua {
                 assignments.push_back(std::move(assignment));
             }
             if (!Prepare_Player_Race_Trait_Assignment_Replacement(
-                    Get_Active_Game_Traits(),
+                    Get_Active_Game_Traits(owner),
                     &assignments,
                     &prepared->trait_assignments,
                     diagnostic)) {
@@ -1227,7 +1230,7 @@ namespace orion2re::lua {
         return true;
     }
 
-    void Commit_Lua_Network_State(
+    void Commit_Lua_Network_State(::game::s_game_state& world,
         s_lua_network_state_transaction** transaction) {
         if (transaction == nullptr || *transaction == nullptr) return;
         s_lua_network_state_transaction* prepared = *transaction;
@@ -1236,7 +1239,7 @@ namespace orion2re::lua {
         }
         Commit_Player_Race_Trait_Assignment_Replacement(
             &prepared->trait_assignments);
-        game::Restore_Ship_Generations(prepared->ship_generations,
+        game::Restore_Ship_Generations(world, prepared->ship_generations,
             prepared->ship_generation_count);
         delete prepared;
         *transaction = nullptr;

@@ -100,7 +100,7 @@ namespace TEXTBOX {
 
         bottom_y = y_bot + 43;
     }
-    static void Prepare_Text_Box_() {
+    static void Prepare_Text_Box_(game::s_game& owner) {
         HAROLD::Save_Mouse_List();
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
@@ -112,7 +112,7 @@ namespace TEXTBOX {
 
         video::Set_Refresh_Stencil();
 
-        MOX2::Execute_Auto_Function(&textbox_af);
+        MOX2::Execute_Auto_Function(owner, textbox_af);
 
         old_draw_fields_flag = fields::draw_fields_flag;
         fields::Enable_Draw_All_Fields();
@@ -126,9 +126,9 @@ namespace TEXTBOX {
         remap::Calculate_Picture_Remap_Colors(pic);
     }
 
-    void __cdecl Text_Box_Get_Input(uint16_t ticks) {
+    static void Text_Box_Get_Input(game::s_game& owner, uint16_t ticks) {
         if (ticks != 0) {
-            fields::Timed_Wait_For_Input(ticks);
+            fields::Timed_Wait_For_Input(owner, ticks);
             fields::Clear_Mouse_Buffer();
             fields::Set_Input_Delay(3);
             return;
@@ -137,7 +137,7 @@ namespace TEXTBOX {
         // Wait for mouse button release
         while (mouse::Mouse_Button() != 0) {
             timer::Mark_Time();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             timer::Release_Time(1);
         }
 
@@ -146,13 +146,13 @@ namespace TEXTBOX {
         // Wait for any keyboard or mouse input
         do {
             timer::Mark_Time();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             timer::Release_Time(1);
-        } while (fields::Get_Input() == 0);
+        } while (fields::Get_Input(owner) == 0);
     }
 
-    static void Finish_Text_Box_() {
-        RUSS::Mox_Sync_Update();
+    static void Finish_Text_Box_(game::s_game& owner) {
+        RUSS::Mox_Sync_Update(owner);
         field_save_ix--;
         FIELDSAV::Restore_Field_Stats(textbox_field_save);
         fields::Enable_Draw_All_Fields();
@@ -168,7 +168,7 @@ namespace TEXTBOX {
         HAROLD::Restore_Mouse_List();
     }
 
-    void __cdecl Do_Text_Box(const char* title, const char* text, uint16_t input_ticks) {
+    void Do_Text_Box(game::s_game& owner, const char* title, const char* text, uint16_t input_ticks) {
         s_colors primary_colors;
         s_colors secondary_colors;
         uint8_t color_2 = 0;
@@ -182,7 +182,7 @@ namespace TEXTBOX {
         int16_t x = 0;
 
         Get_Mox_Text_Box_Base_Colors(0, &color_1, &color_2);
-        Prepare_Text_Box_();
+        Prepare_Text_Box_(owner);
 
         primary_colors = *MISC::Font_Colors2(5, color_1, color_2);
         secondary_colors = *MISC::Font_Colors2(3, color_1, color_2);
@@ -243,22 +243,22 @@ namespace TEXTBOX {
         /* "\x1B" is fmtpara's color-attribute control byte; used here as a non-printing field label. */
         fields::Add_Hidden_Field(0, 0, 639, 479, "\x1B", 41);
 
-        Text_Box_Get_Input(input_ticks);
+        Text_Box_Get_Input(owner, input_ticks);
 
         animate::Set_Animation_Frame(anim.get(), 1);
         animate::Remap_Draw(x + 158, bottom_y - 27, anim.get());
 
-        Finish_Text_Box_();
+        Finish_Text_Box_(owner);
 
         MOX::FULL_DRAW_SCREEN_FLAG = 1;
     }
 
-    void __cdecl Text_Box(const char* title, const char* text) {
-        Do_Text_Box(title, text, 0);
+    void Text_Box(game::s_game& owner, const char* title, const char* text) {
+        Do_Text_Box(owner, title, text, 0);
     }
 
-    void __cdecl Timed_Text_Box(const char* title, const char* message, uint16_t duration) {
-        Do_Text_Box(title, message, duration);
+    void Timed_Text_Box(game::s_game& owner, const char* title, const char* message, uint16_t duration) {
+        Do_Text_Box(owner, title, message, duration);
     }
 
     void __cdecl Get_Mox_Text_Box_Base_Colors(int16_t color_set, uint8_t* out_color_a, uint8_t* out_color_b) {
@@ -296,14 +296,14 @@ namespace TEXTBOX {
         *out_color_b = (uint8_t)(color + 2);
     }
 
-    void __cdecl Draw_Help_Entry(int16_t help_id) {
+    void Draw_Help_Entry(game::s_game& owner, int16_t help_id) {
         box_x = 0;
         box_y = 0;
 
         uint8_t primary_color = 0;
         uint8_t secondary_color = 0;
 
-        Prepare_Text_Box_();
+        Prepare_Text_Box_(owner);
         Get_Mox_Text_Box_Base_Colors(0, &primary_color, &secondary_color);
 
         s_colors* title_color_ptr = MISC::Font_Colors2(4, primary_color, secondary_color);
@@ -434,7 +434,7 @@ namespace TEXTBOX {
         video::Copy_Off_To_Back();
         /* "\x1B" is fmtpara's color-attribute control byte; used here as a non-printing field label. */
         fields::Add_Hidden_Field(0, 0, 639, 479, "\x1B", 41);
-        Text_Box_Get_Input(0);
+        Text_Box_Get_Input(owner, 0);
 
         animate::Set_Animation_Frame(textbox_animation.get(), 1);
         animate::Remap_Draw(
@@ -442,7 +442,7 @@ namespace TEXTBOX {
             bottom_y - 27,
             textbox_animation.get());
 
-        Finish_Text_Box_();
+        Finish_Text_Box_(owner);
         MOX::FULL_DRAW_SCREEN_FLAG = 1;
     }
 } // namespace TEXTBOX

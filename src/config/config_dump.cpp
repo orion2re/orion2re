@@ -187,8 +187,8 @@ namespace config {
         return dump;
     }
 
-    bool Save_Active_Config_Dump(std::string* message) {
-        const s_active_config* active = Get_Active_Config();
+    bool Save_Active_Config_Dump(const game::s_game& owner, std::string* message) {
+        const s_active_config* active = Get_Active_Config(owner);
         if (active == nullptr) {
             *message = "No active configuration to dump.";
             return false;

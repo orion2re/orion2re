@@ -1,11 +1,13 @@
 #include "pch.h"
 
 #include "build_queue.h"
+#include "production_orders.h"
 
 namespace COLMOVE {
-    void __cdecl Draw_Cluster(int16_t x, int16_t y) {
-        if (cluster_colony_n != -1 && !COLONY::full_draw) {
-            if (Get_First_Unemployed(cluster_colony_n) != -1) {
+    void Draw_Cluster(game::s_game& owner, int16_t x, int16_t y) {
+        const auto& world = owner.world;
+        if (cluster_colony_n != game::NO_COLONY && !COLONY::full_draw) {
+            if (Get_First_Unemployed(world, cluster_colony_n) != -1) {
                 if (!HAROLD::Was_Mouse_List_Saved() && g_hacky_dont_draw_cluster_flag != 1) {
                     fields::Enable_Draw_All_Fields();
                     fields::Draw_Visible_Fields();
@@ -14,15 +16,15 @@ namespace COLMOVE {
                     graphics::Set_Window(0, 0, 639 /* 0x27f */, 479 /* 0x1df */);
                     video::Clip_On();
 
-                    s_animation_header* anim = COLONY::C_Anims(15 /* 0xf */);
+                    s_animation_header* anim = COLONY::C_Anims(owner, 15 /* 0xf */);
                     animate::Draw(x, y, anim);
 
-                    s_colony& col = MOX::colony[cluster_colony_n];
+                    const auto& col = world.colonies.at(cluster_colony_n);
                     if (col.n_pops > 0) {
                         int16_t current_x = x + 5;
                         for (int16_t i = 0; i < col.n_pops; ++i) {
-                            if (!POP::Is_Assigned(col.pop[i])) {
-                                s_animation_header* pop_anim = COLONY::Colony_Pop_Anim(cluster_colony_n, i);
+                            if (!col.pop[i].assigned) {
+                                s_animation_header* pop_anim = COLONY::Colony_Pop_Anim(world, col, i);
                                 animate::Draw(current_x, y - 10, pop_anim);
                                 current_x += 20; // 0x14
                             }
@@ -41,12 +43,13 @@ namespace COLONY {
     int16_t _shortcut_next_colony;
     int16_t _shortcut_return;
 
-    bool __cdecl Prompt_For_Autobuild_Queue(int16_t colony_idx) {
-        if (colony_idx < 0 || colony_idx >= MOX::NUM_COLONIES) {
+    bool Prompt_For_Autobuild_Queue(game::s_game& owner, game::id_colony colony_idx) {
+        auto& world = owner.world;
+        if (!world.colonies.contains(colony_idx)) {
             return false;
         }
 
-        s_colony& colony = MOX::colony[colony_idx];
+        s_colony& colony = world.colonies.at(colony_idx);
         int preset = BUILD_QUEUE::Decode_Autobuild_Preset(colony.auto_building);
         if (preset < 0) {
             preset = BUILD_QUEUE::autobuild_settings.default_preset;
@@ -60,7 +63,7 @@ namespace COLONY {
         const int16_t input_width = fonts::Get_String_Width("000");
         fields::Clear_Mouse_Buffer();
 
-        while (namestar::Input_Box_Popup_Animated(
+        while (namestar::Input_Box_Popup_Animated(owner,
                    input, sizeof(input), sizeof(input), input_width, prompt, namestar::Star_Name_Popup_Screen_Center_X(), namestar::Star_Name_Popup_Screen_Center_Y()) != 0) {
             const int selected = BUILD_QUEUE::Parse_Autobuild_Preset(input);
             if (selected == -1) {
@@ -69,10 +72,11 @@ namespace COLONY {
             }
             if (selected >= 0) {
                 colony.auto_building = BUILD_QUEUE::Encode_Autobuild_Preset(selected);
-                BUILD_QUEUE::Apply_Custom_Autobuild(colony_idx);
+                BUILD_QUEUE::Apply_Custom_Autobuild(world, colony_idx,
+                    ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
                 return true;
             }
-            GENDRAW::Help(invalid);
+                    GENDRAW::Message_Box(owner, invalid);
         }
         return false;
     }
@@ -132,7 +136,8 @@ namespace COLONY {
         }
     }
 
-    void __cdecl Draw_Colony_Screen() {
+    void __cdecl Draw_Colony_Screen(game::s_game& owner) {
+        auto& world = owner.world;
         video::Set_Page_Off();
 
         if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
@@ -143,16 +148,16 @@ namespace COLONY {
         if (full_draw != 0) {
             graphics::Fill(0, 0, 639 /* 0x27f */, 479 /* 0x1df */, 0);
 
-            s_animation_header* background_anim = C_Anims(1);
+            s_animation_header* background_anim = C_Anims(owner, 1);
             animate::Draw(0, 0, background_anim);
 
-            s_animation_header* base_anim = C_Anims(0);
+            s_animation_header* base_anim = C_Anims(owner, 0);
             animate::Draw(0, 0, base_anim);
 
             COLDRAW::Draw_Road_List();
 
             if (valid_colony != 0) {
-                Draw_Colony_Info_Background();
+                Draw_Colony_Info_Background(owner);
             }
 
             if (drawing_display == 0 || drawing_display == 2) {
@@ -161,7 +166,7 @@ namespace COLONY {
                     fonts::PSTRS(0, 0, msg);
                 }
                 Set_Colony_Font();
-                COLSYSDI::Draw_Col_Sys_Disp(7, 24 /* 0x18 */);
+                COLSYSDI::Draw_Col_Sys_Disp(world, 7, 24 /* 0x18 */);
             } else if (drawing_display == 1) {
                 if (debug_flag != 0) {
                     char* msg = ESTRINGS::E_Strings(273 /* ESTR_DRAW_GALAXY */);
@@ -170,10 +175,10 @@ namespace COLONY {
 
                 int16_t width = MOX::galaxy_map_width;
                 int16_t height = MOX::galaxy_map_height;
-                s_animation_header* anim_c = C_Anims(12 /* 0xc */);
-                s_animation_header* anim_b = C_Anims(11 /* 0xb */);
+                s_animation_header* anim_c = C_Anims(owner, 12 /* 0xc */);
+                s_animation_header* anim_b = C_Anims(owner, 11 /* 0xb */);
 
-                MOVEBOX::Draw_Galaxy_Map_Box(anim_b, anim_c, 7, 24 /* 0x18 */, height, width, 11 /* 0xb */, 31 /* 0x1f */, 0, 0, 3, 0);
+                MOVEBOX::Draw_Galaxy_Map_Box(world, anim_b, anim_c, 7, 24 /* 0x18 */, height, width, 11 /* 0xb */, 31 /* 0x1f */, 0, 0, 3, 0);
             }
 
             if (valid_colony != 0) {
@@ -192,14 +197,14 @@ namespace COLONY {
         }
 
         if (drawing_display == 1) {
-            Box_Galaxy_Map_Star(star_handle, 0);
+            Box_Galaxy_Map_Star(world, game::Star_Slot(world, star_handle), 0);
             if (star_handle != sys_disp_star_handle) {
-                Box_Galaxy_Map_Star(sys_disp_star_handle, 1);
+                Box_Galaxy_Map_Star(world, game::Star_Slot(world, sys_disp_star_handle), 1);
             }
         }
 
         if (valid_colony != 0) {
-            Draw_Colony_Info();
+            Draw_Colony_Info(owner);
         } else {
             No_Op1();
         }
@@ -210,7 +215,7 @@ namespace COLONY {
         if (field_mode == 1) {
             int16_t mouse_y = mouse::Pointer_Y();
             int16_t mouse_x = mouse::Pointer_X();
-            COLMOVE::Draw_Cluster(mouse_x, mouse_y);
+            COLMOVE::Draw_Cluster(owner, mouse_x, mouse_y);
         }
 
         palette::Cycle_Palette_Color(255 /* 0xff */, 19 /* 0x13 */, 16 /* 0x10 */, 9, 32 /* 0x20 */, 40 /* 0x28 */, 21 /* 0x15 */, 2);
@@ -228,32 +233,34 @@ namespace COLONY {
         Show_Colony_Screen();
     }
 
-    void __cdecl Draw_Colony_Info() {
-        Draw_Colony_Info_Military();
-        Draw_Colony_Info_Officer();
-        Draw_Colony_Info_Production();
-        Draw_Colony_Info_Pop();
-        Draw_Colony_Info_Morale();
-        Draw_Info_Name_And_Pop();
-        Draw_Info_Build();
-        Draw_Sys_Disp_Scanned();
-        Draw_Colony_Info_Scanned();
+    void Draw_Colony_Info(game::s_game& owner) {
+        auto& world = owner.world;
+        Draw_Colony_Info_Military(world);
+        Draw_Colony_Info_Officer(owner);
+        Draw_Colony_Info_Production(world);
+        Draw_Colony_Info_Pop(world);
+        Draw_Colony_Info_Morale(owner);
+        Draw_Info_Name_And_Pop(world);
+        Draw_Info_Build(owner);
+        Draw_Sys_Disp_Scanned(world);
+        Draw_Colony_Info_Scanned(world);
     }
 
-    void __cdecl Draw_Planet_Summary(int16_t x, int16_t y, int16_t planet_idx) {
+    void Draw_Planet_Summary(game::s_game& owner, int16_t x, int16_t y, game::id_planet planet_idx) {
+        const auto& world = owner.world;
         char buffer[2000];
 
         fonts::Set_Font_Style_Shadow_Down(1, &font_color_array);
 
         graphics::Fill(x + 5, y + 2, x + 0xb0, y + 0xc3, 0xe9);
 
-        s_animation_header* planet_anim = Mini_Planet_Anim(planet_idx);
+        s_animation_header* planet_anim = Mini_Planet_Anim(world, planet_idx);
         remap::Calculate_Picture_Remap_Colors(planet_anim);
 
-        s_animation_header* ui_anim = C_Anims(0xe);
+        s_animation_header* ui_anim = C_Anims(owner, 0xe);
         animate::Draw(x, y, ui_anim);
 
-        MAINPUPS::Build_Generic_Planet_Or_Colony_Description_String_Formatted(planet_idx, buffer, sizeof(buffer));
+        MAINPUPS::Build_Generic_Planet_Or_Colony_Description_String_Formatted(world, planet_idx, buffer, sizeof(buffer));
 
         BILL::Squeeze_Print_Formatted_Paragraph(x + 14, y + 45, 154, 140, buffer, 0);
     }
@@ -266,57 +273,43 @@ namespace COLONY {
         }
     }
 
-    void __cdecl Colony_Screen() {
+    void Colony_Screen(game::s_game& owner) {
+        auto& world = owner.world;
         int16_t input_val;
         int16_t scanned_val;
         bool input_received = false;
         bool quit_flag = false;
 
-        uint32_t saved_seed = game_random::Get_Random_Seed();
-        game_random::Set_Random_Seed(colony_handle);
+        const auto saved_seed = world.random_seed;
+        const auto previous_colony = colony_handle;
+        if (!Resolve_Colony_Screen_Target(world)) {
+            valid_colony = 0;
+            MOX::current_screen = MOX::return_screen;
+            return;
+        }
+        world.random_seed = previous_colony.id;
         video::Clip_Off();
         using_colony_screen_palette = 1;
 
-        star_handle = MOX::screen_data;
-        orbit_n = (int32_t)orbit_temp;
-        int16_t planet_idx = HAROLD::Planet_Index(MOX::screen_data, orbit_temp);
-        planet_handle = planet_idx;
-
-        colony_handle = MOX::planet[planet_handle].colony_index;
         g_scanned_star = -1;
-        g_scanned_planet = -1;
+        g_scanned_planet = game::NO_PLANET;
         sys_disp_star_handle = star_handle;
 
-        if (colony_handle == -1) {
-            valid_colony = 0;
-            drawing_display = 2;
-            planet_display_handle = planet_idx;
-        } else {
-            valid_colony = 1;
-            drawing_display = 0;
-            g_scanned_planet = -1;
-        }
+        valid_colony = 1;
+        drawing_display = 0;
 
         fields::Clear_Mouse_Buffer();
         fields::Set_Input_Delay(3);
         ERICHELP::Set_Colony_Screen_Help_List();
 
-        int16_t saved_player_num = MOX::PLAYER_NUM;
+        const game::id_player saved_player_num = MOX::local_player;
 
-        if (!valid_colony) {
-            MOX::current_screen = MOX::return_screen;
-            MOX::PLAYER_NUM = saved_player_num;
-            using_colony_screen_palette = 0;
-            game_random::Set_Random_Seed(saved_seed);
-            return;
-        }
+        MOX::local_player = world.colonies.at(colony_handle).owner;
 
-        MOX::PLAYER_NUM = (int16_t)MOX::colony[colony_handle].owner;
-
-        Load_Colony_Screen_Seg();
+        Load_Colony_Screen_Seg(owner);
         Load_Planet_Screen();
 
-        Make_Bldg_Array_For_Colony(colony_handle, 0);
+        Make_Bldg_Array_For_Colony(world, colony_handle, 0);
 
         if (MOX::return_screen != MOX::current_screen) {
             colony_saved_screen = MOX::return_screen;
@@ -329,10 +322,10 @@ namespace COLONY {
         video::Set_Refresh_Stencil();
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
         }
 
-        Update_Colony_Palette();
+        Update_Colony_Palette(owner);
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
             palstore::Darken_Palette(100);
@@ -341,34 +334,34 @@ namespace COLONY {
 
         palette::Refresh_Palette();
         Reset_Field_Arrays();
-        Update_Fields();
+        Update_Fields(owner);
         full_draw = 1;
 
         fields::Assign_Auto_Function(Draw_Colony_Screen, 1);
         graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
-        Draw_Colony_Screen();
-        ERIC::Fast_Fade_In();
+        Draw_Colony_Screen(owner);
+        ERIC::Fast_Fade_In(owner);
         video::Set_Refresh_Stencil();
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
-        Do_Informational_And_Decision_Popups();
+        Do_Informational_And_Decision_Popups(owner);
 
         while (true) {
             timer::Mark_Time();
             g_count++;
 
             if (input_received) {
-                Update_Fields();
+                Update_Fields(owner);
                 input_val = 0;
             }
 
-            Draw_Colony_Screen();
-            RUSS::Mox_Sync_Update();
+            Draw_Colony_Screen(owner);
+            RUSS::Mox_Sync_Update(owner);
 
-            input_val = fields::Get_Input();
+            input_val = fields::Get_Input(owner);
             scanned_val = fields::Scan_Input();
             input_received = (input_val != 0);
 
-            if (!Evaluate_Input(&input_val, &scanned_val)) {
+            if (!Evaluate_Input(owner, &input_val, &scanned_val)) {
                 quit_flag = true;
             }
 
@@ -383,16 +376,16 @@ namespace COLONY {
             }
         }
 
-        Reset_Field_Mode();
+        Reset_Field_Mode(owner);
         fields::Clear_Fields();
         FAKEBUTS::Clear_Fake_Buttons();
         fields::Deactivate_Auto_Function();
 
-        MOX::PLAYER_NUM = saved_player_num;
+        MOX::local_player = saved_player_num;
         using_colony_screen_palette = 0;
 
         if (!quit_flag) {
-            Cleanup_Colony_Queue(colony_handle);
+            Cleanup_Colony_Queue(world, colony_handle);
             if (MOX::return_screen == MOX::current_screen) {
                 MOX::current_screen = colony_saved_screen;
                 MOX::return_screen = colony_saved_screen;
@@ -402,25 +395,25 @@ namespace COLONY {
         }
 
         fields::Deactivate_Help_List();
-        game_random::Set_Random_Seed(saved_seed);
+        world.random_seed = saved_seed;
     }
 
-    void __cdecl Load_Colony_Screen_Seg() {
+    void Load_Colony_Screen_Seg(game::s_game& owner) {
         COLBLDG::Load_Build_Anims();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         COLXPORT::Load_Xport_Anims();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         Load_Ship_Bitm();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         Load_Bldg_Bitm();
-        RUSS::Mox_Update();
-        Load_Officer_Anim();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
+        Load_Officer_Anim(owner.world);
+        RUSS::Mox_Update(owner);
         COLDRAW::Load_Road_List_Anims();
         COLBLDG::Clear_Last_App_Desc();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         Load_Galaxy_Map_Anims();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         c_anims[19] = (s_animation_header*)farload::Far_Reload_Next(COLPUPS_LBX, 1, MOX::screen_seg);
         c_anims[20] = (s_animation_header*)farload::Far_Reload_Next(COLPUPS_LBX, 2, MOX::screen_seg);
@@ -431,12 +424,12 @@ namespace COLONY {
         c_anims[32] = (s_animation_header*)farload::Far_Reload_Next(COLPUPS_LBX, 21, MOX::screen_seg);
     }
 
-    void __cdecl Load_Officer_Anim() {
-        int8_t officer_idx = MOX::star[COLONY::star_handle].officer_index[MOX::PLAYER_NUM];
+    void Load_Officer_Anim(const game::s_game_state& world) {
+        const auto officer_idx = leader_slots::Encode(world.stars.at(COLONY::star_handle).officer_id[MOX::local_player.id]);
 
         if (officer_idx != -1) {
-            c_anims[30] = OFFICER::Load_Officer_Picture(
-                (int32_t)MOX::PLAYER_NUM,
+            c_anims[30] = OFFICER::Load_Officer_Picture(world,
+                (int32_t)legacy_world::Encode_Player_Slot(MOX::local_player),
                 (int16_t)officer_idx,
                 MOX::screen_seg,
                 0,
@@ -489,19 +482,20 @@ namespace COLONY {
         return nullptr;
     }
 
-    s_animation_header* __cdecl Satellite_Anim(int16_t colony_id) {
-        int16_t pic_index = Satellite_Anim_Pic(colony_id);
+    s_animation_header* __cdecl Satellite_Anim(int16_t satellite_id) {
+        int16_t pic_index = Satellite_Anim_Pic(satellite_id);
         return Buffer_Reload_Colony(pic_index);
     }
 
-    s_animation_header* __cdecl C_Anims(int16_t anim_id) {
-        RUSS::Mox_Update();
+    s_animation_header* C_Anims(game::s_game& owner, int16_t anim_id) {
+        const auto& world = owner.world;
+        RUSS::Mox_Update(owner);
 
         switch (anim_id) {
             case 0:
                 return Cache_Load_Planet(
-                    static_cast<int16_t>(static_cast<int8_t>(MOX::planet[MOX::colony[colony_handle].planet].climate_bg_type) +
-                        static_cast<uint8_t>(MOX::colony[colony_handle].climate) * 3));
+                    static_cast<int16_t>(static_cast<int8_t>(world.planets.at(world.colonies.at(colony_handle).planet_id).climate_bg_type) +
+                        static_cast<uint8_t>(world.colonies.at(colony_handle).climate) * 3));
             case 1:
                 return (s_animation_header*)buffer::Buffer_Reload(COLONY2_LBX, 0x31, MOX::global_cache_seg);
             case 2:
@@ -557,9 +551,9 @@ namespace COLONY {
         }
     }
 
-    void __cdecl Make_Bldg_Array_For_Colony(int16_t colony_idx, uint8_t is_ui_view) {
-        uint32_t previous_seed = game_random::Get_Random_Seed();
-        game_random::Set_Random_Seed(colony_idx);
+    void Make_Bldg_Array_For_Colony(game::s_game_state& world, game::id_colony colony_idx, uint8_t is_ui_view) {
+        uint32_t previous_seed = world.random_seed;
+        world.random_seed = colony_idx.id;
 
         int16_t satellite_count = 0;
         Clear_Colony_Buidlings();
@@ -567,23 +561,23 @@ namespace COLONY {
 
         int bldg_count = 0;
         for (int16_t bldg_id = 0; bldg_id < BUILDING_COUNT; ++bldg_id) {
-            if (MOX::colony[colony_idx].buildings[bldg_id] != 0) {
+            if (world.colonies.at(colony_idx).buildings[bldg_id] != 0) {
                 if (is_ui_view == 0 || bldg_count < 18) {
                     if (TECHDATA::buildings[bldg_id].group == 7 /* Satellite */) {
-                        Insert_Satellite_Into_Array(bldg_id, &satellite_count);
+                        Insert_Satellite_Into_Array(world, bldg_id, &satellite_count);
                     } else {
-                        Insert_Bldg_Into_Array(colony_idx, bldg_id, bldg_count, is_ui_view);
+                        Insert_Bldg_Into_Array(world, colony_idx, bldg_id, bldg_count, is_ui_view);
                         bldg_count++;
                     }
                 }
             }
         }
 
-        int housing_to_add = (static_cast<uint8_t>(MOX::colony[colony_idx].n_pops) / 3) + 1;
+        int housing_to_add = (static_cast<uint8_t>(world.colonies.at(colony_idx).n_pops) / 3) + 1;
         for (int h = 0; h < housing_to_add; ++h) {
             if (bldg_count < 36) {
                 if (is_ui_view == 0 || (is_ui_view == 1 && bldg_count < 18)) {
-                    Insert_Bldg_Into_Array(colony_idx, COLONY_PRODUCTION_HOUSING, bldg_count, is_ui_view);
+                    Insert_Bldg_Into_Array(world, colony_idx, COLONY_PRODUCTION_HOUSING, bldg_count, is_ui_view);
                     bldg_count++;
                 }
             }
@@ -600,7 +594,7 @@ namespace COLONY {
             for (int k = 0; k < 8; ++k) {
                 int16_t bldg_id = target_jitter_ids[k % 4];
                 int16_t row, col;
-                if (Get_Bldg_CR(bldg_id, &row, &col)) {
+                if (Get_Bldg_CR(world, bldg_id, &row, &col)) {
                     bool swapped = false;
                     for (int16_t si = 1; si >= -1 && !swapped; --si) {
                         for (int16_t di = 1; di >= -1 && !swapped; --di) {
@@ -610,11 +604,11 @@ namespace COLONY {
                             int tc = tr;
                             bool should_swap = false;
                             if (COLONY::colony_bldgs[tr].buildings[tc] == 0) {
-                                if (game_random::Random(3) == 1) should_swap = true;
+                                if (game_random::Random(world, 3) == 1) should_swap = true;
                             } else {
-                                if (game_random::Random(3) == 1) {
+                                if (game_random::Random(world, 3) == 1) {
                                     should_swap = true;
-                                } else if (game_random::Random(3) == 1) {
+                                } else if (game_random::Random(world, 3) == 1) {
                                     should_swap = true;
                                 }
                             }
@@ -629,7 +623,7 @@ namespace COLONY {
                 }
             }
             int16_t sp_row, sp_col;
-            if (Get_Bldg_CR(BUILDING_CAPITOL, &sp_row, &sp_col)) {
+            if (Get_Bldg_CR(world, BUILDING_CAPITOL, &sp_row, &sp_col)) {
                 if (COLONY::colony_bldgs[1].buildings[1] != 0) {
                     int32_t temp_val = COLONY::colony_bldgs[1].buildings[1];
                     COLONY::colony_bldgs[1].buildings[1] = COLONY::colony_bldgs[sp_row].buildings[sp_col];
@@ -638,24 +632,23 @@ namespace COLONY {
             }
         }
 
-        COLDRAW::Build_Road_List_Based_On_Bldg_List();
+        COLDRAW::Build_Road_List_Based_On_Bldg_List(world);
 
         if (is_ui_view == 0) {
-            COLDRAW::Build_Veggie_List_Based_On_Bldg_List();
+            COLDRAW::Build_Veggie_List_Based_On_Bldg_List(world);
         } else {
             COLDRAW::Clear_Veggie_Draw_Flags();
         }
 
-        game_random::Set_Random_Seed(previous_seed);
+        world.random_seed = previous_seed;
     }
 
-    void __cdecl Insert_Bldg_Into_Array(int16_t num_houses_delta, int16_t bldg_id, int16_t bldg_type, int8_t use_back_to_front) {
+    void Insert_Bldg_Into_Array(game::s_game_state& world, game::id_colony colony_id, int16_t bldg_id, int16_t bldg_type, int8_t use_back_to_front) {
         int16_t row = -1;
         int16_t col = -1;
         int16_t n_houses = COLONY::N_Houses_In_Bldg_Array();
 
-        int total = (int)n_houses + (int)num_houses_delta;
-        int16_t house_mod = (int16_t)(total % 4);
+        auto house_mod = (n_houses + colony_id.id) % 4;
 
         if (bldg_type < 36 /* 0x24 */) {
             if (use_back_to_front == 1) {
@@ -666,7 +659,7 @@ namespace COLONY {
                     for (int16_t j = 0; j < 6; ++j) {
                         if (COLONY::colony_bldgs[i].buildings[j] == 0) {
                             empty_count++;
-                            if (game_random::Random((int)empty_count) == 1) {
+                            if (game_random::Random(world, (int)empty_count) == 1) {
                                 row = i;
                                 col = j;
                             }
@@ -749,79 +742,75 @@ namespace COLONY {
         } while (swapped_flag != 0 && ++iteration < 6);
     }
 
-    void __cdecl Tested_Colony_Buys_Outright(int16_t colony_idx) {
-        s_colony* col = &MOX::colony[colony_idx];
+    void Tested_Colony_Buys_Outright(game::s_game& owner, game::id_colony colony_idx) {
+        auto& world = owner.world;
+        const auto player = MOX::local_player;
+        const auto quote = production::Quote_Purchase(world, colony_idx, player);
+        using purchase = production::e_purchase;
         char buf[500];
 
-        if (col->bought_outright != 0) {
-            if (!BUILD_QUEUE::Unbuy_Product(col)) {
-                GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_HAVE_ALREADY_BOUGHT_THIS_PRODUCT));
+        if (quote.status == purchase::already_bought) {
+            if (!production::Refund_Purchase(world, colony_idx, player)) {
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_YOU_HAVE_ALREADY_BOUGHT_THIS_PRODUCT));
                 COLONY::Show_Colony_Screen();
             }
             return;
         }
 
-        int16_t star_idx = MOX::planet[col->planet].star_index;
-        if ((MOX::star[star_idx].blockaded >> (MOX::PLAYER_NUM & 0x1f)) & 1) {
-            GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_CANNOT_BUY_WHILE_THIS_STAR_IS_BLOCKADED));
+        if (quote.status == purchase::blockaded) {
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_YOU_CANNOT_BUY_WHILE_THIS_STAR_IS_BLOCKADED));
             COLONY::Show_Colony_Screen();
             return;
         }
 
-        if (col->producing[0] == COLONY_PRODUCTION_HOUSING || col->producing[0] == COLONY_PRODUCTION_TRADE_GOODS) {
-            GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_CANNOT_BUY_HOUSING_OR_TRADE_GOODS_AS_THEY_ARE_SETTINGS_NOT_SPECIFIC_ITEMS));
+        if (quote.status == purchase::continuous) {
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_YOU_CANNOT_BUY_HOUSING_OR_TRADE_GOODS_AS_THEY_ARE_SETTINGS_NOT_SPECIFIC_ITEMS));
             COLONY::Show_Colony_Screen();
             return;
         }
 
-        int buy_cost = COLCALC::Colony_Cost_To_Buy_Producing_Product(col);
-        if (buy_cost <= 0) {
-            if (col->producing[0] != COLONY_PRODUCTION_NONE) {
-                GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_CANNOT_SPEND_BCS_TO_GET_THIS_FASTER_THAN_IN_A_SINGLE_TURN));
+        if (quote.status == purchase::no_product || quote.status == purchase::no_gain) {
+            if (quote.status == purchase::no_gain) {
+                GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_YOU_CANNOT_SPEND_BCS_TO_GET_THIS_FASTER_THAN_IN_A_SINGLE_TURN));
             } else {
-                GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_HAVE_NO_PRODUCT_SELECTED_TO_BUY));
+                GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_YOU_HAVE_NO_PRODUCT_SELECTED_TO_BUY));
             }
             COLONY::Show_Colony_Screen();
             return;
         }
 
-        if (COLCALC::Colony_Can_Afford_To_Buy_Product(colony_idx)) {
-            if (COLONY::Colony_Can_Buy_Product_0(colony_idx)) {
-                int prod_remaining = (int)(int16_t)COLCALC::Colony_Producing_Product_Cost(col) - (int)col->production_spent;
-                int actual_buy_cost = COLCALC::Colony_Cost_To_Buy_Producing_Product(col);
-
-                snprintf(buf, sizeof(buf), ESTRINGS::E_Strings(ESTR_DO_YOU_WANT_TO_SPEND_D_BC_TO_BUY_D_PRODUCTION), actual_buy_cost, prod_remaining);
-
-                if (GENDRAW::Do_Confirmation_Box(buf) != 0) {
-                    COLCALC::Colony_Buy_Outright(colony_idx);
-                }
-                COLONY::Col_Calc_Wrapper(colony_idx);
-            } else {
-                GENDRAW::Help(ESTRINGS::E_Strings(ESTR_PURCHASING_FAILED_UNEXPECTEDLY_PLEASE_TELL_ERIC));
-                COLONY::Show_Colony_Screen();
-            }
+        if (quote.status == purchase::ready) {
+            snprintf(buf, sizeof(buf), ESTRINGS::E_Strings(ESTR_DO_YOU_WANT_TO_SPEND_D_BC_TO_BUY_D_PRODUCTION), quote.cost, quote.remaining);
+            const bool approved = GENDRAW::Do_Confirmation_Box(owner, buf) != 0;
+            if (MOX::local_player != player || !world.colonies.contains(colony_idx) ||
+                world.colonies.at(colony_idx).owner != player) return;
+            if (approved) production::Apply_Purchase(world, quote);
+            COLONY::Col_Calc_Wrapper(owner, colony_idx);
         } else {
-            int16_t short_by = (int16_t)((uint16_t)COLCALC::Colony_Cost_To_Buy_Producing_Product(col) -
-                (uint16_t)MOX::player[col->owner].bc);
-            snprintf(buf, sizeof(buf), ESTRINGS::E_Strings(ESTR_YOU_CANNOT_AFFORD_THIS_INCREASE_IN_PRODUCTION_YOU_ARE_SHORT_BY_D_BC), short_by);
-            GENDRAW::Help(buf);
+            if (quote.status == purchase::unaffordable) {
+                const auto short_by = static_cast<int16_t>(uint16_t(quote.cost) - uint16_t(world.players.at(player.id).bc));
+                snprintf(buf, sizeof(buf), ESTRINGS::E_Strings(ESTR_YOU_CANNOT_AFFORD_THIS_INCREASE_IN_PRODUCTION_YOU_ARE_SHORT_BY_D_BC), short_by);
+                GENDRAW::Message_Box(owner, buf);
+            } else {
+                GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_PURCHASING_FAILED_UNEXPECTEDLY_PLEASE_TELL_ERIC));
+            }
             COLONY::Show_Colony_Screen();
         }
     }
 
-    void Draw_Info_Name_And_Pop() {
+    void Draw_Info_Name_And_Pop(const game::s_game_state& world) {
         char buffer[104];
-        int16_t handle = colony_handle;
+        game::id_colony handle = colony_handle;
 
-        if (MOX::colony[handle].occupation_policy == 0) {
-            char* planet_name = HACCESS::Get_Planet_Name(planet_handle);
+        if (world.colonies.at(handle).occupation_policy == 0) {
+            char* planet_name = HACCESS::Get_Planet_Name(world, planet_handle);
             char* fmt = ESTRINGS::E_Strings(ESTR_ANNIHILATING_S);
             snprintf(buffer, sizeof(buffer), fmt, planet_name);
             int16_t cycle_val = ERIC::Global_Cycler(30, 2);
             Set_Colony_Font_To_Red(4, (uint8_t)cycle_val);
         } else {
-            char* planet_name = HACCESS::Get_Planet_Name(planet_handle);
-            char* colony_type = Colony_Type(handle);
+            char* planet_name = HACCESS::Get_Planet_Name(world, planet_handle);
+            char* colony_type = Colony_Type(world, handle);
             char* fmt = ESTRINGS::E_Strings(ESTR_SCOLONY_OF_S);
             snprintf(buffer, sizeof(buffer), fmt, colony_type, planet_name);
             Set_Colony_Font_To(4);
@@ -830,21 +819,20 @@ namespace COLONY {
         fonts::Set_Font_Spacing(2);
         fonts::Print_Centered(320, 0, buffer);
 
-        int16_t colony_planet = MOX::colony[handle].planet;
-        int16_t star_idx = MOX::planet[colony_planet].star_index;
+        const auto colony_planet = world.colonies.at(handle).planet_id;
 
         int16_t status_msg_id = -1;
-        if ((MOX::star[star_idx].blockaded >> (MOX::PLAYER_NUM & 0x1F)) & 1) {
+        if (world.stars.at(world.planets.at(colony_planet).star_id).blockaded.test_slot(legacy_world::Encode_Player_Slot(MOX::local_player) & 0x1F)) {
             int16_t cycle_val = ERIC::Global_Cycler(30, 2);
             Set_Colony_Font_To_Red(4, (uint8_t)cycle_val);
             fonts::Set_Font_Spacing(2);
             status_msg_id = ESTR_BLOCKADED1;
-        } else if (EVENTS::Event_Check_Plague(handle)) {
+        } else if (EVENTS::Event_Check_Plague(world, handle)) {
             int16_t cycle_val = ERIC::Global_Cycler(30, 2);
             Set_Colony_Font_To_Red(4, (uint8_t)cycle_val);
             fonts::Set_Font_Spacing(2);
             status_msg_id = ESTR_PLAGUE;
-        } else if (EVENTS::Event_Check_Population_Boom(handle)) {
+        } else if (EVENTS::Event_Check_Population_Boom(world, handle)) {
             Set_Colony_Font_To(4);
             fonts::Set_Font_Spacing(2);
             status_msg_id = ESTR_POP_BOOM;
@@ -861,11 +849,11 @@ namespace COLONY {
         int sum_roundoff = 0;
         int sum_growth = 0;
         for (int i = 0; i < COLONY_POP_RACE_COUNT; ++i) {
-            sum_roundoff += MOX::colony[handle].pop_roundoff[i];
-            sum_growth += MOX::colony[handle].pop_growth[i];
+            sum_roundoff += world.colonies.at(handle).pop_roundoff[i];
+            sum_growth += world.colonies.at(handle).pop_growth[i];
         }
 
-        int16_t n_base_pop = static_cast<int16_t>(Sum_Colonists(handle, -1, -1, -1, -1, -1));
+        int16_t n_base_pop = static_cast<int16_t>(Sum_Colonists(world, handle, -1, -1, -1, -1, -1));
         int total_pop = n_base_pop + (sum_roundoff / 1000);
         int roundoff_rem = sum_roundoff % 1000;
 
@@ -898,20 +886,22 @@ namespace COLONY {
         ERIC::Draw_Centered(x, (int16_t)(y - 70), animation);
     }
 
-    void __cdecl Draw_Info_Build() {
+    void Draw_Info_Build(game::s_game& owner) {
+        auto& world = owner.world;
         char name_buffer[100];
-        s_colony& colony = MOX::colony[COLONY::colony_handle];
-        int16_t producing_id = colony.producing[0];
+        const auto& colony = world.colonies.at(COLONY::colony_handle);
+        game::colony_product producing_id = colony.producing[0];
 
-        switch (producing_id) {
+        const auto code = production::Code_Or(producing_id, COLONY_PRODUCTION_QUEUED_SHIP_BASE);
+        switch (code) {
             case COLONY_PRODUCTION_FREIGHTERS:
-                COLONY::Remap_Draw_Ship_Seg_N_Centered(0x242 /* 578 */, 0x4d /* 77 */, 0x30 /* 48 */);
+                COLONY::Remap_Draw_Ship_Seg_N_Centered(world, 0x242 /* 578 */, 0x4d /* 77 */, 0x30 /* 48 */);
                 break;
             case COLONY_PRODUCTION_COLONY_SHIP:
-                COLONY::Remap_Draw_Ship_Seg_N_Centered(0x242 /* 578 */, 0x39 /* 57 */, 0x2d /* 45 */);
+                COLONY::Remap_Draw_Ship_Seg_N_Centered(world, 0x242 /* 578 */, 0x39 /* 57 */, 0x2d /* 45 */);
                 break;
             case COLONY_PRODUCTION_TRANSPORT_SHIP:
-                COLONY::Remap_Draw_Ship_Seg_N_Centered(0x242 /* 578 */, 0x39 /* 57 */, 0x2f /* 47 */);
+                COLONY::Remap_Draw_Ship_Seg_N_Centered(world, 0x242 /* 578 */, 0x39 /* 57 */, 0x2f /* 47 */);
                 break;
             case COLONY_PRODUCTION_REFIT:
             case COLONY_PRODUCTION_TRADE_GOODS:
@@ -920,7 +910,7 @@ namespace COLONY {
                 // Do nothing
                 break;
             case COLONY_PRODUCTION_SPY: {
-                uint16_t race = (uint16_t)(uint8_t)MOX::player[MOX::PLAYER_NUM].race;
+                uint16_t race = (uint16_t)(uint8_t)world.players.at(MOX::local_player.id).race;
                 s_animation_header* anim = COLONY::Spy_Anim(race);
                 ERIC::Draw_Centered(0x242 /* 578 */, 0x4d /* 77 */, anim);
                 break;
@@ -928,7 +918,7 @@ namespace COLONY {
             case COLONY_PRODUCTION_SCIENTIST:
             case COLONY_PRODUCTION_WORKER:
             case COLONY_PRODUCTION_FARMER: {
-                uint16_t race = (uint16_t)(uint8_t)MOX::player[MOX::PLAYER_NUM].race;
+                uint16_t race = (uint16_t)(uint8_t)world.players.at(MOX::local_player.id).race;
                 s_animation_header* anim = COLONY::People_Anim(0, 4, race);
                 ERIC::Draw_Centered(0x242 /* 578 */, 0x4d /* 77 */, anim);
                 break;
@@ -939,20 +929,22 @@ namespace COLONY {
             default:
                 COLONY::Set_Colony_Font();
                 if (COLBLDG::Colony_Production_Is_Building(producing_id)) {
-                    COLONY::Draw_Current_Building(producing_id);
+                    COLONY::Draw_Current_Building(code);
                 } else if (COLBLDG::Colony_Production_Is_Queued_Ship(producing_id)) {
-                    COLONY::Draw_Current_Ship(COLBLDG::Colony_Production_Ship_Index(producing_id));
+                    if (const auto* ship = game::Find_Queued_Ship(world, producing_id)) {
+                        COLONY::Draw_Current_Ship(world, *ship);
+                    }
                 } else {
                     char* err_msg = ESTRINGS::E_Strings(0xf7);
-                    RUSS::PFMT(0, 0, err_msg, producing_id);
+                    RUSS::PFMT(0, 0, err_msg, code);
                     key::Wait_For_Key();
                 }
                 break;
         }
 
-        COLONY::Draw_Current_Production_Graph();
+        COLONY::Draw_Current_Production_Graph(owner);
 
-        char* name_str = COLBLDG::Selection_Name(producing_id);
+        const char* name_str = COLBLDG::Selection_Name(world, COLONY::colony_handle, producing_id);
         strlcpy(name_buffer, name_str, sizeof(name_buffer));
 
         fonts::Set_Font_Style_Shadow_Down(1, &COLONY::font_color_array);
@@ -972,10 +964,11 @@ namespace COLONY {
             }
         }
 
-        COLONY::Draw_Turn_Count();
+        COLONY::Draw_Turn_Count(world);
     }
 
-    void __cdecl Add_Screen_Fields() {
+    void Add_Screen_Fields(game::s_game& owner) {
+        const auto& world = owner.world;
         colony_fields[10] = -1000;
         colony_fields[9] = -1000;
 
@@ -986,14 +979,14 @@ namespace COLONY {
         colony_fields[19] = fields::Add_Multi_Hot_Key_Field(ESTRINGS::E_Strings(0xf5));
         colony_fields[20] = fields::Add_Multi_Hot_Key_Field(ESTRINGS::E_Strings(0x218));
 
-        colony_fields[1] = fields::Add_Button_Field(0x22c, 0x1cb, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(0x15), ESTRINGS::E_Strings(0xc), 0x28);
+        colony_fields[1] = fields::Add_Button_Field(0x22c, 0x1cb, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(owner, 0x15), ESTRINGS::E_Strings(0xc), 0x28);
         colony_fields[5] = fields::Add_Hot_Key("'");
         _shortcut_previous_colony = fields::Add_Hot_Key(",");
         _shortcut_next_colony = fields::Add_Hot_Key(".");
         _shortcut_return = fields::Add_Hot_Key(" ");
 
-        if (MOX::star[star_handle].officer_index[MOX::PLAYER_NUM] == -1) {
-            colony_fields[17] = fields::Add_Button_Field(0x22c, 0x1ab, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(0x20), ESTRINGS::E_Strings(0x158), 0x28);
+        if (world.stars.at(star_handle).officer_id[MOX::local_player.id] == game::NO_LEADER) {
+            colony_fields[17] = fields::Add_Button_Field(0x22c, 0x1ab, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(owner, 0x20), ESTRINGS::E_Strings(0x158), 0x28);
         } else {
             colony_fields[17] = fields::Add_Hidden_Field(0x226, 0x165, 0x26f, 0x1bd, ESTRINGS::E_Strings(0x158), 0);
         }
@@ -1005,15 +998,15 @@ namespace COLONY {
         colony_fields[16] = fields::Add_Hidden_Field(0x80, 0x7a, 0x12d, 0x97, ESTRINGS::E_Strings(0xc), 0);
 
         if (valid_colony != 0) {
-            colony_fields[4] = fields::Add_Button_Field(0x207, 0x7b, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(0x13), ESTRINGS::E_Strings(0xd5), 0x28);
+            colony_fields[4] = fields::Add_Button_Field(0x207, 0x7b, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(owner, 0x13), ESTRINGS::E_Strings(0xd5), 0x28);
             colony_fields[18] = fields::Add_Hidden_Field(0x20d, 0x1a, 0x276, 0x25, ESTRINGS::E_Strings(0xa6), 0x29);
 
-            if (Colony_Can_Buy_Product_0(colony_handle)) {
-                colony_fields[3] = fields::Add_Button_Field(0x24e, 0x7b, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(0x14), ESTRINGS::E_Strings(0xc1), 0x28);
+            if (Colony_Can_Buy_Product_0(world, colony_handle)) {
+                colony_fields[3] = fields::Add_Button_Field(0x24e, 0x7b, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(owner, 0x14), ESTRINGS::E_Strings(0xc1), 0x28);
             } else {
-                s_animation_header* buy_anim = COLONY::C_Anims(0x14);
+                s_animation_header* buy_anim = COLONY::C_Anims(owner, 0x14);
                 int16_t h = animate::Get_Height(buy_anim);
-                int16_t w = animate::Get_Width(COLONY::C_Anims(0x14));
+                int16_t w = animate::Get_Width(COLONY::C_Anims(owner, 0x14));
                 colony_fields[3] = fields::Add_Hidden_Field(0x24e, 0x7b, 0x24e + w, 0x7b + h, ESTRINGS::E_Strings(0xc1), 0x28);
             }
         } else {
@@ -1021,25 +1014,26 @@ namespace COLONY {
             colony_fields[3] = -1000;
         }
 
-        Add_Stacking_Fields();
+        Add_Stacking_Fields(owner);
         Add_Satellite_Fields();
         Add_Bldg_Fields();
 
         colony_fields[0] = fields::Add_Hidden_Field(0, 0, 0x27f, 0x1df, ESTRINGS::E_Strings(0xc), 0);
     }
 
-    int8_t __cdecl Evaluate_Screen_Input(int16_t* input_field) {
+    int8_t Evaluate_Screen_Input(game::s_game& owner, int16_t* input_field) {
+        auto& world = owner.world;
         int16_t field_val = *input_field;
 
         if (colony_fields[8] == field_val) {
-            OCPOLPUP::Occupation_Policy_Popup();
+            OCPOLPUP::Occupation_Policy_Popup(owner, colony_handle);
             Show_Colony_Screen();
-            Col_Calc_Wrapper(colony_handle);
+            Col_Calc_Wrapper(owner, colony_handle);
             return 1;
         }
 
         if (colony_fields[17] == field_val) {
-            MOX::temp_star_handle = star_handle;
+            MOX::screen_handoff_star = star_handle;
             MOX::return_screen = MOX::current_screen;
             MOX::screen_mouse_list_type = 1;
             MOX::current_screen = SCREEN_OFFICERS;
@@ -1058,42 +1052,42 @@ namespace COLONY {
             if (drawing_display == 1) {
                 drawing_display = 0;
                 full_draw = 1;
-                g_scanned_planet = -1;
+                g_scanned_planet = game::NO_PLANET;
                 return 1;
             }
         }
 
         if (colony_fields[11] == field_val) {
-            int16_t transport_result = COLXPORT::Xport_Popup();
+            game::id_colony transport_result = COLXPORT::Xport_Popup(owner);
             Show_Colony_Screen();
-            if (transport_result != -1) {
-                COLMOVE::Send_Cluster(transport_result, -1);
+            if (transport_result != game::NO_COLONY) {
+                COLMOVE::Send_Cluster(owner, transport_result, -1);
             }
             Show_Colony_Screen();
-            Col_Calc_Wrapper(colony_handle);
+            Col_Calc_Wrapper(owner, colony_handle);
             return 1;
         }
 
         if (colony_fields[18] == field_val) {
             if (BUILD_QUEUE::autobuild_settings.enabled != 0) {
-                if (MOX::colony[colony_handle].auto_building !=
+                if (world.colonies.at(colony_handle).auto_building !=
                     BUILD_QUEUE::AUTOBUILD_DISABLED) {
-                    MOX::colony[colony_handle].auto_building =
+                    world.colonies.at(colony_handle).auto_building =
                         BUILD_QUEUE::AUTOBUILD_DISABLED;
                 } else {
-                    Prompt_For_Autobuild_Queue(colony_handle);
+                    Prompt_For_Autobuild_Queue(owner, colony_handle);
                 }
             } else {
-                MOX::colony[colony_handle].auto_building =
-                    (MOX::colony[colony_handle].auto_building == 0);
+                world.colonies.at(colony_handle).auto_building =
+                    (world.colonies.at(colony_handle).auto_building == 0);
             }
             Show_Colony_Screen();
             return 1;
         }
 
         if (colony_fields[3] == field_val) {
-            Tested_Colony_Buys_Outright(colony_handle);
-            Update_Fields();
+            Tested_Colony_Buys_Outright(owner, colony_handle);
+            Update_Fields(owner);
             Show_Colony_Screen();
             *input_field = 0;
             fields::Clear_Mouse_Buffer();
@@ -1103,40 +1097,40 @@ namespace COLONY {
 
         if (colony_fields[5] == field_val) {
             if (cheats != 0) {
-                Do_Cheats();
+                Do_Cheats(owner);
                 Show_Colony_Screen();
                 return 1;
             }
-            Col_Calc_Wrapper(colony_handle);
+            Col_Calc_Wrapper(owner, colony_handle);
             return 1;
         }
 
         if (colony_fields[12] == field_val) {
-            Show_Morale(colony_handle);
+            Show_Morale(owner, colony_handle);
             Show_Colony_Screen();
             return 1;
         }
 
         if (colony_fields[13] == field_val) {
-            Show_BC_Production(colony_handle);
+            Show_BC_Production(owner, colony_handle);
             Show_Colony_Screen();
             return 1;
         }
 
         if (colony_fields[14] == field_val) {
-            Show_Food_Production(colony_handle);
+            Show_Food_Production(owner, colony_handle);
             Show_Colony_Screen();
             return 1;
         }
 
         if (colony_fields[15] == field_val) {
-            COLCALC::Show_Industry_Production(colony_handle);
+            COLCALC::Show_Industry_Production(owner, colony_handle);
             Show_Colony_Screen();
             return 1;
         }
 
         if (colony_fields[16] == field_val) {
-            COLCALC::Show_Research_Production(colony_handle);
+            COLCALC::Show_Research_Production(owner, colony_handle);
             Show_Colony_Screen();
             return 1;
         }
@@ -1148,28 +1142,28 @@ namespace COLONY {
         }
 
         if (colony_fields[6] == field_val || _shortcut_previous_colony == field_val) {
-            int16_t new_colony = Get_Next_Colony(colony_handle, 0);
+            game::id_colony new_colony = Get_Next_Colony(world, colony_handle, 0);
             if (new_colony != colony_handle) {
-                Set_Colony_Screen_To_New_Colony(new_colony);
+                Set_Colony_Screen_To_New_Colony(owner, new_colony);
                 return 0;
             }
         } else if (colony_fields[20] == field_val) {
             if (capture::Check_Release_Version() != 0) {
                 cheats = (cheats == 0);
-                MAINSCR::Set_Player_Cheated_Flag(MOX::PLAYER_NUM, 6);
+                MAINSCR::Set_Player_Cheated_Flag(owner.world, MOX::local_player, 6);
                 ERICNET::Mox_Play_Sound(51 /* 0x33 */);
                 return 1;
             }
         } else if (colony_fields[19] == field_val) {
-            s_colony* colony = &MOX::colony[colony_handle];
-            colony->production_spent = static_cast<int16_t>(COLCALC::Colony_Producing_Product_Cost(colony));
-            MAINSCR::Set_Player_Cheated_Flag(MOX::PLAYER_NUM, 6);
+            s_colony* colony = &world.colonies.at(colony_handle);
+            colony->production_spent = static_cast<int16_t>(COLCALC::Colony_Product_Cost(world, colony, colony->producing[0]));
+            MAINSCR::Set_Player_Cheated_Flag(owner.world, MOX::local_player, 6);
             ERICNET::Mox_Play_Sound(51 /* 0x33 */);
             return 1;
         } else if (colony_fields[7] == field_val || _shortcut_next_colony == field_val) {
-            int16_t new_colony = Get_Next_Colony(colony_handle, 1);
+            game::id_colony new_colony = Get_Next_Colony(world, colony_handle, 1);
             if (new_colony != colony_handle) {
-                Set_Colony_Screen_To_New_Colony(new_colony);
+                Set_Colony_Screen_To_New_Colony(owner, new_colony);
                 return 0;
             }
         } else if (colony_fields[2] == field_val || _shortcut_return == field_val) {
@@ -1183,7 +1177,7 @@ namespace COLONY {
         return 1;
     }
 
-    int32_t __cdecl Do_Colony_Info_Military_Stuff_For(int32_t military_index, int32_t start_x, int32_t drawn_count, int32_t mode) {
+    int32_t Do_Colony_Info_Military_Stuff_For(const game::s_game_state& world, int32_t military_index, int32_t start_x, int32_t drawn_count, int32_t mode) {
         int military_count;
         int16_t owner;
         int16_t local_n;
@@ -1191,12 +1185,12 @@ namespace COLONY {
         s_animation_header* anim;
         int16_t height;
 
-        military_count = MOX::colony[colony_handle].military[military_index];
-        owner = (int16_t)MOX::colony[colony_handle].owner;
+        military_count = world.colonies.at(colony_handle).military[military_index];
+        owner = (int16_t)legacy_world::Encode_Player_Slot(world.colonies.at(colony_handle).owner);
         step_squish = 0;
 
         if (mode != 2) {
-            Do_Colony_Info_Military_Stuff_For(military_index, start_x, drawn_count, 2);
+            Do_Colony_Info_Military_Stuff_For(world, military_index, start_x, drawn_count, 2);
         }
 
         Set_Colony_Font();
@@ -1206,11 +1200,11 @@ namespace COLONY {
             if (military_count > 0) {
                 do {
                     if (mode == 0) {
-                        uint8_t race = MOX::player[owner].race;
+                        uint8_t race = world.players[owner].race;
                         s_animation_header* height_anim;
 
-                        anim = Military_Anim((int16_t)military_index, (int16_t)race);
-                        height_anim = Military_Anim((int16_t)military_index, (int16_t)race);
+                        anim = Military_Anim(world, (int16_t)military_index, (int16_t)race);
+                        height_anim = Military_Anim(world, (int16_t)military_index, (int16_t)race);
                         height = animate::Get_Height(height_anim);
                         animate::Draw((int16_t)(((int16_t)(local_n + start_x)) * (30 - step_squish)), (int16_t)(0x1df - height), anim);
                     }
@@ -1221,11 +1215,11 @@ namespace COLONY {
             step_squish = 0;
             local_n = 0;
             if (military_count > 0) {
-                uint8_t race = MOX::player[owner].race;
+                uint8_t race = world.players[owner].race;
                 s_animation_header* height_anim;
 
-                anim = Military_Anim((int16_t)military_index, (int16_t)race);
-                height_anim = Military_Anim((int16_t)military_index, (int16_t)race);
+                anim = Military_Anim(world, (int16_t)military_index, (int16_t)race);
+                height_anim = Military_Anim(world, (int16_t)military_index, (int16_t)race);
                 height = animate::Get_Height(height_anim);
 
                 animate::Draw((int16_t)((int16_t)start_x * 30), (int16_t)(0x1df - height), anim);
@@ -1233,8 +1227,8 @@ namespace COLONY {
                 snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x7c /* "x %d" */), military_count);
                 Set_Colony_Font_To(3);
 
-                anim = Military_Anim((int16_t)military_index, (int16_t)race);
-                height_anim = Military_Anim((int16_t)military_index, (int16_t)race);
+                anim = Military_Anim(world, (int16_t)military_index, (int16_t)race);
+                height_anim = Military_Anim(world, (int16_t)military_index, (int16_t)race);
                 height = animate::Get_Height(height_anim);
 
                 fonts::Print((int16_t)(((int16_t)start_x + 1) * (30 - step_squish)), (int16_t)(0x1df - height), buffer);
@@ -1245,8 +1239,8 @@ namespace COLONY {
         if (mode == 1) {
             if (local_n > 0) {
                 int16_t step = 30 - step_squish;
-                uint8_t race = MOX::player[owner].race;
-                anim = Military_Anim((int16_t)military_index, (int16_t)race);
+                uint8_t race = world.players[owner].race;
+                anim = Military_Anim(world, (int16_t)military_index, (int16_t)race);
                 height = animate::Get_Height(anim);
 
                 int16_t x1 = (int16_t)start_x * step;
@@ -1260,7 +1254,7 @@ namespace COLONY {
             }
         } else if (mode == 2) {
             int other_index = (military_index + 1) % 2;
-            int total_military = military_count + MOX::colony[colony_handle].military[other_index];
+            int total_military = military_count + world.colonies.at(colony_handle).military[other_index];
 
             if (total_military < 2) {
                 total_military = 1;

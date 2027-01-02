@@ -1,13 +1,13 @@
 #include "pch.h"
+#include "../fixtures/ship_rows.h"
+#include "game/legacy_ship_location_codec.h"
+#include "../fixtures/star_roster.h"
+#include "../fixtures/colony_roster.h"
+#include "../fixtures/planet_roster.h"
 #include <stdexcept>
 #include "doctest/doctest.h"
 
 namespace test_eric_runtime {
-    s_player players[2];
-    s_colony colonies[4];
-    s_planet_data planets[4];
-    s_ship_data ships[MAX_SHIPS];
-    s_leader_data leaders[MAX_LEADERS];
     int16_t last_help_string;
     char help_string[1];
     int32_t fade_levels[101];
@@ -106,30 +106,32 @@ namespace test_eric_runtime {
         return popup_visible_during_fade;
     }
 
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         Reset_Utilities_();
-        MOX::NUM_COLONIES = 1;
-        memset(players, 0, sizeof(players));
-        memset(colonies, 0, sizeof(colonies));
-        memset(planets, 0, sizeof(planets));
-        memset(ships, 0, sizeof(ships));
-        memset(leaders, 0, sizeof(leaders));
+        world.stardate = 35000;
+        auto ships = test_ships::Rows(world);
+        ships.resize(1);
+        ship_slots::Resize(world, 1);
+        test_stars::Reset(world, 4);
 
-        players[0].traits[TRAIT_TELEPATHIC] = 1;
-        colonies[0].owner = 1;
-        colonies[0].planet = 0;
-        planets[0].star_index = 3;
+        world.players[0].traits[TRAIT_TELEPATHIC] = 1;
+        auto& colony = test_colonies::Record(0, world);
+        colony.owner = legacy_world::Decode_Player_Slot(1);
+        colony.planet_id = game::id_planet{0};
+        test_planets::Record(0, world).star_id = game::id_star{3};
 
-        ships[0].owner = 0;
+        ships[0].owner = game::owner_slot{0};
         ships[0].status = 0;
-        ships[0].location = 3;
+        ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, 3, -1);
         ships[0].d.size = SHIP_SIZE_LARGE;
 
-        leaders[0].player_index = 1;
-        leaders[0].status = 1;
-        leaders[0].eta = 0;
-        leaders[0].type = LEADER_TYPE_COLONY;
-        leaders[0].location = 3;
+        auto& leader = world.leaders[0];
+        leader.id = game::id_leader{0};
+        leader.employer = game::id_player{1};
+        leader.status = 1;
+        leader.eta = 0;
+        leader.type = LEADER_TYPE_COLONY;
+        leader.location = 3;
 
         last_help_string = -1;
     }
@@ -149,17 +151,12 @@ namespace test_eric_runtime {
         return fade_levels[index];
     }
 
-    s_leader_data* Defender_Leader_() {
-        return &leaders[0];
-    }
-
     int16_t Last_Help_String_() {
         return last_help_string;
     }
 }
 
 namespace MOX {
-    int16_t NUM_COLONIES;
     int16_t current_screen;
     int8_t previous_screen;
     s_mouse_list mouse_list_none;
@@ -168,15 +165,12 @@ namespace MOX {
     s_mouse_list mouse_list_arrow;
     uint16_t FULL_DRAW_SCREEN_FLAG;
     uint8_t dont_draw_main_screen_to_back;
-    s_player* player = test_eric_runtime::players;
-    s_colony* colony = test_eric_runtime::colonies;
-    s_planet_data* planet = test_eric_runtime::planets;
-    s_ship_data* ship = test_eric_runtime::ships;
-    s_leader_data* leaders = test_eric_runtime::leaders;
+
+
 }
 
 namespace OFFICER {
-    bool __cdecl Officer_Has_General_Skill(int16_t, int16_t leader_idx, int16_t skill_idx) {
+    bool Officer_Has_General_Skill(const game::s_game_state& state, game::id_leader leader, int16_t skill_idx) {
         uint32_t skill_mask = 0;
         if (skill_idx == 0) {
             skill_mask = LEADER_GENERAL_SKILL_ASSASSIN;
@@ -185,7 +179,7 @@ namespace OFFICER {
         } else if (skill_idx == 49) {
             skill_mask = LEADER_GENERAL_SKILL_TELEPATH2;
         }
-        return (MOX::leaders[leader_idx].general_skills & skill_mask) != 0;
+        return leader.id < MAX_LEADERS && (state.leaders.at(leader.id).general_skills & skill_mask) != 0;
     }
 }
 
@@ -201,7 +195,7 @@ namespace ESTRINGS {
 }
 
 namespace GENDRAW {
-    void __cdecl Help(const char*) {
+    void Message_Box(game::s_game&, const char*) {
     }
 }
 
@@ -257,10 +251,10 @@ namespace video {
 }
 
 namespace RUSS {
-    void __cdecl Mox_Update() {
+    void Mox_Update(game::s_game&) {
     }
 
-    void __cdecl Mox_Sync_Update() {
+    void Mox_Sync_Update(game::s_game&) {
         video::Publish_Off_Page();
     }
 }
@@ -299,9 +293,9 @@ namespace mouse {
 } // namespace mouse
 
 namespace MAINSCR {
-    void Draw_Mini_Main_Screen() {
+    void __cdecl Draw_Mini_Main_Screen(game::s_game&) {
         test_eric_runtime::redraw_ready = test_eric_runtime::off_selected &&
-            test_eric_runtime::block_popped && test_eric_runtime::auto_function == nullptr &&
+            test_eric_runtime::block_popped && test_eric_runtime::auto_function == MOX2::action_func_t{nullptr} &&
             MOX::FULL_DRAW_SCREEN_FLAG != 0 && MOX::dont_draw_main_screen_to_back == 0;
         memset(test_eric_runtime::cinematic_off, 7, 3);
         if (MOX::dont_draw_main_screen_to_back == 0) {
@@ -353,7 +347,7 @@ namespace COLONY {
 }
 
 namespace EVENTS {
-    void __cdecl Init_Events() {
+    void Init_Events(game::s_game_state&, uint32_t) {
         test_eric_runtime::events_init_order = ++test_eric_runtime::service_order;
     }
 }
@@ -396,7 +390,7 @@ namespace BILL {
 }
 
 namespace SMACK {
-    void __cdecl Play_Cinematic(const char* name, uint32_t flags, char fade) {
+    void Play_Cinematic(game::s_game&, const char* name, uint32_t flags, char fade) {
         ++test_eric_runtime::movie_count;
         test_eric_runtime::movie_name = name;
         test_eric_runtime::movie_flags = flags;

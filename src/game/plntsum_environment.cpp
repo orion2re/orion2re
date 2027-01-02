@@ -1,11 +1,9 @@
 #include "pch.h"
 
 namespace PLNTSUM {
-    int16_t __cdecl Productivity_Penalty(int16_t player_idx, int16_t planet_gravity) {
-        s_player* plr = &MOX::player[player_idx];
-
-        int8_t low_g_trait = plr->traits[TRAIT_LOW_G_WORLD];
-        int8_t heavy_g_trait = plr->traits[TRAIT_HEAVY_G_WORLD];
+    int16_t Productivity_Penalty(const s_player& player, int16_t planet_gravity) {
+        int8_t low_g_trait = player.traits[TRAIT_LOW_G_WORLD];
+        int8_t heavy_g_trait = player.traits[TRAIT_HEAVY_G_WORLD];
 
         // A race is considered "Normal Gravity" if it has neither Low-G nor Heavy-G traits.
         bool is_normal_g_race = (low_g_trait == 0 && heavy_g_trait == 0);

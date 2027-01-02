@@ -1,5 +1,8 @@
 #pragma once
 #include <cstdint>
+#include <optional>
+#include <span>
+#include "object_ids.h"
 
 struct s_ship_design;
 struct s_ship_data;
@@ -8,16 +11,27 @@ struct s_ship_icon;
 struct s_colors;
 
 namespace SHIPS {
+    struct s_nonplayer_placement {
+        int16_t map_scale;
+        int16_t star_width;
+        int16_t star_height;
+        std::optional<game::id_player> allocation_peer = std::nullopt;
+        bool diagnose_stalled_order = false;
+    };
+
+    s_nonplayer_placement Live_Nonplayer_Placement();
+
     /**
      * Builds a non-player ship design and places it at or near the requested star.
      * @param type Non-player ship type id.
      * @param system_idx Star index used as the spawn origin.
      * @param owner Owner value forwarded to the design loader.
      */
-    int16_t __cdecl Build_Nonplayer_Ship(int16_t type, int16_t system_idx, uint8_t owner);
+    game::id_ship Build_Nonplayer_Ship(game::s_game_state& state, int16_t type,
+        game::s_star_destination destination, uint8_t variant, const s_nonplayer_placement& placement);
 
     /** Rebuilds the cached ship-icon list for the current map state. */
-    void __cdecl Build_Ship_Icons();
+    void Build_Ship_Icons(const game::s_game_state& world);
 
     /**
      * Compares two ship-icon records by stack slot for qsort ordering.
@@ -27,7 +41,7 @@ namespace SHIPS {
     int __cdecl qsort_ship_icon(const void* a, const void* b);
 
     /** Refreshes cached screen coordinates for every ship icon. */
-    void __cdecl Set_Ship_Icon_XYs();
+    void Set_Ship_Icon_XYs(const game::s_game_state& world);
 
     /**
      * Draws a directional multi-colored line between two map points.
@@ -46,7 +60,7 @@ namespace SHIPS {
      * @param x Receives the screen X coordinate.
      * @param y Receives the screen Y coordinate.
      */
-    void __cdecl Get_Ship_Icon_Coords(int16_t ship_icon_idx, int16_t* x, int16_t* y);
+    void Get_Ship_Icon_Coords(const game::s_game_state& world, int16_t ship_icon_idx, int16_t* x, int16_t* y);
 
     /**
      * Resolves a moving ship icon's in-space screen position.
@@ -54,7 +68,7 @@ namespace SHIPS {
      * @param x Receives the screen X coordinate.
      * @param y Receives the screen Y coordinate.
      */
-    void __cdecl Get_Ship_Icon_Coords_In_Space(int16_t ship_icon_idx, int16_t* x, int16_t* y);
+    void Get_Ship_Icon_Coords_In_Space(const game::s_game_state& world, int16_t ship_icon_idx, int16_t* x, int16_t* y);
 
     /**
      * Computes orbiting-icon anchor points around a star.
@@ -67,7 +81,7 @@ namespace SHIPS {
      * @param out_arr_x Receives stacked orbit X coordinates.
      * @param out_arr_y Receives stacked orbit Y coordinates.
      */
-    void __cdecl Get_XYs_For_Orbiting_Ships(int16_t star_idx, int16_t ship_icon_type_idx, int16_t* out_x1, int16_t* out_y1, int16_t* out_x2, int16_t* out_y2, int16_t* out_arr_x, int16_t* out_arr_y);
+    void Get_XYs_For_Orbiting_Ships(const game::s_game_state& world, int16_t star_idx, game::owner_slot owner, int16_t* out_x1, int16_t* out_y1, int16_t* out_x2, int16_t* out_y2, int16_t* out_arr_x, int16_t* out_arr_y);
 
     /**
      * Loads the current ship-icon dimensions for a zoom level.
@@ -82,7 +96,7 @@ namespace SHIPS {
      * @param ship_type_idx Ship type or owner-derived icon selector.
      * @param is_highlighted Non-zero to load the highlighted variant.
      */
-    s_animation_header* __cdecl Get_Ship_Icon_Pict_Seg(int16_t ship_type_idx, uint8_t is_highlighted);
+    s_animation_header* Get_Ship_Icon_Pict_Seg(const game::s_game_state& world, game::owner_slot owner, uint8_t is_highlighted);
 
     /**
      * Draws a destination line from a ship icon toward its target.
@@ -101,10 +115,10 @@ namespace SHIPS {
      * @param x_offset Ship-icon X coordinate.
      * @param y_offset Ship-icon Y coordinate.
      */
-    void __cdecl Print_Eta_On_Ship_Icon(int16_t node_idx, int16_t style_toggle, int16_t x_offset, int16_t y_offset);
+    void Print_Eta_On_Ship_Icon(const game::s_game_state& world, int16_t node_idx, int16_t style_toggle, int16_t x_offset, int16_t y_offset);
 
     /** Draws ship destination lines for visible relevant fleets. */
-    void __cdecl Do_Ship_Destination_Lines();
+    void Do_Ship_Destination_Lines(const game::s_game_state& world);
 
     /**
      * Cycles overlapping ship icons that are within the supplied distance threshold.
@@ -112,7 +126,7 @@ namespace SHIPS {
      * @param threshold_x Maximum X delta for overlap grouping.
      * @param threshold_y Maximum Y delta for overlap grouping.
      */
-    int16_t __cdecl Overlapped_Ship_Icon_Button(int16_t* in_out_ship_icon_idx, int16_t threshold_x, int16_t threshold_y);
+    int16_t Overlapped_Ship_Icon_Button(const game::s_game_state& world, int16_t* in_out_ship_icon_idx, int16_t threshold_x, int16_t threshold_y);
 
     /**
      * Creates a non-player ship and chooses its initial map coordinates.
@@ -121,21 +135,15 @@ namespace SHIPS {
      * @param design Ship design template to instantiate.
      * @param randomize_xy Non-zero to place the ship near the star instead of directly on it.
      */
-    int16_t __cdecl Set_Nonplayer_Ship_XY(int16_t system_idx, int16_t type, s_ship_design* design, uint8_t randomize_xy);
-
-    /**
-     * Sets a non-player ship's destination or leaves it parked at the supplied star.
-     * @param star_idx Destination or parking star index.
-     * @param ship_idx Ship index to update.
-     * @param is_moving Non-zero to create a moving order.
-     */
-    int16_t __cdecl Set_Nonplayer_Ship_Destination(int16_t star_idx, int16_t ship_idx, uint8_t is_moving);
+    game::id_ship Set_Nonplayer_Ship_XY(game::s_game_state& state, game::s_star_destination destination,
+        int16_t type, const s_ship_design* design, uint8_t randomize_xy, const s_nonplayer_placement& placement);
 
     /**
      * Marks a ship destroyed and relocates an assigned officer if needed.
      * @param ship_idx Ship index to retire.
      */
-    void __cdecl Kill_Ship(int16_t ship_idx);
+    void Kill_Ship(game::s_game_state& state, s_ship_data& ship);
+    bool Kill_Ship(game::s_game_state& state, game::id_ship key);
 
     /**
      * Clears the auto-colonization marker stored in a colony or outpost hull.
@@ -147,8 +155,8 @@ namespace SHIPS {
      * Checks whether an enemy ship stack is moving toward one of the player's colonies or outposts.
      * @param node_idx Ship-node index for the stack being inspected.
      */
-    bool __cdecl Enemy_Ship_Heading_Toward_Our_Colony(int16_t node_idx);
+    bool Enemy_Ship_Heading_Toward_Our_Colony(const game::s_game_state& world, int16_t node_idx);
 
-    /** Sends all currently selected ships in the fleet box to attack Antares. */
-    int16_t __cdecl Deploy_Ships_To_Attack_Antares();
+    /** Sends the confirmed ships to Antares in their original stack order. */
+    int16_t Deploy_Ships_To_Attack_Antares(game::s_game_state& world, std::span<const game::id_ship> keys);
 } // namespace SHIPS

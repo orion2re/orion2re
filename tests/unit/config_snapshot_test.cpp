@@ -1306,7 +1306,8 @@ DOCTEST_TEST_CASE("snapshot rejects missing host entries without applying state"
 
     TEST_CONFIG_SNAPSHOT::commit_count = 0;
     SERIAL::Reader_ reader(encoded.data(), (uint32_t)encoded.size(), "snapshot read failed");
-    DOCTEST_CHECK_FALSE(config::Apply_Config_Snapshot(
+    auto owner = std::make_unique<game::s_game>();
+    DOCTEST_CHECK_FALSE(config::Apply_Config_Snapshot(*owner,
         &reader, &config::synchronized_config_snapshot));
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 0);
 }
@@ -1403,7 +1404,8 @@ DOCTEST_TEST_CASE("snapshot persists and reapplies an ordered required mod list"
     TEST_CONFIG_SNAPSHOT::commit_count = 0;
     TEST_CONFIG_SNAPSHOT::required_mods.clear();
     SERIAL::Reader_ apply_reader(encoded.data(), (uint32_t)encoded.size(), "snapshot read failed");
-    DOCTEST_REQUIRE(config::Apply_Config_Snapshot(
+    auto owner = std::make_unique<game::s_game>();
+    DOCTEST_REQUIRE(config::Apply_Config_Snapshot(*owner,
         &apply_reader, &config::synchronized_config_snapshot));
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::required_mods == required_mods);
@@ -1419,7 +1421,8 @@ DOCTEST_TEST_CASE("values-only version one snapshot retains legacy application")
     TEST_CONFIG_SNAPSHOT::commit_count = 0;
     TEST_CONFIG_SNAPSHOT::required_mods = {{"unchanged", "1.0.0"}};
     SERIAL::Reader_ reader(encoded.data(), (uint32_t)encoded.size(), "snapshot read failed");
-    DOCTEST_REQUIRE(config::Apply_Config_Snapshot(
+    auto owner = std::make_unique<game::s_game>();
+    DOCTEST_REQUIRE(config::Apply_Config_Snapshot(*owner,
         &reader, &config::synchronized_config_snapshot));
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::required_mods ==

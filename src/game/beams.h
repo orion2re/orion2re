@@ -1,5 +1,7 @@
 #pragma once
 
+namespace game { struct s_combat_context; }
+
 namespace BEAMS {
     struct LocalColor {
         int32_t g;
@@ -114,7 +116,7 @@ namespace BEAMS {
 
     void __cdecl Adjust_Shield_Display_Status(int16_t* shield_status);
 
-    void __cdecl Draw_Shield_Hit(int16_t x, int16_t y, int16_t ship_idx, int16_t is_special, int16_t is_heavy, int16_t hit_rotation, int16_t frame_index);
+    void Draw_Shield_Hit(game::s_game& owner, int16_t x, int16_t y, int16_t ship_idx, int16_t is_special, int16_t is_heavy, int16_t hit_rotation, int16_t frame_index);
 
     s_animation_header* __cdecl Reflection_Field_Anims(int16_t rotation_idx, int16_t size_idx);
 
@@ -124,9 +126,9 @@ namespace BEAMS {
 
     void __cdecl Add_Damage_Message_To_Queue(int16_t x, int16_t y, int16_t total_dmg, int16_t struct_dmg, int16_t shield_dmg, uint8_t side);
 
-    void __cdecl Add_Damage_Indicator_For_Ship(int16_t dx, int16_t dy, int16_t ship_idx, uint8_t side, int16_t total_damage, int16_t struct_damage);
+    void Add_Damage_Indicator_For_Ship(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t dx, int16_t dy, int16_t ship_idx, uint8_t side, int16_t total_damage, int16_t struct_damage);
 
-    void __cdecl Draw_Shield_Hit_Once_Through(int16_t ship_idx, int16_t hit_rotation, int16_t draw_x, int16_t draw_y);
+    void Draw_Shield_Hit_Once_Through(game::s_game& owner, int16_t ship_idx, int16_t hit_rotation, int16_t draw_x, int16_t draw_y);
 
     void __cdecl Squish_Out_Msg_Queue_Slot(int16_t index);
 
@@ -136,7 +138,7 @@ namespace BEAMS {
 
     void __cdecl Draw_Damage_Message_Queue();
 
-    void __cdecl Draw_Damage_Message_Queue_Until_Done();
+    void Draw_Damage_Message_Queue_Until_Done(game::s_game& owner);
 
     int16_t __cdecl Get_Max_Frames();
 
@@ -144,9 +146,9 @@ namespace BEAMS {
 
     void __cdecl Adjust_Reflection_Field_Display_Status(int16_t* frame_index);
 
-    int16_t __cdecl Get_SFX_Draw_Shield_Facing2(int16_t ship1_idx, int16_t ship2_idx);
+    int16_t Get_SFX_Draw_Shield_Facing2(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t ship1_idx, int16_t ship2_idx);
 
-    int8_t __cdecl Do_Get_SFX_Draw_Shield_Facing(int16_t attacker_id, int16_t target_id);
+    int8_t Do_Get_SFX_Draw_Shield_Facing(game::s_combat_context& combat_state, const game::s_game_state& world, int16_t attacker_id, int16_t target_id);
 
     void __cdecl Draw_Reflection_Field_Hit(int16_t x, int16_t y, int16_t ship_size, int16_t rotation, int16_t frame);
 
@@ -160,12 +162,12 @@ namespace BEAMS {
 
     void __cdecl Add_Damage_Indicator_For_Biological(int16_t x, int16_t y, uint8_t side_flag, int16_t damage);
 
-    void Get_Beam_Target_Visuals(int16_t target_id, bool is_non_ship_target, int16_t* facing, int16_t* size_class);
+    void Get_Beam_Target_Visuals(game::s_combat_context& combat_state, int16_t target_id, bool is_non_ship_target, int16_t* facing, int16_t* size_class);
 
     const s_beam_fx_entry* Get_Beam_FX_Entry(const s_beam_fx_entry* fx_entries, int16_t index);
     bool Can_Advance_Beam_FX_Slot(const s_beam_fx_entry* fx_entries, int16_t other_index, int16_t other_frame);
 
-    void __cdecl Beam_SFX(int16_t attacker_ship_id, int16_t attacker_x, int16_t attacker_y, int16_t target_id, int16_t target_x, int16_t target_y, s_beam_fx_entry* fx_entries, int16_t is_non_ship_target);
+    void Beam_SFX(game::s_game& owner, int16_t attacker_ship_id, int16_t attacker_x, int16_t attacker_y, int16_t target_id, int16_t target_x, int16_t target_y, s_beam_fx_entry* fx_entries, int16_t is_non_ship_target);
 
     void __cdecl Rob_Interpolate_Line(int16_t* p_x, int16_t* p_y, int16_t target_x, int16_t target_y, int16_t step);
 

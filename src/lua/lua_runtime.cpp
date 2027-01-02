@@ -41,6 +41,13 @@ namespace orion2re::lua {
         void* operation_user_data = nullptr;
         t_lua_argument_builder build_arguments = nullptr;
         void* argument_user_data = nullptr;
+        const MAPGEN::s_map_generation* galaxy_generation = nullptr;
+        ::game::s_game_state* map_world = nullptr;
+        const uint64_t* storage_ship_generations = nullptr;
+        uint64_t ship_world = 0;
+        game::internal::s_topology_identity* topology = nullptr;
+        ::game::s_ruleset_context* ruleset = nullptr;
+        const s_lua_game_traits* published_traits = nullptr;
         t_lua_result_consumer consume_results = nullptr;
         void* result_user_data = nullptr;
     };
@@ -1513,7 +1520,7 @@ namespace orion2re::lua {
     bool Execute_Runtime_Operation(s_lua_runtime_state* runtime,
         t_lua_state_operation operation,
         void* user_data,
-        s_lua_result* result) {
+        s_lua_result* result, ::game::s_game_state* world, const uint64_t* ship_generations) {
         if (runtime == nullptr || operation == nullptr || result == nullptr) {
             return false;
         }
@@ -1524,7 +1531,13 @@ namespace orion2re::lua {
         lua_State* lua_state = runtime->lua_state;
         lua_settop(lua_state, 0);
         lua_pushcfunction(lua_state, Execute_Operation);
+        auto* prior_world = runtime->map_world;
+        const auto* prior_ship_generations = runtime->storage_ship_generations;
+        runtime->map_world = world;
+        runtime->storage_ship_generations = ship_generations;
         const int status = lua_pcall(lua_state, 0, 0, 0);
+        runtime->map_world = prior_world;
+        runtime->storage_ship_generations = prior_ship_generations;
         if (status != LUA_OK) {
             result->error = Status_Error(status, runtime);
             result->diagnostic = Diagnostic_Text(lua_state, &runtime->limits);
@@ -1539,7 +1552,8 @@ namespace orion2re::lua {
         return result->error == LUA_ERROR_NONE;
     }
 
-    bool Execute_Runtime_Source(s_lua_runtime_state* runtime, const char* source, std::size_t source_size, const char* source_name, s_lua_result* result) {
+    bool Execute_Runtime_Source(s_lua_runtime_state* runtime, const char* source, std::size_t source_size,
+        const char* source_name, s_lua_result* result, ::game::s_game_state* world) {
         if (runtime == nullptr || result == nullptr) {
             return false;
         }
@@ -1569,7 +1583,10 @@ namespace orion2re::lua {
                     result->diagnostic.resize(runtime->limits.diagnostic_bytes);
                 }
             } else {
+                auto* prior_world = runtime->map_world;
+                runtime->map_world = world;
                 status = lua_pcall(lua_state, 0, 0, 0);
+                runtime->map_world = prior_world;
             }
         }
         if (result->error == LUA_ERROR_NONE && status != LUA_OK) {
@@ -1589,7 +1606,10 @@ namespace orion2re::lua {
         int function_reference,
         t_lua_argument_builder build_arguments,
         void* user_data,
-        s_lua_result* result) {
+        s_lua_result* result,
+        const MAPGEN::s_map_generation* generation, ::game::s_game_state* map_world, uint64_t ship_world,
+        game::internal::s_topology_identity* topology, ::game::s_ruleset_context* ruleset,
+        const s_lua_game_traits* published_traits) {
         if (runtime == nullptr || result == nullptr ||
             function_reference == LUA_NOREF || function_reference == LUA_REFNIL) {
             return false;
@@ -1602,7 +1622,25 @@ namespace orion2re::lua {
         lua_State* lua_state = runtime->lua_state;
         lua_settop(lua_state, 0);
         lua_pushcfunction(lua_state, Invoke_Reference);
+        const auto* prior_generation = runtime->galaxy_generation;
+        auto* prior_map_world = runtime->map_world;
+        const auto prior_ship_world = runtime->ship_world;
+        auto* prior_topology = runtime->topology;
+        auto* prior_ruleset = runtime->ruleset;
+        const auto* prior_traits = runtime->published_traits;
+        runtime->galaxy_generation = generation;
+        runtime->map_world = map_world;
+        runtime->ship_world = ship_world;
+        runtime->topology = topology;
+        runtime->ruleset = ruleset;
+        runtime->published_traits = published_traits;
         const int status = lua_pcall(lua_state, 0, 0, 0);
+        runtime->galaxy_generation = prior_generation;
+        runtime->map_world = prior_map_world;
+        runtime->ship_world = prior_ship_world;
+        runtime->topology = prior_topology;
+        runtime->ruleset = prior_ruleset;
+        runtime->published_traits = prior_traits;
         if (status != LUA_OK) {
             result->error = Status_Error(status, runtime);
             result->diagnostic = Diagnostic_Text(lua_state, &runtime->limits);
@@ -1617,13 +1655,55 @@ namespace orion2re::lua {
         return result->error == LUA_ERROR_NONE;
     }
 
+    static s_lua_runtime_state* Runtime_For_State(lua_State* lua_state) {
+        void* data = nullptr;
+        return lua_getallocf(lua_state, &data) == Limited_Allocator ? static_cast<s_lua_runtime_state*>(data) : nullptr;
+    }
+
+    const MAPGEN::s_map_generation* Runtime_Galaxy_Generation(lua_State* lua_state) {
+        const auto* runtime = Runtime_For_State(lua_state);
+        return runtime ? runtime->galaxy_generation : nullptr;
+    }
+
+    ::game::s_game_state* Runtime_Map_World(lua_State* lua_state) {
+        const auto* runtime = Runtime_For_State(lua_state);
+        return runtime ? runtime->map_world : nullptr;
+    }
+
+    const uint64_t* Runtime_Storage_Ship_Generations(lua_State* lua_state) {
+        const auto* runtime = Runtime_For_State(lua_state);
+        return runtime ? runtime->storage_ship_generations : nullptr;
+    }
+
+    uint64_t Runtime_Ship_World(lua_State* lua_state) {
+        const auto* runtime = Runtime_For_State(lua_state);
+        return runtime ? runtime->ship_world : 0;
+    }
+
+    game::internal::s_topology_identity* Runtime_Topology(lua_State* lua_state) {
+        const auto* runtime = Runtime_For_State(lua_state);
+        return runtime ? runtime->topology : nullptr;
+    }
+
+    ::game::s_ruleset_context* Runtime_Ruleset(lua_State* lua_state) {
+        auto* runtime = Runtime_For_State(lua_state);
+        return runtime ? runtime->ruleset : nullptr;
+    }
+
+    const s_lua_game_traits* Runtime_Published_Traits(lua_State* lua_state) {
+        auto* runtime = Runtime_For_State(lua_state);
+        return runtime ? runtime->published_traits : nullptr;
+    }
+
     bool Invoke_Runtime_Function_Results(s_lua_runtime_state* runtime,
         int function_reference,
         t_lua_argument_builder build_arguments,
         void* argument_user_data,
         t_lua_result_consumer consume_results,
         void* result_user_data,
-        s_lua_result* result) {
+        s_lua_result* result, ::game::s_game_state* map_world, uint64_t ship_world,
+        game::internal::s_topology_identity* topology, const MAPGEN::s_map_generation* generation,
+        ::game::s_ruleset_context* ruleset, const s_lua_game_traits* published_traits) {
         if (runtime == nullptr || result == nullptr ||
             consume_results == nullptr || function_reference == LUA_NOREF ||
             function_reference == LUA_REFNIL) {
@@ -1639,7 +1719,25 @@ namespace orion2re::lua {
         lua_State* lua_state = runtime->lua_state;
         lua_settop(lua_state, 0);
         lua_pushcfunction(lua_state, Invoke_Reference_Results);
+        const auto* prior_generation = runtime->galaxy_generation;
+        auto* prior_map_world = runtime->map_world;
+        const auto prior_ship_world = runtime->ship_world;
+        auto* prior_topology = runtime->topology;
+        auto* prior_ruleset = runtime->ruleset;
+        const auto* prior_traits = runtime->published_traits;
+        runtime->map_world = map_world;
+        runtime->ship_world = ship_world;
+        runtime->topology = topology;
+        runtime->galaxy_generation = generation;
+        runtime->ruleset = ruleset;
+        runtime->published_traits = published_traits;
         const int status = lua_pcall(lua_state, 0, 0, 0);
+        runtime->galaxy_generation = prior_generation;
+        runtime->map_world = prior_map_world;
+        runtime->ship_world = prior_ship_world;
+        runtime->topology = prior_topology;
+        runtime->ruleset = prior_ruleset;
+        runtime->published_traits = prior_traits;
         if (status != LUA_OK) {
             result->error = Status_Error(status, runtime);
             result->diagnostic = Diagnostic_Text(lua_state, &runtime->limits);

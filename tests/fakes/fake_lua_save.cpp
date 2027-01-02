@@ -26,7 +26,7 @@ namespace orion2re::lua {
 
     void Clear_Queued_Lua_Network_Load_State() {}
 
-    bool Capture_Lua_Save_Snapshot(s_lua_save_snapshot* snapshot,
+    bool Capture_Lua_Save_Snapshot(const ::game::s_game&, s_lua_save_snapshot* snapshot,
         std::string* diagnostic) {
         *snapshot = {};
         diagnostic->clear();
@@ -50,7 +50,7 @@ namespace orion2re::lua {
         writer->Write_Uint32(0);
     }
 
-    bool Read_Lua_Save_Snapshot(SERIAL::Reader_* reader,
+    bool Read_Lua_Save_Snapshot(SERIAL::Reader_* reader, size_t,
         s_lua_save_snapshot* snapshot,
         std::string* diagnostic) {
         *snapshot = {};
@@ -59,12 +59,12 @@ namespace orion2re::lua {
             reader->Read_Uint32() == 0;
     }
 
-    bool Restore_Lua_Save_Snapshot(const s_lua_save_snapshot*,
+    bool Restore_Lua_Save_Snapshot(::game::s_game&, const s_lua_save_snapshot*,
         const s_lua_registry*,
         s_lua_mod_runtime_set*,
         std::string*,
         bool,
-        bool) {
+        bool, ::game::s_game_state*) {
         return false;
     }
 

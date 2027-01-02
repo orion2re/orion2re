@@ -7,16 +7,18 @@ namespace SYS {
         return (int)p1->y - (int)p2->y;
     }
 
-    void __cdecl N_Ships_By_Type_In_Stack(int16_t ship_node_idx, int16_t* total_count, int16_t* colony_ships_count, int16_t* outposts_count, int16_t* transports_count, int16_t* ship_sizes) {
+    void N_Ships_By_Type_In_Stack(const game::s_game_state& world, int16_t ship_node_idx,
+        int16_t* total_count, int16_t* colony_ships_count, int16_t* outposts_count, int16_t* transports_count, int16_t* ship_sizes) {
         *total_count = 0;
         *colony_ships_count = 0;
         *outposts_count = 0;
         *transports_count = 0;
         memset(ship_sizes, 0, (SHIP_SIZE_DOOM_STAR + 1) * sizeof(int16_t));
 
-        while (ship_node_idx != -1) {
-            const int16_t ship_idx = MOX::ship_node[ship_node_idx].ship_idx;
-            s_ship_data* const ship = &MOX::ship[ship_idx];
+        for (; ship_node_idx >= 0; ship_node_idx = world.ship_stacks.Next(ship_node_idx)) {
+            const auto found = world.ships.find(world.ship_stacks.Ship(ship_node_idx));
+            if (found == world.ships.end()) continue;
+            const auto* ship = &found->second;
 
             int16_t size = (int16_t)ship->d.size;
             if (size > SHIP_SIZE_DOOM_STAR) {
@@ -41,12 +43,11 @@ namespace SYS {
             }
 
             (*total_count)++;
-            ship_node_idx = MOX::ship_node[ship_node_idx].next_node;
         }
     }
 
-    int16_t __cdecl Print_Special_Building_Data(
-        int16_t colony_idx,
+    int16_t Print_Special_Building_Data(
+        const s_colony& colony,
         int16_t x,
         int16_t* line_pos,
         int16_t* max_text_width,
@@ -64,12 +65,10 @@ namespace SYS {
             BUILDING_FIGHTER_GARRISON,
         };
 
-        s_colony* colony = &MOX::colony[colony_idx];
-
         for (int16_t i = 0; i < 7; ++i) {
             const int16_t building_id = special_building_ids[i];
 
-            if (colony->buildings[building_id] != 0) {
+            if (colony.buildings[building_id] != 0) {
                 if (visible_count == 0) {
                     *line_pos = static_cast<int16_t>(*line_pos + MISC::Get_Font_Style() + 3);
                     *total_height = static_cast<int16_t>(*total_height + MISC::Get_Font_Style() + 3);

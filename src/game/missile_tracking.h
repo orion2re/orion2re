@@ -1,11 +1,9 @@
 #pragma once
 
-#include <cstdint>
+#include "combat_context.h"
 
 namespace CMBTMIS {
-    extern int16_t incoming_x[];
-    extern int16_t incoming_y[];
-    extern bool incoming_valid[];
 
-    void Clear_Fighter_Slot_History(int16_t missile_idx);
+    void Clear_Fighter_Slot_History(game::s_combat_context& combat, int16_t missile_idx);
+    void Reset_Fighter_Pursuit_History(game::s_combat_context& combat);
 }

@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+struct s_player;
+
 namespace TEST_MAIN_SCREEN_HUD {
     struct s_draw {
         int16_t x;
@@ -25,5 +27,5 @@ namespace TEST_MAIN_SCREEN_HUD {
 
     extern std::vector<s_draw> draws;
     extern std::vector<s_fit> fits;
-    void Reset();
+    void Reset(s_player& player);
 }

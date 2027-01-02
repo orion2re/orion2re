@@ -1611,12 +1611,12 @@ namespace platform {
         }
     }
 
-    void __cdecl Toggle_Pages_Stub() {
-        video::Toggle_Pages();
+    void Toggle_Pages_Stub(game::s_game& owner) {
+        video::Toggle_Pages(owner);
     }
 
-    int Run_Main_Loop(bool use_bundle_icon) {
-        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "platform: Run_Main_Loop start");
+    int Run_Main_Loop(game::s_game& owner, const char* command_line, bool use_bundle_icon) {
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "platform: Run_Main_Loop start cmd='%s'", command_line != nullptr ? command_line : "");
 
         SDL_SetHint(SDL_HINT_APP_ID, "orion2re");
         if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -1754,7 +1754,7 @@ namespace platform {
         }
         Queue_Debug_Overlay_Display_Size();
 
-        g_worker_thread_handle = SDL_CreateThread(MOX2::thunk_main2, "MOX2::main2", nullptr);
+        g_worker_thread_handle = SDL_CreateThread(MOX2::thunk_main2, "MOX2::main2", &owner);
         if (g_worker_thread_handle == nullptr) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "platform: SDL_CreateThread failed: %s", SDL_GetError());
             debug_overlay::Shutdown();

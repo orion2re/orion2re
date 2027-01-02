@@ -39,9 +39,11 @@ namespace {
     };
 
     struct s_config_scope {
+        game::s_game& owner;
+
         ~s_config_scope() {
-            orion2re::lua::Shutdown_Lua();
-            config::Shutdown_Config_Loader();
+            orion2re::lua::Shutdown_Lua(owner);
+            config::Shutdown_Config_Loader(owner);
             vfs::Shutdown();
         }
     };
@@ -150,9 +152,9 @@ DOCTEST_TEST_CASE("auto-backup uses saved identity and turn with exact single-en
     DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), bytes.size(), false, &error));
     DOCTEST_CHECK(Files_(folder) == 2);
 
-    // Current runtime identity and turn must not label an older checkpoint.
-    test::s_game_state state;
-    MOX::stardate = 35999;
+    // The saved identity wins over runtime settings; the saved stardate sets the turn.
+    test::s_saved_value settings{MOX::settings};
+    test::s_saved_value origin{game_origin::state};
     MOX::settings.start_of_game_seed = 123;
     game_origin::state.date = {2030, 1, 1};
     DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2026, 11, 30}, bytes.data(), bytes.size(), true, &error));
@@ -163,6 +165,18 @@ DOCTEST_TEST_CASE("auto-backup uses saved identity and turn with exact single-en
         bytes = Save_(turn.first);
         DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2027, 1, 1}, bytes.data(), bytes.size(), false, &error));
         Check_Zip_(folder / turn.second, bytes);
+    }
+}
+
+DOCTEST_TEST_CASE("backup metadata accepts released v8 and keyed v9 headers without decoding world records") {
+    s_directory_scope scope;
+    auto bytes = Save_();
+    std::string error;
+    for (uint16_t version : {7, 8, 9, 10}) {
+        SERIAL::Writer_ header(bytes.data() + 46, sizeof(uint16_t), "test version overflow");
+        header.Write_Uint16(version);
+        const bool saved = auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), bytes.size(), false, &error);
+        DOCTEST_CHECK(saved == (version == 8 || version == 9));
     }
 }
 
@@ -217,26 +231,28 @@ DOCTEST_TEST_CASE("autosave integration honors local preferences and keeps backu
 
 DOCTEST_TEST_CASE("portable autosave keeps the save slot beside the executable with either backup layout") {
     s_directory_scope scope;
-    s_config_scope config_scope;
+    test::s_local_game fixture;
+    auto& owner = fixture.owner;
+    s_config_scope config_scope{owner};
     DOCTEST_REQUIRE(vfs::Init(SAVEGAME_TEST_DATA_DIR));
     config::s_effective_config effective;
     config::s_cfg_diagnostic diagnostic;
     bool loaded = false;
     DOCTEST_INFO(diagnostic.message);
-    DOCTEST_REQUIRE(config::Load_Startup_Config("orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+    DOCTEST_REQUIRE(config::Load_Startup_Config(owner, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
 
-    // The writer emits ship slot reservations after the game origin section.
-    test::s_game_state state;
-    test::s_saved_value saved_nebula_count(MOX::NUM_NEBULAS);
-    MOX::NUM_NEBULAS = 0;
-    MOX::settings.start_of_game_seed = 0x4ac7c6f8;
+    fixture.world.rules.start_of_game_seed = 0x4ac7c6f8;
+    for (uint32_t slot = 0; slot < fixture.world.leaders.size(); ++slot) {
+        fixture.world.leaders[slot].id = game::id_leader{slot};
+    }
     game_origin::state = {{2026, 11, 29}, {}};
     std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
     SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test autosave overflow");
     constexpr char description[sizeof(SAVEGAME::s_metadata::description)] = "(Auto Save)";
     std::string error;
     DOCTEST_INFO(error);
-    DOCTEST_REQUIRE(SAVEGAME::Write_Game(&writer, description, 123, &error));
+    DOCTEST_REQUIRE(SAVEGAME::Write_Game(owner, game::s_session_state{}, MOX::settings,
+        game_origin::state, &writer, description, 123, &error));
     bytes.resize(writer.Length());
 
     const auto root = file_io::Text(scope.root);

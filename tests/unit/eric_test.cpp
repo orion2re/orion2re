@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../fixtures/colony_roster.h"
 
 #include "doctest/doctest.h"
 #include "game/eric.h"
@@ -24,8 +25,7 @@ namespace test_eric_runtime {
     extern std::string movie_name;
     extern uint32_t movie_flags;
     extern char movie_fade;
-    void Reset_();
-    s_leader_data* Defender_Leader_();
+    void Reset_(game::s_game_state& world);
     int16_t Last_Help_String_();
     void Reset_Fade_();
     int16_t Fade_Level_Count_();
@@ -37,7 +37,9 @@ namespace test_eric_runtime {
 
 DOCTEST_TEST_CASE("Eric initialization delegates colony initialization before events") {
     test_eric_runtime::Reset_Utilities_();
-    ERIC::Eric_Init();
+    game::s_game_state world;
+    world.stardate = 35000;
+    ERIC::Eric_Init(world);
     DOCTEST_CHECK(test_eric_runtime::colony_init_order == 1);
     DOCTEST_CHECK(test_eric_runtime::events_init_order == 2);
 }
@@ -76,28 +78,30 @@ DOCTEST_TEST_CASE("paragraph helpers center the measured text and forward alignm
 }
 
 DOCTEST_TEST_CASE("cinematic setup installs its frame callback and restores the prior runtime") {
+    game::s_game owner;
     test_eric_runtime::Reset_Cinematic_();
     auto saved_auto = test_eric_runtime::auto_function;
     MOX::settings.sound_fx_on = 1;
     MOX::settings.music_on = 1;
     MOX::settings.music_level = 20;
-    ERIC::Do_Cinematic_Popup_Setup();
+    ERIC::Do_Cinematic_Popup_Setup(owner);
     DOCTEST_CHECK(test_eric_runtime::resource_load_count == 3);
     DOCTEST_CHECK(test_eric_runtime::draw_x == 307);
     DOCTEST_CHECK(test_eric_runtime::draw_y == 232);
     DOCTEST_CHECK(test_eric_runtime::block_pushed);
     DOCTEST_CHECK(test_eric_runtime::assignment_delay == 1);
-    DOCTEST_CHECK(test_eric_runtime::auto_function == ERIC::Cinematic_Autofunction);
+    DOCTEST_CHECK(test_eric_runtime::auto_function == MOX2::action_func_t{ERIC::Cinematic_Autofunction});
     DOCTEST_CHECK(MOX::settings.music_level == 55);
-    ERIC::Do_Cinematic_Popup_Cleanup();
+    ERIC::Do_Cinematic_Popup_Cleanup(owner);
     DOCTEST_CHECK(test_eric_runtime::auto_function == saved_auto);
     DOCTEST_CHECK(MOX::settings.music_level == 20);
     DOCTEST_CHECK(test_eric_runtime::Cinematic_Dismissed_());
 }
 
 DOCTEST_TEST_CASE("portal cinematics use the expected asset and clean up the popup") {
+    game::s_game owner;
     test_eric_runtime::Reset_Cinematic_();
-    ERIC::Play_Dimensional_Portal_Flic();
+    ERIC::Play_Dimensional_Portal_Flic(owner);
     DOCTEST_CHECK(test_eric_runtime::movie_count == 1);
     DOCTEST_CHECK(test_eric_runtime::movie_name == "DIMTVFIN.LBX");
     DOCTEST_CHECK(test_eric_runtime::movie_flags == 0);
@@ -130,25 +134,22 @@ DOCTEST_TEST_CASE("string building appends lines and reports oversized formattin
 }
 
 DOCTEST_TEST_CASE("colony choice prefers the capitol and handles an empty owner set") {
-    test_eric_runtime::Reset_();
-    const uint32_t saved_seed = game_random::Get_Random_Seed();
-    MOX::NUM_COLONIES = 4;
-    for (int i = 0; i < 4; ++i) MOX::colony[i].owner = 1;
-    MOX::colony[1].owner = 0;
-    MOX::colony[3].owner = 0;
-    game_random::Set_Random_Seed(650);
-    DOCTEST_CHECK(ERIC::Pick_Random_Colony(0) == 3);
-    MOX::colony[1].buildings[BUILDING_CAPITOL] = 1;
-    DOCTEST_CHECK(ERIC::Player_Capitol_World(0) == 1);
-    DOCTEST_CHECK(ERIC::Pick_Random_Colony(2) == -1);
-    game_random::Set_Random_Seed(saved_seed);
-    test_eric_runtime::Reset_();
+    game::s_game_state world;
+    for (int i = 0; i < 4; ++i) test_colonies::Record(i, world).owner = legacy_world::Decode_Player_Slot(1);
+    test_colonies::Record(1, world).owner = legacy_world::Decode_Player_Slot(0);
+    test_colonies::Record(3, world).owner = legacy_world::Decode_Player_Slot(0);
+    world.random_seed = 650;
+    DOCTEST_CHECK(ERIC::Pick_Random_Colony(world, game::id_player{0}) == game::id_colony{3});
+    test_colonies::Record(1, world).buildings[BUILDING_CAPITOL] = 1;
+    DOCTEST_CHECK(ERIC::Player_Capitol_World(world, game::id_player{0}) == game::id_colony{1});
+    DOCTEST_CHECK(ERIC::Pick_Random_Colony(world, game::id_player{2}) == game::NO_COLONY);
 }
 
 DOCTEST_TEST_CASE("Cinematic cleanup dismisses the frame before returning to the map or fading") {
+    game::s_game owner;
     test_eric_runtime::Reset_Cinematic_();
 
-    ERIC::Do_Cinematic_Popup_Cleanup();
+    ERIC::Do_Cinematic_Popup_Cleanup(owner);
 
     DOCTEST_CHECK(test_eric_runtime::Cinematic_Dismissed_());
     DOCTEST_CHECK(ERIC::Get_Fade_Percent() == 0);
@@ -157,21 +158,22 @@ DOCTEST_TEST_CASE("Cinematic cleanup dismisses the frame before returning to the
     DOCTEST_CHECK(MOX::settings.music_level == 20);
 
     // Science-room entry fades the published image, not the writable Off page.
-    ERIC::Fast_Fade_Out();
+    ERIC::Fast_Fade_Out(owner);
 
     DOCTEST_CHECK(test_eric_runtime::Fade_Level_Count_() == 5);
     DOCTEST_CHECK_FALSE(test_eric_runtime::Popup_Visible_During_Fade_());
 }
 
 DOCTEST_TEST_CASE("Repeated fast fades use the configured screen fade speed") {
+    game::s_game owner;
     test_eric_runtime::Reset_Fade_();
     ERIC::fade_speed = {100, 100};
     ERIC::Set_Fade_Percent(0);
 
-    ERIC::Fast_Fade_Out();
-    ERIC::Fast_Fade_In();
-    ERIC::Fast_Fade_Out();
-    ERIC::Fast_Fade_In();
+    ERIC::Fast_Fade_Out(owner);
+    ERIC::Fast_Fade_In(owner);
+    ERIC::Fast_Fade_Out(owner);
+    ERIC::Fast_Fade_In(owner);
 
     const int32_t expected[] = {0, 100, 100, 0, 0, 100, 100, 0};
     DOCTEST_REQUIRE(test_eric_runtime::Fade_Level_Count_() == std::size(expected));
@@ -187,21 +189,23 @@ DOCTEST_TEST_CASE("Telepath leaders protect colonies from mind control") {
     };
 
     for (uint32_t skill : telepath_skills) {
-        test_eric_runtime::Reset_();
-        test_eric_runtime::Defender_Leader_()->general_skills = skill;
+        game::s_game owner;
+        test_eric_runtime::Reset_(owner.world);
+        owner.world.leaders[0].general_skills = skill;
 
-        DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony(0, 0) == 0);
-        DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony_With_Help(0, 0) == 0);
+        DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony(owner.world, game::id_player{0}, game::id_colony{0}) == 0);
+        DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony_With_Help(owner, game::id_player{0}, game::id_colony{0}) == 0);
         DOCTEST_CHECK(test_eric_runtime::Last_Help_String_() == 0x200);
     }
 }
 
 DOCTEST_TEST_CASE("Assassin leaders do not protect colonies from mind control") {
-    test_eric_runtime::Reset_();
-    test_eric_runtime::Defender_Leader_()->general_skills =
+    game::s_game owner;
+    test_eric_runtime::Reset_(owner.world);
+    owner.world.leaders[0].general_skills =
         LEADER_GENERAL_SKILL_ASSASSIN;
 
-    DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony(0, 0) == 1);
-    DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony_With_Help(0, 0) == 1);
+    DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony(owner.world, game::id_player{0}, game::id_colony{0}) == 1);
+    DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony_With_Help(owner, game::id_player{0}, game::id_colony{0}) == 1);
     DOCTEST_CHECK(test_eric_runtime::Last_Help_String_() == -1);
 }

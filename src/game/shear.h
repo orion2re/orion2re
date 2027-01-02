@@ -199,7 +199,7 @@ namespace shear {
      * @param width Bitmap width in pixels.
      * @param height Bitmap height in pixels.
      */
-    void __cdecl Jumble_Bitmap_Pixels(uint8_t* src_buf, uint32_t jumble_mask, uint32_t noise_threshold, uint8_t* dst_buf, uint32_t width, uint32_t height);
+    void Jumble_Bitmap_Pixels(game::s_game_state& world, uint8_t* src_buf, uint32_t jumble_mask, uint32_t noise_threshold, uint8_t* dst_buf, uint32_t width, uint32_t height);
 
     /**
      * Remaps bitmap pixels through the supplied grayscale table.

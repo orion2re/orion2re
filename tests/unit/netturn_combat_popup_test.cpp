@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "doctest/doctest.h"
+#include "game/battle_results_serialization.h"
 
 #include "../fixtures/game_state.h"
 
@@ -24,7 +25,7 @@ namespace COMBFIND {
 }
 
 namespace TEXTBOX {
-    void __cdecl Timed_Text_Box(const char*, const char* message, uint16_t duration) {
+    void Timed_Text_Box(game::s_game&, const char*, const char* message, uint16_t duration) {
         ++popup.count;
         popup.message = message != nullptr ? message : "";
         popup.duration = duration;
@@ -32,23 +33,24 @@ namespace TEXTBOX {
 }
 
 namespace ERIC {
-    void __cdecl Play_Amoeba_Flic() { DOCTEST_FAIL_CHECK("unexpected amoeba cinematic"); }
-    void __cdecl Play_Planetary_Destruction_Flic() { DOCTEST_FAIL_CHECK("unexpected planetary destruction"); }
+    void Play_Amoeba_Flic(game::s_game&) { DOCTEST_FAIL_CHECK("unexpected amoeba cinematic"); }
+    void Play_Planetary_Destruction_Flic(game::s_game&) { DOCTEST_FAIL_CHECK("unexpected planetary destruction"); }
 }
 
 namespace COLBOMB {
-    void __cdecl Colony_Bombing_Screen(s_combat_bomb_result*) { DOCTEST_FAIL_CHECK("unexpected bombardment"); }
+    void Colony_Bombing_Screen(game::s_game&, s_combat_bomb_result*) { DOCTEST_FAIL_CHECK("unexpected bombardment"); }
 }
 
 namespace COLGCBT {
-    void __cdecl Colony_Combat_Screen(s_invasion_side_info*, s_invasion_side_info*, uint32_t, int16_t) {
+    void Colony_Combat_Screen(game::s_game&, s_invasion_side_info*, s_invasion_side_info*, uint32_t, game::id_colony) {
         DOCTEST_FAIL_CHECK("unexpected ground combat");
     }
 }
 
 DOCTEST_TEST_CASE("multiplayer battle results preserve retreat and mind-control notifications") {
-    constexpr int16_t defender = 0;
-    constexpr int16_t attacker = 1;
+    auto owner = std::make_unique<game::s_game>();
+    constexpr game::id_player attacker{1};
+    constexpr game::owner_slot defender{0};
     constexpr int16_t attacker_net_id = 101;
     constexpr int8_t unexpected_flag = 0x5A;
     constexpr uint16_t vdc_gm3_timeout = 75;
@@ -62,11 +64,11 @@ DOCTEST_TEST_CASE("multiplayer battle results preserve retreat and mind-control 
     popup = {};
 
     s_battle_results outgoing{};
-    outgoing.player_info.combat_attacker_id = attacker;
+    outgoing.player_info.combat_attacker_id = factions::From_Player(attacker);
     outgoing.player_info.combat_defender_id = defender;
     outgoing.player_info.combat_target_player_id = defender;
-    outgoing.player_info.combat_star_id = 32;
-    outgoing.player_info.combat_planet_id = 98;
+    outgoing.player_info.combat_destination = {game::e_star_destination::star, game::id_star{32}};
+    outgoing.player_info.combat_planet_id = game::id_planet{98};
     outgoing.player_info.combat_result = -1; // The attacking scout retreated.
     outgoing.planet_id = outgoing.player_info.combat_planet_id;
 
@@ -77,11 +79,15 @@ DOCTEST_TEST_CASE("multiplayer battle results preserve retreat and mind-control 
     NETMOX::net.sync_state = NET_SYNC_STATE_COMBAT_READY;
 
     auto receive_and_show = [&] {
-        MAINSCR::Main_Receive_Message(
-            attacker, attacker_net_id, NET_PACKET_STRATEGIC_RESULTS_READY, sizeof(outgoing), &outgoing);
+        std::array<uint8_t, SERIAL::BATTLE_RESULTS_BYTES> bytes{};
+        SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test battle results overflow");
+        SERIAL::Write_Battle_Results(writer, outgoing);
+        DOCTEST_REQUIRE(writer.Length() == bytes.size());
+        MAINSCR::Main_Receive_Message(*owner,
+            attacker, attacker_net_id, NET_PACKET_STRATEGIC_RESULTS_READY, writer.Length(), bytes.data());
         DOCTEST_REQUIRE(NETMOX::net.sync_state == NET_SYNC_STATE_STRATEGIC_RESULTS_RECEIVED);
         DOCTEST_CHECK(received.player_info.combat_result == outgoing.player_info.combat_result);
-        COMBFIND::Bomb_Results_Popups(&received);
+        COMBFIND::Bomb_Results_Popups(*owner, &received);
     };
 
     DOCTEST_SUBCASE("clean result overwrites a stale byte and shows nothing") {
@@ -103,6 +109,7 @@ DOCTEST_TEST_CASE("multiplayer battle results preserve retreat and mind-control 
 }
 
 DOCTEST_TEST_CASE("multiplayer battle results reject invalid sizes before publishing the result") {
+    auto owner = std::make_unique<game::s_game>();
     test::s_saved_value network(NETMOX::net);
     s_battle_results received{};
     received.info.is_mind_controlled = 1;
@@ -110,33 +117,36 @@ DOCTEST_TEST_CASE("multiplayer battle results reject invalid sizes before publis
     NETMOX::net.combat_results_data = &received;
     NETMOX::net.sync_state = NET_SYNC_STATE_COMBAT_READY;
 
-    constexpr uint32_t packet_size = 1738;
-    std::array<uint8_t, 1758> bytes{};
+    constexpr uint32_t packet_size = SERIAL::BATTLE_RESULTS_BYTES;
+    std::array<uint8_t, packet_size + 1> bytes{};
+    SERIAL::Writer_ writer(bytes.data(), packet_size, "test battle results overflow");
+    SERIAL::Write_Battle_Results(writer, s_battle_results{});
+    DOCTEST_REQUIRE(writer.Length() == packet_size);
     for (uint16_t packet_type : {NET_PACKET_STRATEGIC_RESULTS_READY, NET_PACKET_STRATEGIC_BATTLE_RESULTS}) {
         DOCTEST_CAPTURE(packet_type);
-        // Both old native layouts, as well as a truncated new packet, must be rejected.
-        for (uint32_t length : {packet_size - 1, 1750u, 1758u}) {
+        // Reject short and long payloads as well as both old native layouts.
+        for (uint32_t length : {packet_size - 1, packet_size + 1, 1750u, 1758u}) {
             DOCTEST_CAPTURE(length);
             DOCTEST_CHECK_THROWS_WITH_AS(
-                MAINSCR::Main_Receive_Message(1, 101, packet_type, length, bytes.data()),
+                MAINSCR::Main_Receive_Message(*owner, game::id_player{1}, 101, packet_type, length, bytes.data()),
                 "Invalid network battle results packet size", std::runtime_error);
             DOCTEST_CHECK(NETMOX::net.sync_state == NET_SYNC_STATE_COMBAT_READY);
             DOCTEST_CHECK(memcmp(&received, &before, sizeof(received)) == 0);
         }
         DOCTEST_CHECK_THROWS_WITH_AS(
-            MAINSCR::Main_Receive_Message(1, 101, packet_type, packet_size, nullptr),
+            MAINSCR::Main_Receive_Message(*owner, game::id_player{1}, 101, packet_type, packet_size, nullptr),
             "Invalid network battle results packet size", std::runtime_error);
         DOCTEST_CHECK(NETMOX::net.sync_state == NET_SYNC_STATE_COMBAT_READY);
         DOCTEST_CHECK(memcmp(&received, &before, sizeof(received)) == 0);
 
         NETMOX::net.combat_results_data = nullptr;
         DOCTEST_CHECK_THROWS_WITH_AS(
-            MAINSCR::Main_Receive_Message(1, 101, packet_type, packet_size, bytes.data()),
+            MAINSCR::Main_Receive_Message(*owner, game::id_player{1}, 101, packet_type, packet_size, bytes.data()),
             "Unexpected network battle results outside combat", std::runtime_error);
         DOCTEST_CHECK(NETMOX::net.sync_state == NET_SYNC_STATE_COMBAT_READY);
 
         NETMOX::net.combat_results_data = &received;
-        MAINSCR::Main_Receive_Message(1, 101, packet_type, packet_size, bytes.data());
+        MAINSCR::Main_Receive_Message(*owner, game::id_player{1}, 101, packet_type, packet_size, bytes.data());
         DOCTEST_CHECK(NETMOX::net.sync_state == (packet_type == NET_PACKET_STRATEGIC_RESULTS_READY
                 ? NET_SYNC_STATE_STRATEGIC_RESULTS_RECEIVED
                 : NET_SYNC_STATE_COMBAT_RESULTS_DISPLAY));
@@ -147,13 +157,14 @@ DOCTEST_TEST_CASE("multiplayer battle results reject invalid sizes before publis
 }
 
 DOCTEST_TEST_CASE("lobby sync status accepts only a four-byte availability flag") {
+    auto owner = std::make_unique<game::s_game>();
     test::s_saved_value network(NETMOX::net);
     NETMOX::net.network_sync_complete_flag = 1;
 
     alignas(uint32_t) uint8_t bytes[9]{};
     uint8_t* payload = bytes + 1; // Packet storage need not be aligned to uint32_t.
-    auto receive = [](uint32_t length, void* data) {
-        MAINSCR::Main_Receive_Message(1, 101, NET_PACKET_NETWORK_SYNC_STATUS, length, data);
+    auto receive = [&](uint32_t length, void* data) {
+        MAINSCR::Main_Receive_Message(*owner, game::id_player{1}, 101, NET_PACKET_NETWORK_SYNC_STATUS, length, data);
     };
     for (uint32_t length : {3u, 8u}) {
         DOCTEST_CAPTURE(length);

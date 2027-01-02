@@ -10,5 +10,5 @@ namespace fade {
      * @param y2 Bottom y-coordinate of the fade region.
      * @param step Row spacing used for each blinds pass; values below 1 do nothing.
      */
-    void __cdecl Blinds_Fade(int16_t x1, int16_t y1, int16_t x2, int16_t y2, int16_t step);
+    void Blinds_Fade(game::s_game& owner, int16_t x1, int16_t y1, int16_t x2, int16_t y2, int16_t step);
 } // namespace fade

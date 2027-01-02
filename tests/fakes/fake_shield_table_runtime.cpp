@@ -1,32 +1,30 @@
 #include "pch.h"
+#include "../fixtures/planet_roster.h"
+#include "../fixtures/colony_roster.h"
 
 #include <cstring>
 
 namespace {
     s_combat_data combat_data[2];
-    s_colony colonies[1];
     s_current_design current_design;
-    s_planet_data planets[1];
-    s_player players[MAX_PLAYERS];
 }
 
 namespace TEST_SHIELD_TABLE {
-    void Reset_() {
+    void Reset_(game::s_combat_context& combat_state, game::s_game_state& world) {
         memset(combat_data, 0, sizeof(combat_data));
-        memset(colonies, 0, sizeof(colonies));
+        test_colonies::Reset(world, 1);
         memset(&current_design, 0, sizeof(current_design));
         memset(&MOX::settings, 0, sizeof(MOX::settings));
-        memset(planets, 0, sizeof(planets));
-        memset(players, 0, sizeof(players));
-        MOX::combat_data = ::combat_data;
-        MOX::colony = colonies;
+        test_planets::Reset(world, 1);
+        world.players = ::player_roster::Make_Roster();
+        combat_state.combat_data = ::combat_data;
         MOX::design = &current_design;
-        MOX::planet = planets;
-        MOX::player = players;
-        MOX::combat_total_ship_count = 0;
-        MOX::combat_defender_player = 0;
-        MOX::PLAYER_NUM = 0;
-        MOX::NUM_PLAYERS = 1;
+        test_planets::Reset(world, 1);
+
+        combat_state.combat_total_ship_count = 0;
+        combat_state.defending_faction = game::owner_slot{0};
+        MOX::local_player = game::id_player{0};
+        world.player_count = 1;
         MOX::in_nebula_flag = 0;
         COMBINIT::defenses_allowed_mods = {
             WEAPON_MOD_FLAG_HEAVY_MOUNT |
@@ -91,21 +89,8 @@ namespace TEST_SHIELD_TABLE {
         return &combat_data[ship_idx];
     }
 
-    s_colony* Colony_() {
-        return &colonies[0];
-    }
-
     s_current_design* Design_() {
         return &current_design;
-    }
-
-    s_player* Player_() {
-        return &players[0];
-    }
-
-    void Research_Special_(int16_t special_id) {
-        players[0].tech_applications[TECHDATA::specials[special_id].tech_app_id] =
-            TECH_RESEARCH_STATUS_RESEARCHED;
     }
 
     void Set_Combat_Special_(int16_t special_id) {

@@ -110,78 +110,81 @@ DOCTEST_TEST_CASE("planet summary gravity penalties match colony production rule
         {0, 1, PLANET_GRAVITY_HEAVY_G, 0},
     };
 
-    TEST_COLCALC_BASE::Reset_();
-
+    s_player player{};
     for (const s_gravity_case& test_case : cases) {
-        MOX::player[0].traits[TRAIT_LOW_G_WORLD] = test_case.low_g_trait;
-        MOX::player[0].traits[TRAIT_HEAVY_G_WORLD] = test_case.heavy_g_trait;
+        player.traits[TRAIT_LOW_G_WORLD] = test_case.low_g_trait;
+        player.traits[TRAIT_HEAVY_G_WORLD] = test_case.heavy_g_trait;
 
         DOCTEST_CHECK(
-            PLNTSUM::Productivity_Penalty(0, test_case.planet_gravity) ==
+            PLNTSUM::Productivity_Penalty(player, test_case.planet_gravity) ==
             test_case.expected_penalty);
     }
 }
 
 DOCTEST_TEST_CASE("base production reflects recalculated colony fields") {
+    game::s_game_state world;
     TEST_COLCALC_BASE::Reset_();
 
     s_colony colony = {};
-    colony.owner = 0;
+    colony.owner = legacy_world::Decode_Player_Slot(0);
     colony.food2_per_farmer = 8;
     colony.industry_per_worker = 7;
     colony.research_per_scientist = 6;
 
-    DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Food2_Produced(&colony, 0, 0, nullptr) == 8);
-    DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Industry_Produced(&colony, 0, 0, nullptr) == 7);
-    DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Research_Produced(&colony, 0, 0, nullptr) == 6);
+    DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Food2_Produced(world, &colony, game::id_player{0}, 0, nullptr) == 8);
+    DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Industry_Produced(world, &colony, game::id_player{0}, 0, nullptr) == 7);
+    DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Research_Produced(world, &colony, game::id_player{0}, 0, nullptr) == 6);
 
     colony.food2_per_farmer = 4;
     colony.industry_per_worker = 3;
     colony.research_per_scientist = 2;
 
-    DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Food2_Produced(&colony, 0, 0, nullptr) == 4);
-    DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Industry_Produced(&colony, 0, 0, nullptr) == 3);
-    DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Research_Produced(&colony, 0, 0, nullptr) == 2);
+    DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Food2_Produced(world, &colony, game::id_player{0}, 0, nullptr) == 4);
+    DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Industry_Produced(world, &colony, game::id_player{0}, 0, nullptr) == 3);
+    DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Research_Produced(world, &colony, game::id_player{0}, 0, nullptr) == 2);
 }
 
 DOCTEST_TEST_CASE("Aquatic Tundra food uses the configured climate treatment") {
+    game::s_game_state world;
     TEST_COLCALC_BASE::Reset_();
 
-    MOX::player[0].traits[TRAIT_AQUATIC] = 1;
+    world.players[0].traits[TRAIT_AQUATIC] = 1;
     MOX::food_per_farmer_table[PLANET_CLIMATE_TUNDRA] = 2;
     MOX::food_per_farmer_table[PLANET_CLIMATE_SWAMP] = 4;
     MOX::food_per_farmer_table[PLANET_CLIMATE_TERRAN] = 6;
 
     s_colony colony = {};
-    colony.owner = 0;
+    colony.owner = legacy_world::Decode_Player_Slot(0);
     colony.climate = PLANET_CLIMATE_TUNDRA;
     colony.food2_per_farmer = 4;
 
     DOCTEST_CHECK(
-        COLCALC::Colony_Empire_Base_Food2_Produced(&colony, 0, 0, nullptr) == 8);
+        COLCALC::Colony_Empire_Base_Food2_Produced(world, &colony, game::id_player{0}, 0, nullptr) == 8);
 
     COLCALC::aquatic_treats_tundra_as_swamp = 1;
 
     DOCTEST_CHECK(
-        COLCALC::Colony_Empire_Base_Food2_Produced(&colony, 0, 0, nullptr) == 6);
+        COLCALC::Colony_Empire_Base_Food2_Produced(world, &colony, game::id_player{0}, 0, nullptr) == 6);
 }
 
 DOCTEST_TEST_CASE("configured native and Android farmer bonuses use half-food units") {
+    game::s_game_state world;
     TEST_COLCALC_BASE::Reset_();
 
     s_colony colony = {};
-    colony.owner = 0;
+    colony.owner = legacy_world::Decode_Player_Slot(0);
     colony.food2_per_farmer = 2;
     COLCALC::food_farmer_bonus.native = 3;
     COLCALC::food_farmer_bonus.android_farmer = 5;
 
     DOCTEST_CHECK(
-        COLCALC::Colony_Empire_Base_Food2_Produced(&colony, 0, 9, nullptr) == 5);
+        COLCALC::Colony_Empire_Base_Food2_Produced(world, &colony, game::id_player{0}, 9, nullptr) == 5);
     DOCTEST_CHECK(
-        COLCALC::Colony_Empire_Base_Food2_Produced(&colony, 0, 8, nullptr) == 7);
+        COLCALC::Colony_Empire_Base_Food2_Produced(world, &colony, game::id_player{0}, 8, nullptr) == 7);
 }
 
 DOCTEST_TEST_CASE("research production is banked when no field is selected") {
+    game::s_game owner;
     struct s_research_case {
         int32_t accumulated;
         int16_t produced;
@@ -200,7 +203,7 @@ DOCTEST_TEST_CASE("research production is banked when no field is selected") {
         player.research_accumulated = test_case.accumulated;
         player.research_produced = test_case.produced;
 
-        COLCALC::Check_For_Research_Breakthrough(&player);
+        COLCALC::Check_For_Research_Breakthrough(owner, &player, MOX::Tech_Grant_Context());
 
         DOCTEST_CHECK((player.research_accumulated == test_case.expected));
     }
@@ -224,6 +227,7 @@ DOCTEST_TEST_CASE("research completion preserves configured points and marks sel
 }
 
 DOCTEST_TEST_CASE("configured breakthroughs retain research above twice the field cost") {
+    game::s_game owner;
     TEST_COLCALC_BASE::Reset_();
     TEST_COLCALC_BASE::Set_Breakthrough_(100, 1, 100);
     COLCALC::keep_research_on_breakthrough = 1;
@@ -233,7 +237,7 @@ DOCTEST_TEST_CASE("configured breakthroughs retain research above twice the fiel
     player.research_accumulated = 250;
     player.research_produced = 25;
 
-    COLCALC::Check_For_Research_Breakthrough(&player);
+    COLCALC::Check_For_Research_Breakthrough(owner, &player, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(player.research_breakthrough == 1);
     DOCTEST_CHECK((player.research_accumulated == 75));
@@ -241,6 +245,7 @@ DOCTEST_TEST_CASE("configured breakthroughs retain research above twice the fiel
 }
 
 DOCTEST_TEST_CASE("high-cost breakthroughs clamp retained research without overflow") {
+    game::s_game owner;
     TEST_COLCALC_BASE::Reset_();
     TEST_COLCALC_BASE::Set_Breakthrough_(100, 1, 1200000000);
     COLCALC::keep_research_on_breakthrough = 1;
@@ -250,7 +255,7 @@ DOCTEST_TEST_CASE("high-cost breakthroughs clamp retained research without overf
     player.research_accumulated = 1211975000;
     player.research_produced = 25000;
 
-    COLCALC::Check_For_Research_Breakthrough(&player);
+    COLCALC::Check_For_Research_Breakthrough(owner, &player, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(player.research_breakthrough == 1);
     DOCTEST_CHECK((player.research_accumulated == 0));
@@ -258,6 +263,7 @@ DOCTEST_TEST_CASE("high-cost breakthroughs clamp retained research without overf
 }
 
 DOCTEST_TEST_CASE("classic breakthroughs spend all accumulated research") {
+    game::s_game owner;
     TEST_COLCALC_BASE::Reset_();
     TEST_COLCALC_BASE::Set_Breakthrough_(100, 1, 100);
 
@@ -266,13 +272,14 @@ DOCTEST_TEST_CASE("classic breakthroughs spend all accumulated research") {
     player.research_accumulated = 250;
     player.research_produced = 25;
 
-    COLCALC::Check_For_Research_Breakthrough(&player);
+    COLCALC::Check_For_Research_Breakthrough(owner, &player, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(player.research_breakthrough == 1);
     DOCTEST_CHECK((player.research_accumulated == 0));
 }
 
 DOCTEST_TEST_CASE("fixed research cost completes only at twice the field cost") {
+    game::s_game owner;
     TEST_COLCALC_BASE::Reset_();
     TEST_COLCALC_BASE::Set_Breakthrough_(100, 1, 100);
     COLCALC::fixed_research_cost = 1;
@@ -282,14 +289,14 @@ DOCTEST_TEST_CASE("fixed research cost completes only at twice the field cost") 
     player.research_accumulated = 174;
     player.research_produced = 25;
 
-    COLCALC::Check_For_Research_Breakthrough(&player);
+    COLCALC::Check_For_Research_Breakthrough(owner, &player, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(player.research_breakthrough == 0);
     DOCTEST_CHECK((player.research_accumulated == 199));
     DOCTEST_CHECK(TEST_COLCALC_BASE::Give_Player_Field_Calls_() == 0);
 
     player.research_produced = 1;
-    COLCALC::Check_For_Research_Breakthrough(&player);
+    COLCALC::Check_For_Research_Breakthrough(owner, &player, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(player.research_breakthrough == 1);
     DOCTEST_CHECK((player.research_accumulated == 0));
@@ -298,6 +305,7 @@ DOCTEST_TEST_CASE("fixed research cost completes only at twice the field cost") 
 }
 
 DOCTEST_TEST_CASE("pending research selection survives turns without a breakthrough") {
+    game::s_game owner;
     TEST_COLCALC_BASE::Reset_();
     TEST_COLCALC_BASE::Set_Breakthrough_(0, 100, 100);
 
@@ -307,7 +315,7 @@ DOCTEST_TEST_CASE("pending research selection survives turns without a breakthro
     player.research_accumulated = 25;
     player.research_produced = 5;
 
-    COLCALC::Check_For_Research_Breakthrough(&player);
+    COLCALC::Check_For_Research_Breakthrough(owner, &player, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(player.research_breakthrough == 1);
     DOCTEST_CHECK((player.research_accumulated == 30));

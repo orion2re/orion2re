@@ -45,12 +45,12 @@ namespace {
      * @param y Top edge of the entry.
      * @param msg_idx Message table index to render.
      */
-    void __cdecl Draw_Turn_Summary_Popup_App(int16_t x, int16_t y, uint8_t msg_idx) {
+    void Draw_Turn_Summary_Popup_App(game::s_game& owner, int16_t x, int16_t y, uint8_t msg_idx) {
         if (msg_idx <= 0xFA) {
             char buffer[256];
 
             fonts::Set_Font_LF(10);
-            MSG_::sprintf_msg(buffer, sizeof(buffer), &MSG_::msgs[msg_idx]);
+            MSG_::sprintf_msg(owner, buffer, sizeof(buffer), &owner.world.messages[msg_idx]);
             fonts::Print(x, y, "^");
             FMTPARA::Print_Formatted_Paragraph(x + 13, y, 320, buffer, 0);
         }
@@ -78,7 +78,7 @@ namespace TURNSUM {
         0,
         4,
         4,
-        (void*)Draw_Turn_Summary_Popup_App,
+        Draw_Turn_Summary_Popup_App,
         13,
         0,
         &turn_sum_high_color,
@@ -90,7 +90,7 @@ namespace TURNSUM {
 
     s_list_item* g_selected_msg_p;
 
-    void __cdecl Draw_Turn_Summary_Popup() {
+    void __cdecl Draw_Turn_Summary_Popup(game::s_game& owner) {
         g_turn_sum_header.group_colors[0] = &turn_sum_high_color;
 
         int16_t input_field = fields::Scan_Input();
@@ -100,18 +100,19 @@ namespace TURNSUM {
         }
 
         g_selected_msg_p = LIST::Get_Selected_List_Entry(&g_turn_sum_header);
-        LIST::Display_List_Text(&g_turn_sum_header, g_selected_msg_p);
+        LIST::Display_List_Text(owner, &g_turn_sum_header, g_selected_msg_p);
 
         g_turn_sum_header.group_colors[0] = &turn_sum_normal_color;
     }
 
-    void __cdecl Turn_Summary_Popup() {
+    void Turn_Summary_Popup(game::s_game& owner) {
+        const auto& world = owner.world;
         int16_t num_msgs;
         MOX2::action_func_t auto_func;
         s_list_item list_items[100];
 
         MOX::current_screen = SCREEN_MAIN;
-        num_msgs = MSG_::N_Msgs_For_Player(MOX::PLAYER_NUM);
+        num_msgs = MSG_::N_Msgs_For_Player(world, MOX::local_player);
 
         if (num_msgs <= 0) {
             if (MOX::current_screen == SCREEN_MAIN) {
@@ -123,7 +124,7 @@ namespace TURNSUM {
         if (MOX::return_screen == SCREEN_REPORTS) {
             g_turn_message_ix = 0;
         } else {
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
             fonts::Load_Palette(0, 0, 0xFF);
             BILL::Turn_Off_Palettes(0, 0xFF);
         }
@@ -148,7 +149,7 @@ namespace TURNSUM {
             int16_t field_btn_down = fields::Add_Button_Field(0x1B9, 0x161, "", scroll_down_button_image, "", 0);
 
             g_turn_sum_header.items = list_items;
-            INFO::Init_Turn_Summary_List(&g_turn_sum_header, num_msgs);
+            INFO::Init_Turn_Summary_List(owner, &g_turn_sum_header, num_msgs);
 
             if (MOX::return_screen == SCREEN_REPORTS &&
                 REPORT::sort_serious_turn_summary_first) {
@@ -156,7 +157,7 @@ namespace TURNSUM {
             }
             g_selected_msg_p = LIST::Select_And_Page_By_Head_ID(&g_turn_sum_header, g_turn_message_ix);
 
-            MAINSCR::Draw_Mini_Main_Screen();
+            MAINSCR::Draw_Mini_Main_Screen(owner);
             BILLHELP::Turn_Summary_Popup_Help();
 
             while (true) {
@@ -169,18 +170,18 @@ namespace TURNSUM {
                 int16_t field_hidden_bg = fields::Add_Hidden_Field(0, 0, 0x27F, 0x1DF, "\x1B", 0);
 
                 animate::Draw(0x54, 0x33, popup_background_anim);
-                LIST::Display_List_Page(&g_turn_sum_header);
+                LIST::Display_List_Page(owner, &g_turn_sum_header);
                 LIST::Set_List_Up_Down_Field_Drawing(&g_turn_sum_header, field_btn_up, field_btn_down);
 
                 video::Copy_Off_To_Back();
                 palette::Clear_Palette_Changes(0, 0xFF);
-                RUSS::Mox_Sync_Update();
-                ERIC::Fast_Fade_In();
+                RUSS::Mox_Sync_Update(owner);
+                ERIC::Fast_Fade_In(owner);
 
                 bool full_draw_requested = false;
 
                 while (true) {
-                    int16_t input_field = fields::Get_Input();
+                    int16_t input_field = fields::Get_Input(owner);
 
                     if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
                         full_draw_requested = true;
@@ -189,7 +190,7 @@ namespace TURNSUM {
 
                     if (input_field >= INFO::g_first_list_field && input_field <= INFO::g_last_list_field) {
                         uint8_t msg_idx = g_selected_msg_p->group_id;
-                        if (MSG_::Goto_Msg_Colony(&MSG_::msgs[msg_idx]) != 0) {
+                        if (MSG_::Goto_Msg_Colony(world, &world.messages[msg_idx]) != 0) {
                             input_field = field_hidden_bg;
                             MOX::current_screen = SCREEN_COLONY;
                             MOX::return_screen = SCREEN_TURN_SUMMARY;
@@ -209,8 +210,8 @@ namespace TURNSUM {
                             }
                         } else if (input_field == 0) {
                             timer::Mark_Time();
-                            TURNSUM::Draw_Turn_Summary_Popup();
-                            RUSS::Mox_Sync_Update();
+                            TURNSUM::Draw_Turn_Summary_Popup(owner);
+                            RUSS::Mox_Sync_Update(owner);
                             timer::Release_Time(2);
                         }
                     }

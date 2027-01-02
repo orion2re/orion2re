@@ -43,22 +43,22 @@ namespace TEXTBOX {
         (void)ticks;
     }
 
-    void __cdecl Do_Text_Box(const char* title, const char* text, uint16_t input_ticks) {
+    void Do_Text_Box(game::s_game&, const char* title, const char* text, uint16_t input_ticks) {
         (void)title;
         (void)text;
         (void)input_ticks;
     }
 
-    void __cdecl Text_Box(const char* title, const char* text) {
+    void Text_Box(game::s_game&, const char* title, const char* text) {
         (void)title;
         (void)text;
     }
 
-    void __cdecl Draw_Help_Entry(int16_t help_id) {
+    void Draw_Help_Entry(game::s_game&, int16_t help_id) {
         test::fakes::g_last_help_id = help_id;
     }
 
-    void __cdecl Timed_Text_Box(const char* title, const char* message, uint16_t duration) {
+    void Timed_Text_Box(game::s_game&, const char* title, const char* message, uint16_t duration) {
         (void)title;
         (void)message;
         (void)duration;

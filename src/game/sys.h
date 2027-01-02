@@ -20,19 +20,17 @@ namespace SYS {
      * Returns whether the cached system-display title differs from the requested star.
      * @param star_idx Star index to compare against the cached title string.
      */
-    bool __cdecl Need_To_Reload_System_Display(int16_t star_idx);
+    bool Need_To_Reload_System_Display(const game::s_game_state& world, int16_t star_idx);
 
-    void __cdecl Set_System_Display_Loaded_Flag(int16_t star_idx);
+    void Set_System_Display_Loaded_Flag(const game::s_game_state& world, int16_t star_idx);
 
-    void __cdecl Load_New_System_Display(int16_t star_idx);
-
-    void __cdecl Init_System_Display(int16_t star_id);
+    void Init_System_Display(game::s_game& owner, int16_t star_id);
 
     /**
      * Builds and shows the colony-potential summary popup for a planet.
      * @param planet_idx Planet index to summarize.
      */
-    void __cdecl Potential_Colony_Info_Popup(int16_t planet_idx);
+    void Potential_Colony_Info_Popup(game::s_game& owner, game::id_planet planet_idx);
 
     /**
      * Loads the rotating animation segment for the given planet.
@@ -41,7 +39,7 @@ namespace SYS {
      * @param unused_arg Unused legacy argument kept for call compatibility.
      * @return The buffered animation header.
      */
-    s_animation_header* __cdecl Get_Rotating_Planet_Segment(int16_t planet_idx, int16_t unused_star_idx, int32_t unused_arg);
+    s_animation_header* Get_Rotating_Planet_Segment(const game::s_game_state& world, game::id_planet planet_idx, int16_t unused_star_idx, int32_t unused_arg);
 
     extern int8_t remap_gray_percentages[10];
 
@@ -51,13 +49,14 @@ namespace SYS {
 
     int __cdecl qsort_sys_disp(const void* a, const void* b);
 
-    bool __cdecl Ok_To_View_System(int16_t star_idx, int16_t player_idx);
+    bool Ok_To_View_System(const game::s_game_state& world, int16_t star_idx, game::id_player player);
 
     /**
      * Counts ships reachable from a fleet's stack-head node.
      * @param ship_node_idx First node in the visible ship stack.
      */
-    void __cdecl N_Ships_By_Type_In_Stack(int16_t ship_node_idx, int16_t* total_count, int16_t* colony_ships_count, int16_t* outposts_count, int16_t* transports_count, int16_t* ship_sizes);
+    void N_Ships_By_Type_In_Stack(const game::s_game_state& world, int16_t ship_node_idx,
+        int16_t* total_count, int16_t* colony_ships_count, int16_t* outposts_count, int16_t* transports_count, int16_t* ship_sizes);
 
     /**
      * Fills the system-display area when the current system should be hidden.
@@ -69,11 +68,11 @@ namespace SYS {
 
     void __cdecl Draw_System_Special_Popup(int16_t x, int16_t y, int16_t special_idx, int16_t anim_idx);
 
-    void __cdecl Draw_Sun_Seg(int16_t star_idx, int16_t base_x, int16_t base_y, int16_t content_w, int16_t content_h, int16_t y_offset, int16_t x_offset);
+    void Draw_Sun_Seg(const game::s_game_state& world, int16_t star_idx, int16_t base_x, int16_t base_y, int16_t content_w, int16_t content_h, int16_t y_offset, int16_t x_offset);
 
-    void __cdecl Draw_System_Display_Planets(int16_t base_x, int16_t base_y, int16_t content_w, int16_t content_h, int16_t y_offset, int16_t x_offset);
+    void Draw_System_Display_Planets(const game::s_game_state& world, int16_t base_x, int16_t base_y, int16_t content_w, int16_t content_h, int16_t y_offset, int16_t x_offset);
 
-    void __cdecl Draw_Planet_With_Pierced_Ring(int16_t planet_idx, int16_t sys_disp_idx, int16_t x_offset_1, int16_t y_offset_1, int16_t x_offset_2, int16_t y_offset_2, int16_t y_offset_3, int16_t x_offset_3);
+    void Draw_Planet_With_Pierced_Ring(const game::s_game_state& world, game::id_planet planet_idx, int16_t sys_disp_idx, int16_t x_offset_1, int16_t y_offset_1, int16_t x_offset_2, int16_t y_offset_2, int16_t y_offset_3, int16_t x_offset_3);
 
     void __cdecl Remap_Draw_With_Mask(int16_t x, int16_t y, s_animation_header* anim_hdr, s_animation_header* mask_hdr);
 
@@ -87,16 +86,16 @@ namespace SYS {
 
     void __cdecl Remap_Clipped_Draw_Animated_Sprite_Mask(int16_t x, int16_t y, const uint8_t* encoded_sprite, const int8_t* mask_bitmap);
 
-    void __cdecl Draw_Colony_Marker(int16_t x, int16_t y, int16_t owner);
+    void Draw_Colony_Marker(const game::s_game_state& world, int16_t x, int16_t y, game::id_player owner);
 
-    void __cdecl Draw_Outpost_Marker(int16_t x, int16_t y, int16_t owner);
+    void Draw_Outpost_Marker(const game::s_game_state& world, int16_t x, int16_t y, game::id_player owner);
 
-    void __cdecl Draw_System_Highlight(int16_t planet_idx, int16_t rect_w, int16_t rect_h, int16_t x_offset, int16_t y_offset);
+    void Draw_System_Highlight(const game::s_game_state& world, game::id_planet planet_idx, int16_t rect_w, int16_t rect_h, int16_t x_offset, int16_t y_offset);
 
-    void __cdecl Print_Planet_Info_Short(int16_t planet_idx, int16_t* box_width, int16_t* box_height);
+    void Print_Planet_Info_Short(const game::s_game_state& world, game::id_planet planet_idx, int16_t* box_width, int16_t* box_height);
 
-    int16_t __cdecl Print_Special_Building_Data(
-        int16_t colony_idx,
+    int16_t Print_Special_Building_Data(
+        const s_colony& colony,
         int16_t x,
         int16_t* line_pos,
         int16_t* max_text_width,
@@ -104,12 +103,13 @@ namespace SYS {
         int16_t line_spacing,
         bool draw);
 
-    void __cdecl Do_Print_Planet_Info(
+    void Do_Print_Planet_Info(
+        const game::s_game_state& world,
         int16_t left,
         int16_t top,
         int16_t inner_left,
         int16_t inner_top,
-        int16_t planet_idx,
+        game::id_planet planet_idx,
         int16_t text_left,
         int16_t text_top,
         int16_t* max_width,
@@ -126,17 +126,18 @@ namespace SYS {
      * @param x_offset Additional popup X offset.
      * @param y_offset Additional popup Y offset.
      */
-    void __cdecl Print_Planet_Info(int16_t base_x, int16_t base_y, int16_t content_w, int16_t content_h, int16_t planet_idx, int16_t x_offset, int16_t y_offset);
+    void Print_Planet_Info(const game::s_game_state& world, int16_t base_x, int16_t base_y, int16_t content_w, int16_t content_h, game::id_planet planet_idx, int16_t x_offset, int16_t y_offset);
 
-    void __cdecl Draw_System_Ship_Icons(int16_t base_x, int16_t base_y, int16_t content_w, int16_t content_h, int16_t y_offset, int16_t x_offset);
+    void Draw_System_Ship_Icons(const game::s_game_state& world, int16_t base_x, int16_t base_y, int16_t content_w, int16_t content_h, int16_t y_offset, int16_t x_offset);
 
     /**
      * Measures the ship-details popup without drawing it.
      * @param ship_node_num Ship-node index whose stack details are measured.
      */
-    void __cdecl Measure_System_Ship_Data(int16_t x, int16_t y, int16_t w, int16_t h, int16_t ship_node_num, int16_t* out_w, int16_t* out_h);
+    void Measure_System_Ship_Data(const game::s_game_state& world, int16_t x, int16_t y, int16_t w, int16_t h, int16_t ship_node_num, int16_t* out_w, int16_t* out_h);
 
-    void __cdecl Do_Print_System_Ship_Data(
+    void Do_Print_System_Ship_Data(
+        const game::s_game_state& world,
         int16_t base_x,
         int16_t base_y,
         int16_t x_offset,
@@ -146,18 +147,19 @@ namespace SYS {
         int16_t* height_out,
         bool draw_text);
 
-    void __cdecl Print_System_Ship_Data(int16_t base_x, int16_t base_y, int16_t content_w, int16_t content_h, int16_t ship_idx);
+    void Print_System_Ship_Data(const game::s_game_state& world, int16_t base_x, int16_t base_y, int16_t content_w, int16_t content_h, int16_t ship_idx);
 
-    void __cdecl Build_System_Popup_Ships(int16_t star_idx);
+    void Build_System_Popup_Ships(const game::s_game_state& world, int16_t star_idx);
 
-    void __cdecl Get_System_Display_Ship_Icon_XY(
+    void Get_System_Display_Ship_Icon_XY(
+        const game::s_game_state& world,
         int32_t unused_arg,
         int16_t display_slot,
         int16_t* x,
         int16_t* y,
         int16_t* layout_state);
 
-    s_animation_header* __cdecl Buffer_Reload_System_Ships(int16_t display_idx);
+    s_animation_header* Buffer_Reload_System_Ships(const game::s_game_state& world, int16_t display_idx);
 
     /**
      * Computes the top-left position of the system gate icons.
@@ -169,9 +171,10 @@ namespace SYS {
      * Draws any dimensional-portal or Artemis Net icons for the system.
      * @param unused_arg Unused legacy argument kept for call compatibility.
      */
-    void __cdecl Draw_Gate_Icons(int16_t star_idx, int16_t x, int16_t y, int16_t width, int16_t height, int32_t unused_arg);
+    void Draw_Gate_Icons(const game::s_game_state& world, int16_t star_idx, int16_t x, int16_t y, int16_t width, int16_t height, int32_t unused_arg);
 
-    void __cdecl Print_Gate_Info(
+    void Print_Gate_Info(
+        const game::s_game_state& world,
         int16_t star_idx,
         uint16_t gate_type,
         int16_t x_base,
@@ -187,11 +190,12 @@ namespace SYS {
 
     extern char star_description_string[STAR_DESCRIPTION_STRING_CAPACITY];
 
-    void __cdecl Draw_System_Display_Popup(int16_t star_idx, int8_t draw_border, const char* title_text, int16_t base_x, int16_t base_y, int16_t content_w, int16_t content_h, int16_t x_offset, int16_t y_offset);
+    void Draw_System_Display_Popup(const game::s_game_state& world, int16_t star_idx, int8_t draw_border, const char* title_text, int16_t base_x, int16_t base_y, int16_t content_w, int16_t content_h, int16_t x_offset, int16_t y_offset);
 
-    void __cdecl Wrapper_For_Normal_System_Popup();
+    void Wrapper_For_Normal_System_Popup(game::s_game& owner);
 
-    void __cdecl Add_System_Display_Popup_Fields(
+    void Add_System_Display_Popup_Fields(
+        const game::s_game_state& world,
         int16_t star_idx,
         int16_t base_x,
         int16_t base_y,
@@ -212,5 +216,5 @@ namespace SYS {
      * @param orbit_offset_y Additional orbit-layout Y offset.
      * @param out_popup_title_button Receives the popup title button field id.
      */
-    void __cdecl Wrapper_For_Informational_System_Fields(int16_t star_idx, int16_t base_x, int16_t base_y, int16_t orbit_offset_x, int16_t orbit_offset_y, int16_t* out_popup_title_button);
+    void Wrapper_For_Informational_System_Fields(game::s_game& owner, int16_t star_idx, int16_t base_x, int16_t base_y, int16_t orbit_offset_x, int16_t orbit_offset_y, int16_t* out_popup_title_button);
 } // namespace SYS

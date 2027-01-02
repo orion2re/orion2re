@@ -36,14 +36,14 @@ namespace MULTPLAY {
 
     const char s_S_005569cc[2] = "S";
 
-    void __cdecl Load_Net_Next_Turn_Screen(int8_t fade_in) {
+    void Load_Net_Next_Turn_Screen(game::s_game& owner, int8_t fade_in) {
         int16_t top_h;
         int16_t mid_h;
         int16_t chat_bg_h;
         int16_t top_w;
         uint8_t fade_palette[49];
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         MULTPLAY::global_chat_string[0] = '\0';
         MOX::mp_screen = &MULTPLAY::g_mp_screen;
 
@@ -64,10 +64,10 @@ namespace MULTPLAY {
 
         MOX::mp_screen->anim_unk_3 = (s_animation_header*)buffer::Buffer_Reload(s_MULTIGM_LBX_00558d04, 0x2D /* 45 */, MOX::global_cache_seg);
 
-        MOX::mp_screen->num_remaining_humans = HAROLD::Get_N_Remaining_Humans();
+        MOX::mp_screen->num_remaining_humans = HAROLD::Get_N_Remaining_Humans(owner.world);
         MOX::mp_screen->needs_full_redraw = 1;
 
-        MULTPLAY::Get_Net_Next_Turn_Player_Colors();
+        MULTPLAY::Get_Net_Next_Turn_Player_Colors(owner.world);
 
         MOX::mp_screen->player_field_ids[2] = (int16_t)(top_h + mid_h);
 
@@ -84,16 +84,16 @@ namespace MULTPLAY {
         fields::Clear_Fields();
 
         if (fade_in != 0) {
-            MISC::Fade_Into_Screen(MULTPLAY::Draw_Net_Next_Turn_Screen, fade_palette, 0);
+            MISC::Fade_Into_Screen(owner, MULTPLAY::Draw_Net_Next_Turn_Screen, fade_palette, 0);
         }
 
-        MULTPLAY::Add_Net_Next_Turn_Fields();
+        MULTPLAY::Add_Net_Next_Turn_Fields(owner.world);
     }
 
-    void __cdecl Chat_Box_Input_Loop() {
+    void Chat_Box_Input_Loop(game::s_game& owner) {
         int16_t input_id;
 
-        input_id = fields::Get_Input();
+        input_id = fields::Get_Input(owner);
 
         if (MOX::mp_screen->bg_height == 0) {
             fields::active_input_field_number = MOX::mp_screen->player_field_ids[0];
@@ -108,7 +108,7 @@ namespace MULTPLAY {
 
         if (MOX::mp_screen->player_field_ids[0] == input_id || MOX::mp_screen->player_field_ids[1] == input_id) {
             if (MULTPLAY::global_chat_string[0] != '\0') {
-                CHAT::Send_Chat_Msg(MULTPLAY::global_chat_string);
+                CHAT::Send_Chat_Msg(owner, MULTPLAY::global_chat_string);
                 fields::cursor_position = 0;
                 fields::cursor_on = 0;
                 fields::continuous_string[0] = '\0';
@@ -120,8 +120,8 @@ namespace MULTPLAY {
         }
 
         video::Set_Page_Off();
-        MULTPLAY::Draw_Net_Next_Turn_Screen();
-        RUSS::Mox_Sync_Update();
+        MULTPLAY::Draw_Net_Next_Turn_Screen(owner);
+        RUSS::Mox_Sync_Update(owner);
     }
 
     void __cdecl Reload_Initializing_Net_Info() {
@@ -177,8 +177,8 @@ namespace MULTPLAY {
         }
     }
 
-    void __cdecl Load_MP_Setup_Pictures() {
-        RUSS::Mox_Update();
+    void Load_MP_Setup_Pictures(game::s_game& owner) {
+        RUSS::Mox_Update(owner);
 
         MOX::mp_screen = &MULTPLAY::g_mp_screen;
         memset(&MULTPLAY::g_mp_screen, 0, sizeof(s_mp_screen));
@@ -207,12 +207,12 @@ namespace MULTPLAY {
         MOX::settings.online_initialized = 0;
     }
 
-    int16_t __cdecl Warning_Box_Has_Opponent_Pressed() {
+    int16_t Warning_Box_Has_Opponent_Pressed(game::s_game& owner) {
         char* message = (char*)HAROLD::H_Message(0x1c /* HESTR_01C_HAS_YOUR_OPPONENT_PRES */);
-        return GENDRAW::Do_Confirmation_Box(message);
+        return GENDRAW::Do_Confirmation_Box(owner, message);
     }
 
-    void __cdecl Multi_Player_Screen() {
+    void Multi_Player_Screen(game::s_game& owner) {
         MOX2::action_func_t saved_auto_func;
         int8_t valid_saves[12];
         int16_t input_field;
@@ -225,8 +225,8 @@ namespace MULTPLAY {
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
 
         fields::Clear_Fields();
-        Load_MP_Setup_Pictures();
-        ERIC::Fast_Fade_Out();
+        Load_MP_Setup_Pictures(owner);
+        ERIC::Fast_Fade_Out(owner);
 
         fonts::Load_Palette(0xB /* LBX_PALETTE_ENTRY */, 0, 0xFF);
         palette::Set_Palette_Changes(0, 0xFF);
@@ -241,8 +241,8 @@ namespace MULTPLAY {
 
         animate::Draw(0, 0, MOX::mp_screen->pic);
         palette::Clear_Palette_Changes(0, 0xFF);
-        RUSS::Mox_Sync_Update();
-        ERIC::Fast_Fade_In();
+        RUSS::Mox_Sync_Update(owner);
+        ERIC::Fast_Fade_In(owner);
 
         video::Set_Page_Back();
         animate::Draw(0, 0, MOX::mp_screen->pic);
@@ -254,7 +254,7 @@ namespace MULTPLAY {
 
         while (true) {
             timer::Mark_Time();
-            input_field = fields::Get_Input();
+            input_field = fields::Get_Input(owner);
 
             if (input_field == MOX::mp_screen->field_id_network && MOX::mp_screen->flag_network_disabled == 0) {
                 MOX::settings.multi_player_game_type = 2;
@@ -268,9 +268,9 @@ namespace MULTPLAY {
             } else if (input_field == MOX::mp_screen->field_id_load_game) {
                 bool proceed = true;
                 MOX::current_screen = SCREEN_MULTI_PLAYER;
-                if (Get_Valid_MP_Save_Games(valid_saves) != 0) {
+                if (Get_Valid_MP_Save_Games(owner, valid_saves) != 0) {
                     if (MOX::settings.multi_player_game_type == 3) {
-                        if (Warning_Box_Has_Opponent_Pressed() == 0) {
+                        if (Warning_Box_Has_Opponent_Pressed(owner) == 0) {
                             proceed = false;
                         }
                     }
@@ -279,9 +279,9 @@ namespace MULTPLAY {
                         MOX::current_screen = SCREEN_LOAD_NET;
                         FILEDEF::Save_Game_Settings();
                         fields::Clear_Fields();
-                        int16_t result = Load_Multi_Player_Game_Screen();
+                        int16_t result = Load_Multi_Player_Game_Screen(owner);
                         if (result <= -1 || result >= 10) {
-                            Load_MP_Setup_Pictures();
+                            Load_MP_Setup_Pictures(owner);
                             MOX::current_screen = SCREEN_MULTI_PLAYER;
                         } else if (MOX::game_type == 1) {
                             MOX::current_screen = SCREEN_HOTSEAT_SELECT_PLAYER;
@@ -293,7 +293,7 @@ namespace MULTPLAY {
                 }
             } else if (input_field == MOX::mp_screen->field_id_start_game) {
                 if (MOX::settings.multi_player_game_type == 3) {
-                    if (Warning_Box_Has_Opponent_Pressed() != 0) {
+                    if (Warning_Box_Has_Opponent_Pressed(owner) != 0) {
                         MOX::current_screen = SCREEN_NEW_GAME;
                         done = true;
                     }
@@ -318,7 +318,7 @@ namespace MULTPLAY {
                 Add_MP_Setup_Screen_Fields();
                 video::Set_Page_Off();
                 Draw_MP_Setup_Screen();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
 
             timer::Release_Time(2);
@@ -336,47 +336,48 @@ namespace MULTPLAY {
         FILEDEF::Save_Game_Settings();
     }
 
-    void __cdecl Hotseat_Select_Player(void) {
+    void Hotseat_Select_Player(game::s_game& owner) {
+        auto& world = owner.world;
         uint8_t fade_flag = 0;
         uint8_t exit_code = 0;
-        int16_t selected_player_idx = -1;
+        auto selected_player = game::NO_PLAYER;
         int16_t prev_scan_id = -1;
         bool is_done = false;
 
-        MISC::Fade_Into_Screen(Fade_In_Function, &fade_flag, 0);
+        MISC::Fade_Into_Screen(owner, Fade_In_Function, &fade_flag, 0);
         fields::Assign_Auto_Function(Hotseat_Draw_Next_Player, 2);
         fields::Clear_Fields();
         fields::Set_Input_Delay(3);
-        Hotseat_Load_Next_Player();
+        Hotseat_Load_Next_Player(world);
         fields::Set_Field_Outline_Color(0xF0);
 
         MOX::mp_screen->sel_anim_frame = 0;
         MOX::mp_screen->sel_anim_active = 1;
 
         if (MOX::mp_screen->force_player_selection == 1) {
-            MOX::game_type = 0;
-            selected_player_idx = MOX::mp_screen->forced_player_idx;
+            game::current_session.game_type = 0;
+            selected_player = MOX::mp_screen->forced_player.get();
             is_done = true;
         } else if (MOX::mp_screen->exit_screen_flag != 0) {
             exit_code = 1;
             is_done = true;
         } else {
-            Hotseat_Add_Next_Player_Fields();
-            MISC::Fade_Into_Screen(Hotseat_Draw_Next_Player, &fade_flag, 11 /* 0xB */);
+            Hotseat_Add_Next_Player_Fields(world);
+            MISC::Fade_Into_Screen(owner, Hotseat_Draw_Next_Player, &fade_flag, 11 /* 0xB */);
         }
 
         while (!is_done) {
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
             int16_t scan_id = fields::Scan_Input();
             MOX::mp_screen->last_scan_id = scan_id;
 
-            for (int i = 0; i < MOX::NUM_PLAYERS; ++i) {
+            for (int i = 0; i < world.player_count; ++i) {
                 if (MOX::mp_screen->player_button_status[i] == 2) {
                     if (MOX::mp_screen->player_field_ids[i] == input ||
                         MOX::mp_screen->game_list_field_ids[i] == input ||
                         hotseat_player_hotkeys[i] == input) {
                         is_done = true;
-                        selected_player_idx = i;
+                        selected_player = world.players.at(i).id;
                         MAINSCR2::force_main_screen_fade = 1;
                     }
 
@@ -393,8 +394,8 @@ namespace MULTPLAY {
 
             if (!is_done) {
                 video::Set_Page_Off();
-                Hotseat_Draw_Next_Player();
-                RUSS::Mox_Sync_Update();
+                Hotseat_Draw_Next_Player(owner);
+                RUSS::Mox_Sync_Update(owner);
             }
         }
 
@@ -405,38 +406,37 @@ namespace MULTPLAY {
         MOX::mp_screen = nullptr;
 
         if (exit_code == 0) {
-            Restore_Hotseat_Map_Info();
-            if (selected_player_idx != -1) {
-                MOX::PLAYER_NUM = selected_player_idx;
+            Restore_Hotseat_Map_Info(world);
+            if (selected_player != game::NO_PLAYER) {
+                game::current_session.local_player = selected_player;
             }
             MOX::current_screen = SCREEN_REPORTS;
             MOX::return_screen = SCREEN_HOTSEAT_SELECT_PLAYER;
-            Restore_Hotseat_Map_Info();
+            Restore_Hotseat_Map_Info(world);
 
-            int16_t home_planet_id = MOX::player[MOX::PLAYER_NUM].home_planet_id;
-            int16_t star_idx = MOX::planet[home_planet_id].star_index;
-            s_star_data* star = &MOX::star[star_idx];
-            MAINSCR::Center_Map(star->x, star->y);
+            if (const auto star = world.stars.find(game::Home_Star(world, MOX::local_player)); star != world.stars.end()) {
+                MAINSCR::Center_Map(owner.world, star->second.x, star->second.y);
+            }
         } else {
             MOX::current_screen = SCREEN_MAIN_NEXT_TURN;
             MOX::return_screen = SCREEN_HOTSEAT_SELECT_PLAYER;
         }
 
-        if (REPORT::Must_Display_Reports(MOX::PLAYER_NUM)) {
-            MAINSCR::Update_Ship_Icons_In_Between_Turns();
-            MOX::stardate_at_beg_of_turn = MOX::stardate;
-            MAINSCR::Fade_Into_Main_Screen();
+        if (REPORT::Must_Display_Reports(owner, MOX::local_player)) {
+            MAINSCR::Update_Ship_Icons_In_Between_Turns(owner.world);
+            MOX::stardate_at_beg_of_turn = world.stardate;
+            MAINSCR::Fade_Into_Main_Screen(owner);
         }
     }
 
-    int8_t __cdecl Get_Valid_MP_Save_Games(int8_t* valid_types_out) {
+    int8_t Get_Valid_MP_Save_Games(game::s_game& owner, int8_t* valid_types_out) {
         int8_t result;
         const char* warning_msg;
 
         result = Do_Get_Valid_MP_Save_Games(valid_types_out);
         if (result == 0) {
             warning_msg = HAROLD::H_Message(0xf4 /* HESTR_0F4_NO_MULTIPLAYER_SAVED_G */);
-            GENDRAW::Warning_Box(warning_msg);
+            GENDRAW::Warning_Box(owner, warning_msg);
         }
 
         return result;
@@ -460,7 +460,7 @@ namespace MULTPLAY {
         return found_valid;
     }
 
-    int16_t __cdecl Load_Multi_Player_Game_Screen(void) {
+    int16_t Load_Multi_Player_Game_Screen(game::s_game& owner) {
         MOX2::action_func_t auto_func_state;
         int32_t dates[10];
         char warning_msg[100];
@@ -468,7 +468,7 @@ namespace MULTPLAY {
         int16_t result = -1;
 
         if (MOX::game_type == 2 || (MOX::game_type == 3 && NETMOX::net.mode == 1)) {
-            MULTPLAY::Change_MP_Game_Name();
+            MULTPLAY::Change_MP_Game_Name(owner);
             strlcpy(NETMOX::net.cur_game_name, MOX::settings.net_game_name, sizeof(NETMOX::net.cur_game_name));
 
             if (NETMOX::net.cur_game_name[0] == '\0') {
@@ -481,7 +481,7 @@ namespace MULTPLAY {
         MOX2::Get_Auto_Function(&auto_func_state);
         fields::Clear_Fields();
         fields::Set_Field_Outline_Color(0xF0);
-        MULTPLAY::Load_Load_MP_Game_Screen();
+        MULTPLAY::Load_Load_MP_Game_Screen(owner);
         fields::Assign_Auto_Function(MULTPLAY::Draw_Load_MP_Game_Screen, 1);
 
         MOX::mp_screen->subscreen_mode = 2;
@@ -490,26 +490,26 @@ namespace MULTPLAY {
         LOADSAVE::Get_Star_Date_Strings(dates, MOX::save_game_stardates);
         LOADSAVE::Get_Save_Game_Date_Strings(MOX::save_game_dates);
 
-        if (!MULTPLAY::Add_Load_MP_Game_Screen_Fields()) {
+        if (!MULTPLAY::Add_Load_MP_Game_Screen_Fields(owner)) {
             return -1;
         }
 
-        MISC::Fade_Into_Screen(MULTPLAY::Draw_Load_MP_Game_Screen, (uint8_t*)&MOX::mp_screen->needs_full_redraw, 11);
+        MISC::Fade_Into_Screen(owner, MULTPLAY::Draw_Load_MP_Game_Screen, (uint8_t*)&MOX::mp_screen->needs_full_redraw, 11);
 
         while (!exit_loop) {
             timer::Mark_Time();
-            int16_t input_id = fields::Get_Input();
+            int16_t input_id = fields::Get_Input(owner);
             MOX::mp_screen->last_scan_id = fields::Scan_Input();
 
             for (int16_t i = 0; i < 10; ++i) {
                 if (input_id > 0 && MOX::mp_screen->game_list_field_ids[i] == input_id) {
                     if (MOX::mp_screen->save_slot_valid[i]) {
                         uint8_t original_game_type = MOX::game_type;
-                        if (FILEDEF::Load_Game(i)) {
+                        if (FILEDEF::Load_Game(owner, i)) {
                             MOX::game_type = original_game_type;
                             // Re-initialize network player IDs for all players after loading
-                            for (int j = 0; j < MOX::NUM_PLAYERS; ++j) {
-                                MOX::player[j].network_player_id = -1;
+                            for (int j = 0; j < owner.world.player_count; ++j) {
+                                owner.world.players[j].network_player_id = -1;
                             }
                             result = i;
                             exit_loop = true;
@@ -520,7 +520,7 @@ namespace MULTPLAY {
                     } else {
                         const char* fmt = HAROLD::H_Message(0xFD /* HESTR_0FD_SAVE_D_IS_NOT_A_VALID_ */);
                         snprintf(warning_msg, sizeof(warning_msg), fmt, i + 1);
-                        GENDRAW::Warning_Box(warning_msg);
+                        GENDRAW::Warning_Box(owner, warning_msg);
                         result = -1;
                     }
                 }
@@ -535,7 +535,7 @@ namespace MULTPLAY {
             if (!exit_loop) {
                 video::Set_Page_Off();
                 MULTPLAY::Draw_Load_MP_Game_Screen();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
         }
 
@@ -546,12 +546,12 @@ namespace MULTPLAY {
         return result;
     }
 
-    void __cdecl Load_Load_MP_Game_Screen(void) {
+    void Load_Load_MP_Game_Screen(game::s_game& owner) {
         int16_t lbx_index;
         int16_t width;
         int16_t height;
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::mp_screen = &MULTPLAY::g_mp_screen;
         memset(&MULTPLAY::g_mp_screen, 0, sizeof(s_mp_screen));
@@ -591,12 +591,12 @@ namespace MULTPLAY {
         MOX::mp_screen->sel_anim_frame = 0;
     }
 
-    int8_t __cdecl Add_Load_MP_Game_Screen_Fields(void) {
+    int8_t Add_Load_MP_Game_Screen_Fields(game::s_game& owner) {
         int8_t valid_games;
         int16_t y_offset;
         int16_t field_id;
 
-        valid_games = MULTPLAY::Get_Valid_MP_Save_Games(MOX::mp_screen->save_slot_valid);
+        valid_games = MULTPLAY::Get_Valid_MP_Save_Games(owner, MOX::mp_screen->save_slot_valid);
 
         if (valid_games != 0) {
             y_offset = 0;
@@ -630,7 +630,7 @@ namespace MULTPLAY {
         return valid_games;
     }
 
-    void __cdecl Change_MP_Game_Name() {
+    void Change_MP_Game_Name(game::s_game& owner) {
         int16_t num_games;
         int16_t i;
         int16_t x, y;
@@ -640,8 +640,8 @@ namespace MULTPLAY {
         char warning_msg[120];
 
         num_games = 10;
-        if (netcode::Net_Get_Game_Count() < 10) {
-            num_games = (int16_t)netcode::Net_Get_Game_Count();
+        if (netcode::Net_Get_Game_Count(owner) < 10) {
+            num_games = (int16_t)netcode::Net_Get_Game_Count(owner);
         }
 
         while (true) {
@@ -649,7 +649,7 @@ namespace MULTPLAY {
             graphics::Fill(0, 0, 0x27F /* 639 */, 0x1DF /* 479 */, 0);
             animate::Draw(0, 0, MOX::mp_screen->pic);
             video::Copy_Back_To_Off();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
 
             fields::Assign_Auto_Function(SCORE::nullsub, 1);
 
@@ -658,7 +658,7 @@ namespace MULTPLAY {
             y = namestar::Star_Name_Popup_Screen_Center_Y();
             x = namestar::Star_Name_Popup_Screen_Center_X();
 
-            namestar::Input_Box_Popup_Animated(MOX::settings.net_game_name, sizeof(MOX::settings.net_game_name), 8, 0, prompt, x, y);
+            namestar::Input_Box_Popup_Animated(owner, MOX::settings.net_game_name, sizeof(MOX::settings.net_game_name), 8, 0, prompt, x, y);
 
             is_valid = true;
             already_exists = false;
@@ -669,9 +669,9 @@ namespace MULTPLAY {
                         break;
                     }
 
-                    if (strcmp(MOX::settings.net_game_name, netcode::Net_Get_Game_Name(i)) == 0) {
+                    if (strcmp(MOX::settings.net_game_name, netcode::Net_Get_Game_Name(owner, i)) == 0) {
                         snprintf(warning_msg, sizeof(warning_msg), HAROLD::H_Message(0xFF /* HESTR_0FF_S_IS_ALREADY_A_GAME_NA */), MOX::settings.net_game_name);
-                        GENDRAW::Warning_Box(warning_msg);
+                        GENDRAW::Warning_Box(owner, warning_msg);
                         already_exists = true;
                         is_valid = false;
                     }
@@ -797,9 +797,9 @@ namespace MULTPLAY {
         }
     }
 
-    void __cdecl Get_Net_Next_Turn_Player_Colors() {
-        for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
-            uint8_t player_color = (uint8_t)MOX::player[i].color;
+    void Get_Net_Next_Turn_Player_Colors(const game::s_game_state& world) {
+        for (int16_t i = 0; i < world.player_count; ++i) {
+            uint8_t player_color = (uint8_t)world.players[i].color;
             uint8_t base_color = MOX::main_palette_player_colors[player_color];
 
             if (player_color == 3) {
@@ -830,7 +830,7 @@ namespace MULTPLAY {
         }
     }
 
-    void __cdecl Add_Net_Next_Turn_Fields() {
+    void Add_Net_Next_Turn_Fields(const game::s_game_state& world) {
         int16_t screen_x = MOX::mp_screen->screen_x;
         int16_t screen_y = MOX::mp_screen->screen_y;
         int16_t x = screen_x + 25;
@@ -839,7 +839,7 @@ namespace MULTPLAY {
 
         int16_t field_y_offset = MOX::mp_screen->player_field_ids[2];
         uint8_t color_a, color_b, color_c;
-        MULTPLAY::Get_Main_Palette_Base_Colors(MOX::PLAYER_NUM, &color_a, &color_b, &color_c);
+        MULTPLAY::Get_Main_Palette_Base_Colors(world, MOX::local_player, &color_a, &color_b, &color_c);
 
         MOX::mox_font_colors_offset = color_b + 1;
         s_colors* colors_ptr1 = MISC::Font_Colors2(MOX::mp_screen->subscreen_mode, color_a + 1, color_c + 2);
@@ -854,7 +854,7 @@ namespace MULTPLAY {
 
         char name_buffer[80];
 
-        snprintf(name_buffer, sizeof(name_buffer), "(%s)  ", MOX::player[MOX::PLAYER_NUM].name);
+        snprintf(name_buffer, sizeof(name_buffer), "(%s)  ", world.players.at(MOX::local_player.id).name);
         int16_t name_width = fonts::Get_String_Width(name_buffer);
         MULTPLAY::global_chat_string[0] = '\0';
 
@@ -906,7 +906,7 @@ namespace MULTPLAY {
         }
     }
 
-    int16_t __cdecl Choose_Multi_Network_Game_Screen() {
+    int16_t Choose_Multi_Network_Game_Screen(game::s_game& owner) {
         MOX2::action_func_t saved_auto_fn;
         int16_t result = 0;
         int16_t game_count;
@@ -925,31 +925,31 @@ namespace MULTPLAY {
         MOX::mp_screen->pic = (s_animation_header*)buffer::Buffer_Reload(lbx_filename, 0, MOX::global_cache_seg);
         animate::Draw(0, 0, MOX::mp_screen->pic);
         video::Copy_Back_To_Off();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         fields::Assign_Auto_Function(Draw_Choose_Multi_Net_Game_Screen, 1);
-        Load_Choose_Multi_Net_Game_Screen();
+        Load_Choose_Multi_Net_Game_Screen(owner);
         MOX::mp_screen->subscreen_mode = 4;
 
         do {
             fields::Clear_Fields();
-            Add_Choose_Multi_Net_Game_Fields();
+            Add_Choose_Multi_Net_Game_Fields(owner);
             timer::Mark_Time();
-            input_field = fields::Get_Input();
+            input_field = fields::Get_Input(owner);
             scan_id = fields::Scan_Input();
             MOX::mp_screen->last_scan_id = scan_id;
 
-            if (netcode::Net_Get_Game_Count() >= 10) {
+            if (netcode::Net_Get_Game_Count(owner) >= 10) {
                 game_count = 10;
             } else {
-                game_count = (int16_t)netcode::Net_Get_Game_Count();
+                game_count = (int16_t)netcode::Net_Get_Game_Count(owner);
             }
 
             for (int16_t i = 0; i < game_count; ++i) {
                 if (input_field > 0 && MOX::mp_screen->game_list_field_ids[i] == input_field) {
-                    char* game_name = netcode::Net_Get_Game_Name(i);
+                    char* game_name = netcode::Net_Get_Game_Name(owner, i);
                     if (game_name[0] != '\0') {
                         strlcpy(NETMOX::net.cur_game_name, game_name, sizeof(NETMOX::net.cur_game_name));
-                        NETMOX::net.cur_session_id = netcode::Net_Get_Game_Session_Id(i);
+                        NETMOX::net.cur_session_id = netcode::Net_Get_Game_Session_Id(owner, i);
                         exit_screen = true;
                     }
                 }
@@ -966,8 +966,8 @@ namespace MULTPLAY {
 
             if (!exit_screen) {
                 video::Set_Page_Off();
-                Draw_Choose_Multi_Net_Game_Screen();
-                RUSS::Mox_Sync_Update();
+                Draw_Choose_Multi_Net_Game_Screen(owner);
+                RUSS::Mox_Sync_Update(owner);
             }
         } while (!exit_screen);
 
@@ -1059,15 +1059,15 @@ namespace MULTPLAY {
         MOX::mp_screen->needs_full_redraw = 1;
     }
 
-    void __cdecl Draw_Choose_Multi_Net_Game_Screen() {
+    void __cdecl Draw_Choose_Multi_Net_Game_Screen(game::s_game& owner) {
         if (g_network_game_list_refresh_timer == 0 || clock() >= g_network_game_list_refresh_timer + 5000) {
-            netcode::Net_Refresh_Game_List();
+            netcode::Net_Refresh_Game_List(owner);
             g_network_game_list_refresh_timer = clock();
         }
 
         int16_t display_count;
-        if (netcode::Net_Get_Game_Count() < 10) {
-            display_count = (int16_t)netcode::Net_Get_Game_Count();
+        if (netcode::Net_Get_Game_Count(owner) < 10) {
+            display_count = (int16_t)netcode::Net_Get_Game_Count(owner);
         } else {
             display_count = 10;
         }
@@ -1078,7 +1078,7 @@ namespace MULTPLAY {
         memcpy(&video::current_palette[kPlayerRemapPaletteStart], green_pal_colors, sizeof(green_pal_colors));
 
         for (int16_t i = 0, row_y_offset = 0; i < display_count; ++i) {
-            char* name_ptr = netcode::Net_Get_Game_Name(i);
+            char* name_ptr = netcode::Net_Get_Game_Name(owner, i);
             if (name_ptr[0] != '\0') {
                 char game_name[100];
                 strlcpy(game_name, name_ptr, sizeof(game_name));
@@ -1122,16 +1122,16 @@ namespace MULTPLAY {
         }
     }
 
-    void __cdecl Add_Choose_Multi_Net_Game_Fields() {
+    void Add_Choose_Multi_Net_Game_Fields(game::s_game& owner) {
         clock_t now = clock();
         if (g_network_game_list_refresh_timer == 0 || now >= g_network_game_list_refresh_timer + 5000) {
-            netcode::Net_Refresh_Game_List();
+            netcode::Net_Refresh_Game_List(owner);
             g_network_game_list_refresh_timer = clock();
         }
 
         int16_t count = 10;
-        if (netcode::Net_Get_Game_Count() < 10) {
-            count = (int16_t)netcode::Net_Get_Game_Count();
+        if (netcode::Net_Get_Game_Count(owner) < 10) {
+            count = (int16_t)netcode::Net_Get_Game_Count(owner);
         }
 
         for (int16_t i = 0; i < 10; ++i) {
@@ -1165,11 +1165,11 @@ namespace MULTPLAY {
         MOX::mp_screen->field_id_cancel = cancel_btn_id;
     }
 
-    void __cdecl Load_Choose_Multi_Net_Game_Screen(void) {
+    void Load_Choose_Multi_Net_Game_Screen(game::s_game& owner) {
         int16_t width;
         int16_t height;
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::mp_screen = &MULTPLAY::g_mp_screen;
 
@@ -1193,7 +1193,8 @@ namespace MULTPLAY {
         MOX::mp_screen->sel_anim_active = 1;
     }
 
-    int16_t __cdecl Choose_Network_Plyrs_Screen(int16_t* out_selected_player, uint8_t* connected_flags, int8_t is_host, int8_t should_load) {
+    int16_t Choose_Network_Plyrs_Screen(game::s_game& owner, int16_t* out_selected_player, uint8_t* connected_flags, int8_t is_host, int8_t should_load) {
+        const auto& world = owner.world;
         MOX2::action_func_t saved_auto_func;
         uint8_t fade_flag = 0;
         int16_t result = 0;
@@ -1203,10 +1204,10 @@ namespace MULTPLAY {
         MOX2::Get_Auto_Function(&saved_auto_func);
 
         if (should_load != 0) {
-            Load_Choose_Net_Plyrs_Screen();
+            Load_Choose_Net_Plyrs_Screen(owner);
         }
 
-        MOX::mp_screen->num_remaining_humans = HAROLD::Get_N_Remaining_Humans();
+        MOX::mp_screen->num_remaining_humans = HAROLD::Get_N_Remaining_Humans(world);
 
         MOX::mp_screen->anim_turn_screen_top = (s_animation_header*)buffer::Buffer_Reload(s_MULTIGM_LBX, 0x1b, MOX::global_cache_seg);
 
@@ -1225,21 +1226,21 @@ namespace MULTPLAY {
         MOX::mp_screen->sel_anim_frame = 0;
         MOX::mp_screen->sel_anim_active = 1;
 
-        Add_Choose_Net_Plyrs_Fields();
+        Add_Choose_Net_Plyrs_Fields(world);
         fields::Assign_Auto_Function(Draw_Choose_Net_Plyrs_Screen, 1);
         MOX::mp_screen->subscreen_mode = 4;
 
-        MISC::Fade_Into_Screen(Draw_Choose_Net_Plyrs_Screen, &fade_flag, 11);
+        MISC::Fade_Into_Screen(owner, Draw_Choose_Net_Plyrs_Screen, &fade_flag, 11);
 
         MOX::mp_screen->is_host_flag = is_host;
         memcpy(MOX::mp_screen->player_connected_flags, connected_flags, MAX_PLAYERS);
 
         do {
             timer::Mark_Time();
-            input_field_id = fields::Get_Input();
+            input_field_id = fields::Get_Input(owner);
             MOX::mp_screen->last_scan_id = fields::Scan_Input();
 
-            for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
+            for (int16_t i = 0; i < world.player_count; ++i) {
                 if ((MOX::mp_screen->player_field_ids[i] == input_field_id ||
                         MOX::mp_screen->game_list_field_ids[i] == input_field_id) &&
                     MOX::mp_screen->player_connected_flags[i] == 0) {
@@ -1251,22 +1252,22 @@ namespace MULTPLAY {
 
             if (is_host != 0 && MOX::mp_screen->field_id_begin == input_field_id) {
                 const char* msg = HAROLD::H_Message(0xF5 /* HESTR_0F5_READY_TO_START_A_NETWO */);
-                if (GENDRAW::Do_Confirmation_Box(msg) != 0) {
+                if (GENDRAW::Do_Confirmation_Box(owner, msg) != 0) {
                     result = 1;
                     exit_loop = true;
                 } else {
                     video::Set_Page_Back();
                     graphics::Fill(0, 0, 639, 479, 0);
                     video::Copy_Back_To_Off();
-                    RUSS::Mox_Sync_Update();
-                    Add_Choose_Net_Plyrs_Fields();
+                    RUSS::Mox_Sync_Update(owner);
+                    Add_Choose_Net_Plyrs_Fields(world);
                 }
             }
 
             if (!exit_loop) {
                 video::Set_Page_Off();
-                Draw_Choose_Net_Plyrs_Screen();
-                RUSS::Mox_Sync_Update();
+                Draw_Choose_Net_Plyrs_Screen(owner);
+                RUSS::Mox_Sync_Update(owner);
             }
 
             timer::Release_Time(2);
@@ -1285,8 +1286,8 @@ namespace MULTPLAY {
         return result;
     }
 
-    void __cdecl Get_Main_Palette_Base_Colors(int16_t player_idx, uint8_t* color_a, uint8_t* color_b, uint8_t* color_c) {
-        uint8_t player_color = static_cast<uint8_t>(MOX::player[player_idx].color);
+    void Get_Main_Palette_Base_Colors(const game::s_game_state& world, game::id_player player, uint8_t* color_a, uint8_t* color_b, uint8_t* color_c) {
+        uint8_t player_color = static_cast<uint8_t>(world.players.at(player.id).color);
 
         *color_a = 0;
         *color_b = 0;
@@ -1308,7 +1309,8 @@ namespace MULTPLAY {
         }
     }
 
-    void __cdecl Draw_Net_Next_Turn_Screen(void) {
+    void __cdecl Draw_Net_Next_Turn_Screen(game::s_game& owner) {
+        const auto& world = owner.world;
         int16_t screen_x = MOX::mp_screen->screen_x;
         int16_t screen_y = MOX::mp_screen->screen_y;
         int16_t banner_active_count = 0;
@@ -1319,7 +1321,7 @@ namespace MULTPLAY {
             video::Set_Page_Off();
             MOX::dont_draw_main_screen_to_back = 1;
             graphics::Fill(0, 0, 639 /* 0x27f */, 479 /* 0x1df */, 0);
-            MAINSCR::Draw_Mini_Main_Screen();
+            MAINSCR::Draw_Mini_Main_Screen(owner);
             MOX::mp_screen->needs_full_redraw = 1;
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
         }
@@ -1351,9 +1353,9 @@ namespace MULTPLAY {
             animate::Draw(screen_x, current_y, MOX::mp_screen->anim_chat_msg_bg);
         }
 
-        for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
+        for (int16_t i = 0; i < world.player_count; ++i) {
             uint8_t c1, c2, c3;
-            MULTPLAY::Get_Main_Palette_Base_Colors(i, &c1, &c2, &c3);
+            MULTPLAY::Get_Main_Palette_Base_Colors(world, world.players[i].id, &c1, &c2, &c3);
 
             MOX::mox_font_colors_offset = (uint8_t)(c2 + 1);
             s_colors font_colors_1 = *MISC::Font_Colors2(4, (uint8_t)(c1 + 1), (uint8_t)(c3 + 2));
@@ -1364,13 +1366,13 @@ namespace MULTPLAY {
             MOX::mox_font_colors_offset = (uint8_t)(c2 + 3);
             s_colors font_colors_3 = *MISC::Font_Colors2(4, (uint8_t)(c1 + 1), (uint8_t)(c3 + 4));
 
-            s_player* plr = &MOX::player[i];
+            const auto* plr = &world.players[i];
             if (plr->objectives == PLAYER_OBJECTIVE_HUMAN && plr->eliminated == 0) {
                 int16_t banner_x = (int16_t)((i % 2) * 294 + screen_x + 92);
                 int16_t banner_y = (int16_t)((i / 2) * 36 + screen_y + 63);
 
                 if (NETMOX::net.players_hit_next_turn[i] == 0) {
-                    MULTPLAY::Draw_Multi_Player_Banner(i, banner_active_count, 1);
+                    MULTPLAY::Draw_Multi_Player_Banner(world, plr->id, banner_active_count, 1);
                     fonts::Set_Font_Style(4, &font_colors_1);
                 } else {
                     MULTPLAY::Draw_Fill_Seg(i, banner_active_count);
@@ -1382,7 +1384,7 @@ namespace MULTPLAY {
 
                 fonts::Print(banner_x, text_y, plr->name);
                 if (fonts::Get_String_Width(plr->name) < 152) {
-                    fonts::Print_Right(banner_x + 205, text_y, HACCESS::Race_Name_String(i));
+                    fonts::Print_Right(banner_x + 205, text_y, HACCESS::Race_Name_String(owner.world, factions::From_Player(plr->id)));
                 }
                 banner_active_count++;
             }
@@ -1394,16 +1396,16 @@ namespace MULTPLAY {
             int16_t chat_y = current_y + 14;
 
             for (int16_t i = 0; i < chat_msg_count; ++i) {
-                uint8_t sender_id = CHAT::chat_info->messages[i].player_id;
+                const auto sender = CHAT::chat_info->messages[i].sender;
                 char chat_buffer[100];
 
-                if (sender_id < MAX_PLAYERS) {
+                if (sender.id < MAX_PLAYERS) {
                     uint8_t c1, c2, c3;
-                    MULTPLAY::Get_Main_Palette_Base_Colors(sender_id, &c1, &c2, &c3);
+                    MULTPLAY::Get_Main_Palette_Base_Colors(world, sender, &c1, &c2, &c3);
                     MOX::mox_font_colors_offset = (uint8_t)(c2 + 1);
                     s_colors chat_colors = *MISC::Font_Colors2(MOX::mp_screen->subscreen_mode, (uint8_t)(c1 + 1), (uint8_t)(c3 + 2));
                     fonts::Set_Font_Style(MOX::mp_screen->subscreen_mode, &chat_colors);
-                    snprintf(chat_buffer, sizeof(chat_buffer), "(%s)  %s", MOX::player[sender_id].name, CHAT::chat_info->messages[i].text);
+                    snprintf(chat_buffer, sizeof(chat_buffer), "(%s)  %s", world.players[sender.id].name, CHAT::chat_info->messages[i].text);
                 } else {
                     MOX::mox_font_colors_offset = 16;
                     s_colors gnn_colors = *MISC::Font_Colors2(MOX::mp_screen->subscreen_mode, 12, 23);
@@ -1426,10 +1428,10 @@ namespace MULTPLAY {
         }
 
         char final_name_buffer[100];
-        snprintf(final_name_buffer, sizeof(final_name_buffer), "(%s)  ", MOX::player[MOX::PLAYER_NUM].name);
+        snprintf(final_name_buffer, sizeof(final_name_buffer), "(%s)  ", world.players.at(MOX::local_player.id).name);
 
         uint8_t pc1, pc2, pc3;
-        MULTPLAY::Get_Main_Palette_Base_Colors(MOX::PLAYER_NUM, &pc1, &pc2, &pc3);
+        MULTPLAY::Get_Main_Palette_Base_Colors(world, MOX::local_player, &pc1, &pc2, &pc3);
         s_colors player_name_colors = *MISC::Font_Colors2(4, (uint8_t)(pc1 + 1), (uint8_t)(pc3 + 2));
         MOX::mox_font_colors_offset = pc2;
         fonts::Set_Font_Style(MOX::mp_screen->subscreen_mode, &player_name_colors);
@@ -1443,22 +1445,23 @@ namespace MULTPLAY {
         MOX::mp_screen->needs_full_redraw = 0;
     }
 
-    void __cdecl Draw_Fill_Seg(int16_t player_idx, int16_t unused_row_idx) {
+    void __cdecl Draw_Fill_Seg(int16_t banner_slot, int16_t unused_row_idx) {
         int16_t x;
         int16_t y;
 
         (void)unused_row_idx;
 
-        x = (player_idx % 2) * 294 + MOX::mp_screen->screen_x + 40;
-        y = (player_idx / 2) * 36 + MOX::mp_screen->screen_y + 65;
+        x = (banner_slot % 2) * 294 + MOX::mp_screen->screen_x + 40;
+        y = (banner_slot / 2) * 36 + MOX::mp_screen->screen_y + 65;
 
         MOX::mp_screen->anim_unk_3 = (s_animation_header*)buffer::Buffer_Reload(s_MULTIGM_LBX_00558d04, 45, MOX::global_cache_seg);
 
         animate::Draw(x, y, MOX::mp_screen->anim_unk_3);
     }
 
-    void __cdecl Draw_Multi_Player_Banner(int16_t player_idx, int16_t row_idx, int8_t is_alt_layout) {
-        s_player* player = &MOX::player[player_idx]; // s_player size 0xEA9
+    void Draw_Multi_Player_Banner(const game::s_game_state& world, game::id_player player_id, int16_t row_idx, int8_t is_alt_layout) {
+        const auto player_idx = player_id.id;
+        const auto* player = &world.players.at(player_idx);
         int16_t screen_x = MOX::mp_screen->screen_x;
         int16_t screen_y = MOX::mp_screen->screen_y;
         int entry_id;
@@ -1483,8 +1486,9 @@ namespace MULTPLAY {
         }
     }
 
-    void __cdecl Load_Choose_Net_Plyrs_Screen() {
-        RUSS::Mox_Update();
+    void Load_Choose_Net_Plyrs_Screen(game::s_game& owner) {
+        const auto& world = owner.world;
+        RUSS::Mox_Update(owner);
 
         MOX::mp_screen = &MULTPLAY::g_mp_screen;
         memset(MOX::mp_screen, 0, sizeof(s_mp_screen));
@@ -1500,10 +1504,11 @@ namespace MULTPLAY {
         MOX::mp_screen->anim_btn_begin = (s_animation_header*)farload::Far_Reload_Next(s_MULTIGM_LBX_00558d04, 16 /* 0x10 */, MOX::screen_seg);
         MOX::mp_screen->anim_btn_cancel = (s_animation_header*)farload::Far_Reload_Next(s_MULTIGM_LBX_00558d04, 257 /* 0x101 */, MOX::screen_seg);
 
-        MOX::mp_screen->num_remaining_humans = HAROLD::Get_N_Remaining_Humans();
+        MOX::mp_screen->num_remaining_humans = HAROLD::Get_N_Remaining_Humans(world);
     }
 
-    void __cdecl Draw_Choose_Net_Plyrs_Screen() {
+    void __cdecl Draw_Choose_Net_Plyrs_Screen(game::s_game& owner) {
+        const auto& world = owner.world;
         int16_t screen_x = MOX::mp_screen->screen_x;
         int16_t screen_y = MOX::mp_screen->screen_y;
         int16_t player_list_idx = 0;
@@ -1546,8 +1551,8 @@ namespace MULTPLAY {
         animate::Draw(screen_x, y_cursor, MOX::mp_screen->anim_turn_screen_bot);
 
         int16_t y_offset_for_player_row = 0;
-        for (int16_t player_idx = 0; player_idx < MOX::NUM_PLAYERS; ++player_idx) {
-            s_player* plr = &MOX::player[player_idx]; // size 0xEA9
+        for (int16_t player_idx = 0; player_idx < world.player_count; ++player_idx) {
+            const auto* plr = &world.players[player_idx];
             if (plr->objectives == PLAYER_OBJECTIVE_HUMAN && plr->eliminated == 0) {
                 s_colors local_colors_1;
                 s_colors local_colors_2;
@@ -1587,7 +1592,7 @@ namespace MULTPLAY {
                 }
 
                 fonts::Set_Font_Style((uint16_t)(uint8_t)MOX::mp_screen->subscreen_mode, font_colors);
-                char* race_name = HACCESS::Race_Name_String(player_idx);
+                char* race_name = HACCESS::Race_Name_String(owner.world, factions::From_Player(plr->id));
                 char buffer[100];
                 snprintf(buffer, sizeof(buffer), MOX::s_fmt_scanned_star_info, plr->name, race_name);
 
@@ -1596,7 +1601,7 @@ namespace MULTPLAY {
                 fonts::Print(screen_x + 0x6A, print_y, buffer);
 
                 if (is_not_connected) {
-                    Draw_Multi_Player_Banner(player_idx, (int16_t)player_list_idx, 0);
+                    Draw_Multi_Player_Banner(world, plr->id, (int16_t)player_list_idx, 0);
                 }
 
                 y_offset_for_player_row += 0x24;
@@ -1623,7 +1628,7 @@ namespace MULTPLAY {
             40);
     }
 
-    void __cdecl Add_Choose_Net_Plyrs_Fields() {
+    void Add_Choose_Net_Plyrs_Fields(const game::s_game_state& world) {
         int16_t banner_idx = 0;
         int16_t y_offset = 0;
 
@@ -1633,8 +1638,8 @@ namespace MULTPLAY {
             MOX::mp_screen->player_field_ids[i] = -1000;
         }
 
-        for (int i = 0; i < MOX::NUM_PLAYERS; ++i) {
-            s_player* plr = &MOX::player[i];
+        for (int i = 0; i < world.player_count; ++i) {
+            const auto* plr = &world.players[i];
 
             if (plr->objectives == PLAYER_OBJECTIVE_HUMAN && MOX::mp_screen->player_connected_flags[i] == 0 && plr->eliminated == 0) {
                 int16_t x1 = MOX::mp_screen->screen_x + 106;
@@ -1645,7 +1650,7 @@ namespace MULTPLAY {
                 int16_t field_id = fields::Add_Hidden_Field(x1, y1, x2, y2, s__00551100, 41);
                 MOX::mp_screen->player_field_ids[i] = field_id;
 
-                MULTPLAY::Add_Banner_Field(i, banner_idx);
+                MULTPLAY::Add_Banner_Field(world, plr->id, banner_idx);
                 banner_idx++;
                 y_offset += 36;
             } else {
@@ -1676,7 +1681,7 @@ namespace MULTPLAY {
         }
     }
 
-    void __cdecl Reload_Sending_Data_Info() {
+    void Reload_Sending_Data_Info(game::s_game& owner) {
         uint8_t local_status;
 
         MULTPLAY::allow_chat_mode = 0;
@@ -1684,10 +1689,10 @@ namespace MULTPLAY {
         fields::Clear_Fields();
         MULTPLAY::Reload_Generic_Net_Info(26 /* 0x1a */);
         MOX::mp_screen->msg_layout_alt = 0;
-        MISC::Fade_Into_Screen(MULTPLAY::Draw_Generic_Net_Info_Screen, &local_status, 11 /* 0xb */);
+        MISC::Fade_Into_Screen(owner, MULTPLAY::Draw_Generic_Net_Info_Screen, &local_status, 11 /* 0xb */);
     }
 
-    void __cdecl Draw_Wait_For_New_Joiners_Screen() {
+    void __cdecl Draw_Wait_For_New_Joiners_Screen(game::s_game& owner) {
         s_colors font_colors;
         char buffer[80];
 
@@ -1715,7 +1720,7 @@ namespace MULTPLAY {
         s_colors* colors_ptr = MISC::Font_Colors2(4, 0x9C, 0xF8);
         memcpy(&font_colors, colors_ptr, sizeof(s_colors));
 
-        int16_t num_users = (int16_t)netcode::Net_Get_Users(nullptr);
+        int16_t num_users = (int16_t)netcode::Net_Get_Users(owner, nullptr);
         int16_t msg_id = (num_users == 1) ? 0xF9 : 0xFA;
         const char* format = HAROLD::H_Message(msg_id);
 
@@ -1745,7 +1750,7 @@ namespace MULTPLAY {
         *out_colors_tertiary = *colors3;
     }
 
-    void __cdecl Draw_Wait_For_Race_Info_Screen() {
+    void Draw_Wait_For_Race_Info_Screen(game::s_game& owner) {
         s_colors font_colors;
         char msg_buffer[100];
         int16_t connected_count = 0;
@@ -1778,13 +1783,13 @@ namespace MULTPLAY {
             MOX::mp_screen->anim_frame_timer = 0;
         }
 
-        for (i = 0; i < MOX::NUM_PLAYERS; ++i) {
+        for (i = 0; i < owner.world.player_count; ++i) {
             if (NETMOX::net.player_connected_flags[i] != 0) {
                 connected_count++;
             }
         }
 
-        int32_t total_users = netcode::Net_Get_Users(nullptr);
+        int32_t total_users = netcode::Net_Get_Users(owner, nullptr);
         const char* format = HAROLD::H_Message(251 /* 0xfb */);
         snprintf(msg_buffer, sizeof(msg_buffer), format, (int32_t)connected_count, total_users);
 
@@ -1792,7 +1797,7 @@ namespace MULTPLAY {
         fonts::Print(MOX::mp_screen->screen_x + 118 /* 0x76 */, MOX::mp_screen->screen_y + 73 /* 0x49 */, msg_buffer);
     }
 
-    void __cdecl Hotseat_Load_Next_Player() {
+    void Hotseat_Load_Next_Player(const game::s_game_state& world) {
         allocate::Push_Block(MOX::screen_seg);
 
         MOX::mp_screen = &MULTPLAY::g_mp_screen;
@@ -1818,7 +1823,7 @@ namespace MULTPLAY {
 
         const int16_t bot_height = animate::Get_Height(MOX::mp_screen->anim_turn_screen_bot);
 
-        MULTPLAY::Hotseat_Set_Next_Player_Status();
+        MULTPLAY::Hotseat_Set_Next_Player_Status(world);
 
         MOX::mp_screen->num_remaining_humans = MULTPLAY::Hotseat_Get_N_Valid_Players();
 
@@ -1834,54 +1839,60 @@ namespace MULTPLAY {
 
         MOX::mp_screen->screen_y = static_cast<int16_t>(screen_y);
 
-        MULTPLAY::Hotseat_Get_Colors();
+        MULTPLAY::Hotseat_Get_Colors(world);
     }
 
     void __cdecl Fade_In_Function() {
         graphics::Fill(0, 0, 0x27f, 0x1df, 0);
     }
 
-    void __cdecl Restore_Hotseat_Map_Info() {
-        int32_t player_num = static_cast<int32_t>(MOX::PLAYER_NUM);
+    void Restore_Hotseat_Map_Info(game::s_game_state& world) {
+        auto& session = game::current_session;
+        auto& map = session.map;
+        int32_t player_num = static_cast<int32_t>(legacy_world::Encode_Player_Slot(MOX::local_player));
 
-        MOX::moveable_box[0].x = MAINSCR::hotseat_system_box[player_num].x;
-        if (MOX::moveable_box[0].x <= 0x15) {
-            MOX::moveable_box[0].x = 0x16;
+        auto& system_box = map.moveable_box[0];
+        auto& fleet_box = map.moveable_box[2];
+        system_box.x = MAINSCR::hotseat_system_box[player_num].x;
+        if (system_box.x <= 0x15) {
+            system_box.x = 0x16;
         }
 
-        MOX::moveable_box[0].y = MAINSCR::hotseat_system_box[player_num].y;
-        if (MOX::moveable_box[0].y <= 0x15) {
-            MOX::moveable_box[0].y = 0x16;
+        system_box.y = MAINSCR::hotseat_system_box[player_num].y;
+        if (system_box.y <= 0x15) {
+            system_box.y = 0x16;
         }
 
-        MOX::moveable_box[0].id = MAINSCR::hotseat_system_box[player_num].system_id;
+        system_box.star_id = MAINSCR::hotseat_system_box[player_num].system_id;
+        system_box.id = game::Star_Slot(world, system_box.star_id.get()) < 0 ? -1 : 0;
 
-        MOX::moveable_box[2].x = MAINSCR::hotseat_fleet_box[player_num].x;
-        if (MOX::moveable_box[2].x <= 0x15) {
-            MOX::moveable_box[2].x = 0x16;
+        fleet_box.x = MAINSCR::hotseat_fleet_box[player_num].x;
+        if (fleet_box.x <= 0x15) {
+            fleet_box.x = 0x16;
         }
 
-        MOX::moveable_box[2].y = MAINSCR::hotseat_fleet_box[player_num].y;
-        if (MOX::moveable_box[2].y <= 0x71) {
-            MOX::moveable_box[2].y = 0x16;
+        fleet_box.y = MAINSCR::hotseat_fleet_box[player_num].y;
+        if (fleet_box.y <= 0x71) {
+            fleet_box.y = 0x16;
         }
 
-        MOX::moveable_box[2].id = MAINSCR::hotseat_fleet_box[player_num].box_id;
+        fleet_box.id = MAINSCR::hotseat_fleet_box[player_num].box_id;
 
-        if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
-            HACCESS::Set_Hotseat_Fleet_Box_To_Last_Stack(MOX::PLAYER_NUM);
+        if (MOVEBOX::Fleet_Box_Selected()) {
+            HACCESS::Set_Hotseat_Fleet_Box_To_Last_Stack(world, session.local_player);
         }
 
-        player_num = static_cast<int32_t>(MOX::PLAYER_NUM);
-        MOX::cur_map_scale = static_cast<int16_t>(MAINSCR::hotseat_map_scale[player_num]);
-        if (MOX::cur_map_scale == 0) {
-            MOX::cur_map_scale = MOX::max_map_scale;
+        player_num = static_cast<int32_t>(legacy_world::Encode_Player_Slot(MOX::local_player));
+        map.cur_map_scale = static_cast<int16_t>(MAINSCR::hotseat_map_scale[player_num]);
+        if (map.cur_map_scale == 0) {
+            map.cur_map_scale = map.max_map_scale;
         }
 
-        MOX::zoom_count = static_cast<int16_t>(HAROLD::Map_Scale_To_Zoom_Count());
+        MOX::zoom_count = static_cast<int16_t>(HAROLD::Map_Scale_To_Zoom_Count(world));
     }
 
-    void __cdecl Hotseat_Draw_Next_Player(void) {
+    void __cdecl Hotseat_Draw_Next_Player(game::s_game& owner) {
+        const auto& world = owner.world;
         int16_t x = MOX::mp_screen->screen_x;
         int16_t y = MOX::mp_screen->screen_y;
         uint8_t saved_subscreen_mode = MOX::mp_screen->subscreen_mode;
@@ -1917,7 +1928,7 @@ namespace MULTPLAY {
             s_colors tertiary_colors;
 
             MULTPLAY::Get_Player_Colors(
-                static_cast<int16_t>(MOX::player[player_idx].color),
+                static_cast<int16_t>(world.players[player_idx].color),
                 &primary_colors,
                 &secondary_colors,
                 &tertiary_colors);
@@ -1928,11 +1939,11 @@ namespace MULTPLAY {
             if (button_status == 1) {
                 font_colors = &secondary_colors;
             } else if (button_status == 2) {
-                MULTPLAY::Draw_Multi_Player_Banner(player_idx, visible_row, 0);
+                MULTPLAY::Draw_Multi_Player_Banner(world, world.players[player_idx].id, visible_row, 0);
 
                 if ((MOX::mp_screen->player_field_ids[player_idx] == MOX::mp_screen->last_scan_id) ||
                     (MOX::mp_screen->game_list_field_ids[player_idx] == MOX::mp_screen->last_scan_id)) {
-                    const uint8_t player_color = static_cast<uint8_t>(MOX::player[player_idx].color);
+                    const uint8_t player_color = static_cast<uint8_t>(world.players[player_idx].color);
                     const int16_t palette_base = static_cast<int16_t>(player_color * 6 + 0x70);
                     s_colors* glow_colors =
                         MISC::Font_Colors2(4, (uint8_t)palette_base, static_cast<uint8_t>(palette_base + 3));
@@ -1976,14 +1987,14 @@ namespace MULTPLAY {
 
             fonts::Set_Font_Style(4, font_colors);
             fonts::Set_Font_Spacing(1);
-            MULTPLAY::Hotseat_Print_Player_Data(player_idx, visible_row);
+            MULTPLAY::Hotseat_Print_Player_Data(world, world.players[player_idx].id, visible_row);
             ++visible_row;
         }
 
         MOX::mp_screen->subscreen_mode = saved_subscreen_mode;
     }
 
-    void __cdecl Hotseat_Get_Colors(void) {
+    void Hotseat_Get_Colors(const game::s_game_state& world) {
         uint8_t palette_offsets[8];
 
         palette_offsets[0] = 0;
@@ -1995,10 +2006,10 @@ namespace MULTPLAY {
         palette_offsets[6] = 5;
         palette_offsets[7] = 5;
 
-        if (MOX::NUM_PLAYERS > 0) {
-            for (int16_t player_idx = 0; player_idx < MOX::NUM_PLAYERS; ++player_idx) {
+        if (world.player_count > 0) {
+            for (int16_t player_idx = 0; player_idx < world.player_count; ++player_idx) {
                 const int16_t palette_base =
-                    static_cast<int16_t>(static_cast<uint8_t>(MOX::player[player_idx].color) * 6 + 0x70);
+                    static_cast<int16_t>(static_cast<uint8_t>(world.players[player_idx].color) * 6 + 0x70);
 
                 for (int16_t color_idx = 0; color_idx < 8; ++color_idx) {
                     const uint8_t base_color = static_cast<uint8_t>(palette_base);
@@ -2025,15 +2036,15 @@ namespace MULTPLAY {
         }
     }
 
-    void __cdecl Hotseat_Print_Player_Data(int16_t player_idx, int16_t row_idx) {
+    void Hotseat_Print_Player_Data(const game::s_game_state& world, game::id_player player_id, int16_t row_idx) {
         char message_format[200];
         char line[200];
 
-        const s_player* const player = &MOX::player[player_idx];
+        const auto* player = &world.players.at(player_id.id);
         const int16_t row_offset = static_cast<int16_t>(row_idx * 0x24);
         const int16_t print_x = static_cast<int16_t>(MOX::mp_screen->screen_x + 0x74);
         const int16_t print_y = static_cast<int16_t>(MOX::mp_screen->screen_y + row_offset + 0x48);
-        const int16_t score = SCORE::Player_Score(player_idx);
+        const int16_t score = SCORE::Player_Score(world, player->id);
         const char* const score_text = MISC::Get_Comma_String(score);
 
         strlcpy(message_format, HAROLD::H_Message(0xFC), sizeof(message_format));

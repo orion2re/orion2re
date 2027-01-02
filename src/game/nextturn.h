@@ -1,17 +1,25 @@
 #pragma once
 #include <cstdint>
-#include "world_view.h"
+#include "ship_ids.h"
+#include "combfind.h"
+
+namespace game { struct s_game; }
 
 namespace NEXTTURN {
-    bool Validate_Turn_Inputs(const game::s_view* world);
+    bool Validate_Turn_Inputs(game::s_game& owner);
     /** Advances the game to the next turn and handles any end-of-game transitions. */
-    void __cdecl Next_Turn();
+    void Next_Turn(game::s_game& owner);
     /** Writes the periodic autosave slot when autosaving is enabled for the current game mode. */
-    void __cdecl Do_Autosave();
+    void Do_Autosave(game::s_game& owner);
 
     /** Processes end-of-turn simulation, AI, events, and state updates for the next turn. */
-    bool Next_Turn_Calc();
+    bool Next_Turn_Calc(game::s_game& owner);
 
-    /** Returns the winning player index, or -1 when no winner has been determined yet. */
-    int16_t Get_Winner();
+    // Reconcile the world after events, before the live Council checkpoint.
+    void Reconcile_After_Events(game::s_game& owner, game::id_player local_player, int game_type);
+    // Run recruitment and notices, record history, and advance the clock.
+    void Finalize_Turn(game::s_game_state& world);
+
+    /** Returns the winning player ID, or NO_PLAYER when none is found. */
+    game::id_player Get_Winner(const game::s_game_state& state);
 } // namespace NEXTTURN

@@ -9,13 +9,14 @@
 #include "game/techinit.h"
 
 namespace TEST_TECHINIT {
-    void Reset_();
+    void Reset_(game::s_game_state& world);
     void Set_Tech_Name_Block_(const std::string& value);
     char* Copy_Config_String_(const char* value);
     int Reload_Count_();
     int Resource_Request_Count_();
     int Grant_Count_();
     int16_t Granted_App_(int index);
+    int16_t Grant_Coordinate_(int index);
 }
 
 namespace {
@@ -45,36 +46,38 @@ namespace {
 }
 
 DOCTEST_TEST_CASE("configuration refresh waits for the first technology name load") {
-    TEST_TECHINIT::Reset_();
+    game::s_game owner;
+    TEST_TECHINIT::Reset_(owner.world);
     std::string block = Tech_Name_Block_("ready-");
     TEST_TECHINIT::Set_Tech_Name_Block_(block);
 
-    CONFIG_REFRESH::Refresh_After_Config_Group_Reload(
+    CONFIG_REFRESH::Refresh_After_Config_Group_Reload(owner,
         config::CONFIG_GROUP_TECHNOLOGY);
     DOCTEST_CHECK(TEST_TECHINIT::Reload_Count_() == 0);
 
-    TECHINIT::Load_Tech_Names();
-    CONFIG_REFRESH::Refresh_After_Config_Group_Reload(
+    TECHINIT::Load_Tech_Names(owner);
+    CONFIG_REFRESH::Refresh_After_Config_Group_Reload(owner,
         config::CONFIG_GROUP_INTERFACE);
     DOCTEST_CHECK(TEST_TECHINIT::Reload_Count_() == 1);
-    CONFIG_REFRESH::Refresh_After_Config_Group_Reload(
+    CONFIG_REFRESH::Refresh_After_Config_Group_Reload(owner,
         config::CONFIG_GROUP_TECHNOLOGY);
     DOCTEST_CHECK(TEST_TECHINIT::Reload_Count_() == 2);
-    CONFIG_REFRESH::Refresh_After_Config_Reload(nullptr);
+    CONFIG_REFRESH::Refresh_After_Config_Reload(owner, nullptr);
     DOCTEST_CHECK(TEST_TECHINIT::Reload_Count_() == 3);
     DOCTEST_CHECK(TEST_TECHINIT::Resource_Request_Count_() == 1);
     bool groups[config::CONFIG_GROUP_COUNT] = {};
     groups[config::CONFIG_GROUP_TECHNOLOGY] = true;
-    CONFIG_REFRESH::Refresh_After_Config_Reload(groups);
+    CONFIG_REFRESH::Refresh_After_Config_Reload(owner, groups);
     DOCTEST_CHECK(TEST_TECHINIT::Reload_Count_() == 4);
     DOCTEST_CHECK(TEST_TECHINIT::Resource_Request_Count_() == 1);
 }
 
 DOCTEST_TEST_CASE("technology names preserve active configuration strings across LBX reloads") {
-    TEST_TECHINIT::Reset_();
+    game::s_game owner;
+    TEST_TECHINIT::Reset_(owner.world);
     std::string first = Tech_Name_Block_("first-");
     TEST_TECHINIT::Set_Tech_Name_Block_(first);
-    TECHINIT::Load_Tech_Names();
+    TECHINIT::Load_Tech_Names(owner);
 
     DOCTEST_CHECK(std::strcmp(TECHDATA::technology_fields[0].name,
                               Name_At_(&first, 0)) == 0);
@@ -90,7 +93,7 @@ DOCTEST_TEST_CASE("technology names preserve active configuration strings across
 
     std::string second = Tech_Name_Block_("second-");
     TEST_TECHINIT::Set_Tech_Name_Block_(second);
-    TECHINIT::Load_Tech_Names();
+    TECHINIT::Load_Tech_Names(owner);
 
     DOCTEST_CHECK(TECHDATA::technology_applications[0].name == configured);
     DOCTEST_CHECK(TECHDATA::technology_fields[0].name != previous_fallback);
@@ -105,10 +108,11 @@ DOCTEST_TEST_CASE("technology names preserve active configuration strings across
 }
 
 DOCTEST_TEST_CASE("technology initialization rebuilds derived fields on every call") {
-    TEST_TECHINIT::Reset_();
+    game::s_game owner;
+    TEST_TECHINIT::Reset_(owner.world);
     TEST_TECHINIT::Set_Tech_Name_Block_(Tech_Name_Block_("init-"));
 
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
     std::vector<int16_t> first_fields;
     first_fields.reserve(TECH_FIELD_COUNT * 4);
     for (int field = 0; field < TECH_FIELD_COUNT; ++field) {
@@ -117,7 +121,7 @@ DOCTEST_TEST_CASE("technology initialization rebuilds derived fields on every ca
         }
     }
 
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
     size_t offset = 0;
     for (int field = 0; field < TECH_FIELD_COUNT; ++field) {
         for (int slot = 0; slot < 4; ++slot) {
@@ -130,9 +134,10 @@ DOCTEST_TEST_CASE("technology initialization rebuilds derived fields on every ca
 }
 
 DOCTEST_TEST_CASE("technology graph validation enforces native source invariants") {
-    TEST_TECHINIT::Reset_();
+    game::s_game owner;
+    TEST_TECHINIT::Reset_(owner.world);
     TEST_TECHINIT::Set_Tech_Name_Block_(Tech_Name_Block_("graph-"));
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
     s_tech_app_data applications[TECH_APP_COUNT];
     s_tech_field_data fields[TECH_FIELD_COUNT];
     int16_t starting_fields[6];
@@ -215,105 +220,115 @@ DOCTEST_TEST_CASE("technology graph validation enforces native source invariants
 }
 
 DOCTEST_TEST_CASE("cybernetic races cannot receive advanced damage control") {
-    TEST_TECHINIT::Reset_();
-    MOX::player[0].traits[TRAIT_CYBERNETIC] = 1;
+    game::s_game_state world;
+    TEST_TECHINIT::Reset_(world);
+    world.players[0].traits[TRAIT_CYBERNETIC] = 1;
 
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            0, TECH_APP_ADVANCED_DAMAGE_CONTROL) == 0);
+            world, game::id_player{0}, TECH_APP_ADVANCED_DAMAGE_CONTROL) == 0);
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            0, TECH_APP_ADAMANTIUM_ARMOR) == 1);
+            world, game::id_player{0}, TECH_APP_ADAMANTIUM_ARMOR) == 1);
 }
 
 DOCTEST_TEST_CASE("non-cybernetic races may receive advanced damage control") {
-    TEST_TECHINIT::Reset_();
+    game::s_game_state world;
+    TEST_TECHINIT::Reset_(world);
 
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            0, TECH_APP_ADVANCED_DAMAGE_CONTROL) == 1);
+            world, game::id_player{0}, TECH_APP_ADVANCED_DAMAGE_CONTROL) == 1);
 }
 
 DOCTEST_TEST_CASE("Lithovore Biomorphic Fungi setting changes only that technology") {
-    TEST_TECHINIT::Reset_();
-    MOX::player[0].traits[TRAIT_EATS_MINERALS] = 1;
+    game::s_game_state world;
+    TEST_TECHINIT::Reset_(world);
+    world.players[0].traits[TRAIT_EATS_MINERALS] = 1;
 
     DOCTEST_CHECK(TECHINIT::Tech_Is_Legal_For_Player(
-        0, TECH_APP_BIOMORPHIC_FUNGI) == 0);
+        world, game::id_player{0}, TECH_APP_BIOMORPHIC_FUNGI) == 0);
     DOCTEST_CHECK(TECHINIT::Tech_Is_Legal_For_Player(
-        0, TECH_APP_HYDROPONIC_FARM) == 0);
+        world, game::id_player{0}, TECH_APP_HYDROPONIC_FARM) == 0);
 
     TECHINIT::lithovore_allows_biomorphic_fungi = 1;
     DOCTEST_CHECK(TECHINIT::Tech_Is_Legal_For_Player(
-        0, TECH_APP_BIOMORPHIC_FUNGI) == 1);
+        world, game::id_player{0}, TECH_APP_BIOMORPHIC_FUNGI) == 1);
     DOCTEST_CHECK(TECHINIT::Tech_Is_Legal_For_Player(
-        0, TECH_APP_HYDROPONIC_FARM) == 0);
+        world, game::id_player{0}, TECH_APP_HYDROPONIC_FARM) == 0);
 }
 
 DOCTEST_TEST_CASE("strategic combat uses the corrected technology tree") {
-    TEST_TECHINIT::Reset_();
-    MOX::settings.strategic_combat_flag = 1;
+    game::s_game_state world;
+    TEST_TECHINIT::Reset_(world);
+    world.rules.strategic_combat_flag = 1;
 
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            0, TECH_APP_ANTI_MISSILE_ROCKETS) == 0);
+            world, game::id_player{0}, TECH_APP_ANTI_MISSILE_ROCKETS) == 0);
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            0, TECH_APP_ENERGY_ABSORBER) == 0);
+            world, game::id_player{0}, TECH_APP_ENERGY_ABSORBER) == 0);
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            0, TECH_APP_SECURITY_STATIONS) == 0);
+            world, game::id_player{0}, TECH_APP_SECURITY_STATIONS) == 0);
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            0, TECH_APP_WARP_DISSIPATER) == 0);
+            world, game::id_player{0}, TECH_APP_WARP_DISSIPATER) == 0);
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            0, TECH_APP_WARP_INTERDICTOR) == 1);
+            world, game::id_player{0}, TECH_APP_WARP_INTERDICTOR) == 1);
 }
 
 DOCTEST_TEST_CASE("Uncreative races retain applications in modded gray-box fields") {
-    TEST_TECHINIT::Reset_();
+    game::s_game owner;
+    auto& world = owner.world;
+    TEST_TECHINIT::Reset_(world);
     TEST_TECHINIT::Set_Tech_Name_Block_(Tech_Name_Block_("graybox-"));
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
 
     s_tech_field_data& field =
         TECHDATA::technology_fields[TECH_FIELD_CHEMISTRY];
     const uint32_t original_cost = field.cost;
     field.cost = original_cost + 1;
-    MOX::player[0].traits[TRAIT_UNCREATIVE] = 1;
+    world.players[0].traits[TRAIT_UNCREATIVE] = 1;
 
-    TECHINIT::Init_Player_Tech(0);
+    TECHINIT::Init_Player_Tech(world, game::id_player{0});
 
     DOCTEST_CHECK(
-        MOX::player[0].tech_applications[TECH_APP_NUCLEAR_MISSILE] ==
+        world.players[0].tech_applications[TECH_APP_NUCLEAR_MISSILE] ==
         TECH_RESEARCH_STATUS_AVAILABLE);
     field.cost = original_cost;
 }
 
 DOCTEST_TEST_CASE("technology initialization tolerates empty configured fields") {
-    TEST_TECHINIT::Reset_();
+    game::s_game owner;
+    auto& world = owner.world;
+    TEST_TECHINIT::Reset_(world);
     TEST_TECHINIT::Set_Tech_Name_Block_(Tech_Name_Block_("empty-field-"));
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
 
     s_tech_field_data& field =
         TECHDATA::technology_fields[TECH_FIELD_ADVANCED_BIOLOGY];
     int16_t original_tech_ids[4];
     std::memcpy(original_tech_ids, field.tech, sizeof(original_tech_ids));
     std::memset(field.tech, 0, sizeof(field.tech));
-    MOX::player[0].traits[TRAIT_UNCREATIVE] = 1;
+    world.players[0].traits[TRAIT_UNCREATIVE] = 1;
 
-    TECHINIT::Init_Player_Tech(0);
+    TECHINIT::Init_Player_Tech(world, game::id_player{0});
 
     DOCTEST_CHECK(
-        MOX::player[0].tech_applications[TECH_APP_NO_TECH] ==
+        world.players[0].tech_applications[TECH_APP_NO_TECH] ==
         TECH_RESEARCH_STATUS_UNAVAILABLE);
     std::memcpy(field.tech, original_tech_ids, sizeof(original_tech_ids));
 }
 
 DOCTEST_TEST_CASE("Uncreative initialization falls back when a field has no legal applications") {
-    TEST_TECHINIT::Reset_();
+    game::s_game owner;
+    auto& world = owner.world;
+    TEST_TECHINIT::Reset_(world);
     TEST_TECHINIT::Set_Tech_Name_Block_(Tech_Name_Block_("illegal-field-"));
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
 
     s_tech_field_data& field =
         TECHDATA::technology_fields[TECH_FIELD_ADVANCED_BIOLOGY];
@@ -323,13 +338,13 @@ DOCTEST_TEST_CASE("Uncreative initialization falls back when a field has no lega
     field.tech[1] = 0;
     field.tech[2] = 0;
     field.tech[3] = 0;
-    MOX::player[0].traits[TRAIT_UNCREATIVE] = 1;
-    MOX::player[0].traits[TRAIT_EATS_MINERALS] = 1;
+    world.players[0].traits[TRAIT_UNCREATIVE] = 1;
+    world.players[0].traits[TRAIT_EATS_MINERALS] = 1;
 
-    TECHINIT::Init_Player_Tech(0);
+    TECHINIT::Init_Player_Tech(world, game::id_player{0});
 
     DOCTEST_CHECK(
-        MOX::player[0].tech_applications[TECH_APP_ANDROID_FARMERS] ==
+        world.players[0].tech_applications[TECH_APP_ANDROID_FARMERS] ==
         TECH_RESEARCH_STATUS_AVAILABLE);
     std::memcpy(field.tech, original_tech_ids, sizeof(original_tech_ids));
 }
@@ -350,9 +365,11 @@ DOCTEST_TEST_CASE("Post-warp uses the Average base civilization tier") {
 }
 
 DOCTEST_TEST_CASE("Pre-Warp and Average Technology process every configured starting field") {
-    TEST_TECHINIT::Reset_();
+    game::s_game owner;
+    auto& world = owner.world;
+    TEST_TECHINIT::Reset_(world);
     TEST_TECHINIT::Set_Tech_Name_Block_(Tech_Name_Block_("starting-fields-"));
-    TECHINIT::Init_Tech();
+    TECHINIT::Init_Tech(owner);
 
     int16_t original_fields[6];
     std::memcpy(
@@ -360,23 +377,23 @@ DOCTEST_TEST_CASE("Pre-Warp and Average Technology process every configured star
         TECHDATA::starting_tech_field_ids,
         sizeof(original_fields));
 
-    MOX::settings.starting_civilization_level =
+    world.rules.starting_civilization_level =
         STARTING_CIVILIZATION_LEVEL_PRE_WARP;
     TECHDATA::starting_tech_field_ids[0] = TECH_FIELD_STARTING_TECH;
-    TECHINIT::Init_Player_Tech(0);
-    DOCTEST_CHECK(MOX::player[0].tech_fields[TECH_FIELD_STARTING_TECH] == 2);
-    DOCTEST_CHECK(MOX::player[0].tech_fields[TECH_FIELD_ENGINEERING] == 2);
+    TECHINIT::Init_Player_Tech(world, game::id_player{0});
+    DOCTEST_CHECK(world.players[0].tech_fields[TECH_FIELD_STARTING_TECH] == 2);
+    DOCTEST_CHECK(world.players[0].tech_fields[TECH_FIELD_ENGINEERING] == 2);
 
-    TEST_TECHINIT::Reset_();
-    MOX::settings.starting_civilization_level =
+    TEST_TECHINIT::Reset_(world);
+    world.rules.starting_civilization_level =
         STARTING_CIVILIZATION_LEVEL_AVERAGE;
     TECHDATA::starting_tech_field_ids[0] = TECH_FIELD_CHEMISTRY;
     TECHDATA::starting_tech_field_ids[1] = TECH_FIELD_STARTING_TECH;
     TECHDATA::starting_tech_field_ids[5] = TECH_FIELD_STARTING_TECH;
-    TECHINIT::Init_Player_Tech(0);
-    DOCTEST_CHECK(MOX::player[0].tech_fields[TECH_FIELD_CHEMISTRY] == 3);
-    DOCTEST_CHECK(MOX::player[0].tech_fields[TECH_FIELD_STARTING_TECH] == 2);
-    DOCTEST_CHECK(MOX::player[0].tech_fields[TECH_FIELD_NUCLEAR_FISSION] == 2);
+    TECHINIT::Init_Player_Tech(world, game::id_player{0});
+    DOCTEST_CHECK(world.players[0].tech_fields[TECH_FIELD_CHEMISTRY] == 3);
+    DOCTEST_CHECK(world.players[0].tech_fields[TECH_FIELD_STARTING_TECH] == 2);
+    DOCTEST_CHECK(world.players[0].tech_fields[TECH_FIELD_NUCLEAR_FISSION] == 2);
 
     std::memcpy(
         TECHDATA::starting_tech_field_ids,
@@ -385,29 +402,33 @@ DOCTEST_TEST_CASE("Pre-Warp and Average Technology process every configured star
 }
 
 DOCTEST_TEST_CASE("Post-warp tactical games grant tactical-only and common technologies") {
-    TEST_TECHINIT::Reset_();
+    game::s_game owner;
+    auto& world = owner.world;
+    TEST_TECHINIT::Reset_(world);
 
-    TECHINIT::Grant_Postwarp_Technologies();
+    TECHINIT::Grant_Postwarp_Technologies(owner);
 
     DOCTEST_CHECK(TEST_TECHINIT::Grant_Count_() == TECHINIT::POSTWARP_TECH_COUNT);
     for (int16_t tech_idx = 0;
          tech_idx < TECHINIT::POSTWARP_TACTICAL_ONLY_TECH_COUNT;
          ++tech_idx) {
         DOCTEST_CHECK(
-            MOX::player[0].tech_applications[TECHINIT::postwarp_tech[tech_idx]] ==
+            world.players[0].tech_applications[TECHINIT::postwarp_tech[tech_idx]] ==
             TECH_RESEARCH_STATUS_RESEARCHED);
     }
     DOCTEST_CHECK(
-        MOX::player[0].tech_applications[TECH_APP_AUTOMATED_FACTORIES] ==
+        world.players[0].tech_applications[TECH_APP_AUTOMATED_FACTORIES] ==
         TECH_RESEARCH_STATUS_RESEARCHED);
     DOCTEST_CHECK(
-        MOX::player[0].tech_applications[TECH_APP_FIGHTER_BAYS] ==
+        world.players[0].tech_applications[TECH_APP_FIGHTER_BAYS] ==
         TECH_RESEARCH_STATUS_RESEARCHED);
 }
 
 DOCTEST_TEST_CASE("Post-warp grants application zero and preserves configured table order") {
-    TEST_TECHINIT::Reset_();
-    MOX::settings.strategic_combat_flag = 1;
+    game::s_game owner;
+    auto& world = owner.world;
+    TEST_TECHINIT::Reset_(world);
+    world.rules.strategic_combat_flag = 1;
     int16_t original[TECHINIT::POSTWARP_TECH_COUNT];
     std::memcpy(original, TECHINIT::postwarp_tech, sizeof(original));
     TECHINIT::postwarp_tech[TECHINIT::POSTWARP_TACTICAL_ONLY_TECH_COUNT] = 0;
@@ -415,7 +436,7 @@ DOCTEST_TEST_CASE("Post-warp grants application zero and preserves configured ta
     TECHINIT::postwarp_tech[TECHINIT::POSTWARP_TACTICAL_ONLY_TECH_COUNT + 2] =
         TECH_APP_AUTOMATED_FACTORIES;
 
-    TECHINIT::Grant_Postwarp_Technologies();
+    TECHINIT::Grant_Postwarp_Technologies(owner);
 
     DOCTEST_CHECK(TEST_TECHINIT::Grant_Count_() ==
         TECHINIT::POSTWARP_TECH_COUNT -
@@ -423,20 +444,25 @@ DOCTEST_TEST_CASE("Post-warp grants application zero and preserves configured ta
     DOCTEST_CHECK(TEST_TECHINIT::Granted_App_(0) == 0);
     DOCTEST_CHECK(TEST_TECHINIT::Granted_App_(1) == 211);
     DOCTEST_CHECK(TEST_TECHINIT::Granted_App_(2) == TECH_APP_AUTOMATED_FACTORIES);
-    DOCTEST_CHECK(MOX::player[0].tech_applications[0] ==
+    DOCTEST_CHECK(TEST_TECHINIT::Grant_Coordinate_(0) == 0);
+    DOCTEST_CHECK(TEST_TECHINIT::Grant_Coordinate_(1) == 1);
+    DOCTEST_CHECK(TEST_TECHINIT::Grant_Coordinate_(2) == 2);
+    DOCTEST_CHECK(world.players[0].tech_applications[0] ==
                   TECH_RESEARCH_STATUS_RESEARCHED);
-    DOCTEST_CHECK(MOX::player[0].tech_applications[211] ==
+    DOCTEST_CHECK(world.players[0].tech_applications[211] ==
                   TECH_RESEARCH_STATUS_RESEARCHED);
-    DOCTEST_CHECK(MOX::player[0].got_new_app == 1);
+    DOCTEST_CHECK(world.players[0].got_new_app == 1);
 
     std::memcpy(TECHINIT::postwarp_tech, original, sizeof(original));
 }
 
 DOCTEST_TEST_CASE("Post-warp strategic games grant only common technologies") {
-    TEST_TECHINIT::Reset_();
-    MOX::settings.strategic_combat_flag = 1;
+    game::s_game owner;
+    auto& world = owner.world;
+    TEST_TECHINIT::Reset_(world);
+    world.rules.strategic_combat_flag = 1;
 
-    TECHINIT::Grant_Postwarp_Technologies();
+    TECHINIT::Grant_Postwarp_Technologies(owner);
 
     DOCTEST_CHECK(TEST_TECHINIT::Grant_Count_() ==
         TECHINIT::POSTWARP_TECH_COUNT -
@@ -445,13 +471,13 @@ DOCTEST_TEST_CASE("Post-warp strategic games grant only common technologies") {
          tech_idx < TECHINIT::POSTWARP_TACTICAL_ONLY_TECH_COUNT;
          ++tech_idx) {
         DOCTEST_CHECK(
-            MOX::player[0].tech_applications[TECHINIT::postwarp_tech[tech_idx]] !=
+            world.players[0].tech_applications[TECHINIT::postwarp_tech[tech_idx]] !=
             TECH_RESEARCH_STATUS_RESEARCHED);
     }
     DOCTEST_CHECK(
-        MOX::player[0].tech_applications[TECH_APP_AUTOMATED_FACTORIES] ==
+        world.players[0].tech_applications[TECH_APP_AUTOMATED_FACTORIES] ==
         TECH_RESEARCH_STATUS_RESEARCHED);
     DOCTEST_CHECK(
-        MOX::player[0].tech_applications[TECH_APP_FIGHTER_BAYS] ==
+        world.players[0].tech_applications[TECH_APP_FIGHTER_BAYS] ==
         TECH_RESEARCH_STATUS_RESEARCHED);
 }

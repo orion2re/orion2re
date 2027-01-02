@@ -294,7 +294,7 @@ namespace debug_overlay {
                 if (ImGui::BeginTabBar("global_debug_panes")) {
                     if (ImGui::BeginTabItem("Status")) {
                         ImGui::Text("Screen: %d", (int)context.screen_id);
-                        ImGui::Text("Player: %d", (int)context.player_id);
+                        ImGui::Text("Player: %d", legacy_world::Encode_Player_Slot(context.player_id));
                         if (ImGui::Button("Force full redraw")) {
                             video::Set_Refresh_Full();
                         }
@@ -623,7 +623,7 @@ namespace debug_overlay {
         Enqueue(input);
     }
 
-    void Build_Game_Frame() {
+    void Build_Game_Frame(game::s_game& owner) {
         if (!Initialized() || !Enabled()) {
             SDL_SetAtomicInt(&g_visible, 0);
             return;
@@ -656,9 +656,10 @@ namespace debug_overlay {
 
         ImGui::NewFrame();
         const s_panel_context panel_context = {
+            owner,
             MOX::current_screen,
             MOX::previous_screen,
-            MOX::PLAYER_NUM,
+            MOX::local_player,
             MOX::current_screen != g_last_panel_screen,
         };
         Draw_Default_Panel(panel_context);
@@ -871,7 +872,7 @@ namespace debug_overlay {
         (void)focused;
     }
 
-    void Build_Game_Frame() {
+    void Build_Game_Frame(game::s_game&) {
     }
 
     void Publish_Game_Frame(uint32_t generation) {

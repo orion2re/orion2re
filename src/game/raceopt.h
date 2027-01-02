@@ -1,5 +1,7 @@
 #pragma once
 
+#include "object_ids.h"
+
 struct s_colors;
 struct s_player;
 
@@ -143,13 +145,13 @@ namespace raceopt {
     void __cdecl Reload_Option_Strings();
 
     /** Reloads the race-option screen graphics and text resources. */
-    void __cdecl Reload_Racial_Option_Screen();
+    void Reload_Racial_Option_Screen(game::s_game& owner);
 
     /**
      * Converts an EM trait buffer into the race-option UI state.
      * @param player_flags Trait buffer to decode.
      */
-    void __cdecl Convert_Player_To_Flags_EM(int8_t* player_flags);
+    void __cdecl Convert_Player_To_Flags_EM(const int8_t* player_flags);
 
     /**
      * Serializes the current EM race-option UI state into a trait buffer.
@@ -171,19 +173,19 @@ namespace raceopt {
      * Prepares and applies the evolutionary-upgrade selection flow for a player.
      * @param player_idx Index of the player receiving the upgrade.
      */
-    void __cdecl Setup_Evolutionary_Upgrade(int16_t player_idx);
+    void Setup_Evolutionary_Upgrade(game::s_game& owner, s_player& player);
 
     /**
      * Displays the evolutionary mutation picker and writes back the chosen traits.
      * @param traits Trait buffer edited by the mutation screen.
      */
-    void __cdecl Evolutionary_Mutation_Screen(int8_t* traits);
+    void Evolutionary_Mutation_Screen(game::s_game& owner, int8_t* traits);
 
     /**
      * Calculates the score modifier implied by a player's current race picks.
      * @param player_idx Index of the player to score.
      */
-    int16_t __cdecl Player_Score_Modifier(int16_t player_idx);
+    int16_t Player_Score_Modifier(const s_player& record);
 
     /** Recalculates picks for the EM flow, including its fixed bonus picks. */
     void __cdecl Calculate_EM_Picks();

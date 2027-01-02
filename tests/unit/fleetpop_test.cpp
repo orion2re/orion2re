@@ -1,4 +1,9 @@
 #include "pch.h"
+#include "../fixtures/ship_rows.h"
+#include "game/legacy_ship_location_codec.h"
+#include "../fixtures/star_roster.h"
+#include "../fixtures/colony_roster.h"
+#include "../fixtures/planet_roster.h"
 
 #include "doctest/doctest.h"
 #include "game/colrefit.h"
@@ -7,29 +12,44 @@
 #include "../fixtures/game_state.h"
 
 namespace TEST_FLEETPOP {
-    void Reset_();
+    void Reset_(game::s_game_state& world);
 }
 
 namespace {
-    struct s_fleet_state : test::s_game_state {
-        test::s_saved_array<s_ship_node, MAX_SHIPS> nodes{MOX::ship_node};
-        test::s_saved_array<int16_t, MAX_SHIPS> starts{MOX::ship_stack_start};
+    struct s_fleet_state {
+        game::s_game owner;
+        game::s_game_state& state = owner.world;
+        test_ships::s_rows ships{state};
+        s_current_design design{};
+        test::s_saved_value<s_current_design*> saved_design{MOX::design};
+        test::s_saved_value<s_settings> saved_settings{MOX::settings};
+        test::s_saved_value<game::id_player> saved_player{MOX::local_player};
         test::s_saved_array<s_ship_icon, SHIP_ICON_COUNT> icons{MOX::ship_icon};
+        test::s_saved_value<std::set<game::id_ship>> selection{MOX::fleet_selected_ships};
         decltype(SHIPSTAK::scan_bonus) scan = SHIPSTAK::scan_bonus;
         decltype(SHIPSTAK::stealth_bonus) stealth = SHIPSTAK::stealth_bonus;
         decltype(SHIPSTAK::stealth_size_penalty) penalty = SHIPSTAK::stealth_size_penalty;
-        int16_t stack_count = MOX::ship_stack_count;
         int16_t icon_count = MOX::ship_icon_count;
         int16_t selected = MOX::small_ship_stack_ptr;
         int16_t scanned = MOX::scanned_small_ship;
-        int16_t star = MOX::galaxy_map_scanned_star;
+        game::id_star star = MOX::galaxy_map_scanned_star;
         int16_t fleet = MOX::fleet_box_ship_stack;
+
+        s_fleet_state() {
+            MOX::design = &design;
+            MOX::settings = {};
+            MOX::local_player = game::id_player{0};
+            state.stardate = 35000;
+            for (auto& leader : state.leaders) {
+                leader.employer = game::NO_PLAYER;
+                leader.status = -1;
+            }
+        }
 
         ~s_fleet_state() {
             SHIPSTAK::scan_bonus = scan;
             SHIPSTAK::stealth_bonus = stealth;
             SHIPSTAK::stealth_size_penalty = penalty;
-            MOX::ship_stack_count = stack_count;
             MOX::ship_icon_count = icon_count;
             MOX::small_ship_stack_ptr = selected;
             MOX::scanned_small_ship = scanned;
@@ -40,20 +60,18 @@ namespace {
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "refit and fleet lists use crew experience to break hull and picture ties") {
-    int16_t ship_list[MAX_SHIPS];
-    test::s_saved_value saved_list{COLREFIT::g_ship_list_ptr};
     test::s_saved_value saved_count{COLREFIT::n_ships_in_list};
-    test::s_saved_value saved_system{MOX::screen_data};
-    COLREFIT::g_ship_list_ptr = ship_list;
-    MOX::screen_data = 1;
-
-    for (auto& ship : ships) {
-        ship.owner = -1;
-    }
+    test::s_saved_value saved_system{MOX::screen_star_id};
+    const auto other = *game::Create_Star(state);
+    const auto refit = *game::Create_Star(state);
+    MOX::screen_star_id = refit;
+    ship_slots::Resize(state, 8);
+    const auto key = [](int i) { return game::id_ship{static_cast<uint32_t>(90007 - i)}; };
 
     for (int16_t i = 0; i < 8; ++i) {
-        ships[i].owner = MOX::PLAYER_NUM;
-        ships[i].location = MOX::screen_data;
+        ships.Set_Key_At_Row(i, key(i));
+        ships[i].owner = factions::From_Player(MOX::local_player);
+        ships[i].position = {game::e_ship_location::at_star, refit};
         ships[i].d.ship_type = SHIP_TYPE_COMBAT;
         ships[i].d.size = SHIP_SIZE_LARGE;
         ships[i].d.picture_num = 9;
@@ -65,91 +83,265 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "refit and fleet lists use crew experie
     ships[1].crew_experience = 400;
     ships[2].crew_experience = 170;
     ships[3].crew_experience = 190;
-    ships[4].owner = MOX::PLAYER_NUM + 1;
-    ships[5].location = 0;
+    ships[4].owner = factions::From_Player(game::id_player{1});
+    ships[5].position = {game::e_ship_location::at_star, other};
     ships[6].status = 3;
     ships[7].d.ship_type = SHIP_TYPE_COLONY;
 
-    for (int16_t i = 0; i < 4; ++i) {
-        MOX::ship_node[i].ship_idx = i;
-        MOX::ship_node[i].next_node = i + 1;
-    }
-    MOX::ship_node[4].ship_idx = 7;
-    MOX::ship_node[4].next_node = -1;
-    SHIPSTAK::Sort_Ships_In_Stack(0);
+    state.players[0].traits[TRAIT_OMNISCIENCE] = 1;
+    SHIPSTAK::Find_Ship_Stacks(state);
 
-    COLREFIT::Build_Ship_List();
+    COLREFIT::Build_Ship_List(state);
 
     DOCTEST_REQUIRE(COLREFIT::n_ships_in_list == 4);
-    DOCTEST_CHECK(ship_list[0] == 3);
-    DOCTEST_CHECK(ship_list[1] == 2);
-    DOCTEST_CHECK(ship_list[2] == 1);
-    DOCTEST_CHECK(ship_list[3] == 0);
+    DOCTEST_CHECK(COLREFIT::Choice_At(0) == key(3));
+    DOCTEST_CHECK(COLREFIT::Choice_At(1) == key(2));
+    DOCTEST_CHECK(COLREFIT::Choice_At(2) == key(1));
+    DOCTEST_CHECK(COLREFIT::Choice_At(3) == key(0));
     for (int16_t i = 0; i < 4; ++i) {
-        const int16_t fleet_ship = MOX::ship_node[i].ship_idx;
-        DOCTEST_CHECK(ship_list[i] == fleet_ship);
+        const int16_t fleet_ship = state.ship_stacks.Row(state, i);
+        DOCTEST_CHECK(COLREFIT::Choice_At(i) == key(fleet_ship));
     }
-    const int16_t last_fleet_ship = MOX::ship_node[4].ship_idx;
+    const int16_t last_fleet_ship = state.ship_stacks.Row(state, 4);
     DOCTEST_CHECK(last_fleet_ship == 7);
-    DOCTEST_CHECK(ship_list[4] == -1);
+    DOCTEST_CHECK(COLREFIT::Choice_At(4) == game::NO_SHIP);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet at last active star exposes build outpost button") {
-    TEST_FLEETPOP::Reset_();
-    MOX::ship[0].location = static_cast<int16_t>(MOX::NUM_STARS - 1);
+    TEST_FLEETPOP::Reset_(state);
+    ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, static_cast<int16_t>(std::ssize(state.stars) - 1), std::ssize(state.stars));
 
-    DOCTEST_CHECK(FLEETPOP::Set_Build_Outpost_Button_Flag(1) == 1);
+    DOCTEST_CHECK(FLEETPOP::Set_Build_Outpost_Button_Flag(state, 1) == 1);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet selection follows a ship key across reordered rows") {
+    TEST_FLEETPOP::Reset_(state);
+    ship_slots::Resize(state, 2);
+    state.next_ship_id = 90002;
+    ships[0] = {};
+    ships[1] = {};
+    ships.Set_Key_At_Row(0, game::id_ship{90000});
+    ships.Set_Key_At_Row(1, game::id_ship{90001});
+    state.ship_stacks = {};
+    test_ships::Add_Visible_Stack(state, {0, 1});
+    MOX::fleet_selected_ships = {game::id_ship{90000}};
+
+    test_ships::Rows(state).Swap_Rows(0, 1);
+    FLEETPOP::Reload_Ship_Selection_Status(state);
+    DOCTEST_CHECK(state.ship_stacks.Selected(0));
+    DOCTEST_CHECK_FALSE(state.ship_stacks.Selected(1));
+    DOCTEST_CHECK(state.ship_stacks.Row(state, 0) == 1);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet selection respects member order and stack boundaries") {
+    TEST_FLEETPOP::Reset_(state);
+    const game::id_ship first{90000}, second{90001};
+    state.next_ship_id = 90003;
+    ship_slots::Resize(state, 3);
+    s_ship_data transport{};
+    transport.d.ship_type = SHIP_TYPE_TRANSPORT;
+    transport.id = first;
+    test_ships::Rows(state).Replace_Row(0, transport);
+    transport.id = second;
+    test_ships::Rows(state).Replace_Row(1, transport);
+    transport.id = game::id_ship{90002};
+    transport.owner = game::owner_slot{1};
+    test_ships::Rows(state).Replace_Row(2, transport);
+    state.ship_stacks = {};
+    test_ships::Add_Visible_Stack(state, {1, 0}, true);
+    test_ships::Add_Visible_Stack(state, {2}, true);
+
+    DOCTEST_CHECK((HACCESS::Selected_Fleet_Ship_Keys(state, SHIP_TYPE_TRANSPORT) == std::vector{second, first}));
+    DOCTEST_CHECK(HACCESS::Selected_Fleet_Ship_Keys(state, SHIP_TYPE_OUTPOST).empty());
+    DOCTEST_CHECK((HACCESS::Selected_Stack_Ship_Keys(state, 0) == std::vector{second, first}));
+
+    // Selection does not apply action-specific ship status rules.
+    state.ships.at(second).status = 3;
+    DOCTEST_CHECK((HACCESS::Selected_Fleet_Ship_Keys(state, SHIP_TYPE_TRANSPORT) == std::vector{second, first}));
+    DOCTEST_CHECK((HACCESS::Selected_Stack_Ship_Keys(state, 0) == std::vector{second, first}));
+
+    DOCTEST_CHECK(HACCESS::Selected_Stack_Ship_Keys(state, 1).empty());
+    DOCTEST_CHECK(HACCESS::Selected_Stack_Ship_Keys(state, 2).empty());
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "big fleet icons do not select a ship that reused the original row") {
+    TEST_FLEETPOP::Reset_(state);
+    const game::id_ship selected{90000};
+    state.next_ship_id = 90003;
+    test_ships::Rows(state).Set_Key_At_Row(0, selected);
+    test_ships::Rows(state).Set_Key_At_Row(1, game::id_ship{90001});
+    s_big_icon icon{};
+    icon.selected = 1;
+    icon.ship_key = selected;
+    test::s_saved_value saved_icons{MOX::fltscrn_big_icon};
+    test::s_saved_value saved_count{MOX::n_fltscrn_big_icons};
+    MOX::fltscrn_big_icon = &icon;
+    MOX::n_fltscrn_big_icons = 1;
+
+    test_ships::Rows(state).Swap_Rows(0, 1);
+    DOCTEST_CHECK(FLT1::First_Selected_Ship(state) == selected);
+    DOCTEST_CHECK(FLT1::Count_Selected_Ships(state) == 1);
+    state.ships.at(selected).status = 3;
+    DOCTEST_CHECK(FLT1::First_Selected_Ship(state) == selected);
+    DOCTEST_CHECK(FLT1::Count_Selected_Ships(state) == 1);
+    state.ships.at(selected).owner = game::owner_slot{1};
+    DOCTEST_CHECK(FLT1::Count_Selected_Ships(state) == 0);
+    test_ships::Rows(state).Set_Key_At_Row(1, game::id_ship{90002});
+    DOCTEST_CHECK(FLT1::First_Selected_Ship(state) == game::NO_SHIP);
+    DOCTEST_CHECK(FLT1::Count_Selected_Ships(state) == 0);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet focus follows its original ship through a stack rebuild") {
+    TEST_FLEETPOP::Reset_(state);
+    const game::id_ship original{90000}, other{90001};
+    ship_slots::Resize(state, 2);
+    state.next_ship_id = 90003;
+    test_ships::Rows(state).Set_Key_At_Row(0, original);
+    test_ships::Rows(state).Set_Key_At_Row(1, other);
+    test::s_saved_value saved_count{MOX::fleet_box.count};
+    test::s_saved_value saved_icon{MOX::fleet_movement_icon[0]};
+    MOX::fleet_box.count = 1;
+    MOX::fleet_movement_icon[0].ship_node_idx = 0;
+    ships[1].x = 10;
+    SHIPSTAK::Find_Ship_Stacks(state);
+    const auto focus = HACCESS::Fleet_Movement_Ship_Key(state, 0);
+    DOCTEST_REQUIRE(focus == original);
+
+    test_ships::Rows(state).Swap_Rows(0, 1);
+    SHIPSTAK::Find_Ship_Stacks(state);
+    DOCTEST_CHECK(HACCESS::Fleet_Movement_Ship_Key(state, 0) == other);
+    DOCTEST_CHECK(HACCESS::Ship_Stack_From_Ship_Key(state, focus) == 1);
+    test_ships::Rows(state).Set_Key_At_Row(1, game::id_ship{90002});
+    DOCTEST_CHECK(HACCESS::Ship_Stack_From_Ship_Key(state, focus) == -1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "build outpost button rejects invalid direct-star boundaries") {
-    TEST_FLEETPOP::Reset_();
+    TEST_FLEETPOP::Reset_(state);
 
     const int16_t invalid_locations[] = {
-        MOX::NUM_STARS,
+        static_cast<int16_t>(state.stars.size()),
         static_cast<int16_t>(MAX_STARS),
         static_cast<int16_t>(SHIP_LOCATION_MOVING_OFFSET - 1),
     };
 
     for (int16_t location : invalid_locations) {
-        TEST_FLEETPOP::Reset_();
-        MOX::ship[0].location = location;
+        TEST_FLEETPOP::Reset_(state);
+        ships[0].position = legacy_world::Location_From_Slot(game::e_ship_location::at_star, location, std::ssize(state.stars));
 
         DOCTEST_CAPTURE(location);
-        DOCTEST_CHECK(FLEETPOP::Set_Build_Outpost_Button_Flag(1) == 0);
+        DOCTEST_CHECK(FLEETPOP::Set_Build_Outpost_Button_Flag(state, 1) == 0);
     }
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet en route does not expose build outpost button") {
-    TEST_FLEETPOP::Reset_();
-    MOX::ship[0].location =
-        static_cast<int16_t>(SHIP_LOCATION_WORMHOLE_OFFSET + 1);
+    TEST_FLEETPOP::Reset_(state);
+    ships[0].position = {game::e_ship_location::in_wormhole, game::id_star{1}};
 
-    DOCTEST_CHECK(FLEETPOP::Set_Build_Outpost_Button_Flag(1) == 0);
+    DOCTEST_CHECK(FLEETPOP::Set_Build_Outpost_Button_Flag(state, 1) == 0);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet navigation is a no-op without ship stacks") {
-    TEST_FLEETPOP::Reset_();
-    MOX::ship_stack_count = 0;
+    TEST_FLEETPOP::Reset_(state);
+    state.ship_stacks = {};
     MOX::small_ship_stack_ptr = -1;
 
-    FLT1::Next_Ship_Icon();
+    FLT1::Next_Ship_Icon(state);
     DOCTEST_CHECK(MOX::small_ship_stack_ptr == -1);
 
-    FLT1::Previous_Ship_Icon();
+    FLT1::Previous_Ship_Icon(state);
     DOCTEST_CHECK(MOX::small_ship_stack_ptr == -1);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet summary counts only ships linked into the visible stack") {
-    TEST_FLEETPOP::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "stack snapshots are world-local and match the whole ship position") {
+    const auto from = *game::Create_Star(state);
+    const auto to = *game::Create_Star(state);
+    state.players[0].traits[TRAIT_OMNISCIENCE] = 1;
+    for (int16_t row = 0; row < 7; ++row) {
+        auto& ship = ships[row];
+        ship.owner = game::owner_slot{0};
+        ship.position = {game::e_ship_location::in_flight, to};
+        ship.x = 10;
+        ship.y = 20;
+        ship.status = 1;
+    }
+    ships[1].position.star_id = from;
+    ships[3].owner = game::owner_slot{1};
+    ships[4].position.kind = game::e_ship_location::at_star;
+    ships[5].x++;
+    ships[6].status = 5;
 
-    MOX::ship_node[0].next_node = 1;
-    MOX::ship_node[1].ship_idx = 1;
-    MOX::ship_node[1].next_node = -1;
+    SHIPSTAK::Find_Ship_Stacks(state);
+    DOCTEST_REQUIRE(state.ship_stacks.Count() == 5);
+    DOCTEST_CHECK(state.ship_stacks.members.size() == 6);
+    DOCTEST_CHECK(HACCESS::Ship_Stack_From_Ship_Key(state, ships[0].id) == 0);
+    DOCTEST_CHECK(HACCESS::Ship_Stack_From_Ship_Key(state, ships[2].id) == 0);
+    DOCTEST_CHECK(HACCESS::Ship_Stack_From_Ship_Key(state, ships[1].id) == 1);
+    DOCTEST_CHECK(HACCESS::Ship_Stack_From_Ship_Key(state, ships[6].id) == -1);
 
-    MOX::ship[0].d.ship_type = SHIP_TYPE_COMBAT;
-    MOX::ship[0].d.size = SHIP_SIZE_SMALL;
-    MOX::ship[1].d.ship_type = SHIP_TYPE_OUTPOST;
-    MOX::ship[2].d.ship_type = SHIP_TYPE_COLONY;
+    auto detached = std::make_unique<game::s_game_state>();
+    SHIPSTAK::Find_Ship_Stacks(*detached);
+    DOCTEST_CHECK(detached->ship_stacks.Count() == 0);
+    DOCTEST_CHECK(state.ship_stacks.Count() == 5);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "unnamed NPC behind a tagged system icon does not index a roster or node by the tag") {
+    TEST_FLEETPOP::Reset_(state);
+    auto& ship = ships[0];
+    ship.owner = game::owner_slot{MAX_PLAYERS};
+    ship.d.name[0] = '\0';
+    int16_t width = -1;
+    int16_t height = -1;
+    SYS::Measure_System_Ship_Data(state, 0, 0, 0, 0, SHIP_NODE_UI_TAG_BASE, &width, &height);
+    DOCTEST_CHECK(width == 0);
+    DOCTEST_CHECK(height == 4);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "Antares fleet display and combat flags do not require live star lookup") {
+    TEST_FLEETPOP::Reset_(state);
+    auto& ship = ships[0];
+    ship.position = {game::e_ship_location::in_flight, game::NO_STAR, game::e_ship_target::antares};
+    ship.turns_left = 1;
+    int16_t value = -1, position = -1, info = -1;
+    FLEETPOP::Get_Absolute_Location_Scan_Info(state, ship, &value, &position, &info);
+    DOCTEST_CHECK(value == 1);
+    DOCTEST_CHECK(position == game::ANTARES_POSITION);
+    DOCTEST_CHECK(info == 2);
+    ship.position = {game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares};
+    ship.status = 0;
+    ship.d.ship_type = SHIP_TYPE_COMBAT;
+    state.antares_destination.ignore_combat_ships = game::player_bitmap::From_Byte(1);
+    DOCTEST_CHECK(FLEETPOP::Set_Engage_Enemy_Forces_Flag(state, 1) == 1);
+    DOCTEST_CHECK(FLEETPOP::Set_Attack_Antares_Button_Flag(state) == 0);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "colony warning only considers enemy fleets targeting live colony stars") {
+    TEST_FLEETPOP::Reset_(state);
+    auto& ship = ships[0];
+    ship.owner = game::owner_slot{1};
+    ship.status = 1;
+    const auto colony_star = game::Star_Key_At_Slot(state, 1);
+    state.stars.at(colony_star).has_colony = game::player_bitmap::From_Byte(1);
+
+    ship.position = {game::e_ship_location::in_flight, game::NO_STAR, game::e_ship_target::antares};
+    DOCTEST_CHECK_FALSE(HACCESS::Enemy_Ship_Going_To_My_Colony(state));
+    ship.position = game::NO_SHIP_LOCATION;
+    DOCTEST_CHECK_FALSE(HACCESS::Enemy_Ship_Going_To_My_Colony(state));
+    ship.position = {game::e_ship_location::in_flight, game::id_star{90000}};
+    DOCTEST_CHECK_FALSE(HACCESS::Enemy_Ship_Going_To_My_Colony(state));
+    ship.position = {game::e_ship_location::in_flight, colony_star};
+    DOCTEST_CHECK(HACCESS::Enemy_Ship_Going_To_My_Colony(state));
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet summary counts only members of the visible stack") {
+    TEST_FLEETPOP::Reset_(state);
+
+    ships[0].d.ship_type = SHIP_TYPE_COMBAT;
+    ships[0].d.size = SHIP_SIZE_SMALL;
+    ships[1].d.ship_type = SHIP_TYPE_OUTPOST;
+    ships[2].d.ship_type = SHIP_TYPE_COLONY;
+    state.ship_stacks = {};
+    test_ships::Add_Visible_Stack(state, {0, 1});
+    test_ships::Add_Visible_Stack(state, {2});
 
     int16_t total_count;
     int16_t colony_ships_count;
@@ -158,6 +350,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet summary counts only ships linked
     int16_t ship_sizes[SHIP_SIZE_DOOM_STAR + 1];
 
     SYS::N_Ships_By_Type_In_Stack(
+        state,
         0,
         &total_count,
         &colony_ships_count,
@@ -173,118 +366,114 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet summary counts only ships linked
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "Space Scanner uses its independent strategic range") {
-    TEST_FLEETPOP::Reset_();
-    MOX::ship[0].owner = 1;
-    MOX::ship[0].x = 90;
-    MOX::ship[1].owner = 0;
-    MOX::ship[1].status = 0;
-    MOX::ship[1].x = 0;
-    MOX::player[0].tech_applications[TECH_APP_SPACE_SCANNER] =
+    TEST_FLEETPOP::Reset_(state);
+    ships[0].owner = game::owner_slot{1};
+    ships[0].x = 90;
+    ships[1].owner = game::owner_slot{0};
+    ships[1].status = 0;
+    ships[1].x = 0;
+    state.players[0].tech_applications[TECH_APP_SPACE_SCANNER] =
         TECH_RESEARCH_STATUS_RESEARCHED;
     SHIPSTAK::scan_bonus.no_scanner = 2;
     SHIPSTAK::scan_bonus.space_scanner = 3;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Find_Ship_Stacks(state);
 
-    DOCTEST_CHECK(MOX::ship_stack_count == 1);
-    DOCTEST_CHECK(MOX::ship_stack_start[0] == 0);
+    DOCTEST_CHECK(HACCESS::Ship_Stack_From_Ship_Key(state, ships[0].id) == 0);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "maximum strategic scan bonuses do not wrap negative") {
-    TEST_FLEETPOP::Reset_();
-    MOX::ship[0].owner = 1;
-    MOX::ship[0].x = 90;
-    MOX::ship[1].owner = 0;
-    MOX::ship[1].status = 0;
-    MOX::ship[1].x = 0;
+    TEST_FLEETPOP::Reset_(state);
+    ships[0].owner = game::owner_slot{1};
+    ships[0].x = 90;
+    ships[1].owner = game::owner_slot{0};
+    ships[1].status = 0;
+    ships[1].x = 0;
     struct_::Set_Bit_Field(
-        MOX::ship[1].d.special_device_flags, SPECIAL_BATTLE_SCANNER);
+        ships[1].d.special_device_flags, SPECIAL_BATTLE_SCANNER);
     SHIPSTAK::scan_bonus.no_scanner = 127;
     SHIPSTAK::scan_bonus.battle_scanner = 32767;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Find_Ship_Stacks(state);
 
-    DOCTEST_CHECK(MOX::ship_stack_count == 1);
-    DOCTEST_CHECK(MOX::ship_stack_start[0] == 0);
+    DOCTEST_CHECK(HACCESS::Ship_Stack_From_Ship_Key(state, ships[0].id) == 0);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "configured planet proximity determines same-location detection") {
-    TEST_FLEETPOP::Reset_();
-    MOX::NUM_SHIPS = 1;
-    MOX::NUM_COLONIES = 1;
-    MOX::ship[0].owner = 1;
-    MOX::colony[0].owner = 0;
-    MOX::colony[0].planet = 0;
-    MOX::planet[0].star_index = 0;
-    MOX::star[0].x = 0;
-    MOX::star[0].y = 0;
-    MOX::player[1].traits[TRAIT_STEALTHY_SHIPS] = 1;
+    TEST_FLEETPOP::Reset_(state);
+    ship_slots::Resize(state, 1);
+    ships[0].owner = game::owner_slot{1};
+    test_colonies::Record(0, state).owner = legacy_world::Decode_Player_Slot(0);
+    test_colonies::Record(0, state).planet_id = game::id_planet{0};
+    test_planets::Record(0, state).star_id = game::id_star{static_cast<uint32_t>(0)};
+    test_stars::Record(0, state).x = 0;
+    test_stars::Record(0, state).y = 0;
+    state.players[1].traits[TRAIT_STEALTHY_SHIPS] = 1;
     SHIPSTAK::scan_bonus.planet = 9;
     SHIPSTAK::stealth_bonus.stealthy_ships = 10;
     SHIPSTAK::stealth_bonus.stealth_field = 0;
     SHIPSTAK::stealth_bonus.cloaking_device = 0;
     SHIPSTAK::stealth_bonus.phasing_cloak = 0;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Find_Ship_Stacks(state);
 
-    DOCTEST_CHECK(MOX::ship_stack_count == 0);
+    DOCTEST_CHECK(state.ship_stacks.Count() == 0);
 
-    TEST_FLEETPOP::Reset_();
-    MOX::NUM_SHIPS = 1;
-    MOX::NUM_COLONIES = 1;
-    MOX::ship[0].owner = 1;
-    MOX::colony[0].owner = 0;
-    MOX::colony[0].planet = 0;
-    MOX::planet[0].star_index = 0;
-    MOX::star[0].x = 0;
-    MOX::star[0].y = 0;
-    MOX::player[1].traits[TRAIT_STEALTHY_SHIPS] = 1;
+    TEST_FLEETPOP::Reset_(state);
+    ship_slots::Resize(state, 1);
+    ships[0].owner = game::owner_slot{1};
+    test_colonies::Record(0, state).owner = legacy_world::Decode_Player_Slot(0);
+    test_colonies::Record(0, state).planet_id = game::id_planet{0};
+    test_planets::Record(0, state).star_id = game::id_star{static_cast<uint32_t>(0)};
+    test_stars::Record(0, state).x = 0;
+    test_stars::Record(0, state).y = 0;
+    state.players[1].traits[TRAIT_STEALTHY_SHIPS] = 1;
     SHIPSTAK::scan_bonus.planet = 10;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Find_Ship_Stacks(state);
 
-    DOCTEST_CHECK(MOX::ship_stack_count == 1);
+    DOCTEST_CHECK(state.ship_stacks.Count() == 1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "configured fleet proximity determines same-location detection") {
-    TEST_FLEETPOP::Reset_();
-    MOX::ship[0].owner = 1;
-    MOX::ship[1].owner = 0;
-    MOX::ship[1].status = 0;
-    MOX::player[1].traits[TRAIT_STEALTHY_SHIPS] = 1;
+    TEST_FLEETPOP::Reset_(state);
+    ships[0].owner = game::owner_slot{1};
+    ships[1].owner = game::owner_slot{0};
+    ships[1].status = 0;
+    state.players[1].traits[TRAIT_STEALTHY_SHIPS] = 1;
     SHIPSTAK::scan_bonus.fleet = 9;
     SHIPSTAK::stealth_bonus.stealthy_ships = 10;
     SHIPSTAK::stealth_bonus.stealth_field = 0;
     SHIPSTAK::stealth_bonus.cloaking_device = 0;
     SHIPSTAK::stealth_bonus.phasing_cloak = 0;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Find_Ship_Stacks(state);
 
-    DOCTEST_CHECK(MOX::ship_stack_count == 0);
+    DOCTEST_CHECK(HACCESS::Ship_Stack_From_Ship_Key(state, ships[0].id) == -1);
 
-    TEST_FLEETPOP::Reset_();
-    MOX::ship[0].owner = 1;
-    MOX::ship[1].owner = 0;
-    MOX::ship[1].status = 0;
-    MOX::player[1].traits[TRAIT_STEALTHY_SHIPS] = 1;
+    TEST_FLEETPOP::Reset_(state);
+    ships[0].owner = game::owner_slot{1};
+    ships[1].owner = game::owner_slot{0};
+    ships[1].status = 0;
+    state.players[1].traits[TRAIT_STEALTHY_SHIPS] = 1;
     SHIPSTAK::scan_bonus.fleet = 10;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Find_Ship_Stacks(state);
 
-    DOCTEST_CHECK(MOX::ship_stack_count == 1);
+    DOCTEST_CHECK(HACCESS::Ship_Stack_From_Ship_Key(state, ships[0].id) == 0);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "race_tech retains size penalty for zero-value stealth device") {
-    TEST_FLEETPOP::Reset_();
-    MOX::ship[0].owner = 1;
-    MOX::ship[0].status = 1;
-    MOX::ship[0].x = 90;
-    MOX::ship[0].d.size = SHIP_SIZE_MEDIUM;
+    TEST_FLEETPOP::Reset_(state);
+    ships[0].owner = game::owner_slot{1};
+    ships[0].status = 1;
+    ships[0].x = 90;
+    ships[0].d.size = SHIP_SIZE_MEDIUM;
     struct_::Set_Bit_Field(
-        MOX::ship[0].d.special_device_flags, SPECIAL_STEALTH_FIELD);
-    MOX::ship[1].owner = 0;
-    MOX::ship[1].status = 0;
-    MOX::ship[1].x = 0;
+        ships[0].d.special_device_flags, SPECIAL_STEALTH_FIELD);
+    ships[1].owner = game::owner_slot{0};
+    ships[1].status = 0;
+    ships[1].x = 0;
     SHIPSTAK::scan_bonus.no_scanner = 2;
     SHIPSTAK::stealth_bonus.stealth_field = 0;
     SHIPSTAK::stealth_bonus.cloaking_device = 0;
@@ -292,25 +481,24 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "race_tech retains size penalty for zer
     SHIPSTAK::stealth_size_penalty =
         SHIPSTAK::e_stealth_size_penalty::race_tech;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Find_Ship_Stacks(state);
 
-    DOCTEST_CHECK(MOX::ship_stack_count == 1);
-    DOCTEST_CHECK(MOX::ship_stack_start[0] == 0);
+    DOCTEST_CHECK(HACCESS::Ship_Stack_From_Ship_Key(state, ships[0].id) == 0);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "race_tech retains size penalty when device bonuses cancel") {
-    TEST_FLEETPOP::Reset_();
-    MOX::ship[0].owner = 1;
-    MOX::ship[0].status = 1;
-    MOX::ship[0].x = 90;
-    MOX::ship[0].d.size = SHIP_SIZE_MEDIUM;
+    TEST_FLEETPOP::Reset_(state);
+    ships[0].owner = game::owner_slot{1};
+    ships[0].status = 1;
+    ships[0].x = 90;
+    ships[0].d.size = SHIP_SIZE_MEDIUM;
     struct_::Set_Bit_Field(
-        MOX::ship[0].d.special_device_flags, SPECIAL_STEALTH_FIELD);
+        ships[0].d.special_device_flags, SPECIAL_STEALTH_FIELD);
     struct_::Set_Bit_Field(
-        MOX::ship[0].d.special_device_flags, SPECIAL_CLOAKING_DEVICE);
-    MOX::ship[1].owner = 0;
-    MOX::ship[1].status = 0;
-    MOX::ship[1].x = 0;
+        ships[0].d.special_device_flags, SPECIAL_CLOAKING_DEVICE);
+    ships[1].owner = game::owner_slot{0};
+    ships[1].status = 0;
+    ships[1].x = 0;
     SHIPSTAK::scan_bonus.no_scanner = 2;
     SHIPSTAK::stealth_bonus.stealth_field = 25;
     SHIPSTAK::stealth_bonus.cloaking_device = -25;
@@ -318,8 +506,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "race_tech retains size penalty when de
     SHIPSTAK::stealth_size_penalty =
         SHIPSTAK::e_stealth_size_penalty::race_tech;
 
-    SHIPSTAK::Remove_Non_Detected_Ships();
+    SHIPSTAK::Find_Ship_Stacks(state);
 
-    DOCTEST_CHECK(MOX::ship_stack_count == 1);
-    DOCTEST_CHECK(MOX::ship_stack_start[0] == 0);
+    DOCTEST_CHECK(HACCESS::Ship_Stack_From_Ship_Key(state, ships[0].id) == 0);
 }

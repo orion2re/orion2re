@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "legacy_ids.h"
 
 #if defined(ORION2RE_ENABLE_DEBUG_OVERLAY)
 #include <imgui.h>
@@ -22,8 +23,8 @@ namespace debug_game_editors {
             bool open;
             bool focus_requested;
             bool discard_requested;
-            int16_t index;
-            int16_t pending_index;
+            game::id_planet index = game::NO_PLANET;
+            game::id_planet pending_index = game::NO_PLANET;
             s_planet_data baseline;
             s_planet_data draft;
         };
@@ -31,21 +32,20 @@ namespace debug_game_editors {
         s_star_editor_state g_star_editor = {};
         s_planet_editor_state g_planet_editor = {};
         int16_t g_pending_planet_operation = -1;
-        int16_t g_pending_planet_source = -1;
+        game::id_planet g_pending_planet_source = game::NO_PLANET;
         int16_t g_pending_planet_star = -1;
         int16_t g_pending_planet_orbit = -1;
         int8_t g_pending_colony_player = -1;
         bool g_planet_operation_popup_requested = false;
         const char* g_planet_operation_status = nullptr;
 
-        bool Valid_Star(int16_t index) {
-            return MOX::star != nullptr && index >= 0 &&
-                index < std::clamp<int16_t>(MOX::NUM_STARS, 0, MAX_STARS);
+        bool Valid_Star(const game::s_game_state& world, int16_t index) {
+            return index >= 0 &&
+                index < std::clamp<int16_t>(std::ssize(world.stars), 0, MAX_STARS);
         }
 
-        bool Valid_Planet(int16_t index) {
-            return MOX::planet != nullptr && index >= 0 &&
-                index < std::clamp<int16_t>(MOX::planet_count, 0, MAX_PLANETS);
+        bool Valid_Planet(const game::s_game_state& world, game::id_planet index) {
+            return world.planets.contains(index);
         }
 
         void Request_Redraw() {
@@ -55,93 +55,71 @@ namespace debug_game_editors {
             video::Set_Refresh_Stencil();
         }
 
-        void Request_Relationship_Refresh() {
-            COLCALC::Compute_All_Star_Colony_Stuff();
-            MAINSCR::Update_Star_Owners();
+        void Request_Relationship_Refresh(game::s_game_state& world) {
+            COLCALC::Compute_All_Star_Colony_Stuff(world);
+            MAINSCR::Update_Star_Owners(world);
             Request_Redraw();
         }
 
-        e_planet_operation_result Create_Colony(int16_t planet_index, int8_t player_index) {
-            const int16_t player_count = std::clamp<int16_t>(MOX::NUM_PLAYERS, 0, MAX_PLAYERS);
-            if (!Valid_Planet(planet_index) || MOX::colony == nullptr ||
+        e_planet_operation_result Create_Colony(game::s_game& owner, game::id_planet planet_index, int8_t player_index) {
+            auto& world = owner.world;
+            const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
+            if (!Valid_Planet(world, planet_index) ||
                 player_index < 0 || player_index >= player_count) {
                 return PLANET_OPERATION_INVALID_RELATION;
             }
 
-            s_planet_data& planet = MOX::planet[planet_index];
-            if (planet.planet_type != PLANET_TYPE_PLANET || planet.colony_index != -1 ||
-                !Valid_Star(planet.star_index) || planet.orbit < 0 || planet.orbit >= 5 ||
-                MOX::star[planet.star_index].planet_index[planet.orbit] != planet_index) {
+            s_planet_data& planet = world.planets.at(planet_index);
+            if (planet.planet_type != PLANET_TYPE_PLANET || planet.colony_id != game::NO_COLONY ||
+                !Valid_Star(world, game::Star_Slot(world, planet.star_id)) || planet.orbit < 0 || planet.orbit >= 5 ||
+                world.stars.at(planet.star_id).orbit_planet_ids[planet.orbit] != planet_index) {
                 return PLANET_OPERATION_INVALID_RELATION;
             }
 
-            const int16_t colony_count = std::clamp<int16_t>(MOX::NUM_COLONIES, 0, MAX_COLONIES);
-            int16_t colony_index = -1;
-            for (int16_t index = 0; index < MAX_COLONIES; ++index) {
-                if (MOX::colony[index].allocated_to == player_index) {
-                    const bool free = index >= colony_count || MOX::colony[index].planet == -1;
-                    if (!free) {
-                        return PLANET_OPERATION_INVALID_RELATION;
-                    }
-                    colony_index = index;
-                    break;
-                }
-            }
-            if (colony_index < 0) {
-                for (int16_t index = 0; index < MAX_COLONIES; ++index) {
-                    if (index >= colony_count || MOX::colony[index].planet == -1) {
-                        colony_index = index;
-                        break;
-                    }
-                }
-            }
-            if (colony_index < 0) {
+            if (world.colonies.size() >= MAX_COLONIES) {
                 return PLANET_OPERATION_NO_COLONY_CAPACITY;
             }
 
-            const int8_t previous_allocation = MOX::colony[colony_index].allocated_to;
-            MOX::colony[colony_index].allocated_to = player_index;
-            COLONIZE::Make_New_Colony(planet_index, player_index);
-            if (planet.colony_index != colony_index ||
-                MOX::colony[colony_index].planet != planet_index ||
-                MOX::colony[colony_index].owner != player_index) {
-                MOX::colony[colony_index].allocated_to = previous_allocation;
+            COLONIZE::Make_Debug_Colony(owner, planet_index, legacy_world::Decode_Player_Slot(player_index));
+            const auto colony = world.colonies.find(planet.colony_id);
+            if (colony == world.colonies.end() || colony->second.planet_id != planet_index ||
+                legacy_world::Encode_Player_Slot(colony->second.owner) != player_index) {
                 return PLANET_OPERATION_INVALID_RELATION;
             }
 
-            Request_Relationship_Refresh();
+            Request_Relationship_Refresh(world);
             return PLANET_OPERATION_OK;
         }
 
-        bool Planet_In_Reports(int16_t planet_index) {
-            const int16_t count = std::clamp<int16_t>(REPORT::n_reports, 0, MAX_REPORTS);
+        bool Planet_In_Reports(const game::s_game_state& state, game::id_planet planet_index) {
+            const int16_t count = std::clamp<int16_t>(state.report_count, 0, MAX_REPORTS);
             for (int16_t index = 0; index < count; ++index) {
-                const s_report& report = REPORT::reports[index];
-                if (((report.type == 1 || report.type == 2) && report.action == 1 &&
-                        ((report.type == 1 && report.d.sabotage.planet_idx == planet_index) ||
-                            (report.type == 2 && report.d.enemy_sabotage.planet_idx == planet_index))) ||
-                    (report.type == 3 && report.d.artifacts.planet_idx == planet_index)) {
+                const auto& report = state.reports[index];
+                if (std::visit([&](const auto& payload) {
+                        if constexpr (requires { payload.planet_id; }) return payload.planet_id == planet_index;
+                        else return false;
+                    }, report.payload)) {
                     return true;
                 }
             }
             return false;
         }
 
-        bool Planet_In_Messages(int16_t planet_index) {
-            const int16_t player_count = std::clamp<int16_t>(MOX::NUM_PLAYERS, 0, MAX_PLAYERS);
+        bool Planet_In_Messages(const game::s_game_state& world, game::id_planet planet_index) {
+            const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             for (int16_t player = 0; player < player_count; ++player) {
-                const int32_t first = MSG_::first_msg[player];
-                int32_t count = std::min<int32_t>(MSG_::n_msgs[player], MSG_::max_msgs[player]);
+                const int32_t first = world.first_message[player];
+                int32_t count = std::min<int32_t>(world.message_count[player], world.message_capacity[player]);
                 if (first < 0 || first >= MAX_MESSAGES) {
                     continue;
                 }
                 count = std::clamp<int32_t>(count, 0, MAX_MESSAGES - first);
                 for (int32_t offset = 0; offset < count; ++offset) {
-                    const s_MSG& message = MSG_::msgs[first + offset];
+                    const auto message = world.messages[first + offset].View();
                     if ((message.msg_type == MSG_TYPE_COLONY &&
-                            message.u.colony.planet_idx == planet_index) ||
+                            message.u.colony.planet_id.get() == planet_index) ||
                         (message.msg_type == MSG_TYPE_LOST_COLONY &&
-                            message.u.lost_colony.planet_idx == planet_index)) {
+                            message.u.lost_colony.planet_id.get() == planet_index)) {
                         return true;
                     }
                 }
@@ -149,12 +127,12 @@ namespace debug_game_editors {
             return false;
         }
 
-        bool Planet_Has_External_Reference(int16_t planet_index) {
-            const int16_t star_count = std::clamp<int16_t>(MOX::NUM_STARS, 0, MAX_STARS);
+        bool Planet_Has_External_Reference(const game::s_game_state& world, game::id_planet planet_index) {
+            const int16_t star_count = std::clamp<int16_t>(std::ssize(world.stars), 0, MAX_STARS);
             int32_t star_reference_count = 0;
             for (int16_t star = 0; star < star_count; ++star) {
                 for (int16_t orbit = 0; orbit < 5; ++orbit) {
-                    if (MOX::star[star].planet_index[orbit] == planet_index) {
+                    if (world.stars.at(game::Star_Key_At_Slot(world, star)).orbit_planet_ids[orbit] == planet_index) {
                         ++star_reference_count;
                     }
                 }
@@ -163,54 +141,56 @@ namespace debug_game_editors {
                 return true;
             }
 
-            const int16_t player_count = std::clamp<int16_t>(MOX::NUM_PLAYERS, 0, MAX_PLAYERS);
+            const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             for (int16_t player = 0; player < player_count; ++player) {
-                const s_player& data = MOX::player[player];
-                if (data.home_planet_id == planet_index || data.sneak_attack_planet == planet_index) {
+                const s_player& data = world.players[player];
+                const auto id = planet_index;
+                if (data.home_planet_id == id || data.sneak_attack_planet == id) {
                     return true;
                 }
                 for (int16_t other = 0; other < player_count; ++other) {
-                    if (data.opportunity_planet_num[other] == planet_index) {
+                    if (data.opportunity_planet_id[other] == id) {
                         return true;
                     }
                 }
-                for (const s_settler_info& settler : data.settlers) {
-                    if (settler.val != 0 && SETTLER::Get_Dest_Planet(settler.val) == planet_index) {
+                const int freight_count = std::clamp<int>(data.settlers_freighted, 0, MAX_FREIGHTED_SETTLERS);
+                for (int i = 0; i < freight_count; ++i) {
+                    if (data.settlers[i].destination == planet_index) {
                         return true;
                     }
                 }
             }
 
-            const int16_t colony_count = std::clamp<int16_t>(MOX::NUM_COLONIES, 0, MAX_COLONIES);
-            for (int16_t colony = 0; colony < colony_count; ++colony) {
-                if (MOX::colony[colony].planet == planet_index) {
+            for (const auto& [id, colony] : world.colonies) {
+                if (colony.planet_id == planet_index) {
                     return true;
                 }
             }
 
-            if (NETMOX::net.combat_planet_id == planet_index) {
+            if (NETMOX::net.combat_planet_id.get() == planet_index) {
                 return true;
             }
             for (const s_net_player_info& info : NETMOX::net.player_net_info) {
-                if (info.combat_planet_id == planet_index) {
+                if (info.combat_planet_id.get() == planet_index) {
                     return true;
                 }
             }
             if (NETMOX::net.combat_results_data != nullptr) {
                 const s_battle_results& results = *NETMOX::net.combat_results_data;
-                if (results.planet_id == planet_index ||
-                    results.player_info.combat_planet_id == planet_index ||
-                    results.info.captured_tech_planet_id == planet_index) {
+                if (results.planet_id.get() == planet_index ||
+                    results.player_info.combat_planet_id.get() == planet_index ||
+                    results.info.captured_tech_planet_id.get() == planet_index) {
                     return true;
                 }
             }
-            return Planet_In_Reports(planet_index) || Planet_In_Messages(planet_index);
-        }
-
-        void Initialize_Unused_Planet(s_planet_data* planet) {
-            memset(planet, 0, sizeof(*planet));
-            planet->colony_index = -1;
-            planet->star_index = -1;
+            for (const auto& event : world.events.records) {
+                if (event.status != 0 && event.status != 3 && event.planet_target == planet_index) return true;
+            }
+            for (int i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
+                if (world.ship_slots[i] == ::game::NO_SHIP) continue;
+                if (ship_slots::At(world, i).status < 3 && ship_slots::At(world, i).colonization_target == planet_index) return true;
+            }
+            return Planet_In_Reports(world, planet_index) || Planet_In_Messages(world, planet_index);
         }
 
         bool Input_S8(const char* label, int8_t* value) {
@@ -235,17 +215,17 @@ namespace debug_game_editors {
             }
         }
 
-        void Player_State(s_star_data& star) {
+        void Player_State(const game::s_game_state& world, s_star_data& star) {
             if (!ImGui::CollapsingHeader("Player bitmaps")) {
                 return;
             }
 
-            const int16_t player_count = std::clamp<int16_t>(MOX::NUM_PLAYERS, 0, MAX_PLAYERS);
+            const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             for (int16_t player = 0; player < player_count; ++player) {
                 ImGui::PushID((int32_t)player);
                 char player_name[16];
-                if (MOX::player != nullptr) {
-                    strlcpy(player_name, MOX::player[player].race_name, sizeof(player_name));
+                if (world.players.data() != nullptr) {
+                    strlcpy(player_name, world.players[player].race_name, sizeof(player_name));
                 } else {
                     strlcpy(player_name, "Player", sizeof(player_name));
                 }
@@ -262,35 +242,44 @@ namespace debug_game_editors {
                     debug_game_widgets::Player_Bit("Has subspace", &star.has_subspace, player);
                     debug_game_widgets::Player_Bit("Has stargate", &star.has_stargate, player);
                     debug_game_widgets::Player_Bit("Has jumpgate", &star.has_jumpgate, player);
+                    debug_game_widgets::Player_Bit("Stage point", &star.is_stagepoint, player);
                     debug_game_widgets::Player_Bit("Has Artemis net", &star.has_artemis_net, player);
                     debug_game_widgets::Player_Bit(
                         "Has dimensional portal", &star.has_dimensional_portal, player);
                     ImGui::SeparatorText("Details");
                     Input_S8("Last planet selected", &star.last_planet_selected[player]);
-                    debug_game_widgets::Player_Bitmap("Blockaded by", &star.blockaded_by[player]);
-                    debug_game_widgets::Officer_Reference("Officer", &star.officer_index[player]);
-                    debug_game_widgets::Star_Reference("Relocate ships to", &star.relocate_ship_to[player]);
-                    debug_game_widgets::Player_Reference("Surrender to", &star.surrender_to[player]);
+                    debug_game_widgets::Player_Bitmap(world, "Blockaded by", &star.blockaded_by[player]);
+                    debug_game_widgets::Officer_Reference(world, "Officer", &star.officer_id[player]);
+                    debug_game_widgets::Star_Reference(world, "Relocate ships to", &star.relocate_ship_to[player]);
+                    auto& surrender = star.surrender_to[player];
+                    auto recipient = surrender.recipient;
+                    if (debug_game_widgets::Player_Reference(world, "Surrender to", &recipient)) {
+                        using order = game::star_surrender_order;
+                        surrender = recipient == game::NO_PLAYER ? order::None()
+                            : surrender.state == order::kind::proposed ? order::Proposal(recipient) : order::To(recipient);
+                    }
+                    if (surrender.state == game::star_surrender_order::kind::proposed) {
+                        ImGui::TextUnformatted("Combat proposal awaiting AI review");
+                    }
                     ImGui::TreePop();
                 }
                 ImGui::PopID();
             }
         }
 
-        void Draw_Star_Form(s_star_data& star) {
+        void Draw_Star_Form(const game::s_game_state& world, s_star_data& star) {
             ImGui::InputText("Name", star.name, sizeof(star.name));
             Input_S16("X", &star.x);
             Input_S16("Y", &star.y);
             debug_game_widgets::Enum("Size", &star.size, k_star_sizes, 3);
-            debug_game_widgets::Player_Reference("Owner", &star.owner, true, true);
+            debug_game_widgets::Player_Reference(world, "Owner", &star.owner, true, true);
             debug_game_widgets::Enum("Picture type", &star.pict_type, k_picture_types, 3);
             debug_game_widgets::Enum(
                 "Spectral class", &star.spectral_class, MOX::spectral_class_string, STAR_CLASS_COUNT);
             debug_game_widgets::Enum(
                 "System special", &star.system_special, MOX::planet_special_string, SYSTEM_SPECIAL_COUNT);
-            debug_game_widgets::Star_Reference("Wormhole destination", &star.wormhole_star_id);
-            debug_game_widgets::Player_Reference("Colonize player", &star.colonize_player);
-            Boolean_Byte("Stage point", &star.is_stagepoint);
+            debug_game_widgets::Star_Reference(world, "Wormhole destination", &star.wormhole_star_id);
+            debug_game_widgets::Player_Reference(world, "Colonize player", &star.colonize_player);
             Boolean_Byte("In nebula", &star.in_nebula);
             Boolean_Byte("Artifacts gave application", &star.artifacts_gave_app);
 
@@ -308,19 +297,21 @@ namespace debug_game_editors {
                     char label[24];
                     snprintf(label, sizeof(label), "Orbit %d", orbit + 1);
                     ImGui::BeginDisabled();
-                    debug_game_widgets::Planet_Reference(label, &star.planet_index[orbit]);
+                    const auto id = star.orbit_planet_ids[orbit];
+                    auto selection = id;
+                    debug_game_widgets::Planet_Reference(world, label, &selection);
                     ImGui::EndDisabled();
                     ImGui::SameLine();
-                    if (star.planet_index[orbit] >= 0) {
+                    if (id != game::NO_PLANET) {
                         if (ImGui::SmallButton("Open")) {
-                            Open_Planet(star.planet_index[orbit]);
+                            Open_Planet(world, id);
                         }
                         ImGui::SameLine();
                         ImGui::BeginDisabled(draft_dirty);
                         if (ImGui::SmallButton("Duplicate")) {
                             g_pending_planet_operation = 1;
                             g_planet_operation_popup_requested = true;
-                            g_pending_planet_source = star.planet_index[orbit];
+                            g_pending_planet_source = id;
                             g_pending_planet_star = g_star_editor.index;
                         }
                         ImGui::EndDisabled();
@@ -329,7 +320,7 @@ namespace debug_game_editors {
                         if (ImGui::SmallButton("Add planet")) {
                             g_pending_planet_operation = 0;
                             g_planet_operation_popup_requested = true;
-                            g_pending_planet_source = -1;
+                            g_pending_planet_source = game::NO_PLANET;
                             g_pending_planet_star = g_star_editor.index;
                             g_pending_planet_orbit = (int16_t)orbit;
                         }
@@ -339,16 +330,16 @@ namespace debug_game_editors {
                 }
             }
 
-            Player_State(star);
+            Player_State(world, star);
 
             if (ImGui::CollapsingHeader("Advanced / internal")) {
                 ImGui::TextUnformatted("These fields may be derived or used by runtime bookkeeping.");
-                debug_game_widgets::Star_Reference("Next WFI in list", &star.next_wfi_in_list);
+                debug_game_widgets::Star_Reference(world, "Next WFI in list", &star.next_wfi_in_list);
                 Input_S8("Twinkling 1", &star.twinkling1);
                 Input_S8("Twinkling 2", &star.twinkling2);
                 Input_U8("Unused byte", &star.not_used3);
                 if (ImGui::TreeNode("Black-hole blocked stars")) {
-                    debug_game_widgets::Star_Bitmap(
+                    debug_game_widgets::Star_Bitmap(world,
                         "black_hole_blocks",
                         star.black_hole_blocks,
                         sizeof(star.black_hole_blocks),
@@ -358,38 +349,40 @@ namespace debug_game_editors {
             }
         }
 
-        void Draw_Planet_Form(s_planet_data& planet) {
+        void Draw_Planet_Form(const game::s_game_state& world, s_planet_data& planet) {
             ImGui::TextUnformatted("Relationships are read-only to preserve reciprocal links.");
             const bool draft_dirty = memcmp(
                                          &planet,
                                          &g_planet_editor.baseline,
                                          sizeof(planet)) != 0;
-            const int16_t colony_count = std::clamp<int16_t>(MOX::NUM_COLONIES, 0, MAX_COLONIES);
-            const bool has_colony = MOX::colony != nullptr && planet.colony_index >= 0 &&
-                planet.colony_index < colony_count;
+            const bool has_colony = world.colonies.contains(planet.colony_id);
             if (has_colony) {
                 char race_name[32];
-                const int8_t owner = MOX::colony[planet.colony_index].owner;
-                const int16_t player_count = std::clamp<int16_t>(MOX::NUM_PLAYERS, 0, MAX_PLAYERS);
+                const int8_t owner = legacy_world::Encode_Player_Slot(world.colonies.at(planet.colony_id).owner);
+                const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
                 if (owner >= 0 && owner < player_count) {
-                    HACCESS::Race_Name(owner, race_name, sizeof(race_name));
+                    HACCESS::Race_Name(world, game::owner_slot{static_cast<int>(owner)}, race_name, sizeof(race_name));
                 } else {
                     strlcpy(race_name, "Invalid owner", sizeof(race_name));
                 }
                 ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Colony: %s", race_name);
             }
             ImGui::BeginDisabled();
-            debug_game_widgets::Colony_Reference("Colony", &planet.colony_index);
-            debug_game_widgets::Star_Reference("Star", &planet.star_index);
+            if (planet.colony_id == game::NO_COLONY) {
+                ImGui::TextUnformatted("Colony ID: None");
+            } else {
+                ImGui::Text("Colony ID: %u", planet.colony_id.id);
+            }
+            debug_game_widgets::Star_Reference(world, "Star", &planet.star_id);
             Input_S8("Orbit", &planet.orbit);
             ImGui::EndDisabled();
-            if (Valid_Star(planet.star_index) && ImGui::Button("Open related star")) {
-                Open_Star(planet.star_index);
+            if (Valid_Star(world, game::Star_Slot(world, planet.star_id)) && ImGui::Button("Open related star")) {
+                Open_Star(world, game::Star_Slot(world, planet.star_id));
             }
             if (has_colony) {
                 ImGui::SameLine();
                 if (ImGui::Button("Open colony")) {
-                    Open_Colony(planet.colony_index);
+                    Open_Colony(world, planet.colony_id);
                 }
             } else if (planet.planet_type == PLANET_TYPE_PLANET) {
                 ImGui::SameLine();
@@ -397,8 +390,8 @@ namespace debug_game_editors {
                 if (ImGui::Button("Create colony")) {
                     g_pending_planet_operation = 3;
                     g_pending_planet_source = g_planet_editor.index;
-                    g_pending_colony_player = MOX::PLAYER_NUM >= 0 && MOX::PLAYER_NUM < MOX::NUM_PLAYERS
-                        ? (int8_t)MOX::PLAYER_NUM
+                    g_pending_colony_player = legacy_world::Encode_Player_Slot(MOX::local_player) >= 0 && legacy_world::Encode_Player_Slot(MOX::local_player) < world.player_count
+                        ? (int8_t)legacy_world::Encode_Player_Slot(MOX::local_player)
                         : 0;
                     g_planet_operation_popup_requested = true;
                 }
@@ -436,6 +429,10 @@ namespace debug_game_editors {
         template <typename T>
         bool Dirty(const T& draft, const T& baseline) {
             return memcmp(&draft, &baseline, sizeof(T)) != 0;
+        }
+
+        bool Dirty(const s_star_data& draft, const s_star_data& baseline) {
+            return draft != baseline;
         }
 
         template <typename T>
@@ -487,13 +484,20 @@ namespace debug_game_editors {
             MERGE_STAR_FIELD(has_artemis_net);
             MERGE_STAR_FIELD(has_dimensional_portal);
             MERGE_STAR_FIELD(is_stagepoint);
-            MERGE_STAR_FIELD(officer_index);
-            MERGE_STAR_FIELD(planet_index);
+            MERGE_STAR_FIELD(officer_id);
+            MERGE_STAR_FIELD(orbit_planet_ids);
             MERGE_STAR_FIELD(relocate_ship_to);
             MERGE_STAR_FIELD(twinkling1);
             MERGE_STAR_FIELD(twinkling2);
             MERGE_STAR_FIELD(not_used3);
-            MERGE_STAR_FIELD(surrender_to);
+            if (!std::ranges::equal(draft.surrender_to, baseline.surrender_to)) {
+                if (!std::ranges::equal(live.surrender_to, baseline.surrender_to) &&
+                    !std::ranges::equal(live.surrender_to, draft.surrender_to)) {
+                    valid = false;
+                } else {
+                    std::ranges::copy(draft.surrender_to, merged->surrender_to);
+                }
+            }
             MERGE_STAR_FIELD(in_nebula);
             MERGE_STAR_FIELD(artifacts_gave_app);
 #undef MERGE_STAR_FIELD
@@ -508,8 +512,8 @@ namespace debug_game_editors {
             *merged = live;
             bool valid = true;
 #define MERGE_PLANET_FIELD(field) valid = Merge_Field(baseline.field, draft.field, live.field, &merged->field) && valid
-            MERGE_PLANET_FIELD(colony_index);
-            MERGE_PLANET_FIELD(star_index);
+            MERGE_PLANET_FIELD(colony_id);
+            MERGE_PLANET_FIELD(star_id);
             MERGE_PLANET_FIELD(orbit);
             MERGE_PLANET_FIELD(planet_type);
             MERGE_PLANET_FIELD(size);
@@ -528,15 +532,15 @@ namespace debug_game_editors {
             return valid;
         }
 
-        bool Valid_Player_Reference(int8_t value, bool allow_contested = false) {
+        bool Valid_Player_Reference(const game::s_game_state& world, int8_t value, bool allow_contested = false) {
             if (value == -1 || (allow_contested && value == -2)) {
                 return true;
             }
-            return value >= 0 && value < std::clamp<int16_t>(MOX::NUM_PLAYERS, 0, MAX_PLAYERS);
+            return value >= 0 && value < std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
         }
 
-        bool Validate_Star(const s_star_data& star) {
-            const int16_t player_count = std::clamp<int16_t>(MOX::NUM_PLAYERS, 0, MAX_PLAYERS);
+        bool Validate_Star(const game::s_game_state& world, const s_star_data& star) {
+            const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             bool planet_selections_valid = true;
             for (int16_t player = 0; player < player_count; ++player) {
                 planet_selections_valid = planet_selections_valid &&
@@ -548,8 +552,8 @@ namespace debug_game_editors {
                 star.pict_type >= 0 && star.pict_type < 3 &&
                 star.spectral_class >= 0 && star.spectral_class < STAR_CLASS_COUNT &&
                 star.system_special >= 0 && star.system_special < SYSTEM_SPECIAL_COUNT &&
-                Valid_Player_Reference(star.owner, true) &&
-                Valid_Player_Reference(star.colonize_player);
+                Valid_Player_Reference(world, star.owner.code, true) &&
+                Valid_Player_Reference(world, star.colonize_player.code);
         }
 
         bool Validate_Planet(const s_planet_data& planet) {
@@ -564,30 +568,32 @@ namespace debug_game_editors {
                 planet.planet_special >= 0 && planet.planet_special < SYSTEM_SPECIAL_COUNT;
         }
 
-        void Load_Star(int16_t index) {
+        void Load_Star(const game::s_game_state& world, int16_t index) {
             g_star_editor.index = index;
             g_star_editor.pending_index = -1;
-            g_star_editor.baseline = MOX::star[index];
+            g_star_editor.baseline = world.stars.at(game::Star_Key_At_Slot(world, index));
             g_star_editor.draft = g_star_editor.baseline;
             g_star_editor.open = true;
             g_star_editor.focus_requested = true;
         }
 
-        void Load_Planet(int16_t index) {
+        void Load_Planet(const game::s_game_state& world, game::id_planet index) {
             g_planet_editor.index = index;
-            g_planet_editor.pending_index = -1;
-            g_planet_editor.baseline = MOX::planet[index];
+            g_planet_editor.pending_index = game::NO_PLANET;
+            g_planet_editor.baseline = world.planets.at(index);
             g_planet_editor.draft = g_planet_editor.baseline;
             g_planet_editor.open = true;
             g_planet_editor.focus_requested = true;
         }
 
-        void Draw_Discard_Popup(
+        template <typename Key>
+        void Draw_Discard_Popup(const game::s_game_state& world,
             const char* popup_id,
             bool* discard_requested,
             bool* editor_open,
-            int16_t* pending_index,
-            void (*load_pending)(int16_t)) {
+            Key* pending_index,
+            Key no_selection,
+            void (*load_pending)(const game::s_game_state&, Key)) {
             if (*discard_requested) {
                 ImGui::OpenPopup(popup_id);
                 *discard_requested = false;
@@ -595,17 +601,17 @@ namespace debug_game_editors {
             if (ImGui::BeginPopupModal(popup_id, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
                 ImGui::TextUnformatted("Discard unsaved changes?");
                 if (ImGui::Button("Discard")) {
-                    const int16_t next = *pending_index;
+                    const auto next = *pending_index;
                     ImGui::CloseCurrentPopup();
-                    if (next >= 0) {
-                        load_pending(next);
+                    if (next != no_selection) {
+                        load_pending(world, next);
                     } else {
                         *editor_open = false;
                     }
                 }
                 ImGui::SameLine();
                 if (ImGui::Button("Keep editing")) {
-                    *pending_index = -1;
+                    *pending_index = no_selection;
                     *editor_open = true;
                     ImGui::CloseCurrentPopup();
                 }
@@ -613,11 +619,11 @@ namespace debug_game_editors {
             }
         }
 
-        void Draw_Star_Editor() {
+        void Draw_Star_Editor(game::s_game_state& world) {
             if (!g_star_editor.open) {
                 return;
             }
-            if (!Valid_Star(g_star_editor.index)) {
+            if (!Valid_Star(world, g_star_editor.index)) {
                 g_star_editor.open = false;
                 return;
             }
@@ -631,19 +637,19 @@ namespace debug_game_editors {
             snprintf(title, sizeof(title), "Star Editor [%d]", (int)g_star_editor.index);
             bool open = g_star_editor.open;
             if (ImGui::Begin(title, &open)) {
-                Draw_Star_Form(g_star_editor.draft);
+                Draw_Star_Form(world, g_star_editor.draft);
                 ImGui::Separator();
                 const bool dirty = Dirty(g_star_editor.draft, g_star_editor.baseline);
-                const bool valid = Validate_Star(g_star_editor.draft);
+                const bool valid = Validate_Star(world, g_star_editor.draft);
                 s_star_data merged;
                 const bool mergeable = Merge_Star(
                     g_star_editor.baseline,
                     g_star_editor.draft,
-                    MOX::star[g_star_editor.index],
+                    world.stars.at(game::Star_Key_At_Slot(world, g_star_editor.index)),
                     &merged);
                 ImGui::BeginDisabled(!dirty || !valid || !mergeable);
                 if (ImGui::Button("Save")) {
-                    MOX::star[g_star_editor.index] = merged;
+                    world.stars.at(game::Star_Key_At_Slot(world, g_star_editor.index)) = merged;
                     g_star_editor.baseline = merged;
                     g_star_editor.draft = merged;
                     Request_Redraw();
@@ -662,7 +668,7 @@ namespace debug_game_editors {
                 if (!mergeable) {
                     ImGui::TextUnformatted("Conflict with live game state");
                     if (ImGui::Button("Reload live data")) {
-                        Load_Star(g_star_editor.index);
+                        Load_Star(world, g_star_editor.index);
                     }
                 } else {
                     ImGui::TextUnformatted(!valid ? "Invalid values" : (dirty ? "Unsaved changes" : "No changes"));
@@ -676,15 +682,17 @@ namespace debug_game_editors {
                 open = true;
             }
             g_star_editor.open = open;
-            Draw_Discard_Popup(
+            Draw_Discard_Popup(world,
                 "Discard star changes?",
                 &g_star_editor.discard_requested,
                 &g_star_editor.open,
                 &g_star_editor.pending_index,
+                int16_t{-1},
                 Load_Star);
         }
 
-        void Draw_Planet_Operation_Popup() {
+        void Draw_Planet_Operation_Popup(game::s_game& owner) {
+            auto& world = owner.world;
             if (g_planet_operation_popup_requested) {
                 ImGui::OpenPopup("Confirm planet operation");
                 g_planet_operation_popup_requested = false;
@@ -702,30 +710,30 @@ namespace debug_game_editors {
                                         : "create a colony on this planet"));
                 ImGui::Text("Really %s?", action);
                 if (g_pending_planet_operation == 3) {
-                    debug_game_widgets::Player_Reference(
+                    debug_game_widgets::Player_Reference(world,
                         "Colonize for", &g_pending_colony_player, false);
                 }
                 const bool colony_player_valid = g_pending_planet_operation != 3 ||
-                    (g_pending_colony_player >= 0 && g_pending_colony_player < MOX::NUM_PLAYERS);
+                    (g_pending_colony_player >= 0 && g_pending_colony_player < world.player_count);
                 ImGui::BeginDisabled(!colony_player_valid);
                 if (ImGui::Button("Confirm")) {
-                    int16_t result_planet = -1;
+                    auto result_planet = game::NO_PLANET;
                     e_planet_operation_result result = PLANET_OPERATION_INVALID_RELATION;
                     if (g_pending_planet_operation == 0) {
-                        result = Add_Planet(
+                        result = Add_Planet(world,
                             g_pending_planet_star,
                             g_pending_planet_orbit,
                             &result_planet);
                     } else if (g_pending_planet_operation == 1) {
-                        result = Duplicate_Planet(
+                        result = Duplicate_Planet(world,
                             g_pending_planet_source,
                             g_pending_planet_star,
                             -1,
                             &result_planet);
                     } else if (g_pending_planet_operation == 2) {
-                        result = Delete_Planet(g_pending_planet_source);
+                        result = Delete_Planet(world, g_pending_planet_source);
                     } else {
-                        result = Create_Colony(
+                        result = Create_Colony(owner,
                             g_pending_planet_source,
                             g_pending_colony_player);
                         result_planet = g_pending_planet_source;
@@ -735,13 +743,13 @@ namespace debug_game_editors {
                         if (g_pending_planet_operation == 2) {
                             g_planet_editor.open = false;
                         } else if (g_pending_planet_operation == 3) {
-                            Load_Planet(result_planet);
-                            Open_Colony(MOX::planet[result_planet].colony_index);
+                            Load_Planet(world, result_planet);
+                            Open_Colony(world, world.planets.at(result_planet).colony_id);
                         } else {
-                            Open_Planet(result_planet);
+                            Open_Planet(world, result_planet);
                         }
-                        if (Valid_Star(g_star_editor.index)) {
-                            Load_Star(g_star_editor.index);
+                        if (Valid_Star(world, g_star_editor.index)) {
+                            Load_Star(world, g_star_editor.index);
                         }
                     }
                     g_pending_planet_operation = -1;
@@ -759,11 +767,11 @@ namespace debug_game_editors {
             }
         }
 
-        void Draw_Planet_Editor() {
+        void Draw_Planet_Editor(game::s_game_state& world) {
             if (!g_planet_editor.open) {
                 return;
             }
-            if (!Valid_Planet(g_planet_editor.index)) {
+            if (!Valid_Planet(world, g_planet_editor.index)) {
                 g_planet_editor.open = false;
                 return;
             }
@@ -774,10 +782,10 @@ namespace debug_game_editors {
             }
             ImGui::SetNextWindowSize(ImVec2(315.0f, 410.0f), ImGuiCond_FirstUseEver);
             char title[48];
-            snprintf(title, sizeof(title), "Planet Editor [%d]", (int)g_planet_editor.index);
+            snprintf(title, sizeof(title), "Planet Editor [%u]", g_planet_editor.index.id);
             bool open = g_planet_editor.open;
             if (ImGui::Begin(title, &open)) {
-                Draw_Planet_Form(g_planet_editor.draft);
+                Draw_Planet_Form(world, g_planet_editor.draft);
                 ImGui::Separator();
                 const bool dirty = Dirty(g_planet_editor.draft, g_planet_editor.baseline);
                 const bool valid = Validate_Planet(g_planet_editor.draft);
@@ -785,11 +793,11 @@ namespace debug_game_editors {
                 const bool mergeable = Merge_Planet(
                     g_planet_editor.baseline,
                     g_planet_editor.draft,
-                    MOX::planet[g_planet_editor.index],
+                    world.planets.at(g_planet_editor.index),
                     &merged);
                 ImGui::BeginDisabled(!dirty || !valid || !mergeable);
                 if (ImGui::Button("Save")) {
-                    MOX::planet[g_planet_editor.index] = merged;
+                    world.planets.at(g_planet_editor.index) = merged;
                     g_planet_editor.baseline = merged;
                     g_planet_editor.draft = merged;
                     Request_Redraw();
@@ -798,7 +806,7 @@ namespace debug_game_editors {
                 ImGui::SameLine();
                 if (ImGui::Button("Cancel")) {
                     if (dirty) {
-                        g_planet_editor.pending_index = -1;
+                        g_planet_editor.pending_index = game::NO_PLANET;
                         g_planet_editor.discard_requested = true;
                     } else {
                         open = false;
@@ -808,7 +816,7 @@ namespace debug_game_editors {
                 if (!mergeable) {
                     ImGui::TextUnformatted("Conflict with live game state");
                     if (ImGui::Button("Reload live data")) {
-                        Load_Planet(g_planet_editor.index);
+                        Load_Planet(world, g_planet_editor.index);
                     }
                 } else {
                     ImGui::TextUnformatted(!valid ? "Invalid values" : (dirty ? "Unsaved changes" : "No changes"));
@@ -828,24 +836,25 @@ namespace debug_game_editors {
             ImGui::End();
             const bool dirty = Dirty(g_planet_editor.draft, g_planet_editor.baseline);
             if (!open && dirty) {
-                g_planet_editor.pending_index = -1;
+                g_planet_editor.pending_index = game::NO_PLANET;
                 g_planet_editor.discard_requested = true;
                 open = true;
             }
             g_planet_editor.open = open;
-            Draw_Discard_Popup(
+            Draw_Discard_Popup(world,
                 "Discard planet changes?",
                 &g_planet_editor.discard_requested,
                 &g_planet_editor.open,
                 &g_planet_editor.pending_index,
+                game::NO_PLANET,
                 Load_Planet);
         }
 
         void Draw(const debug_overlay::s_panel_context& context) {
-            (void)context;
-            Draw_Star_Editor();
-            Draw_Planet_Editor();
-            Draw_Planet_Operation_Popup();
+            auto& world = context.owner.world;
+            Draw_Star_Editor(world);
+            Draw_Planet_Editor(world);
+            Draw_Planet_Operation_Popup(context.owner);
             if (g_planet_operation_status != nullptr) {
                 ImGui::SetNextWindowSize(ImVec2(300.0f, 0.0f), ImGuiCond_Appearing);
                 if (ImGui::Begin("Planet operation result")) {
@@ -863,48 +872,43 @@ namespace debug_game_editors {
             Draw);
     } // namespace
 
-    e_planet_operation_result Add_Planet(
+    e_planet_operation_result Add_Planet(game::s_game_state& world,
         int16_t star_index,
         int16_t orbit,
-        int16_t* new_planet_index) {
-        if (!Valid_Star(star_index) || orbit < 0 || orbit >= 5 ||
-            MOX::star[star_index].planet_index[orbit] != -1) {
+        game::id_planet* new_planet_index) {
+        if (!Valid_Star(world, star_index) || orbit < 0 || orbit >= 5 ||
+            world.stars.at(game::Star_Key_At_Slot(world, star_index)).orbit_planet_ids[orbit] != game::NO_PLANET) {
             return PLANET_OPERATION_INVALID_RELATION;
         }
-        if (MOX::planet == nullptr || MOX::planet_count < 0 || MOX::planet_count >= MAX_PLANETS) {
+        if (world.planets.size() >= MAX_PLANETS) {
             return PLANET_OPERATION_NO_CAPACITY;
         }
 
-        const int16_t index = MOX::planet_count;
-        const s_planet_data previous_planet = MOX::planet[index];
-        const int16_t previous_slot = MOX::star[star_index].planet_index[orbit];
-        HOMEGEN::Make_One_Planet(star_index, index, orbit, 0);
-        if (MOX::star[star_index].planet_index[orbit] != index ||
-            MOX::planet[index].star_index != star_index ||
-            MOX::planet[index].orbit != orbit) {
-            MOX::planet[index] = previous_planet;
-            MOX::star[star_index].planet_index[orbit] = previous_slot;
+        const auto planet = HOMEGEN::Make_One_Planet(world, star_index, orbit, 0, MOX::g_galaxy_age);
+        if (game::Star_Slot(world, planet.star_id) != star_index || planet.orbit != orbit) {
             return PLANET_OPERATION_INVALID_RELATION;
         }
-        MOX::planet_count++;
+        const auto id = game::Create_Planet(world, planet);
+        if (!id) return PLANET_OPERATION_NO_CAPACITY;
+        world.stars.at(game::Star_Key_At_Slot(world, star_index)).orbit_planet_ids[orbit] = *id;
         if (new_planet_index != nullptr) {
-            *new_planet_index = index;
+            *new_planet_index = *id;
         }
-        Request_Relationship_Refresh();
+        Request_Relationship_Refresh(world);
         return PLANET_OPERATION_OK;
     }
 
-    e_planet_operation_result Duplicate_Planet(
-        int16_t source_planet_index,
+    e_planet_operation_result Duplicate_Planet(game::s_game_state& world,
+        game::id_planet source_planet_index,
         int16_t target_star_index,
         int16_t orbit,
-        int16_t* new_planet_index) {
-        if (!Valid_Planet(source_planet_index) || !Valid_Star(target_star_index)) {
+        game::id_planet* new_planet_index) {
+        if (!Valid_Planet(world, source_planet_index) || !Valid_Star(world, target_star_index)) {
             return PLANET_OPERATION_INVALID_RELATION;
         }
         if (orbit < 0) {
             for (int16_t candidate = 0; candidate < 5; ++candidate) {
-                if (MOX::star[target_star_index].planet_index[candidate] == -1) {
+                if (world.stars.at(game::Star_Key_At_Slot(world, target_star_index)).orbit_planet_ids[candidate] == game::NO_PLANET) {
                     orbit = candidate;
                     break;
                 }
@@ -913,60 +917,56 @@ namespace debug_game_editors {
         if (orbit < 0 || orbit >= 5) {
             return PLANET_OPERATION_NO_FREE_ORBIT;
         }
-        if (MOX::star[target_star_index].planet_index[orbit] != -1) {
+        if (world.stars.at(game::Star_Key_At_Slot(world, target_star_index)).orbit_planet_ids[orbit] != game::NO_PLANET) {
             return PLANET_OPERATION_INVALID_RELATION;
         }
-        if (MOX::planet_count < 0 || MOX::planet_count >= MAX_PLANETS) {
+        if (world.planets.size() >= MAX_PLANETS) {
             return PLANET_OPERATION_NO_CAPACITY;
         }
 
-        const int16_t index = MOX::planet_count;
-        MOX::planet[index] = MOX::planet[source_planet_index];
-        MOX::planet[index].colony_index = -1;
-        MOX::planet[index].star_index = target_star_index;
-        MOX::planet[index].orbit = (int8_t)orbit;
-        MOX::star[target_star_index].planet_index[orbit] = index;
-        MOX::planet_count++;
+        auto copy = world.planets.at(source_planet_index);
+        copy.colony_id = game::NO_COLONY;
+        copy.star_id = game::Star_Key_At_Slot(world, target_star_index);
+        copy.orbit = static_cast<int8_t>(orbit);
+        const auto id = game::Create_Planet(world, copy);
+        if (!id) return PLANET_OPERATION_NO_CAPACITY;
+        world.stars.at(game::Star_Key_At_Slot(world, target_star_index)).orbit_planet_ids[orbit] = *id;
         if (new_planet_index != nullptr) {
-            *new_planet_index = index;
+            *new_planet_index = *id;
         }
-        Request_Relationship_Refresh();
+        Request_Relationship_Refresh(world);
         return PLANET_OPERATION_OK;
     }
 
-    e_planet_operation_result Delete_Planet(int16_t planet_index) {
-        if (!Valid_Planet(planet_index)) {
+    e_planet_operation_result Delete_Planet(game::s_game_state& world, game::id_planet planet_index) {
+        if (!Valid_Planet(world, planet_index)) {
             return PLANET_OPERATION_INVALID_RELATION;
         }
-        if (planet_index != MOX::planet_count - 1) {
-            return PLANET_OPERATION_NOT_DENSE_TAIL;
-        }
-        const s_planet_data planet = MOX::planet[planet_index];
-        if (planet.colony_index != -1) {
+        const s_planet_data planet = world.planets.at(planet_index);
+        if (planet.colony_id != game::NO_COLONY) {
             return PLANET_OPERATION_HAS_COLONY;
         }
-        if (Planet_Has_External_Reference(planet_index)) {
+        if (Planet_Has_External_Reference(world, planet_index)) {
             return PLANET_OPERATION_IS_REFERENCED;
         }
-        if (!Valid_Star(planet.star_index) || planet.orbit < 0 || planet.orbit >= 5 ||
-            MOX::star[planet.star_index].planet_index[planet.orbit] != planet_index) {
+        if (!Valid_Star(world, game::Star_Slot(world, planet.star_id)) || planet.orbit < 0 || planet.orbit >= 5 ||
+            world.stars.at(planet.star_id).orbit_planet_ids[planet.orbit] != planet_index) {
             return PLANET_OPERATION_INVALID_RELATION;
         }
 
-        MOX::star[planet.star_index].planet_index[planet.orbit] = -1;
-        Initialize_Unused_Planet(&MOX::planet[planet_index]);
-        MOX::planet_count--;
-        struct_::Clear_Bit_Field(PLNTSUM::explored_bitmap, (uint16_t)planet_index);
+        world.stars.at(planet.star_id).orbit_planet_ids[planet.orbit] = game::NO_PLANET;
+        game::Erase_Planet(world, planet_index);
+        PLNTSUM::explored_planets.erase(planet_index);
         if (COLONY::g_scanned_planet == planet_index) {
-            COLONY::g_scanned_planet = -1;
+            COLONY::g_scanned_planet = game::NO_PLANET;
         }
         if (COLONY::planet_display_handle == planet_index) {
-            COLONY::planet_display_handle = -1;
+            COLONY::planet_display_handle = game::NO_PLANET;
         }
         if (COLONY::planet_handle == planet_index) {
-            COLONY::planet_handle = -1;
+            COLONY::planet_handle = game::NO_PLANET;
         }
-        Request_Relationship_Refresh();
+        Request_Relationship_Refresh(world);
         return PLANET_OPERATION_OK;
     }
 
@@ -984,8 +984,8 @@ namespace debug_game_editors {
         }
     }
 
-    void Open_Star(int16_t star_index) {
-        if (!Valid_Star(star_index)) {
+    void Open_Star(const game::s_game_state& world, int16_t star_index) {
+        if (!Valid_Star(world, star_index)) {
             return;
         }
         if (g_star_editor.open && g_star_editor.index == star_index) {
@@ -998,11 +998,11 @@ namespace debug_game_editors {
             g_star_editor.discard_requested = true;
             return;
         }
-        Load_Star(star_index);
+        Load_Star(world, star_index);
     }
 
-    void Open_Planet(int16_t planet_index) {
-        if (!Valid_Planet(planet_index)) {
+    void Open_Planet(const game::s_game_state& world, game::id_planet planet_index) {
+        if (!Valid_Planet(world, planet_index)) {
             return;
         }
         if (g_planet_editor.open && g_planet_editor.index == planet_index) {
@@ -1015,23 +1015,23 @@ namespace debug_game_editors {
             g_planet_editor.discard_requested = true;
             return;
         }
-        Load_Planet(planet_index);
+        Load_Planet(world, planet_index);
     }
 } // namespace debug_game_editors
 #else
 namespace debug_game_editors {
-    e_planet_operation_result Add_Planet(int16_t star_index, int16_t orbit, int16_t* new_planet_index) {
+    e_planet_operation_result Add_Planet(game::s_game_state&, int16_t star_index, int16_t orbit, game::id_planet* new_planet_index) {
         (void)star_index;
         (void)orbit;
         (void)new_planet_index;
         return PLANET_OPERATION_INVALID_RELATION;
     }
 
-    e_planet_operation_result Duplicate_Planet(
-        int16_t source_planet_index,
+    e_planet_operation_result Duplicate_Planet(game::s_game_state&,
+        game::id_planet source_planet_index,
         int16_t target_star_index,
         int16_t orbit,
-        int16_t* new_planet_index) {
+        game::id_planet* new_planet_index) {
         (void)source_planet_index;
         (void)target_star_index;
         (void)orbit;
@@ -1039,7 +1039,7 @@ namespace debug_game_editors {
         return PLANET_OPERATION_INVALID_RELATION;
     }
 
-    e_planet_operation_result Delete_Planet(int16_t planet_index) {
+    e_planet_operation_result Delete_Planet(game::s_game_state&, game::id_planet planet_index) {
         (void)planet_index;
         return PLANET_OPERATION_INVALID_RELATION;
     }
@@ -1049,11 +1049,11 @@ namespace debug_game_editors {
         return "Debug overlay is disabled.";
     }
 
-    void Open_Star(int16_t star_index) {
+    void Open_Star(const game::s_game_state&, int16_t star_index) {
         (void)star_index;
     }
 
-    void Open_Planet(int16_t planet_index) {
+    void Open_Planet(const game::s_game_state&, game::id_planet planet_index) {
         (void)planet_index;
     }
 } // namespace debug_game_editors

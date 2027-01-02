@@ -1,41 +1,44 @@
 #include "pch.h"
+#include "../fixtures/colony_roster.h"
 
 #include "doctest/doctest.h"
 
 namespace TEST_TOWN_ZERO {
-    void Reset_();
+    void Reset_(game::s_game_state& world);
 }
 
 DOCTEST_TEST_CASE("zero-population colony defenses are valid bomb targets") {
-    TEST_TOWN_ZERO::Reset_();
+    game::s_game owner;
+    TEST_TOWN_ZERO::Reset_(owner.world);
 
-    s_colony* colony = &MOX::colony[0];
+    s_colony* colony = &test_colonies::Record(0, owner.world);
     colony->buildings[BUILDING_MISSILE_BASE] = 1;
     colony->buildings[BUILDING_ROBOTIC_FACTORY] = 1;
 
-    s_combat_bomb_result result = {};
-    result.attacker_idx = 0;
+    s_combat_bomb_result result{.colony_id = game::id_colony{0}};
+    result.attacker = game::owner_slot{0};
 
-    DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(colony, &result, 1) == 1);
+    DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(owner, colony, &result, 1) == 1);
     DOCTEST_CHECK(colony->buildings[BUILDING_MISSILE_BASE] == 0);
     DOCTEST_CHECK(result.buildings_destroyed[BUILDING_MISSILE_BASE] == 1);
     DOCTEST_CHECK(result.colony_wiped_out == 0);
 }
 
 DOCTEST_TEST_CASE("bombing the final building destroys a zero-population colony") {
-    TEST_TOWN_ZERO::Reset_();
+    game::s_game owner;
+    TEST_TOWN_ZERO::Reset_(owner.world);
 
-    s_colony* colony = &MOX::colony[0];
+    s_colony* colony = &test_colonies::Record(0, owner.world);
     colony->buildings[BUILDING_ROBOTIC_FACTORY] = 1;
 
-    s_combat_bomb_result result = {};
-    result.attacker_idx = 0;
+    s_combat_bomb_result result{.colony_id = game::id_colony{0}};
+    result.attacker = game::owner_slot{0};
 
-    DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(colony, &result, 1) == 1);
+    DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(owner, colony, &result, 1) == 1);
     DOCTEST_CHECK(result.damage_occurred == 1);
     DOCTEST_CHECK(result.buildings_destroyed[BUILDING_ROBOTIC_FACTORY] == 1);
     DOCTEST_CHECK(result.colony_wiped_out == 1);
-    DOCTEST_CHECK(MOX::player[0].colony_war_losses[0] == 10);
+    DOCTEST_CHECK((owner.world.players[0].colony_war_losses[0] == 10));
 }
 
 DOCTEST_TEST_CASE("bombing records war losses only for player attackers") {
@@ -43,33 +46,34 @@ DOCTEST_TEST_CASE("bombing records war losses only for player attackers") {
         for (int scenario = 0; scenario < 5; ++scenario) {
             DOCTEST_CAPTURE(attacker_idx);
             DOCTEST_CAPTURE(scenario);
-            TEST_TOWN_ZERO::Reset_();
+            game::s_game game_owner;
+            TEST_TOWN_ZERO::Reset_(game_owner.world);
 
-            s_colony* colony = &MOX::colony[0];
-            s_player& owner = MOX::player[0];
+            s_colony* colony = &test_colonies::Record(0, game_owner.world);
+            s_player& owner = game_owner.world.players[0];
             for (int i = 0; i < MAX_PLAYERS; ++i) {
                 owner.colony_war_losses[i] = 20;
                 owner.ship_war_losses[i] = 30;
                 owner.biological_weapons_flag[i] = 1;
             }
 
-            s_combat_bomb_result result = {};
-            result.attacker_idx = attacker_idx;
+            s_combat_bomb_result result{.colony_id = game::id_colony{0}};
+            result.attacker = game::owner_slot{static_cast<int>(attacker_idx)};
             const bool biological = scenario >= 3;
             const bool final_building = scenario == 2;
             const bool wipeout = scenario == 1 || scenario == 2 || scenario == 4;
             colony->n_pops = final_building ? 0 : (wipeout ? 1 : 2);
-            colony->pop[0] = 0;
-            colony->pop[1] = 0;
+            colony->pop[0] = {};
+            colony->pop[1] = {};
             colony->pop_roundoff[0] = 100;
             if (final_building) {
                 colony->buildings[BUILDING_ROBOTIC_FACTORY] = 1;
             }
 
             if (biological) {
-                BOMB::Resolve_Biological_Hit(colony, &result);
+                BOMB::Resolve_Biological_Hit(game_owner.world, colony, &result);
             } else {
-                DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(colony, &result, 1) == 1);
+                DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(game_owner, colony, &result, 1) == 1);
             }
 
             DOCTEST_CHECK(result.damage_occurred == 1);
@@ -92,19 +96,20 @@ DOCTEST_TEST_CASE("bombing records war losses only for player attackers") {
 }
 
 DOCTEST_TEST_CASE("Capitol bombardment follows the configured vulnerability") {
-    TEST_TOWN_ZERO::Reset_();
+    game::s_game owner;
+    TEST_TOWN_ZERO::Reset_(owner.world);
 
-    s_colony* colony = &MOX::colony[0];
+    s_colony* colony = &test_colonies::Record(0, owner.world);
     colony->buildings[BUILDING_CAPITOL] = 1;
-    s_combat_bomb_result result = {};
-    result.attacker_idx = 0;
+    s_combat_bomb_result result{.colony_id = game::id_colony{0}};
+    result.attacker = game::owner_slot{0};
 
     BOMB::capitol_can_be_bombed = false;
-    DOCTEST_CHECK(BOMB::Resolve_Bomb_Hit(colony, &result, 1) == 0);
+    DOCTEST_CHECK(BOMB::Resolve_Bomb_Hit(owner, colony, &result, 1) == 0);
     DOCTEST_CHECK(colony->buildings[BUILDING_CAPITOL] == 1);
 
     BOMB::capitol_can_be_bombed = true;
-    DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(colony, &result, 1) == 1);
+    DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(owner, colony, &result, 1) == 1);
     DOCTEST_CHECK(colony->buildings[BUILDING_CAPITOL] == 0);
     DOCTEST_CHECK(result.buildings_destroyed[BUILDING_CAPITOL] == 1);
     DOCTEST_CHECK(result.colony_wiped_out == 1);

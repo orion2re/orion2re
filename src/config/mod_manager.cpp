@@ -774,7 +774,7 @@ namespace config {
         }
     } // namespace
 
-    bool Apply_Config_With_Mods(const s_cfg_document& base_document,
+    bool Apply_Config_With_Mods(game::s_game& owner, const s_cfg_document& base_document,
         const char* package_id,
         s_effective_config* effective,
         s_cfg_diagnostic* diagnostic,
@@ -842,7 +842,7 @@ namespace config {
         bool staged_lua = false;
         {
             s_config_profile profile("stage-lua");
-            staged_lua = orion2re::lua::Stage_Mod_Runtimes(&manifests, &lua_mod_limits, &lua_registry, &lua_runtimes, diagnostic);
+            staged_lua = orion2re::lua::Stage_Mod_Runtimes(owner.world, &manifests, &lua_mod_limits, &lua_registry, &lua_runtimes, diagnostic);
         }
         if (!staged_lua) {
             vfs::Discard_Mount_Transaction(mounts);
@@ -863,7 +863,7 @@ namespace config {
                 Canonicalize_Lua_Save_Packages(resolver, &*canonical_snapshot);
                 lua_snapshot = &*canonical_snapshot;
             }
-            if (!orion2re::lua::Restore_Lua_Save_Snapshot(lua_snapshot,
+            if (!orion2re::lua::Restore_Lua_Save_Snapshot(owner, lua_snapshot,
                     &lua_registry,
                     lua_runtimes,
                     &fingerprint_diagnostic) ||
@@ -914,15 +914,15 @@ namespace config {
             vfs::Finalize_Mount_Transaction_Commit(mounts);
         }
         if (!reuse) Cache_Active_Packages(resolver);
-        orion2re::lua::Commit_Registry(&lua_registry);
-        orion2re::lua::Commit_Mod_Runtimes(&lua_runtimes);
+        orion2re::lua::Commit_Registry(owner, &lua_registry);
+        orion2re::lua::Commit_Mod_Runtimes(owner, &lua_runtimes);
         active_loaded_mods = std::move(loaded_mods);
         if (package_order != nullptr) Get_Package_Order(resolver, package_order);
         if (resolved_packages != nullptr) {
             Get_Resolved_Packages(resolver, resolved_packages);
         }
         *effective = std::move(candidate);
-        CONFIG_REFRESH::Refresh_After_Config_Reload();
+        CONFIG_REFRESH::Refresh_After_Config_Reload(owner);
         return true;
     }
 
@@ -959,7 +959,7 @@ namespace config {
         return true;
     }
 
-    bool Stage_Config_With_Mods_Transaction(const s_cfg_document& base_document,
+    bool Stage_Config_With_Mods_Transaction(game::s_game_state& source_world, const s_cfg_document& base_document,
         const char* package_id,
         s_cfg_diagnostic* diagnostic,
         t_config_document_loader load_document,
@@ -1017,7 +1017,7 @@ namespace config {
             return false;
         }
         const orion2re::lua::s_lua_mod_limits runtime_limits;
-        if (!orion2re::lua::Stage_Mod_Runtimes(&manifests,
+        if (!orion2re::lua::Stage_Mod_Runtimes(source_world, &manifests,
                 &runtime_limits,
                 &staged->lua_registry,
                 &staged->lua_runtimes,
@@ -1048,11 +1048,11 @@ namespace config {
         return transaction == nullptr ? nullptr : &transaction->lua_registry;
     }
 
-    bool Restore_Lua_Save_To_Config_Transaction(
+    bool Restore_Lua_Save_To_Config_Transaction(game::s_game& owner,
         s_config_with_mods_transaction* transaction,
         const orion2re::lua::s_lua_save_snapshot* snapshot,
         const s_config_state* prior_state,
-        std::string* diagnostic) {
+        std::string* diagnostic, ::game::s_game_state* world) {
         if (transaction == nullptr || snapshot == nullptr ||
             diagnostic == nullptr || prior_state == nullptr ||
             prior_state->values.size() != variable_count ||
@@ -1107,12 +1107,12 @@ namespace config {
             *diagnostic = "unable to stage network configuration state";
             return false;
         }
-        const bool restored = orion2re::lua::Restore_Lua_Save_Snapshot(snapshot,
+        const bool restored = orion2re::lua::Restore_Lua_Save_Snapshot(owner, snapshot,
             registry,
             transaction->lua_runtimes,
             diagnostic,
             false,
-            true);
+            true, world);
         if (!Commit_Config_Transition(group_mask,
                 &transaction->effective.state,
                 &prior)) {
@@ -1122,12 +1122,12 @@ namespace config {
         return restored;
     }
 
-    bool Commit_Config_With_Mods_Transaction(
+    bool Commit_Config_With_Mods_Transaction(game::s_game& owner,
         s_config_with_mods_transaction** transaction,
         s_effective_config* effective,
         std::vector<std::string>* package_order,
         std::vector<s_mod_requirement>* resolved_packages,
-        s_cfg_diagnostic* diagnostic) {
+        s_cfg_diagnostic* diagnostic, ::game::s_game_state* world) {
         if (transaction == nullptr || *transaction == nullptr ||
             effective == nullptr || package_order == nullptr ||
             resolved_packages == nullptr || diagnostic == nullptr) {
@@ -1155,8 +1155,8 @@ namespace config {
         }
         vfs::Finalize_Mount_Transaction_Commit(staged->mounts);
         staged->mounts = nullptr;
-        orion2re::lua::Commit_Registry(&staged->lua_registry);
-        orion2re::lua::Commit_Mod_Runtimes(&staged->lua_runtimes);
+        orion2re::lua::Commit_Registry(owner, &staged->lua_registry);
+        orion2re::lua::Commit_Mod_Runtimes(owner, &staged->lua_runtimes, world);
         active_loaded_mods = std::move(staged->loaded_mods);
         active_package_cache_ready = false;
         active_packages.clear();
@@ -1167,11 +1167,11 @@ namespace config {
         *resolved_packages = std::move(staged->resolved_packages);
         delete staged;
         *transaction = nullptr;
-        CONFIG_REFRESH::Refresh_After_Config_Reload();
+        if (!world) CONFIG_REFRESH::Refresh_After_Config_Reload(owner);
         return true;
     }
 
-    bool Commit_Reconstructed_Lua_Runtimes_Transaction(
+    bool Commit_Reconstructed_Lua_Runtimes_Transaction(game::s_game& owner,
         s_config_with_mods_transaction** transaction,
         s_cfg_diagnostic* diagnostic) {
         if (transaction == nullptr || *transaction == nullptr ||
@@ -1187,8 +1187,8 @@ namespace config {
         }
         vfs::Finalize_Mount_Transaction_Commit(staged->mounts);
         staged->mounts = nullptr;
-        orion2re::lua::Commit_Registry(&staged->lua_registry);
-        orion2re::lua::Commit_Mod_Runtimes(&staged->lua_runtimes);
+        orion2re::lua::Commit_Registry(owner, &staged->lua_registry);
+        orion2re::lua::Commit_Mod_Runtimes(owner, &staged->lua_runtimes);
         active_loaded_mods = std::move(staged->loaded_mods);
         active_package_cache_ready = false;
         active_packages.clear();

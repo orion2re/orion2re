@@ -55,12 +55,12 @@ namespace MAINMENU {
     /**
      * Reloads the main menu background and button animations from LBX data.
      */
-    void __cdecl Reload_Main_Menu_Screen();
+    void Reload_Main_Menu_Screen(game::s_game& owner);
 
     /**
      * Plays the opening file animation and returns the selected menu hotkey code.
      */
-    int16_t __cdecl Do_Main_Menu_File_Animation();
+    int16_t Do_Main_Menu_File_Animation(game::s_game& owner);
 
     /**
      * Applies a fade step to the scrolling credit palette entries.
@@ -96,12 +96,12 @@ namespace MAINMENU {
     /**
      * Runs the dedicated scrolling-credits screen until dismissed.
      */
-    void __cdecl Credits_Screen();
+    void Credits_Screen(game::s_game& owner);
 
     /**
      * Draws the current main menu screen state.
      */
-    void __cdecl Draw_Main_Menu_Screen();
+    void Draw_Main_Menu_Screen(game::s_game& owner);
 
     /**
      * Replaces the active help list for the main menu.
@@ -118,7 +118,7 @@ namespace MAINMENU {
     /**
      * Runs the load-game screen until the popup finishes.
      */
-    int8_t __cdecl Do_Mainmenu_Load_Screen();
+    int8_t Do_Mainmenu_Load_Screen(game::s_game& owner);
 
     /**
      * Loads the artwork used by the main menu load-game popup.
@@ -129,12 +129,12 @@ namespace MAINMENU {
      * Displays the main menu load-game popup and returns its result.
      * @param save_game_list Storage used by the popup load/save code.
      */
-    int8_t __cdecl Mainmenu_Load_Game_Popup(int16_t* save_game_list);
+    int8_t Mainmenu_Load_Game_Popup(game::s_game& owner, int16_t* save_game_list);
 
     /**
      * Runs the main menu screen loop until the user leaves it.
      */
-    void __cdecl Main_Menu_Screen();
+    void Main_Menu_Screen(game::s_game& owner);
 
     /**
      * Returns the scratch-buffer size required for the current file-animation block.
@@ -151,5 +151,5 @@ namespace MAINMENU {
     /**
      * Loads the scrolling credits text and scratch bitmap.
      */
-    void __cdecl Load_Credits();
+    void Load_Credits(game::s_game& owner);
 } // namespace MAINMENU

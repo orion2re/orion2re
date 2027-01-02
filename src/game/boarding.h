@@ -3,6 +3,9 @@
 
 #include "game/ground_combat_rolls.h"
 
+struct s_combat_data;
+namespace game { struct s_game_state; struct s_combat_context; }
+
 namespace BOARDING {
     struct s_board_range {
         uint8_t normal;
@@ -36,9 +39,8 @@ namespace BOARDING {
     extern s_boarding boarding;
     extern s_board_range board_range;
 
-    int16_t __cdecl Captured_Marine_Count(
-        int16_t target_idx, int16_t surviving_marines);
+    int16_t Captured_Marine_Count(game::s_combat_context& combat_state, const s_combat_data& target, int16_t surviving_marines);
 
-    e_boarding_filter __cdecl Filter_Boarding(
+    e_boarding_filter Filter_Boarding(const game::s_game_state& world, const game::s_combat_context& combat,
         int16_t attacker_idx, int16_t target_idx);
 } // namespace BOARDING

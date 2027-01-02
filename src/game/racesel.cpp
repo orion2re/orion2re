@@ -131,7 +131,7 @@ namespace RACESEL {
         fields::Set_Help_List(MOX::help_entry_list, 15);
     }
 
-    void __cdecl Reload_Race_Selection_Screen() {
+    void Reload_Race_Selection_Screen(game::s_game& owner) {
         allocate::Push_Block(MOX::screen_seg);
 
         FILE* file = fopen_case(LAST_RACE_FILENAME, "rb");
@@ -152,19 +152,20 @@ namespace RACESEL {
                 last_race_name[sizeof(last_race_name) - 1] = '\0';
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             fclose(file);
         }
 
         for (int i = 0; i < 14; ++i) {
             race_button[i] = (s_animation_header*)farload::Far_Reload_Next("RACESEL.LBX", i + 1, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
 
         last_race_seg = (s_animation_header*)farload::Far_Reload_Next("patch13.lbx", 1, MOX::screen_seg);
     }
 
-    int16_t Race_Selection_Screen(s_player* plr) {
+    int16_t Race_Selection_Screen(game::s_game& owner, s_player* plr) {
+        auto& world = owner.world;
         int16_t field_ids[14];
         int16_t hotkey_field;
         char msg_buffer[100];
@@ -173,7 +174,7 @@ namespace RACESEL {
         fields::Disable_Cancel();
         fields::Deactivate_Help_List();
         fields::Clear_Fields();
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         fonts::Load_Palette(9, 0, 0xFF);
 
         custom_flag = 0;
@@ -183,11 +184,11 @@ namespace RACESEL {
         }
         race_button_status[STOCK_RACE_ELERIAN] = 1;
 
-        Reload_Race_Selection_Screen();
+        Reload_Race_Selection_Screen(owner);
         RACESEL::Set_Race_Select_Help();
         video::Set_Page_Back();
         auto raceopt_anim = (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 0, MOX::global_cache_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         animate::Draw(0, 0, raceopt_anim);
         video::Copy_Back_To_Off();
 
@@ -197,7 +198,7 @@ namespace RACESEL {
             hotkey_field = -1000;
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         for (int i = 0; i < 14; ++i) {
             field_ids[i] = fields::Add_Radio_Button_Field(
                 (i / 7) * 126 + 351, (i % 7) * 48 + 90, "", race_button[i], &race_button_status[i], "", 40);
@@ -206,14 +207,14 @@ namespace RACESEL {
         fields::Assign_Auto_Function(Draw_Race_Selection_Screen, 2);
         old_race = 0;
         video::Set_Page_Off();
-        Draw_Race_Selection_Screen();
+        Draw_Race_Selection_Screen(owner);
         palstore::Darken_Palette(100);
         palette::Clear_Palette_Changes(0, 0xFF);
-        RUSS::Mox_Sync_Update();
-        ERIC::Fast_Fade_In();
+        RUSS::Mox_Sync_Update(owner);
+        ERIC::Fast_Fade_In(owner);
 
         while (true) {
-            int16_t input_field = fields::Get_Input();
+            int16_t input_field = fields::Get_Input(owner);
             int16_t scan_idx = fields::Scan_Input();
             displayed_race = scan_idx - field_ids[0];
             if (displayed_race < 0 || displayed_race > 13) {
@@ -223,11 +224,11 @@ namespace RACESEL {
             for (int i = STOCK_RACE_ALKARI; i < STOCK_RACE_COUNT; ++i) {
                 if (input_field == field_ids[i] && race_flag[i] == 0) {
                     uint8_t can_request =
-                        (MOX::game_type == 0 || MOX::game_type == 1) ? 1 : NETSTART::Request_Race((uint8_t)i);
+                        (MOX::game_type == 0 || MOX::game_type == 1) ? 1 : NETSTART::Request_Race(owner, (uint8_t)i);
 
                     if (!can_request) {
-                        KEN::Ken_Get_Text_Message(72, msg_buffer, sizeof(msg_buffer));
-                        GENDRAW::Message_Box(msg_buffer);
+                        KEN::Ken_Get_Text_Message(owner, 72, msg_buffer, sizeof(msg_buffer));
+                        GENDRAW::Message_Box(owner, msg_buffer);
                         video::Set_Page_Back();
                         auto anim = (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 0, MOX::global_cache_seg);
                         animate::Draw(0, 0, anim);
@@ -244,18 +245,18 @@ namespace RACESEL {
 
                             int screen_state;
                             do {
-                                screen_state = Naming_Popup(plr->name, sizeof(plr->name), i);
+                                screen_state = Naming_Popup(owner, plr->name, sizeof(plr->name), i);
                                 video::Set_Page_Back();
                                 auto anim = (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 0, MOX::global_cache_seg);
                                 animate::Draw(0, 0, anim);
                                 video::Copy_Back_To_Off();
-                                RUSS::Mox_Sync_Update();
+                                RUSS::Mox_Sync_Update(owner);
                                 old_race = i;
 
                                 if (screen_state == 1) {
-                                    screen_state += Flag_Screen(&plr->color);
+                                    screen_state += Flag_Screen(owner, &plr->color);
                                     if (screen_state != 2) {
-                                        Reload_Race_Selection_Screen();
+                                        Reload_Race_Selection_Screen(owner);
                                     }
                                 }
                             } while (screen_state == 1);
@@ -272,7 +273,7 @@ namespace RACESEL {
                                 race_flag[i] = 1;
                             } else {
                                 if (MOX::game_type != 0 && MOX::game_type != 1) {
-                                    Unrequest_Race(i);
+                                    Unrequest_Race(owner, i);
                                 } else {
                                     race_flag[i] = 0;
                                 }
@@ -289,8 +290,8 @@ namespace RACESEL {
                                     field_ids[j] = fields::Add_Radio_Button_Field((j / 7) * 126 + 351, (j % 7) * 48 + 90, "", race_button[j], &race_button_status[j], "", 40);
                                 }
                                 video::Set_Page_Off();
-                                Draw_Race_Selection_Screen();
-                                RUSS::Mox_Sync_Update();
+                                Draw_Race_Selection_Screen(owner);
+                                RUSS::Mox_Sync_Update(owner);
                                 fields::Assign_Auto_Function(Draw_Race_Selection_Screen, 2);
                             }
                         } else {
@@ -299,17 +300,17 @@ namespace RACESEL {
                             strlcpy(plr->race_name, MOX::race_names[i], sizeof(plr->race_name));
                             fields::Deactivate_Auto_Function();
                             fields::Clear_Fields();
-                            if (Racial_Option_Screen(plr) == 1) {
+                            if (Racial_Option_Screen(owner, plr) == 1) {
                                 done_flag = 1;
                                 race_flag[i] = 1;
                             } else {
                                 if (MOX::game_type != 0 && MOX::game_type != 1) {
-                                    Unrequest_Race(i);
+                                    Unrequest_Race(owner, i);
                                 } else {
                                     race_flag[i] = 0;
                                 }
                                 allocate::Pop_Block(MOX::screen_seg);
-                                Reload_Race_Selection_Screen();
+                                Reload_Race_Selection_Screen(owner);
                                 video::Set_Page_Back();
                                 auto anim = (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 0, MOX::global_cache_seg);
                                 animate::Draw(0, 0, anim);
@@ -369,12 +370,12 @@ namespace RACESEL {
                     struct_::Copy_Structure(plr->traits, race_specials[13], sizeof(plr->traits));
                     plr->race = loaded_race;
                     uint8_t can_request =
-                        (MOX::game_type == 0 || MOX::game_type == 1) ? 1 : NETSTART::Request_Race(loaded_race);
+                        (MOX::game_type == 0 || MOX::game_type == 1) ? 1 : NETSTART::Request_Race(owner, loaded_race);
 
                     if (!can_request) {
                         fclose(race_file);
-                        KEN::Ken_Get_Text_Message(72, msg_buffer, sizeof(msg_buffer));
-                        GENDRAW::Message_Box(msg_buffer);
+                        KEN::Ken_Get_Text_Message(owner, 72, msg_buffer, sizeof(msg_buffer));
+                        GENDRAW::Message_Box(owner, msg_buffer);
                         video::Set_Page_Back();
                         auto anim = (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 0, MOX::global_cache_seg);
                         animate::Draw(0, 0, anim);
@@ -386,17 +387,17 @@ namespace RACESEL {
                         fields::Clear_Fields();
                         old_race = loaded_race;
                         fclose(race_file);
-                        if (Racial_Option_Screen(plr) == 1) {
+                        if (Racial_Option_Screen(owner, plr) == 1) {
                             done_flag = 1;
                             race_flag[loaded_race] = 1;
                         } else {
                             if (MOX::game_type != 0 && MOX::game_type != 1) {
-                                Unrequest_Race(loaded_race);
+                                Unrequest_Race(owner, loaded_race);
                             } else {
                                 race_flag[loaded_race] = 0;
                             }
                             allocate::Pop_Block(MOX::screen_seg);
-                            Reload_Race_Selection_Screen();
+                            Reload_Race_Selection_Screen(owner);
                             video::Set_Page_Back();
                             auto anim = (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 0, MOX::global_cache_seg);
                             animate::Draw(0, 0, anim);
@@ -426,18 +427,19 @@ namespace RACESEL {
             }
 
             video::Set_Page_Off();
-            Draw_Race_Selection_Screen();
-            RUSS::Mox_Sync_Update();
+            Draw_Race_Selection_Screen(owner);
+            RUSS::Mox_Sync_Update(owner);
         }
 
         fields::Clear_Fields();
         fields::Deactivate_Auto_Function();
         allocate::Pop_Block(MOX::screen_seg);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         return 1;
     }
 
-    int16_t __cdecl Racial_Option_Screen(s_player* player) {
+    int16_t Racial_Option_Screen(game::s_game& owner, s_player* player) {
+        const auto& world = owner.world;
         int16_t finished;
         int16_t input_id;
         int16_t saved_button_variables[10];
@@ -448,7 +450,7 @@ namespace RACESEL {
         raceopt::Set_Race_Option_Help_List();
         fields::Clear_Fields();
         raceopt::Convert_Player_To_Flags(player);
-        raceopt::Reload_Racial_Option_Screen();
+        raceopt::Reload_Racial_Option_Screen(owner);
         memcpy(raceopt::cur_race_name, player_race_name, strlen(player_race_name) + 1);
         raceopt::Calculate_Picks();
 
@@ -463,25 +465,25 @@ namespace RACESEL {
         raceopt::color_opt.colors[6] = 0x9D;
         raceopt::color_opt.colors[7] = 0x9D;
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         fonts::Set_Font_Style(4, &raceopt::color_opt);
         raceopt::Add_Race_Options_Fields();
         memcpy(saved_button_variables, raceopt::button_variable, sizeof(saved_button_variables));
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         raceopt::Add_Race_Options_Fields();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         video::Set_Page_Back();
         raceopt::Draw_Race_Option_Background();
         video::Copy_Back_To_Off();
         video::Set_Page_Off();
         raceopt::Draw_Racial_Option_Screen();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
 
         while (true) {
             finished = 0;
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
-            input_id = fields::Get_Input();
+            input_id = fields::Get_Input(owner);
 
             if (input_id != 0) {
                 for (int32_t group_button_index = 0; group_button_index < 0x24; ++group_button_index) {
@@ -489,14 +491,14 @@ namespace RACESEL {
                         int16_t selected_group = static_cast<int16_t>(group_button_index / 4);
 
                         if (selected_group == 1 && raceopt::option_toggle[9] == 1) {
-                            KEN::Ken_Get_Text_Message(0x49, warning_text, sizeof(warning_text));
-                            GENDRAW::Warning_Box(warning_text);
+                            KEN::Ken_Get_Text_Message(owner, 0x49, warning_text, sizeof(warning_text));
+                            GENDRAW::Warning_Box(owner, warning_text);
                             video::Set_Page_Back();
                             raceopt::Draw_Race_Option_Background();
                             video::Copy_Back_To_Off();
                             video::Set_Page_Off();
                             raceopt::Draw_Racial_Option_Screen();
-                            RUSS::Mox_Sync_Update();
+                            RUSS::Mox_Sync_Update(owner);
                             raceopt::button_variable[selected_group] = 0;
                         } else {
                             int16_t selected_value = static_cast<int16_t>(group_button_index % 4);
@@ -512,14 +514,14 @@ namespace RACESEL {
                                     static_cast<int32_t>(raceopt::negative_picks);
 
                                 if (pick_total < raceopt::pick_rules.negative_limit) {
-                                    KEN::Ken_Get_Text_Message(0x4A, warning_text, sizeof(warning_text));
-                                    GENDRAW::Warning_Box(warning_text);
+                                    KEN::Ken_Get_Text_Message(owner, 0x4A, warning_text, sizeof(warning_text));
+                                    GENDRAW::Warning_Box(owner, warning_text);
                                     video::Set_Page_Back();
                                     raceopt::Draw_Race_Option_Background();
                                     video::Copy_Back_To_Off();
                                     video::Set_Page_Off();
                                     raceopt::Draw_Racial_Option_Screen();
-                                    RUSS::Mox_Sync_Update();
+                                    RUSS::Mox_Sync_Update(owner);
                                     raceopt::button_variable[selected_group] = saved_button_variables[selected_group];
                                     raceopt::Calculate_Picks();
                                 } else {
@@ -542,14 +544,14 @@ namespace RACESEL {
                                 static_cast<int32_t>(raceopt::negative_picks);
 
                             if (pick_total < raceopt::pick_rules.negative_limit) {
-                                KEN::Ken_Get_Text_Message(0x4A, warning_text, sizeof(warning_text));
-                                GENDRAW::Warning_Box(warning_text);
+                                KEN::Ken_Get_Text_Message(owner, 0x4A, warning_text, sizeof(warning_text));
+                                GENDRAW::Warning_Box(owner, warning_text);
                                 video::Set_Page_Back();
                                 raceopt::Draw_Race_Option_Background();
                                 video::Copy_Back_To_Off();
                                 video::Set_Page_Off();
                                 raceopt::Draw_Racial_Option_Screen();
-                                RUSS::Mox_Sync_Update();
+                                RUSS::Mox_Sync_Update(owner);
                                 raceopt::button_variable[9] = saved_button_variables[9];
                                 raceopt::Calculate_Picks();
                             } else {
@@ -570,14 +572,14 @@ namespace RACESEL {
                             raceopt::Calculate_Picks();
 
                             if (raceopt::negative_picks < raceopt::pick_rules.negative_limit) {
-                                KEN::Ken_Get_Text_Message(0x4A, warning_text, sizeof(warning_text));
-                                GENDRAW::Warning_Box(warning_text);
+                                KEN::Ken_Get_Text_Message(owner, 0x4A, warning_text, sizeof(warning_text));
+                                GENDRAW::Warning_Box(owner, warning_text);
                                 video::Set_Page_Back();
                                 raceopt::Draw_Race_Option_Background();
                                 video::Copy_Back_To_Off();
                                 video::Set_Page_Off();
                                 raceopt::Draw_Racial_Option_Screen();
-                                RUSS::Mox_Sync_Update();
+                                RUSS::Mox_Sync_Update(owner);
                                 raceopt::option_toggle[option_index] = 0;
                             }
 
@@ -628,14 +630,14 @@ namespace RACESEL {
 
                 if (input_id == raceopt::accept) {
                     if (raceopt::picks < 0) {
-                        KEN::Ken_Get_Text_Message(0x4B, warning_text, sizeof(warning_text));
-                        GENDRAW::Warning_Box(warning_text);
+                        KEN::Ken_Get_Text_Message(owner, 0x4B, warning_text, sizeof(warning_text));
+                        GENDRAW::Warning_Box(owner, warning_text);
                         video::Set_Page_Back();
                         raceopt::Draw_Race_Option_Background();
                         video::Copy_Back_To_Off();
                         video::Set_Page_Off();
                         raceopt::Draw_Racial_Option_Screen();
-                        RUSS::Mox_Sync_Update();
+                        RUSS::Mox_Sync_Update(owner);
                     } else {
                         raceopt::Convert_Flags_To_Player(player);
                         fields::Assign_Auto_Function(SCORE::nullsub, 2);
@@ -648,20 +650,20 @@ namespace RACESEL {
                         int16_t popup_result;
                         while (true) {
                             fields::Deactivate_Help_List();
-                            popup_result = RACESEL::Naming_Popup(player->name, sizeof(player->name), static_cast<int16_t>(player->race));
+                            popup_result = RACESEL::Naming_Popup(owner, player->name, sizeof(player->name), static_cast<int16_t>(player->race));
 
                             video::Set_Page_Back();
                             animate::Draw(0, 0, (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 4, MOX::global_cache_seg));
                             animate::Draw(0, 0x1AE, (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 6, MOX::global_cache_seg));
                             video::Copy_Back_To_Off();
-                            RUSS::Mox_Sync_Update();
+                            RUSS::Mox_Sync_Update(owner);
 
                             if (popup_result != 1) {
                                 break;
                             }
 
                             popup_result = static_cast<int16_t>(
-                                popup_result + RACESEL::Flag_Screen((uint8_t*)&player->color));
+                                popup_result + RACESEL::Flag_Screen(owner, (uint8_t*)&player->color));
 
                             if (popup_result != 1) {
                                 break;
@@ -679,7 +681,7 @@ namespace RACESEL {
                             }
 
                             MOX::current_screen = MOX::return_screen;
-                            ERIC::Fast_Fade_Out();
+                            ERIC::Fast_Fade_Out(owner);
                             finished = 1;
                         } else {
                             raceopt::Set_Race_Option_Help_List();
@@ -709,7 +711,7 @@ namespace RACESEL {
             raceopt::Add_Race_Options_Fields();
             video::Set_Page_Off();
             raceopt::Draw_Racial_Option_Screen();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
         }
     }
 
@@ -717,12 +719,12 @@ namespace RACESEL {
  * @brief Cancels a race request for the local player and notifies the host.
  * @param race_idx The index of the race being unrequested.
  */
-    void __cdecl Unrequest_Race(uint8_t race_idx) {
+    void Unrequest_Race(game::s_game& owner, uint8_t race_idx) {
         NETMOX::net.race_selection_changed = 1;
         RACESEL::race_flag[race_idx] = 0;
 
         // Send network message to the host about updated race selection status
-        NETMOX::Mox_Send_Message(NETMOX::net.host_election_id, NET_PACKET_PLAYER_RACE_DESELECT_REQUEST, &race_idx, sizeof(race_idx));
+        NETMOX::Mox_Send_Message(owner, NETMOX::net.host_election_id, NET_PACKET_PLAYER_RACE_DESELECT_REQUEST, &race_idx, sizeof(race_idx));
     }
 
     void __cdecl Draw_Naming_Popup() {
@@ -736,16 +738,16 @@ namespace RACESEL {
         }
     }
 
-    int8_t __cdecl Naming_Popup(char* output_name, uint32_t output_name_size, int16_t race_idx) {
+    int8_t Naming_Popup(game::s_game& owner, char* output_name, uint32_t output_name_size, int16_t race_idx) {
         char original_name[20];
         char popup_text[80];
 
         fields::Clear_Fields();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         fields::Assign_Auto_Function(RACESEL::Draw_Naming_Popup, 1);
         allocate::Push_Block(MOX::screen_seg);
 
-        const int32_t name_index = (int32_t)game_random::Random(8) + (int32_t)race_idx * 8 - 1;
+                    const int32_t name_index = (int32_t)game_random::Random(owner.world, 8) + (int32_t)race_idx * 8 - 1;
         RACESEL::temp_ruler_name = (char*)farload::Far_Reload_Next_Data(
             "RACENAME.LBX",
             0,
@@ -757,12 +759,12 @@ namespace RACESEL {
         string_overrides::Apply_String("RACENAME.LBX", name_index + 1, temp_ruler_name, sizeof(original_name));
         strlcpy(original_name, RACESEL::temp_ruler_name, sizeof(original_name));
 
-        KEN::Ken_Get_Text_Message(0x6A, popup_text, sizeof(popup_text));
+        KEN::Ken_Get_Text_Message(owner, 0x6A, popup_text, sizeof(popup_text));
 
         const int16_t center_y = namestar::Star_Name_Popup_Screen_Center_Y();
         const int16_t center_x = namestar::Star_Name_Popup_Screen_Center_X();
 
-        const int8_t popup_result = namestar::Input_Box_Popup_Animated(
+        const int8_t popup_result = namestar::Input_Box_Popup_Animated(owner,
             RACESEL::temp_ruler_name,
             sizeof(original_name),
             sizeof(original_name),
@@ -813,13 +815,13 @@ namespace RACESEL {
         }
     }
 
-    int16_t __cdecl Flag_Screen(uint8_t* selected_color) {
+    int16_t Flag_Screen(game::s_game& owner, uint8_t* selected_color) {
         int16_t cancel_field_id;
         int16_t selection_made;
         int16_t field_ids[MAX_PLAYERS];
         char message_text[0x50];
 
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
 
         s_animation_header* palette = (s_animation_header*)buffer::Buffer_Reload(
             "racesel.lbx",
@@ -827,7 +829,7 @@ namespace RACESEL {
             MOX::global_cache_seg);
         animate::Draw_Palette(palette);
 
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         fields::Assign_Auto_Function(RACESEL::Draw_Flag_Screen, 2);
         RACESEL::Set_Flag_Screen_Help();
 
@@ -860,7 +862,7 @@ namespace RACESEL {
             }
 
             cancel_field_id = fields::Add_Hot_Key("\x1B");
-            const int16_t input_field_id = fields::Get_Input();
+            const int16_t input_field_id = fields::Get_Input(owner);
 
             for (int16_t flag_index = 0; flag_index < MAX_PLAYERS; ++flag_index) {
                 if (field_ids[flag_index] == input_field_id) {
@@ -869,7 +871,7 @@ namespace RACESEL {
                     if (MOX::game_type == 0 || MOX::game_type == 1) {
                         accepted = 1;
                     } else {
-                        accepted = NETSTART::Request_Banner_Color(static_cast<uint8_t>(flag_index));
+                        accepted = NETSTART::Request_Banner_Color(owner, static_cast<uint8_t>(flag_index));
                     }
 
                     if (accepted != 0) {
@@ -877,8 +879,8 @@ namespace RACESEL {
                         *selected_color = static_cast<uint8_t>(flag_index);
                         RACESEL::color_flag[flag_index] = 1;
                     } else {
-                        KEN::Ken_Get_Text_Message(0x69, message_text, sizeof(message_text));
-                        GENDRAW::Message_Box(message_text);
+                        KEN::Ken_Get_Text_Message(owner, 0x69, message_text, sizeof(message_text));
+                        GENDRAW::Message_Box(owner, message_text);
                     }
                 }
             }
@@ -897,13 +899,13 @@ namespace RACESEL {
                 mouse::Set_Mouse_List(&MOX::cmbt_mouse_list_clock, 1);
                 video::Set_Page_Off();
                 RACESEL::Draw_Flag_Screen();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 return 1;
             }
 
             video::Set_Page_Off();
             RACESEL::Draw_Flag_Screen();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
         }
     }
 

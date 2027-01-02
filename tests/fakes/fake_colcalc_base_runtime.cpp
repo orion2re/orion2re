@@ -1,7 +1,6 @@
 #include "pch.h"
 
 namespace {
-    s_player players[MAX_PLAYERS];
     int32_t breakthrough_chance;
     int32_t research_cost;
     uint32_t random_value;
@@ -10,7 +9,6 @@ namespace {
 
 namespace TEST_COLCALC_BASE {
     void Reset_() {
-        memset(players, 0, sizeof(players));
         breakthrough_chance = 0;
         research_cost = 0;
         random_value = 100;
@@ -35,38 +33,38 @@ namespace TEST_COLCALC_BASE {
 }
 
 namespace MOX {
-    s_player* player = players;
+    int16_t cur_combat_x;
     uint8_t food_per_farmer_table[PLANET_CLIMATE_COUNT] = {};
 }
 
 namespace COLCALC {
-    int16_t __cdecl Colony_Food2_Per_Farmer(const s_colony* colony, int16_t, s_colony_job_production*) {
+    int16_t Colony_Food2_Per_Farmer(const game::s_game_state&, const s_colony* colony, game::id_player, s_colony_job_production*) {
         return (uint8_t)colony->food2_per_farmer;
     }
 
-    int16_t __cdecl Colony_Industry_Per_Worker(const s_colony* colony, int16_t, s_colony_job_production*) {
+    int16_t Colony_Industry_Per_Worker(const game::s_game_state&, const s_colony* colony, game::id_player, s_colony_job_production*) {
         return (uint8_t)colony->industry_per_worker;
     }
 
-    int16_t __cdecl Colony_Research_Per_Scientist(const s_colony* colony, int16_t, s_colony_job_production*) {
+    int16_t Colony_Research_Per_Scientist(const game::s_game_state&, const s_colony* colony, s_colony_job_production*) {
         return (uint8_t)colony->research_per_scientist;
     }
 
-    int32_t __cdecl Chance_For_Research_Breakthrough(s_player*) {
+    int32_t __cdecl Chance_For_Research_Breakthrough(const s_player*) {
         return breakthrough_chance;
     }
 
-    void __cdecl Give_Player_Field(s_player*, int, char) {
+    void Give_Player_Field(game::s_game&, s_player*, int, char, const game::s_tech_grant_context&) {
         give_player_field_calls++;
     }
 
-    int __cdecl Player_Research_Cost(s_player*, int16_t) {
+    int __cdecl Player_Research_Cost(const s_player*, int16_t) {
         return research_cost;
     }
 }
 
 namespace game_random {
-    uint32_t __cdecl Random(uint32_t) {
+    uint32_t Random(game::s_game_state&, uint32_t) {
         return random_value;
     }
 }

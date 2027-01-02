@@ -121,6 +121,6 @@ namespace allocate {
         return header + 1;
     }
 
-    void Allocate_Data_Space() {
+    void Allocate_Data_Space(game::s_game_state&) {
     }
 }
