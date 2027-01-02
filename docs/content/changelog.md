@@ -49,6 +49,8 @@
   - Set starting cash to 20 BC in Pre-Warp and 100 BC in Post-Warp games.
   - Ship crews and leaders can each earn up to 32,767 XP. Classic values were 500 and 30,000 respectively.
   - Raised the tactical flyer limit to 1,000 per side (2,000 total).
+- **VDC-GM3**:
+  - Updated to version 204.75.4.
 
 ### Installation and file locations
 
@@ -182,7 +184,7 @@ These changes apply when the named mod is enabled, not to every game profile.
   - Corrected race-creation text to show the multiplayer limit of -10 negative picks rather than the single-player limit of -12.
 - **ICE:**
   - Increased the population freight limit from 50 to 100.
-- **VDC GM3:**
+- **VDC-GM3:**
   - Hid enemy-spy counts on the Races screen.
   - Raised starting cash to 100 BC.
   - Allowed colonies to finish multiple ships, freighters, spies, or androids per turn.
@@ -238,13 +240,13 @@ These changes apply when the named mod is enabled, not to every game profile.
   - Increased the population freight limit from 50 to 100.
   - Updated Sakkra and Trilarian AI race variants on Hard and Impossible.
   - Updated mapmod: Revised star, satellite, and planet climate generation.
-- **Improved Multiplayer and VDC GM3:**
+- **Improved Multiplayer and VDC-GM3:**
   - Apply the base gameplay package before the mirroring dependency so the mirroring settings take precedence over conflicting base settings.
 - **Full Mirror and Full Mirror except home systems:**
   - Fixed stationary space monsters not being copied to the corresponding systems in mirrored sectors.
 - **v1.20 and Improved:**
-  - Corrected the package conflicts so neither can be enabled together with VDC GM3.
-- **VDC GM3:**
+  - Corrected the package conflicts so neither can be enabled together with VDC-GM3.
+- **VDC-GM3:**
   - Fixed Cryogen technology cleanup so the Bomber Bays and Heavy Fighter Bays combination no longer leaves Ground Batteries available alongside Powered Armor.
 
 ### Installation and documentation
