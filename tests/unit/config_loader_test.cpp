@@ -3426,9 +3426,9 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
-        DOCTEST_REQUIRE_MESSAGE(config::Load_Startup_Config(
+        DOCTEST_REQUIRE_MESSAGE(config::Load_Startup_Config(files.owner,
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic), diagnostic.message);
-        const auto installed = config::Get_Active_Config()->required_mods;
+        const auto installed = config::Get_Active_Config(files.owner)->required_mods;
         auto recorded = installed;
         const auto downgrade = [](auto& packages) {
             for (auto& package : packages) {
@@ -3444,7 +3444,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         // Version 36 did not change ICE's Lua code or storage schema.
         orion2re::lua::s_lua_save_snapshot saved;
         std::string error;
-        DOCTEST_REQUIRE_MESSAGE(orion2re::lua::Capture_Lua_Save_Snapshot(&saved, &error), error);
+        DOCTEST_REQUIRE_MESSAGE(orion2re::lua::Capture_Lua_Save_Snapshot(files.owner, &saved, &error), error);
         downgrade(saved.registry.packages_high_to_low_priority);
         DOCTEST_REQUIRE(saved.registry.runtime_packages.size() == 1);
         DOCTEST_REQUIRE(saved.registry.runtime_packages[0].package_id == "ice");
@@ -3455,9 +3455,9 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         auto value = effective.state.values.Read(slot);
         value.integer_value = TECH_FIELD_PHYSICS;
         DOCTEST_REQUIRE(config::Set_State_Value(&effective.state, slot, value));
-        DOCTEST_REQUIRE_MESSAGE(config::Reapply_Config_Snapshot(recorded,
+        DOCTEST_REQUIRE_MESSAGE(config::Reapply_Config_Snapshot(files.owner, recorded,
             &config::saved_config_snapshot, &effective.state, &diagnostic, &saved), diagnostic.message);
-        DOCTEST_CHECK(config::Get_Active_Config()->required_mods == installed);
+        DOCTEST_CHECK(config::Get_Active_Config(files.owner)->required_mods == installed);
         DOCTEST_CHECK(TECHDATA::starting_tech_field_ids[0] == TECH_FIELD_PHYSICS);
     }
 
