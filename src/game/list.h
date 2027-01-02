@@ -45,8 +45,8 @@ struct s_list_state {
     uint8_t app_x_offset;
     uint8_t marker_color;
     struct s_colors* active_color;
-    struct s_colors* group_colors[4];
-    struct s_colors* disabled_color;
+    // Slot 4 also supplies the race report's disabled application color.
+    struct s_colors* group_colors[5];
 };
 
 namespace LIST {

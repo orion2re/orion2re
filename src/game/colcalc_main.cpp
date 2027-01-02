@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/research_choices.h"
 
 #include "strbuild.h"
 
@@ -591,10 +592,13 @@ namespace COLCALC {
 
         Do_Player_Colony_Calculations((int16_t)(plr - MOX::player));
 
+        if (research::Is_Granted_Without_Progression(plr) ||
+            research::Cancel_If_Acquired(plr, tech_app_id)) return;
         const int16_t research_field = plr->current_research_field;
         if (static_cast<uint8_t>(plr->current_research_application) == static_cast<uint16_t>(tech_app_id) &&
             research_field >= 0 && research_field < TECH_FIELD_COUNT &&
             plr->tech_fields[research_field] == 2) {
+            if (research::Is_Manual(plr, research_field)) return;
             bool advance_field = true;
             bool inspect_remaining_apps =
                 plr->traits[TRAIT_CREATIVE] != 0 || keep_research_on_finds != 0;

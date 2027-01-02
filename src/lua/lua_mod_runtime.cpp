@@ -12,8 +12,10 @@
 
 #include "config/mod_manifest.h"
 #include "config/generated/config_enums.h"
+#include "game/research_choices.h"
 #include "game/sha256.h"
 #include "game/vfs.h"
+#include "lua/lua_game_internal.h"
 #include "lua/lua_game_ship_identity.h"
 #include "lua/lua_game_state.h"
 #include "lua/lua_game_storage_reference.h"
@@ -1346,7 +1348,7 @@ namespace orion2re::lua {
             const lua_Integer version = luaL_checkinteger(lua_state, 2);
             luaL_checktype(lua_state, 3, LUA_TFUNCTION);
             if (version <= 0 || version > UINT32_MAX ||
-                strcmp(name, "galaxy_generator") != 0 || version != 1) {
+                !Is_Lua_Service_Supported(name, static_cast<uint32_t>(version))) {
                 return luaL_error(lua_state,
                     "unsupported Lua service '%s' version %lld",
                     name,
@@ -2751,23 +2753,19 @@ namespace orion2re::lua {
                     throw;
                 }
             }
-            const s_lua_mod_runtime* selected_galaxy_generator = nullptr;
-            for (const s_lua_mod_runtime* runtime : staged->runtimes) {
-                if (Find_Service(runtime, "galaxy_generator") == nullptr) {
-                    continue;
+            for (const char* name : {"galaxy_generator", "research_choices"}) {
+                const s_lua_mod_runtime* selected = nullptr;
+                for (const s_lua_mod_runtime* runtime : staged->runtimes) {
+                    if (Find_Service(runtime, name) == nullptr) continue;
+                    if (selected != nullptr) {
+                        const std::string message = std::string("multiple providers for exclusive Lua service '") +
+                            name + "': '" + selected->package_id + "' and '" + runtime->package_id + "'";
+                        Destroy_Mod_Runtime_Set(staged);
+                        registry->runtime_packages.clear();
+                        return Fail("Lua activation", message, diagnostic);
+                    }
+                    selected = runtime;
                 }
-                if (selected_galaxy_generator != nullptr) {
-                    const std::string first =
-                        selected_galaxy_generator->package_id;
-                    const std::string second = runtime->package_id;
-                    Destroy_Mod_Runtime_Set(staged);
-                    registry->runtime_packages.clear();
-                    return Fail("Lua activation",
-                        "multiple providers for exclusive Lua service 'galaxy_generator': '" +
-                            first + "' and '" + second + "'",
-                        diagnostic);
-                }
-                selected_galaxy_generator = runtime;
             }
             Seal_Race_Trait_Prototypes(staged->game_traits);
             if (!Build_Race_Trait_Prototype_Identity(
@@ -2966,6 +2964,169 @@ namespace orion2re::lua {
                 });
     }
 
+    bool Is_Lua_Service_Supported(std::string_view name, uint32_t version) {
+        return version == 1 && (name == "galaxy_generator" || name == "research_choices");
+    }
+
+    namespace {
+        struct research_invocation {
+            int player_id;
+            const char* field_id;
+            bool completed;
+            research::field_choices result;
+        };
+
+        int Build_Research_Context(lua_State* state, void* data) {
+            const auto& call = *static_cast<research_invocation*>(data);
+            lua_createtable(state, 0, 3);
+            lua_pushinteger(state, call.player_id);
+            lua_setfield(state, -2, "player_id");
+            lua_pushstring(state, call.field_id);
+            lua_setfield(state, -2, "field_id");
+            lua_pushstring(state, call.completed ? "completed" : "open");
+            lua_setfield(state, -2, "field_status");
+            game::internal::Seal_Snapshot(state);
+            return 1;
+        }
+
+        int Consume_Research_Choices(lua_State* state, int results, void* data) {
+            auto& call = *static_cast<research_invocation*>(data);
+            using research::choice_kind;
+            if (results == 0 || (results == 1 && lua_isnil(state, 1))) return 0;
+            if (results != 1 || !lua_istable(state, 1) || lua_getmetatable(state, 1)) {
+                return luaL_error(state, "research_choices must return nil or a plain table");
+            }
+            lua_getfield(state, 1, "progression");
+            if (!lua_isnil(state, -1)) {
+                if (call.completed || lua_type(state, -1) != LUA_TSTRING ||
+                    std::string_view(lua_tostring(state, -1)) != "manual") {
+                    return luaL_error(state, "manual progression requires an open research field");
+                }
+                call.result.manual = true;
+            }
+            lua_pop(state, 1);
+            lua_getfield(state, 1, "choices");
+            if (!lua_istable(state, 2) || lua_getmetatable(state, 2) ||
+                lua_rawlen(state, 2) > call.result.rows.size()) {
+                return luaL_error(state, "research_choices requires a plain list of up to five choices");
+            }
+            call.result.replaced = true;
+            const auto count = lua_rawlen(state, 2);
+            lua_pushnil(state);
+            while (lua_next(state, 2) != 0) {
+                if (!lua_isinteger(state, -2) || lua_tointeger(state, -2) < 1 ||
+                    static_cast<lua_Unsigned>(lua_tointeger(state, -2)) > count) {
+                    return luaL_error(state, "research choices must be a dense list");
+                }
+                lua_pop(state, 1);
+            }
+            for (std::size_t i = 0; i < count; ++i) {
+                auto& row = call.result.rows[i];
+                lua_rawgeti(state, 2, static_cast<lua_Integer>(i + 1));
+                if (!lua_istable(state, 3) || lua_getmetatable(state, 3)) {
+                    return luaL_error(state, "research choice must be a plain table");
+                }
+                lua_getfield(state, 3, "kind");
+                if (lua_type(state, -1) != LUA_TSTRING) return luaL_error(state, "research choice needs a kind");
+                const std::string_view kind = lua_tostring(state, -1);
+                lua_pop(state, 1);
+                if (kind == "advance_field" && call.result.manual) {
+                    row.kind = choice_kind::advance;
+                } else if (kind == "research_application" ||
+                    (kind == "native" && !call.completed && !call.result.manual)) {
+                    row.kind = kind == "native" ? choice_kind::native : choice_kind::application;
+                    lua_getfield(state, 3, "application_id");
+                    std::int16_t app = 0;
+                    if (lua_type(state, -1) != LUA_TSTRING ||
+                        !game::internal::Resolve_Technology_Application_Id(lua_tostring(state, -1), &app) || app <= 0) {
+                        return luaL_error(state, "invalid application_id in research choice");
+                    }
+                    row.application = static_cast<std::uint8_t>(app);
+                    lua_pop(state, 1);
+                } else {
+                    return luaL_error(state, "invalid choice kind for this research field");
+                }
+                lua_getfield(state, 3, "base_cost");
+                if (!lua_isnil(state, -1)) {
+                    const auto cost = lua_tointeger(state, -1);
+                    if (row.kind != choice_kind::application || !lua_isinteger(state, -1) || cost < 1 || cost > INT32_MAX / 2) {
+                        return luaL_error(state, "base_cost must be a positive bounded integer on an application choice");
+                    }
+                    row.cost = static_cast<std::int32_t>(cost);
+                }
+                for (std::size_t j = 0; j < i; ++j) {
+                    if (call.result.rows[j].application == row.application) {
+                        return luaL_error(state, "duplicate research choice");
+                    }
+                }
+                lua_pop(state, 2);
+            }
+            call.result.count = static_cast<std::uint8_t>(count);
+            return 0;
+        }
+    }
+
+    bool Has_Research_Choices() {
+        for (const auto* runtime : active_runtimes_.runtimes) {
+            if (Find_Service(runtime, "research_choices") != nullptr) return true;
+        }
+        return false;
+    }
+
+    bool Read_Research_Choices(int player_id, int field_id, bool completed,
+        research::field_choices* choices, std::string* diagnostic) {
+        *choices = {};
+        for (auto* runtime : active_runtimes_.runtimes) {
+            const auto* service = Find_Service(runtime, "research_choices");
+            if (service == nullptr) continue;
+            research_invocation call{player_id, game::internal::Technology_Field_Key(field_id), completed, {}};
+            if (call.field_id == nullptr || runtime->invocation_active) {
+                *diagnostic = "invalid research_choices invocation";
+                return false;
+            }
+            std::vector<uint8_t> saved_storage;
+            if (!Serialize_Mod_Storage(runtime, &saved_storage, diagnostic)) return false;
+            auto* state = Get_Runtime_State_Handle(runtime->state);
+            lua_pushnil(state);
+            lua_setglobal(state, "storage");
+            Restore_Game_Global(runtime);
+            s_lua_result result;
+            runtime->invocation_active = true;
+            bool invoked;
+            {
+                s_event_invocation_scope scope(LUA_GAME_STATE_LOCAL_READ_ONLY);
+                invoked = Invoke_Runtime_Function_Results(runtime->state, service->reference,
+                    Build_Research_Context, &call, Consume_Research_Choices, &call, &result);
+            }
+            runtime->invocation_active = false;
+            const bool game_unchanged = Game_Global_Unchanged(runtime);
+            lua_getglobal(state, "storage");
+            const bool storage_hidden = lua_isnil(state, -1);
+            lua_pop(state, 1);
+            Restore_Storage_Global(runtime);
+            Restore_Game_Global(runtime);
+            std::vector<uint8_t> current_storage;
+            if (!Serialize_Mod_Storage(runtime, &current_storage, diagnostic) || current_storage != saved_storage) {
+                if (Replace_Storage_From_Bytes(runtime, saved_storage, diagnostic)) {
+                    *diagnostic = runtime->package_id + ": research_choices modified persistent storage";
+                }
+                return false;
+            }
+            if (!storage_hidden) {
+                *diagnostic = runtime->package_id + ": research_choices replaced the storage root";
+                return false;
+            }
+            if (!invoked || !game_unchanged) {
+                *diagnostic = runtime->package_id + ": research_choices: " +
+                    (game_unchanged ? result.diagnostic : "game root was replaced");
+                return false;
+            }
+            *choices = call.result;
+            return true;
+        }
+        return true;
+    }
+
     bool Check_Network_Mod_Runtime_Compatibility(
         const s_lua_mod_runtime_set* runtime_set,
         std::string* diagnostic) {
@@ -2978,8 +3139,7 @@ namespace orion2re::lua {
         }
         for (const s_lua_mod_runtime* runtime : runtime_set->runtimes) {
             for (const s_registered_service& service : runtime->services) {
-                if (service.info.name != "galaxy_generator" ||
-                    service.info.version != 1) {
+                if (!Is_Lua_Service_Supported(service.info.name, service.info.version)) {
                     *diagnostic = "Lua package '" + runtime->package_id +
                         "' registers network-disabled service '" +
                         service.info.name + "'";

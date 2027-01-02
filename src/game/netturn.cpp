@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/research_choices.h"
 
 #include "game/savegame.h"
 #include "lua/lua_network.h"
@@ -256,6 +257,7 @@ namespace NETTURN {
         NETMOX::net.sync_state = NET_SYNC_STATE_COMBAT_READY;
         {
             const Turn_Checkpoint checkpoint;
+            research::Apply_Local_Order();
             NEXTTURN::Next_Turn();
         }
 

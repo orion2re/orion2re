@@ -4,6 +4,10 @@ Orion2 Redone includes the optional packages below. They are installed with the 
 
 Dependencies must also be installed. The game reports missing dependencies and conflicts during startup. See [Using mods](index.md) for installation and troubleshooting.
 
+### Historical Research
+
+Add `enable historical-research;` to try Issue #76's research mode in a new game. Open the research picker and click a category heading, such as **Physics**. Completed fields with skipped applications are marked `*`; click an application and confirm its RP cost to research it without moving the branch. While historical research is active, its category card shows the original field, the selected application, and its remaining RP cost. Creative and Uncreative empires retain vanilla behavior.
+
 ## Rule and balance packages
 
 | Package | Purpose | Requirements and compatibility | Enable line |

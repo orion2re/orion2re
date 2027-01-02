@@ -12,6 +12,7 @@
 #include "config/mod_manifest.h"
 #include "game/raceopt.h"
 #include "game/random.h"
+#include "game/research_choices.h"
 #include "game/serialization.h"
 #include "game/vfs.h"
 #include "lua/lua_mod_runtime.h"
@@ -1168,6 +1169,115 @@ TEST_CASE("research completed callbacks see the granted technology and immutable
     MOX::player[1].research_accumulated = 3;
     orion2re::lua::game::Research_Completed(&MOX::player[1], TECH_FIELD_PLASMA_PHYSICS);
     CHECK(static_cast<std::int32_t>(MOX::player[1].research_accumulated) == 10);
+    Shutdown_Files_(&files);
+}
+
+TEST_CASE("typed research choices keep a field open and publish one RP completion") {
+    TEST_LUA_GAME::Reset_();
+    s_package_files files;
+    Initialize_Files_(&files);
+    Write_File_(files, "main.lua", R"lua(
+        services.register("research_choices", 1, function(context)
+            assert(not pcall(function() context.player_id = 9 end))
+            if context.field_id ~= "plasma_physics" then return nil end
+            local player = game.players:get(context.player_id)
+            assert(player.is_human and storage == nil)
+            assert(not pcall(function() player:add_research(100) end))
+            assert(not pcall(function() game.rng:integer(0, 2) end))
+            local choices = {}
+            if player.technologies:is_available("plasma_cannon") then
+                choices[1] = {kind = "research_application", application_id = "plasma_cannon", base_cost = 17}
+            end
+            if context.field_status == "completed" then return {choices = choices} end
+            choices[#choices + 1] = {kind = "advance_field"}
+            return {choices = choices, progression = "manual"}
+        end)
+        events.on("research.completed", function(event)
+            assert(event.field_id == "plasma_physics" and event.player_id == 0)
+            local player = game.players:get(event.player_id)
+            assert(player.technologies:is_researched("plasma_cannon"))
+            assert(storage.observed == nil)
+            storage.observed = true
+            player:add_research(3)
+        end)
+    )lua");
+    config::s_mod_manifest package;
+    package.id = "scavenger";
+    package.version_text = "1.0.0";
+    package.has_lua_runtime = true;
+    package.lua_runtime.api = 1;
+    package.lua_runtime.storage_version = 1;
+    const std::vector<config::s_mod_manifest> packages = {package};
+    orion2re::lua::s_lua_mod_limits limits;
+    orion2re::lua::s_lua_registry registry;
+    orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
+    config::s_cfg_diagnostic diagnostic;
+    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(&packages, &limits, &registry, &runtimes, &diagnostic));
+    orion2re::lua::Commit_Mod_Runtimes(&runtimes);
+
+    auto& player = MOX::player[0];
+    player.eliminated = 0;
+    constexpr int field = TECH_FIELD_PLASMA_PHYSICS;
+    constexpr int app = TECH_APP_PLASMA_CANNON;
+    const int next = TECHDATA::technology_fields[field].next_field_id;
+    auto& first_slot = TECHDATA::technology_fields[field].tech[0];
+    const auto saved_first_slot = first_slot;
+    first_slot = app;
+    REQUIRE((next > 0 && next < TECH_FIELD_COUNT));
+    player.tech_fields[field] = 2;
+    player.tech_applications[app] = TECH_RESEARCH_STATUS_AVAILABLE;
+    research::Refresh_Choices(true);
+    const auto* offer = research::Find_Choice(&player, field, app);
+    REQUIRE(offer != nullptr);
+    REQUIRE(research::Select(&player, field, *offer));
+    CHECK(research::Active_Historical_Application(&player) == -1);
+
+    std::vector<uint8_t> bytes(research::Serialized_Size());
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "research test write");
+    research::Write(&writer);
+    REQUIRE(writer.Length() == bytes.size());
+    research::Read(nullptr);
+    SERIAL::Reader_ reader(bytes.data(), bytes.size(), "research test read", true);
+    REQUIRE(research::Read(&reader));
+    CHECK(research::Active_Cost(&player, field) == 17);
+
+    player.research_produced = 33;
+    COLCALC::Check_For_Research_Breakthrough(&player);
+    CHECK(player.tech_applications[app] == TECH_RESEARCH_STATUS_AVAILABLE);
+    player.research_produced = 1;
+    COLCALC::Check_For_Research_Breakthrough(&player);
+    CHECK(player.tech_applications[app] == TECH_RESEARCH_STATUS_RESEARCHED);
+    CHECK(player.tech_fields[field] == 2);
+    CHECK(player.tech_fields[next] != 2);
+    CHECK((player.research_accumulated == 3));
+    CHECK(research::Find_Choice(&player, field, app) == nullptr);
+
+    const auto* advance = research::Find_Choice(&player, field, 0);
+    REQUIRE(advance != nullptr);
+    REQUIRE(research::Select(&player, field, *advance));
+    CHECK(player.tech_fields[field] == 3);
+    CHECK(player.tech_fields[next] == 2);
+    CHECK((player.research_accumulated == 3));
+
+    player.tech_applications[app] = TECH_RESEARCH_STATUS_AVAILABLE;
+    research::Refresh_Choices();
+    const auto* skipped = research::Find_Choice(&player, field, app);
+    REQUIRE(skipped != nullptr);
+    MOX::game_type = 2;
+    MOX::PLAYER_NUM = 0;
+    REQUIRE(research::Select(&player, field, *skipped));
+    CHECK(player.current_research_field == 0);
+    research::Apply_Local_Order();
+    CHECK(research::Active_Application(&player) == app);
+    CHECK(research::Active_Historical_Application(&player) == app);
+    CHECK(research::Complete_Application(&player, field));
+    player.research_breakthrough = 1;
+    CHECK(research::Active_Historical_Application(&player) == -1);
+    CHECK(player.tech_fields[field] == 3);
+    CHECK(player.tech_fields[next] == 2);
+
+    first_slot = saved_first_slot;
+    research::Read(nullptr);
     Shutdown_Files_(&files);
 }
 

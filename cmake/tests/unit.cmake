@@ -373,6 +373,8 @@ orion2re_add_unit_test(test_lua_mod_runtime
         src/game/sha256.cpp
         src/game/random.cpp
         src/game/mapgen_names.cpp
+        src/game/research_choices.cpp
+        src/game/research_completion.cpp
         src/config/generated/config_enums.cpp
         src/config/text_encoding.cpp
         src/lua/lua_game_dispatch.cpp
@@ -1648,3 +1650,14 @@ orion2re_add_unit_test(test_router_client
         ${ORION2RE_LZ4_TARGET}
     LINK_SDL
 )
+
+foreach(target IN ITEMS test_colony_production_helpers test_colony_pop_growth
+        test_nextturn_order test_config_loader test_savegame
+        test_netturn_host_selection test_netmox_packet_limits)
+    target_sources(${target} PRIVATE tests/fakes/fake_research_choices.cpp)
+endforeach()
+target_compile_definitions(test_colony_production_helpers PRIVATE TEST_RESEARCH_COST)
+target_compile_definitions(test_colony_pop_growth PRIVATE TEST_RESEARCH_COST)
+foreach(target IN ITEMS test_savegame test_netturn_host_selection test_netmox_packet_limits)
+    target_compile_definitions(${target} PRIVATE TEST_RESEARCH_SERIALIZATION)
+endforeach()

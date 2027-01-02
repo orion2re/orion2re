@@ -82,8 +82,7 @@ namespace TURNSUM {
         13,
         0,
         &turn_sum_high_color,
-        {&turn_sum_normal_color, &turn_sum_normal_color, &turn_sum_normal_color, &turn_sum_normal_color},
-        &turn_sum_normal_color,
+        {&turn_sum_normal_color, &turn_sum_normal_color, &turn_sum_normal_color, &turn_sum_normal_color, &turn_sum_normal_color},
     };
 
     uint8_t g_turn_message_ix;

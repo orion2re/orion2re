@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/research_choices.h"
 #include "game/game_origin.h"
 
 #include "game/netproto.h"
@@ -725,6 +726,7 @@ namespace NETMOX {
         writer.Write_Bytes(MOX::bill_savegame, sizeof(MOX::bill_savegame));
         writer.Write_Uint32(MOX::settings.start_of_game_seed);
         game_origin::Write(&writer, &game_origin::state);
+        research::Write(&writer);
 
         RUSS::Mox_Update();
 
@@ -956,8 +958,8 @@ namespace NETMOX {
             exitm::Exit_With_Message("invalid broadcast game origin");
         }
 
-        if (reader.Remaining() != 0) {
-            exitm::Exit_With_Message("invalid trailing broadcast game data");
+        if (!research::Read(&reader)) {
+            exitm::Exit_With_Message("invalid broadcast research choices");
         }
 
         RUSS::Mox_Update();
@@ -1350,6 +1352,7 @@ namespace NETMOX {
 
         writer.Write_Int16(-1);
         Clear_Leader_Deassignments();
+        research::Write_Order(&writer);
 
         RUSS::Mox_Update();
 
@@ -1756,7 +1759,8 @@ namespace NETMOX {
             reader.Skip(sizeof(s_leader_data));
             previous_leader = leader_idx;
         }
-        if (reader.Failed() || reader.Remaining() != 0) return fail("Invalid game orders length.");
+        research::order research_order;
+        if (reader.Failed() || !research::Read_Order(&reader, &research_order)) return fail("Invalid game orders length or research choice.");
 
         game::s_view world = legacy_world::World();
         world.colonies = colonies.data();
@@ -1805,6 +1809,16 @@ namespace NETMOX {
             exitm::Exit_With_Message("invalid game orders freight count");
         }
 
+        if (research::Uses_Choices()) {
+            const auto& prior = MOX::player[player_idx];
+            const bool acknowledged = prior.research_breakthrough != 0 &&
+                player.research_breakthrough == 0 && player.current_research_field == 0;
+            if (!acknowledged) {
+                player.current_research_field = prior.current_research_field;
+                player.current_research_application = prior.current_research_application;
+                player.research_breakthrough = prior.research_breakthrough;
+            }
+        }
         MOX::player[player_idx] = player;
 
         RUSS::Mox_Update();
@@ -1962,6 +1976,9 @@ namespace NETMOX {
             }
         }
 
+        research::order research_order;
+        if (!research::Read_Order(&reader, &research_order)) return false;
+        research::Apply_Order(player_idx, research_order);
         RUSS::Mox_Update();
         return true;
     }

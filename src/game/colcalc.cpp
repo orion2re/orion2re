@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/research_choices.h"
 #include "legacy_world.h"
 
 #include "build_queue.h"
@@ -451,12 +452,12 @@ namespace COLCALC {
     int16_t __cdecl Player_N_Turns_Until_Research_Complete(s_player* plr) {
         uint8_t field_idx = (uint8_t)plr->current_research_field;
 
-        if (plr->tech_fields[field_idx] == 3) {
+        if (plr->tech_fields[field_idx] == 3 && research::Active_Application(plr) < 0) {
             return 0;
         }
 
         int64_t produced = plr->research_produced;
-        int64_t cost = Player_Research_Cost(plr, field_idx);
+        int64_t cost = research::Active_Cost(plr, field_idx);
         int64_t accumulated = plr->research_accumulated;
 
         if (produced == 0 && accumulated <= cost) {
@@ -477,7 +478,7 @@ namespace COLCALC {
     }
 
     int32_t __cdecl Chance_For_Research_Breakthrough(s_player* plr) {
-        int64_t cost = Player_Research_Cost(plr, (uint16_t)(uint8_t)plr->current_research_field);
+        int64_t cost = research::Active_Cost(plr, (uint8_t)plr->current_research_field);
 
         int64_t produced = plr->research_produced;
         int64_t accumulated_total =
@@ -1748,6 +1749,7 @@ namespace COLCALC {
 
     void __cdecl Advance_Player_Field(s_player* player, int field_idx, bool skip_first_advance) {
         if (player == nullptr || field_idx < 0 || field_idx >= TECH_FIELD_COUNT) return;
+        if (research::Is_Manual(player, field_idx)) return;
         if (field_idx == TECH_FIELD_STARTING_TECH) {
             return;
         }
@@ -2587,6 +2589,7 @@ namespace COLCALC {
 
     void __cdecl Give_Player_Field(s_player* player, int field_id, char get_all_flag) {
         if (player == nullptr || field_id < 0 || field_id >= TECH_FIELD_COUNT) return;
+        if (research::Complete_Application(player, field_id)) return;
         if (field_id < 75 /* HYPER_ADVANCED_THRESHOLD */) {
             Advance_Player_Field(player, field_id, false);
 

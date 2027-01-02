@@ -45,6 +45,31 @@ TEST_CASE("technology selection rejects an invalid application index") {
     CHECK(player.current_research_application == 22);
 }
 
+TEST_CASE("historical research replaces only the matching category card") {
+    constexpr auto field = TECH_FIELD_ASTRO_BIOLOGY;
+    constexpr auto application = TECH_APP_HYDROPONIC_FARM;
+    s_list_item_research biology{};
+    s_list_item_research other{};
+    for (int16_t group = 1; group <= 8; ++group) {
+        if (MOX::first_field_in_group[group] == field) biology.id = group;
+        else other.id = group;
+    }
+    REQUIRE(biology.id != 0);
+    REQUIRE(other.id != 0);
+    other.tech_field_id = TECH_FIELD_PHYSICS;
+
+    CHECK_FALSE(TECH::Init_Historical_Entry(other, field, application, 62));
+    CHECK(other.tech_field_id == TECH_FIELD_PHYSICS);
+    REQUIRE(TECH::Init_Historical_Entry(biology, field, application, 62));
+    CHECK(biology.tech_field_id == field);
+    CHECK(biology.research_cost_remaining == 62);
+    CHECK(std::string(biology.buf) == "62 RP");
+    REQUIRE(biology.visible_app_count == 1);
+    CHECK(biology.app_ids[0] == application);
+    CHECK(std::string(biology.field_name) == TECH::Technology_Fields_Name(field));
+    CHECK(std::string(biology.app_names[0]) == TECH::Technology_Applications_Name(application, MOX::PLAYER_NUM));
+}
+
 TEST_CASE("technology help lists selectable hyper-advanced applications for an Uncreative empire") {
     for (int16_t group = 1; group <= 8; ++group) {
         CAPTURE(group);
@@ -60,7 +85,7 @@ TEST_CASE("technology help lists selectable hyper-advanced applications for an U
         const int16_t app = TECH_APP_BIOLOGY + (field - TECH_FIELD_BIOLOGY);
 
         s_list_item items[TECH_FIELD_COUNT] = {};
-        s_list_state list = {};
+        s_list_state list = TECH::g_tech_list_header;
         list.items = items;
         const auto build_list = [&] {
             char hyper_title[] = "Hyper-advanced";
@@ -93,7 +118,13 @@ TEST_CASE("technology help lists selectable hyper-advanced applications for an U
         player.current_research_field = static_cast<char>(field);
         build_list();
         REQUIRE(list.num_items == 1);
+        REQUIRE(items[0].app_count == 1);
+        CHECK(items[0].group_color_index == 4);
         CHECK(items[0].tech_app_status[0] == 4);
+        REQUIRE(items[0].group_color_index < std::size(list.group_colors));
+        REQUIRE(items[0].tech_app_status[0] < std::size(list.group_colors));
+        CHECK(list.group_colors[items[0].group_color_index] == &TECH::tech_color[2]);
+        CHECK(list.group_colors[items[0].tech_app_status[0]] == &TECH::tech_color[2]);
 
         player.current_research_field = TECH_FIELD_STARTING_TECH;
         player.hyper_advanced_tech[field - TECH_FIELD_BIOLOGY] = 21;

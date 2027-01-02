@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/research_choices.h"
 
 #include "lua/lua_game_ship_identity.h"
 
@@ -111,6 +112,7 @@ namespace TEST_LUA_GAME {
 } // namespace TEST_LUA_GAME
 
 namespace MOX {
+    int16_t PLAYER_NUM = 0;
     int16_t first_field_in_group[10] = {
         0, 18, 55, 57, 29, 7, 22, 28, 10, 74};
     uint8_t food_per_farmer_table[PLANET_CLIMATE_COUNT] =
@@ -166,9 +168,30 @@ namespace CONFIG_REFRESH {
 } // namespace CONFIG_REFRESH
 
 namespace COLCALC {
-    void __cdecl Player_Gets_Tech_App(s_player*, int16_t) {
+    uint8_t keep_research_on_breakthrough = 0;
+    uint8_t fixed_research_cost = 1;
+
+    int __cdecl Player_Research_Cost(s_player*, int16_t field) {
+        return TECHDATA::technology_fields[field].cost;
     }
 
+    int32_t __cdecl Chance_For_Research_Breakthrough(s_player*) { return 0; }
+
+    void __cdecl Advance_Player_Field(s_player* player, int field, bool) {
+        if (!research::Is_Manual(player, field)) {
+            player->tech_fields[field] = 3;
+            const int next = TECHDATA::technology_fields[field].next_field_id;
+            if (next > 0 && next < TECH_FIELD_COUNT) player->tech_fields[next] = 2;
+        }
+    }
+
+    void __cdecl Player_Gets_Tech_App(s_player* player, int16_t app) {
+        player->tech_applications[app] = TECH_RESEARCH_STATUS_RESEARCHED;
+    }
+
+    void __cdecl Give_Player_Field(s_player* player, int field, char) {
+        if (!research::Complete_Application(player, field)) Advance_Player_Field(player, field, false);
+    }
 } // namespace COLCALC
 
 namespace newtech {
@@ -178,6 +201,7 @@ namespace newtech {
 } // namespace newtech
 
 namespace INITSHIP {
+    void __cdecl Init_Ship_Designs(short) {}
     int16_t __cdecl Best_Warp_Drive(int16_t) {
         return 0;
     }
@@ -186,6 +210,10 @@ namespace INITSHIP {
         return 0;
     }
 } // namespace INITSHIP
+
+namespace DESIGN {
+    bool rebuild_ship_designs_after_field[SHIP_DESIGN_REBUILD_FIELD_COUNT] = {};
+}
 
 namespace exitm {
 

@@ -85,6 +85,8 @@ namespace TECH {
      * @param research_cost_offset Research already accumulated toward the displayed field.
      */
     int16_t __cdecl Init_Entry_Data(s_list_item_research* entries, int32_t research_cost_offset);
+    bool Init_Historical_Entry(s_list_item_research& entry, int16_t field,
+        int16_t application, int32_t remaining_rp);
     /** Creates the per-entry radio-button fields for selectable research entries. */
     void __cdecl Setup_Entry_Buttons(s_list_item_research* entries, s_animation_header** images);
     /** Draws the main technology selection screen state. */
@@ -133,6 +135,6 @@ namespace TECH {
     int16_t __cdecl Get_Hyper_Tech_App_ID(int16_t tech_field_id);
     /** Returns the display name for a technology field. */
     char* __cdecl Technology_Fields_Name(int16_t tech_field_id);
-    extern int16_t tech_field_y1[4];
-    extern int16_t tech_field_y2[4];
+    extern int16_t tech_field_y1[5];
+    extern int16_t tech_field_y2[5];
 } // namespace TECH

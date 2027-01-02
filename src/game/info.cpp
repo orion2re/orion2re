@@ -174,8 +174,7 @@ namespace INFO {
         10,
         0xBF,
         &info_high_color,
-        {&info_normal_color, &info_normal_color, &info_normal_color, &info_normal_color},
-        &info_jim_hack_color,
+        {&info_normal_color, &info_normal_color, &info_normal_color, &info_normal_color, &info_jim_hack_color},
     };
 
     int16_t tech_review_tab_index;
@@ -248,8 +247,7 @@ namespace INFO {
         13,
         0,
         &info_high_color,
-        {&info_normal_color, &info_normal_color, &info_normal_color, &info_normal_color},
-        &info_normal_color,
+        {&info_normal_color, &info_normal_color, &info_normal_color, &info_normal_color, &info_normal_color},
     };
 
     s_list_state g_category_header = {
@@ -272,8 +270,7 @@ namespace INFO {
         0,
         0,
         &info_high_color,
-        {&info_normal_color, &info_normal_color, &info_normal_color, &info_normal_color},
-        &info_normal_color,
+        {&info_normal_color, &info_normal_color, &info_normal_color, &info_normal_color, &info_normal_color},
     };
 
     uint16_t g_exit_field;

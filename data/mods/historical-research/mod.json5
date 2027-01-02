@@ -1,0 +1,9 @@
+{
+  id: "historical-research",
+  name: "Historical Research",
+  description: "Research skipped applications from completed fields without advancing the branch.",
+  version: "1.0.0",
+  requires: { engine: ">=2.0.0 <3.0.0" },
+  config: "config/main.cfg",
+  lua: { api: 1, storage_version: 1, migrations: [] },
+}

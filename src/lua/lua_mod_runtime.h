@@ -11,6 +11,8 @@
 #include "lua/lua_runtime.h"
 #include "lua/lua_storage.h"
 
+namespace research { struct field_choices; }
+
 namespace config {
     struct s_cfg_diagnostic;
     struct s_mod_manifest;
@@ -179,6 +181,10 @@ namespace orion2re::lua {
     uint32_t Get_Mod_Runtime_Storage_Version(
         const s_lua_mod_runtime* runtime);
     bool Is_Network_Event_Supported(std::string_view name);
+    bool Is_Lua_Service_Supported(std::string_view name, uint32_t version);
+    bool Has_Research_Choices();
+    bool Read_Research_Choices(int player_id, int field_id, bool completed,
+        research::field_choices* choices, std::string* diagnostic);
     bool Check_Network_Mod_Runtime_Compatibility(
         const s_lua_mod_runtime_set* runtime_set,
         std::string* diagnostic);

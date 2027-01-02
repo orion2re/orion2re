@@ -97,7 +97,7 @@ The result must be an integer from 0 through 32767. It modifies successful strat
 
 ## Exclusive service
 
-API version 1 supports one exclusive service:
+API version 1 supports exclusive services. At most one enabled package can provide each service:
 
 ```lua
 services.register("galaxy_generator", 1, function()
@@ -108,6 +108,31 @@ end)
 The callback takes no arguments. It runs after initial native galaxy construction, before configured map transformations and generated-planet events, and can use the topology operations listed below. Only one active package may register the service. The engine validates and atomically installs the completed candidate; callback or topology validation failure discards it, although completed RNG draws remain consumed. The service is not invoked when loading a save.
 
 In multiplayer, the host runs the provider and clients install the authoritative result.
+
+### `research_choices` (version 1)
+
+```lua
+services.register("research_choices", 1, function(context)
+    local player = game.players:get(context.player_id)
+    if player:has_trait("creative") or context.field_status ~= "completed" then return nil end
+    local field = game.technology.fields:get(context.field_id)
+    local choices = {}
+    for _, app in ipairs(field.applications:all()) do
+        if player.technologies:is_available(app.id) then
+            choices[#choices + 1] = { kind = "research_application", application_id = app.id }
+        end
+    end
+    return { choices = choices }
+end)
+```
+
+The immutable context contains `player_id`, canonical `field_id`, and `field_status` (`open` or `completed`). The engine asks about ordinary fields for active human players. Return `nil` to keep the native choices or `{ choices = {} }` to hide them. Choices use canonical application IDs. The engine rejects duplicates, unavailable applications, and applications from another field.
+
+- `native` retains a vanilla choice in an open field.
+- `research_application` spends research on one application without closing the field or advancing the branch. An optional positive integer `base_cost` replaces the normal field cost; ordinary breakthrough and RP-retention rules still apply.
+- `advance_field` is a free action for an open field when the result has `progression = "manual"`. Manual fields stay open until that action is selected. The action does not grant technology or fire `research.completed`.
+
+Both native picker views use the approved choices. The category popup includes actionable completed fields and still hides future research under `treeless`. In multiplayer the gameplay host publishes the catalog, processes selections with turn orders, and refreshes the catalog after the strategic turn. Clients do not invoke the provider. The provider can read game objects but cannot change game state or use persistent storage, the shared RNG, or cross-mod exports. Saved games preserve accepted projects and the current catalog.
 
 ## New-game postprocessing
 

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/research_choices.h"
 #include "game/game_origin.h"
 
 #include "legacy_world.h"
@@ -309,6 +310,7 @@ namespace INITGAME {
             MAINSCR::Update_Star_Owners();
         }
         if (!finalization_succeeded) return false;
+        research::Refresh_Choices(true);
         game_origin::state = game_origin::Capture(MOX::player, MOX::NUM_PLAYERS, game_origin::Local_Date());
         FILEDEF::Save_Game(9);
         RUSS::Mox_Update();

@@ -98,8 +98,7 @@ namespace orion2re::lua {
                 registry->runtime_packages) {
                 for (const s_lua_runtime_service_record& service :
                     package.services) {
-                    if (service.name != "galaxy_generator" ||
-                        service.version != 1) {
+                    if (!Is_Lua_Service_Supported(service.name, service.version)) {
                         *diagnostic = "Lua package '" + package.package_id +
                             "' registers network-disabled service '" +
                             service.name + "'";

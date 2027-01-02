@@ -1,12 +1,53 @@
 #include "pch.h"
+#include "game/research_choices.h"
 
 namespace {
+    constexpr char advance_label[] = "Advance to next field";
+    constexpr int16_t research_choice_committed = 0x7fff;
+
+    void Set_Entry_Field(s_list_item_research& entry, int16_t field, int32_t remaining_rp) {
+        entry.tech_field_id = field;
+        entry.research_cost_remaining = std::max<int32_t>(0, remaining_rp);
+        const char* unit = MOX::settings.language == 1 ? "FP" :
+            MOX::settings.language == 4 ? "PR" : "RP";
+        snprintf(entry.buf, sizeof(entry.buf), "%i %s", entry.research_cost_remaining, unit);
+        strlcpy(entry.field_name, TECH::Technology_Fields_Name(field), sizeof(entry.field_name));
+    }
+
+    bool Has_Group_Choices(const s_player* player, int group) {
+        if (!research::Uses_Choices()) return false;
+        for (int field = MOX::first_field_in_group[group]; field > 0 && field < TECH_FIELD_COUNT;
+             field = TECHDATA::technology_fields[field].next_field_id) {
+            if (const auto* choices = research::Choices(player, field)) {
+                for (int i = 0; i < choices->count; ++i) {
+                    if (research::Is_Selectable(player, field, choices->rows[i])) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    bool Confirm_Research_Choice(s_player* player, int field, const research::choice& option) {
+        char message[192];
+        if (option.kind == research::choice_kind::advance) {
+            snprintf(message, sizeof(message), "Advance past %s?",
+                TECH::Technology_Fields_Name(static_cast<uint16_t>(field)));
+        } else {
+            const char* action = player->tech_fields[field] == 3 ? "Go back and research" : "Research";
+            const int cost = option.cost > 0 ? option.cost : COLCALC::Player_Research_Cost(player, field);
+            snprintf(message, sizeof(message), "%s %s for %i RP?", action,
+                TECH::Technology_Applications_Name(option.application, MOX::PLAYER_NUM), cost);
+        }
+        return GENDRAW::Confirmation_Box(message) != 0 && research::Select(player, field, option);
+    }
+
     /** Draws one application name inside the grouped technology list popup. */
     void __cdecl Draw_Tech_List_App(int16_t x, int16_t y, uint8_t tech_app_id) {
         char buffer[80];
 
         buffer[0] = '^';
-        strlcpy(buffer + 1, TECH::Technology_Applications_Name(tech_app_id, MOX::PLAYER_NUM), sizeof(buffer) - 1);
+        strlcpy(buffer + 1, tech_app_id == 0 ? advance_label :
+            TECH::Technology_Applications_Name(tech_app_id, MOX::PLAYER_NUM), sizeof(buffer) - 1);
         BILL::Squeeze_Print(x, y, buffer, 0xD5);
     }
 } // namespace
@@ -36,11 +77,11 @@ namespace TECH {
         0x015B0142,
     };
 
-    int16_t tech_field_y1[4] = {0, 34, 49, 64};
+    int16_t tech_field_y1[5] = {0, 34, 49, 64, 79};
 
-    int16_t tech_field_y2[4] = {33, 48, 63, 78};
+    int16_t tech_field_y2[5] = {33, 48, 63, 78, 93};
 
-    int16_t app_name_y[8] = {19, 34, 49, 64, 79, 0, 0, 0};
+    int16_t app_name_y[8] = {19, 34, 49, 64, 79, 94, 0, 0};
 
     int16_t list_window_x_offsets[8] = {205, 6, 205, 6, 205, 6, 205, 6};
 
@@ -117,8 +158,7 @@ namespace TECH {
         10,
         0xFF,
         &tech_color[1],
-        {&tech_color[4], &tech_color[3], &tech_color[0], &tech_color[3]},
-        &tech_color[2],
+        {&tech_color[4], &tech_color[3], &tech_color[0], &tech_color[3], &tech_color[2]},
     };
 
     void __cdecl Tech_Select() {
@@ -147,7 +187,6 @@ namespace TECH {
         s_animation_header* tech_select_lbx_images[9];
         s_animation_header* entry_buttons[8];
         s_animation_header* science_lbx = nullptr;
-        uint8_t saved_current_field;
         int16_t input_val;
 
         RUSS::Mox_Update();
@@ -159,8 +198,6 @@ namespace TECH {
 
         MOX::cur_plyr_ptr = &MOX::player[MOX::PLAYER_NUM];
         g_changing_tech = changing_tech;
-
-        saved_current_field = MOX::cur_plyr_ptr->current_research_field;
 
         s_list_item_research* entries = research_entries;
         MOX::tech_desc_seg = allocate::Allocate_Next_Block(MOX::screen_seg, 0x57C);
@@ -220,10 +257,8 @@ namespace TECH {
         if (changing_tech == 1) {
             accept_btn_id = fields::Add_Button_Field(
                 g_scrn_x + 0xBD, g_scrn_y + 0x1C4, "", tech_select_lbx_images[8], "\x1B", '(');
-            MOX::cur_plyr_ptr->current_research_field = 0;
             Init_Entry_Positions(entries);
             extra_fields_cnt = Init_Entry_Data(entries, MOX::cur_plyr_ptr->research_accumulated);
-            MOX::cur_plyr_ptr->current_research_field = static_cast<char>(saved_current_field);
         } else {
             accept_btn_id = -1;
             Init_Entry_Positions(entries);
@@ -251,7 +286,7 @@ namespace TECH {
         }
 
         first_btn_field = fields::Get_Field_Counter();
-        if (allow_future_technology_browsing) {
+        if (allow_future_technology_browsing || research::Uses_Choices()) {
             Setup_Entry_Buttons(entries, entry_buttons);
         }
 
@@ -309,7 +344,6 @@ namespace TECH {
             animate::Draw(g_scrn_x, g_scrn_y, tech_select_lbx_images[0]);
             palette::Refresh_Palette();
             Display_All_Entry_Text(g_entries_p);
-
             RUSS::Mox_Update();
             video::Copy_Off_To_Back();
             Draw_Tech_Select();
@@ -384,8 +418,17 @@ namespace TECH {
                             timer::Release_Time(4);
                         } while (blink_cnt != 0);
 
-                        if (!Commit_Selected_Entry(
-                                MOX::cur_plyr_ptr, g_selected_entry_p)) {
+                        const int field = g_selected_entry_p->tech_field_id;
+                        const int app = g_selected_entry_p->app_ids[g_selected_entry_p->selected_app_index];
+                        const auto* choice = research::Find_Choice(MOX::cur_plyr_ptr, field, app);
+                        const bool committed = choice != nullptr
+                            ? Confirm_Research_Choice(MOX::cur_plyr_ptr, field, *choice)
+                            : research::Uses_Choices()
+                                ? research::Choices(MOX::cur_plyr_ptr, field) == nullptr &&
+                                    research::Select(MOX::cur_plyr_ptr, field,
+                                        {research::choice_kind::native, static_cast<uint8_t>(app)})
+                                : Commit_Selected_Entry(MOX::cur_plyr_ptr, g_selected_entry_p);
+                        if (!committed) {
                             input_val = 0;
                             continue;
                         }
@@ -395,8 +438,12 @@ namespace TECH {
                         fields::Deactivate_Help_List();
                         return;
                     } else if (input_val <= last_btn_field) {
-                        int16_t btn_idx = input_val - first_btn_field;
-                        s_list_item_research* clicked_entry = &entries[btn_idx];
+                        s_list_item_research* clicked_entry = nullptr;
+                        for (int i = 0; i < 8; ++i) {
+                            if (entries[i].button_field_id == input_val) clicked_entry = &entries[i];
+                        }
+                        if (clicked_entry == nullptr) continue;
+                        const int btn_idx = static_cast<int>(clicked_entry - entries);
                         animate::Set_Animation_Frame(clicked_entry->button_image, 1);
                         animate::Draw(
                             tech_button_pos[btn_idx * 2] + g_scrn_x,
@@ -404,7 +451,13 @@ namespace TECH {
                             clicked_entry->button_image);
                         video::Copy_Off_To_Back();
                         clicked_entry->button_value = 0;
-                        _Tech_List(clicked_entry, changing_tech);
+                        if (_Tech_List(clicked_entry, changing_tech) == research_choice_committed) {
+                            allocate::Pop_Block(MOX::screen_seg);
+                            MOX2::Put_Auto_Function(&auto_func);
+                            fields::Clear_Fields();
+                            fields::Deactivate_Help_List();
+                            return;
+                        }
                         redraw = true;
                         break;
                     }
@@ -447,7 +500,8 @@ namespace TECH {
 
     void Setup_Entry_Buttons(s_list_item_research* items, s_animation_header** images) {
         for (int i = 0; i < 8; ++i) {
-            if (items[i].tech_field_id != 0) {
+            if ((allow_future_technology_browsing && items[i].tech_field_id != 0) ||
+                Has_Group_Choices(MOX::cur_plyr_ptr, items[i].id)) {
                 items[i].button_value = 0;
                 items[i].button_field_id = fields::Add_Radio_Button_Field(
                     TECH::tech_button_pos[i * 2] + TECH::g_scrn_x,
@@ -468,7 +522,8 @@ namespace TECH {
         if (input_field >= g_first_tech_field && input_field <= g_last_tech_field) {
             int32_t index = input_field - g_first_tech_field;
             g_selected_entry_p = &g_entries_p[index];
-            input_field = g_selected_entry_p->app_click_field_ids[g_selected_entry_p->visible_app_count - 1];
+            input_field = g_selected_entry_p->visible_app_count > 0
+                ? g_selected_entry_p->app_click_field_ids[g_selected_entry_p->visible_app_count - 1] : 0;
         }
 
         if (input_field > 0) {
@@ -513,19 +568,48 @@ namespace TECH {
         return result;
     }
 
+    bool Init_Historical_Entry(s_list_item_research& entry, int16_t field,
+        int16_t application, int32_t remaining_rp) {
+        if (field <= 0 || field >= TECH_FIELD_BIOLOGY || application <= 0 ||
+            application >= TECH_APP_BIOLOGY || entry.id < 1 || entry.id > 8) return false;
+        int current = MOX::first_field_in_group[entry.id];
+        for (int visited = 0; visited < TECH_FIELD_COUNT && current > 0 && current < TECH_FIELD_COUNT;
+             ++visited, current = TECHDATA::technology_fields[current].next_field_id) {
+            if (current != field) continue;
+            Set_Entry_Field(entry, field, remaining_rp);
+            entry.visible_app_count = 1;
+            entry.app_ids[0] = application;
+            strlcpy(entry.app_names[0], Technology_Applications_Name(application, MOX::PLAYER_NUM),
+                sizeof(entry.app_names[0]));
+            return true;
+        }
+        return false;
+    }
+
     int16_t __cdecl Init_Entry_Data(s_list_item_research* entries, int32_t research_cost_offset) {
         char no_available_app_text[80];
         JIM::Get_Text_Message("billtext.lbx", 62, no_available_app_text, sizeof(no_available_app_text));
         int16_t valid_count = 0;
+        auto* player = MOX::cur_plyr_ptr;
+        const int historical_app = research::Active_Historical_Application(player);
+        const int16_t historical_field = player->current_research_field;
+        const int32_t historical_cost = historical_app < 0 ? 0 : research::Active_Cost(player, historical_field);
 
         s_list_item_research* item = entries;
         for (int i = 0; i < 8; ++i, ++item) {
+            if (historical_app >= 0 && Init_Historical_Entry(*item, historical_field,
+                    static_cast<int16_t>(historical_app), historical_cost - research_cost_offset)) {
+                item->app_click_field_ids[0] = fields::Add_Hidden_Field(item->x,
+                    item->y + 0x15, item->x + 0xDA, item->y + 0x15 + tech_field_y2[0], "", 0);
+                ++valid_count;
+                continue;
+            }
             int16_t tech_field_id = MOX::first_field_in_group[item->id];
 
             if (tech_field_id != 0) {
                 while (true) {
                     if (MOX::cur_plyr_ptr->tech_fields[tech_field_id] == 2 &&
-                        MOX::cur_plyr_ptr->current_research_field != tech_field_id) {
+                        (g_changing_tech != 0 || player->current_research_field != tech_field_id || research::Uses_Choices())) {
                         break;
                     }
                     tech_field_id = TECHDATA::technology_fields[tech_field_id].next_field_id;
@@ -535,15 +619,22 @@ namespace TECH {
                 }
             }
 
-            if (tech_field_id == 0) continue;
+            if (tech_field_id == 0) {
+                if (Has_Group_Choices(MOX::cur_plyr_ptr, item->id)) ++valid_count;
+                continue;
+            }
 
             if (tech_field_id < TECH_FIELD_BIOLOGY) {
                 int visible_app_count = 0;
                 int16_t* techs = TECHDATA::technology_fields[tech_field_id].tech;
-                for (int app_index = 0; app_index < 4; ++app_index) {
-                    int16_t app_id = techs[app_index];
-                    if (MOX::cur_plyr_ptr->tech_applications[app_id] == TECH_RESEARCH_STATUS_AVAILABLE) {
-                        strlcpy(item->app_names[visible_app_count], Technology_Applications_Name(app_id, MOX::PLAYER_NUM), sizeof(item->app_names[visible_app_count]));
+                const auto* choices = research::Choices(MOX::cur_plyr_ptr, tech_field_id);
+                const int count = choices == nullptr ? 4 : choices->count;
+                for (int app_index = 0; app_index < count && visible_app_count < 4; ++app_index) {
+                    int16_t app_id = choices == nullptr ? techs[app_index] : choices->rows[app_index].application;
+                    if (choices == nullptr ? MOX::cur_plyr_ptr->tech_applications[app_id] == TECH_RESEARCH_STATUS_AVAILABLE
+                                           : research::Is_Selectable(MOX::cur_plyr_ptr, tech_field_id, choices->rows[app_index])) {
+                        strlcpy(item->app_names[visible_app_count], app_id == 0 ? advance_label :
+                            Technology_Applications_Name(app_id, MOX::PLAYER_NUM), sizeof(item->app_names[visible_app_count]));
                         item->app_ids[visible_app_count] = app_id;
                         item->app_click_field_ids[visible_app_count] = fields::Add_Hidden_Field(
                             item->x,
@@ -584,29 +675,8 @@ namespace TECH {
                 item->visible_app_count = 1;
             }
 
-            item->tech_field_id = tech_field_id;
-
-            int32_t cost = COLCALC::Player_Research_Cost(MOX::cur_plyr_ptr, tech_field_id) - research_cost_offset;
-            if (cost < 0) {
-                cost = 0;
-            }
-            item->research_cost_remaining = cost;
-
-            char fmt[8];
-            const char* fmt_ptr;
-            switch (MOX::settings.language) {
-                case 0: fmt_ptr = "%i RP"; break;
-                case 1: fmt_ptr = "%i FP"; break;
-                case 3: fmt_ptr = "%i RP"; break;
-                case 4: fmt_ptr = "%i PR"; break;
-                case 2:
-                default: fmt_ptr = "%i RP"; break;
-            }
-            strlcpy(fmt, fmt_ptr, sizeof(fmt));
-            snprintf(item->buf, sizeof(item->buf), fmt, item->research_cost_remaining);
-
-            strlcpy(item->field_name, Technology_Fields_Name(tech_field_id), sizeof(item->field_name));
-
+            const int32_t cost = COLCALC::Player_Research_Cost(player, tech_field_id) - research_cost_offset;
+            Set_Entry_Field(*item, tech_field_id, cost);
             ++valid_count;
         }
         return valid_count;
@@ -902,6 +972,22 @@ namespace TECH {
                 }
 
                 if (input > 0) {
+                    if (research::Uses_Choices() && input >= start_field && input <= list_bottom_field) {
+                        const auto* selected = LIST::Set_Selected_List_Entry(&g_tech_list_header, input);
+                        if (selected != nullptr) {
+                            const int field = selected->group_id;
+                            const int app = selected->tech_app_ids[selected->current_app_index];
+                            const auto* choice = research::Find_Choice(MOX::cur_plyr_ptr, field, app);
+                            if (choice != nullptr && Confirm_Research_Choice(MOX::cur_plyr_ptr, field, *choice)) {
+                                MOX2::Put_Auto_Function(auto_funcs);
+                                FIELDSAV::Restore_Field_Stats(&tech_field_save);
+                                allocate::Pop_Block(MOX::screen_seg);
+                                fields::Deactivate_Help_List();
+                                return research_choice_committed;
+                            }
+                        }
+                        continue;
+                    }
                     if (input == button_2_id) {
                         if (LIST::Next_List_Page(&g_tech_list_header) != 0) {
                             break;
@@ -1018,6 +1104,8 @@ namespace TECH {
         int16_t tech_field_id;
         if (is_tech_app != 0) {
             tech_field_id = TECHDATA::technology_applications[id].tech_field_id;
+            if (const auto* choice = research::Find_Choice(&MOX::player[player_idx], tech_field_id, id);
+                choice != nullptr && choice->cost > 0) return choice->cost;
         } else {
             tech_field_id = id;
         }
@@ -1043,7 +1131,25 @@ namespace TECH {
                 status = 3;
             }
 
-            if (status != 3) {
+            if (const auto* choices = research::Choices(MOX::cur_plyr_ptr, field_id)) {
+                if (status == 3 || MOX::cur_plyr_ptr->tech_fields[field_id] == 3) {
+                    strlcat(item->group_name, " *", sizeof(item->group_name));
+                }
+                uint8_t count = 0;
+                for (int i = 0; i < choices->count; ++i) {
+                    const auto& row = choices->rows[i];
+                    if (!research::Is_Selectable(MOX::cur_plyr_ptr, field_id, row)) continue;
+                    item->tech_app_ids[count] = row.application;
+                    item->tech_app_status[count++] = status == 4 &&
+                        static_cast<uint8_t>(MOX::cur_plyr_ptr->current_research_application) == row.application ? 4 : 2;
+                }
+                if (count != 0) {
+                    item->app_count = count;
+                    item->group_color_index = status == 4 ? 4 : 2;
+                    ++num_items;
+                    ++item;
+                }
+            } else if (status != 3 && (allow_future_technology_browsing || !research::Uses_Choices())) {
                 if (status == 0) {
                     for (int i = 0; i < 4; ++i) {
                         int16_t tech_id = TECHDATA::technology_fields[field_id].tech[i];
