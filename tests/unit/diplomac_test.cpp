@@ -93,8 +93,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "contact, treaty escalation and pea
     auto& ally = state.players[bound_ally.id];
     auto& envoy = state.players[negotiator.id];
     for (const auto id : {newcomer, bound_ally, negotiator}) {
-        viewer.contact[id.id] = 1;
-        state.players[id.id].contact[human.id] = 1;
+        viewer.contact.set(id);
+        state.players[id.id].contact.set(human);
     }
     viewer.treaty[newcomer.id] = greeting.treaty[human.id] = 2;
     greeting.treaty_modifier[human.id] = 180;
@@ -161,7 +161,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "NPC treaty reactions use the suppl
     for (int16_t slot = 1; slot < hard->player_count; ++slot) {
         hard->players[slot].objectives = PLAYER_OBJECTIVE_MILITARIST;
         hard->players[slot].personality = PLAYER_PERSONALITY_RUTHLESS;
-        human.contact[slot] = 1;
+        human.contact.set_slot(slot);
         human.relations[slot] = 14;
         hard->players[slot].relations[0] = 10;
     }
@@ -176,7 +176,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "NPC treaty reactions use the suppl
     other_human.trade_treaty[1] = other_human.research_treaty[1] = 1;
     other_human.tech_applications[TECH_APP_XENO_PSYCHOLOGY] = TECH_RESEARCH_STATUS_RESEARCHED;
     other_human.relations[2] = -99;
-    other_human.contact[3] = 0;
+    other_human.contact.reset_slot(3);
     const auto impossible_before = std::make_unique<game::s_game_state>(*impossible);
 
     auto expected_hard = std::make_unique<game::s_game_state>(*hard);
@@ -215,7 +215,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy preparation and
     first.objectives = PLAYER_OBJECTIVE_HUMAN;
     second.objectives = PLAYER_OBJECTIVE_MILITARIST;
     second.personality = PLAYER_PERSONALITY_RUTHLESS;
-    first.contact[1] = second.contact[0] = 1;
+    first.contact.set_slot(1);
+    second.contact.set_slot(0);
     first.treaty[1] = second.treaty[0] = 3;
     first.peace_duration[1] = 1;
     second.peace_duration[0] = 2;
@@ -281,9 +282,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy finalization ro
     auto& observer = first->players[2];
     human.objectives = PLAYER_OBJECTIVE_HUMAN;
     ally.objectives = observer.objectives = PLAYER_OBJECTIVE_MILITARIST;
-    human.contact[1] = human.contact[2] = ally.contact[0] = 1;
-    // Delivery accepts nonzero contact, but this observer cannot open the viewer gate.
-    observer.contact[0] = 2;
+    human.contact.set_slot(1);
+    human.contact.set_slot(2);
+    ally.contact.set_slot(0);
+    observer.contact.set_slot(0);
     human.treaty[1] = ally.treaty[0] = 1;
     observer.personality = PLAYER_PERSONALITY_RUTHLESS;
     human.relations[2] = 20;
@@ -301,7 +303,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy finalization ro
     }
 
     auto hidden = std::make_unique<game::s_game_state>(*first);
-    hidden->players[2].contact[0] = 0; // This viewer knows neither treaty party.
+    hidden->players[2].contact.reset_slot(0); // This viewer knows neither treaty party.
     hidden->random_seed = 3;
     const auto hidden_before = std::make_unique<game::s_game_state>(*hidden);
     const auto previous_viewer = MOX::local_player;
@@ -359,8 +361,8 @@ DOCTEST_TEST_CASE("detached Council elections use their own schedule, votes, rel
     for (const auto candidate : {a, b}) {
         first->players[candidate.id].objectives = PLAYER_OBJECTIVE_MILITARIST;
         first->players[candidate.id].personality = PLAYER_PERSONALITY_RUTHLESS;
-        first->players[candidate.id].contact[voter.id] = 1;
-        first->players[voter.id].contact[candidate.id] = 1;
+        first->players[candidate.id].contact.set(voter);
+        first->players[voter.id].contact.set(candidate);
     }
     first->next_star_id = 70000;
     const auto orion = game::Create_Star(*first, {.owner = factions::From_Player(a), .system_special = SYSTEM_SPECIAL_ORION_STAR});
@@ -586,7 +588,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "honoring an alliance updates the a
     human.objectives = PLAYER_OBJECTIVE_HUMAN;
     ai.treaty[ally] = world.players[ally].treaty[attacker] = 2;
     world.players[ally].treaty[recipient] = human.treaty[ally] = 4;
-    ai.contact[recipient] = human.contact[attacker] = 1;
+    ai.contact.set_slot(recipient);
+    human.contact.set_slot(attacker);
     ai.within_range[recipient] = 1;
     ai.diplomacy_proposal_war_player[recipient] = stale_target;
     ai.diplomacy_proposal_war_player[ally] = stale_target;
@@ -687,7 +690,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "AI tribute cannot be re-signed wit
         auto& recipient = world.players[recipient_idx];
         payer.personality = recipient.personality = PLAYER_PERSONALITY_AGGRESSIVE;
         world.players[other_idx].objectives = PLAYER_OBJECTIVE_HUMAN;
-        payer.contact[recipient_idx] = recipient.contact[payer_idx] = 1;
+        payer.contact.set_slot(recipient_idx);
+        recipient.contact.set_slot(payer_idx);
         payer.treaty[recipient_idx] = recipient.treaty[payer_idx] = 2;
         payer.relations[recipient_idx] = recipient.relations[payer_idx] = 50;
         payer.threats[recipient_idx] = recipient.threats[payer_idx] = 3;
@@ -811,8 +815,10 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "NPC diplomacy chooses surrender o
     first.total_pop = 1;
     second.total_pop = 50;
     third.total_pop = 100;
-    first.contact[rival.id] = second.contact[weakened.id] = 1;
-    first.contact[partner.id] = third.contact[weakened.id] = 1;
+    first.contact.set(rival);
+    second.contact.set(weakened);
+    first.contact.set(partner);
+    third.contact.set(weakened);
     first.treaty[rival.id] = second.treaty[weakened.id] = 4;
     first.relations[rival.id] = second.relations[weakened.id] = -100;
     first.relations[partner.id] = third.relations[weakened.id] = 100;

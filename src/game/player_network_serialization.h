@@ -3,6 +3,7 @@
 #include <type_traits>
 
 #include "leader_slots.h"
+#include "player_contact_serialization.h"
 #include "settler_serialization.h"
 #include "ship_serialization.h"
 #include "star_queries.h"
@@ -12,8 +13,8 @@ namespace NETPROTO {
     inline constexpr size_t PLAYER_BYTES = sizeof(s_net_player_wire);
 
     // The order here is the O2P5 order, independent of s_player's layout.
-    template<class Player, class Field>
-    constexpr void Player_Wire_Fields(Player& player, Field field) {
+    template<class Player, class Field, class ContactField>
+    constexpr void Player_Wire_Fields(Player& player, Field field, ContactField contact_field) {
         field(player.picture);
         field(player.name);
         field(player.race_name);
@@ -69,7 +70,7 @@ namespace NETPROTO {
         field(player.ship_range);
         field(player.ship_designs);
         field(player.ships_built);
-        field(player.contact);
+        contact_field(player.contact);
         field(player.just_established_contact);
         field(player.n_times_established_contact);
         field(player.within_range);
@@ -205,7 +206,9 @@ namespace NETPROTO {
     static_assert([] {
         size_t bytes = sizeof(PLAYER_TAG);
         const s_player player{};
-        Player_Wire_Fields(player, [&]<class T>(const T&) { bytes += Player_Field_Bytes<T>(); });
+        Player_Wire_Fields(player,
+            [&]<class T>(const T&) { bytes += Player_Field_Bytes<T>(); },
+            [&](game::player_bitmap) { bytes += SERIAL::LEGACY_PLAYER_CONTACT_BYTES; });
         return bytes == PLAYER_BYTES;
     }(), "O2P5 player fields must retain their fixed wire size");
 
@@ -277,12 +280,16 @@ namespace NETPROTO {
 
     inline void Write_Player(SERIAL::Writer_& writer, const s_player& player, const game::s_game_state& state) {
         writer.Write_Uint32(PLAYER_TAG);
-        Player_Wire_Fields(player, [&](const auto& field) { Write_Player_Field(writer, field, state); });
+        Player_Wire_Fields(player,
+            [&](const auto& field) { Write_Player_Field(writer, field, state); },
+            [&](game::player_bitmap contact) { SERIAL::Write_Legacy_Player_Contact(writer, contact); });
     }
 
     inline bool Read_Player(SERIAL::Reader_& reader, s_player& player, const game::s_game_state& state) {
         if (!reader.Require(PLAYER_BYTES) || reader.Read_Uint32() != PLAYER_TAG) return false;
-        Player_Wire_Fields(player, [&](auto& field) { Read_Player_Field(reader, field, state); });
+        Player_Wire_Fields(player,
+            [&](auto& field) { Read_Player_Field(reader, field, state); },
+            [&](game::player_bitmap& contact) { contact = SERIAL::Read_Legacy_Player_Contact(reader); });
         return !reader.Failed();
     }
 

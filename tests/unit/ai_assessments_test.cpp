@@ -176,7 +176,8 @@ DOCTEST_TEST_CASE("prepared diplomacy forecasts attacks before issuing world-loc
     player.offensive_stagepoint = *source;
     player.ship_range = 100;
     player.ship_speed = 2;
-    player.contact[defender.id] = player.within_range[defender.id] = 1;
+    player.contact.set(defender);
+    player.within_range[defender.id] = 1;
     player.delayed_diplomacy_orders[defender.id] = 0;
     player.delayed_diplomacy_orders[eliminated.id] = 2;
     player.diplomacy_severity[defender.id] = 7;
@@ -2636,7 +2637,8 @@ DOCTEST_TEST_CASE("tactical aftermath settles ships, officers and captured satel
     state.next_ship_id = 90003;
     state.players[attacker.id].objectives = PLAYER_OBJECTIVE_HUMAN;
     state.players[defender.id].objectives = PLAYER_OBJECTIVE_INDUSTRIALIST;
-    state.players[attacker.id].contact[defender.id] = state.players[defender.id].contact[attacker.id] = 1;
+    state.players[attacker.id].contact.set(defender);
+    state.players[defender.id].contact.set(attacker);
     state.players[attacker.id].tech_applications[TECH_APP_SURVIVAL_PODS] = TECH_RESEARCH_STATUS_RESEARCHED;
     const auto star = game::Create_Star(state);
     DOCTEST_REQUIRE(star);

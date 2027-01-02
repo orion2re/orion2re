@@ -95,6 +95,8 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         DOCTEST_CHECK((metadata.header ==
             (version == 0 ? SAVEGAME::LEGACY_HEADER : SAVEGAME::VERSIONED_HEADER)));
         DOCTEST_CHECK((metadata.version == version));
+        // The unchanged classic and released-format fixtures have patterned nonzero contact bytes.
+        DOCTEST_CHECK(game_state.players[0].contact == game::player_bitmap::All());
         DOCTEST_CHECK(game_origin::Valid_Date(game_origin::state.date));
         if (version >= 8) {
             DOCTEST_CHECK(game_origin::state.date.year == 2026);

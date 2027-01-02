@@ -90,6 +90,8 @@ namespace {
     }
 
     constexpr std::string_view CONFIG_HASH = "v2:15950b9d29e49a6033fd1df8cd6c53cafb3462dfbaf9c2350a991e84520d4a0a";
+    constexpr size_t V8_PLAYER_BYTES = 0xf0e, V9_PLAYER_BYTES = 0xf66;
+    constexpr size_t V8_CONTACT_OFFSET = 0x5e8, V9_CONTACT_OFFSET = 0x635;
 
     // ship_kind: zero is an empty roster, one an unmaterialized row, two a retired record.
     std::vector<uint8_t> Make_Save(bool keyed, int ship_kind = 0, uint16_t ui_lock = 0,
@@ -125,14 +127,23 @@ namespace {
             zeroes(SERIAL::LEGACY_LEADER_BYTES);
             if (keyed) bytes.insert(bytes.end(), 4, 0xff);
         }
-        constexpr auto player_bytes = 0xf0e + ORIGINAL_MAX_FREIGHTED_SETTLERS * (SERIAL::SETTLER_BYTES - 8) + 20;
         zeroes(2);
         for (int i = 0; i < MAX_PLAYERS; ++i) {
+            const auto start = bytes.size();
             const size_t before_freight = 0x42 + (keyed ? 2 : 0);
             zeroes(before_freight);
             empty_freight(ORIGINAL_MAX_FREIGHTED_SETTLERS);
-            zeroes((keyed ? player_bytes : 0xf0e) - before_freight -
-                ORIGINAL_MAX_FREIGHTED_SETTLERS * (keyed ? SERIAL::SETTLER_BYTES : 8));
+            zeroes((keyed ? V9_CONTACT_OFFSET : V8_CONTACT_OFFSET) - (bytes.size() - start));
+            if (keyed) {
+                bytes.push_back((game::player_bitmap::Only_Slot(i) | game::player_bitmap::Only_Slot(7)).To_Byte());
+            } else {
+                std::array<uint8_t, 8> contacts{};
+                contacts[i] = 1;
+                contacts[7] = 0xff; // Nonzero import uses the same truth rule as loading v8.
+                bytes.insert(bytes.end(), contacts.begin(), contacts.end());
+            }
+            bytes.push_back(0x04); // Adjacent just-established-contact bitmap.
+            zeroes((keyed ? V9_PLAYER_BYTES : V8_PLAYER_BYTES) - (bytes.size() - start));
         }
         const auto ship_header = bytes.size();
         zeroes(keyed ? 6 : 2);
@@ -274,6 +285,10 @@ DOCTEST_TEST_CASE("oracle compares released positional v8 with keyed v9 after di
     }
     DOCTEST_SUBCASE("the adjacent Save/Load UI lock is compared") {
         keyed = Make_Save(true, 0, 0xbeef);
+    }
+    DOCTEST_SUBCASE("a changed packed contact is compared") {
+        constexpr size_t first_player = 605 + 12 + 6 + 6 + SERIAL::LEADER_STATE_BYTES + 2;
+        keyed[first_player + 7 * V9_PLAYER_BYTES + V9_CONTACT_OFFSET] = 0;
     }
     DOCTEST_SUBCASE("invalid calendar metadata is rejected even when identical") {
         positional[positional.size() - game_origin::SERIALIZED_SIZE + 2] = 13;

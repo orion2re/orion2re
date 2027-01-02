@@ -599,7 +599,7 @@ namespace HAROLD {
 
     bool Contact_With_Player(const game::s_game_state& world, game::id_player player, game::id_player target) {
         return player.id < MAX_PLAYERS && target.id < MAX_PLAYERS &&
-            target.id < world.player_count && world.players[player.id].contact[target.id] != 0;
+            target.id < world.player_count && world.players[player.id].contact.test(target);
     }
 
     char Contact_With_One_Colony(const game::s_game_state& world, int16_t star_idx) {

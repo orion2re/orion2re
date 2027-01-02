@@ -128,7 +128,7 @@ namespace npcdiplo {
         int32_t contact_count = 0;
         int32_t total_strength_vs_npc = 0;
         for (int16_t i = 0; i < count; ++i) {
-            if (i != player_idx && plr->contact[i] == 1 && !players[i].eliminated) {
+            if (i != player_idx && plr->contact.test_slot(i) && !players[i].eliminated) {
                 contact_count++;
                 total_strength_vs_npc += plr->total_ship_strength[i];
             }
@@ -179,7 +179,7 @@ namespace npcdiplo {
 
         // Search 1: Pick best contact (max pop) with no war.
         for (int16_t i = 0; i < count; ++i) {
-            if (plr->contact[i] == 1 && i != player_idx && !players[i].eliminated) {
+            if (plr->contact.test_slot(i) && i != player_idx && !players[i].eliminated) {
                 if (!COLCALC::May_Surrender_Empire(state, player, players[i].id)) continue;
                 if (players[i].objectives == PLAYER_OBJECTIVE_HUMAN) continue;
                 if (plr->treaty[i] >= 4 /* NO_WAR */) continue;
@@ -194,7 +194,7 @@ namespace npcdiplo {
             // Search 2: Pick best contact with minimal pop.
             best_pop = 0;
             for (int16_t i = 0; i < count; ++i) {
-                if (plr->contact[i] == 1 && i != player_idx && !players[i].eliminated) {
+                if (plr->contact.test_slot(i) && i != player_idx && !players[i].eliminated) {
                     if (players[i].objectives != PLAYER_OBJECTIVE_HUMAN &&
                         COLCALC::May_Surrender_Empire(state, player, players[i].id)) {
                         if (best_pop > players[i].total_pop) {
@@ -210,7 +210,7 @@ namespace npcdiplo {
             // Search 3: Low difficulty fallback.
             best_pop = 0;
             for (int16_t i = 0; i < count; ++i) {
-                if (plr->contact[i] == 1 && i != player_idx && !players[i].eliminated) {
+                if (plr->contact.test_slot(i) && i != player_idx && !players[i].eliminated) {
                     if (COLCALC::May_Surrender_Empire(state, player, players[i].id) &&
                         plr->treaty[i] < 4 /* NO_WAR */) {
                         if (best_pop > players[i].total_pop) {
@@ -226,7 +226,7 @@ namespace npcdiplo {
             // Search 4: Final low difficulty fallback (Max Pop)
             best_pop = 0;
             for (int16_t i = 0; i < count; ++i) {
-                if (plr->contact[i] == 1 && i != player_idx && !players[i].eliminated) {
+                if (plr->contact.test_slot(i) && i != player_idx && !players[i].eliminated) {
                     if (COLCALC::May_Surrender_Empire(state, player, players[i].id)) {
                         if (best_pop < players[i].total_pop) {
                             best_target = players[i].id;

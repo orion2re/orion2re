@@ -370,7 +370,7 @@ namespace AIDATA {
             }
             for (int p2 = 0; p2 < world.player_count; ++p2) {
                 if (p1 == p2) continue;
-                if (world.players[p1].contact[p2]) {
+                if (world.players[p1].contact.test_slot(p2)) {
                     ai.players[p1].empire.contact_count++;
                     ai.players[p1].empire.reachable_player_count++;
                     ai.players[p1].empire.reachable_players[p2] = true;

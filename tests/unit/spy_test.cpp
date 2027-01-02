@@ -189,8 +189,8 @@ DOCTEST_TEST_CASE("technology theft can frame a player with no spies") {
     constexpr int16_t framed_idx = 2;
 
     s_player* framed_player = &world.players[framed_idx];
-    framed_player->contact[attacker_idx] = 1;
-    framed_player->contact[victim_idx] = 1;
+    framed_player->contact.set_slot(attacker_idx);
+    framed_player->contact.set_slot(victim_idx);
 
     auto blamed = world.players[attacker_idx].id;
     DOCTEST_CHECK(spy::Frame_Another(

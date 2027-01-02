@@ -180,7 +180,10 @@ namespace debug_game_editors {
             valid = Merge_Ship_Designs_(baseline.ship_designs, draft.ship_designs,
                                         live.ship_designs, &merged->ship_designs) && valid;
             MERGE_PLAYER_FIELD(ships_built);
-            MERGE_PLAYER_FIELD(contact);
+            if (draft.contact != baseline.contact) {
+                if (live.contact != baseline.contact && live.contact != draft.contact) valid = false;
+                else merged->contact = draft.contact;
+            }
             MERGE_PLAYER_FIELD(just_established_contact);
             MERGE_PLAYER_FIELD(n_times_established_contact);
             MERGE_PLAYER_FIELD(within_range);
@@ -715,7 +718,7 @@ namespace debug_game_editors {
 #define DIP_U8(field) Input_U8_(#field, &player.field[g_counterparty])
 #define DIP_S16(field) Input_S16_(#field, &player.field[g_counterparty])
 #define DIP_S32(field) Input_S32_(#field, &player.field[g_counterparty])
-            DIP_S8(contact);
+            debug_game_widgets::Player_Bit("contact", &player.contact, g_counterparty);
             DIP_S8(n_times_established_contact);
             DIP_S8(within_range);
             DIP_S16(current_trade_agreement_level);

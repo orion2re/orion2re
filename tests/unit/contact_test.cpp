@@ -29,7 +29,7 @@ DOCTEST_TEST_CASE("contact recomputation uses its own geometry and recalls only 
     near->players[0].ship_range = 3;
     near->players[1].ship_range = 2;
     for (const auto player : {a, b}) {
-        near->players[player.id].contact[player.id] = 1;
+        near->players[player.id].contact.set(player);
         near->players[player.id].within_range[player.id] = 1;
     }
 
@@ -38,7 +38,7 @@ DOCTEST_TEST_CASE("contact recomputation uses its own geometry and recalls only 
     for (const auto player : {a, b}) {
         const auto other = player == a ? b : a;
         auto& record = far->players[player.id];
-        record.contact[other.id] = 1;
+        record.contact.set(other);
         record.within_range[other.id] = 1;
         record.trade_treaty[other.id] = 1;
         record.research_treaty[other.id] = 1;
@@ -62,7 +62,7 @@ DOCTEST_TEST_CASE("contact recomputation uses its own geometry and recalls only 
     for (const auto player : {a, b}) {
         const auto other = player == a ? b : a;
         const auto& record = near->players[player.id];
-        DOCTEST_CHECK(int(record.contact[other.id]) == 1);
+        DOCTEST_CHECK(record.contact.test(other));
         DOCTEST_CHECK(int(record.within_range[other.id]) == 0);
         DOCTEST_CHECK(record.just_established_contact.test(other));
         DOCTEST_CHECK(int(record.n_times_established_contact[other.id]) == 1);
@@ -84,7 +84,7 @@ DOCTEST_TEST_CASE("contact recomputation uses its own geometry and recalls only 
     for (const auto player : {a, b}) {
         const auto other = player == a ? b : a;
         const auto& record = far->players[player.id];
-        DOCTEST_CHECK(int(record.contact[other.id]) == 0);
+        DOCTEST_CHECK_FALSE(record.contact.test(other));
         DOCTEST_CHECK(int(record.within_range[other.id]) == 0);
         DOCTEST_CHECK(int(record.trade_treaty[other.id]) == 0);
         DOCTEST_CHECK(int(record.research_treaty[other.id]) == 0);

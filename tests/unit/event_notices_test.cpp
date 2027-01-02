@@ -451,7 +451,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_local_game, "automated colony victory resolves
     auto& victim = world.players[defender.id];
     player.ship_range = 20;
     player.treaty[defender.id] = victim.treaty[attacker.id] = 6;
-    player.contact[defender.id] = victim.contact[attacker.id] = 1;
+    player.contact.set(defender);
+    victim.contact.set(attacker);
     player.objectives = victim.objectives = PLAYER_OBJECTIVE_INDUSTRIALIST;
     auto& colony = world.colonies.at(target.colony);
     auto& planet = world.planets.at(target.planet);

@@ -200,6 +200,40 @@ DOCTEST_TEST_CASE_FIXTURE(s_event_fixture, "derelict selection records the suppl
     Reset_();
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_event_fixture, "diplomatic events use actual contacts rather than the slot zero flag") {
+    Prepare_Forced_Event_(EVENT_DIPLOMATIC_MARRIAGE);
+    state.player_count = MAX_PLAYERS;
+    constexpr game::id_player initiator{0}, target{4}, eliminated{7};
+    auto& player = state.players[initiator.id];
+    player.contact.set(initiator);
+    player.contact.set(target);
+    player.contact.set(eliminated);
+    // Marriage excludes the highest-population initiator candidate; the fake then picks the first remaining slot.
+    state.players[target.id].total_pop = player.total_pop + 1;
+    state.players[eliminated.id].eliminated = 1;
+
+    DOCTEST_SUBCASE("the only eligible contact is at a nonzero slot") {
+        EVENTS::Determine_Event(state, EVENTS::force_event_type);
+        const auto& event = state.events.records[EVENT_DIPLOMATIC_MARRIAGE];
+        DOCTEST_CHECK(event.status == 1);
+        DOCTEST_CHECK(event.player == initiator);
+        DOCTEST_CHECK(event.target_id == target.id);
+    }
+    DOCTEST_SUBCASE("self and eliminated contacts are not eligible") {
+        player.contact.reset(target);
+        DOCTEST_CHECK(EVENTS::Pick_Random_Player_In_Contact(state, initiator) == game::NO_PLAYER);
+        EVENTS::Determine_Event(state, EVENTS::force_event_type);
+        DOCTEST_CHECK(state.events.records[EVENT_DIPLOMATIC_MARRIAGE].status == 0);
+    }
+    DOCTEST_SUBCASE("the scheduler still rejects a selected contact at war") {
+        player.treaty[target.id] = 4;
+        DOCTEST_CHECK(EVENTS::Pick_Random_Player_In_Contact(state, initiator) == target);
+        EVENTS::Determine_Event(state, EVENTS::force_event_type);
+        DOCTEST_CHECK(state.events.records[EVENT_DIPLOMATIC_MARRIAGE].status == 0);
+    }
+    Reset_();
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_event_fixture, "wormhole selection requires a successful movement result") {
     Prepare_Forced_Event_(EVENT_UNSTABLE_WORMHOLE);
     test_stars::Resize(4, state);
@@ -248,20 +282,20 @@ DOCTEST_TEST_CASE_FIXTURE(s_event_fixture, "population boom selection excludes a
     Reset_();
 }
 
-DOCTEST_TEST_CASE_FIXTURE(s_event_fixture, "diplomatic event targets use per-player contact bytes") {
+DOCTEST_TEST_CASE_FIXTURE(s_event_fixture, "diplomatic event targets use the initiating player's contact bitmap") {
     Reset_();
     state.player_count = MAX_PLAYERS;
-    state.players[0].contact[3] = 1;
-    state.players[3].contact[5] = 1;
+    state.players[0].contact.set(game::id_player{3});
+    state.players[3].contact.set(game::id_player{5});
 
     DOCTEST_CHECK(EVENTS::Pick_Random_Player_In_Contact(state, game::id_player{0}) == game::id_player{3});
     DOCTEST_CHECK(EVENTS::Pick_Random_Player_In_Contact(state, game::id_player{3}) == game::id_player{5});
 
-    state.players[3].contact[3] = 1;
+    state.players[3].contact.set(game::id_player{3});
     state.players[5].eliminated = 1;
     DOCTEST_CHECK(EVENTS::Pick_Random_Player_In_Contact(state, game::id_player{3}) == game::NO_PLAYER);
 
-    state.players[3].contact[0] = 1;
+    state.players[3].contact.set(game::id_player{0});
     DOCTEST_CHECK(EVENTS::Pick_Random_Player_In_Contact(state, game::id_player{3}) == game::id_player{0});
 }
 

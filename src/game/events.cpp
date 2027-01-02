@@ -1319,9 +1319,11 @@ namespace EVENTS {
         if (player.id >= MAX_PLAYERS) return game::NO_PLAYER;
         auto selected_player = game::NO_PLAYER;
         int16_t eligible_count = 0;
+        const auto contacts = state.players[player.id].contact;
+
         for (int16_t i = 0; i < state.player_count; ++i) {
             if (state.players[i].eliminated == 0) {
-                if (state.players[player.id].contact[i] != 0) {
+                if (contacts.test_slot(i)) {
                     if (state.players[i].id != player) {
                         eligible_count++;
 

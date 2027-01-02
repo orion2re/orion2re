@@ -4,6 +4,7 @@
 
 #include "game/leader_serialization.h"
 #include "game/planet_serialization.h"
+#include "game/player_contact_serialization.h"
 #include "game/star_serialization.h"
 #include "game/colony_serialization.h"
 #include "game/colony_roster_serialization.h"
@@ -38,6 +39,7 @@ namespace turn_oracle {
             constexpr uint16_t WIDE_HOME_PLANET_FLAG = 0x4000;
             constexpr uint16_t WIDE_ATTACK_PLANETS_FLAG = 0x2000;
             constexpr uint16_t WIDE_FREIGHT_COLONY_FLAG = 0x1000;
+            constexpr uint16_t PACKED_PLAYER_CONTACT_FLAG = 0x0800;
             constexpr uint16_t SHIP_MISSION_PLANETS_FLAG = 0x8000;
             constexpr uint16_t TYPED_SHIP_LOCATION_FLAG = 0x4000;
             constexpr uint16_t WIDE_NOTICES_FLAG = 0x8000;
@@ -357,10 +359,22 @@ namespace turn_oracle {
             return 8;
         }
 
+        constexpr size_t POSITIONAL_PLAYER_BYTES = 0xf0e;
+        constexpr size_t POSITIONAL_CONTACT_OFFSET = 0x5e8;
+        constexpr size_t PACKED_CONTACT_SAVINGS = SERIAL::LEGACY_PLAYER_CONTACT_BYTES - sizeof(uint8_t);
+
+        size_t Player_Prefix_Growth(uint16_t flags) {
+            return ORIGINAL_MAX_FREIGHTED_SETTLERS * (Freight_Record_Bytes(flags) - 8) +
+                ((flags & SERIAL::WIDE_HOME_PLANET_FLAG) ? 2 : 0);
+        }
+
+        size_t Player_Contact_Savings(uint16_t flags) {
+            return (flags & SERIAL::PACKED_PLAYER_CONTACT_FLAG) ? PACKED_CONTACT_SAVINGS : 0;
+        }
+
         size_t Player_Record_Bytes(uint16_t flags) {
-            return 0xf0e + 25 * (Freight_Record_Bytes(flags) - 8) +
-                ((flags & SERIAL::WIDE_HOME_PLANET_FLAG) ? 2 : 0) +
-                ((flags & SERIAL::WIDE_ATTACK_PLANETS_FLAG) ? 18 : 0);
+            return POSITIONAL_PLAYER_BYTES + Player_Prefix_Growth(flags) +
+                ((flags & SERIAL::WIDE_ATTACK_PLANETS_FLAG) ? 18 : 0) - Player_Contact_Savings(flags);
         }
 
         bool Upgrade_Freight(std::vector<uint8_t>& bytes, size_t player_count_offset, const s_colony_projection& projection) {
@@ -439,14 +453,12 @@ namespace turn_oracle {
         bool Upgrade_Attack_Planet_References(std::vector<uint8_t>& bytes, size_t player_count_offset) {
             // Frozen offsets in the positional player record. Freight and home IDs
             // may already have been widened by the earlier normalization passes.
-            constexpr size_t legacy_player_bytes = 0xf0e;
             constexpr size_t sneak_offset = 0x82c;
             constexpr size_t opportunity_offset = 0x89c;
             constexpr size_t player_count = 8;
             const uint16_t flags = static_cast<uint16_t>(bytes[player_count_offset + 1] << 8);
-            const size_t growth = Player_Record_Bytes(flags) - legacy_player_bytes;
             const size_t players = player_count_offset + 2;
-            const size_t player_bytes = legacy_player_bytes + growth;
+            const size_t player_bytes = Player_Record_Bytes(flags);
             if (bytes.size() - players < player_count * player_bytes) return false;
 
             const auto widen = [&](size_t offset) {
@@ -459,11 +471,28 @@ namespace turn_oracle {
             };
             // Work backwards so offsets of not-yet-converted fields stay valid.
             for (size_t player = player_count; player-- > 0;) {
-                const size_t start = players + player * player_bytes + growth;
+                const size_t start = players + player * player_bytes + Player_Prefix_Growth(flags) - Player_Contact_Savings(flags);
                 for (size_t target = player_count; target-- > 0;) widen(start + opportunity_offset + 2 * target);
                 widen(start + sneak_offset);
             }
             bytes[player_count_offset + 1] |= SERIAL::WIDE_ATTACK_PLANETS_FLAG >> 8;
+            return true;
+        }
+
+        bool Upgrade_Player_Contacts(std::vector<uint8_t>& bytes, size_t player_count_offset) {
+            const uint16_t flags = static_cast<uint16_t>(bytes[player_count_offset + 1] << 8);
+            if (flags & SERIAL::PACKED_PLAYER_CONTACT_FLAG) return false;
+            const size_t width = Player_Record_Bytes(flags);
+            const size_t players = player_count_offset + 2;
+            if (MAX_PLAYERS * width > bytes.size() - players) return false;
+            // Work backwards so packing one record does not move earlier contacts.
+            for (size_t player = MAX_PLAYERS; player-- > 0;) {
+                const size_t offset = players + player * width + POSITIONAL_CONTACT_OFFSET + Player_Prefix_Growth(flags);
+                SERIAL::Reader_ reader(bytes.data() + offset, SERIAL::LEGACY_PLAYER_CONTACT_BYTES, "oracle contact underflow", true);
+                bytes[offset] = SERIAL::Read_Legacy_Player_Contact(reader).To_Byte();
+                bytes.erase(bytes.begin() + offset + 1, bytes.begin() + offset + SERIAL::LEGACY_PLAYER_CONTACT_BYTES);
+            }
+            bytes[player_count_offset + 1] |= SERIAL::PACKED_PLAYER_CONTACT_FLAG >> 8;
             return true;
         }
 
@@ -625,7 +654,7 @@ namespace turn_oracle {
             const size_t stars = offset;
             if (!roster(SERIAL::KEYED_STAR_BYTES, std::min(MAX_STARS, 0xfff)) || !take(SERIAL::LEADER_STATE_BYTES)) return false;
             constexpr uint16_t player_flags = SERIAL::FIELD_SETTLERS_FLAG | SERIAL::WIDE_FREIGHT_COLONY_FLAG |
-                SERIAL::WIDE_HOME_PLANET_FLAG | SERIAL::WIDE_ATTACK_PLANETS_FLAG;
+                SERIAL::WIDE_HOME_PLANET_FLAG | SERIAL::WIDE_ATTACK_PLANETS_FLAG | SERIAL::PACKED_PLAYER_CONTACT_FLAG;
             const size_t players = offset;
             if (!count(MAX_PLAYERS) || !take(MAX_PLAYERS * Player_Record_Bytes(player_flags))) return false;
             const size_t ships = offset;
@@ -1166,6 +1195,12 @@ namespace turn_oracle {
                     !(expected_attack ? Upgrade_Attack_Planet_References(actual_bytes, *actual_offset)
                                       : Upgrade_Attack_Planet_References(expected_bytes, *expected_offset))) {
                     *error = "invalid legacy attack-planet references";
+                    return false;
+                }
+                // The v9 view is already packed; the widened v8 records still have eight flag bytes.
+                if (!(expected_legacy ? Upgrade_Player_Contacts(expected_bytes, *expected_offset)
+                                      : Upgrade_Player_Contacts(actual_bytes, *actual_offset))) {
+                    *error = "invalid legacy player contacts";
                     return false;
                 }
                 const auto expected_ships = Ship_Count_Offset(expected_bytes, *expected_offset);

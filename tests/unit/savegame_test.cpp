@@ -15,6 +15,7 @@
 #include "game/savegame.h"
 #include "game/leader_serialization.h"
 #include "game/planet_serialization.h"
+#include "game/player_contact_serialization.h"
 #include "game/star_serialization.h"
 #include "game/colony_serialization.h"
 #include "game/colony_roster_serialization.h"
@@ -117,10 +118,11 @@ namespace {
         const size_t player_count_offset = COLONY_RECORDS_OFFSET + 4 + world.colonies.size() * SERIAL::COLONY_BYTES +
             2 + 4 + static_cast<int16_t>(world.planets.size()) * SERIAL::PLANET_BYTES +
             2 + 4 + std::ssize(world.stars) * SERIAL::KEYED_STAR_BYTES + SERIAL::LEADER_STATE_BYTES;
+        constexpr size_t contact_offset = 0x5e8;
         constexpr size_t sneak_offset = 0x82c;
         constexpr size_t opportunity_offset = 0x89c;
         const size_t player_size = 0xf0e + 2 + ORIGINAL_MAX_FREIGHTED_SETTLERS * (SERIAL::SETTLER_BYTES - 8)
-            + 2 * (1 + MAX_PLAYERS);
+            + 2 * (1 + MAX_PLAYERS) - (SERIAL::LEGACY_PLAYER_CONTACT_BYTES - 1);
         const size_t ships = player_count_offset + 2 + MAX_PLAYERS * player_size;
         const size_t reservation_bytes = MAX_SHIPS - world.ship_slots.size();
         const size_t report_count = ships + sizeof(uint16_t) + sizeof(uint32_t) +
@@ -158,7 +160,12 @@ namespace {
             read += 2;
             copy(0x42 - 43);
             for (int i = 0; i < ORIGINAL_MAX_FREIGHTED_SETTLERS; ++i) record();
-            copy(sneak_offset - 0x42 - ORIGINAL_MAX_FREIGHTED_SETTLERS * 8);
+            copy(contact_offset - 0x42 - ORIGINAL_MAX_FREIGHTED_SETTLERS * 8);
+            const auto contact = game::player_bitmap::From_Byte(data[read++]);
+            SERIAL::Writer_ contact_writer(data + write, SERIAL::LEGACY_PLAYER_CONTACT_BYTES, "test contact overflow");
+            SERIAL::Write_Legacy_Player_Contact(contact_writer, contact);
+            write += contact_writer.Length();
+            copy(sneak_offset - contact_offset - SERIAL::LEGACY_PLAYER_CONTACT_BYTES);
             copy(2);
             read += 2;
             copy(opportunity_offset - sneak_offset - 2);
@@ -564,6 +571,7 @@ namespace {
         for (uint32_t i = 0; i < MAX_PLAYERS; ++i) {
             auto& player = state.players[i];
             player.id = game::id_player{i};
+            player.contact = game::player_bitmap::Only_Slot(i) | game::player_bitmap::Only_Slot(MAX_PLAYERS - 1);
             player.offensive_stagepoint = game::NO_STAR;
             std::ranges::fill(player.diplomacy_system, game::NO_STAR);
             std::ranges::fill(player.diplomacy_proposal_system_bribe, game::NO_STAR);
@@ -1919,6 +1927,55 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "version 9 preserves game origin and r
     }
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "v9 stores contact as one byte at the packed player record stride") {
+    test::s_saved_value saved_origin(game_origin::state);
+    test::s_saved_value saved_session(game::current_session);
+    config::s_config_state defaults;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&defaults));
+    DOCTEST_REQUIRE(config::Commit_State(&defaults));
+    game::Ensure_Game_Runtime(owner).ruleset.config.baseline.effective.state = defaults;
+    for (uint32_t slot = 0; slot < world.leaders.size(); ++slot) world.leaders[slot].id = game::id_leader{slot};
+
+    constexpr int last = MAX_PLAYERS - 1;
+    world.player_count = MAX_PLAYERS;
+    world.players[0].contact = game::player_bitmap::Only_Slot(2) | game::player_bitmap::Only_Slot(7);
+    world.players[0].just_established_contact = game::player_bitmap::Only_Slot(3);
+    world.players[0].n_times_established_contact[0] = 7;
+    world.players[last].contact = game::player_bitmap::Only_Slot(1);
+
+    std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "contact save overflow");
+    const char description[37] = "Packed player contact";
+    game::s_session_state session{};
+    session.map.cur_map_scale = session.map.max_map_scale = 1;
+    const game_origin::s_origin origin{{2026, 11, 29}, "_test"};
+    std::string error;
+    DOCTEST_REQUIRE_MESSAGE(SAVEGAME::Write_Game(owner, session, s_settings{}, origin, &writer, description, 123, &error), error);
+    constexpr size_t first_player = COLONY_RECORDS_OFFSET + 4 + 2 + 4 + 6 + 6 + SERIAL::LEADER_STATE_BYTES + 2;
+    constexpr size_t contact = 0x635;
+    constexpr size_t stride = 0xf66;
+    DOCTEST_REQUIRE(writer.Length() > first_player + MAX_PLAYERS * stride + 1);
+    DOCTEST_CHECK(bytes[first_player + contact] == 0x84);
+    DOCTEST_CHECK(bytes[first_player + contact + 1] == 0x08);
+    DOCTEST_CHECK(bytes[first_player + contact + 2] == 7);
+    DOCTEST_CHECK(bytes[first_player + last * stride + contact] == 0x02);
+    DOCTEST_CHECK(bytes[first_player + MAX_PLAYERS * stride + 1] == (SERIAL::SHIP_RESERVATION_TAIL_FLAG >> 8));
+
+    world.players[0].contact.reset();
+    world.players[last].contact.reset();
+    SERIAL::Reader_ reader(bytes.data(), writer.Length(), "contact save underflow", true);
+    SAVEGAME::s_metadata metadata{};
+    s_settings settings{};
+    uint32_t seed = 0;
+    DOCTEST_REQUIRE_MESSAGE(SAVEGAME::Read_Game(owner, &reader, &metadata, &settings, &seed, &error), error);
+    DOCTEST_CHECK(reader.Remaining() == 0);
+    DOCTEST_CHECK(metadata.version == 9);
+    DOCTEST_CHECK(world.players[0].contact.To_Byte() == 0x84);
+    DOCTEST_CHECK(world.players[0].just_established_contact.To_Byte() == 0x08);
+    DOCTEST_CHECK(world.players[0].n_times_established_contact[0] == 7);
+    DOCTEST_CHECK(world.players[last].contact.To_Byte() == 0x02);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "v9 preserves exact spare ship owners without growing the roster") {
     auto storage = std::make_unique<State_>();
     Bind_State_(world, *storage);
@@ -2120,6 +2177,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_save_fixture, "save versions 5 and 6 preserve ship l
     DOCTEST_REQUIRE(SAVEGAME::Read_Game(owner, &old_reader, &metadata, &settings, &seed));
     DOCTEST_CHECK((old_reader.Remaining() == 0));
     DOCTEST_CHECK((metadata.version == old_version));
+    DOCTEST_CHECK(world.players[0].contact == expected->players[0].contact);
     DOCTEST_CHECK(world.next_colony_id == 0);
     DOCTEST_CHECK(world.ship_slots.size() == 9000);
     DOCTEST_CHECK((rows[0].position == game::s_ship_location{game::e_ship_location::in_flight, game::id_star{0}}));

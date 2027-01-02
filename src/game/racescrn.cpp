@@ -119,13 +119,13 @@ namespace RACESCRN {
             int16_t race_text_y = race_text[i * 2 + 1];
 
             if (display->is_empty_slot != 0 ||
-                (HAROLD::Player_Is_Omniscient(world, MOX::local_player) && world.players.at(MOX::local_player.id).contact[display->player.id] == 0)) {
+                (HAROLD::Player_Is_Omniscient(world, MOX::local_player) && !world.players.at(MOX::local_player.id).contact.test(display->player))) {
                 fonts::Set_Font_Style(4, &race_normal_color);
                 fonts::Print_Centered(race_text_x + 0x5B, race_text_y + 10, no_contact_str);
 
                 if (i < MOX::active_count &&
                     HAROLD::Player_Is_Omniscient(world, MOX::local_player) &&
-                    world.players.at(MOX::local_player.id).contact[display->player.id] == 0) {
+                    !world.players.at(MOX::local_player.id).contact.test(display->player)) {
                     fonts::Set_Font_Style_Outline(2, &race_high_color);
                     BILL::Squeeze_Centered_Print(
                         race_picture[i * 2],

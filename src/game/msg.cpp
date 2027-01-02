@@ -580,7 +580,7 @@ namespace MSG_ {
             const auto& observer = state.players[i];
             const bool receives = diplomacy_idx == DIPLOMACY_MSG_PEACE_ENDED
                 ? observer.id == first || observer.id == second
-                : observer.contact[first.id] != 0 || observer.contact[second.id] != 0;
+                : observer.contact.test(first) || observer.contact.test(second);
             if (receives) MSG_QUEUE::Add(state, observer.id, msg);
         }
     }
@@ -597,7 +597,7 @@ namespace MSG_ {
                 const auto& second = state.players[j];
                 if (second.eliminated != 0) continue;
                 const auto& observer = state.players.at(viewer.id);
-                if (observer.contact[i] != 1 && observer.contact[j] != 1) continue;
+                if (!observer.contact.test_slot(i) && !observer.contact.test_slot(j)) continue;
                 if (first.last_turn_treaty[j] == first.treaty[j]) continue;
                 int16_t kind;
                 switch (first.treaty[j]) {

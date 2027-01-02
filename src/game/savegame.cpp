@@ -6,6 +6,7 @@
 #include "legacy_ids.h"
 #include "ship_ids.h"
 #include "planet_serialization.h"
+#include "player_contact_serialization.h"
 #include "star_serialization.h"
 #include "ship_serialization.h"
 #include "notice_serialization.h"
@@ -288,7 +289,7 @@ namespace SAVEGAME {
             writer->Write_Int16(player->ship_range);
             for (int i = 0; i < 6; ++i) SERIAL::Write_Ship_Design(writer, &player->ship_designs[i]);
             Write_Int16_Array(writer, player->ships_built, 6);
-            writer->Write_Bytes(player->contact, sizeof(player->contact));
+            writer->Write_Uint8(player->contact.To_Byte());
             writer->Write_Uint8(player->just_established_contact.To_Byte());
             writer->Write_Bytes(player->n_times_established_contact, sizeof(player->n_times_established_contact));
             writer->Write_Bytes(player->within_range, sizeof(player->within_range));
@@ -461,7 +462,9 @@ namespace SAVEGAME {
             player->ship_range = reader->Read_Int16();
             for (int i = 0; i < 6; ++i) SERIAL::Read_Ship_Design(reader, &player->ship_designs[i]);
             Read_Int16_Array(reader, player->ships_built, 6);
-            reader->Read_Bytes(player->contact, sizeof(player->contact));
+            player->contact = version >= SERIAL::KEYED_STATE_VERSION
+                ? game::player_bitmap::From_Byte(reader->Read_Uint8())
+                : SERIAL::Read_Legacy_Player_Contact(*reader);
             player->just_established_contact = game::player_bitmap::From_Byte(reader->Read_Uint8());
             reader->Read_Bytes(player->n_times_established_contact, sizeof(player->n_times_established_contact));
             reader->Read_Bytes(player->within_range, sizeof(player->within_range));

@@ -93,7 +93,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_fixture, "AI surrender delay gates surrend
     world.players[1].objectives = PLAYER_OBJECTIVE_DIPLOMATIC;
     world.players[0].total_pop = 1;
     world.players[1].total_pop = 100;
-    world.players[0].contact[1] = 1;
+    world.players[0].contact.set_slot(1);
 
     npcdiplo::ai_surrender_delay = 150;
     world.stardate = 35149;

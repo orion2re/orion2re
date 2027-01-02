@@ -3,16 +3,15 @@
 namespace CONTACT {
 
     void Compute_Contacts(game::s_game_state& world) {
-        uint8_t old_contacts[MAX_PLAYERS][MAX_PLAYERS];
+        game::player_bitmap old_contacts[MAX_PLAYERS];
 
         for (int i = 0; i < (int)world.player_count; ++i) {
             s_player* plr = &world.players[i];
 
-            memcpy(old_contacts[i], plr->contact, sizeof(old_contacts[i]));
-            memset(plr->contact, 0, sizeof(plr->contact));
+            old_contacts[i] = plr->contact;
+            plr->contact = game::player_bitmap::Only_Slot(i);
             memset(plr->within_range, 0, sizeof(plr->within_range));
 
-            plr->contact[i] = 1;
             plr->within_range[i] = 1;
             plr->just_established_contact.reset();
         }
@@ -62,8 +61,8 @@ namespace CONTACT {
                 }
 
                 if (contact_made) {
-                    world.players[owner_a].contact[owner_b] = 1;
-                    world.players[owner_b].contact[owner_a] = 1;
+                    world.players[owner_a].contact.set(player_b);
+                    world.players[owner_b].contact.set(player_a);
                 }
             }
         }
@@ -73,9 +72,9 @@ namespace CONTACT {
             s_player* plr = &world.players[i];
 
             for (int j = 0; j < (int)world.player_count; ++j) {
-                if (old_contacts[i][j] != plr->contact[j]) {
+                if (old_contacts[i].test_slot(j) != plr->contact.test_slot(j)) {
                     changed = true;
-                    if (old_contacts[i][j] == 0) {
+                    if (!old_contacts[i].test_slot(j)) {
                         plr->just_established_contact.set_slot(j);
                         plr->n_times_established_contact[j]++;
                     }
@@ -91,7 +90,7 @@ namespace CONTACT {
         for (int i = 0; i < (int)world.player_count; ++i) {
             s_player* plr = &world.players[i];
             for (int j = 0; j < (int)world.player_count; ++j) {
-                if (plr->contact[j] == 0) {
+                if (!plr->contact.test_slot(j)) {
                     plr->trade_treaty[j] = 0;
                     plr->research_treaty[j] = 0;
                     const auto other = world.players[j].id;

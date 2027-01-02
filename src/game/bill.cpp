@@ -503,7 +503,7 @@ namespace BILL {
             for (int16_t i = 0; i < world.player_count; i++) {
                 if (i != legacy_world::Encode_Player_Slot(MOX::local_player)) {
                     if (world.players[i].eliminated == 0) {
-                        if (world.players.at(MOX::local_player.id).contact[i] != 0) {
+                        if (world.players.at(MOX::local_player.id).contact.test_slot(i)) {
                             MOX::active_player[start_idx] = world.players[i].id;
                             start_idx++;
                         }
@@ -517,7 +517,7 @@ namespace BILL {
                 for (int16_t i = 0; i < world.player_count; i++) {
                     if (i != legacy_world::Encode_Player_Slot(MOX::local_player)) {
                         if (world.players[i].eliminated == 0) {
-                            if (world.players.at(MOX::local_player.id).contact[i] == 0) {
+                            if (!world.players.at(MOX::local_player.id).contact.test_slot(i)) {
                                 if (world.players.at(MOX::local_player.id).n_times_established_contact[i] != 0) {
                                     MOX::active_player[start_idx] = world.players[i].id;
                                     start_idx++;

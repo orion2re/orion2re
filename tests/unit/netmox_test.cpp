@@ -855,6 +855,31 @@ DOCTEST_TEST_CASE("player wire records do not encode or overwrite the destinatio
     DOCTEST_CHECK(state.players[2].diplomacy_system[0] == *star);
 }
 
+DOCTEST_TEST_CASE("O2P5 contact flags remain eight bytes at their legacy offset") {
+    auto state = std::make_unique<game::s_game_state>();
+    s_player source{};
+    source.contact.set_slot(2);
+    source.contact.set_slot(7);
+    source.just_established_contact = game::player_bitmap::Only_Slot(3);
+    auto wire = NETPROTO::Encode_Player(source, *state);
+    static_assert(sizeof(wire.bytes) == 14678);
+    constexpr size_t contact_offset = 0x301e;
+    constexpr uint8_t canonical[]{0, 0, 1, 0, 0, 0, 0, 1, 0x08};
+    DOCTEST_CHECK(std::ranges::equal(canonical, std::span(wire.bytes).subspan(contact_offset, std::size(canonical))));
+
+    auto& decoded = state->players[2];
+    DOCTEST_REQUIRE(NETPROTO::Decode_Player(wire.bytes, sizeof(wire.bytes), decoded, *state));
+    DOCTEST_CHECK(decoded.contact == source.contact);
+    DOCTEST_CHECK(decoded.just_established_contact == source.just_established_contact);
+
+    wire.bytes[contact_offset + 2] = 2;
+    wire.bytes[contact_offset + 7] = 0x80; // A signed legacy flag may be negative.
+    DOCTEST_REQUIRE(NETPROTO::Decode_Player(wire.bytes, sizeof(wire.bytes), decoded, *state));
+    DOCTEST_CHECK(decoded.contact == source.contact);
+    const auto normalized = NETPROTO::Encode_Player(decoded, *state);
+    DOCTEST_CHECK(std::ranges::equal(canonical, std::span(normalized.bytes).subspan(contact_offset, std::size(canonical))));
+}
+
 DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized game state") {
     Scoped_Netmox_Roundtrip_State_ scope;
     auto& state = scope.world;
@@ -1684,7 +1709,7 @@ DOCTEST_TEST_CASE("game orders preflight rejects truncated and duplicate records
     Prepare_Ship_Orders_State_(world);
     const auto orders = Ship_Orders_(world, 1, {0}, {0});
     std::string diagnostic;
-    for (uint32_t length : {0u, 4u, 5u, static_cast<uint32_t>(5 + sizeof(s_player)),
+    for (uint32_t length : {0u, 4u, 5u, static_cast<uint32_t>(5 + NETPROTO::PLAYER_BYTES),
                             static_cast<uint32_t>(orders.size() - 1)}) {
         DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(world, orders.data(), length, &diagnostic));
         DOCTEST_CHECK_FALSE(diagnostic.empty());

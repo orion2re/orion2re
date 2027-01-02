@@ -501,7 +501,7 @@ namespace diplomac {
                     if (plr2->objectives == PLAYER_OBJECTIVE_HUMAN &&
                         plr1->treaty[p2] < 4 &&
                         plr1->within_range[p2] == 1 &&
-                        plr1->contact[p2] == 1 &&
+                        plr1->contact.test_slot(p2) &&
                         !plr2->eliminated &&
                         plr1->last_turn_treaty[p2] != 1 &&
                         plr1->last_turn_treaty[p2] != 2 &&
@@ -587,7 +587,7 @@ namespace diplomac {
         for (int16_t i = 0; i < state.player_count; ++i) {
             auto& player = state.players[i];
             for (int16_t j = 0; j < state.player_count; ++j) {
-                if (player.contact[j] == 0) {
+                if (!player.contact.test_slot(j)) {
                     player.trade_modifier[j] = 0;
                     player.trade_treaty[j] = 0;
                     player.research_treaty[j] = 0;
@@ -709,7 +709,7 @@ namespace diplomac {
                 if (!player.eliminated && player.objectives != PLAYER_OBJECTIVE_HUMAN &&
                     EVENTS::Event_Check_Hyperspace_Flux(state) == 0 &&
                     i != j && !target.eliminated && target.objectives == PLAYER_OBJECTIVE_HUMAN &&
-                    player.contact[j] == 1 && player.within_range[j] == 1) {
+                    player.contact.test_slot(j) && player.within_range[j] == 1) {
                     attack = AIMOVE::Find_Opportunity_Attack(ai, state, state.rules.game_difficulty,
                         state.rules.strategic_combat_flag, player.id, target.id, 100);
                 }
@@ -827,7 +827,7 @@ namespace diplomac {
         for (int16_t i = 0; i < state.player_count; ++i) {
             for (int16_t j = 0; j < state.player_count; ++j) {
                 if (players[i].objectives != PLAYER_OBJECTIVE_HUMAN && players[j].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                    if (players[i].contact[j] != 0) {
+                    if (players[i].contact.test_slot(j)) {
                         if (players[i].last_diplomacy_proposal_turn[j] < 250) {
                             players[i].last_diplomacy_proposal_turn[j]++;
                         }
@@ -946,7 +946,7 @@ namespace diplomac {
             auto& first = state.players[i];
             if (first.objectives != PLAYER_OBJECTIVE_HUMAN) continue;
             for (int16_t j = 0; j < state.player_count; ++j) {
-                if (first.contact[j] != 1) continue;
+                if (!first.contact.test_slot(j)) continue;
                 auto& second = state.players[j];
                 const bool council_war = state.council.phase == game::e_council_phase::other_nominee_won;
                 if (first.first_contact[j] == 0) {
@@ -982,7 +982,7 @@ namespace diplomac {
                 auto& player_i = state.players[i];
                 auto& player_j = state.players[j];
 
-                if (player_i.contact[j] == 1 &&
+                if (player_i.contact.test_slot(j) &&
                     player_i.diplomacy_message[j] == 0 &&
                     player_i.objectives != PLAYER_OBJECTIVE_HUMAN &&
                     player_j.objectives == PLAYER_OBJECTIVE_HUMAN &&
@@ -1282,8 +1282,8 @@ namespace diplomac {
                 Change_Relations(state, 200, p_a_key, plr->id, 15, system, p_b);
             } else {
                 if (plr->relations[p_b] <= -50 &&
-                    plr->contact[p_a] == 1 &&
-                    plr->contact[p_b] == 1 &&
+                    plr->contact.test_slot(p_a) &&
+                    plr->contact.test_slot(p_b) &&
                     legacy_world::Encode_Player_Slot(plr->reward_attack_player[p_a]) == -1) {
                     if (plr->ship_war_losses[i] > plr->ship_war_losses[i]) { /* Dead code branch */
                         int16_t chance = diplodef::personality_reward_proposal_chance[(uint8_t)plr->personality];
@@ -1316,7 +1316,7 @@ namespace diplomac {
             return;
         }
 
-        if (first.contact[p_b] == 0 || second.contact[p_a] == 0) {
+        if (!first.contact.test_slot(p_b) || !second.contact.test_slot(p_a)) {
             return;
         }
 
@@ -1501,7 +1501,7 @@ namespace diplomac {
             }
 
             s_player* other = &state.players[other_idx];
-            if (other->eliminated == 0 && (p1->contact[other_idx] == 1 || p2->contact[other_idx] == 1)) {
+            if (other->eliminated == 0 && (p1->contact.test_slot(other_idx) || p2->contact.test_slot(other_idx))) {
                 if (other->personality == PLAYER_PERSONALITY_HONORABLE) {
                     other->trust_worthiness[p1_idx] -= 20;
                 } else {
@@ -1937,7 +1937,7 @@ namespace diplomac {
                     }
 
                     if (state.players[i].treaty[player_idx] >= 4) {
-                        if (state.players[other_player_idx].contact[i] == 1 &&
+                        if (state.players[other_player_idx].contact.test_slot(i) &&
                             state.players[other_player_idx].within_range[i] == 1 &&
                             state.players[other_player_idx].treaty[i] < 4) {
                             target_ally_idx = i;
@@ -2041,7 +2041,7 @@ namespace diplomac {
             int16_t num_candidates = 0;
             for (int16_t i = 0; i < state.player_count; ++i) {
                 if (i != player_idx && i != target_idx) {
-                    if (player.contact[i] == 1 && state.players[target_idx].contact[i] == 1 &&
+                    if (player.contact.test_slot(i) && state.players[target_idx].contact.test_slot(i) &&
                         state.players[target_idx].treaty[i] < 4 && player.relations[i] <= -50 &&
                         state.players[i].ship_war_losses[player_idx] < player.ship_war_losses[i] &&
                         player.personality != PLAYER_PERSONALITY_XENOPHOBIC && player.time_since_last_attack[i] >= 20 &&
@@ -2088,7 +2088,7 @@ namespace diplomac {
                         // Check whether the candidate is in the required treaty state with other_plr,
                         // and whether active_plr knows them, can reach them, and is not already in state >= 4.
                         if ((state.players[i].treaty[other_plr] == 4 || state.players[i].treaty[other_plr] == 5) &&
-                            (state.players[active_plr].contact[i] == 1 &&
+                            (state.players[active_plr].contact.test_slot(i) &&
                                 state.players[active_plr].within_range[i] == 1 &&
                                 state.players[active_plr].treaty[i] < 4)) {
                             target_idx = i;

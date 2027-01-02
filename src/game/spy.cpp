@@ -182,7 +182,7 @@ namespace spy {
                     continue;
                 }
 
-                if (player->contact[i] != 0 && player->stop_spying_duration[i] == 0) {
+                if (player->contact.test_slot(i) && player->stop_spying_duration[i] == 0) {
                     const auto other = state.players[i].id;
                     int16_t target_home_spies = BILL::Get_Their_Spy_Number(state, other, other);
                     uint32_t total_cost = 0;

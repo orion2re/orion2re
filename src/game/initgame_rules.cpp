@@ -116,7 +116,7 @@ namespace INITGAME {
 
             player.officer_for_hire = game::NO_LEADER;
             player.offensive_stagepoint = game::NO_STAR;
-            player.contact[player_idx] = 1;
+            player.contact.set_slot(player_idx);
             player.player_done_flags = 0;
             player.bc = starting_money;
             RUSS::Mox_Update(owner);
@@ -141,7 +141,7 @@ namespace INITGAME {
             player.ship_range = TECHDATA::fuel[best_fuel_idx].ship_range;
         }
 
-        state.players.at(MOX::local_player.id).contact[legacy_world::Encode_Player_Slot(MOX::local_player)] = 1;
+        state.players.at(MOX::local_player.id).contact.set(MOX::local_player);
         RUSS::Mox_Update(owner);
         HOMEGEN::Assign_Home_Star_Names(state);
         RUSS::Mox_Update(owner);

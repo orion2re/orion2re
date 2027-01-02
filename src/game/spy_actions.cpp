@@ -182,11 +182,11 @@ namespace spy {
             }
 
             // The potential candidate must have contact with both the actor and the victim
-            if (state.players[i].contact[player_idx_a] == 0) {
+            if (!state.players[i].contact.test_slot(player_idx_a)) {
                 continue;
             }
 
-            if (state.players[i].contact[player_idx_b] == 0) {
+            if (!state.players[i].contact.test_slot(player_idx_b)) {
                 continue;
             }
 

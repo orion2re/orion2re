@@ -248,7 +248,7 @@ namespace DIP_SCRN {
 
         for (int16_t i = 0; i < world.player_count; ++i) {
             if (player2 != i && player1 != i) {
-                if (world.players[i].contact[player2] == 1 && world.players[i].contact[player1] == 1) {
+                if (world.players[i].contact.test_slot(player2) && world.players[i].contact.test_slot(player1)) {
                     bool add_to_list = false;
 
                     if (treaty_type == 2) {

@@ -105,7 +105,7 @@ namespace AIBUILD {
         int16_t max_war_level = 0;
 
         for (int16_t i = 0; i < world.player_count; ++i) {
-            if (player_idx != i && world.players[player_idx].contact[i] != 0) {
+            if (player_idx != i && world.players[player_idx].contact.test_slot(i)) {
                 int8_t treaty_type = world.players[player_idx].treaty[i];
 
                 if (treaty_type == 4) {

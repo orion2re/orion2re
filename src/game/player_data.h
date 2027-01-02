@@ -68,7 +68,7 @@ struct s_player {
     int16_t ship_range;
     struct s_ship_design ship_designs[6];
     int16_t ships_built[6];
-    sbyte contact[MAX_PLAYERS];
+    game::player_bitmap contact;
     game::player_bitmap just_established_contact;
     int8_t n_times_established_contact[MAX_PLAYERS];
     sbyte within_range[MAX_PLAYERS];

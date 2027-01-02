@@ -161,7 +161,7 @@ namespace npcdiplo {
             }
 
             for (int j = 0; j < count; ++j) {
-                if (j != i && p_source.treaty[j] >= 4 && p_source.contact[j] == 1) {
+                if (j != i && p_source.treaty[j] >= 4 && p_source.contact.test_slot(j)) {
                     decision[j] = 3;
                 } else {
                     decision[j] = 0;
@@ -190,7 +190,7 @@ namespace npcdiplo {
             for (int j = 0; j < count; ++j) {
                 const auto& p_target = players[j];
                 if (j != i && p_target.objectives != PLAYER_OBJECTIVE_HUMAN && !p_target.eliminated) {
-                    if (p_source.contact[j] == 1 && p_source.within_range[j] == 1 &&
+                    if (p_source.contact.test_slot(j) && p_source.within_range[j] == 1 &&
                         p_source.peace_duration[j] < 1 &&
                         decision[j] == 0) {
                         if (diplomac::Fleet_Strength_Comparison(state, p_source.id, p_target.id) >= 100 && state.stardate % count == j) {
@@ -209,7 +209,7 @@ namespace npcdiplo {
                 for (int j = 0; j < count; ++j) {
                     const auto& p_target = players[j];
                     if (j != i && p_target.objectives != PLAYER_OBJECTIVE_HUMAN && !p_target.eliminated) {
-                        if (p_source.contact[j] == 1 && p_source.within_range[j] == 1 &&
+                        if (p_source.contact.test_slot(j) && p_source.within_range[j] == 1 &&
                             p_source.peace_duration[j] < 1 && decision[j] == 0) {
                             if (diplomac::Fleet_Strength_Comparison(state, p_source.id, p_target.id) >= 100) {
                                 decision[j] = 1;
@@ -225,7 +225,7 @@ namespace npcdiplo {
                 for (int j = 0; j < count; ++j) {
                     const auto& p_target = players[j];
                     if (j != i && p_target.objectives != PLAYER_OBJECTIVE_HUMAN && !p_target.eliminated) {
-                        if (p_source.contact[j] == 1 && p_source.within_range[j] == 1 &&
+                        if (p_source.contact.test_slot(j) && p_source.within_range[j] == 1 &&
                             p_source.peace_duration[j] < 1 && decision[j] == 0) {
                             if (diplomac::Fleet_Strength_Comparison(state, p_source.id, p_target.id) >= 100) {
                                 decision[j] = 1;
@@ -240,7 +240,7 @@ namespace npcdiplo {
             for (int j = 0; j < count; ++j) {
                 const auto& p_target = players[j];
                 if (j != i && p_target.objectives != PLAYER_OBJECTIVE_HUMAN && !p_target.eliminated) {
-                    if (p_source.contact[j] == 1 && p_source.within_range[j] == 1 &&
+                    if (p_source.contact.test_slot(j) && p_source.within_range[j] == 1 &&
                         p_source.peace_duration[j] < 1 && decision[j] == 0) {
                         if (p_source.colony_war_losses[j] > 0) {
                             decision[j] = 2;
@@ -269,7 +269,7 @@ namespace npcdiplo {
             for (int j = 0; j < count; ++j) {
                 const auto& p_target = players[j];
                 if (j != i && p_target.objectives != PLAYER_OBJECTIVE_HUMAN && !p_target.eliminated) {
-                    if (p_source.contact[j] == 1 && p_source.within_range[j] == 1 &&
+                    if (p_source.contact.test_slot(j) && p_source.within_range[j] == 1 &&
                         decision[j] == 0 && p_source.peace_duration[j] < 1 &&
                         state.stardate % count == j) {
                         int personality_idx = diplomac::Get_Player_Diplomacy_Personality(state, p_source.id, p_target.id);
@@ -385,7 +385,7 @@ namespace npcdiplo {
                         if (p1_idx == p2_idx) continue;
 
                         s_player* p2 = &state.players[p2_idx];
-                        if (p2->objectives != PLAYER_OBJECTIVE_HUMAN && p2->traits[TRAIT_REPULSIVE] == 0 && p1->contact[p2_idx] != 0) {
+                        if (p2->objectives != PLAYER_OBJECTIVE_HUMAN && p2->traits[TRAIT_REPULSIVE] == 0 && p1->contact.test_slot(p2_idx)) {
                             if ((int16_t)game_random::Random(state, 100) < (int)p1->relations[p2_idx] + 50) {
                                 if ((int16_t)game_random::Random(state, 4) <= state.rules.game_difficulty) {
                                     int16_t best_tech_for_p1 = -1;
@@ -459,7 +459,7 @@ namespace npcdiplo {
                 }
 
                 // Check if at war (treaty 4 or 5) and in contact
-                if ((p_i.treaty[j] == 4 || p_i.treaty[j] == 5) && p_i.contact[j] == 1) {
+                if ((p_i.treaty[j] == 4 || p_i.treaty[j] == 5) && p_i.contact.test_slot(j)) {
                     int16_t war_count = 0;
                     for (int16_t k = 0; k < state.player_count; ++k) {
                         const auto& p_k = state.players[k];
@@ -499,7 +499,7 @@ namespace npcdiplo {
                 int16_t hatred_score = 0;
 
                 for (int16_t j = 0; j < state.player_count; ++j) {
-                    if (j != i && p_i.contact[j]) {
+                    if (j != i && p_i.contact.test_slot(j)) {
                         if (p_i.treaty[j] == 1 /* Non-aggression treaty */) {
                             hatred_score += 100;
                         } else if (p_i.treaty[j] == 2 /* Alliance treaty */) {
@@ -532,7 +532,7 @@ namespace npcdiplo {
 
                         // Check for contact and ensure p_k is not also looking for a diplomatic win 'd'
                         if (p_k.objectives != PLAYER_OBJECTIVE_HUMAN &&
-                            p_i.contact[k] &&
+                            p_i.contact.test_slot(k) &&
                             p_i.treaty[k] == 0 &&
                             p_i.research_treaty[k] == 0 &&
                             p_i.trade_treaty[k] == 0 &&
@@ -598,7 +598,7 @@ namespace npcdiplo {
 
                 const auto& enemy = state.players[i];
                 if (second.treaty[i] >= 4 /* TREATY_WAR */ && first.treaty[i] < 4 &&
-                    first.contact[i] == 1 && first.within_range[i] == 1) {
+                    first.contact.test_slot(i) && first.within_range[i] == 1) {
                     if (enemy.objectives == PLAYER_OBJECTIVE_HUMAN) {
                         diplomac::Change_Relations(state, -10000, enemy.id, player, 19 /* 0x13 */, 0, 0);
                     }
@@ -627,7 +627,7 @@ namespace npcdiplo {
                 if (i == j) continue;
 
                 if (game_random::Random(state, 250 - (40 * difficulty)) != 1) continue;
-                if (plr_i.contact[j] != 1) continue;
+                if (!plr_i.contact.test_slot(j)) continue;
 
                 if (plr_i.treaty[j] < 4 && plr_i.treaty_modifier[j] > -30) {
                     int32_t score_base = (int32_t)plr_i.relations[j] + (int32_t)plr_i.broken_treaties_modifier[j];

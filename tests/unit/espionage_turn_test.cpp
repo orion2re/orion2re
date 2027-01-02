@@ -37,9 +37,12 @@ DOCTEST_TEST_CASE("strategic espionage allocates spies and resolves framed theft
     state.players[victim.id].objectives = PLAYER_OBJECTIVE_INDUSTRIALIST;
     state.players[saboteur.id].objectives = PLAYER_OBJECTIVE_HUMAN;
     state.players[thief.id].traits[TRAIT_SPYING_BONUS] = 1;
-    state.players[thief.id].contact[victim.id] = state.players[victim.id].contact[thief.id] = 1;
-    state.players[saboteur.id].contact[victim.id] = state.players[victim.id].contact[saboteur.id] = 1;
-    state.players[saboteur.id].contact[thief.id] = state.players[thief.id].contact[saboteur.id] = 1;
+    state.players[thief.id].contact.set(victim);
+    state.players[victim.id].contact.set(thief);
+    state.players[saboteur.id].contact.set(victim);
+    state.players[victim.id].contact.set(saboteur);
+    state.players[saboteur.id].contact.set(thief);
+    state.players[thief.id].contact.set(saboteur);
     state.players[victim.id].tech_applications[app] = TECH_RESEARCH_STATUS_RESEARCHED;
     BILL::Set_Their_Spy_Number(state, saboteur, victim, 2);
     BILL::Set_Their_Spy_Mission(state, saboteur, victim, 1);

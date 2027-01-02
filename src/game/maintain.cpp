@@ -61,7 +61,7 @@ namespace maintain {
         int32_t eligible_count = 0;
 
         for (int32_t i = 0; i < player_count; ++i) {
-            if (i != player_idx && player->contact[i]) {
+            if (i != player_idx && player->contact.test_slot(i)) {
                 eligible_players[i] = 1;
                 eligible_count++;
             }

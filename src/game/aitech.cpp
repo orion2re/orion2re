@@ -207,7 +207,7 @@ namespace aitech {
             for (int other_idx = 0; other_idx < world.player_count; ++other_idx) {
                 if (p_idx != other_idx && world.players[other_idx].eliminated == 0) {
                     AIDATA::s_technology_assessment* other_info = &ai.players[other_idx].technology;
-                    bool has_contact = plr->contact[other_idx] != 0;
+                    bool has_contact = plr->contact.test_slot(other_idx);
 
                     int16_t best_shield_delta = (uint8_t)other_info->best_shield - (uint8_t)plr_info->best_shield;
                     if (best_shield_delta > 0) {
