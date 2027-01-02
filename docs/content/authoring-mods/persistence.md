@@ -126,14 +126,16 @@ Package order is significant. The host does not distribute missing or mismatched
 
 ## Current multiplayer hook support
 
-The current network allowlist supports:
+Network games support:
 
-- lifecycle and new-game setup events other than `ship.destroyed`;
+- lifecycle and new-game setup events;
 - `planet.generated`;
+- `research.completed` on the gameplay host;
+- `ship.destroyed` as a local tactical notification on the battle participants;
 - the `population.growth` rule on the authoritative gameplay host; and
 - `galaxy_generator` version 1 and `new_game.postprocess` on the setup host.
 
-`ship.destroyed` and `combat.beam_damage` are currently rejected in network games. Future events are not multiplayer-safe merely because they are deterministic in single-player; their native owner and complete state-transfer path must also be implemented.
+`combat.beam_damage` is currently rejected in network games. A future authoritative event needs a native owner and a complete state-transfer path; a local notification must not change synchronized state.
 
 Strategic callbacks run where the authoritative native strategic operation runs. Clients install transferred results rather than synthesizing host callbacks. Lua globals and VM internals are never transferred, so persistent history must remain in `storage` or engine-owned state.
 

@@ -48,6 +48,9 @@ namespace orion2re::lua::game {
         }
 
         int Rng_Integer(lua_State* lua_state) {
+            if (Local_Event_Active()) {
+                return luaL_error(lua_state, "shared RNG is unavailable from local events");
+            }
             luaL_checkudata(lua_state, 1, RNG_METATABLE_);
             const lua_Integer minimum = luaL_checkinteger(lua_state, 2);
             const lua_Integer maximum = luaL_checkinteger(lua_state, 3);
@@ -68,12 +71,18 @@ namespace orion2re::lua::game {
         }
 
         int Rng_Get_Seed(lua_State* lua_state) {
+            if (Local_Event_Active()) {
+                return luaL_error(lua_state, "shared RNG is unavailable from local events");
+            }
             luaL_checkudata(lua_state, 1, RNG_METATABLE_);
             lua_pushinteger(lua_state, game_random::Get_Random_Seed());
             return 1;
         }
 
         int Rng_Set_Seed(lua_State* lua_state) {
+            if (Local_Event_Active()) {
+                return luaL_error(lua_state, "shared RNG is unavailable from local events");
+            }
             luaL_checkudata(lua_state, 1, RNG_METATABLE_);
             const lua_Integer seed = luaL_checkinteger(lua_state, 2);
             if (seed < 0 ||

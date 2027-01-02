@@ -88,16 +88,6 @@ namespace orion2re::lua {
             return bytes->size() <= LUA_NETWORK_MAX_BYTES;
         }
 
-        bool Network_Event_Allowed(std::string_view name) {
-            return name == "game.initialized" || name == "game.loaded" ||
-                name == "game.configuration_changed" ||
-                name == "new_game.technology_setup" ||
-                name == "new_game.player_setup" ||
-                name == "new_game.home_system_generated" ||
-                name == "new_game.postprocess" ||
-                name == "planet.generated";
-        }
-
         bool Network_Rule_Allowed(std::string_view name) {
             return name == "population.growth";
         }
@@ -119,7 +109,7 @@ namespace orion2re::lua {
                 for (const s_lua_runtime_callback_record& callback :
                     package.callbacks) {
                     const bool allowed = callback.kind == LUA_CALLBACK_EVENT
-                        ? Network_Event_Allowed(callback.extension_name)
+                        ? Is_Network_Event_Supported(callback.extension_name)
                         : Network_Rule_Allowed(callback.extension_name);
                     if (!allowed) {
                         *diagnostic = "Lua package '" + package.package_id +

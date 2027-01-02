@@ -188,30 +188,21 @@ namespace orion2re::lua {
 
         constexpr s_lua_event_descriptor RUNTIME_EVENTS_[] = {
             {"game.initialized", 1, LUA_GAME_STATE_MUTABLE},
-            {"game.loaded", 1},
-            {"game.configuration_changed", 1},
+            {"game.loaded", 1, LUA_GAME_STATE_READ_ONLY, e_lua_event_role::Client},
+            {"game.configuration_changed", 1, LUA_GAME_STATE_READ_ONLY, e_lua_event_role::Client},
             {"new_game.technology_setup", 1, LUA_GAME_STATE_TECHNOLOGY_MUTABLE},
             {"new_game.player_setup", 1, LUA_GAME_STATE_PLAYER_SETUP_MUTABLE},
             {"new_game.home_system_generated", 1, LUA_GAME_STATE_PLANET_MUTABLE},
             {"new_game.postprocess", 1, LUA_GAME_STATE_GALAXY_MUTABLE},
             {"planet.generated", 1, LUA_GAME_STATE_PLANET_MUTABLE},
-            {"ship.destroyed", 1, LUA_GAME_STATE_MUTABLE},
+            {"research.completed", 1, LUA_GAME_STATE_MUTABLE, e_lua_event_role::Host},
+            {"ship.destroyed", 1, LUA_GAME_STATE_MUTABLE, e_lua_event_role::Client},
         };
 
         constexpr s_lua_rule_descriptor RUNTIME_RULES_[] = {
             {"population.growth", 1},
             {"combat.beam_damage", 1},
         };
-
-        bool Network_Event_Allowed(std::string_view name) {
-            return name == "game.initialized" || name == "game.loaded" ||
-                name == "game.configuration_changed" ||
-                name == "new_game.technology_setup" ||
-                name == "new_game.player_setup" ||
-                name == "new_game.home_system_generated" ||
-                name == "new_game.postprocess" ||
-                name == "planet.generated";
-        }
 
         bool Network_Rule_Allowed(std::string_view name) {
             return name == "population.growth";
@@ -1587,6 +1578,10 @@ namespace orion2re::lua {
                 return Push_Callback_Error(lua_state,
                     "cross-mod exports are unavailable from rule modifiers");
             }
+            if (Local_Event_Active()) {
+                return Push_Callback_Error(lua_state,
+                    "cross-mod exports are unavailable from local events");
+            }
             if (cross_mod_call_depth_ >= caller->limits.cross_mod_call_depth) {
                 return Push_Callback_Error(lua_state,
                     "cross-mod call depth limit exceeded (" +
@@ -2342,7 +2337,9 @@ namespace orion2re::lua {
         return true;
     }
 
-    bool Dispatch_Mod_Event(s_lua_mod_runtime* runtime, const char* event_name, t_lua_argument_builder build_event, void* user_data, s_lua_result* result) {
+    static bool Dispatch_Mod_Event_Impl(s_lua_mod_runtime* runtime,
+        const char* event_name, t_lua_argument_builder build_event,
+        void* user_data, s_lua_result* result, bool local_only) {
         if (runtime == nullptr || event_name == nullptr || result == nullptr) {
             return false;
         }
@@ -2358,25 +2355,70 @@ namespace orion2re::lua {
                 callback.info.extension_name != event_name) {
                 continue;
             }
-            Restore_Storage_Global(runtime);
+            std::vector<uint8_t> prior_storage;
+            std::string storage_diagnostic;
+            if (local_only && !Serialize_Mod_Storage(
+                    runtime, &prior_storage, &storage_diagnostic)) {
+                Set_Runtime_Error(result, storage_diagnostic);
+                return false;
+            }
+            if (local_only) {
+                lua_State* lua_state = Get_Runtime_State_Handle(runtime->state);
+                lua_pushnil(lua_state);
+                lua_setglobal(lua_state, "storage");
+            } else {
+                Restore_Storage_Global(runtime);
+            }
             Restore_Game_Global(runtime);
             runtime->invocation_active = true;
             bool invoked = false;
             {
-                s_event_invocation_scope scope(descriptor->game_state);
+                s_event_invocation_scope scope(local_only
+                        ? LUA_GAME_STATE_LOCAL_READ_ONLY
+                        : descriptor->game_state);
                 invoked = Invoke_Runtime_Function(runtime->state,
                     callback.reference,
                     build_event,
                     user_data,
                     result);
             }
+            runtime->invocation_active = false;
+            if (local_only) {
+                lua_State* lua_state = Get_Runtime_State_Handle(runtime->state);
+                lua_getglobal(lua_state, "storage");
+                const bool storage_was_hidden = lua_isnil(lua_state, -1);
+                lua_pop(lua_state, 1);
+                Restore_Storage_Global(runtime);
+                // A handler may have retained a storage table in an upvalue.
+                std::vector<uint8_t> current_storage;
+                if (!Serialize_Mod_Storage(runtime, &current_storage,
+                        &storage_diagnostic) || current_storage != prior_storage) {
+                    Restore_Game_Global(runtime);
+                    if (!Replace_Storage_From_Bytes(runtime, prior_storage,
+                            &storage_diagnostic)) {
+                        Set_Runtime_Error(result, runtime->package_id +
+                            ": unable to restore storage after local event: " +
+                            storage_diagnostic);
+                    } else {
+                        Set_Runtime_Error(result, runtime->package_id +
+                            ": local callback for '" + event_name +
+                            "' modified persistent storage");
+                    }
+                    return false;
+                }
+                if (invoked && !storage_was_hidden) {
+                    Restore_Game_Global(runtime);
+                    Set_Runtime_Error(result, runtime->package_id +
+                        ": local callback for '" + event_name +
+                        "' replaced the engine-owned storage root");
+                    return false;
+                }
+            }
             if (!invoked) {
-                runtime->invocation_active = false;
                 Restore_Storage_Global(runtime);
                 Restore_Game_Global(runtime);
                 return false;
             }
-            runtime->invocation_active = false;
             if (!Storage_Global_Unchanged(runtime)) {
                 Restore_Storage_Global(runtime);
                 Restore_Game_Global(runtime);
@@ -2396,6 +2438,19 @@ namespace orion2re::lua {
         *result = {};
         result->value_kind = LUA_VALUE_NIL;
         return true;
+    }
+
+    bool Dispatch_Mod_Event(s_lua_mod_runtime* runtime, const char* event_name,
+        t_lua_argument_builder build_event, void* user_data, s_lua_result* result) {
+        return Dispatch_Mod_Event_Impl(runtime, event_name, build_event, user_data,
+            result, false);
+    }
+
+    bool Dispatch_Local_Mod_Event(s_lua_mod_runtime* runtime,
+        const char* event_name, t_lua_argument_builder build_event,
+        void* user_data, s_lua_result* result) {
+        return Dispatch_Mod_Event_Impl(runtime, event_name, build_event, user_data,
+            result, true);
     }
 
     bool Dispatch_Mod_Rule(s_lua_mod_runtime* runtime,
@@ -2534,6 +2589,11 @@ namespace orion2re::lua {
 
     bool Game_State_Access_Allowed() {
         return active_callback_depth_ != 0;
+    }
+
+    bool Local_Event_Active() {
+        return active_callback_depth_ != 0 &&
+            active_game_state_ == LUA_GAME_STATE_LOCAL_READ_ONLY;
     }
 
     bool Game_State_Mutation_Allowed() {
@@ -2899,6 +2959,13 @@ namespace orion2re::lua {
         return runtime == nullptr ? 0 : runtime->storage_version;
     }
 
+    bool Is_Network_Event_Supported(std::string_view name) {
+        return std::any_of(std::begin(RUNTIME_EVENTS_), std::end(RUNTIME_EVENTS_),
+                [name](const s_lua_event_descriptor& event) {
+                    return event.name == name;
+                });
+    }
+
     bool Check_Network_Mod_Runtime_Compatibility(
         const s_lua_mod_runtime_set* runtime_set,
         std::string* diagnostic) {
@@ -2921,7 +2988,7 @@ namespace orion2re::lua {
             }
             for (const s_registered_callback& callback : runtime->callbacks) {
                 const bool allowed = callback.info.kind == LUA_CALLBACK_EVENT
-                    ? Network_Event_Allowed(callback.info.extension_name)
+                    ? Is_Network_Event_Supported(callback.info.extension_name)
                     : Network_Rule_Allowed(callback.info.extension_name);
                 if (!allowed) {
                     *diagnostic = "Lua package '" + runtime->package_id +

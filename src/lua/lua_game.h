@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <string>
 
+struct s_player;
+
 namespace orion2re::lua::game {
 
     struct s_authoritative_population_growth_scope {
@@ -82,6 +84,7 @@ namespace orion2re::lua::game {
     void Player_Setup(const s_player_setup_event* event);
     void Home_System_Generated(const s_home_system_generated_event* event);
     void Planet_Generated(const s_planet_generated_event* event);
+    void Research_Completed(const s_player* player, std::int16_t field_id);
     void Ship_Destroyed(const s_ship_destroyed_event* event);
     std::int16_t Modify_Population_Growth(
         const s_population_growth_context* context, std::int64_t growth);

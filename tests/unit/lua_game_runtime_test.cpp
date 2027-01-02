@@ -824,6 +824,64 @@ TEST_CASE("scavenger trait awards research and retains event history") {
     Shutdown_Files_(&files);
 }
 
+TEST_CASE("multiplayer tactical destruction publishes a local-only notification") {
+    TEST_LUA_GAME::Reset_();
+    orion2re::lua::game::Reset_Semantic_State();
+    s_package_files files;
+    Initialize_Files_(&files);
+    Write_File_(files, "main.lua",
+        "local rng = game.rng\n"
+        "local seen = 0\n"
+        "events.on('ship.destroyed', function(event)\n"
+        "  assert(event.destroyed_ship.id == 1 and event.phase == 'combat')\n"
+        "  assert(not pcall(function() event.local_only = false end))\n"
+        "  local player = event.destroyed_ship.owner\n"
+        "  assert(player == game.players:get(1))\n"
+        "  if event.local_only then\n"
+        "    assert(event.sequence == seen + 1)\n"
+        "    assert(storage == nil)\n"
+        "    assert(not pcall(function() player:add_research(20) end))\n"
+        "    assert(not pcall(function() rng:integer(0, 10) end))\n"
+        "    assert(not pcall(function() rng:get_seed() end))\n"
+        "    assert(not pcall(function() rng:set_seed(3) end))\n"
+        "    seen = seen + 1\n"
+        "  else\n"
+        "    assert(seen == 2 and storage.count == nil)\n"
+        "    storage.count = seen\n"
+        "    player:add_research(7)\n"
+        "  end\n"
+        "end)\n");
+    config::s_mod_manifest package;
+    package.id = "scavenger";
+    package.version_text = "1.0.0";
+    package.has_lua_runtime = true;
+    package.lua_runtime.api = 1;
+    package.lua_runtime.storage_version = 1;
+    const std::vector<config::s_mod_manifest> packages = {package};
+    orion2re::lua::s_lua_mod_limits limits;
+    orion2re::lua::s_lua_registry registry;
+    orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
+    config::s_cfg_diagnostic diagnostic;
+    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(
+        &packages, &limits, &registry, &runtimes, &diagnostic));
+    orion2re::lua::Commit_Mod_Runtimes(&runtimes);
+
+    MOX::combat_data[1].ship_idx = 1;
+    MOX::combat_data[1].owner = 1;
+    const orion2re::lua::game::s_ship_destroyed_event event{1, -1, 1};
+    const auto seed = game_random::Get_Random_Seed();
+    for (const std::int8_t game_type : {2, 3}) {
+        MOX::game_type = game_type;
+        orion2re::lua::game::Ship_Destroyed(&event);
+        CHECK((MOX::player[1].research_accumulated == 0));
+        CHECK(game_random::Get_Random_Seed() == seed);
+    }
+    MOX::game_type = 0;
+    orion2re::lua::game::Ship_Destroyed(&event);
+    CHECK((MOX::player[1].research_accumulated == 7));
+    Shutdown_Files_(&files);
+}
+
 TEST_CASE("race trait prototype registration rejects invalid definitions") {
     struct s_case {
         const char* prototype;
@@ -1075,6 +1133,41 @@ TEST_CASE("new game player setup dispatches a mutable player ID event") {
         TECH_RESEARCH_STATUS_AVAILABLE);
     CHECK(MOX::player[0].tech_applications[TECH_APP_PLASMA_WEB] ==
         TECH_RESEARCH_STATUS_UNAVAILABLE);
+    Shutdown_Files_(&files);
+}
+
+TEST_CASE("research completed callbacks see the granted technology and immutable field ID") {
+    TEST_LUA_GAME::Reset_();
+    s_package_files files;
+    Initialize_Files_(&files);
+    Write_File_(files, "main.lua",
+        "events.on('research.completed', function(event)\n"
+        "  assert(event.player_id == 1 and event.field_id == 'plasma_physics')\n"
+        "  assert(not pcall(function() event.field_id = 'physics' end))\n"
+        "  local player = game.players:get(event.player_id)\n"
+        "  assert(player.technologies:is_researched('plasma_cannon'))\n"
+        "  player:add_research(7)\n"
+        "end)\n");
+    config::s_mod_manifest package;
+    package.id = "scavenger";
+    package.version_text = "1.0.0";
+    package.has_lua_runtime = true;
+    package.lua_runtime.api = 1;
+    package.lua_runtime.storage_version = 1;
+    const std::vector<config::s_mod_manifest> packages = {package};
+    orion2re::lua::s_lua_mod_limits limits;
+    orion2re::lua::s_lua_registry registry;
+    orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
+    config::s_cfg_diagnostic diagnostic;
+    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(
+        &packages, &limits, &registry, &runtimes, &diagnostic));
+    orion2re::lua::Commit_Mod_Runtimes(&runtimes);
+
+    MOX::player[1].tech_applications[TECH_APP_PLASMA_CANNON] =
+        TECH_RESEARCH_STATUS_RESEARCHED;
+    MOX::player[1].research_accumulated = 3;
+    orion2re::lua::game::Research_Completed(&MOX::player[1], TECH_FIELD_PLASMA_PHYSICS);
+    CHECK(static_cast<std::int32_t>(MOX::player[1].research_accumulated) == 10);
     Shutdown_Files_(&files);
 }
 

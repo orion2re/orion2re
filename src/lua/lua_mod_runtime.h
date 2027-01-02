@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "lua/lua_callback.h"
@@ -30,12 +31,20 @@ namespace orion2re::lua {
         LUA_GAME_STATE_PLANET_MUTABLE,
         LUA_GAME_STATE_GALAXY_MUTABLE,
         LUA_GAME_STATE_PLAYER_SETUP_MUTABLE,
+        LUA_GAME_STATE_LOCAL_READ_ONLY,
+    };
+
+    enum class e_lua_event_role {
+        Host,
+        Client,
     };
 
     struct s_lua_event_descriptor {
         const char* name = nullptr;
         uint32_t schema = 1;
         e_lua_game_state_capability game_state = LUA_GAME_STATE_READ_ONLY;
+        // The native publisher owns timing and authority; dispatch does not route events.
+        e_lua_event_role role = e_lua_event_role::Host;
     };
 
     struct s_lua_rule_descriptor {
@@ -124,6 +133,9 @@ namespace orion2re::lua {
         size_t index,
         s_lua_service_info* info);
     bool Dispatch_Mod_Event(s_lua_mod_runtime* runtime, const char* event_name, t_lua_argument_builder build_event, void* user_data, s_lua_result* result);
+    bool Dispatch_Local_Mod_Event(s_lua_mod_runtime* runtime,
+        const char* event_name, t_lua_argument_builder build_event,
+        void* user_data, s_lua_result* result);
     bool Dispatch_Mod_Rule(s_lua_mod_runtime* runtime,
         const char* rule_name,
         t_lua_argument_builder build_context,
@@ -133,6 +145,7 @@ namespace orion2re::lua {
         std::int64_t* value,
         s_lua_result* result);
     bool Game_State_Access_Allowed();
+    bool Local_Event_Active();
     bool Game_State_Mutation_Allowed();
     bool Player_Setup_State_Mutation_Allowed();
     bool Technology_State_Mutation_Allowed();
@@ -165,6 +178,7 @@ namespace orion2re::lua {
     uint32_t Get_Mod_Runtime_Api(const s_lua_mod_runtime* runtime);
     uint32_t Get_Mod_Runtime_Storage_Version(
         const s_lua_mod_runtime* runtime);
+    bool Is_Network_Event_Supported(std::string_view name);
     bool Check_Network_Mod_Runtime_Compatibility(
         const s_lua_mod_runtime_set* runtime_set,
         std::string* diagnostic);

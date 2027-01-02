@@ -123,6 +123,38 @@ namespace orion2re::lua::game {
             return 1;
         }
 
+        struct s_research_completed_event {
+            std::int16_t player_id;
+            const char* field_key;
+        };
+
+        int Reject_Research_Completed_Event_Write_(lua_State* lua_state) {
+            return luaL_error(lua_state,
+                "research.completed event payload is immutable");
+        }
+
+        int Build_Research_Completed_Event_(lua_State* lua_state,
+            void* user_data) {
+            const auto* event =
+                static_cast<const s_research_completed_event*>(user_data);
+            lua_newtable(lua_state);
+            const int object = lua_gettop(lua_state);
+            lua_newtable(lua_state);
+            lua_pushinteger(lua_state, event->player_id);
+            lua_setfield(lua_state, -2, "player_id");
+            lua_pushstring(lua_state, event->field_key);
+            lua_setfield(lua_state, -2, "field_id");
+            lua_newtable(lua_state);
+            lua_insert(lua_state, -2);
+            lua_setfield(lua_state, -2, "__index");
+            lua_pushcfunction(lua_state, Reject_Research_Completed_Event_Write_);
+            lua_setfield(lua_state, -2, "__newindex");
+            lua_pushliteral(lua_state, "immutable Lua event object");
+            lua_setfield(lua_state, -2, "__metatable");
+            lua_setmetatable(lua_state, object);
+            return 1;
+        }
+
         int Build_Home_System_Generated_Event_(lua_State* lua_state,
             void* user_data) {
             const auto* event =
@@ -430,15 +462,51 @@ namespace orion2re::lua::game {
         }
     }
 
+    void Research_Completed(const s_player* player, std::int16_t field_id) {
+        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+        const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
+        if (runtime_count == 0) {
+            return;
+        }
+        s_research_completed_event event{
+            -1, internal::Technology_Field_Key(field_id)};
+        if (player != nullptr && MOX::player != nullptr &&
+            MOX::NUM_PLAYERS > 0 && MOX::NUM_PLAYERS <= MAX_PLAYERS) {
+            for (std::int16_t index = 0; index < MOX::NUM_PLAYERS; ++index) {
+                if (player == &MOX::player[index]) {
+                    event.player_id = index;
+                    break;
+                }
+            }
+        }
+        if (event.player_id < 0 || field_id <= TECH_FIELD_STARTING_TECH ||
+            event.field_key == nullptr) {
+            exitm::Exit_With_Message("invalid research.completed Lua event");
+            return;
+        }
+        for (std::size_t index = 0; index < runtime_count; ++index) {
+            auto* runtime = const_cast<s_lua_mod_runtime*>(
+                Get_Mod_Runtime(runtimes, index));
+            s_lua_result result;
+            if (!Dispatch_Mod_Event(runtime, "research.completed",
+                    Build_Research_Completed_Event_, &event, &result)) {
+                const std::string message =
+                    std::string(Get_Mod_Runtime_Package_Id(runtime)) +
+                    ": Lua research.completed callback failed: " +
+                    result.diagnostic;
+                exitm::Exit_With_Message(message.c_str());
+                return;
+            }
+        }
+    }
+
     void Ship_Destroyed(const s_ship_destroyed_event* event) {
         const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
         const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count == 0) {
             return;
         }
-        if (MOX::game_type == 2 || MOX::game_type == 3) {
-            return;
-        }
+        const bool local_only = MOX::game_type == 2 || MOX::game_type == 3;
         if (event == nullptr || MOX::combat_data == nullptr ||
             event->destroyed_combat_ship < 0 ||
             event->destroyed_combat_ship >= MOX::combat_total_ship_count) {
@@ -448,11 +516,13 @@ namespace orion2re::lua::game {
         internal::s_ship_destroyed_record record =
             internal::Snapshot_Ship_Destroyed_Event(
                 event, next_event_sequence_++);
+        record.local_only = local_only;
+        const auto dispatch = local_only ? Dispatch_Local_Mod_Event : Dispatch_Mod_Event;
         for (std::size_t index = 0; index < runtime_count; ++index) {
             auto* runtime = const_cast<s_lua_mod_runtime*>(
                 Get_Mod_Runtime(runtimes, index));
             s_lua_result result;
-            if (!Dispatch_Mod_Event(runtime,
+            if (!dispatch(runtime,
                     "ship.destroyed",
                     internal::Build_Ship_Destroyed_Event,
                     &record,

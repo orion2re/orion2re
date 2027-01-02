@@ -1,11 +1,16 @@
 #include "pch.h"
 
+#include "lua/lua_game.h"
+
 namespace {
     s_player players[MAX_PLAYERS];
     int32_t breakthrough_chance;
     int32_t research_cost;
     uint32_t random_value;
     int give_player_field_calls;
+    int research_completed_calls;
+    int completed_field;
+    bool completed_after_grant;
 }
 
 namespace TEST_COLCALC_BASE {
@@ -15,6 +20,9 @@ namespace TEST_COLCALC_BASE {
         research_cost = 0;
         random_value = 100;
         give_player_field_calls = 0;
+        research_completed_calls = 0;
+        completed_field = 0;
+        completed_after_grant = false;
         memset(MOX::food_per_farmer_table, 0, sizeof(MOX::food_per_farmer_table));
         COLCALC::food_farmer_bonus = {2, 2, 4, 2, 4, 6};
         COLCALC::fungi_climate = COLCALC::FUNGI_CLIMATE_CLASSIC;
@@ -31,6 +39,27 @@ namespace TEST_COLCALC_BASE {
 
     int Give_Player_Field_Calls_() {
         return give_player_field_calls;
+    }
+
+    int Research_Completed_Calls_() {
+        return research_completed_calls;
+    }
+
+    int Completed_Field_() {
+        return completed_field;
+    }
+
+    bool Completed_After_Grant_() {
+        return completed_after_grant;
+    }
+}
+
+namespace orion2re::lua::game {
+    void Research_Completed(const s_player* player, std::int16_t field_id) {
+        ++research_completed_calls;
+        completed_field = field_id;
+        completed_after_grant = give_player_field_calls == research_completed_calls &&
+            player->research_breakthrough != 0;
     }
 }
 

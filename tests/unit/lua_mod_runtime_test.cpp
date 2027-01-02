@@ -1357,7 +1357,8 @@ TEST_CASE("network compatibility accepts Lua for negotiated setup") {
     Write_Module_(&files,
         "main.lua",
         "services.register('galaxy_generator', 1, function() end)\n"
-        "events.on('game.initialized', function() end)\n");
+        "events.on('game.initialized', function() end)\n"
+        "events.on('research.completed', function() end)\n");
     const std::vector<config::s_mod_manifest> packages = {
         Runtime_Package_("example"),
     };
@@ -1398,14 +1399,48 @@ TEST_CASE("network compatibility accepts Lua for negotiated setup") {
     orion2re::lua::Destroy_Mod_Runtime_Set(runtime_set);
 }
 
-TEST_CASE("Lua network compatibility rejects hooks outside the MVP allowlist") {
+TEST_CASE("local Lua events cannot change persistent storage through cached tables") {
+    const char source[] = R"lua(
+        local cached
+        events.on('test.capture', function()
+            storage.nested = { count = 1 }
+            cached = storage.nested
+        end)
+        events.on('test.local', function()
+            assert(storage == nil)
+            cached.count = 2
+        end)
+    )lua";
+    const orion2re::lua::s_lua_event_descriptor events[] = {
+        {"test.capture", 1}, {"test.local", 1},
+    };
+    orion2re::lua::s_lua_mod_limits limits;
+    orion2re::lua::s_lua_mod_runtime* runtime = nullptr;
+    orion2re::lua::s_lua_result result;
+    CAPTURE(result.diagnostic);
+    REQUIRE(orion2re::lua::Create_Mod_Runtime("example", "1.0.0",
+        source, sizeof(source) - 1, "main.lua", sizeof(source) - 1,
+        events, std::size(events), nullptr, 0, &limits, &runtime, &result));
+    REQUIRE(orion2re::lua::Dispatch_Mod_Event(runtime, "test.capture",
+        nullptr, nullptr, &result));
+    std::vector<uint8_t> before;
+    std::vector<uint8_t> after;
+    std::string diagnostic;
+    REQUIRE(orion2re::lua::Serialize_Mod_Storage(runtime, &before, &diagnostic));
+    CHECK_FALSE(orion2re::lua::Dispatch_Local_Mod_Event(runtime, "test.local",
+        nullptr, nullptr, &result));
+    CHECK(result.diagnostic.find("modified persistent storage") != std::string::npos);
+    REQUIRE(orion2re::lua::Serialize_Mod_Storage(runtime, &after, &diagnostic));
+    CHECK(before == after);
+    orion2re::lua::Destroy_Mod_Runtime(runtime);
+}
+
+TEST_CASE("Lua network compatibility rejects unsupported combat hooks") {
     struct s_rejection {
         const char* source;
         const char* diagnostic;
     };
     const s_rejection rejections[] = {
-        {"events.on('ship.destroyed', function() end)\n",
-            "network-disabled event 'ship.destroyed'"},
         {"rules.modify('combat.beam_damage', function(context, value) return value end)\n",
             "network-disabled rule 'combat.beam_damage'"},
     };
@@ -1467,7 +1502,9 @@ TEST_CASE("Lua network setup records are bounded and exact") {
     Write_Module_(&files,
         "main.lua",
         "events.on('game.initialized', function() end)\n"
-        "events.on('new_game.postprocess', function() end)\n");
+        "events.on('new_game.postprocess', function() end)\n"
+        "events.on('research.completed', function() end)\n"
+        "events.on('ship.destroyed', function() end)\n");
     const std::vector<config::s_mod_manifest> packages = {
         Runtime_Package_("example"),
     };
@@ -1554,7 +1591,11 @@ TEST_CASE("Lua network setup records are bounded and exact") {
     orion2re::lua::s_lua_registry reordered =
         *orion2re::lua::Get_Active_Registry();
     REQUIRE(reordered.runtime_packages.size() == 1);
-    REQUIRE(reordered.runtime_packages[0].callbacks.size() == 2);
+    REQUIRE(reordered.runtime_packages[0].callbacks.size() == 4);
+    CHECK(reordered.runtime_packages[0].callbacks[2].extension_name ==
+        "research.completed");
+    CHECK(reordered.runtime_packages[0].callbacks[3].extension_name ==
+        "ship.destroyed");
     reordered.runtime_packages[0].callbacks[0].registration_ordinal = 1;
     CHECK_FALSE(orion2re::lua::Validate_Lua_Network_Setup_Offer(&offer,
         &reordered,

@@ -446,6 +446,10 @@ namespace orion2re::lua::game::internal {
                     static_cast<lua_Integer>(event->sequence));
                 return 1;
             }
+            if (strcmp(key, "local_only") == 0) {
+                lua_pushboolean(lua_state, event->local_only);
+                return 1;
+            }
             lua_pushnil(lua_state);
             return 1;
         }

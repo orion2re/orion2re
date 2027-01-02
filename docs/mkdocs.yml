@@ -139,6 +139,7 @@ nav:
       - development/index.md
       - Fields: development/fields.md
       - Networking: development/networking.md
+      - Lua events: development/lua-events.md
       - Save extensions for forks: development/save-extensions.md
       - Threading and SDL: development/threading.md
       - Visual identity: development/visual-identity.md

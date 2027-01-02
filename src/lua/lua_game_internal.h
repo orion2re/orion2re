@@ -40,6 +40,7 @@ namespace orion2re::lua::game::internal {
         std::int16_t killer_combat_ship = -1;
         std::int16_t killer_ship_id = -1;
         std::uint64_t sequence = 0;
+        bool local_only = false;
     };
 
     void Push_Game_Text(lua_State* lua_state, const char* text, std::size_t capacity);
@@ -96,6 +97,7 @@ namespace orion2re::lua::game::internal {
         const char* name, std::int16_t* application_id);
     bool Resolve_Technology_Field_Id(
         const char* name, std::int16_t* field_id);
+    const char* Technology_Field_Key(std::int16_t field_id);
     bool Push_Technology_Field(
         lua_State* lua_state, std::int16_t field_id);
     int Push_Technology_Field_Applications(

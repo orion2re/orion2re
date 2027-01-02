@@ -1,5 +1,7 @@
 #include "pch.h"
 
+#include "lua/lua_game.h"
+
 namespace COLCALC {
     void __cdecl Resolve_Research_Completion(s_player* player, bool keep_points, int64_t points_spent) {
         player->research_breakthrough = 1;
@@ -47,6 +49,7 @@ namespace COLCALC {
             Resolve_Research_Completion(
                 player, keep_research_on_breakthrough != 0, points_spent);
             Give_Player_Field(player, field, 0);
+            orion2re::lua::game::Research_Completed(player, field);
         }
     }
 } // namespace COLCALC

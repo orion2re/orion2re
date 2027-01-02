@@ -222,6 +222,8 @@ namespace TEST_COLONY_POP_GROWTH {
 } // namespace TEST_COLONY_POP_GROWTH
 
 namespace orion2re::lua::game {
+    void Research_Completed(const s_player*, std::int16_t) {}
+
     std::int16_t Modify_Population_Growth(
         const s_population_growth_context* context, std::int64_t growth) {
         ++population_growth_calls;

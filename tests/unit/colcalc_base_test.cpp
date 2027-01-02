@@ -9,6 +9,9 @@ namespace TEST_COLCALC_BASE {
     void Reset_();
     void Set_Breakthrough_(int32_t chance, uint32_t roll, int32_t cost);
     int Give_Player_Field_Calls_();
+    int Research_Completed_Calls_();
+    int Completed_Field_();
+    bool Completed_After_Grant_();
 }
 
 DOCTEST_TEST_SUITE("colony production helpers") {
@@ -287,6 +290,7 @@ DOCTEST_TEST_CASE("fixed research cost completes only at twice the field cost") 
     DOCTEST_CHECK(player.research_breakthrough == 0);
     DOCTEST_CHECK((player.research_accumulated == 199));
     DOCTEST_CHECK(TEST_COLCALC_BASE::Give_Player_Field_Calls_() == 0);
+    DOCTEST_CHECK(TEST_COLCALC_BASE::Research_Completed_Calls_() == 0);
 
     player.research_produced = 1;
     COLCALC::Check_For_Research_Breakthrough(&player);
@@ -294,6 +298,9 @@ DOCTEST_TEST_CASE("fixed research cost completes only at twice the field cost") 
     DOCTEST_CHECK(player.research_breakthrough == 1);
     DOCTEST_CHECK((player.research_accumulated == 0));
     DOCTEST_CHECK(TEST_COLCALC_BASE::Give_Player_Field_Calls_() == 1);
+    DOCTEST_CHECK(TEST_COLCALC_BASE::Research_Completed_Calls_() == 1);
+    DOCTEST_CHECK(TEST_COLCALC_BASE::Completed_Field_() == player.current_research_field);
+    DOCTEST_CHECK(TEST_COLCALC_BASE::Completed_After_Grant_());
     COLCALC::fixed_research_cost = 0;
 }
 

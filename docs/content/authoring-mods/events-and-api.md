@@ -15,6 +15,8 @@ end)
 
 Packages set up from lowest to highest package priority. Callbacks dispatch in that package setup order, followed by source registration order within each package. Later callbacks observe successful writes made by earlier callbacks.
 
+The same `events.on` API is used in single-player and multiplayer. The native publisher decides when an event fires. Host events run on the peer responsible for the gameplay operation; other peers receive the resulting state rather than replaying its callbacks. Client events run on the relevant local instance, which can also be the host's own client.
+
 ## Events
 
 | Event | Immutable payload | Mutation and execution |
@@ -27,9 +29,14 @@ Packages set up from lowest to highest package priority. Callbacks dispatch in t
 | `new_game.home_system_generated` | `player_id`, `system_id` | May change supported staged home-system planet state. Not run on load. |
 | `new_game.postprocess` | Empty | May transform staged galaxy topology after native map transformations and generated-planet events. Runs once on the setup host, before the initial save. Not run on load. |
 | `planet.generated` | `planet_id` | May change supported staged planet fields. Runs once per generated planet and is not rerun on load. |
-| `ship.destroyed` | `destroyed_ship`, optional `killer`, `phase`, `sequence` | May use supported mutable game operations. Current network games reject this event. |
+| `research.completed` | `player_id`, `field_id` | Runs on the gameplay host after an RP breakthrough grants a field or advances a hyper-tech level. May use supported mutable game operations and write to `storage`. |
+| `ship.destroyed` | `destroyed_ship`, optional `killer`, `phase`, `sequence`, `local_only` | Tactical combat only. In single-player, supports mutable game operations as before. In multiplayer, runs as a local notification on each participating peer simulating the battle. |
+
+For `research.completed`, `field_id` is the canonical string used by `game.technology.fields:get(field_id)`. The player already has the newly researched technology when the callback runs. The event is per breakthrough, not per application, and does not fire for trade, spying, conquest, Serendipity, or snapshot installation.
 
 `destroyed_ship` is an immutable historical record with `id`, `owner`, `cost`, `cause`, and `name`. `killer`, when present, is a live ship proxy. The record remains usable even though the destroyed entity no longer exists.
+
+For `ship.destroyed`, `local_only` is `true` in network games. A local handler can inspect the event and game state, but cannot change synchronized game objects or use `storage`, `game.rng`, or cross-mod exports. The same death can be observed on both battle participants, and `sequence` is local to the process, not a network event ID. Peers that only install battle results do not receive the notification. Mods that award research or write persistent history in this handler should skip that work when `event.local_only` is true. Do not use local callback data to drive later authoritative gameplay.
 
 For `game.configuration_changed`, `reason` is `package_version_changed` or `configuration_reloaded`. `changes` is an ordered sequence whose records contain `package_id`, `old_package_version`, `new_package_version`, and, for Lua packages, `old_storage_version` and `new_storage_version`. `changed_groups` lists changed configuration groups for a reload.
 

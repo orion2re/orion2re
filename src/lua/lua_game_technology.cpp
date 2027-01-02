@@ -690,6 +690,13 @@ namespace orion2re::lua::game::internal {
         return Field_Id_(name, field_id);
     }
 
+    const char* Technology_Field_Key(std::int16_t field_id) {
+        const auto* symbol = field_id >= 0 && field_id < TECH_FIELD_COUNT
+            ? config::Find_Generated_Enum_Value(Field_Enum_(), field_id)
+            : nullptr;
+        return symbol == nullptr ? nullptr : symbol->name;
+    }
+
     bool Push_Technology_Field(
         lua_State* lua_state, std::int16_t field_id) {
         return Push_Field_(lua_state, field_id);
