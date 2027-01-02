@@ -132,7 +132,9 @@ The immutable context contains `player_id`, canonical `field_id`, and `field_sta
 - `research_application` spends research on one application without closing the field or advancing the branch. An optional positive integer `base_cost` replaces the normal field cost; ordinary breakthrough and RP-retention rules still apply.
 - `advance_field` is a free action for an open field when the result has `progression = "manual"`. Manual fields stay open until that action is selected. The action does not grant technology or fire `research.completed`.
 
-Both native picker views use the approved choices. The category popup includes actionable completed fields and still hides future research under `treeless`. In multiplayer the gameplay host publishes the catalog, processes selections with turn orders, and refreshes the catalog after the strategic turn. Clients do not invoke the provider. The provider can read game objects but cannot change game state or use persistent storage, the shared RNG, or cross-mod exports. Saved games preserve accepted projects and the current catalog.
+Both native picker views use the same provider. The category popup includes actionable completed fields and still hides future research under `treeless`. In multiplayer each picker evaluates its local choices, and the host validates selections independently against authoritative state. A stale selection can be ignored. Only **Advance to next field** requires a separate action in the turn orders; choices and prices are not synchronized separately.
+
+Providers must return the same result for the same game state. They can read game objects but cannot change game state or use persistent storage, the shared RNG, or cross-mod exports. Saves keep only the usual selected field, application, and accumulated RP. Choices and prices are reevaluated, not locked at selection; an older save's stored quote is not reused. If a choice is no longer offered, it cannot complete and banked RP is retained.
 
 ## New-game postprocessing
 

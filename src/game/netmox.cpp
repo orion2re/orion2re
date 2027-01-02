@@ -726,7 +726,6 @@ namespace NETMOX {
         writer.Write_Bytes(MOX::bill_savegame, sizeof(MOX::bill_savegame));
         writer.Write_Uint32(MOX::settings.start_of_game_seed);
         game_origin::Write(&writer, &game_origin::state);
-        research::Write(&writer);
 
         RUSS::Mox_Update();
 
@@ -958,8 +957,8 @@ namespace NETMOX {
             exitm::Exit_With_Message("invalid broadcast game origin");
         }
 
-        if (!research::Read(&reader)) {
-            exitm::Exit_With_Message("invalid broadcast research choices");
+        if (reader.Remaining() != 0) {
+            exitm::Exit_With_Message("invalid trailing broadcast game data");
         }
 
         RUSS::Mox_Update();
@@ -1077,6 +1076,7 @@ namespace NETMOX {
         s_net_snapshot_cache* cache = Open_Net_Snapshot_Cache(
             static_cast<uint32_t>(full_size));
         Write_Net_Snapshot_Cache(cache, full, full_size);
+        research::Reset_Pending_Advance();
         return 1;
     }
 
@@ -1352,7 +1352,7 @@ namespace NETMOX {
 
         writer.Write_Int16(-1);
         Clear_Leader_Deassignments();
-        research::Write_Order(&writer);
+        research::Write_Advance(&writer);
 
         RUSS::Mox_Update();
 
@@ -1664,7 +1664,8 @@ namespace NETMOX {
         return -1;
     }
 
-    bool Validate_Game_Orders(const void* data, uint32_t len, std::string* diagnostic) {
+    static bool Validate_Game_Orders_Impl(const void* data, uint32_t len,
+        std::string* diagnostic, uint8_t* advance) {
         if (diagnostic != nullptr) diagnostic->clear();
         const auto fail = [&](const char* message) {
             if (diagnostic != nullptr) *diagnostic = message;
@@ -1759,8 +1760,7 @@ namespace NETMOX {
             reader.Skip(sizeof(s_leader_data));
             previous_leader = leader_idx;
         }
-        research::order research_order;
-        if (reader.Failed() || !research::Read_Order(&reader, &research_order)) return fail("Invalid game orders length or research choice.");
+        if (reader.Failed() || !research::Read_Advance(&reader, advance)) return fail("Invalid game orders length or research advance.");
 
         game::s_view world = legacy_world::World();
         world.colonies = colonies.data();
@@ -1768,6 +1768,11 @@ namespace NETMOX {
         world.ships = ships.data();
         world.ship_count = &ship_count;
         return BUILD_QUEUE::Validate_Queued_Ships(&world, diagnostic);
+    }
+
+    bool Validate_Game_Orders(const void* data, uint32_t len, std::string* diagnostic) {
+        uint8_t advance = 0;
+        return Validate_Game_Orders_Impl(data, len, diagnostic, &advance);
     }
 
     void __cdecl Decode_Game_Orders(void* data, uint32_t len) {
@@ -1779,7 +1784,8 @@ namespace NETMOX {
 
     bool Try_Decode_Game_Orders(void* data, uint32_t len, std::string* diagnostic) {
         Scoped_Net_Update_Suspension_ suspend_net_updates;
-        if (!Validate_Game_Orders(data, len, diagnostic)) return false;
+        uint8_t advance = 0;
+        if (!Validate_Game_Orders_Impl(data, len, diagnostic, &advance)) return false;
         NETPROTO::Packet_Reader_ reader(data, len, "invalid game orders payload");
 
         reader.Skip(sizeof(uint32_t));
@@ -1809,16 +1815,8 @@ namespace NETMOX {
             exitm::Exit_With_Message("invalid game orders freight count");
         }
 
-        if (research::Uses_Choices()) {
-            const auto& prior = MOX::player[player_idx];
-            const bool acknowledged = prior.research_breakthrough != 0 &&
-                player.research_breakthrough == 0 && player.current_research_field == 0;
-            if (!acknowledged) {
-                player.current_research_field = prior.current_research_field;
-                player.current_research_application = prior.current_research_application;
-                player.research_breakthrough = prior.research_breakthrough;
-            }
-        }
+        if (research::Uses_Choices()) research::Validate_Selection(&MOX::player[player_idx], &player);
+        const bool advance_allowed = advance != 0 && research::Can_Advance(&MOX::player[player_idx], advance);
         MOX::player[player_idx] = player;
 
         RUSS::Mox_Update();
@@ -1976,9 +1974,7 @@ namespace NETMOX {
             }
         }
 
-        research::order research_order;
-        if (!research::Read_Order(&reader, &research_order)) return false;
-        research::Apply_Order(player_idx, research_order);
+        if (advance_allowed) research::Apply_Advance(&MOX::player[player_idx], advance);
         RUSS::Mox_Update();
         return true;
     }

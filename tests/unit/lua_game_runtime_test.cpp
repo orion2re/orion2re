@@ -13,6 +13,7 @@
 #include "game/raceopt.h"
 #include "game/random.h"
 #include "game/research_choices.h"
+#include "game/save_sections.h"
 #include "game/serialization.h"
 #include "game/vfs.h"
 #include "lua/lua_mod_runtime.h"
@@ -1186,7 +1187,8 @@ TEST_CASE("typed research choices keep a field open and publish one RP completio
             assert(not pcall(function() game.rng:integer(0, 2) end))
             local choices = {}
             if player.technologies:is_available("plasma_cannon") then
-                choices[1] = {kind = "research_application", application_id = "plasma_cannon", base_cost = 17}
+                local cost = player.technologies:is_researched("plasma_web") and 23 or 17
+                choices[1] = {kind = "research_application", application_id = "plasma_cannon", base_cost = cost}
             end
             if context.field_status == "completed" then return {choices = choices} end
             choices[#choices + 1] = {kind = "advance_field"}
@@ -1226,22 +1228,21 @@ TEST_CASE("typed research choices keep a field open and publish one RP completio
     REQUIRE((next > 0 && next < TECH_FIELD_COUNT));
     player.tech_fields[field] = 2;
     player.tech_applications[app] = TECH_RESEARCH_STATUS_AVAILABLE;
-    research::Refresh_Choices(true);
-    const auto* offer = research::Find_Choice(&player, field, app);
-    REQUIRE(offer != nullptr);
+    research::Reset_Pending_Advance();
+    const auto offer = research::Find_Choice(&player, field, app);
+    REQUIRE(offer.has_value());
     REQUIRE(research::Select(&player, field, *offer));
     CHECK(research::Active_Historical_Application(&player) == -1);
 
-    std::vector<uint8_t> bytes(research::Serialized_Size());
-    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "research test write");
-    research::Write(&writer);
-    REQUIRE(writer.Length() == bytes.size());
-    research::Read(nullptr);
-    SERIAL::Reader_ reader(bytes.data(), bytes.size(), "research test read", true);
-    REQUIRE(research::Read(&reader));
     CHECK(research::Active_Cost(&player, field) == 17);
+    // Reprice from the existing player fields; there is no stored quote.
+    CHECK(player.current_research_field == field);
+    CHECK(static_cast<uint8_t>(player.current_research_application) == app);
+    player.tech_applications[TECH_APP_PLASMA_WEB] = TECH_RESEARCH_STATUS_RESEARCHED;
+    CHECK(research::Active_Application(&player) == app);
+    CHECK(research::Active_Cost(&player, field) == 23);
 
-    player.research_produced = 33;
+    player.research_produced = 45;
     COLCALC::Check_For_Research_Breakthrough(&player);
     CHECK(player.tech_applications[app] == TECH_RESEARCH_STATUS_AVAILABLE);
     player.research_produced = 1;
@@ -1250,35 +1251,87 @@ TEST_CASE("typed research choices keep a field open and publish one RP completio
     CHECK(player.tech_fields[field] == 2);
     CHECK(player.tech_fields[next] != 2);
     CHECK((player.research_accumulated == 3));
-    CHECK(research::Find_Choice(&player, field, app) == nullptr);
+    CHECK_FALSE(research::Find_Choice(&player, field, app));
+    COLCALC::Check_For_Research_Breakthrough(&player);
+    CHECK((player.research_accumulated == 4));
 
-    const auto* advance = research::Find_Choice(&player, field, 0);
-    REQUIRE(advance != nullptr);
-    REQUIRE(research::Select(&player, field, *advance));
-    CHECK(player.tech_fields[field] == 3);
-    CHECK(player.tech_fields[next] == 2);
-    CHECK((player.research_accumulated == 3));
-
-    player.tech_applications[app] = TECH_RESEARCH_STATUS_AVAILABLE;
-    research::Refresh_Choices();
-    const auto* skipped = research::Find_Choice(&player, field, app);
-    REQUIRE(skipped != nullptr);
+    const auto advance = research::Find_Choice(&player, field, 0);
+    REQUIRE(advance.has_value());
     MOX::game_type = 2;
     MOX::PLAYER_NUM = 0;
+    REQUIRE(research::Select(&player, field, *advance));
+    CHECK(player.tech_fields[field] == 2);
+    uint8_t bytes[4]{};
+    SERIAL::Writer_ writer(bytes, sizeof(bytes), "research advance order");
+    research::Write_Advance(&writer);
+    REQUIRE(writer.Length() == 1);
+    SERIAL::Reader_ encoded_advance(bytes, writer.Length(), "research advance order", true);
+    uint8_t advance_field = 0;
+    REQUIRE(research::Read_Advance(&encoded_advance, &advance_field));
+    CHECK(advance_field == field);
+    s_player incoming = player;
+    incoming.current_research_application = 0; // Advance isn't a research target.
+    research::Validate_Selection(&player, &incoming);
+    CHECK(static_cast<uint8_t>(incoming.current_research_application) == app);
+    research::Apply_Local_Advance();
+    CHECK(player.tech_fields[field] == 3);
+    CHECK(player.tech_fields[next] == 2);
+    CHECK((player.research_accumulated == 4));
+
+    player.tech_applications[app] = TECH_RESEARCH_STATUS_AVAILABLE;
+    const auto skipped = research::Find_Choice(&player, field, app);
+    REQUIRE(skipped.has_value());
+    const auto host_before = player;
     REQUIRE(research::Select(&player, field, *skipped));
-    CHECK(player.current_research_field == 0);
-    research::Apply_Local_Order();
+    CHECK(player.current_research_field == field);
+    SERIAL::Writer_ normal_order(bytes, sizeof(bytes), "ordinary research order");
+    research::Write_Advance(&normal_order);
+    CHECK(normal_order.Length() == 0);
+    incoming = player;
+    player = host_before;
+    research::Validate_Selection(&player, &incoming);
+    player = incoming;
     CHECK(research::Active_Application(&player) == app);
     CHECK(research::Active_Historical_Application(&player) == app);
+    CHECK(research::Active_Cost(&player, field) == 23);
+    incoming = player;
+    incoming.current_research_application = TECH_APP_PLASMA_WEB;
+    research::Validate_Selection(&player, &incoming);
+    CHECK(static_cast<uint8_t>(incoming.current_research_application) == app);
     CHECK(research::Complete_Application(&player, field));
     player.research_breakthrough = 1;
     CHECK(research::Active_Historical_Application(&player) == -1);
     CHECK(player.tech_fields[field] == 3);
     CHECK(player.tech_fields[next] == 2);
 
+    // If the application arrives by another route, a rebuilt catalog no longer
+    // offers it and the invalid historical selection is cleared without RP loss.
+    player.research_breakthrough = 0;
+    research::Clear_Invalid_Selection(&player);
+    CHECK(player.current_research_field == 0);
+    CHECK((player.research_accumulated == 4));
+
     first_slot = saved_first_slot;
-    research::Read(nullptr);
+    research::Reset_Pending_Advance();
     Shutdown_Files_(&files);
+}
+
+TEST_CASE("legacy research sections are validated without installing choices") {
+    research::Reset_Pending_Advance();
+    std::uint8_t payload[4 + 7 * MAX_PLAYERS]{};
+    SERIAL::Writer_ writer(payload, sizeof(payload), "legacy research fixture");
+    writer.Write_Uint32(SAVEGAME::SECTION_TYPE_LEGACY_RESEARCH);
+    for (int i = 0; i < MAX_PLAYERS; ++i) {
+        writer.Write_Uint8(i == 0 ? TECH_FIELD_PLASMA_PHYSICS : 0);
+        writer.Write_Uint8(i == 0 ? TECH_APP_PLASMA_CANNON : 0);
+        writer.Write_Int32(i == 0 ? 400 : 0);
+        writer.Write_Uint8(0);
+    }
+    SERIAL::Reader_ complete(payload, sizeof(payload), "legacy research fixture", true);
+    REQUIRE(research::Validate_Legacy_Save(&complete));
+    CHECK_FALSE(research::Uses_Choices());
+    SERIAL::Reader_ truncated(payload, sizeof(payload) - 1, "truncated legacy research", true);
+    CHECK_FALSE(research::Validate_Legacy_Save(&truncated));
 }
 
 TEST_CASE("planet mutation requires a staged home-system callback") {

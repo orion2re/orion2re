@@ -1,5 +1,4 @@
 #include "pch.h"
-#include "game/research_choices.h"
 
 namespace SCIENCE {
     uint8_t finds_presented_by_scientist;
@@ -408,11 +407,9 @@ namespace SCIENCE {
 
             TECH::Technology_Fields_Name(research_field);
 
-            const int active_app = research::Active_Application(MOX::cur_plyr_ptr);
             const int16_t* field_tech_ids = TECHDATA::technology_fields[research_field].tech;
             for (uint16_t tech_slot = 0; tech_slot < 4; ++tech_slot) {
                 const int16_t tech_id = field_tech_ids[tech_slot];
-                if (active_app >= 0 && tech_id != active_app) continue;
                 if (tech_id > TECH_APP_NO_TECH && MOX::cur_plyr_ptr->tech_applications[tech_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     researched_tech_ids[researched_tech_count++] = tech_id;
                 }

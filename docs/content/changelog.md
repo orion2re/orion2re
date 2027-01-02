@@ -7,6 +7,7 @@
 - The refit list now follows the same order as the galaxy fleet panel. When combat ships share a hull size and picture, both lists put the most experienced crews first.
 - Pressing Enter on the ship name field now starts editing the name.
 - The Info screen remembers which tab was selected when you saved the game.
+- Fixed a crash when opening a research category that contains the technology you're currently researching.
 
 ### Combat and diplomacy
 
@@ -16,6 +17,7 @@
 - AI empires count trade and research treaties separately in negotiations. When deciding how to respond to a canceled research treaty, the AI now considers its own wars and compares its fleet with the other empire's.
 - AI empires no longer renew tribute while they are still paying it. They also take active tribute into account when assessing threats from other AI empires.
 - AI ambassadors now name the right empire when discussing war or tribute, give the right reason for a betrayal, and announce retaliation when you cancel an agreement. In hotseat, sneak-attack dialogue now goes to the defender, and a missing betrayal record can no longer garble the message or crash the game.
+- Diplomatic Blunder and Diplomatic Marriage can now pick from all other surviving empires you've contacted, instead of checking only the first empire's contact status.
 
 ### Maps and saves
 
@@ -36,9 +38,14 @@
 - [Reloading settings](manual/legacy-modding/configuration.md#reloading-settings) keeps your current mods and their order, even if they came from a save. Restart the game to change which packages are enabled at startup.
 - An updated mod that [declares compatibility with the saved version](authoring-mods/persistence.md#package-compatibility-and-saves) can now load the save even if its Lua scripts have changed, provided it can still restore the saved data. Multiplayer peers still need to match each other's current setup.
 - The Lua docs now walk through [writing a first mod](authoring-mods/lua-modding.md) and explain why [unpacked mods take priority over ZIP mods for ordinary assets](authoring-mods/vfs-and-assets.md#resolution-order).
+- Hold **Alt** and press **E** three times to [export your active settings](manual/advanced-tools/debugger.md#copy-the-effective-configuration) to `logs/effective-config.txt`. The report shows where settings came from when that information is available.
+- When updating a mod, use [`technology known_fields` in CFG and `game.technology.known_fields` in Lua](authoring-mods/events-and-api.md#global-technology) for tech granted at the start of a game. `technology starting_techfield` still sets where each research branch begins.
+- [Lua mods can change which projects appear in the research picker](authoring-mods/events-and-api.md#research_choices-version-1). They can set individual RP costs, let players research one technology without moving on, or offer an **Advance to next field** choice. Choices and prices are recalculated from the game state, not saved separately. Without a mod using this feature, research works as before.
+- Lua mods can now [react when research finishes](authoring-mods/events-and-api.md#events). In multiplayer, the host runs that event. Mods can also observe ship destruction on each peer playing a tactical battle, without changing shared game state.
 
 ### Bundled mods
 
+- **[Historical Research](manual/legacy-modding/included-mods.md#historical-research)**: Add `enable historical-research;` to let human empires with neither Creative nor Uncreative research technologies they skipped. Click a category heading in the research picker and look for a completed field marked `*`. Each skipped technology costs the original field's base RP, and researching it doesn't move the branch backward.
 - **Improved 26.15** (also inherited by **Improved Multiplayer**):
   - Ship crews and leaders can each earn up to 32,767 XP. Classic values were 500 and 30,000 respectively.
   - Stealthy AI races can equip ships with Stealth Fields
@@ -46,6 +53,7 @@
   - System Dragons get two more Phasor Eyes, and space eels spawn offspring every 15 turns instead of 20.
   - Monster settings now live in `BEASTS.CFG`. The file `PICKS_SP.CFG` was renamed to `PICKS.CFG`.
 - **ICE 36** (also inherited by **ICE-X 36**):
+  - Saves made with version 35 still load.
   - Set starting cash to 20 BC in Pre-Warp and 100 BC in Post-Warp games.
   - Ship crews and leaders can each earn up to 32,767 XP. Classic values were 500 and 30,000 respectively.
   - Raised the tactical flyer limit to 1,000 per side (2,000 total).

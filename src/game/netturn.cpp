@@ -257,7 +257,7 @@ namespace NETTURN {
         NETMOX::net.sync_state = NET_SYNC_STATE_COMBAT_READY;
         {
             const Turn_Checkpoint checkpoint;
-            research::Apply_Local_Order();
+            research::Apply_Local_Advance();
             NEXTTURN::Next_Turn();
         }
 

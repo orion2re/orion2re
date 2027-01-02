@@ -1,5 +1,4 @@
 #include "pch.h"
-#include "game/research_choices.h"
 
 #include "legacy_world.h"
 
@@ -126,7 +125,6 @@ namespace NEXTTURN {
 
         BILL::Record_History();
         MOX::stardate++;
-        research::Refresh_Choices();
 
         if (MAINSCR::in_auto_next_turn_mode == 0) {
             mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);

@@ -19,11 +19,11 @@ namespace COLCALC {
     }
 
     void __cdecl Check_For_Research_Breakthrough(s_player* player) {
-        const int application = research::Active_Application(player);
-        if (application > 0) research::Cancel_If_Acquired(player, application);
+        research::Clear_Invalid_Selection(player);
         uint8_t field = (uint8_t)player->current_research_field;
 
-        if (field == 0 || (application > 0 && player->research_breakthrough != 0)) {
+        if (field == 0 || (player->research_breakthrough != 0 &&
+                player->objectives == PLAYER_OBJECTIVE_HUMAN && research::Uses_Choices())) {
             player->research_accumulated += (int32_t)player->research_produced;
             return;
         }

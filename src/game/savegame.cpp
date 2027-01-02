@@ -1816,9 +1816,8 @@ namespace SAVEGAME {
         const uint32_t config_snapshot_size =
             static_cast<uint32_t>(config_snapshot->bytes.size());
         const uint32_t ship_slot_reservations_size = MAX_SHIPS - MOX::NUM_SHIPS;
-        const uint32_t research_size = research::Serialized_Size();
         const uint64_t total_payload_size = static_cast<uint64_t>(config_snapshot_size) +
-            lua_snapshot_size + game_origin::SERIALIZED_SIZE + ship_slot_reservations_size + research_size;
+            lua_snapshot_size + game_origin::SERIALIZED_SIZE + ship_slot_reservations_size;
         if (config_snapshot_size == 0 || lua_snapshot_size == 0 ||
             total_payload_size > UINT32_MAX) {
             if (error_text != nullptr) {
@@ -1827,7 +1826,7 @@ namespace SAVEGAME {
             return false;
         }
         const uint32_t payload_size = static_cast<uint32_t>(total_payload_size);
-        const uint32_t section_count = research_size == 0 ? 4 : 5;
+        constexpr uint32_t section_count = 4;
         const uint32_t extension_size = Extension_Size(payload_size, section_count);
         writer->Write_Uint32(VERSIONED_HEADER);
         writer->Write_Bytes(description, sizeof(s_metadata::description));
@@ -1863,11 +1862,6 @@ namespace SAVEGAME {
         for (int i = MOX::NUM_SHIPS; i < MAX_SHIPS; ++i) {
             const int8_t owner = MOX::ship[i].owner;
             writer->Write_Int8(Is_Ship_Slot_Reservation_Owner(owner) ? owner : -1);
-        }
-        if (research_size != 0) {
-            Write_Section_Header(writer, SECTION_TYPE_RESEARCH, SECTION_FORMAT_VERSION,
-                SECTION_FLAG_REQUIRED, research_size);
-            research::Write(writer);
         }
         return true;
     }
@@ -1939,7 +1933,7 @@ namespace SAVEGAME {
         game_origin::s_origin loaded_origin;
         bool found_origin = false;
         const uint8_t* ship_slot_reservations = nullptr;
-        s_section_view saved_research;
+        bool found_legacy_research = false;
         config::s_config_snapshot snapshot;
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         const orion2re::lua::s_lua_save_snapshot* lua_snapshot_ptr = nullptr;
@@ -2038,13 +2032,13 @@ namespace SAVEGAME {
                         return fail_after_native_read();
                     }
                     ship_slot_reservations = section.data;
-                } else if (section.type == SECTION_TYPE_RESEARCH) {
-                    if (saved_research.data != nullptr || section.flags != SECTION_FLAG_REQUIRED ||
-                        section.size == 0 || !research::Read(&section_reader, false)) {
+                } else if (section.type == SECTION_TYPE_LEGACY_RESEARCH) {
+                    if (found_legacy_research || section.flags != SECTION_FLAG_REQUIRED ||
+                        !research::Validate_Legacy_Save(&section_reader)) {
                         if (error_text != nullptr) *error_text = "Cannot load this save: invalid or duplicate research choices.";
                         return fail_after_native_read();
                     }
-                    saved_research = section;
+                    found_legacy_research = true;
                 } else if ((section.flags & SECTION_FLAG_REQUIRED) != 0) {
                     if (error_text != nullptr) {
                         *error_text = "Cannot load this save: it contains required data this game does not recognize. Use a compatible game version.";
@@ -2130,12 +2124,7 @@ namespace SAVEGAME {
             &semantic_state_replacement);
         game_origin::state = found_origin ? loaded_origin :
             game_origin::Capture(MOX::player, MOX::NUM_PLAYERS, game_origin::Local_Date());
-        if (saved_research.data != nullptr) {
-            SERIAL::Reader_ research_reader(saved_research.data, saved_research.size, "invalid research choices");
-            research::Read(&research_reader);
-        } else {
-            research::Read(nullptr);
-        }
+        research::Reset_Pending_Advance();
         metadata->has_ship_slot_reservations = ship_slot_reservations != nullptr;
         free(prior_state);
         return true;

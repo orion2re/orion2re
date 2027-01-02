@@ -28,6 +28,7 @@ namespace orion2re::lua {
         constexpr uint32_t LURS_MAGIC = 0x5352554C;
         constexpr uint16_t LUA_NETWORK_PROTOCOL_VERSION = 1;
         constexpr uint32_t LUA_NETWORK_HOOK_ALLOWLIST_VERSION = 4;
+        constexpr uint32_t RESEARCH_CHOICES_NETWORK_VERSION = 2;
         constexpr uint32_t LUA_NETWORK_RESULT_HEADER_BYTES = 60;
         constexpr uint32_t LUA_NETWORK_OFFER_HEADER_BYTES = 24;
         constexpr uint32_t LUA_NETWORK_COMMIT_MAGIC = 0x434E554C;
@@ -260,6 +261,9 @@ namespace orion2re::lua {
                             return false;
                         }
                         Append_U32(bytes, service.version);
+                        if (service.name == "research_choices") {
+                            Append_U32(bytes, RESEARCH_CHOICES_NETWORK_VERSION);
+                        }
                         Add_Identity_Span(spans,
                             *bytes,
                             record_index++,

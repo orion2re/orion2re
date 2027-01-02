@@ -18,7 +18,7 @@ namespace {
         if (!research::Uses_Choices()) return false;
         for (int field = MOX::first_field_in_group[group]; field > 0 && field < TECH_FIELD_COUNT;
              field = TECHDATA::technology_fields[field].next_field_id) {
-            if (const auto* choices = research::Choices(player, field)) {
+            if (const auto choices = research::Choices(player, field)) {
                 for (int i = 0; i < choices->count; ++i) {
                     if (research::Is_Selectable(player, field, choices->rows[i])) return true;
                 }
@@ -420,11 +420,11 @@ namespace TECH {
 
                         const int field = g_selected_entry_p->tech_field_id;
                         const int app = g_selected_entry_p->app_ids[g_selected_entry_p->selected_app_index];
-                        const auto* choice = research::Find_Choice(MOX::cur_plyr_ptr, field, app);
-                        const bool committed = choice != nullptr
+                        const auto choice = research::Find_Choice(MOX::cur_plyr_ptr, field, app);
+                        const bool committed = choice
                             ? Confirm_Research_Choice(MOX::cur_plyr_ptr, field, *choice)
                             : research::Uses_Choices()
-                                ? research::Choices(MOX::cur_plyr_ptr, field) == nullptr &&
+                                ? !research::Choices(MOX::cur_plyr_ptr, field) &&
                                     research::Select(MOX::cur_plyr_ptr, field,
                                         {research::choice_kind::native, static_cast<uint8_t>(app)})
                                 : Commit_Selected_Entry(MOX::cur_plyr_ptr, g_selected_entry_p);
@@ -627,11 +627,11 @@ namespace TECH {
             if (tech_field_id < TECH_FIELD_BIOLOGY) {
                 int visible_app_count = 0;
                 int16_t* techs = TECHDATA::technology_fields[tech_field_id].tech;
-                const auto* choices = research::Choices(MOX::cur_plyr_ptr, tech_field_id);
-                const int count = choices == nullptr ? 4 : choices->count;
+                const auto choices = research::Choices(MOX::cur_plyr_ptr, tech_field_id);
+                const int count = choices ? choices->count : 4;
                 for (int app_index = 0; app_index < count && visible_app_count < 4; ++app_index) {
-                    int16_t app_id = choices == nullptr ? techs[app_index] : choices->rows[app_index].application;
-                    if (choices == nullptr ? MOX::cur_plyr_ptr->tech_applications[app_id] == TECH_RESEARCH_STATUS_AVAILABLE
+                    int16_t app_id = !choices ? techs[app_index] : choices->rows[app_index].application;
+                    if (!choices ? MOX::cur_plyr_ptr->tech_applications[app_id] == TECH_RESEARCH_STATUS_AVAILABLE
                                            : research::Is_Selectable(MOX::cur_plyr_ptr, tech_field_id, choices->rows[app_index])) {
                         strlcpy(item->app_names[visible_app_count], app_id == 0 ? advance_label :
                             Technology_Applications_Name(app_id, MOX::PLAYER_NUM), sizeof(item->app_names[visible_app_count]));
@@ -977,8 +977,8 @@ namespace TECH {
                         if (selected != nullptr) {
                             const int field = selected->group_id;
                             const int app = selected->tech_app_ids[selected->current_app_index];
-                            const auto* choice = research::Find_Choice(MOX::cur_plyr_ptr, field, app);
-                            if (choice != nullptr && Confirm_Research_Choice(MOX::cur_plyr_ptr, field, *choice)) {
+                            const auto choice = research::Find_Choice(MOX::cur_plyr_ptr, field, app);
+                            if (choice && Confirm_Research_Choice(MOX::cur_plyr_ptr, field, *choice)) {
                                 MOX2::Put_Auto_Function(auto_funcs);
                                 FIELDSAV::Restore_Field_Stats(&tech_field_save);
                                 allocate::Pop_Block(MOX::screen_seg);
@@ -1104,8 +1104,8 @@ namespace TECH {
         int16_t tech_field_id;
         if (is_tech_app != 0) {
             tech_field_id = TECHDATA::technology_applications[id].tech_field_id;
-            if (const auto* choice = research::Find_Choice(&MOX::player[player_idx], tech_field_id, id);
-                choice != nullptr && choice->cost > 0) return choice->cost;
+            if (const auto choice = research::Find_Choice(&MOX::player[player_idx], tech_field_id, id);
+                choice && choice->cost > 0) return choice->cost;
         } else {
             tech_field_id = id;
         }
@@ -1131,7 +1131,7 @@ namespace TECH {
                 status = 3;
             }
 
-            if (const auto* choices = research::Choices(MOX::cur_plyr_ptr, field_id)) {
+            if (const auto choices = research::Choices(MOX::cur_plyr_ptr, field_id)) {
                 if (status == 3 || MOX::cur_plyr_ptr->tech_fields[field_id] == 3) {
                     strlcat(item->group_name, " *", sizeof(item->group_name));
                 }

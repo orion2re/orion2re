@@ -557,6 +557,7 @@ namespace COLCALC {
 
     void __cdecl Player_Gets_Tech_App(s_player* plr, int16_t tech_app_id) {
         if (plr == nullptr || tech_app_id < 0 || tech_app_id >= TECH_APP_COUNT) return;
+        const bool cancels_research = research::Cancel_If_Acquired(plr, tech_app_id);
         plr->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
         plr->got_new_app = 1;
 
@@ -592,8 +593,7 @@ namespace COLCALC {
 
         Do_Player_Colony_Calculations((int16_t)(plr - MOX::player));
 
-        if (research::Is_Granted_Without_Progression(plr) ||
-            research::Cancel_If_Acquired(plr, tech_app_id)) return;
+        if (research::Is_Granted_Without_Progression(plr) || cancels_research) return;
         const int16_t research_field = plr->current_research_field;
         if (static_cast<uint8_t>(plr->current_research_application) == static_cast<uint16_t>(tech_app_id) &&
             research_field >= 0 && research_field < TECH_FIELD_COUNT &&
