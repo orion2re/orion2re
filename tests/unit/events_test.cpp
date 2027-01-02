@@ -108,6 +108,24 @@ DOCTEST_TEST_CASE("population boom selection excludes a colony at its supplied l
     TEST_EVENTS::Reset_();
 }
 
+DOCTEST_TEST_CASE("diplomatic event targets use per-player contact bytes") {
+    TEST_EVENTS::Reset_();
+    MOX::NUM_PLAYERS = MAX_PLAYERS;
+    MOX::player[0].contact[3] = 1;
+    MOX::player[3].contact[5] = 1;
+
+    DOCTEST_CHECK(EVENTS::Pick_Random_Player_In_Contact(0) == 3);
+    DOCTEST_CHECK(EVENTS::Pick_Random_Player_In_Contact(3) == 5);
+
+    MOX::player[3].contact[3] = 1;
+    MOX::player[5].eliminated = 1;
+    DOCTEST_CHECK(EVENTS::Pick_Random_Player_In_Contact(3) == -1);
+
+    MOX::player[3].contact[0] = 1;
+    DOCTEST_CHECK(EVENTS::Pick_Random_Player_In_Contact(3) == 0);
+    TEST_EVENTS::Reset_();
+}
+
 DOCTEST_TEST_CASE("Lucky event selection retains the full random result") {
     TEST_EVENTS::Reset_();
     MOX::NUM_PLAYERS = 1;

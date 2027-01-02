@@ -1377,7 +1377,7 @@ namespace EVENTS {
 
         for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
             if (MOX::player[i].eliminated == 0) {
-                if (struct_::Test_Bit_Field(MOX::player[player_idx].contact, i)) {
+                if (MOX::player[player_idx].contact[i] != 0) {
                     if (i != player_idx) {
                         eligible_count++;
 
